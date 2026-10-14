@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+/* Plain Node tests for js/store-utils.js:  node tests/storage.test.js */
+'use strict';
+var assert = require('assert');
+var U = require('../js/store-utils.js');
+
+var passed = 0, failed = 0;
+function t(name, fn) {
+  try { fn(); passed++; console.log('  ok   ' + name); }
+  catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + (e && e.stack || e).toString().split('\n').slice(0, 3).join('\n       ')); }
+}
+
+console.log('price keys');
+t('priceKey keeps the bid_pid format', function () { assert.strictEqual(U.priceKey('polycab', 'dc_cable'), 'polycab_dc_cable'); });
+t('parsePriceKey never splits on underscore', function () {
+  var r = U.parsePriceKey('brand_12_p_5', ['brand_1', 'brand_12'], ['p_5']);
+  assert.deepStrictEqual([r.bid, r.pid], ['brand_12', 'p_5']);
+});
+t('parsePriceKey prefers the candidate with a known product', function () {
+  var r = U.parsePriceKey('a_b_c', ['a', 'a_b'], ['b_c']);
+  assert.deepStrictEqual([r.bid, r.pid, r.orphan], ['a', 'b_c', false]);
+});
+t('parsePriceKey returns null for unknown brand', function () { assert.strictEqual(U.parsePriceKey('zzz_p1', ['a'], ['p1']), null); });
+t('removePricesForProduct is exact (cable vs dc_cable)', function () {
+  var prices = { 'polycab_cable': 10, 'polycab_dc_cable': 20, 'waacab_cable': 30, 'waacab_dc_cable': 40 };
+  var n = U.removePricesForProduct(prices, 'cable', ['polycab', 'waacab'], ['cable', 'dc_cable']);
+  assert.strictEqual(n, 2);
+  assert.deepStrictEqual(Object.keys(prices).sort(), ['polycab_dc_cable', 'waacab_dc_cable']);
+});
+t('removePricesForBrand is exact (brand_1 vs brand_12)', function () {
+  var prices = { 'brand_1_p': 1, 'brand_12_p': 2, 'brand_1_q': 3 };
+  var n = U.removePricesForBrand(prices, 'brand_1', ['brand_1', 'brand_12'], ['p', 'q']);
+  assert.strictEqual(n, 2);
+  assert.deepStrictEqual(Object.keys(prices), ['brand_12_p']);
+});
+t('orphanPriceKeys finds removed brand/product', function () {
+  var o = U.orphanPriceKeys({ 'a_p': 1, 'gone_p': 2, 'a_gone': 3 }, ['a'], ['p']);
+  assert.deepStrictEqual(o.sort(), ['a_gone', 'gone_p']);
+});
+t('genId has no underscore and is unique against taken', function () {
+  var taken = {}, i, id;
+  for (i = 0; i < 200; i++) { id = U.genId('b', taken); assert.ok(!/_/.test(id)); assert.ok(!taken[id]); taken[id] = 1; }
+});
+t('uuid shape', function () { assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-/.test(U.uuid())); });
+
+console.log('usage checks');
+var db = {
+  brands: [{ id: 'b1' }, { id: 'b2' }],
+  products: [{ id: 'p1', n: 'MCB', cat: 'AC', unit: 'Nos' }, { id: 'p2', n: 'Cable', cat: 'Wire', unit: 'Mtr' }],
+  prices: { 'b1_p1': 10, 'b2_p1': 11, 'b1_p2': 5 },
+  boms: [{ id: 't1', n: 'ACDB', cat: 'AC', items: [{ pid: 'p1', bid: 'b1', qty: 1 }] }],
+  quotes: [{ id: 1, qno: 'Q001', boms: [{ tmplId: 't1', items: [{ pid: 'p2', bid: 'b2', qty: 3 }] }], customer: 'Ravi' }, { id: 2, qno: 'Q002', customer: 'Sam', customerId: 9 }],
+  purchases: [{ id: 5, qno: 'Q001', items: [{ pid: 'p2', bid: 'b2' }] }]
+};
+t('brandUsage counts templates, quotes, POs, prices', function () {
+  var u = U.brandUsage(db, 'b2');
+  assert.deepStrictEqual([u.boms.length, u.quotes.length, u.purchases.length, u.prices], [0, 1, 1, 1]);
+  assert.ok(u.blocking > 0);
+  assert.strictEqual(U.brandUsage(db, 'b1').boms.length, 1);
+});
+t('productUsage', function () {
+  assert.strictEqual(U.productUsage(db, 'p1').boms.length, 1);
+  assert.strictEqual(U.productUsage(db, 'p2').quotes[0], 'Q001');
+  assert.strictEqual(U.productUsage(db, 'p2').prices, 1);
+});
+t('bomUsage via quote snapshot tmplId', function () { assert.strictEqual(U.bomUsage(db, 't1').blocking, 1); assert.strictEqual(U.bomUsage(db, 'zz').blocking, 0); });
+t('catUsage / unitUsage', function () { assert.strictEqual(U.catUsage(db, 'AC').blocking, 1); assert.strictEqual(U.unitUsage(db, 'Mtr').blocking, 1); assert.strictEqual(U.unitUsage(db, 'Kg').blocking, 0); });
+t('customerQuotes uses customerId first, then name', function () {
+  assert.strictEqual(U.customerQuotes(db, { id: 9, name: 'Sam' }).length, 1);
+  assert.strictEqual(U.customerQuotes(db, { id: 7, name: 'Ravi' }).length, 1);
+  assert.strictEqual(U.customerQuotes(db, { id: 7, name: 'Sam' }).length, 0);   // Sam's quote is linked to id 9
+});
+t('linkQuotesToCustomers links unique names only, keeps rename working', function () {
+  var cs = [{ id: 1, name: 'Ravi' }, { id: 2, name: 'Dup' }, { id: 3, name: 'dup' }];
+  var qs = [{ customer: ' ravi ' }, { customer: 'Dup' }, { customer: 'Nobody' }, { customer: 'Ravi', customerId: 99 }];
+  assert.strictEqual(U.linkQuotesToCustomers(cs, qs), 1);
+  assert.strictEqual(qs[0].customerId, 1); assert.strictEqual(qs[1].customerId, undefined); assert.strictEqual(qs[3].customerId, 99);
+  cs[0].name = 'Ravi Patel';                       // rename
+  assert.strictEqual(U.customerQuotes({ quotes: qs }, cs[0]).length, 1);
+});
+t('nameExists is case/space insensitive and excludes self', function () {
+  var l = [{ id: 1, n: 'THELEX' }, { id: 2, n: 'Havells' }];
+  assert.ok(U.nameExists(l, ' thelex ')); assert.ok(!U.nameExists(l, 'thelex', 1)); assert.ok(!U.nameExists(l, ''));
+});
+
+console.log('field checks');
+t('GSTIN', function () { assert.ok(U.checkGSTIN('24AAACM1234F1Z5')); assert.ok(!U.checkGSTIN('24AAACM1234F1')); assert.ok(!U.checkGSTIN('')); });
+t('PAN', function () { assert.ok(U.checkPAN('AAACM1234F')); assert.ok(!U.checkPAN('AAACM12F')); });
+t('PIN', function () { assert.ok(U.checkPin('1234')); assert.ok(!U.checkPin('123')); assert.ok(!U.checkPin('12ab')); assert.ok(!U.checkPin('')); });
+t('email / phone', function () { assert.ok(U.checkEmail('a@b.in')); assert.ok(!U.checkEmail('a@b')); assert.ok(U.checkPhone('+91 98765 43210')); assert.ok(!U.checkPhone('12345')); });
+t('ratingStars copes with letters and numbers', function () {
+  assert.strictEqual(U.ratingStars('A+').n, 5); assert.strictEqual(U.ratingStars('B').n, 2); assert.strictEqual(U.ratingStars('4').n, 4);
+  assert.strictEqual(U.ratingStars('').n, 0); assert.strictEqual(U.ratingStars(undefined).text.length, 5);
+});
+t('parsePrice handles pasted text', function () {
+  assert.strictEqual(U.parsePrice('₹ 1,250.50'), 1250.5); assert.strictEqual(U.parsePrice(''), null);
+  assert.ok(isNaN(U.parsePrice('12abc'))); assert.strictEqual(U.parsePrice(' 99 '), 99); assert.strictEqual(U.parsePrice('Rs. 40/-'), 40);
+});
+t('numOr: 0 is a valid value, blank gives the default', function () {
+  assert.strictEqual(U.numOr('0', 20), 0); assert.strictEqual(U.numOr('', 20), 20); assert.strictEqual(U.numOr('abc', 20), 20); assert.strictEqual(U.numOr('150', 20, 0, 100), 100);
+});
+t('fmtDate', function () {
+  assert.strictEqual(U.fmtDate('2026-10-14', 'DD/MM/YYYY'), '14/10/2026'); assert.strictEqual(U.fmtDate('2026-10-14', 'MM/DD/YYYY'), '10/14/2026');
+  assert.strictEqual(U.fmtDate('2026-10-14', 'YYYY-MM-DD'), '2026-10-14'); assert.strictEqual(U.fmtDate(''), '');
+});
+
+console.log('CSV');
+t('formula injection is neutralised', function () {
+  assert.strictEqual(U.csvCell('=1+1'), "'=1+1"); assert.strictEqual(U.csvCell('+91 98'), "'+91 98"); assert.strictEqual(U.csvCell('-x'), "'-x");
+  assert.strictEqual(U.csvCell('@SUM(A1)'), "'@SUM(A1)"); assert.strictEqual(U.csvCell('\tcmd'), "'\tcmd");
+  assert.strictEqual(U.csvCell(-5), '-5'); assert.strictEqual(U.csvCell('plain'), 'plain'); assert.strictEqual(U.csvCell(null), '');
+});
+t('quoting for comma, quote, newline, custom separator', function () {
+  assert.strictEqual(U.csvCell('a,b'), '"a,b"'); assert.strictEqual(U.csvCell('say "hi"'), '"say ""hi"""'); assert.strictEqual(U.csvCell('l1\nl2'), '"l1\nl2"');
+  assert.strictEqual(U.csvCell('a;b', ';'), '"a;b"'); assert.strictEqual(U.csvCell('a,b', ';'), 'a,b');
+});
+t('toCSV / parseCSV round trip incl. formula apostrophe', function () {
+  var rows = [['id', 'note'], ['1', '=cmd|calc'], ['2', 'a,"b"\nc'], ['3', '']];
+  var back = U.parseCSV('﻿' + U.toCSV(rows));
+  assert.deepStrictEqual(back, rows);
+});
+t('parseCSV auto-detects semicolon and tab', function () {
+  assert.deepStrictEqual(U.parseCSV('a;b\n1;2'), [['a', 'b'], ['1', '2']]);
+  assert.deepStrictEqual(U.parseCSV('a\tb\r\n1\t2\r\n'), [['a', 'b'], ['1', '2']]);
+});
+t('sepFromSetting', function () { assert.strictEqual(U.sepFromSetting(';'), ';'); assert.strictEqual(U.sepFromSetting('tab'), '\t'); assert.strictEqual(U.sepFromSetting('x'), ','); });
+
+console.log('masters CSV import');
+var base = { brands: [{ id: 'b1', n: 'Havells', cat: 'Primary', on: 1, note: '' }], products: [{ id: 'p1', n: 'MCB 32A', cat: 'AC', spec: '', size: '', unit: 'Nos', on: 1 }], boms: [], prices: {}, product_cats: ['AC'], bomGroups: ['DCDB'], units: ['Nos', 'Mtr'] };
+t('brands: add + update by name, report rows', function () {
+  var r = U.importBrandsCSV('id,name,category,note,active\n,Polycab,Indian,cables,1\nb1,Havells India,Primary,,0\n', base);
+  assert.strictEqual(r.report.errors.length, 0); assert.strictEqual(r.report.added, 1); assert.strictEqual(r.report.updated, 1);
+  assert.strictEqual(r.next.brands.length, 2); assert.strictEqual(r.next.brands[0].n, 'Havells India'); assert.strictEqual(r.next.brands[0].on, 0);
+  assert.strictEqual(base.brands[0].n, 'Havells');                      // input state untouched
+});
+t('brands: errors carry row numbers and block everything', function () {
+  var r = U.importBrandsCSV('name,category,active\nA,Primary,1\n,Primary,1\nB,Primary,maybe\nA,Other,1\n', base);
+  assert.strictEqual(r.next, null);
+  var rows = r.report.errors.map(function (e) { return e.row; });
+  assert.deepStrictEqual(rows, [3, 4, 5]);
+});
+t('brands: missing header reported', function () {
+  var r = U.importBrandsCSV('foo,bar\n1,2\n', base); assert.ok(/Missing column/.test(r.report.errors[0].msg)); assert.strictEqual(r.next, null);
+});
+t('products: new category and unit are created with warnings', function () {
+  var r = U.importProductsCSV('name,category,spec,unit\nNew item,Cables,2.5 sqmm,Roll\n', base);
+  assert.strictEqual(r.report.errors.length, 0); assert.ok(r.next.product_cats.indexOf('Cables') >= 0); assert.ok(r.next.units.indexOf('Roll') >= 0); assert.strictEqual(r.report.warnings.length, 2);
+  assert.ok(/^p[0-9a-f]{8}$/.test(r.next.products[1].id));
+});
+t('prices matrix export then import round-trips', function () {
+  var st = JSON.parse(JSON.stringify(base)); st.prices = { 'b1_p1': 125.5 };
+  var csv = U.toCSV(U.pricesToRows(st));
+  var r = U.importPricesCSV(csv, { brands: base.brands, products: base.products, prices: {} });
+  assert.strictEqual(r.report.errors.length, 0); assert.deepStrictEqual(r.next.prices, { 'b1_p1': 125.5 });
+});
+t('prices import: blank keeps, 0 and - clear, bad text errors with row', function () {
+  var st = { brands: base.brands.concat([{ id: 'b2', n: 'Polycab', on: 1 }]), products: base.products, prices: { 'b1_p1': 10, 'b2_p1': 20 } };
+  var r = U.importPricesCSV('product_id,Havells [b1],Polycab [b2]\np1,,0\n', st);
+  assert.deepStrictEqual(r.next.prices, { 'b1_p1': 10 });
+  var r2 = U.importPricesCSV('product_id,Havells [b1]\np1,abc\npX,5\n', st);
+  assert.strictEqual(r2.next, null); assert.deepStrictEqual(r2.report.errors.map(function (e) { return e.row; }), [2, 3]);
+  var r3 = U.importPricesCSV('product_id,Nobody [zz]\np1,5\n', st); assert.strictEqual(r3.next, null);
+});
+t('prices import accepts pasted formatting (commas, rupee sign)', function () {
+  var r = U.importPricesCSV('product_id,b1\np1,"₹ 1,200"\n', base); assert.strictEqual(r.next.prices['b1_p1'], 1200);
+});
+t('boms: group lines into templates, validate refs', function () {
+  var csv = 'template_name,category,product_id,brand_id,qty,rate\nACDB 1ph,DCDB,p1,b1,2,\nACDB 1ph,DCDB,p1,b1,1,50\n';
+  var r = U.importBomsCSV(csv, base);
+  assert.strictEqual(r.report.errors.length, 0); assert.strictEqual(r.next.boms.length, 1); assert.strictEqual(r.next.boms[0].items.length, 2); assert.strictEqual(r.next.boms[0].items[1].rate, 50);
+  var bad = U.importBomsCSV('template_name,product_id,brand_id,qty\nX,nope,b1,1\nX,p1,zz,1\nX,p1,b1,0\n', base);
+  assert.strictEqual(bad.next, null); assert.deepStrictEqual(bad.report.errors.map(function (e) { return e.row; }), [2, 3, 4]);
+});
+t('bomsToRows then importBomsCSV is stable', function () {
+  var st = JSON.parse(JSON.stringify(base)); st.boms = [{ id: 't1', n: 'T', cat: 'DCDB', specs: 's', tags: ['a', 'b'], items: [{ pid: 'p1', bid: 'b1', qty: 2 }] }];
+  var r = U.importBomsCSV(U.toCSV(U.bomsToRows(st)), st);
+  assert.strictEqual(r.report.errors.length, 0); assert.strictEqual(r.next.boms.length, 1); assert.deepStrictEqual(r.next.boms[0].tags, ['a', 'b']);
+});
+t('csvTemplate gives a comment row and a header', function () {
+  var tpl = U.csvTemplate('brands'); assert.ok(tpl[0][0].charAt(0) === '#'); assert.ok(tpl[1].indexOf('name') >= 0);
+  var r = U.importBrandsCSV(U.toCSV(tpl), base); assert.ok(r.report.errors.length === 0 && r.report.added === 0);
+});
+
+console.log('backup validation');
+function goodBackup() {
+  return {
+    app: 'box-estimator', format: 2,
+    db: {
+      brands: [{ id: 'b1', n: 'Havells', cat: 'Primary', on: 1 }],
+      products: [{ id: 'p1', n: 'MCB', cat: 'AC', unit: 'Nos', on: 1 }],
+      boms: [{ id: 't1', n: 'T', cat: 'DCDB', items: [{ pid: 'p1', bid: 'b1', qty: 2 }] }],
+      prices: { 'b1_p1': 100 },
+      customers: [{ id: 1, name: 'Ravi', documents: [{ type: 'PAN Card', name: 'pan', data: 'data:application/pdf;base64,AAAA' }] }],
+      quotes: [{ id: 5, qno: 'Q001', customer: 'Ravi', final: 100, newFieldFromSales: { a: 1 } }],
+      invoices: [{ id: 7, no: 'INV/2026-27/0001', qid: 5, amount: 100, status: 'unpaid' }],
+      purchases: [], counters: { quote: 3, invoice: 1 }, bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
+    },
+    company: { name: 'MY SOLAR', gstRate: 18, bogus: 1 }
+  };
+}
+t('a good backup validates and keeps Sales-owned extra fields + counters', function () {
+  var r = U.validateBackup(JSON.stringify(goodBackup()));
+  assert.ok(r.ok, r.errors.join('|')); assert.deepStrictEqual(r.data.db.quotes[0].newFieldFromSales, { a: 1 }); assert.deepStrictEqual(r.data.db.counters, { quote: 3, invoice: 1 });
+  assert.strictEqual(r.counts.docs, 1); assert.strictEqual(r.data.company.name, 'MY SOLAR'); assert.strictEqual(r.data.company.bogus, undefined);
+});
+t('rejects non-JSON, wrong shape, oversize', function () {
+  assert.ok(!U.validateBackup('{nope').ok); assert.ok(!U.validateBackup('[]').ok); assert.ok(!U.validateBackup('{"x":1}').ok);
+  assert.ok(!U.validateBackup(new Array(11 * 1024 * 1024).join('x')).ok);
+});
+t('strips __proto__ / constructor keys (no pollution)', function () {
+  var txt = '{"db":{"brands":[{"id":"b1","n":"X","__proto__":{"polluted":1}}],"quotes":[{"id":1,"constructor":{"prototype":{"p":1}},"__proto__":{"admin":true}}]}}';
+  var r = U.validateBackup(txt);
+  assert.ok(r.ok, r.errors.join('|'));
+  assert.strictEqual({}.polluted, undefined); assert.strictEqual({}.admin, undefined);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(r.data.db.quotes[0], 'constructor'), false);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(r.data.db.quotes[0], '__proto__'), false);
+});
+t('type errors name the record and field; nothing is returned', function () {
+  var b = goodBackup(); b.db.brands[0].n = { x: 1 }; b.db.boms[0].items[0].qty = 'abc'; b.db.prices = { 'b1_p1': 'free' };
+  var r = U.validateBackup(b);
+  assert.ok(!r.ok); assert.ok(!r.data);
+  assert.ok(r.errors.some(function (e) { return /brands\[1\]\.n/.test(e); })); assert.ok(r.errors.some(function (e) { return /boms\[1\]\.items/.test(e); })); assert.ok(r.errors.some(function (e) { return /^prices/.test(e); }));
+});
+t('unsafe ids (quote injection) are rejected', function () {
+  var b = goodBackup(); b.db.customers[0].id = "');alert(1);('"; var r = U.validateBackup(b);
+  assert.ok(!r.ok); assert.ok(r.errors.some(function (e) { return /customers\[1\]\.id/.test(e); }));
+});
+t('duplicate master ids are errors, duplicate transactional ids are re-id\'d', function () {
+  var b = goodBackup(); b.db.brands.push({ id: 'b1', n: 'Dup', cat: 'Other', on: 1 }); assert.ok(!U.validateBackup(b).ok);
+  var c = goodBackup(); c.db.quotes.push({ id: 5, qno: 'Q002' }); var r = U.validateBackup(c);
+  assert.ok(r.ok); assert.strictEqual(r.data.db.quotes.length, 2); assert.notStrictEqual(String(r.data.db.quotes[1].id), '5');
+});
+t('orphan prices dropped with a warning; unknown BOM refs warned', function () {
+  var b = goodBackup(); b.db.prices['ghost_p1'] = 5; b.db.boms[0].items.push({ pid: 'pX', bid: 'b1', qty: 1 });
+  var r = U.validateBackup(b); assert.ok(r.ok); assert.strictEqual(r.data.db.prices['ghost_p1'], undefined); assert.ok(r.warnings.some(function (w) { return /dropped/.test(w); })); assert.ok(r.warnings.some(function (w) { return /product "pX"/.test(w); }));
+});
+t('unknown fields on strict entities are ignored with a warning', function () {
+  var b = goodBackup(); b.db.brands[0].evil = '<script>'; var r = U.validateBackup(b);
+  assert.ok(r.ok); assert.strictEqual(r.data.db.brands[0].evil, undefined); assert.ok(r.warnings.some(function (w) { return /unknown field/.test(w); }));
+});
+t('document and logo data URLs must be allowed types', function () {
+  var b = goodBackup(); b.db.customers[0].documents[0].data = 'data:text/html;base64,PHNjcmlwdD4='; b.logo = 'javascript:alert(1)';
+  var r = U.validateBackup(b); assert.ok(r.ok); assert.strictEqual(r.data.db.customers[0].documents[0].data, undefined); assert.strictEqual(r.data.logo, ''); assert.strictEqual(r.counts.docs, 0);
+});
+t('legacy top-level backup (version v6) is accepted', function () {
+  var r = U.validateBackup({ version: 'v6', customers: [{ id: 1, name: 'A' }], quotes: [], prices: {}, co: { name: 'X' } });
+  assert.ok(r.ok, r.errors.join('|')); assert.strictEqual(r.data.company.name, 'X');
+});
+t('validateMasters hook output is reported as warnings', function () {
+  var r = U.validateBackup(goodBackup(), { validateMasters: function () { return { errors: ['BOM t1 uses missing brand'], warnings: ['x'] }; } });
+  assert.ok(r.ok); assert.ok(r.warnings.some(function (w) { return /Check: BOM t1/.test(w); }));
+});
+t('maxNumericId', function () { assert.strictEqual(U.maxNumericId([[{ id: 3 }, { id: '17' }], [{ id: 'abc' }]]), 17); });
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
