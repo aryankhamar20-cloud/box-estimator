@@ -259,10 +259,7 @@ function useCustomer(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
   if (!c) return;
   var assignedPl = DB.pricelists.find(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, id); });
-  var hasItems = BLD && BLD.boms && BLD.boms.some(function (b) { return (b.items || []).length > 0; });
-  if (hasItems && !confirm('Start a new quote for ' + c.name + '? The current unsaved estimate will be lost.')) return;
-  newQuote();
-  undoReset();
+  if (!newQuote()) return;       // asks first when the current estimate has unsaved changes
   if (assignedPl) BLD._custPlId = assignedPl.id;
   BLD.customer = c.name;
   BLD.customerId = c.id;

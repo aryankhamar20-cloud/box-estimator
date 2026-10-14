@@ -569,7 +569,7 @@ function toggleBomRow(idx) {
   sub.style.display = open ? 'table-row' : 'none';
   if (ico) ico.textContent = open ? '▼' : '▶';
 }
-function loadAndBuild(id) { newQuote(); if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }
+function loadAndBuild(id) { if (!newQuote()) return; if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }
 function cloneBom(id) {
   var t = gBom(id); if (!t) return;
   var tc = JSON.parse(JSON.stringify(t)), taken = {}, base = 'Copy of ' + t.n, n = base, i = 2;

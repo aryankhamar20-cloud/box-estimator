@@ -149,6 +149,7 @@ function addCompany(name,tagline) {
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
+  if(!_userCan('delete_company')){toast('Only an admin can remove a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
   var affected = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cid)>=0; }).length;
@@ -167,6 +168,7 @@ function removeCompany(cid) {
     }, { ok:'Archive company', width:'480px', tall:false });
 }
 function restoreCompany(cid) {
+  if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   c.archived=false; delete c.archivedAt; _saveCompanies(); _updateHeaderUser(); go('companies');
   toast('Company restored. Add users to it on the Users page.',5000,'success');
@@ -294,8 +296,18 @@ function _completeLogin(user) {
   var app=document.getElementById('app'); if(app) app.style.display='';
   _updateHeaderUser(); go('dash');
   toast('Welcome, '+user.name, 2200, 'success');
+  setTimeout(checkDraftRestore, 600);
 }
 function _updateHeaderCompany() { _updateHeaderUser(); }
+// Users / Companies / Settings are admin-only: hide their menu entries for other roles (go() also blocks the pages)
+function _applyRoleMenus() {
+  var admin = _userCan('manage_users');
+  ['users','companies','settings'].forEach(function(pg){
+    document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"]').forEach(function(el){ el.style.display = admin ? '' : 'none'; });
+  });
+  document.querySelectorAll('.o-dd-hdr').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
+  document.querySelectorAll('.nst').forEach(function(h){ if (/^Admin$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
+}
 function _updateHeaderUser() {
   var cn=document.getElementById('hd-company-name'); var cu=document.getElementById('hd-user-name');
   var cur=document.getElementById('hd-user-role'); var cav=document.getElementById('hd-user-avatar');
@@ -306,6 +318,7 @@ function _updateHeaderUser() {
   if(cur){cur.textContent=u.role||'';cur.dataset.role=u.role||'';}
   if(cav){var ini=(u.name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);cav.textContent=ini;cav.style.background=u.color||'var(--A)';}
   var dd=document.getElementById('co-dd'); if(dd) dd.innerHTML=_companyDropdownHTML();
+  _applyRoleMenus();
 }
 function _companyDropdownHTML() {
   var html='';
@@ -491,13 +504,15 @@ function _initDarkMode() {
 
 // ── Global Spotlight Search (EMS openOdooSearch ported) ─
 function openOdooSearch() {
+  closeCmdPal();
   document.getElementById('osearchOverlay').classList.add('open');
   document.getElementById('osearchPanel').classList.add('open');
+  document.getElementById('osearchPanel').style.display = '';
+  _gsQ = ''; _gsActive = -1; _gsResults = [];
+  var _res = document.getElementById('osearchResults'); if (_res) _res.innerHTML = '';
+  var _bar = document.getElementById('osearch-filters'); if (_bar) _bar.innerHTML = '';
   var inp = document.getElementById('osearchInput');
   if (inp) { inp.value = ''; inp.focus(); }
-  document.getElementById('osearchPanel').style.display = '';
-  _gsQ = ''; _gsActive = -1;
-  var _res = document.getElementById('osearchResults'); if (_res) _res.innerHTML = '';
 }
 
 function closeOdooSearch() {
@@ -505,6 +520,7 @@ function closeOdooSearch() {
   var _p = document.getElementById('osearchPanel');
   _p.classList.remove('open');
   _p.style.display = '';
+  _gsQ = ''; _gsActive = -1;
 }
 
 // ── Global keyboard shortcuts (Esc / Ctrl+S / Ctrl+N / Ctrl+K) ─────
@@ -555,6 +571,7 @@ const DB = {
   purchases: [],
   pricelists: [],
   activity: [],
+  counters: { quote: 0, invoice: {} },   // per company, never reset, never reused: quote seq + invoice seq per financial year
   cats: ['DCDB','ACDB 1Ph','ACDB 3Ph','Combiner','AC Isolator','ACDB+NVR','AC Combiner','SMB']
 };
 
@@ -573,7 +590,82 @@ const uid = () => ++_uid;
 const fmt  = n => { var v=+n; if(n===null||n===undefined||isNaN(v)||!isFinite(v)) return '0'; return Math.round(v).toLocaleString('en-IN'); };
 const fd   = (n, d=1) => (+n||0).toFixed(d);
 const esc  = s => { if(s===null||s===undefined) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
-const today = () => new Date().toISOString().split('T')[0];
+// Local calendar date (IST 00:00-05:30 must not give yesterday). Logic lives in js/sales-utils.js.
+const today = () => SalesUtils.todayLocal();
+
+/* ── Sales helpers (ids, roles, status badges, icons, one place that reads a quote's payable total) ── */
+function _eqId(a, b) { return a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b); }
+function _byId(list, id) { return (list || []).find(function(x){ return _eqId(x.id, id); }); }
+// ids go into inline handlers through data-id (safe for any id text):  <button data-id="..." onclick="fn(this.dataset.id)">
+// The ONE place that reads a quote's payable total. Invoice amount, dashboard, lists and charts all call it.
+// Money agent: switch the body to the saved totals snapshot when it lands.
+function invoiceAmountFor(q) {
+  if (!q) return 0;
+  var v = +q.final;
+  if (!isFinite(v) || q.final === null || q.final === undefined || q.final === '') v = +q.sell;
+  return isFinite(v) ? SalesUtils.round2(v) : 0;
+}
+// cost / sell basis for markup maths (ex-GST). Uses the saved totals when present, else cost and sell.
+function quoteMarkupBasis(q) {
+  var t = q && q.totals;
+  if (t && isFinite(+t.cost) && isFinite(+t.sell)) return { cost: +t.cost, sell: +t.sell };
+  return { cost: +(q && q.cost), sell: +(q && q.sell) };
+}
+function _canViewCost() { return typeof _userCan === 'function' && _userCan('view_cost'); }
+// admin + manager: change status, invoice, payments, void, purchase lists. Role "user": view and create/save quotes only.
+function _canSalesAdmin() { return typeof _userCan === 'function' && _userCan('sales_admin'); }
+function _needSalesAdmin() {
+  if (_canSalesAdmin()) return true;
+  toast('Your role can view and create quotes only', 'warning');
+  return false;
+}
+
+// Inline SVG icon, same look as the existing Edit / Delete buttons (stroke 1.6, 16px, currentColor)
+var _SVG_PATHS = {
+  edit:     '<path d="M14.5 2.5l3 3L6 17H3v-3z"/>',
+  print:    '<rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/>',
+  share:    '<circle cx="4.5" cy="10" r="2.2"/><circle cx="15.5" cy="4.5" r="2.2"/><circle cx="15.5" cy="15.5" r="2.2"/><path d="M6.4 9l7.2-3.6M6.4 11l7.2 3.6"/>',
+  clone:    '<rect x="7" y="7" width="10" height="11" rx="1"/><path d="M3 13V3h10"/>',
+  note:     '<path d="M3 3h14v10l-4 4H3z"/><path d="M7 8h6M7 11h4"/>',
+  cart:     '<path d="M1.5 2h2l2.3 8.5h8.7l2-6H5.2"/><circle cx="8" cy="15.5" r="1.4"/><circle cx="14.5" cy="15.5" r="1.4"/>',
+  invoice:  '<path d="M4 2h12v16l-2-1.5-2 1.5-2-1.5L8 18l-2-1.5L4 18z"/><path d="M7 7h6M7 10h6M7 13h4"/>',
+  void:     '<circle cx="10" cy="10" r="7.5"/><path d="M4.7 4.7l10.6 10.6"/>',
+  trash:    '<path d="M3 6h14M8 6V3h4v3M6 6l1 11h6l1-11"/>',
+  pay:      '<rect x="2" y="5" width="16" height="11" rx="1.5"/><path d="M2 9h16M5 13h3"/>',
+  check:    '<path d="M3.5 10.5l4 4 9-9"/>',
+  search:   '<circle cx="8.5" cy="8.5" r="5.5"/><path d="M13.5 13.5L18 18"/>',
+  doc:      '<path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4M8 11h6M8 14h4"/>',
+  chart:    '<path d="M3 17h14M6 17V9M10 17V4M14 17v-6"/>',
+  alert:    '<path d="M10 2.5L1.5 17h17z"/><path d="M10 8v4M10 14.2v.4"/>',
+  customer: '<circle cx="10" cy="6.5" r="3.2"/><path d="M3.5 17c0-3.4 2.9-6 6.5-6s6.5 2.6 6.5 6"/>',
+  box:      '<path d="M10 2l8 4v8l-8 4-8-4V6z"/><path d="M10 2v16M2 6l8 4 8-4"/>'
+};
+function svgIcon(name, size) {
+  var s = size || 16;
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(_SVG_PATHS[name]||'')+'</svg>';
+}
+// icon button with title + aria-label; the handler gets the record id through data-id
+function iconBtn(name, label, fn, id, cls) {
+  return '<button type="button" class="xs'+(cls?' '+cls:'')+'" data-id="'+esc(id)+'" onclick="'+fn+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+'</button>';
+}
+
+// One status helper for every badge (soft look: tint + dark text, existing classes only)
+var QUOTE_ST_CLASS = {draft:'st-draft', sent:'st-sent', won:'st-won', lost:'st-lost', invoiced:'st-invoiced', void:'badge-neu'};
+var INV_ST_CLASS   = {unpaid:'badge-warn', partial:'badge-info', paid:'badge-ok', overdue:'badge-err', void:'badge-neu'};
+function stLabel(s) { s = String(s||''); return s.charAt(0).toUpperCase() + s.slice(1); }
+function stBadge(kind, status) {
+  var map = kind === 'invoice' ? INV_ST_CLASS : QUOTE_ST_CLASS;
+  var st = kind === 'invoice' ? String(status||'unpaid') : SalesUtils.normStatus(status);
+  return '<span class="'+(kind==='invoice'?'badge ':'tag ')+(map[st]||'badge-neu')+'">'+esc(stLabel(st))+'</span>';
+}
+// live (not void) records
+function _liveQuotes() { return (DB.quotes||[]).filter(function(q){ return q.status !== 'void'; }); }
+function _liveInvoices() { return (DB.invoices||[]).filter(function(i){ return !i.void; }); }
+function _updateCounts() {
+  var qc = document.getElementById('qcnt');       if (qc) qc.textContent = _liveQuotes().length;
+  var pc = document.getElementById('pcnt');       if (pc) pc.textContent = (DB.purchases||[]).filter(function(p){return !p.void;}).length;
+  var ic = document.getElementById('icnt');       if (ic) ic.textContent = _liveInvoices().length;
+}
 
 const gP   = (bid, pid) => { if(!bid||!pid) return 0; var v=DB.prices[bid+'_'+pid]; return (v!==undefined&&!isNaN(+v))?+v:0; };
 const gB   = id => DB.brands.find(b => b.id === id);
@@ -645,7 +737,7 @@ function openTmplPicker(){
   window._tpPick=function(tid){
     var t=gBom(tid);if(!t)return;
     closeMo();
-    newQuote();
+    if(!newQuote())return;
     var e=newBomEntry(t.n);
     e.tmplId=tid;
     e.items=t.items.map(function(i){return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:null,mr:null,note:''};});
@@ -673,18 +765,12 @@ function openTmplPicker(){
   },30);
 }
 
+// Quote number: <prefix>-0001. The counter is stored with the company data, only grows and is never reset,
+// so a number is never reused even after a draft is deleted. Peeking does not consume it; saving does.
+function _quotePrefix() { var p = (CO && CO.quotePrefx) ? String(CO.quotePrefx).trim() : ''; return p || 'Q'; }
 function autoQno() {
-  var pfx = (CO && CO.quotePrefx) ? CO.quotePrefx.trim() : 'Q';
-  if (!pfx) pfx = 'Q';
-  var max = 0;
-  DB.quotes.forEach(function(q) {
-    if (!q.qno) return;
-    // Only count quotes with the SAME prefix to avoid counter pollution
-    if (!q.qno.startsWith(pfx)) return;
-    var num = parseInt(q.qno.slice(pfx.length), 10);
-    if (!isNaN(num) && num > max) max = num;
-  });
-  return pfx + String(max + 1).padStart(3, '0');
+  _ensureCounters();
+  return SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, _quotePrefix()).no;
 }
 
 /* ══════════════════════════════════════════════════════
@@ -692,6 +778,9 @@ function autoQno() {
 ══════════════════════════════════════════════════════ */
 let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', invFilter = 'all', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0;
 var _qSrchT = null;
+// list state for Quotes / Purchase / Invoices (declared here so strict mode never sees an undeclared name)
+var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false;
+var invSearch = '', invSort = 'date', invSortDir = -1, invShowVoid = false;
 
 const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
@@ -709,7 +798,14 @@ const META = {
   companies:['Companies', 'Multi-company management'],
 };
 
+// Pages only an admin may open (menu entries are hidden for other roles in _applyRoleMenus)
+var ADMIN_PAGES = { users: 1, companies: 1, settings: 1 };
+
 function go(pg) {
+  if (ADMIN_PAGES[pg] && !_userCan('manage_users')) {
+    if (CURRENT_USER) toast('Admin access required', 'warning');
+    pg = 'dash';
+  }
   var _prevPage = PAGE;
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
@@ -725,14 +821,13 @@ function go(pg) {
   var _tbt=document.getElementById('tbt'); if(_tbt) _tbt.textContent = t;
   var _tbs=document.getElementById('tbs'); if(_tbs) _tbs.textContent = s;
   if(_tw) { _tw.style.display=(t)?'flex':'none'; }
-  var _qc=document.getElementById('qcnt'); if(_qc) _qc.textContent = DB.quotes.length;
-  var _pc2=document.getElementById('pcnt'); if(_pc2) _pc2.textContent = DB.purchases.length;
-  var _ic=document.getElementById('icnt'); if(_ic) _ic.textContent = DB.invoices.length;
+  _updateCounts();
 
   const renders = { dash:rDash, build:rBuild, quotes:rQuotes, purchase:rPurchase, invoices:rInvoices, price:rPrice, masters:rMasters, pricelist:rPricelist, users:rManageUsers, companies:rManageCompanies, profile:rProfile, settings:_rAppSettings, customers:rCustomers };
-  if (pg==='invoices' && _prevPage!=='invoices') invFilter = 'all';
+  if (pg==='invoices' && _prevPage!=='invoices') { invFilter = 'all'; invSearch = ''; }
   if (pg==='masters' && _prevPage!=='masters') bomSearch = '';
   document.getElementById('cnt').innerHTML = `<div class="fin">${(renders[pg]||rDash)()}</div>`;
+  _osbRestoreFocus();
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
 
@@ -770,6 +865,26 @@ function go(pg) {
 ══════════════════════════════════════════════════════ */
 
 /* ─── ODOO-STYLE SEARCH BAR ─── */
+/* Typing re-renders the page, which used to drop focus after every key. The handler is debounced and,
+   once the page is redrawn, go() calls _osbRestoreFocus() to put the cursor back where it was. */
+var _osbTimer = null, _osbKeep = null;
+function _osbDefer(el, fn) {
+  clearTimeout(_osbTimer);
+  _osbTimer = setTimeout(function() {
+    if (el && el.id) _osbKeep = { id: el.id, s: el.selectionStart, e: el.selectionEnd };
+    fn();
+  }, 220);
+}
+function _osbRestoreFocus() {
+  var k = _osbKeep; _osbKeep = null;
+  if (!k) return;
+  var el = document.getElementById(k.id);
+  if (!el) return;
+  el.focus();
+  try { el.setSelectionRange(k.s, k.e); } catch (e) {}
+  var dd = document.getElementById(k.id.replace(/-inp$/, '') + '-dd');   // focus handler re-opens the filter menu; keep it closed while typing
+  if (dd) dd.style.display = 'none';
+}
 function _osbHtml(cfg) {
   /* cfg = { id, val, placeholder, filters:[], groupBys:[], sortBys:[], activeFilters:[] } */
   var id   = cfg.id || 'osb';
@@ -808,8 +923,8 @@ function _osbHtml(cfg) {
     (afs.length?'<div class="act-filters mb2">'+pills+'</div>':'')+
     '<div class="osb-wrap" id="'+id+'">'+
       '<svg style="margin-left:9px;flex-shrink:0;color:var(--o-text3)" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
-      '<input placeholder="'+ph+'" value="'+esc(val)+'" id="'+id+'-inp" '+
-        'oninput="'+cfg.onInput+'" '+
+      '<input placeholder="'+esc(ph)+'" value="'+esc(val)+'" id="'+id+'-inp" '+
+        'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+cfg.onInput+'}).call(_e);})" '+
         'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+cfg.onClear+'}" '+
         'onfocus="var dd=document.getElementById(\''+id+'-dd\');if(dd)dd.style.display=\'block\'" '+
         'onblur="setTimeout(function(){var dd=document.getElementById(\''+id+'-dd\');if(dd)dd.style.display=\'none\'},200)" '+
@@ -830,65 +945,70 @@ function rDash() {
   if (!DB.quotes) DB.quotes = [];
   if (!DB.invoices) DB.invoices = [];
   if (!DB.purchases) DB.purchases = [];
-  var qv   = DB.quotes.reduce(function(s,q){return s+(q.final||q.sell||0);},0);
-  var won  = DB.quotes.filter(function(q){return q.status==='won';});
-  var sent = DB.quotes.filter(function(q){return q.status==='sent';});
-  var wonV = won.reduce(function(s,q){return s+(q.final||q.sell||0);},0);
-  var convRate = DB.quotes.length ? Math.round(won.length/DB.quotes.length*100) : 0;
-  var avgDeal  = won.length ? Math.round(wonV/won.length) : 0;
-  var pendingInvAmt = DB.invoices.filter(function(i){return i.status!=='paid';}).reduce(function(s,i){return s+i.amount;},0);
-  var overdueInv = DB.invoices.filter(function(i){return i.status!=='paid';}).length;
-  var avgM = DB.quotes.length ? DB.quotes.reduce(function(s,q){return s+q.margin;},0)/DB.quotes.length : 0;
+  var viewCost = _canViewCost();
+  // All dashboard numbers come from one pure function (js/sales-utils.js, tested in tests/sales.test.js):
+  // void quotes are ignored, won = won + invoiced, pipeline = draft + sent, markup is weighted.
+  var D  = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
+  var St = D.byStatus;
+  var invLive = _liveInvoices();
+  var invTotal = invLive.reduce(function(s,i){return s+(+i.amount||0);},0);
+  var pendingAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
   var ab   = aB();
   var filled = Object.keys(DB.prices).length;
   var poss   = DB.products.length * ab.length;
-  var expiring = getExpiringQuotes ? getExpiringQuotes() : [];
-  var _lostLen = DB.quotes.filter(function(q){return q.status==='lost';}).length;
-  var winRate = (_lostLen + won.length) > 0 ? Math.round(won.length / (_lostLen + won.length) * 100) : 0;
-  var invPending = DB.invoices.filter(function(i){return i.status!=='paid';}).length;
-  var invPendingAmt = DB.invoices.filter(function(i){return i.status!=='paid';}).reduce(function(s,i){return s+i.amount;},0);
+  var avgM = D.avgMarkup;
 
   var pipe = [
-    {k:'draft',    l:'Draft',    ico:'D',  c:DB.quotes.filter(function(q){return q.status==='draft';}).length,    v:DB.quotes.filter(function(q){return q.status==='draft';}).reduce(function(s,q){return s+(q.final||q.sell||0);},0),    col:'var(--t2)'},
-    {k:'sent',     l:'Sent',     ico:'', c:sent.length,   v:sent.reduce(function(s,q){return s+(q.final||q.sell||0);},0),                                                                                                                col:'var(--B)'},
-    {k:'won',      l:'Won',      ico:'', c:won.length,    v:wonV,                                                                                                                                                          col:'var(--T)'},
-    {k:'lost',     l:'Lost',     ico:'L',  c:_lostLen, v:DB.quotes.filter(function(q){return q.status==='lost';}).reduce(function(s,q){return s+(q.final||q.sell||0);},0), col:'var(--R)'},
-    {k:'invoiced', l:'Invoiced', ico:'', c:DB.invoices.length, v:DB.invoices.reduce(function(s,i){return s+i.amount;},0),                                                                                                  col:'var(--P)'},
+    {k:'draft',    l:'Draft',    c:St.draft.count,    v:St.draft.value,    col:'var(--t2)'},
+    {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     col:'var(--B)'},
+    {k:'won',      l:'Won',      c:St.won.count,      v:St.won.value,      col:'var(--T)'},
+    {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     col:'var(--R)'},
+    {k:'invoiced', l:'Invoiced', c:invLive.length,    v:invTotal,          col:'var(--P)'}
   ];
+  var recent = _liveQuotes().slice().sort(function(a,b){
+    var x = String(b.updatedAt||b.savedAt||b.date||''), y = String(a.updatedAt||a.savedAt||a.date||'');
+    return x < y ? -1 : x > y ? 1 : 0;
+  }).slice(0,6);
 
   return `
   <!-- KPI ROW -->
   <div class="gr4 kpi-grid stagger-in" style="margin-bottom:20px">
-    <div class="kpi" onclick="go('quotes')" title="View all quotes" style="cursor:pointer">
+    <div class="kpi" onclick="qFilter='all';go('quotes')" title="View all quotes" style="cursor:pointer">
       <div class="kpi-l">Total Quotes</div>
-      <div class="kpi-v lg">${DB.quotes.length}</div>
+      <div class="kpi-v lg">${D.total}</div>
       <div class="kpi-s">
-        <span class="stat-chip">${sent.length} sent</span>
-        <span class="stat-chip up">${won.length} won</span>
+        <span class="stat-chip">${St.sent.count} sent</span>
+        <span class="stat-chip up">${D.wonCount} won</span>
       </div>
     </div>
-    <div class="kpi" onclick="go('quotes')" title="View pipeline" style="cursor:pointer">
+    <div class="kpi" onclick="qFilter='all';go('quotes')" title="Draft and sent quotes" style="cursor:pointer">
       <div class="kpi-l">Pipeline Value</div>
-      <div class="kpi-v" style="color:var(--T)">₹${fmt(qv)}</div>
+      <div class="kpi-v" style="color:var(--T)">₹${fmt(D.pipelineValue)}</div>
       <div class="kpi-s" style="margin-top:2px">
-        <span class="stat-chip">${DB.quotes.filter(function(q){return q.status!=='lost'&&q.status!=='invoiced';}).length} active</span>
+        <span class="stat-chip">${D.openCount} open (draft + sent)</span>
       </div>
     </div>
     <div class="kpi" onclick="qFilter='won';go('quotes')" title="View won quotes" style="cursor:pointer">
       <div class="kpi-l">Won Revenue</div>
-      <div class="kpi-v" style="color:var(--G)">₹${fmt(wonV)}</div>
+      <div class="kpi-v" style="color:var(--G)">₹${fmt(D.wonValue)}</div>
       <div class="kpi-s">
-        <span class="stat-chip up">${won.length} order${won.length!==1?'s':''}</span>
-        <span class="stat-chip${winRate>=50?' up':''}" style="${winRate>=50?'':'background:var(--Rlt);color:var(--R)'}">${winRate}% win</span>
+        <span class="stat-chip up">${D.wonCount} order${D.wonCount!==1?'s':''}</span>
+        <span class="stat-chip${D.winRate>=50?' up':''}" style="${D.winRate>=50?'':'background:var(--Rlt);color:var(--R)'}">${D.winRate}% win</span>
       </div>
     </div>
-    <div class="kpi hl" onclick="go('quotes')" title="View quotes" style="cursor:pointer">
-      <div class="kpi-l">Avg. Margin</div>
-      <div class="kpi-v lg" style="color:var(--A)">${fd(avgM,1)}%</div>
+    ${viewCost ? `
+    <div class="kpi hl" onclick="go('quotes')" title="Weighted markup on cost: sent, won and invoiced quotes" style="cursor:pointer">
+      <div class="kpi-l">Avg. Markup</div>
+      <div class="kpi-v lg" style="color:var(--A)">${avgM===null?'—':fd(avgM,1)+'%'}</div>
       <div style="height:4px;background:var(--s3);border-radius:2px;margin-top:10px;overflow:hidden">
-        <div style="height:100%;background:linear-gradient(90deg,var(--A),var(--Amd));border-radius:2px;width:${Math.min(avgM/50*100,100)}%;transition:width .6s cubic-bezier(.16,1,.3,1)"></div>
+        <div style="height:100%;background:linear-gradient(90deg,var(--A),var(--Amd));border-radius:2px;width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%;transition:width .6s cubic-bezier(.16,1,.3,1)"></div>
       </div>
-    </div>
+    </div>` : `
+    <div class="kpi hl" onclick="go('invoices')" title="Unpaid balance on invoices" style="cursor:pointer">
+      <div class="kpi-l">Payments Pending</div>
+      <div class="kpi-v lg" style="color:var(--A)">₹${fmt(pendingAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
+    </div>`}
   </div>
 
   <!-- PIPELINE + QUICK START -->
@@ -933,17 +1053,17 @@ function rDash() {
             <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+b.id+'">'+esc(b.n)+'</option>';}).join('')}</select>
           </div>
           <div>
-            <span class="lbl">Margin %</span>
+            <span class="lbl">Markup %</span>
             <input type="number" id="qs-m" min="5" max="80" class="finp tx-r" style="text-align:right" placeholder="${CO.marginDefault||20}" value="${CO.marginDefault||20}">
           </div>
         </div>
-        <button class="bA" onclick="quickStart()" style="width:100%;justify-content:center;padding:9px"> Generate BOM &amp; Start</button>
+        <button class="bA" onclick="quickStart()" style="width:100%;justify-content:center;padding:9px">${svgIcon('box',15)}&nbsp;Generate BOM &amp; Start</button>
         <div class="dv" style="margin:2px 0"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button class="sm" onclick="newQuote()" style="justify-content:center">Empty BOM</button>
-          <button class="sm" onclick="go('quotes')" style="justify-content:center"> All Quotes</button>
-          <button class="sm" onclick="go('price')" style="justify-content:center"> Prices</button>
-          <button class="sm" onclick="go('masters')" style="justify-content:center"> Masters</button>
+          <button class="sm" onclick="newQuote()" style="justify-content:center">${svgIcon('doc',14)}&nbsp;Empty BOM</button>
+          <button class="sm" onclick="go('quotes')" style="justify-content:center">${svgIcon('invoice',14)}&nbsp;All Quotes</button>
+          <button class="sm" onclick="go('price')" style="justify-content:center">${svgIcon('chart',14)}&nbsp;Prices</button>
+          <button class="sm" onclick="go('masters')" style="justify-content:center">${svgIcon('box',14)}&nbsp;Masters</button>
         </div>
       </div>
     </div>
@@ -955,7 +1075,7 @@ function rDash() {
     <div class="card p4">
       <div class="sh mb3">
         <h3>Price Coverage</h3>
-        <button class="sm bG" onclick="go('price')" style="margin-left:auto">Open </button>
+        <button class="sm bG" onclick="go('price')" style="margin-left:auto">Open</button>
       </div>
       ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
@@ -977,26 +1097,26 @@ function rDash() {
     <div class="card" style="overflow:hidden">
       <div class="flex ic jb" style="padding:13px 18px;border-bottom:1px solid var(--bdr)">
         <div class="fw7" style="font-size:13.5px">Recent Quotes</div>
-        <button class="sm bG" onclick="go('quotes')">All </button>
+        <button class="sm bG" onclick="go('quotes')">All quotes</button>
       </div>
-      ${DB.quotes.length ? `
+      ${recent.length ? `
       <div class="rt-wrap"><table>
         <thead><tr>
           <th style="width:100px">Quote</th>
           <th>Customer</th>
-          <th style="width:110px;text-align:right">Sell ₹</th>
+          <th style="width:110px;text-align:right">Total ₹</th>
           <th style="width:90px">Status</th>
         </tr></thead>
         <tbody class="hov">
-          ${DB.quotes.slice(0,6).map(function(q){return '<tr onclick="editQ('+q.id+')" style="cursor:pointer">'+
+          ${recent.map(function(q){return '<tr onclick="editQ(this.dataset.id)" data-id="'+esc(q.id)+'" style="cursor:pointer">'+
             '<td><span class="mono fw7 tx-A" style="font-size:12.5px">'+esc(q.qno)+'</span></td>'+
             '<td><div class="fw6" style="font-size:13px">'+esc(q.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(q.title)+'</div></td>'+
-            '<td class="mono tx-r fw7" style="color:var(--T);font-size:13px">₹'+fmt(q.final||q.sell)+'</td>'+
-            '<td><span class="tag st-'+q.status+'">'+q.status+'</span></td>'+
+            '<td class="mono tx-r fw7" style="color:var(--T);font-size:13px">₹'+fmt(invoiceAmountFor(q))+'</td>'+
+            '<td>'+stBadge('quote',q.status)+'</td>'+
           '</tr>';}).join('')}
         </tbody>
       </table></div></div>` :
-      `<div class="empty" style="padding:32px 20px"><div class="empty-ico"></div><div class="fw6" style="font-size:13.5px">No quotes yet</div><button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button></div>`}
+      `<div class="empty" style="padding:32px 20px"><div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">${svgIcon('doc',30)}</div><div class="fw6" style="font-size:13.5px">No quotes yet</div><div class="tx-xs tx-m" style="margin-top:4px">Quotes you save will show up here.</div><button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button></div>`}
     </div>
   </div>
 
@@ -1004,11 +1124,11 @@ function rDash() {
   <div class="gr2" style="gap:18px">
     <div class="card" style="overflow:hidden">
       <div style="padding:13px 18px;border-bottom:1px solid var(--bdr)">
-        <span style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.07em"> Analytics</span>
+        <span style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Analytics</span>
       </div>
       <div style="padding:16px 18px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px">
         <div class="dash-chart-wrap card-link" onclick="go('quotes')" title="View all quotes">
-          <div class="dash-chart-title">Pipeline by Value</div>
+          <div class="dash-chart-title">Value by status</div>
           <canvas id="cv-pipeline" width="300" height="130" role="img" aria-label="Pipeline chart"></canvas>
         </div>
         <div class="dash-chart-wrap card-link" onclick="qFilter='won';go('quotes')" title="View won quotes">
@@ -1016,7 +1136,7 @@ function rDash() {
           <canvas id="cv-donut" width="130" height="130" role="img" aria-label="Win rate donut"></canvas>
         </div>
         <div class="dash-chart-wrap">
-          <div class="dash-chart-title">Won (6mo)</div>
+          <div class="dash-chart-title">Won, last 6 months</div>
           <canvas id="cv-monthly" width="140" height="130" role="img" aria-label="Monthly revenue"></canvas>
         </div>
       </div>
@@ -1043,8 +1163,8 @@ function quickStart() {
   const tid = document.getElementById('qs-t').value;
   const bid = document.getElementById('qs-b').value;
   var mgn = parseInt(document.getElementById('qs-m').value, 10);
-  if (!tid) { toast(' Select a box type first'); return; }
-  newQuote();
+  if (!tid) { toast('Select a box type first', 'warning'); return; }
+  if (!newQuote()) return;
   BLD.margin = isNaN(mgn) ? (CO.marginDefault||20) : Math.max(0, Math.min(80, mgn));
   // Ensure at least one BOM entry for quickStart
   if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
@@ -1086,169 +1206,241 @@ function rBreak(rows) {
 /* ══════════════════════════════════════════════════════
    QUOTES
 ══════════════════════════════════════════════════════ */
-const STATUSES = ['draft','sent','won','lost','invoiced'];
-const ST_COL   = {draft:'st-draft',sent:'st-sent',won:'st-won',lost:'st-lost',invoiced:'st-invoiced',paid:'st-paid'};
+const STATUSES = ['draft','sent','won','lost','invoiced'];          // filter chips (void is shown with "Show void")
+const EDITABLE_STATUSES = ['draft','sent','won','lost'];              // invoiced is set by Invoice, void by Void
+const ST_COL   = QUOTE_ST_CLASS;
+
+function _ensureCounters() {
+  if (!DB.counters || typeof DB.counters !== 'object') DB.counters = {};
+  if (!(DB.counters.quote >= 0)) DB.counters.quote = 0;
+  if (!DB.counters.invoice || typeof DB.counters.invoice !== 'object') DB.counters.invoice = {};
+  return DB.counters;
+}
+function _nowIso() { return new Date().toISOString(); }
+function _userName() { return (CURRENT_USER && CURRENT_USER.name) || 'You'; }
 
 function rQuotes() {
-  var f = qFilter;
-  var _qs = (typeof qSearch !== 'undefined') ? qSearch.toLowerCase().trim() : '';
-  var _qSortCol = (typeof qSortCol!=='undefined') ? qSortCol : 'savedAt';
-  var _qSortDir = (typeof qSortDir!=='undefined') ? qSortDir : -1;
-  var _qPage    = (typeof qPage!=='undefined')    ? qPage    : 0;
+  var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
+  var f = (qFilter === 'all' || STATUSES.indexOf(qFilter) >= 0) ? qFilter : 'all';
+  var _qs = String(qSearch || '').toLowerCase().trim();
   var _qPSz = 25;
-  var list = (f==='all' ? DB.quotes : DB.quotes.filter(function(q){return q.status===f;}))
+  var voidCount = DB.quotes.filter(function(q){return q.status==='void';}).length;
+  var visible = DB.quotes.filter(function(q){ return qShowVoid || q.status !== 'void'; });
+  var list = visible.filter(function(q){ return f==='all' || q.status===f; })
     .filter(function(q){
       if (!_qs) return true;
       return [q.qno,q.customer,q.project,q.title,q.site,q.status].join(' ').toLowerCase().includes(_qs);
     })
     .sort(function(a,b){
-      var av=a[_qSortCol]||0, bv=b[_qSortCol]||0;
-      return _qSortDir*(av<bv?-1:av>bv?1:0);
+      var c;
+      if (qSortCol === 'qno') c = SalesUtils.compareQuoteNo(a.qno, b.qno);
+      else if (qSortCol === 'final') c = invoiceAmountFor(a) - invoiceAmountFor(b);
+      else if (qSortCol === 'customer') { var x = String(a.customer||'').toLowerCase(), y = String(b.customer||'').toLowerCase(); c = x<y?-1:x>y?1:0; }
+      else { var av = String(a.date||'')+'|'+String(a.savedAt||''), bv = String(b.date||'')+'|'+String(b.savedAt||''); c = av<bv?-1:av>bv?1:0; }
+      return qSortDir * c;
     });
-  var totV = list.reduce(function(s,q){return s+(q.final||q.sell||0);},0);
+  var totV = list.reduce(function(s,q){return s+(q.status==='void'?0:invoiceAmountFor(q));},0);
   var totalPages = Math.max(1,Math.ceil(list.length/_qPSz));
-  var _qSel = (typeof window._qSel!=='undefined') ? window._qSel : new Set();
-  _qPage = Math.min(_qPage, totalPages-1);
-  var pageList = list.slice(_qPage*_qPSz, (_qPage+1)*_qPSz);
+  qPage = Math.max(0, Math.min(qPage, totalPages-1));
+  var pageList = list.slice(qPage*_qPSz, (qPage+1)*_qPSz);
   var _ea = rExpiryAlerts();
+  var arrow = function(col){ return qSortCol===col ? (qSortDir>0?' ▲':' ▼') : ''; };
 
-  return (_ea||'') + `
-  <div class="flex ic g2 mb3" style="flex-wrap:wrap">
-    <input placeholder=" Search quotes…"
-      value="${esc(typeof qSearch!=='undefined'?qSearch:'')}"
-      oninput="qSearch=this.value;clearTimeout(_qSrchT);_qSrchT=setTimeout(function(){go('quotes');},180)" onkeydown="if(event.key==='Escape'){qSearch='';this.value='';go('quotes');}"
-      style="width:220px;flex-shrink:0;padding:8px 12px;border:1.5px solid var(--bdr);border-radius:8px;font-size:13px;font-family:var(--ft);background:var(--sf);color:var(--t0)" autocomplete="off" spellcheck="false">
-    <div class="flex g1" style="flex-wrap:wrap">
-      ${['all',...STATUSES].map(function(s){
-        var cnt = s==='all' ? DB.quotes.length : DB.quotes.filter(function(q){return q.status===s;}).length;
-        return '<button class="sm'+(qFilter===s?' on':'')+'" onclick="qFilter=\''+s+'\';go(\'quotes\')">'
-          +s.charAt(0).toUpperCase()+s.slice(1)+' ('+cnt+')</button>';
-      }).join('')}
-    </div>
-    <div class="act-btns" style="margin-left:auto">
-      <span class="tx-xs tx-m">${list.length} quote${list.length!==1?'s':''}</span>
-      <span class="tag tT mono fw7" style="font-size:13px">₹${fmt(totV)}</span>
-    </div>
-  </div>
+  var chips = ['all'].concat(STATUSES).map(function(s){
+    var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
+    return '<button class="sm'+(f===s?' on':'')+'" onclick="qFilter=\''+s+'\';qPage=0;go(\'quotes\')">'+stLabel(s)+' ('+cnt+')</button>';
+  }).join('');
+  var voidBtn = '<button class="sm'+(qShowVoid?' on':'')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
 
-  ${list.length===0 ? `<div class="empty card p4">
-      <div class="empty-ico"></div>
-      <div class="fw6">${f!=='all'||_qs?'No matching quotes':'No quotes yet'}</div>
-      ${_qs?'<div class="tx-sm mt2">No results for <b>'+esc(_qs)+'</b></div>':''}
-      <button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button>
-    </div>` : `
-  <div class="rt-wrap">
-  <table>
-    <thead><tr>
-      <th style="width:105px;cursor:pointer" onclick="qSortCol='qno';qSortDir*=-1;qPage=0;go('quotes')">Quote # ${qSortCol==='qno'?(qSortDir>0?' \u25B2':' \u25BC'):''}</th>
-      <th style="width:160px;cursor:pointer" onclick="qSortCol='customer';qSortDir*=-1;qPage=0;go('quotes')">Customer ${qSortCol==='customer'?(qSortDir>0?' \u25B2':' \u25BC'):''}</th>
-      <th>Title</th>
-      <th style="width:96px;cursor:pointer" onclick="qSortCol='savedAt';qSortDir*=-1;qPage=0;go('quotes')">Date ${qSortCol==='savedAt'?(qSortDir>0?' \u25B2':' \u25BC'):''}</th>
-      <th style="width:110px;text-align:right;cursor:pointer" onclick="qSortCol='final';qSortDir*=-1;qPage=0;go('quotes')">Amount \u20b9 ${qSortCol==='final'?(qSortDir>0?' \u25B2':' \u25BC'):''}</th>
-      <th style="width:72px;text-align:right">Margin</th>
-      <th style="width:52px;text-align:right">Disc</th>
-      <th style="width:100px">Status</th>
-      <th style="width:150px">Actions</th>
-    </tr></thead>
-    <tbody id="pm-tbody">
-    ${pageList.map(function(q){return `<tr class="hov" data-qid="${q.id}">
-      <td>
-        <span class="mono fw7 tx-A" style="font-size:13px">${esc(q.qno)}</span>
-        ${expiryBadge(q)}
-      </td>
-      <td>
-        <div class="fw6" style="font-size:13px">${esc(q.customer||'—')}</div>
-        <div class="tx-xs tx-m">${esc(q.project||'')}</div>
-      </td>
-      <td style="font-size:13px">${esc(q.title)}</td>
-      <td style="font-size:12px;color:var(--t2)">${q.date}</td>
-      <td class="mono tx-r fw7" style="font-size:13px;color:var(--T)">₹${fmt(q.final||q.sell)}</td>
-      <td class="mono tx-r" style="font-size:12.5px;color:var(--A);font-weight:600">${q.margin}%</td>
-      <td class="mono tx-r" style="font-size:11.5px;color:var(--t3)">${q.discount?q.discount+"%":"—"}</td>
-      <td>
-        <select class="tag ${ST_COL[q.status]||'st-draft'}"
-          style="border:none;background:transparent;font-size:11px;font-weight:700;cursor:pointer;padding:2px 0"
-          onchange="updQSt(${q.id},this.value)">
-          ${STATUSES.map(function(s){return '<option value="'+s+'"'+(q.status===s?' selected':'')+'>'+s+'</option>';}).join('')}
-        </select>
-      </td>
-      <td>
-        <div class="flex g1">
-          <button class="xs" onclick="editQ(${q.id})" title="Edit"><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14.5 2.5l3 3L6 17H3v-3z"/></svg></button>
-          <button class="xs bT" onclick="printQ(${q.id})" title="Print"></button>
-          <button class="xs" onclick="shareQuote(${q.id})" title="Share"></button>
-          <button class="xs" onclick="cloneQuote(${q.id})" title="Clone"></button>
-          <button class="xs" onclick="openNotes(${q.id})" title="Notes"></button>
-          <button class="xs" onclick="genPur(${q.id})" title="Purchase"></button>
-          ${q.status==='won'?'<button class="xs bB" onclick="createInv('+q.id+')" title="Invoice"></button>':''}
-          <button class="xs bR" onclick="delQ(${q.id})" title="Delete"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
-        </div>
-      </td>
-    </tr>`;}).join('')}
-    </tbody>
-  </table>
-  </div>
-  ${totalPages>1 ? `<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:var(--bg2);border-top:1px solid var(--bd2)">
-    <button class="sm" onclick="qPage=Math.max(0,qPage-1);go('quotes')" ${_qPage===0?'disabled':''}>&#x2039; Prev</button>
-    <span style="font-size:12px;color:var(--t2)">${_qPage+1} of ${totalPages} &nbsp;&bull;&nbsp; ${list.length} quotes</span>
-    <button class="sm" onclick="qPage=Math.min(${totalPages-1},qPage+1);go('quotes')" ${_qPage>=totalPages-1?'disabled':''}>Next &#x203A;</button>
-  </div>` : ''}
-  `}`;
+  var rows = pageList.map(function(q){
+    var isVoid = q.status === 'void';
+    var statusCell;
+    if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
+      statusCell = '<select class="tag '+(ST_COL[q.status]||'st-draft')+'" aria-label="Status of '+esc(q.qno)+'" data-id="'+esc(q.id)+'" '+
+        'style="border:none;background:transparent;font-size:11px;font-weight:700;cursor:pointer;padding:2px 0" onchange="updQSt(this.dataset.id,this.value)">'+
+        EDITABLE_STATUSES.map(function(s){return '<option value="'+s+'"'+(q.status===s?' selected':'')+'>'+stLabel(s)+'</option>';}).join('')+
+        '</select>';
+    } else {
+      statusCell = '<span title="'+esc(isVoid ? 'Voided'+(q.voidReason?': '+q.voidReason:'') : '')+'">'+stBadge('quote', q.status)+'</span>';
+    }
+    var acts = '';
+    if (!isVoid) acts += iconBtn('edit','Edit','editQ',q.id);
+    acts += iconBtn('print','Print','printQ',q.id,'bT');
+    acts += iconBtn('share','Share','shareQuote',q.id);
+    acts += iconBtn('clone','Clone','cloneQuote',q.id);
+    acts += iconBtn('note','Notes','openNotes',q.id);
+    if (canAdmin && !isVoid) acts += iconBtn('cart','Purchase list','genPur',q.id);
+    if (canAdmin && q.status==='won') acts += iconBtn('invoice','Create invoice','createInv',q.id,'bB');
+    if (q.status==='invoiced') acts += iconBtn('invoice','View invoice','viewQuoteInvoice',q.id,'bB');
+    if (canAdmin && !isVoid) acts += iconBtn('void','Void quote','voidQuote',q.id,'bR');
+    return '<tr class="hov" data-qid="'+esc(q.id)+'"'+(isVoid?' style="opacity:.6"':'')+'>'+
+      '<td><span class="mono fw7 tx-A" style="font-size:13px'+(isVoid?';text-decoration:line-through':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
+      '<td><div class="fw6" style="font-size:13px">'+esc(q.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(q.project||'')+'</div></td>'+
+      '<td style="font-size:13px">'+esc(q.title)+'</td>'+
+      '<td style="font-size:12px;color:var(--t2)">'+esc(q.date||'')+'</td>'+
+      '<td class="mono tx-r fw7" style="font-size:13px;color:var(--T)">₹'+fmt(invoiceAmountFor(q))+'</td>'+
+      (viewCost?'<td class="mono tx-r" style="font-size:12.5px;color:var(--A);font-weight:600">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
+      '<td class="mono tx-r" style="font-size:11.5px;color:var(--t3)">'+(q.discount?esc(q.discount)+'%':'—')+'</td>'+
+      '<td>'+statusCell+'</td>'+
+      '<td><div class="flex g1">'+acts+'</div></td>'+
+    '</tr>';
+  }).join('');
+
+  return (_ea||'') +
+  '<div class="flex ic g2 mb3" style="flex-wrap:wrap">'+
+    '<input id="q-search" type="search" placeholder="Search quotes…" aria-label="Search quotes" value="'+esc(qSearch||'')+'" '+
+      'oninput="qSearch=this.value;qPage=0;_osbDefer(this,function(){go(\'quotes\')})" '+
+      'onkeydown="if(event.key===\'Escape\'){qSearch=\'\';this.value=\'\';go(\'quotes\');}" '+
+      'style="width:220px;flex-shrink:0;padding:8px 12px;border:1.5px solid var(--bdr);border-radius:8px;font-size:13px;font-family:var(--ft);background:var(--sf);color:var(--t0)" autocomplete="off" spellcheck="false">'+
+    '<div class="flex g1" style="flex-wrap:wrap">'+chips+voidBtn+'</div>'+
+    '<div class="act-btns" style="margin-left:auto">'+
+      '<span class="tx-xs tx-m">'+list.length+' quote'+(list.length!==1?'s':'')+'</span>'+
+      '<span class="tag tT mono fw7" style="font-size:13px">₹'+fmt(totV)+'</span>'+
+    '</div>'+
+  '</div>'+
+  (list.length===0 ?
+    '<div class="empty card p4">'+
+      '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('doc',30)+'</div>'+
+      '<div class="fw6">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
+      (_qs?'<div class="tx-sm mt2">No results for <b>'+esc(_qs)+'</b></div>':'')+
+      ((f!=='all'||_qs)?'<button class="sm mt3" onclick="qFilter=\'all\';qSearch=\'\';go(\'quotes\')">Clear filters</button> ':'')+
+      '<button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button>'+
+    '</div>' :
+  '<div class="rt-wrap"><table>'+
+    '<thead><tr>'+
+      '<th style="width:105px;cursor:pointer" onclick="qSortCol=\'qno\';qSortDir*=-1;qPage=0;go(\'quotes\')">Quote #'+arrow('qno')+'</th>'+
+      '<th style="width:160px;cursor:pointer" onclick="qSortCol=\'customer\';qSortDir*=-1;qPage=0;go(\'quotes\')">Customer'+arrow('customer')+'</th>'+
+      '<th>Title</th>'+
+      '<th style="width:96px;cursor:pointer" onclick="qSortCol=\'savedAt\';qSortDir*=-1;qPage=0;go(\'quotes\')">Date'+arrow('savedAt')+'</th>'+
+      '<th style="width:110px;text-align:right;cursor:pointer" onclick="qSortCol=\'final\';qSortDir*=-1;qPage=0;go(\'quotes\')">Amount ₹'+arrow('final')+'</th>'+
+      (viewCost?'<th style="width:72px;text-align:right">Markup</th>':'')+
+      '<th style="width:52px;text-align:right">Disc</th>'+
+      '<th style="width:100px">Status</th>'+
+      '<th style="width:190px">Actions</th>'+
+    '</tr></thead>'+
+    '<tbody id="pm-tbody">'+rows+'</tbody>'+
+  '</table></div>'+
+  (totalPages>1 ? '<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:var(--bg2);border-top:1px solid var(--bd2)">'+
+    '<button class="sm" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
+    '<span style="font-size:12px;color:var(--t2)">'+(qPage+1)+' of '+totalPages+' &nbsp;&bull;&nbsp; '+list.length+' quotes</span>'+
+    '<button class="sm" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
+  '</div>' : ''));
 }
 
 
 function updQSt(id, st) {
-  const q = DB.quotes.find(q=>q.id==id); if(!q) return;
+  if (!_needSalesAdmin()) { go('quotes'); return; }
+  var q = _byId(DB.quotes, id); if (!q) return;
+  st = SalesUtils.normStatus(st);
+  if (EDITABLE_STATUSES.indexOf(st) < 0 || EDITABLE_STATUSES.indexOf(q.status) < 0) {
+    toast('Use Create invoice / Void quote for that change', 'warning'); go('quotes'); return;
+  }
   var oldSt = q.status;
+  if (oldSt === st) return;
   q.status = st;
-  log('Quote ' + q.qno + ': ' + oldSt + '  ' + st);
-  (st==='won'?toast(' '+q.qno+' WON! Great work', 3000, 'success'):st==='lost'?toast(q.qno+' marked lost', 2800, 'error'):toast('✓ '+q.qno+'  '+st));
+  if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
+  q.updatedAt = _nowIso();
+  log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
+  if (st === 'won') toast(q.qno + ' marked won — use the invoice button to bill it', 3500, 'success');
+  else if (st === 'lost') toast(q.qno + ' marked lost', 2800, 'error');
+  else toast(q.qno + ' → ' + st);
   persistDB();
-  var qc = document.getElementById('qcnt'); if(qc) qc.textContent = DB.quotes.length;
-  var _ic2=document.getElementById('icnt'); if(_ic2) _ic2.textContent = DB.invoices.length;
-  // Refresh expiry alert banner if it exists (status change may clear it)
-  var ea = document.querySelector('.expiry-alert');
-  if (ea) {
-    var newAlert = rExpiryAlerts();
-    ea.outerHTML = newAlert || '';
-  }
-  if (st==='won') {
-    var hasInv = DB.invoices.some(function(i){return i.qid==id;});
-    if (!hasInv) setTimeout(function(){
-      toast(' Click  on the quote to generate an invoice', 3500);
-    }, 3200);
-  }
-  if (PAGE === 'quotes') { setTimeout(function(){ go('quotes'); }, 200); }
-  if (PAGE === 'dash')   { setTimeout(function(){ go('dash');   }, 200); }
+  _updateCounts();
+  go(PAGE === 'dash' ? 'dash' : 'quotes');
 }
 
-function delQ(id) {
-  var q = DB.quotes.find(function(x){return x.id==id;});
+/* ── Void instead of delete (D-DEL) ───────────────────────────────── */
+// Small reusable "reason" dialog (void quote / invoice / purchase list)
+function _moFooter(html) {
+  var mf = document.getElementById('mo-f');
+  if (mf) { mf.innerHTML = html; mf.setAttribute('data-custom', '1'); }
+}
+function _reasonDialog(o) {
+  openMo(o.title,
+    '<div style="font-size:13px;line-height:1.55;margin-bottom:10px">'+o.intro+'</div>'+
+    '<label class="lbl" for="reason-txt">Reason (required)</label>'+
+    '<textarea id="reason-txt" rows="3" maxlength="300" style="width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:6px;font-family:inherit;font-size:13px;background:var(--s0);color:var(--t0)" placeholder="Why is this being voided?"></textarea>',
+    function() {
+      var r = String((document.getElementById('reason-txt')||{}).value || '').trim();
+      if (!r) { toast('Please enter a reason', 'warning'); return; }
+      closeMo();
+      o.onOk(r);
+    });
+  _moFooter('<button class="sm" onclick="closeMo()">Cancel</button>'+(o.extra||'')+'<button class="bA" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
+}
+function _infoDialog(title, html) {
+  openMo(title, '<div style="font-size:13px;line-height:1.6">'+html+'</div>', null);
+  _moFooter('<button class="bA" onclick="closeMo()">Close</button>');
+}
+function _quoteInvoices(q) { return (DB.invoices||[]).filter(function(i){ return _eqId(i.qid, q.id); }); }
+
+function voidQuote(id) {
+  if (!_needSalesAdmin()) return;
+  var q = _byId(DB.quotes, id);
+  if (!q || q.status === 'void') return;
+  var invs = _quoteInvoices(q).filter(function(i){ return !i.void; });
+  var paid = invs.filter(function(i){ return SalesUtils.invoicePaid(i) > 0; })[0];
+  if (paid) {
+    _infoDialog('Cannot void ' + q.qno,
+      'Invoice <b>' + esc(paid.no) + '</b> already has <b>₹' + fmt(SalesUtils.invoicePaid(paid)) + '</b> received' +
+      (SalesUtils.invoiceStatus(paid) === 'paid' ? ' (fully paid)' : ' (part paid)') + '.<br>' +
+      'A quote with a paid or part-paid invoice cannot be voided. The invoice and its payments must stay on record.');
+    return;
+  }
+  var purs = (DB.purchases||[]).filter(function(p){ return _eqId(p.qid, q.id) && !p.void; });
+  var neverInvoiced = _quoteInvoices(q).length === 0;
+  var canDelete = q.status === 'draft' && neverInvoiced && !purs.length;
+  var intro = 'Void quote <b>' + esc(q.qno) + '</b> (' + esc(q.customer || 'no customer') + ', ₹' + fmt(invoiceAmountFor(q)) + ')?<br>' +
+    'It stays in the list marked <i>void</i>, and the number is never reused.' +
+    (invs.length ? '<br>Its unpaid invoice <b>' + invs.map(function(i){return esc(i.no);}).join(', ') + '</b> will be voided too.' : '') +
+    (purs.length ? '<br>' + purs.length + ' purchase list' + (purs.length>1?'s':'') + ' will be voided too.' : '');
+  _reasonDialog({
+    title: 'Void quote', intro: intro, okLabel: 'Void quote',
+    extra: canDelete ? '<button class="sm bR" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft that was never invoiced: remove it completely">Delete permanently</button>' : '',
+    onOk: function(reason) { _doVoidQuote(q, reason); }
+  });
+}
+function _voidInvoiceRec(inv, reason) {
+  inv.void = true; inv.voidReason = reason; inv.voidedAt = _nowIso(); inv.voidedBy = _userName();
+  inv.status = 'void'; inv.updatedAt = _nowIso();
+}
+function _doVoidQuote(q, reason) {
+  q.prevStatus = q.status;
+  q.status = 'void'; q.voidReason = reason; q.voidedAt = _nowIso(); q.voidedBy = _userName(); q.updatedAt = _nowIso();
+  _quoteInvoices(q).forEach(function(i){ if (!i.void) { _voidInvoiceRec(i, 'Quote ' + q.qno + ' voided: ' + reason); log('Invoice voided: ' + i.no); } });
+  (DB.purchases||[]).forEach(function(p){ if (_eqId(p.qid, q.id) && !p.void) { p.void = true; p.voidReason = 'Quote ' + q.qno + ' voided: ' + reason; p.voidedAt = _nowIso(); } });
+  _updateCounts();
+  log('Voided quote ' + q.qno + ' — ' + reason);
+  persistDB();
+  toast(q.qno + ' voided', 2500);
+  go('quotes');
+}
+// Only a DRAFT that never had an invoice (and no purchase list) can be removed completely.
+function hardDeleteDraft(id) {
+  if (!_needSalesAdmin()) return;
+  var q = _byId(DB.quotes, id);
   if (!q) return;
-  var invCount = DB.invoices.filter(function(i){return i.qid==id;}).length;
-  var purCount = DB.purchases.filter(function(p){return p.qid===id;}).length;
-  var msg = 'Delete quote ' + q.qno + '?';
-  if (invCount) msg += '\n Also deletes ' + invCount + ' invoice(s).';
-  if (purCount) msg += '\n Also deletes ' + purCount + ' purchase list(s).';
-  if (!confirm(msg)) return;
-  DB.quotes    = DB.quotes.filter(function(x){return String(x.id)!==String(id);});
-  DB.invoices  = DB.invoices.filter(function(i){return String(i.qid)!==String(id);});
-  DB.purchases = DB.purchases.filter(function(p){return String(p.qid)!==String(id);});
-  var qc = document.getElementById('qcnt');
-  if (qc) qc.textContent = DB.quotes.length;
-  var ic = document.getElementById('icnt');
-  if (ic) ic.textContent = DB.invoices.length;
-  var pc = document.getElementById('pcnt');
-  if (pc) pc.textContent = DB.purchases.length;
-  log('Deleted quote ' + q.qno);
+  if (q.status !== 'draft' || _quoteInvoices(q).length || (DB.purchases||[]).some(function(p){ return _eqId(p.qid, q.id); })) {
+    toast('Only a draft quote that never had an invoice can be deleted', 'warning'); return;
+  }
+  if (!confirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.')) return;
+  _ensureCounters();
+  var seq = SalesUtils.seqForPrefix(q.qno, _quotePrefix());
+  if (isFinite(seq) && seq > DB.counters.quote) DB.counters.quote = seq;   // number stays used
+  DB.quotes = DB.quotes.filter(function(x){ return !_eqId(x.id, q.id); });
+  closeMo();
+  _updateCounts();
+  log('Deleted draft ' + q.qno);
   persistDB();
   go('quotes');
 }
 
 function genPur(qid) {
-  const q = DB.quotes.find(q=>q.id==qid); if(!q) return;
+  if (!_needSalesAdmin()) return;
+  const q = _byId(DB.quotes, qid); if(!q) return;
+  if (q.status === 'void') { toast('This quote is void', 'warning'); return; }
   if(q.status==='draft'||q.status==='lost'){if(!confirm('Generate PO from "'+q.status+'" quote?'))return;}
-  if (DB.purchases && DB.purchases.find(function(p){return String(p.qid)===String(qid);})) { toast(' Purchase list exists for '+q.qno); go('purchase'); return; }
+  if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Purchase list exists for '+q.qno); go('purchase'); return; }
   // Consolidate from ALL BOMs (multi-BOM support)
   const allItems = [];
   if (q.boms && q.boms.length) {
@@ -1266,26 +1458,40 @@ function genPur(qid) {
     ...it, id:uid(), pRate: effRate(it), rcvd: 0, note:''
   }));
   DB.purchases.unshift({ id:uid(), qid, qno:q.qno, customer:q.customer,
-    title:q.title, date:today(), status:'pending', items });
-  var _pc=document.getElementById('pcnt'); if(_pc) _pc.textContent = DB.purchases.length;
+    title:q.title, date:today(), status:'pending', items, createdAt:_nowIso() });
+  _updateCounts();
   log('Purchase list: ' + q.qno + ' — ' + q.customer);
-  toast('✓ Purchase list created'); persistDB();
+  toast('Purchase list created'); persistDB();
   go('purchase');
 }
 
+function _purStatus(pur) {
+  var items = pur.items || [];
+  var rcvd  = items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
+  var pct   = items.length ? rcvd/items.length : 0;
+  return pct===1 ? 'complete' : pct===0 ? 'pending' : 'partial';
+}
+// item / brand names for a purchase line (the list copies ids; names come from the masters)
+function _purItemName(it) { var p = gPr(it.pid); return (p && p.n) || it.n || it.pid || '—'; }
+function _purItemBrand(it) { var b = gB(it.bid); return (b && b.n) || it.make || it.bid || '—'; }
+function _purItemSpec(it) { var p = gPr(it.pid); return (p && p.spec) || it.tech || ''; }
+
 function rPurchase() {
-  var _ps  = (typeof purSearch!=='undefined') ? purSearch : '';
-  var _pf  = (typeof purFilter!=='undefined') ? purFilter : 'all';
+  var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
+  var _ps  = purSearch || '';
+  var _pf  = purFilter || 'all';
+  var voidCount = DB.purchases.filter(function(p){return p.void;}).length;
 
   if (!DB.purchases.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico" style="font-size:40px;opacity:.3">📦</div>'+
+    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('cart',34)+'</div>'+
     '<div class="empty-title">No purchase lists</div>'+
-    '<div class="empty-sub">Go to Quotes and click the cart icon on any Won quote to auto-generate a purchase list.</div>'+
+    '<div class="empty-sub">Go to Quotes and click the cart icon on any quote to auto-generate a purchase list.</div>'+
     '<button class="sm bT mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   var afs = [];
   if (_ps) afs.push({label:'Search: '+_ps, remove:"purSearch='';go('purchase')"});
   if (_pf!=='all') afs.push({label:'Status: '+_pf, remove:"purFilter='all';go('purchase')"});
+  if (purShowVoid) afs.push({label:'Showing void', remove:"purShowVoid=false;go('purchase')"});
 
   var searchBar = _osbHtml({
     id:'pur-osb', val:_ps, placeholder:'Search quote, customer, item…',
@@ -1296,85 +1502,120 @@ function rPurchase() {
       {label:'Pending',  action:"purFilter='pending';go('purchase')",  active:_pf==='pending'},
       {label:'Partial',  action:"purFilter='partial';go('purchase')",  active:_pf==='partial'},
       {label:'Complete', action:"purFilter='complete';go('purchase')", active:_pf==='complete'},
+      {label:'Show void ('+voidCount+')', action:"purShowVoid=!purShowVoid;go('purchase')", active:purShowVoid},
     ],
     sortBys:[
-      {label:'Newest First', action:"purSort='date';purSortDir=-1;go('purchase')", active:true, dir:'desc'},
-      {label:'Customer A→Z', action:"purSort='customer';purSortDir=1;go('purchase')", active:false},
-      {label:'Total ↓',      action:"purSort='total';purSortDir=-1;go('purchase')",   active:false},
+      {label:'Newest First', action:"purSort='date';purSortDir=-1;go('purchase')", active:purSort==='date', dir:'desc'},
+      {label:'Customer A→Z', action:"purSort='customer';purSortDir=1;go('purchase')", active:purSort==='customer'},
+      {label:'Total ↓',      action:"purSort='total';purSortDir=-1;go('purchase')",   active:purSort==='total'},
     ]
   });
+  var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
 
   var list = DB.purchases.filter(function(pur){
-    var rcvd  = pur.items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
-    var pct   = pur.items.length ? rcvd/pur.items.length : 0;
-    var status = pct===1?'complete':pct===0?'pending':'partial';
-    if (_pf!=='all' && status!==_pf) return false;
+    if (pur.void && !purShowVoid) return false;
+    if (_pf!=='all' && _purStatus(pur)!==_pf) return false;
     if (_ps) {
       var hay = (pur.qno||'')+' '+(pur.customer||'')+' '+(pur.title||'');
-      pur.items.forEach(function(i){hay+=' '+(i.n||'');});
+      (pur.items||[]).forEach(function(i){hay+=' '+_purItemName(i)+' '+_purItemBrand(i);});
       if (!hay.toLowerCase().includes(_ps.toLowerCase())) return false;
     }
     return true;
+  }).sort(function(a,b){
+    var c;
+    if (purSort==='customer') { var x=String(a.customer||'').toLowerCase(), y=String(b.customer||'').toLowerCase(); c=x<y?-1:x>y?1:0; }
+    else if (purSort==='total') c = _tot(a)-_tot(b);
+    else { var da=String(a.date||'')+'|'+String(a.createdAt||''), db=String(b.date||'')+'|'+String(b.createdAt||''); c=da<db?-1:da>db?1:0; }
+    return purSortDir*c;
   });
 
   var toolbar = '<div class="list-toolbar">'+searchBar+
     '<span class="list-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+' lists</span>'+
   '</div>';
 
-  var cards = list.map(function(pur){
-    var tc   = pur.items.reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0);
-    var rcvd = pur.items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
-    var pct  = pur.items.length ? Math.round(rcvd/pur.items.length*100) : 0;
-    var stCls = pct===100?'badge-ok':pct===0?'badge-neu':'badge-info';
-    var stTxt = pct===100?'Complete':pct===0?'Pending':'In Progress ('+pct+'%)';
-    return '<div class="card mb3">'+
+  var cards = list.length ? list.map(function(pur){
+    var items = pur.items || [];
+    var tc   = _tot(pur);
+    var rcvd = items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
+    var pct  = items.length ? Math.round(rcvd/items.length*100) : 0;
+    var stCls = pur.void?'badge-neu':pct===100?'badge-ok':pct===0?'badge-neu':'badge-info';
+    var stTxt = pur.void?'Void':pct===100?'Complete':pct===0?'Pending':'In Progress ('+pct+'%)';
+    var pid = esc(pur.id);
+    return '<div class="card mb3"'+(pur.void?' style="opacity:.65"':'')+'>'+
       '<div class="pur-card-hdr">'+
         '<div style="flex:1;min-width:0">'+
           '<div class="flex ic g2 mb1">'+
             '<span class="mono fw8 tA" style="font-size:14px">'+esc(pur.qno)+'</span>'+
-            '<span class="tag">'+pur.items.length+' items</span>'+
+            '<span class="tag">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+
           '</div>'+
-          '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(pur.date||'')+'</div>'+
+          '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(pur.date||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
             '<div class="pur-prog-bar"><div class="pur-prog-fill" style="width:'+pct+'%;background:'+(pct===100?'var(--ok)':'var(--A)')+'"></div></div>'+
-            '<span style="font-size:11px;font-weight:700;color:'+(pct===100?'var(--ok)':pct===0?'var(--o-text3)':'var(--A)')+'">'+rcvd+'/'+pur.items.length+' received</span>'+
-            '<span class="mono fw7 tT" style="margin-left:auto">₹'+fmt(tc)+'</span>'+
+            '<span style="font-size:11px;font-weight:700;color:'+(pct===100?'var(--ok)':pct===0?'var(--o-text3)':'var(--A)')+'">'+rcvd+'/'+items.length+' received</span>'+
+            (viewCost?'<span class="mono fw7 tT" style="margin-left:auto">₹'+fmt(tc)+'</span>':'')+
           '</div>'+
         '</div>'+
         '<div class="act-btns" style="flex-shrink:0">'+
-          '<button class="sm bT" onclick="printPO('+pur.id+')"><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="1"/><path d="M6 7V4h8v3M6 14h8"/></svg> Print PO</button>'+
-          '<button class="xs bR" onclick="if(confirm(\'Remove this purchase list?\'))DB.purchases=DB.purchases.filter(function(pp){return pp.id!=='+pur.id+'});persistDB();go(\'purchase\')" title="Delete"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M8 7V4h4v3M9 10v6M11 10v6"/></svg></button>'+
+          (viewCost?'<button class="sm bT" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print',13)+' Print PO</button>':'')+
+          (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'bR'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll">'+
       '<table class="mod-table" style="font-size:12.5px">'+
-        '<thead><tr><th>#</th><th>Item</th><th>Make / Brand</th><th>Spec</th><th class="td-c">Qty</th><th class="td-num">Rate</th><th class="td-num">Total</th><th class="td-c">Rcvd</th><th class="td-c">Update</th></tr></thead>'+
-        '<tbody>'+pur.items.map(function(it,ii){
+        '<thead><tr><th>#</th><th>Item</th><th>Make / Brand</th><th>Spec</th><th class="td-c">Qty</th>'+(viewCost?'<th class="td-num">Rate</th><th class="td-num">Total</th>':'')+'<th class="td-c">Rcvd</th><th class="td-c">Update</th></tr></thead>'+
+        '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
+          var rate = +(it.pRate||it.rate)||0;
           return '<tr style="'+(done?'opacity:.6':'')+'">'+
             '<td class="td-c tx-m tx-xs">'+(ii+1)+'</td>'+
-            '<td><div class="fw6">'+esc(it.n||'—')+'</div></td>'+
-            '<td class="tx-sm">'+esc(it.bid||it.make||'—')+'</td>'+
-            '<td class="tx-xs tx-m">'+esc(it.tech||'—')+'</td>'+
-            '<td class="td-c mono fw7">'+it.qty+'</td>'+
-            '<td class="td-num tx-sm">₹'+fmt(it.pRate||it.rate||0)+'</td>'+
-            '<td class="td-num fw7">₹'+fmt((+(it.qty)||0)*(+(it.pRate||it.rate)||0))+'</td>'+
-            '<td class="td-c"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+it.qty+'</span></td>'+
+            '<td><div class="fw6">'+esc(_purItemName(it))+'</div></td>'+
+            '<td class="tx-sm">'+esc(_purItemBrand(it))+'</td>'+
+            '<td class="tx-xs tx-m">'+esc(_purItemSpec(it)||'—')+'</td>'+
+            '<td class="td-c mono fw7">'+esc(it.qty)+'</td>'+
+            (viewCost?'<td class="td-num tx-sm">₹'+fmt(rate)+'</td>'+
+            '<td class="td-num fw7">₹'+fmt((+(it.qty)||0)*rate)+'</td>':'')+
+            '<td class="td-c"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c">'+
-              '<input type="number" min="0" max="'+it.qty+'" value="'+(it.rcvd||0)+'" style="width:52px;text-align:center;padding:3px 4px;border:1px solid var(--o-border);border-radius:3px;font-size:12px" '+
-              'onchange="(function(){var pur=DB.purchases.find(function(p){return p.id==='+pur.id+'});if(pur)pur.items['+ii+'].rcvd=Math.min(Math.max(parseInt(this.value)||0,0),pur.items['+ii+'].qty);persistDB();go(\'purchase\')}).call(this)">'+
+              (pur.void?'<span class="tx-xs tx-m">—</span>':
+              '<input type="number" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" style="width:52px;text-align:center;padding:3px 4px;border:1px solid var(--o-border);border-radius:3px;font-size:12px" '+
+              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
             '</td>'+
           '</tr>';
         }).join('')+
-        '<tr style="background:var(--o-surface2)"><td colspan="6" style="text-align:right;padding:8px 12px;font-weight:700;font-size:12.5px;color:var(--o-text3)">Total</td>'+
-          '<td class="td-num fw8 tA">₹'+fmt(tc)+'</td><td colspan="2"></td></tr>'+
+        (viewCost?'<tr style="background:var(--o-surface2)"><td colspan="6" style="text-align:right;padding:8px 12px;font-weight:700;font-size:12.5px;color:var(--o-text3)">Total</td>'+
+          '<td class="td-num fw8 tA">₹'+fmt(tc)+'</td><td colspan="2"></td></tr>':'')+
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('');
+  }).join('') : '<div class="empty card p4"><div class="fw6">No matching purchase lists</div>'+
+    '<button class="sm mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   return '<div class="mod-wrap">'+toolbar+cards+'</div>';
+}
+
+function setPurRcvd(id, ii, val) {
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void || !pur.items[ii]) return;
+  var it = pur.items[ii];
+  it.rcvd = Math.min(Math.max(parseInt(val,10)||0, 0), +it.qty || 0);
+  pur.updatedAt = _nowIso();
+  persistDB(); go('purchase');
+}
+function voidPurchase(id) {
+  if (!_needSalesAdmin()) return;
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void) return;
+  _reasonDialog({
+    title: 'Void purchase list',
+    intro: 'Void the purchase list for <b>' + esc(pur.qno) + '</b> (' + esc(pur.customer||'—') + ')? It stays on record, marked void.',
+    okLabel: 'Void purchase list',
+    onOk: function(reason) {
+      pur.void = true; pur.voidReason = reason; pur.voidedAt = _nowIso(); pur.updatedAt = _nowIso();
+      log('Voided purchase list ' + pur.qno + ' — ' + reason);
+      _updateCounts(); persistDB(); go('purchase');
+    }
+  });
 }
 
 
@@ -1403,58 +1644,89 @@ function printPO(id) {
 /* ══════════════════════════════════════════════════════
    INVOICES
 ══════════════════════════════════════════════════════ */
+function _invFor(q) { return _quoteInvoices(q).filter(function(i){ return !i.void; })[0]; }
+
 function createInv(qid) {
-  const q = DB.quotes.find(q=>q.id==qid); if(!q) return;
-  // Prevent duplicate invoice for same quote
-  var existing = DB.invoices.find(function(i){return i.qid==qid;});
+  if (!_needSalesAdmin()) return;
+  const q = _byId(DB.quotes, qid); if(!q) return;
+  if (q.status === 'void') { toast('This quote is void', 'warning'); return; }
+  // One live invoice per quote
+  var existing = _invFor(q);
   if (existing) {
-    toast(' Invoice ' + existing.no + ' already exists for this quote');
+    toast('Invoice ' + existing.no + ' already exists for this quote');
     go('invoices');
     return;
   }
-  var _yr = new Date().getFullYear().toString().slice(-2);
-  var _maxSeq=DB.invoices.reduce(function(m,i){var n=+(i.no||'').replace(/[^0-9]/g,'');return n>m?n:m;},0);
-  var _seq = String(_maxSeq+1).padStart(3,'0');
-  var no = 'INV-'+_yr+'-'+_seq;
-  DB.invoices.unshift({ id:uid(), no, qid, qno:q.qno, customer:q.customer, title:q.title,
-    date:today(), amount:q.final, status:'unpaid', paidAmt:0, note:'' });
-  q.status = 'invoiced';
-  var _ic=document.getElementById('icnt');if(_ic)_ic.textContent=DB.invoices.length;
-  log('Invoice: ' + no + ' — ' + q.customer + ' — ₹' + fmt(q.final));
-  toast('✓ Invoice ' + no + ' created');
+  if (q.status !== 'won') { toast('Mark the quote as Won before invoicing', 'warning'); return; }
+  var amount = invoiceAmountFor(q);
+  if (!(amount > 0)) { toast('The quote total is ₹0 — nothing to invoice', 'warning'); return; }
+  // Number: INV/<financial year>/<seq>. Counter lives with the company data, only grows, void keeps its number.
+  _ensureCounters();
+  var date = today();
+  var fy = SalesUtils.financialYear(date);
+  var n = SalesUtils.nextInvoiceNo(DB.counters.invoice, fy, DB.invoices);
+  DB.counters.invoice[fy] = n.seq;
+  var inv = { id:uid(), no:n.no, fy:fy, qid:q.id, qno:q.qno, customer:q.customer, title:q.title,
+    date:date, dueDate:SalesUtils.defaultDueDate(date, 15), amount:amount, payments:[], status:'unpaid', note:'',
+    createdAt:_nowIso(), updatedAt:_nowIso() };
+  DB.invoices.unshift(inv);
+  q.status = 'invoiced'; if (!q.wonAt) q.wonAt = date; q.updatedAt = _nowIso();
+  _updateCounts();
+  log('Invoice: ' + inv.no + ' — ' + q.customer + ' — ₹' + fmt(amount));
+  toast('Invoice ' + inv.no + ' created');
   persistDB();
   go('invoices');
 }
+function viewQuoteInvoice(qid) {
+  var q = _byId(DB.quotes, qid); if (!q) return;
+  var inv = _invFor(q) || _quoteInvoices(q)[0];
+  if (!inv) { toast('No invoice found for ' + q.qno, 'warning'); return; }
+  go('invoices');
+  openInvoice(inv.id);
+}
+
+function _syncInv(inv) { inv.status = SalesUtils.invoiceStatus(inv); inv.updatedAt = _nowIso(); }
+// what to show for an invoice: derived status, plus overdue computed now
+function _invView(inv) {
+  var st = SalesUtils.invoiceStatus(inv), t = today();
+  return { status: st, paid: SalesUtils.invoicePaid(inv), balance: SalesUtils.invoiceBalance(inv),
+           overdue: SalesUtils.isOverdue(inv, t), overdueDays: SalesUtils.overdueDays(inv, t) };
+}
+function _invBadges(v) {
+  return stBadge('invoice', v.status) + (v.overdue ? ' <span class="badge badge-err" title="Past due date">Overdue '+v.overdueDays+'d</span>' : '');
+}
 
 function rInvoices() {
-  var _invF    = (typeof invFilter!=='undefined') ? invFilter : 'all';
-  var _invS    = (typeof invSearch!=='undefined') ? invSearch : '';
-  var _invSort = (typeof invSort!=='undefined') ? invSort : 'date';
-  var _invSortD = (typeof invSortDir!=='undefined') ? invSortDir : -1;
-
-  var pending  = DB.invoices.filter(function(i){return i.status!=='paid';}).reduce(function(s,i){return s+(i.amount||0);},0);
-  var paid     = DB.invoices.filter(function(i){return i.status==='paid';}).reduce(function(s,i){return s+(i.amount||0);},0);
-  var overdue  = DB.invoices.filter(function(i){return i.status==='overdue';}).length;
-  var partial  = DB.invoices.filter(function(i){return i.status==='partial';}).reduce(function(s,i){return s+(i.amount||0);},0);
+  var canAdmin = _canSalesAdmin();
+  var _invF = invFilter || 'all', _invS = invSearch || '';
+  var voidCount = DB.invoices.filter(function(i){return i.void;}).length;
+  var live = _liveInvoices();
+  var views = {}; DB.invoices.forEach(function(i){ views[i.id] = _invView(i); });
 
   if (!DB.invoices.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico" style="font-size:40px;opacity:.3">🧾</div>'+
+    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('invoice',34)+'</div>'+
     '<div class="empty-title">No invoices yet</div>'+
     '<div class="empty-sub">Mark a quote as Won, then generate an invoice from Quotes.</div>'+
     '<button class="sm bT mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
-  /* KPIs */
+  // Pending = sum of balances, Received = sum of payments (void invoices are left out)
+  var pending  = live.reduce(function(s,i){return s+views[i.id].balance;},0);
+  var received = live.reduce(function(s,i){return s+views[i.id].paid;},0);
+  var overdueL = live.filter(function(i){return views[i.id].overdue;});
+  var overdueAmt = overdueL.reduce(function(s,i){return s+views[i.id].balance;},0);
+  var paidCount = live.filter(function(i){return views[i.id].status==='paid';}).length;
+
   var kpiRow = '<div class="kpi-row-4">'+
-    '<div class="kpi"><div class="kpi-l">Total Invoices</div><div class="kpi-v">'+DB.invoices.length+'</div><div class="kpi-s"><span class="stat-chip up">'+DB.invoices.filter(function(i){return i.status==='paid';}).length+' paid</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v" style="color:var(--warn)">₹'+fmt(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">awaiting</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v" style="color:var(--ok)">₹'+fmt(paid)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
-    '<div class="kpi '+(overdue?'':'')+'"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdue?'tR':'')+'">'+overdue+'</div></div>'+
+    '<div class="kpi"><div class="kpi-l">Total Invoices</div><div class="kpi-v">'+live.length+'</div><div class="kpi-s"><span class="stat-chip up">'+paidCount+' paid</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v" style="color:var(--warn)">₹'+fmt(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v" style="color:var(--ok)">₹'+fmt(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdueL.length?'tR':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="kpi-s"><span class="stat-chip down">₹'+fmt(overdueAmt)+'</span></div>':'')+'</div>'+
   '</div>';
 
-  /* Active filter pills */
   var afs = [];
   if (_invF!=='all') afs.push({label:'Status: '+_invF, remove:"invFilter='all';go('invoices')"});
   if (_invS)         afs.push({label:'Search: '+_invS, remove:"invSearch='';go('invoices')"});
+  if (invShowVoid)   afs.push({label:'Showing void', remove:"invShowVoid=false;go('invoices')"});
 
   var searchBar = _osbHtml({
     id:'inv-osb', val:_invS, placeholder:'Search invoice no, customer, quote…',
@@ -1466,77 +1738,218 @@ function rInvoices() {
       {label:'Partial', action:"invFilter='partial';go('invoices')", active:_invF==='partial'},
       {label:'Paid',    action:"invFilter='paid';go('invoices')",    active:_invF==='paid'},
       {label:'Overdue', action:"invFilter='overdue';go('invoices')", active:_invF==='overdue'},
+      {label:'Show void ('+voidCount+')', action:"invShowVoid=!invShowVoid;go('invoices')", active:invShowVoid},
     ],
     groupBys:[],
     sortBys:[
-      {label:'Date (Newest)', action:"invSort='date';invSortDir=-1;go('invoices')",   active:_invSort==='date'&&_invSortD===-1, dir:'desc'},
-      {label:'Date (Oldest)', action:"invSort='date';invSortDir=1;go('invoices')",    active:_invSort==='date'&&_invSortD===1,  dir:'asc'},
-      {label:'Amount ↓',      action:"invSort='amount';invSortDir=-1;go('invoices')", active:_invSort==='amount', dir:'desc'},
-      {label:'Customer A→Z',  action:"invSort='customer';invSortDir=1;go('invoices')",active:_invSort==='customer'},
+      {label:'Date (Newest)', action:"invSort='date';invSortDir=-1;go('invoices')",   active:invSort==='date'&&invSortDir===-1, dir:'desc'},
+      {label:'Date (Oldest)', action:"invSort='date';invSortDir=1;go('invoices')",    active:invSort==='date'&&invSortDir===1,  dir:'asc'},
+      {label:'Amount ↓',      action:"invSort='amount';invSortDir=-1;go('invoices')", active:invSort==='amount', dir:'desc'},
+      {label:'Due date',      action:"invSort='dueDate';invSortDir=1;go('invoices')", active:invSort==='dueDate', dir:'asc'},
+      {label:'Customer A→Z',  action:"invSort='customer';invSortDir=1;go('invoices')",active:invSort==='customer'},
     ]
   });
 
-  /* Status quick tabs */
+  var inScope = DB.invoices.filter(function(i){ return invShowVoid || !i.void; });
   var tabs = '<div class="inv-tabs mb2">'+
     ['all','unpaid','partial','paid','overdue'].map(function(s){
-      var cnt = s==='all' ? DB.invoices.length : DB.invoices.filter(function(i){return i.status===s;}).length;
-      return '<button class="inv-tab'+(_invF===s?' on':'')+'" onclick="invFilter=\''+s+'\';go(\'invoices\')">'+
-        s.charAt(0).toUpperCase()+s.slice(1)+' ('+cnt+')</button>';
+      var cnt = s==='all' ? inScope.length : s==='overdue' ? inScope.filter(function(i){return views[i.id].overdue;}).length : inScope.filter(function(i){return views[i.id].status===s;}).length;
+      return '<button class="inv-tab'+(_invF===s?' on':'')+'" onclick="invFilter=\''+s+'\';go(\'invoices\')">'+stLabel(s)+' ('+cnt+')</button>';
     }).join('')+'</div>';
 
-  /* Filter + sort list */
-  var invList = DB.invoices.filter(function(i){
-    if (_invF!=='all' && i.status!==_invF) return false;
-    if (_invS && ![(i.invno||''),(i.customer||''),(i.qno||''),(i.title||'')].join(' ').toLowerCase().includes(_invS.toLowerCase())) return false;
+  var invList = inScope.filter(function(i){
+    var v = views[i.id];
+    if (_invF==='overdue') { if (!v.overdue) return false; }
+    else if (_invF!=='all' && v.status!==_invF) return false;
+    if (_invS && ![(i.no||''),(i.customer||''),(i.qno||''),(i.title||'')].join(' ').toLowerCase().includes(_invS.toLowerCase())) return false;
     return true;
   }).sort(function(a,b){
-    var av=a[_invSort]||'', bv=b[_invSort]||'';
-    return _invSortD*(av<bv?-1:av>bv?1:0);
+    var av, bv;
+    if (invSort==='amount') { av=+a.amount||0; bv=+b.amount||0; }
+    else if (invSort==='customer') { av=String(a.customer||'').toLowerCase(); bv=String(b.customer||'').toLowerCase(); }
+    else if (invSort==='dueDate') { av=String(a.dueDate||''); bv=String(b.dueDate||''); }
+    else { av=String(a.date||'')+'|'+String(a.createdAt||''); bv=String(b.date||'')+'|'+String(b.createdAt||''); }
+    return invSortDir*(av<bv?-1:av>bv?1:0);
   });
 
-  var ST_MAP = {paid:'badge-ok',unpaid:'badge-warn',partial:'badge-info',overdue:'badge-err'};
   var tableRows = invList.length ? invList.map(function(inv){
-    var stCls = ST_MAP[inv.status]||'badge-neu';
-    return '<tr onclick="openInvoice(\''+inv.id+'\')" style="cursor:pointer">'+
-      '<td><span class="mono fw7 tx-A">'+esc(inv.invno||inv.id)+'</span></td>'+
-      '<td><div class="fw6">'+esc(inv.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(inv.qno||'')+'</div></td>'+
-      '<td class="tx-sm">'+esc(inv.title||'—')+'</td>'+
+    var v = views[inv.id], id = esc(inv.id);
+    return '<tr onclick="openInvoice(this.dataset.id)" data-id="'+id+'" style="cursor:pointer'+(inv.void?';opacity:.6':'')+'">'+
+      '<td><span class="mono fw7 tx-A"'+(inv.void?' style="text-decoration:line-through"':'')+'>'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(inv.date||'')+'</div></td>'+
+      '<td><div class="fw6">'+esc(inv.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(inv.qno||'')+(inv.title?' · '+esc(inv.title):'')+'</div></td>'+
       '<td class="td-num fw7">₹'+fmt(inv.amount||0)+'</td>'+
-      '<td class="td-c"><span class="badge '+stCls+'">'+esc(inv.status||'unpaid')+'</span></td>'+
-      '<td class="tx-sm tx-m">'+esc(inv.date||'—')+'</td>'+
-      '<td class="td-c">'+
-        (inv.status!=='paid'?'<button class="xs bG" onclick="event.stopPropagation();markInvoicePaid(\''+inv.id+'\')">Mark Paid</button>':
-         '<span class="tx-xs tx-m">Paid</span>')+
-        ' <button class="xs" onclick="event.stopPropagation();printInv(\''+inv.id+'\')" title="Print">🖨</button>'+
+      '<td class="td-num">₹'+fmt(v.paid)+'</td>'+
+      '<td class="td-num fw7">₹'+fmt(v.balance)+'</td>'+
+      '<td class="td-c">'+_invBadges(v)+'</td>'+
+      '<td class="tx-sm tx-m">'+esc(inv.dueDate||'—')+'</td>'+
+      '<td class="td-c" style="white-space:nowrap">'+
+        ((canAdmin && (v.status==='unpaid'||v.status==='partial'))?'<button class="xs bG" data-id="'+id+'" onclick="event.stopPropagation();markInvoicePaid(this.dataset.id)" title="Add a payment for the full balance" aria-label="Mark invoice paid">'+svgIcon('check',13)+' Mark Paid</button> ':'')+
+        '<button class="xs" data-id="'+id+'" onclick="event.stopPropagation();printInv(this.dataset.id)" title="Print" aria-label="Print invoice">'+svgIcon('print')+'</button>'+
       '</td>'+
     '</tr>';
   }).join('') :
-  '<tr><td colspan="7" class="empty" style="padding:28px">'+
-    '<div class="empty-ico">🧾</div><div class="empty-title">No matching invoices</div>'+
-    (afs.length?'<button class="sm bG mt2" onclick="invFilter=\'all\';invSearch=\'\';go(\'invoices\')">Clear filters</button>':'')+
+  '<tr><td colspan="8" class="empty" style="padding:28px">'+
+    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('invoice',28)+'</div><div class="empty-title">No matching invoices</div>'+
+    ((afs.length||_invF!=='all')?'<button class="sm bG mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
   '</td></tr>';
 
   var toolbar = '<div class="list-toolbar">'+searchBar+
     '<span class="list-count">'+invList.length+(invList.length!==DB.invoices.length?' of '+DB.invoices.length:'')+' invoices</span>'+
-    '<button class="sm" onclick="exportInvoicesCSV()" title="Export"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14l6 4 6-4M4 10l6 4 6-4M10 2v8"/></svg></button>'+
+    '<button class="sm" onclick="exportInvoicesCSV()" title="Export" aria-label="Export invoices to CSV">'+svgIcon('doc',13)+'</button>'+
   '</div>';
 
   return '<div class="mod-wrap">'+kpiRow+tabs+toolbar+
     '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table">'+
         '<thead><tr>'+
-          '<th>Invoice #</th><th>Customer / Quote</th><th>Title</th>'+
-          '<th class="td-num">Amount</th><th class="td-c">Status</th>'+
-          '<th>Date</th><th class="td-c">Actions</th>'+
+          '<th>Invoice #</th><th>Customer / Quote</th>'+
+          '<th class="td-num">Amount</th><th class="td-num">Paid</th><th class="td-num">Balance</th><th class="td-c">Status</th>'+
+          '<th>Due</th><th class="td-c">Actions</th>'+
         '</tr></thead>'+
         '<tbody>'+tableRows+'</tbody>'+
       '</table></div></div></div>';
 }
 
+/* ── Invoice detail (formatted view, payments, void) ───────────────── */
+var _openInvId = null;
+var PAY_MODES = ['Cash','UPI','Bank Transfer','Cheque','Card','Other'];
+
+function _invDetailHtml(inv) {
+  var v = _invView(inv), canAdmin = _canSalesAdmin(), id = esc(inv.id);
+  var q = _byId(DB.quotes, inv.qid);
+  var kv = function(label, val) { return '<div><div class="tx-xs tx-m" style="text-transform:uppercase;letter-spacing:.04em">'+label+'</div><div class="fw6" style="font-size:13.5px;margin-top:2px">'+val+'</div></div>'; };
+  var pays = (inv.payments||[]).map(function(p){
+    return '<tr>'+
+      '<td>'+esc(p.date||'')+'</td><td>'+esc(p.mode||'')+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
+      '<td class="td-num fw7">₹'+fmt(p.amount)+'</td>'+
+      '<td class="td-c">'+((canAdmin&&!inv.void)?'<button class="xs bR" data-id="'+id+'" data-pid="'+esc(p.id)+'" onclick="delInvPayment(this.dataset.id,this.dataset.pid)" title="Remove this payment" aria-label="Remove payment">'+svgIcon('trash',13)+'</button>':'')+'</td>'+
+    '</tr>';
+  }).join('');
+  var payForm = (canAdmin && !inv.void && v.balance > 0) ?
+    '<div style="margin-top:14px;padding:12px;border:1px solid var(--bdr);border-radius:8px;background:var(--s1)">'+
+      '<div class="fw7 tx-sm mb2">Add payment</div>'+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+
+        '<div><label class="lbl" for="pay-date">Date</label><input id="pay-date" type="date" class="finp" value="'+esc(today())+'"></div>'+
+        '<div><label class="lbl" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" class="finp" value="'+v.balance+'"></div>'+
+        '<div><label class="lbl" for="pay-mode">Mode</label><select id="pay-mode" class="finp">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
+        '<div><label class="lbl" for="pay-note">Note</label><input id="pay-note" class="finp" maxlength="120" placeholder="Reference / cheque no."></div>'+
+      '</div>'+
+      '<div style="margin-top:10px"><button class="bA sm" data-id="'+id+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
+    '</div>' : '';
+  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">'+
+      '<span class="mono fw8" style="font-size:17px;color:var(--A)">'+esc(inv.no)+'</span>'+_invBadges(v)+
+    '</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px 18px;margin-bottom:14px">'+
+      kv('Customer', esc(inv.customer||'—'))+
+      kv('Quote', esc(inv.qno||'—'))+
+      kv('Project / Title', esc(inv.title||'—'))+
+      kv('Invoice date', esc(inv.date||'—'))+
+      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" style="padding:3px 6px" value="'+esc(inv.dueDate||'')+'" data-id="'+id+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date">' : esc(inv.dueDate||'—'))+
+    '</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Invoice amount</div><div class="mono fw8" style="font-size:16px">₹'+fmt(inv.amount)+'</div></div>'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Received</div><div class="mono fw8" style="font-size:16px;color:var(--ok)">₹'+fmt(v.paid)+'</div></div>'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Balance</div><div class="mono fw8" style="font-size:16px;color:'+(v.balance>0?'var(--warn)':'var(--ok)')+'">₹'+fmt(v.balance)+'</div></div>'+
+    '</div>'+
+    '<div class="fw7 tx-sm mb2">Payments ('+(inv.payments||[]).length+')</div>'+
+    ((inv.payments||[]).length ?
+      '<div class="tbl-scroll"><table class="mod-table" style="font-size:12.5px"><thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="td-num">Amount</th><th></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
+      '<div class="tx-sm tx-m" style="padding:8px 0">No payments recorded yet.</div>')+
+    payForm+
+    (inv.void ? '<div class="notice" style="margin-top:12px"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(String(inv.voidedAt).slice(0,10))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
+}
+function openInvoice(id) {
+  var inv = _byId(DB.invoices, id); if (!inv) return;
+  _openInvId = inv.id;
+  var canAdmin = _canSalesAdmin();
+  openMo('Invoice ' + inv.no, _invDetailHtml(inv), null);
+  _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
+    '<button class="sm" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
+    ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : ''));
+  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='640px'; }, 30);
+}
+function _refreshInvoiceViews(inv) {
+  persistDB();
+  _updateCounts();
+  if (_openInvId !== null && _eqId(_openInvId, inv.id) && document.getElementById('mo').classList.contains('on')) {
+    var b = document.getElementById('mo-b'); if (b) b.innerHTML = _invDetailHtml(inv);
+  }
+  if (PAGE === 'invoices') go('invoices');
+  if (PAGE === 'dash') go('dash');
+}
+function addInvPayment(id) {
+  if (!_needSalesAdmin()) return;
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  var date = (document.getElementById('pay-date')||{}).value || today();
+  var amt  = SalesUtils.round2((document.getElementById('pay-amt')||{}).value);
+  var mode = (document.getElementById('pay-mode')||{}).value || 'Other';
+  var note = String((document.getElementById('pay-note')||{}).value || '').trim();
+  var bal  = SalesUtils.invoiceBalance(inv);
+  if (!(amt > 0)) { toast('Enter a payment amount above 0', 'warning'); return; }
+  if (amt > bal + 0.005) { toast('Payment is more than the balance (₹' + fmt(bal) + ')', 'warning'); return; }
+  inv.payments = inv.payments || [];
+  inv.payments.push({ id:'p' + uid(), date:date, amount:amt, mode:mode, note:note, by:_userName() });
+  _syncInv(inv);
+  log('Payment ₹' + fmt(amt) + ' on ' + inv.no + ' (' + inv.status + ')');
+  toast('Payment of ₹' + fmt(amt) + ' recorded' + (inv.status === 'paid' ? ' — invoice paid' : ''));
+  _refreshInvoiceViews(inv);
+}
+function delInvPayment(id, pid) {
+  if (!_needSalesAdmin()) return;
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  var p = (inv.payments||[]).filter(function(x){ return String(x.id) === String(pid); })[0];
+  if (!p) return;
+  if (!confirm('Remove the payment of ₹' + fmt(p.amount) + ' on ' + p.date + '?')) return;
+  inv.payments = inv.payments.filter(function(x){ return x !== p; });
+  _syncInv(inv);
+  log('Payment removed from ' + inv.no + ': ₹' + fmt(p.amount));
+  _refreshInvoiceViews(inv);
+}
+function markInvoicePaid(id) {
+  if (!_needSalesAdmin()) return;
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  var bal = SalesUtils.invoiceBalance(inv);
+  if (!(bal > 0)) { toast('Invoice is already paid'); return; }
+  inv.payments = inv.payments || [];
+  inv.payments.push({ id:'p' + uid(), date:today(), amount:bal, mode:'Other', note:'Marked paid', by:_userName() });
+  _syncInv(inv);
+  log('Invoice ' + inv.no + ' marked paid (₹' + fmt(bal) + ')');
+  toast('Invoice ' + inv.no + ' marked paid');
+  _refreshInvoiceViews(inv);
+}
+function setInvDue(id, val) {
+  if (!_needSalesAdmin()) return;
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) { toast('Pick a valid due date', 'warning'); return; }
+  inv.dueDate = val; inv.updatedAt = _nowIso();
+  _refreshInvoiceViews(inv);
+}
+function voidInvoice(id) {
+  if (!_needSalesAdmin()) return;
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  if (SalesUtils.invoicePaid(inv) > 0) {
+    _infoDialog('Cannot void ' + inv.no,'This invoice has <b>₹' + fmt(SalesUtils.invoicePaid(inv)) + '</b> in payments. An invoice with payments cannot be voided; remove the payments first if they were entered by mistake.');
+    return;
+  }
+  _reasonDialog({
+    title: 'Void invoice',
+    intro: 'Void invoice <b>' + esc(inv.no) + '</b> (' + esc(inv.customer||'—') + ', ₹' + fmt(inv.amount) + ')? The number stays on record and is never reused. The quote goes back to Won.',
+    okLabel: 'Void invoice',
+    onOk: function(reason) {
+      _voidInvoiceRec(inv, reason);
+      var q = _byId(DB.quotes, inv.qid);
+      if (q && q.status === 'invoiced' && !_invFor(q)) { q.status = 'won'; q.updatedAt = _nowIso(); }
+      log('Voided invoice ' + inv.no + ' — ' + reason);
+      _refreshInvoiceViews(inv);
+      toast(inv.no + ' voided', 2500);
+    }
+  });
+}
+
 
 function printInv(id) {
   var inv = DB.invoices.find(function(i){return i.id==id;}); if(!inv) return;
-  var q   = DB.quotes.find(function(x){return x.id===inv.qid;});
+  var q   = _byId(DB.quotes, inv.qid);
 
   var W = window.open('','_blank');
   if (!W || W.closed) { toast('\u26a0 Popup blocked \u2014 allow popups and retry'); return; }
@@ -1734,7 +2147,13 @@ function openMo(a, b, c, d) {
   var title = (d !== undefined) ? b : a;
   var body  = (d !== undefined) ? c : b;
   var ok    = (d !== undefined) ? d : c;
-  if (window._moReset) window._moReset();
+  // A dialog may replace the footer buttons (see _moFooter); put the default Discard / Save back first
+  var _mf = document.getElementById('mo-f');
+  if (_mf && (_mf.getAttribute('data-custom') || !document.getElementById('mo-ok'))) {
+    _mf.innerHTML = '<button class="sm" onclick="closeMo()">Discard</button><button class="bA" id="mo-ok" onclick="moOk()">Save</button>';
+    _mf.removeAttribute('data-custom');
+  }
+  // Original openMo body below:
   _moTrigger = document.activeElement || null;
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
@@ -1828,6 +2247,7 @@ var ML = {
 };
 
 function _rAppSettings() {
+  if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div></div>';
   function _ssel(id, val, opts) {
     return '<select id="'+id+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
       opts.map(function(o){return '<option value="'+o[0]+'"'+(String(val)===String(o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')+
@@ -2628,6 +3048,11 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   }
   var ab=aB(), bom=activeBOM();
   var all=calcAllBoms()||{bomSummaries:[],totalCost:0,totalSell:0,unitCost:0,unitSell:0,fr:0,oth:0,gstAmt:0,final:0};
+  // The editable table shows ONLY the active BOM (rows of other BOMs used to appear here and edits did nothing)
+  var _allRows = rows;
+  var _actSum = all.bomSummaries[BLD.activeBom] || all.bomSummaries[0];
+  rows = _actSum ? _actSum.rows : [];
+  miss = rows.filter(function(r){return r.rate===0;}).length;
   var bomMgn=(bom.margin!==null&&bom.margin!==undefined)?bom.margin:BLD.margin;
 
   var prodOptsStr='';
@@ -2748,7 +3173,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="sum-total"><span class="fw7">FINAL</span><span class="sum-v" id="sf">\u20b9'+fmt(all.final)+'</span></div>'+
       '<div class="lbl mt3">Default Margin %</div>'+
       '<div class="mg-row"><input type="range" id="mg-rng" min="5" max="60" value="'+BLD.margin+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+BLD.margin+'%</div></div>'+
-      rBreak(rows)+
+      rBreak(_allRows)+
     '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button class="sm bG" onclick="BLD.step=1;go(\'build\')">← Back</button>'+
       '<div style="flex:1"></div>'+
@@ -3194,7 +3619,12 @@ function onBrand(id,bid){
   autoSaveSchedule();
 }
 function onNote(id,val){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(it)it.note=val;}
-function addRow(){bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:'misc',bid:'branded',qty:1,cr:null,mr:null,note:''});go('build');}
+function addRow(){
+  // new rows start on the first product and the first active brand (never made-up ids)
+  var _p0=DB.products[0], _b0=aB()[0];
+  if(!_p0){toast('Add a product in Masters first','warning');return;}
+  if(!_b0){toast('Add an active brand in Masters first','warning');return;}
+  bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
 function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
 function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('\u26a0 Select a brand');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;});go('build');}
@@ -3214,10 +3644,31 @@ function onRate(id,val){
 function resetRate(id){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;it.cr=null;var rate=effRate(it),tot=rate*it.qty;var re=document.getElementById('brt'+id);if(re){re.value=rate;re.classList.remove('cr');}var te=document.getElementById('btot'+id);if(te)te.textContent='\u20b9'+fmt(tot);updSum();}
 
 /* ═══════════════════════════════════════════════════════════
-   newQuote OVERRIDE
+   Estimate lifecycle: new / open / save, unsaved-changes check
 ═══════════════════════════════════════════════════════════ */
-function newQuote(){
+// "Unsaved changes" = the estimate differs from how it looked when it was started, opened or last saved.
+var _bldBase = null;
+function _bldSig() {
+  if (!BLD || !BLD.boms) return '';
+  try {
+    return JSON.stringify([BLD.qno,BLD.date,BLD.title,BLD.customer,BLD.project,BLD.site,BLD.margin,BLD.freight,BLD.other,BLD.gst,BLD.discount,BLD.terms,BLD.delivery,BLD.validity,
+      BLD.boms.map(function(b){return [b.name,b.tmplId,b.margin,b.qty,(b.items||[]).map(function(i){return [i.pid,i.bid,i.qty,i.cr,i.mr,i.note];})];})]);
+  } catch (e) { return ''; }
+}
+function _bldMarkClean() { _bldBase = _bldSig(); }
+function _bldDirty() { return !!(BLD && BLD.boms) && _bldSig() !== _bldBase; }
+// true = go ahead (nothing to lose, or the user agreed to discard)
+function _confirmDiscardBld(what) {
+  if (!_bldDirty()) return true;
+  return confirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?');
+}
+
+/* newQuote: returns false when the user keeps the current estimate. force===true skips the check. */
+function newQuote(force){
+  var wasDirty = _bldDirty();
+  if (force !== true && !_confirmDiscardBld('start a new estimate')) return false;
   undoReset();
+  if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
   BLD={
     step:1, qno:autoQno(), date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
@@ -3227,15 +3678,18 @@ function newQuote(){
     delivery:CO.deliveryDefault||'7-8 Working Days',
     validity:CO.validityDefault||'30 Days',
   };
+  _bldMarkClean();
   go('build');
+  return true;
 }
 
-/* ═══════════════════════════════════════════════════════════
-   editQ OVERRIDE
-═══════════════════════════════════════════════════════════ */
+/* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
 function editQ(id){
+  var q=_byId(DB.quotes,id);if(!q)return;
+  if (q.status==='void') { toast(q.qno+' is void and cannot be edited', 'warning'); return; }
+  if (!_canSalesAdmin() && q.status!=='draft') { toast('Your role can edit draft quotes only', 'warning'); return; }
+  if (!_confirmDiscardBld('open ' + q.qno)) return;
   undoReset();
-  var q=DB.quotes.find(function(q){return String(q.id)===String(id);});if(!q)return;
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:q.margin||20})];
   boms.forEach(function(b){ if(!b.qty||isNaN(+b.qty)||+b.qty<1)b.qty=1; if(!b.items)b.items=[]; });
   BLD={step:2,qno:q.qno,date:q.date,title:q.title,
@@ -3243,46 +3697,81 @@ function editQ(id){
     boms:boms,activeBom:0,margin:q.margin||20,freight:q.freight||0,other:q.other||0,gst:q.gst||false,discount:q.discount||0,
     terms:q.terms||CO.termsDefault,delivery:q.delivery||CO.deliveryDefault,validity:q.validity||CO.validityDefault,
     _origId:q.id};
+  _bldMarkClean();
   go('build');
 }
 
 /* ═══════════════════════════════════════════════════════════
-   saveQuote OVERRIDE
+   saveQuote
+   - matched by id only, never by number
+   - a NEW quote whose number already exists asks before taking the next free number
+   - an edit merges into the old record (notes, share data, createdAt, status survive) and stamps updatedAt
 ═══════════════════════════════════════════════════════════ */
 function saveQuote(){
-  if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast(' BOM is empty — add at least one item');return;}
+  if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('BOM is empty — add at least one item', 'warning');return;}
   if(!BLD.customer||!BLD.customer.trim()){
-    toast('ℹ Tip: add customer name before sharing', 3000);
+    toast('Tip: add customer name before sharing', 3000);
   }
+  _ensureCounters();
+  var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
+  if (BLD._origId && !old) { delete BLD._origId; toast('The original quote no longer exists — saving as a new quote', 3500); }
+  if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return; }
+
+  // number: required, and not used by any other quote
+  var qno = String(BLD.qno || '').trim();
+  if (!qno) { toast('Enter a quote number', 'warning'); return; }
+  var clash = SalesUtils.findQuoteNoClash(DB.quotes, qno, old ? old.id : undefined);
+  if (clash) {
+    if (old) { toast('Quote number ' + qno + ' is already used by another quote. Change the number and save again.', 4500, 'error'); return; }
+    var nxt = autoQno();
+    if (!confirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?')) return;
+    qno = nxt; BLD.qno = nxt;
+    var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
+  }
+
   var all=calcAllBoms();
+  var now=_nowIso();
   var q={
-    id:uid(),qno:BLD.qno,title:BLD.title,customer:BLD.customer,
+    qno:qno,title:BLD.title,customer:BLD.customer,
     project:BLD.project,site:BLD.site||'',date:BLD.date,
     boms:JSON.parse(JSON.stringify(BLD.boms)),
     items:JSON.parse(JSON.stringify((BLD.boms[0]&&BLD.boms[0].items)||[])),
     margin:BLD.margin,freight:all.fr,other:all.oth,gst:BLD.gst,discount:BLD.discount||0,
     terms:BLD.terms,delivery:BLD.delivery,validity:BLD.validity,
     cost:all.totalCost,sell:all.totalSell+all.fr+all.oth,discAmt:all.discAmt||0,final:all.final,
-    note:CO.noteDefault||'', status:'draft', savedAt:new Date().toISOString(),
+    savedAt:now, updatedAt:now
   };
-  var ei = -1;
-  if (BLD._origId) ei = DB.quotes.findIndex(function(x){return x.id===BLD._origId;});
-  if (ei<0) ei = DB.quotes.findIndex(function(x){return x.qno===q.qno;});
-  if (ei>=0) { var origId=DB.quotes[ei].id; var origSt=DB.quotes[ei].status||'draft'; DB.quotes[ei]=Object.assign({},q,{id:origId,status:origSt}); }
-  else DB.quotes.unshift(q);
-  var _qc=document.getElementById('qcnt');if(_qc)_qc.textContent=DB.quotes.length;
-  var _li = DB.invoices.find(function(i){return String(i.qid)===String(q.id)||String(i.qid)===String(BLD._origId||'');});
-  if (_li && _li.status!=='paid') { _li.amount=q.final; log('Invoice '+_li.no+' synced \u20b9'+fmt(q.final)); }
+  var saved;
+  if (old) {
+    // keep everything the builder does not know about: notes, share data, createdAt, status, wonAt, note ...
+    saved = Object.assign({}, old, q, { id: old.id });
+    DB.quotes[DB.quotes.indexOf(old)] = saved;
+  } else {
+    saved = Object.assign({ id: uid(), status: 'draft', createdAt: now, note: CO.noteDefault || '' }, q);
+    DB.quotes.unshift(saved);
+  }
+  // counter follows the highest number ever saved with our prefix (never goes down)
+  var seq = SalesUtils.seqForPrefix(saved.qno, _quotePrefix());
+  if (isFinite(seq) && seq > DB.counters.quote) DB.counters.quote = seq;
+
+  // an existing invoice follows the quote total until money has been received
+  var _li = _invFor(saved);
+  if (_li && invoiceAmountFor(saved) !== _li.amount) {
+    if (SalesUtils.invoicePaid(_li) > 0) toast('Invoice ' + _li.no + ' keeps its amount (payments already recorded)', 4500, 'warning');
+    else { _li.amount = invoiceAmountFor(saved); _syncInv(_li); log('Invoice '+_li.no+' synced ₹'+fmt(_li.amount)); }
+  }
   try {
     persistDB();
     autoSaveClear();
-    log('Quote saved: '+q.qno+' \u2014 \u20b9'+fmt(q.final));
-    
-    toast('\u2713 '+q.qno+' saved \u2014 \u20b9'+fmt(q.final||0));
+    BLD._origId = saved.id;          // later saves of this estimate update this quote
+    _bldMarkClean();
+    _updateCounts();
+    log('Quote saved: '+saved.qno+' — ₹'+fmt(invoiceAmountFor(saved)));
+    toast(saved.qno+' saved — ₹'+fmt(invoiceAmountFor(saved)||0));
     go('quotes');
   } catch(e) {
     console.error('saveQuote failed:', e);
-    toast('\u26a0 Save failed: '+e.message, 5000, 'error');
+    toast('Save failed: '+e.message, 5000, 'error');
   }
 }
 
@@ -3773,6 +4262,7 @@ var _gsQ = '', _gsActive = -1, _gsResults = [], _gsFilter = 'all', _gsDebounce =
 var _gsFilters = [
   {k:'all',     label:'All',       icon:'&#x1F50E;'},
   {k:'quotes',  label:'Quotes',    icon:'&#x1F4CB;'},
+  {k:'invoices', label:'Invoices',  icon:'&#x1F9FE;'},
   {k:'boms',    label:'Templates', icon:'&#x1F4D0;'},
   {k:'products',label:'Products',  icon:'&#x1F5C2;&#xFE0F;'},
   {k:'brands',  label:'Brands',    icon:'&#x1F3F7;&#xFE0F;'},
@@ -3785,18 +4275,19 @@ function gSearchInput(val) {
   _gsActive = -1;
   clearTimeout(_gsDebounce);
   _gsDebounce = setTimeout(function(){ gSearchRender(); }, 120);
-  var panel = document.getElementById('osearchResults');
-  var _osp=document.getElementById('osearchPanel');if(_osp){_osp.style.display=_gsQ.length>0?'block':'none';}if (panel) panel.style.display = _gsQ.length > 0 ? 'block' : 'none';
 }
 
 function gSearchFocus() {
-  var panel = document.getElementById('osearchResults');
-  if (panel && _gsQ.length > 0) panel.style.display = 'block';
+  if (_gsQ.length > 0) gSearchRender();
 }
 
 function gSearchKey(e) {
-  if (e.key==='Escape'){gSearchClear();return;}
-  if (e.key==='Enter'){e.preventDefault();if(_gsActive>=0)gSearchGo(_gsActive);return;}
+  if (e.key==='Escape') {
+    e.stopPropagation();                         // first Esc clears the text, second Esc closes the panel
+    if (_gsQ) gSearchClear(); else closeOdooSearch();
+    return;
+  }
+  if (e.key==='Enter'){e.preventDefault();var _n=document.querySelectorAll('.gs-item');if(_gsActive<0&&_n.length)_gsActive=0;if(_gsActive>=0)gSearchGo(_gsActive);return;}
   var items=document.querySelectorAll('.gs-item'); if(!items.length)return;
   if(e.key==='ArrowDown'){e.preventDefault();_gsActive=Math.min(_gsActive+1,items.length-1);gSearchHighlight(items);}
   else if(e.key==='ArrowUp'){e.preventDefault();_gsActive=Math.max(_gsActive-1,0);gSearchHighlight(items);}
@@ -3808,11 +4299,13 @@ function gSearchHighlight(items) {
 }
 
 function gSearchClear() {
-  _gsQ = '';
-  var inp = document.getElementById('gsearch');
-  if (inp) inp.value = '';
+  _gsQ = ''; _gsActive = -1; _gsResults = [];
+  var inp = document.getElementById('osearchInput');
+  if (inp) { inp.value = ''; inp.focus(); }
   var panel = document.getElementById('osearchResults');
-  if (panel) panel.style.display = 'none';
+  if (panel) panel.innerHTML = '';
+  var bar = document.getElementById('osearch-filters');
+  if (bar) bar.innerHTML = '';
 }
 
 function gSearchSetFilter(f) {
@@ -3832,12 +4325,14 @@ function gSearch(q, filter) {
     conditions[key] = val; return '';
   }).trim();
 
+  var _cost = _canViewCost();
   function matchCond(obj) {
     for (var k in conditions) {
       var cv = conditions[k];
+      if (!_cost && (k === 'margin' || k === 'mgn' || k === 'markup' || k === 'cost' || k === 'sell')) continue;   // cost-based filters are for admin / manager only
       if (k === 'status' && obj.status && !obj.status.startsWith(cv)) return false;
       if (k === 'cat' && obj.cat && !obj.cat.toLowerCase().includes(cv)) return false;
-      if ((k === 'margin' || k === 'mgn') && obj.margin !== undefined && obj.margin !== null) {
+      if ((k === 'margin' || k === 'mgn' || k === 'markup') && obj.margin !== undefined && obj.margin !== null) {
         var num = parseFloat(cv.replace(/[<>]/g,''));
         if (cv.startsWith('>') && !(obj.margin > num)) return false;
         if (cv.startsWith('<') && !(obj.margin < num)) return false;
@@ -3867,8 +4362,26 @@ function gSearch(q, filter) {
           type: 'quote', id: q.id,
           title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
           sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(q.final||q.sell),
-          tag: q.status, tagClass: {draft:'tR',sent:'tB',won:'tT',lost:'tR',invoiced:'tA'}[q.status]||'',
-          icon: '\ud83d\udccb', action: function(id){ return function(){ editQ(id); gSearchClear(); }; }(q.id)
+          tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
+          icon: '\ud83d\udccb',
+          action: function(id){ return function(){ var qq = _byId(DB.quotes,id); if (qq && qq.status==='void') { go('quotes'); toast('That quote is void', 'warning'); } else editQ(id); }; }(q.id)
+        });
+      }
+    });
+  }
+
+  // ── INVOICES ──
+  if (filter === 'all' || filter === 'invoices') {
+    DB.invoices.forEach(function(inv) {
+      var text = [inv.no, inv.customer, inv.qno, inv.title, inv.status].filter(Boolean).join(' ');
+      if ((matchText(text) || !cleanQ) && matchCond({status: inv.status, date: inv.date})) {
+        var v = _invView(inv);
+        results.push({
+          type: 'invoice', id: inv.id,
+          title: (inv.no||'Invoice') + ' \u2014 ' + (inv.customer||'No customer'),
+          sub: (inv.qno||'') + ' \u00b7 \u20b9' + fmt(inv.amount) + (v.status === 'void' ? ' \u00b7 void' : ' \u00b7 balance \u20b9' + fmt(v.balance)),
+          tag: v.overdue ? 'overdue' : v.status, tagClass: {paid:'tT',partial:'tB',unpaid:'tA',overdue:'tR',void:''}[v.overdue?'overdue':v.status]||'',
+          icon: '\ud83e\uddfe', action: function(id){ return function(){ go('invoices'); openInvoice(id); }; }(inv.id)
         });
       }
     });
@@ -3883,10 +4396,10 @@ function gSearch(q, filter) {
         results.push({
           type: 'bom', id: b.id,
           title: b.n,
-          sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + ' items \u00b7 \u20b9' + fmt(cost),
+          sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + ' items' + (_canViewCost() ? ' \u00b7 \u20b9' + fmt(cost) : ''),
           tag: b.cat, tagClass: 'tA',
           icon: '\ud83d\udcd0',
-          action: function(bid){ return function(){ showBomBreakdown(bid); gSearchClear(); }; }(b.id)
+          action: function(bid){ return function(){ showBomBreakdown(bid); }; }(b.id)
         });
       }
     });
@@ -3903,7 +4416,7 @@ function gSearch(q, filter) {
           sub: p.cat + (p.spec?' \u00b7 '+p.spec:''),
           tag: p.cat, tagClass: '',
           icon: '\ud83d\uddc2\ufe0f',
-          action: function(){ go('masters'); mTab='products'; gSearchClear(); }
+          action: function(){ mTab='products'; go('masters'); }
         });
       }
     });
@@ -3920,7 +4433,7 @@ function gSearch(q, filter) {
           sub: b.cat + (b.note?' \u00b7 '+b.note:'') + (b.on?'':' \u00b7 Inactive'),
           tag: b.on?'Active':'Off', tagClass: b.on?'tT':'tR',
           icon: '\ud83c\udff7\ufe0f',
-          action: function(){ go('masters'); mTab='brands'; gSearchClear(); }
+          action: function(){ mTab='brands'; go('masters'); }
         });
       }
     });
@@ -3938,32 +4451,30 @@ function gSearch(q, filter) {
           sub:(cust.city||'')+(cust.phone?' · '+cust.phone:'')+(qc?' · '+qc+' quote'+(qc!==1?'s':''):''),
           tag:'Customer',tagClass:'tB',
           icon:'',
-          action:function(){go('customers');gSearchClear();}
+          action:function(){go('customers');}
         });
       }
     });
   }
 
-  // ── PRICE ENTRIES ──
+  // ── PRICE ENTRIES ──  (brand x product, so ids that contain "_" are no problem)
   if (filter === 'price') {
-    var seen = {};
-    Object.keys(DB.prices).forEach(function(key) {
-      var parts = key.split('_');
-      if (parts.length < 2) return;
-      var bid = parts[0], pid = parts.slice(1).join('_');
-      var b = gB(bid), p = gPr(pid);
-      if (!b || !p) return;
-      var text = [b.n, p.n, p.cat].join(' ');
-      if (matchText(text) || !cleanQ) {
-        results.push({
-          type: 'price',
-          title: p.n + ' \u2014 ' + b.n,
-          sub: p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[key]),
-          tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'tT',
-          icon: '\ud83d\udcb0',
-          action: function(pf){ return function(){ pmFilter = pf; go('price'); gSearchClear(); }; }(p.n)
-        });
-      }
+    DB.brands.forEach(function(b) {
+      DB.products.forEach(function(p) {
+        var key = b.id + '_' + p.id;
+        if (!Object.prototype.hasOwnProperty.call(DB.prices, key)) return;
+        var text = [b.n, p.n, p.cat].join(' ');
+        if (matchText(text) || !cleanQ) {
+          results.push({
+            type: 'price',
+            title: p.n + ' \u2014 ' + b.n,
+            sub: p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[key]),
+            tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'tT',
+            icon: '\ud83d\udcb0',
+            action: function(pf){ return function(){ pmFilter = pf; go('price'); }; }(p.n)
+          });
+        }
+      });
     });
   }
 
@@ -3973,44 +4484,42 @@ function gSearch(q, filter) {
 // ── RENDER SEARCH PANEL ────────────────────────────────────────
 function gSearchRender() {
   var panel = document.getElementById('osearchResults');
+  var bar = document.getElementById('osearch-filters');
   if (!panel) return;
-  if (!_gsQ) { panel.style.display='none'; return; }
+  if (!_gsQ) { panel.innerHTML = ''; if (bar) bar.innerHTML = ''; return; }
 
   _gsResults = gSearch(_gsQ, _gsFilter);
 
-  // Filter bar
-  var filterBar = '<div class="gs-filter-bar">' +
-    _gsFilters.map(function(f){
+  // Filter chips live in #osearch-filters (below the input row)
+  if (bar) {
+    bar.innerHTML = _gsFilters.map(function(f){
       var cnt = gSearch(_gsQ, f.k).length;
-      return '<div class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" onclick="gSearchSetFilter(\''+f.k+'\')">'+
+      return '<button type="button" class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" data-f="'+f.k+'" onclick="gSearchSetFilter(this.dataset.f)">'+
         f.icon+' '+f.label+' <span style="opacity:.7;font-size:10px">('+cnt+')</span>'+
-      '</div>';
-    }).join('') +
-    // Conditional search hint
-    '<div style="margin-left:auto;font-size:10.5px;color:var(--t3);padding:4px 6px;align-self:center">'+
-      'Try: <b>status:won</b> &nbsp; <b>margin:&gt;20</b> &nbsp; <b>cat:DCDB</b>'+
-    '</div>'+
-  '</div>';
+      '</button>';
+    }).join('');
+  }
 
   if (!_gsResults.length) {
-    panel.innerHTML = filterBar +
+    panel.innerHTML =
       '<div class="gs-empty">\ud83d\udd0d No results for <b>"'+esc(_gsQ)+'"</b><br>' +
       '<span style="font-size:11.5px;color:var(--t3);margin-top:4px;display:block">Try a different keyword or use conditions like <b>status:won</b></span></div>';
-    panel.style.display = 'block'; return;
+    return;
   }
 
   // Group by type
   var groups = {};
-  var typeLabels = {quote:'\ud83d\udccb Quotes', bom:'\ud83d\udcd0 Templates', product:'\ud83d\uddc2\ufe0f Products', brand:'\ud83c\udff7\ufe0f Brands', price:'\ud83d\udcb0 Prices'};
+  var typeLabels = {quote:'\ud83d\udccb Quotes', invoice:'\ud83e\uddfe Invoices', customer:'\ud83d\udc64 Customers', bom:'\ud83d\udcd0 Templates', product:'\ud83d\uddc2\ufe0f Products', brand:'\ud83c\udff7\ufe0f Brands', price:'\ud83d\udcb0 Prices'};
   _gsResults.forEach(function(r){ if (!groups[r.type]) groups[r.type] = []; groups[r.type].push(r); });
 
-  var html = filterBar;
-  var itemIdx = 0;
-  ['quote','bom','product','brand','price'].forEach(function(type) {
+  var html = '';
+  var itemIdx = 0, shown = [];
+  ['quote','invoice','customer','bom','product','brand','price'].forEach(function(type) {
     if (!groups[type]) return;
     html += '<div class="gs-section">'+typeLabels[type]+' ('+groups[type].length+')</div>';
     groups[type].slice(0,8).forEach(function(r) {
-      html += '<div class="gs-item" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
+      shown.push(r);
+      html += '<div class="gs-item" role="option" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
         '<div class="gs-ico">'+r.icon+'</div>'+
         '<div style="flex:1;min-width:0">'+
           '<div class="gs-main">'+esc(r.title)+'</div>'+
@@ -4021,56 +4530,68 @@ function gSearchRender() {
       itemIdx++;
     });
   });
-
+  _gsResults = shown;           // index in the panel == index in _gsResults (only the first 8 per group are shown)
   panel.innerHTML = html;
-  panel.style.display = 'block';
 }
 
 function gSearchGo(idx) {
-  try { if (_gsResults[idx] && typeof _gsResults[idx].action==='function') _gsResults[idx].action(); }
-  catch(e) { toast(' Error: '+e.message); }
+  var r = _gsResults[idx];
+  if (!r || typeof r.action !== 'function') return;
+  closeOdooSearch();            // selecting a result closes the panel
+  try { r.action(); }
+  catch(e) { toast('Error: '+e.message, 'error'); }
 }
 
-// ── KEYBOARD SHORTCUT ─────────────────────────────────────────
+// ── KEYBOARD SHORTCUTS (Esc / Ctrl+S / Ctrl+N / Ctrl+K are in _initGlobalKeys) ──
+// true when the key press belongs to a text field (typing, native undo, etc.)
+function _isTextTarget(el) {
+  if (!el) return false;
+  var t = el.tagName;
+  if (t === 'TEXTAREA' || t === 'SELECT') return true;
+  if (el.isContentEditable) return true;
+  if (t === 'INPUT') return !/^(checkbox|radio|range|button|submit|reset|color|file|image)$/i.test(el.type || 'text');
+  return false;
+}
 document.addEventListener('keydown', function(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-    e.preventDefault();
-    openCmdPal(); return;
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-    e.preventDefault();
-    var inp = document.getElementById('gsearch');
-    if (inp) { inp.focus(); inp.select(); }
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-    e.preventDefault();
-    if (PAGE==='build') { saveQuote(); }
+  var mod = e.ctrlKey || e.metaKey;
+  var typing = _isTextTarget(document.activeElement);
+  // Undo / redo of the estimate must not steal Ctrl+Z from text fields (they keep their own undo)
+  if (mod && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+    if (typing) return;
+    if (PAGE==='build') { e.preventDefault(); bldUndo(); }
     return;
   }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-    e.preventDefault();
-    if (PAGE==='build') bldUndo();
+  if ((mod && e.shiftKey && (e.key === 'z' || e.key === 'Z')) || (mod && (e.key === 'y' || e.key === 'Y'))) {
+    if (typing) return;
+    if (PAGE==='build') { e.preventDefault(); bldRedo(); }
     return;
   }
-  if (((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') || ((e.ctrlKey || e.metaKey) && e.key === 'y')) {
-    e.preventDefault();
-    if (PAGE==='build') bldRedo();
-    return;
-  }
-  if (!e.ctrlKey && !e.metaKey && !e.altKey &&
-      document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
+  if (!mod && !e.altKey && !typing && !document.getElementById('mo').classList.contains('on')) {
     if (e.key==='d'||e.key==='D') { e.preventDefault(); go('dash'); return; }
     if (e.key==='n'||e.key==='N') { e.preventDefault(); newQuote(); return; }
     if (e.key==='q'||e.key==='Q') { e.preventDefault(); go('quotes'); return; }
     if (e.key==='p'||e.key==='P') { e.preventDefault(); go('price'); return; }
-  }
-  if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
-    e.preventDefault();
-    var inp = document.getElementById('gsearch');
-    if (inp) inp.focus();
+    if (e.key === '/') { e.preventDefault(); openOdooSearch(); return; }
   }
 });
 
+
+// Bring older saved quotes / invoices to the current shape (idempotent, runs after every load):
+// one lowercase status set, inv.no (not invno), payments array, due dates, counters caught up with existing numbers.
+function _normaliseSalesData() {
+  _ensureCounters();
+  var t = today();
+  DB.quotes.forEach(function(q) {
+    q.status = SalesUtils.normStatus(q.status);
+    if (!q.createdAt && q.savedAt) q.createdAt = q.savedAt;
+  });
+  DB.invoices.forEach(function(i) { SalesUtils.migrateInvoice(i, t); });
+  DB.counters.quote = SalesUtils.lastQuoteSeq(DB.counters.quote, DB.quotes, _quotePrefix());
+  DB.invoices.forEach(function(i) {
+    var p = SalesUtils.parseInvoiceNo(i.no);
+    if (p && p.seq > (DB.counters.invoice[p.fy] || 0)) DB.counters.invoice[p.fy] = p.seq;
+  });
+}
 
 // Safe init — works whether DOM is ready or not
 /* ════════════════════════════════════════════════════
@@ -4192,7 +4713,7 @@ function _initApp() {
   if (!DB.activity) DB.activity = [];
   if (typeof _loadRecent==='function') _loadRecent();
   if (typeof _restoreSidebarState==='function') _restoreSidebarState();
-  newQuote();
+  newQuote(true);
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
   setTimeout(checkDraftRestore, 800);
@@ -4310,7 +4831,7 @@ function htSection(num, ico, title, desc, rows) {
 function showKeyboardShortcuts() {
   var shortcuts = [
     ['Ctrl + K', 'Open global search'],
-    ['/', 'Focus search (when not in input)'],
+    ['/', 'Open global search (when not typing)'],
     ['↑↓', 'Navigate search results'],
     ['Enter', 'Open selected result'],
     ['Esc', 'Close search / modal'],
@@ -4381,18 +4902,24 @@ function drawDashCharts() {
   }, 80);
 }
 
+// Chart values come from the same helper as the KPI cards: payable total (final), void quotes left out.
+function _chartEmpty(ctx, W, H, msg) {
+  var _t3c = getComputedStyle(document.documentElement).getPropertyValue('--t3').trim() || '#9AA0AC';
+  ctx.fillStyle = _t3c; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(msg, W/2, H/2);
+}
 function drawPipelineBar() {
   var cv = document.getElementById('cv-pipeline');
   if (!cv) return;
   var ctx = cv.getContext('2d');
   var W = cv.width, H = cv.height;
   ctx.clearRect(0,0,W,H);
+  var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
   var statuses = ['draft','sent','won','lost','invoiced'];
   var colors   = ['#aaa090','#1848a0','#0b6960','#b31818','#c8700a'];
   var labels   = ['Draft','Sent','Won','Lost','Invoiced'];
-  var vals = statuses.map(function(s){
-    return DB.quotes.filter(function(q){return q.status===s;}).reduce(function(sum,q){return sum+(q.sell||0);},0);
-  });
+  var vals = statuses.map(function(s){ return D.byStatus[s].value; });
+  if (!D.total) { _chartEmpty(ctx, W, H, 'No quotes yet'); return; }
   var max = Math.max.apply(null, vals) || 1;
   var bw = Math.floor((W-40) / statuses.length) - 6;
   statuses.forEach(function(s,i) {
@@ -4422,17 +4949,15 @@ function drawWinRateDonut() {
   var ctx = cv.getContext('2d');
   var W = cv.width, H = cv.height;
   ctx.clearRect(0,0,W,H);
-  var won  = DB.quotes.filter(function(q){return q.status==='won';}).length;
-  var lost = DB.quotes.filter(function(q){return q.status==='lost';}).length;
+  var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
+  var won = D.wonCount, lost = D.lostCount;       // won includes invoiced
   var total = won + lost;
-  var cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 10, ri = r*0.58;
+  var cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 10;
   if (total === 0) {
     ctx.strokeStyle = '#e0dbd0';
     ctx.lineWidth = 14;
     ctx.beginPath(); ctx.arc(cx,cy,r-7,0,Math.PI*2); ctx.stroke();
-    var _t3c=getComputedStyle(document.documentElement).getPropertyValue('--t3').trim()||'#aaa090';
-    ctx.fillStyle = _t3c; ctx.font = '11px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('No data', cx, cy+4);
+    _chartEmpty(ctx, W, H + 8, 'No decided quotes');
     return;
   }
   var winAngle = (won/total)*Math.PI*2;
@@ -4449,29 +4974,21 @@ function drawWinRateDonut() {
   ctx.fillText('Win Rate', cx, cy+16);
 }
 
+function _wonDateOf(q) {
+  // date the quote was won; older records without wonAt fall back to the invoice date, then the quote date
+  if (q.wonAt) return q.wonAt;
+  var inv = (DB.invoices||[]).filter(function(i){ return _eqId(i.qid, q.id) && !i.void; })[0];
+  return (inv && inv.date) || q.date || '';
+}
 function drawMonthlyBar() {
   var cv = document.getElementById('cv-monthly');
   if (!cv) return;
   var ctx = cv.getContext('2d');
   var W = cv.width, H = cv.height;
   ctx.clearRect(0,0,W,H);
-  // Last 6 months
-  var months = [];
-  var now = new Date();
-  for (var m=5; m>=0; m--) {
-    var d = new Date(now.getFullYear(), now.getMonth()-m, 1);
-    months.push({
-      label: d.toLocaleString('default',{month:'short'}),
-      year: d.getFullYear(), month: d.getMonth()
-    });
-  }
-  var vals = months.map(function(mo) {
-    return DB.quotes.filter(function(q){
-      if (!q.savedAt) return false;
-      var d = new Date(q.savedAt);
-      return d.getFullYear()===mo.year && d.getMonth()===mo.month && q.status==='won';
-    }).reduce(function(s,q){return s+(q.sell||0);},0);
-  });
+  var months = SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), 6, _wonDateOf);
+  var vals = months.map(function(m){ return m.value; });
+  if (!vals.some(function(v){ return v > 0; })) { _chartEmpty(ctx, W, H, 'No won quotes yet'); return; }
   var max = Math.max.apply(null,vals)||1;
   var bw = Math.floor((W-30)/months.length) - 4;
   months.forEach(function(mo,i){
@@ -4481,7 +4998,7 @@ function drawMonthlyBar() {
     ctx.fillStyle = vals[i]>0 ? '#c8700a' : '#e4e0d8';
     ctx.fillRect(x,y,bw,bh);
     ctx.fillStyle = '#78705e'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-    ctx.fillText(mo.label, x+bw/2, H-8);
+    ctx.fillText(new Date(mo.year, mo.month, 1).toLocaleString('en-IN',{month:'short'}), x+bw/2, H-8);
     if (vals[i]>0) {
       ctx.fillStyle='#7c3e04'; ctx.font='bold 9px sans-serif';
       ctx.fillText(fmtK(vals[i]), x+bw/2, y-3);
@@ -4499,27 +5016,30 @@ function fmtK(n) {
 
 /* ── 3. EXPORT (CSV) ──────────────────────────────────────── */
 function exportQuotesCSV() {
-  var rows = [['Quote No','Customer','Project','Site','Date','Status','Cost','Sub-Total','Margin%','Discount%','Disc.Amt','Net Payable','GST','Saved At','BOMs']];
+  var cost = _canViewCost();
+  var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(['Sub-Total']).concat(cost?['Markup%']:[]).concat(['Discount%','Disc.Amt','Net Payable','GST','Saved At','BOMs','Void reason']);
+  var rows = [head];
   DB.quotes.forEach(function(q){
-    rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'',
-      q.status||'', q.cost||0, q.sell||0, q.margin||0, q.discount||0, q.discAmt||0, q.final||0,
-      q.gst?'Yes':'No', q.savedAt||'', (q.boms||[]).length]);
+    rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[]).concat([q.sell||0]).concat(cost?[q.margin||0]:[]).concat([
+      q.discount||0, q.discAmt||0, invoiceAmountFor(q), q.gst?'Yes':'No', q.savedAt||'', (q.boms||[]).length, q.voidReason||'']));
   });
   downloadCSV('MY_SOLAR_Quotes_'+today()+'.csv', rows);
-  toast('\u2713 Exported '+DB.quotes.length+' quotes');
+  toast('Exported '+DB.quotes.length+' quotes');
 }
 
 function exportInvoicesCSV() {
-  var rows = [['Invoice No','Quote No','Customer','Title','Date','Amount','Status','Note','UPI']];
+  var rows = [['Invoice No','Quote No','Customer','Title','Date','Due Date','Amount','Received','Balance','Status','Note','UPI']];
   DB.invoices.forEach(function(i){
-    rows.push([i.no,i.qno,i.customer||'',i.title||'',i.date,i.amount,i.status,i.note||'',CO.upi||'']);
+    rows.push([i.no,i.qno,i.customer||'',i.title||'',i.date,i.dueDate||'',i.amount,SalesUtils.invoicePaid(i),SalesUtils.invoiceBalance(i),SalesUtils.invoiceStatus(i),i.note||'',CO.upi||'']);
   });
-  downloadCSV('MY_SOLAR_Invoices_'+today()+'.csv', rows);
-  toast('✓ Invoices exported');
+  downloadCSV('MySolar_Invoices_'+today()+'.csv', rows);
+  toast('Invoices exported');
 }
 function exportPurchaseCSV() {
+  if (!_canViewCost()) { toast('Purchase rates are for admin / manager only', 'warning'); return; }
   var rows = [['Quote No','Customer','Date','Items','Total ₹']];
   DB.purchases.forEach(function(p){
+    if (p.void) return;
     var tc = p.items.reduce(function(s,i){return s+i.qty*i.pRate;},0);
     rows.push([p.qno,p.customer||'',p.date,p.items.length,tc]);
   });
@@ -4529,39 +5049,37 @@ function exportPurchaseCSV() {
 
 
 /* ── 4. QUOTE EXPIRY ALERTS ───────────────────────────────── */
+// Days left on a quote's validity: 0 = last valid day, negative = expired, null = unknown.
+// '30 Days', '2 Weeks', '1 Month' or a plain number of days are all understood (see SalesUtils.parseValidityDays).
 function quoteExpireDays(q) {
-  if (!q.date || !q.validity) return null;
-  var _v=(q.validity||'').toString().trim();
-  var days=parseInt(_v);
-  if(isNaN(days)){var _m=_v.match(/^(\d+)/);if(_m)days=parseInt(_m[1]);else return null;}
-  var created = new Date(q.date);
-  if (isNaN(created)) return null;
-  var expires = new Date(created.getTime() + days*24*60*60*1000);
-  var diff = Math.ceil((expires - new Date()) / (24*60*60*1000));
-  return diff;
+  if (!q) return null;
+  return SalesUtils.daysLeft(q.date, q.validity, today());
 }
 
+function _quoteIsClosed(q) { return q.status === 'won' || q.status === 'lost' || q.status === 'invoiced' || q.status === 'void'; }
+
 function expiryBadge(q) {
-  if (q.status === 'won' || q.status === 'lost' || q.status === 'invoiced') return '';
+  if (_quoteIsClosed(q)) return '';
   var d = quoteExpireDays(q);
   if (d === null) return '';
   if (d < 0)  return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expired</span>';
+  if (d === 0) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires today</span>';
   if (d <= 3) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires in '+d+'d</span>';
   if (d <= 7) return '<span class="tag" style="background:var(--Alt);color:var(--Adk);font-size:9.5px">'+d+'d left</span>';
   return '';
 }
 
+// open quotes that run out within 7 days (already expired ones are not "expiring soon")
 function getExpiringQuotes() {
   return DB.quotes.filter(function(q){
-    if (q.status==='won'||q.status==='lost'||q.status==='invoiced') return false;
-    var d = quoteExpireDays(q);
-    return d !== null && d <= 7;
+    if (_quoteIsClosed(q)) return false;
+    return SalesUtils.isExpiringSoon(quoteExpireDays(q), 7);
   });
 }
 
 /* ── 5. WHATSAPP / EMAIL SHARE ────────────────────────────── */
 function shareQuote(qid) {
-  var q = DB.quotes.find(function(x){return x.id==qid;});
+  var q = _byId(DB.quotes, qid);
   if (!q) return;
   var expiring = expiryBadge(q);
   var msg =
@@ -4571,7 +5089,7 @@ function shareQuote(qid) {
     'Project: '  + (q.project||'—')  + '\n' +
     'Date: '     + q.date + '\n' +
     'Validity: ' + (q.validity||'30 Days') + '\n\n' +
-    'Total Amount: \u20b9' + fmt(q.final) + (q.discount?' ('+q.discount+'% disc)':'') + '\n\n' +
+    'Total Amount: \u20b9' + fmt(invoiceAmountFor(q)) + (q.discount?' ('+q.discount+'% disc)':'') + '\n\n' +
     'Terms: ' + (q.terms||'') + '\n\n' +
     'Please confirm your order.\n' +
     'For queries, call: ' + (CO.phone||'') + '\n' +
@@ -4585,7 +5103,7 @@ function shareQuote(qid) {
     '<div style="display:flex;gap:8px">' +
       '<button class="sm bT" onclick="shareViaWhatsApp()" style="gap:6px;flex:1">'+
         '<span style="font-size:16px">\ud83d\udcac</span> WhatsApp</button>' +
-      '<button class="sm bA" onclick="shareViaEmail(\'' + esc(q.qno) + '\',\'' + esc(q.customer||'') + '\')" style="gap:6px;flex:1">'+
+      '<button class="sm bA" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)" style="gap:6px;flex:1">'+
         '<span style="font-size:16px">\ud83d\udce7</span> Email</button>' +
       '<button class="sm" onclick="copyShareMsg()" style="gap:6px;flex:1">'+
         '\ud83d\udccb Copy</button>' +
@@ -4643,7 +5161,7 @@ function rExpiryAlerts() {
   var exp = getExpiringQuotes();
   if (!exp.length) return '';
   return '<div class="card p4" style="border-left:4px solid var(--R);background:var(--Rlt);margin-bottom:14px">' +
-    '<div class="flex ic g2 mb2"><span style="font-size:16px">\u26a0\ufe0f</span>'+
+    '<div class="flex ic g2 mb2"><span style="color:var(--R);display:inline-flex">'+svgIcon('alert',18)+'</span>'+
     '<span class="fw7" style="color:var(--R)">' + exp.length + ' Quote' + (exp.length>1?'s':'')+
     ' expiring soon</span></div>' +
     '<div style="display:flex;flex-direction:column;gap:4px">' +
@@ -4651,7 +5169,7 @@ function rExpiryAlerts() {
       var d = quoteExpireDays(q);
       return '<div class="flex ic jb" style="font-size:12.5px">'+
         '<span class="fw6">'+esc(q.qno)+' — '+esc(q.customer||'—')+'</span>'+
-        '<span style="color:var(--R);font-weight:700">'+(d<0?'Expired':d+'d left')+'</span>'+
+        '<span style="color:var(--R);font-weight:700">'+(d===0?'Expires today':d+'d left')+'</span>'+
       '</div>';
     }).join('') +
     (exp.length>5?'<div class="tx-xs tx-m">…and '+(exp.length-5)+' more</div>':'')+
@@ -4800,7 +5318,7 @@ var _autoSaveT = null;
 var _autoSaveDirty = false;
 
 function autoSaveNow() {
-  if (!BLD || !BLD.boms || BLD.step < 2) return;
+  if (!BLD || !BLD.boms || BLD.step < 2 || !_bldDirty()) return;
   try {
     localStorage.setItem(_ckey('draft'), JSON.stringify({bld: BLD, ts: new Date().toISOString()}));
     var dot = document.getElementById('autosave-dot');
@@ -4821,52 +5339,58 @@ function autoSaveClear() {
   var dot = document.getElementById('autosave-dot');
   if (dot) dot.className = '';
 }
+// "Unsaved draft found" dialog: shown once per page load, only when an autosaved draft is newer than the
+// last save of the same quote and holds real work. (The old prompt used the removed #toast element.)
+var _draftChecked = false;
 function checkDraftRestore() {
-  // Draft restore dialog disabled
-  try {
-  } catch(e) {}
+  if (_draftChecked) return;
+  if (!CURRENT_USER) return;            // login screen is showing; _completeLogin calls this again
+  _draftChecked = true;
   try {
     var raw = localStorage.getItem(_ckey('draft'));
     if (!raw) return;
     var d = JSON.parse(raw);
-    if (!d || !d.bld || !d.bld.boms || !d.bld.boms.length) return;
+    var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
+    if (!hasItems) { autoSaveClear(); return; }
     var dt = new Date(d.ts);
+    if (isNaN(dt)) { autoSaveClear(); return; }
+    // newer than the last save? (a draft of a quote that was saved afterwards is stale)
+    var saved = d.bld._origId ? _byId(DB.quotes, d.bld._origId) : null;
+    if (saved && String(saved.updatedAt || saved.savedAt || '') >= String(d.ts)) { autoSaveClear(); return; }
+    if (_bldDirty()) return;             // the user already started something new
     var mins = Math.round((Date.now() - dt.getTime()) / 60000);
     var label;
     if (mins < 1)         label = 'just now';
-    else if (mins < 60)   label = mins + 'm ago';
-    else if (mins < 1440) label = Math.round(mins/60) + 'h ago';
-    else if (mins < 10080)label = Math.round(mins/1440) + 'd ago';
-    else                  label = Math.round(mins/10080) + 'w ago';
-    var safeQno = String(d.bld.qno||'?').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    var safeCust = String(d.bld.customer||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    var msg = ' Unsaved draft (' + label + '): ' + safeQno +
-              (safeCust ? ' — ' + safeCust : '');
-    // Show toast with restore action
-    var t = document.getElementById('toast');
-    if (t) {
-      t.innerHTML = msg + ' <button onclick="restoreDraft()" style="margin-left:10px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4);color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer;font-family:var(--font)">Restore</button>' +
-                    '<button onclick="discardDraft()" style="margin-left:4px;background:none;border:none;color:rgba(255,255,255,.7);font-size:11px;cursor:pointer;font-family:var(--font)">Discard</button>';
-      t.className = 'on draft-toast';
-    }
-  } catch(e) {}
+    else if (mins < 60)   label = mins + ' min ago';
+    else if (mins < 1440) label = Math.round(mins/60) + ' h ago';
+    else if (mins < 10080)label = Math.round(mins/1440) + ' days ago';
+    else                  label = Math.round(mins/10080) + ' weeks ago';
+    var nItems = d.bld.boms.reduce(function(n,b){ return n + (b.items||[]).length; }, 0);
+    openMo('Unsaved draft found',
+      '<div style="font-size:13.5px;line-height:1.6">An estimate you were working on was not saved ('+esc(label)+').<br>'+
+      '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+d.bld.boms.length+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+nItems+' item'+(nItems!==1?'s':'')+'.<br>'+
+      '<span class="tx-m">Restore it, or discard it and start fresh.</span></div>', null);
+    _moFooter('<button class="sm" onclick="discardDraft()">Discard</button><button class="bA" onclick="restoreDraft()">Restore draft</button>');
+  } catch(e) { console.warn('draft check failed:', e.message); }
 }
 function restoreDraft() {
   try {
     var raw = localStorage.getItem(_ckey('draft'));
-    if (!raw) return;
+    if (!raw) { closeMo(); return; }
     var d = JSON.parse(raw);
-    if (!d || !d.bld) return;
-    BLD=JSON.parse(JSON.stringify(d.bld));
+    if (!d || !d.bld) { closeMo(); return; }
+    if (!_confirmDiscardBld('restore the saved draft')) return;
+    closeMo();
+    undoReset();
+    BLD = JSON.parse(JSON.stringify(d.bld));
+    _bldBase = null;                     // restored work counts as unsaved changes
     go('build');
-    toast('✓ Draft restored');
-    autoSaveClear();
-  } catch(e) { toast(' Could not restore draft'); }
+    toast('Draft restored');
+  } catch(e) { toast('Could not restore draft', 'error'); }
 }
 function discardDraft() {
   autoSaveClear();
-  var t = document.getElementById('toast');
-  if (t) t.className = '';
+  closeMo();
   toast('Draft discarded');
 }
 
@@ -4876,9 +5400,9 @@ function discardDraft() {
 var _notesQid = null;
 
 function openNotes(qid) {
-  var q = DB.quotes.find(function(x){return x.id==qid;});
+  var q = _byId(DB.quotes, qid);
   if (!q) return;
-  _notesQid = qid;
+  _notesQid = q.id;
   q.notes = q.notes || [];
   var pan = document.getElementById('qnotes-pan');
   if (!pan) return;
@@ -4910,19 +5434,21 @@ function renderNotes(q) {
 }
 function deleteNote(idx) {
   if(!_notesQid) return;
-  var q=DB.quotes.find(function(x){return x.id===_notesQid;});
+  var q=_byId(DB.quotes,_notesQid);
   if(!q||!q.notes) return;
   q.notes.splice(idx,1);
+  q.updatedAt=_nowIso();
   persistDB();
   renderNotes(q);
 }
 function addNote() {
   var ta = document.getElementById('note-text');
   if (!ta || !ta.value.trim() || !_notesQid) return;
-  var q = DB.quotes.find(function(x){return x.id===_notesQid;});
+  var q = _byId(DB.quotes,_notesQid);
   if (!q) return;
   q.notes = q.notes || [];
-  q.notes.unshift({text: ta.value.trim(), ts: new Date().toISOString(), author: CO.name||'You'});
+  q.notes.unshift({text: ta.value.trim(), ts: new Date().toISOString(), author: _userName()});
+  q.updatedAt = _nowIso();
   ta.value = '';
   persistDB();
   renderNotes(q);
@@ -5016,14 +5542,15 @@ function updateMO(val) {
 }
 
 function cloneQuote(qid) {
-  var q = DB.quotes.find(function(x){return x.id==qid;});
+  var q = _byId(DB.quotes, qid);
   if (!q) return;
-  newQuote();
+  if (!newQuote()) return;     // fresh number, today's date, nothing carried over except the content
+  var cp = function(o){ return JSON.parse(JSON.stringify(o)); };
   BLD.customer  = q.customer || '';
   BLD.project   = q.project  || '';
   BLD.site      = q.site     || '';
   BLD.title     = q.title    || '';
-  BLD.margin    = q.margin   || 20;
+  BLD.margin    = (q.margin===undefined||q.margin===null) ? 20 : q.margin;
   BLD.freight   = q.freight  || 0;
   BLD.other     = q.other    || 0;
   BLD.gst       = q.gst      || false;
@@ -5031,14 +5558,14 @@ function cloneQuote(qid) {
   BLD.terms     = q.terms    || BLD.terms;
   BLD.delivery  = q.delivery || BLD.delivery;
   BLD.validity  = q.validity || BLD.validity;
-  BLD.boms       = JSON.parse(JSON.stringify(q.boms||[]));
-  BLD.boms.forEach(function(b){ b.id = uid(); b.specs = b.specs||''; b.items = JSON.parse(JSON.stringify(b.items||[])); });
+  BLD.boms       = cp((q.boms && q.boms.length) ? q.boms : [Object.assign(newBomEntry(q.title), {items: cp(q.items||[]), margin: q.margin})]);
+  BLD.boms.forEach(function(b){ b.id = uid(); b.specs = b.specs||''; b.qty = (+b.qty>=1)?Math.round(+b.qty):1; b.items = (b.items||[]).map(function(it){ return Object.assign({}, it, {id: uid()}); }); });
+  BLD.activeBom  = 0;
   BLD.step       = (BLD.boms.length > 0) ? 2 : 1;
-  BLD.qno = autoQno();
   undoReset();
   go('build');
-  log('Cloned '+q.qno+' \u2192 '+BLD.qno);
-  toast('✓ Cloned '+q.qno+' \u2192 '+BLD.qno);
+  log('Cloned '+q.qno+' → '+BLD.qno);
+  toast('Cloned '+q.qno+' → '+BLD.qno+' (not saved yet)');
 }
 
 /* ── DYNAMIC UI ENHANCER ─────────────────────────────────────── */
@@ -5139,6 +5666,7 @@ function bldSnap(label) {
     if (_undoStack.length > 50) _undoStack.shift();
     _redoStack = [];                 // clear redo on new action
     _refreshUndoUI();
+    if (typeof autoSaveSchedule === 'function') autoSaveSchedule();   // keep the autosaved draft current
   } catch(e) {}
 }
 
@@ -5181,5 +5709,3 @@ try{if(typeof _emsInit==='function')_emsInit();}catch(e){}
 
 
 
-function openInvoice(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv)openMo('Invoice Details','<pre>'+JSON.stringify(inv,null,2)+'</pre>');}
-function markInvoicePaid(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv){inv.status='paid';persistDB();go('invoices');toast('Invoice marked as paid');}}

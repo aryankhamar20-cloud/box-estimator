@@ -108,6 +108,7 @@ function _applyDevSeed() {
 function _resetDBCollections() {
   Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) delete DB[k]; });
   DB.customers = []; DB.quotes = []; DB.invoices = []; DB.purchases = [];
+  DB.counters = { quote: 0, invoice: {} };    // Sales numbering counters: only ever grow
   DB.activity = []; DB.pricelists = [];
   DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
   DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
@@ -251,6 +252,7 @@ function restoreDB() {
     });
   });
   _migrateDB();
+  _normaliseSalesDataSafe();
   _stampRecords(snap._savedAt || now, true);
   _lastDocJson = JSON.stringify(_docStoreOf(DB.customers));
   _seedUidSafe();
@@ -261,6 +263,7 @@ function _docStoreOf(customers) {
   (customers || []).forEach(function (c) { (c.documents || []).forEach(function (d) { if (d.data) (s[c.id] = s[c.id] || {})[d.id] = d.data; }); });
   return s;
 }
+function _normaliseSalesDataSafe() { try { if (typeof _normaliseSalesData === 'function') _normaliseSalesData(); } catch (e) { console.warn('normalise failed', e); } }
 function _seedUidSafe() { try { if (typeof _seedUid === 'function') _seedUid(); } catch (e) { /* ignore */ } }
 
 /* ── CSV / file downloads (ONE path for every export) ───────────── */
@@ -302,6 +305,7 @@ function buildBackup() {
   }));
 }
 function exportAllDataJSON() {
+  if (!_adminOnly()) return;
   var b = buildBackup();
   downloadFile('BoxEstimator_Backup_' + safeFileName(b.companyName) + '_' + today() + '.json', JSON.stringify(b, null, 1), 'application/json');
   toast('Full backup downloaded: ' + b.db.quotes.length + ' quotes, ' + b.db.customers.length + ' customers, ' + b.db.products.length + ' products, ' + Object.keys(b.db.prices).length + ' prices.', 5000, 'success');
@@ -318,6 +322,7 @@ function _currentMasterIssues() {
 }
 
 function importDataJSON() {
+  if (!_adminOnly()) return;
   var inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.json,application/json';
   inp.onchange = function (e) {
@@ -370,6 +375,7 @@ function _applyBackupData(data) {
   _resetDBCollections();
   Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
   _migrateDB();
+  _normaliseSalesDataSafe();
   _stampRecords(new Date().toISOString(), true);
   if (data.company) { Object.keys(data.company).forEach(function (k) { CO[k] = data.company[k]; }); }
   if (data.logo) CO.logoData = data.logo;
@@ -420,6 +426,7 @@ function downloadMastersTemplate(kind) {
 }
 
 function importMastersCSV(kind) {
+  if (!_adminOnly()) return;
   var inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain';
   inp.onchange = function (e) {
@@ -479,7 +486,9 @@ function _applyMastersCsv() {
 }
 
 /* Settings > Data panel */
+function _adminOnly() { if (typeof _userCan === 'function' && !_userCan('manage_users')) { toast('Only an administrator can do this.', 'warning'); return false; } return true; }
 function rDataSettings() {
+  if (typeof _userCan === 'function' && !_userCan('manage_users')) return '';
   var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
   var used = storageUsage();
   var side = listStoredSideCopies();
