@@ -2831,8 +2831,8 @@ function syncCOFromForm() {
   var _mgEl = document.getElementById('co-mgnd');
   if (_mgEl) CO.marginDefault = Math.max(0, numOr(_mgEl.value, 20));
   var _setMap = {
-    'co-gst-rate':'gstRate','co-date-fmt':'dateFormat','co-csv-sep':'csvSep',
-    'co-autosave':'autoSaveInt','co-toast-dur':'toastDuration','co-default-disc':'defaultDisc'
+    'co-date-fmt':'dateFormat','co-csv-sep':'csvSep',
+    'co-autosave':'autoSaveInt','co-toast-dur':'toastDuration'
   };
   Object.keys(_setMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_setMap[id]]=isNaN(+el.value)?el.value:+el.value;
