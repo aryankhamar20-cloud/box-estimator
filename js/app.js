@@ -7314,6 +7314,5 @@ try{if(typeof _emsInit==='function')_emsInit();}catch(e){}
 
 
 
-function deleteCustomer(id){if(confirm('Remove this customer?')){DB.customers=DB.customers.filter(function(c){return String(c.id)!==String(id);});persistDB();go('customers');}}
 function openInvoice(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv)openMo('Invoice Details','<pre>'+JSON.stringify(inv,null,2)+'</pre>');}
 function markInvoicePaid(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv){inv.status='paid';persistDB();go('invoices');toast('Invoice marked as paid');}}

@@ -1,0 +1,516 @@
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════
+   storage.js - persistence for the prototype (localStorage, per company)
+
+   One key scheme, always through _ckey():
+     ms_c<company>_db        whole DB object minus transient fields (JSON, _v:2)
+     ms_c<company>_docs      customer document files   { customerId: { docId: dataURL } }
+     ms_c<company>_co        company profile (logo is '__ref__')
+     ms_c<company>_co_logo   logo data URL
+     ms_c<company>_draft     estimate auto-save (owned by Sales)
+   A blob that cannot be parsed is copied to <key>_corrupt_<timestamp> and the
+   user is told; it is never silently overwritten.
+   Pure logic lives in js/store-utils.js (tested in tests/storage.test.js).
+═══════════════════════════════════════════════════════════════════ */
+var SU = window.StoreUtils;
+var DEFAULT_BOM_GROUPS = ['DCDB', 'ACDB', 'ACDB+NVR', 'NVR', 'ACDB Combiner', 'Custom'];
+var RECORD_COLLECTIONS = ['customers', 'quotes', 'invoices', 'purchases', 'pricelists', 'brands', 'products', 'boms'];
+var _storageBlocked = {};      // key -> true when a corrupt blob could not be quarantined
+var _recHash = {};             // collection -> id -> JSON (for updatedAt)
+var _lastToast = {};
+var _lastDocJson = null;
+var _lastPersistOk = true;
+
+function _isTransient(k) { return k === 'cats' || k.charAt(0) === '_'; }
+function _oneToast(id, msg, type, ms) {
+  var now = Date.now();
+  if (_lastToast[id] && now - _lastToast[id] < (ms || 4000)) return;
+  _lastToast[id] = now;
+  toast(msg, 7000, type || 'error');
+}
+
+/* ── low-level read / write with visible errors ─────────────────── */
+function lsWrite(key, text, what) {
+  if (_storageBlocked[key]) {
+    _oneToast('blk' + key, 'Saved data in this browser is damaged and could not be backed up, so saving is disabled. Export what you can and clear site data.', 'error');
+    return false;
+  }
+  try { localStorage.setItem(key, text); return true; }
+  catch (e) {
+    var full = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(e.message || ''));
+    console.warn('localStorage write failed for ' + key + ':', e);
+    _oneToast('w' + key, (full ? 'Browser storage is full - ' + (what || 'data') + ' was NOT saved. Export a backup (Settings > Data) and remove large documents.'
+                              : 'Could not save ' + (what || 'data') + ': ' + (e && e.message)), 'error');
+    return false;
+  }
+}
+
+/* Read + parse. Corrupt JSON is copied aside, never overwritten.  -> {missing, ok, value} */
+function readJSONKey(key) {
+  var raw = null;
+  try { raw = localStorage.getItem(key); } catch (e) { return { missing: true, ok: false }; }
+  if (raw === null || raw === undefined) return { missing: true, ok: false };
+  try { return { missing: false, ok: true, value: JSON.parse(raw) }; }
+  catch (e) {
+    var copy = key + '_corrupt_' + Date.now();
+    try {
+      localStorage.setItem(copy, raw);
+      setTimeout(function () { toast('Saved data "' + key + '" is damaged. A copy was kept as "' + copy + '" (Settings > Data). Starting with empty data.', 12000, 'error'); }, 600);
+    } catch (e2) {
+      _storageBlocked[key] = true;
+      setTimeout(function () { toast('Saved data "' + key + '" is damaged and could not be backed up. Saving is disabled for it.', 12000, 'error'); }, 600);
+    }
+    return { missing: false, ok: false, corrupt: true };
+  }
+}
+
+function listStoredSideCopies() {
+  var out = [];
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/_corrupt_\d+$/.test(k) || /_backup_pre_import$/.test(k)) out.push({ key: k, size: (localStorage.getItem(k) || '').length });
+    }
+  } catch (e) { /* ignore */ }
+  return out;
+}
+function storageUsage() {
+  var n = 0;
+  try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { /* ignore */ }
+  return n * 2;   // UTF-16, what browsers count against the ~5 MB quota
+}
+
+/* ── masters base (dev seed) ────────────────────────────────────── */
+var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {} };
+function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+function _applyDevSeed() {
+  try {
+    var host = location.hostname;
+    var isLocal = (host === '127.0.0.1' || host === 'localhost');
+    var off = false;
+    try { off = !!localStorage.getItem('ms_dev_seed_off'); } catch (e) { /* ignore */ }
+    var empty = !DB.brands.length && !DB.products.length && !DB.boms.length && !Object.keys(DB.prices).length;
+    if (isLocal && empty && !off && window.DEV_SEED) {
+      DB.brands   = _clone(window.DEV_SEED.brands   || []);
+      DB.products = _clone(window.DEV_SEED.products || []);
+      DB.boms     = _clone(window.DEV_SEED.boms     || []);
+      DB.prices   = _clone(window.DEV_SEED.prices   || {});
+    }
+  } catch (e) { console.warn('dev seed failed:', e.message); }
+  _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices });
+}
+
+/* Back to a clean state before loading a company's data: nothing leaks between companies. */
+function _resetDBCollections() {
+  Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) delete DB[k]; });
+  DB.customers = []; DB.quotes = []; DB.invoices = []; DB.purchases = [];
+  DB.activity = []; DB.pricelists = [];
+  DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
+  DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
+  DB.units = SU.DEFAULT_UNITS.slice();
+  DB.brands   = _clone(_BASE_MASTERS.brands);
+  DB.products = _clone(_BASE_MASTERS.products);
+  DB.boms     = _clone(_BASE_MASTERS.boms);
+  DB.prices   = _clone(_BASE_MASTERS.prices);
+  _recHash = {}; _lastDocJson = null;
+}
+
+/* After any load: fill the fields older data does not have. */
+function _migrateDB() {
+  var unitsLc = {};
+  if (!Array.isArray(DB.units) || !DB.units.length) DB.units = SU.DEFAULT_UNITS.slice();
+  DB.units.forEach(function (u) { unitsLc[u.toLowerCase()] = 1; });
+  DB.products.forEach(function (p) {
+    if (!p.unit) p.unit = (/cable|wire/i.test((p.cat || '') + ' ' + (p.n || '')) && !/gland|lug|tie|marker/i.test(p.n || '')) ? 'Mtr' : 'Nos';
+    if (!unitsLc[String(p.unit).toLowerCase()]) { DB.units.push(p.unit); unitsLc[String(p.unit).toLowerCase()] = 1; }
+    if (p.size === undefined) p.size = '';
+    if (p.spec === undefined) p.spec = '';
+    if (p.on === undefined) p.on = 1;
+  });
+  DB.product_cats = DB.product_cats || [];
+  DB.products.forEach(function (p) { if (p.cat && DB.product_cats.indexOf(p.cat) < 0) DB.product_cats.push(p.cat); });
+  if (!Array.isArray(DB.bomGroups) || !DB.bomGroups.length) DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
+  DB.boms.forEach(function (b) {
+    if (!b.items) b.items = [];
+    if (b.cat && DB.bomGroups.indexOf(b.cat) < 0) DB.bomGroups.push(b.cat);
+  });
+  DB.customers.forEach(function (c) {
+    if (c.note && !c.notes) { c.notes = c.note; }
+    delete c.note;
+    (c.documents || []).forEach(function (d) { if (!d.id) d.id = SU.genId('d'); });
+  });
+  SU.linkQuotesToCustomers(DB.customers, DB.quotes);
+}
+
+function _recJson(r) {
+  return JSON.stringify(r, function (k, v) {
+    if (k === 'updatedAt') return undefined;
+    if (k === 'data' && typeof v === 'string' && v.length > 200) return v.length;
+    return v;
+  });
+}
+/* Stamp updatedAt on every record that changed since the last load/save. */
+function _stampRecords(now, prime) {
+  RECORD_COLLECTIONS.forEach(function (coll) {
+    var arr = DB[coll]; if (!Array.isArray(arr)) return;
+    var h = _recHash[coll] || (_recHash[coll] = {}), seen = {};
+    arr.forEach(function (r) {
+      if (!r || typeof r !== 'object' || r.id === undefined) return;
+      var id = String(r.id), s = _recJson(r);
+      seen[id] = 1;
+      if (prime) { if (!r.updatedAt) r.updatedAt = now; h[id] = _recJson(r); return; }
+      if (h[id] !== s || !r.updatedAt) { r.updatedAt = now; }
+      h[id] = s;
+    });
+    Object.keys(h).forEach(function (id) { if (!seen[id]) delete h[id]; });
+  });
+}
+
+/* ── save ───────────────────────────────────────────────────────── */
+function persistDB() {
+  try {
+    var now = new Date().toISOString();
+    SU.linkQuotesToCustomers(DB.customers || [], DB.quotes || []);
+    (DB.customers || []).forEach(function (c) { (c.documents || []).forEach(function (d) { if (!d.id) d.id = SU.genId('d'); }); });
+    _stampRecords(now, false);
+
+    var snap = {}, docStore = {}, docBytes = 0;
+    Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) snap[k] = DB[k]; });
+    snap.customers = (DB.customers || []).map(function (c) {
+      if (!c.documents || !c.documents.length) return c;
+      var slim = Object.assign({}, c);
+      slim.documents = c.documents.map(function (d) {
+        if (!d.data) return d;
+        (docStore[c.id] = docStore[c.id] || {})[d.id] = d.data;
+        docBytes += d.data.length;
+        var s = Object.assign({}, d); s.data = null; s.hasData = true; return s;
+      });
+      return slim;
+    });
+    snap.activity = (DB.activity || []).slice(0, 100);
+    snap._v = 2; snap._savedAt = now;
+
+    var docJson = JSON.stringify(docStore);
+    if (docJson !== _lastDocJson) {
+      if (!lsWrite(_ckey('docs'), docJson, 'customer documents')) { _lastPersistOk = false; return false; }
+      _lastDocJson = docJson;
+    }
+    var json = JSON.stringify(snap);
+    if (!lsWrite(_ckey('db'), json, 'your data')) { _lastPersistOk = false; return false; }
+    _lastPersistOk = true;
+    if (storageUsage() > 4.2 * 1024 * 1024) _oneToast('near', 'Browser storage is almost full (' + (storageUsage() / 1048576).toFixed(1) + ' of about 5 MB). Export a backup and remove large customer documents.', 'warning', 60000);
+    return true;
+  } catch (e) {
+    console.error('persistDB failed:', e);
+    _oneToast('p', 'Save failed: ' + (e && e.message), 'error');
+    _lastPersistOk = false;
+    return false;
+  }
+}
+
+/* ── load ───────────────────────────────────────────────────────── */
+function _isPlain(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
+
+function restoreDB() {
+  _resetDBCollections();
+  var now = new Date().toISOString();
+  var res = readJSONKey(_ckey('db'));
+  if (!res.ok) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return !res.corrupt; }
+  var snap = res.value;
+  if (!_isPlain(snap)) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return false; }
+  var legacy = !(Array.isArray(snap.brands) && Array.isArray(snap.products));   // pre-v2 blobs did not hold masters
+  var listKeys = ['customers', 'quotes', 'invoices', 'purchases', 'activity', 'pricelists', 'bomGroups', 'product_cats', 'units', 'brands', 'products', 'boms'];
+  Object.keys(snap).forEach(function (k) {
+    if (SU.DANGEROUS_KEYS[k] || _isTransient(k)) return;
+    if (listKeys.indexOf(k) >= 0) { if (Array.isArray(snap[k])) DB[k] = snap[k]; }
+    else if (k === 'prices') { if (_isPlain(snap.prices)) DB.prices = snap.prices; }
+    else if (k === 'customBoms' || k === 'brands_custom') { /* legacy, handled below */ }
+    else DB[k] = snap[k];                                  // unknown fields (counters, ...) stay untouched
+  });
+  if (legacy) {
+    (snap.customBoms || []).forEach(function (b) { if (b && b.id && !DB.boms.find(function (x) { return x.id === b.id; })) { if (!b.items) b.items = []; DB.boms.push(b); } });
+    (snap.brands_custom || []).forEach(function (cb) { if (cb && cb.id && !DB.brands.find(function (b) { return b.id === cb.id; })) DB.brands.push(cb); });
+  }
+  // customer documents: new store { customerId: { docId: dataURL } }, with fallbacks for the two older layouts
+  var dres = readJSONKey(_ckey('docs')), store = (dres.ok && _isPlain(dres.value)) ? dres.value : {};
+  var oldStore = {};
+  try { var r2 = localStorage.getItem('ms_docs'); if (r2) oldStore = JSON.parse(r2) || {}; } catch (e) { oldStore = {}; }
+  DB.customers.forEach(function (c) {
+    (c.documents || []).forEach(function (d, i) {
+      if (d.data && typeof d.data === 'string' && d.data.indexOf('__docref__:') === 0) d.data = null;
+      if (!d.id) d.id = SU.genId('d');
+      var v = store[c.id] && store[c.id][d.id];
+      if (!v && (d.hasData || d.data === null)) v = (store[c.id + '_' + i]) || oldStore[c.id + '_' + i];
+      if (v) d.data = v;
+      delete d.hasData;
+    });
+  });
+  _migrateDB();
+  _stampRecords(snap._savedAt || now, true);
+  _lastDocJson = JSON.stringify(_docStoreOf(DB.customers));
+  _seedUidSafe();
+  return true;
+}
+function _docStoreOf(customers) {
+  var s = {};
+  (customers || []).forEach(function (c) { (c.documents || []).forEach(function (d) { if (d.data) (s[c.id] = s[c.id] || {})[d.id] = d.data; }); });
+  return s;
+}
+function _seedUidSafe() { try { if (typeof _seedUid === 'function') _seedUid(); } catch (e) { /* ignore */ } }
+
+/* ── CSV / file downloads (ONE path for every export) ───────────── */
+function downloadFile(filename, text, mime, withBom) {
+  var blob = new Blob([(withBom ? '﻿' : '') + text], { type: mime || 'application/octet-stream' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+}
+function downloadCSV(filename, rows) {
+  var sep = SU.sepFromSetting(CO && CO.csvSep);
+  downloadFile(filename, SU.toCSV(rows, sep), 'text/csv;charset=utf-8', true);
+}
+function safeFileName(s) { return String(s == null ? '' : s).replace(/[^\w.\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'file'; }
+
+/* ── settings helpers used all over the app ─────────────────────── */
+function confirmDel(msg) { return (CO && CO.confirmDelete === false) ? true : confirm(msg); }
+function fmtDate(iso) { return SU.fmtDate(iso, CO && CO.dateFormat); }
+var _asIv = null;
+function applyAutoSaveInterval() {
+  if (_asIv) clearInterval(_asIv);
+  var s = SU.numOr(CO.autoSaveInt, 90, 30, 600);
+  _asIv = setInterval(function () { if (typeof autoSaveSchedule === 'function') autoSaveSchedule(); }, s * 1000);
+}
+
+/* ── backup / restore ───────────────────────────────────────────── */
+function buildBackup() {
+  var db = {};
+  Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) db[k] = DB[k]; });
+  db.activity = (DB.activity || []).slice(0, 200);
+  var co = Object.assign({}, CO); delete co.logoData;
+  var cc = (COMPANIES.find(function (c) { return c.id === CURRENT_COMPANY_ID; }) || {});
+  return JSON.parse(JSON.stringify({
+    app: 'box-estimator', format: 2, exportedAt: new Date().toISOString(),
+    companyId: CURRENT_COMPANY_ID, companyName: cc.name || CO.name || '',
+    db: db, company: co, logo: CO.logoData || ''
+  }));
+}
+function exportAllDataJSON() {
+  var b = buildBackup();
+  downloadFile('BoxEstimator_Backup_' + safeFileName(b.companyName) + '_' + today() + '.json', JSON.stringify(b, null, 1), 'application/json');
+  toast('Full backup downloaded: ' + b.db.quotes.length + ' quotes, ' + b.db.customers.length + ' customers, ' + b.db.products.length + ' products, ' + Object.keys(b.db.prices).length + ' prices.', 5000, 'success');
+  log('Data backup exported');
+}
+
+function _currentMasterIssues() {
+  var out = {};
+  if (typeof validateMasters === 'function') {
+    try { var r = validateMasters({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices }) || {};
+      (r.errors || []).concat(r.warnings || []).forEach(function (e) { out[typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e))] = 1; }); } catch (e) { /* ignore */ }
+  }
+  return out;
+}
+
+function importDataJSON() {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    if (f.size > SU.MAX_IMPORT_BYTES) { _showImportReport('Import blocked', ['File is ' + (f.size / 1048576).toFixed(1) + ' MB; the limit is 10 MB.'], [], null); return; }
+    var r = new FileReader();
+    r.onload = function (ev) { processImportText(String(ev.target.result || ''), f.name); };
+    r.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
+var _pendingImport = null;
+function processImportText(text, fname) {
+  var res = SU.validateBackup(text, { validateMasters: (typeof validateMasters === 'function') ? validateMasters : null, currentMasterIssues: _currentMasterIssues() });
+  if (!res.ok) { _showImportReport('Import blocked - nothing was changed', res.errors, res.warnings, null); return; }
+  _pendingImport = res.data;
+  var c = res.counts;
+  var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length };
+  var lines = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].map(function (k) {
+    return '<tr><td>' + k + '</td><td class="td-r">' + (cur[k] != null ? cur[k] : DB[k] ? DB[k].length : 0) + '</td><td class="td-r"><b>' + c[k] + '</b></td></tr>';
+  }).join('');
+  var body = '<div class="notice" style="margin-bottom:10px"><b>' + esc(fname) + '</b> is valid. Importing REPLACES all data of the current company (' + esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+    '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th></tr></thead><tbody>' + lines + '</tbody></table>' +
+    _issueList('Warnings', res.warnings);
+  openMo('Import backup', body, function () { _applyImportPending(fname); });
+  setTimeout(function () { var ok = document.getElementById('mo-ok'); if (ok) ok.textContent = 'Replace all data'; }, 80);
+}
+function _issueList(title, list) {
+  if (!list || !list.length) return '';
+  return '<div style="margin-top:10px;max-height:180px;overflow:auto"><div class="fw6 tx-sm">' + title + ' (' + list.length + ')</div><ul style="margin:4px 0 0 18px;font-size:12px">' +
+    list.slice(0, 100).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + (list.length > 100 ? '<li>... and ' + (list.length - 100) + ' more</li>' : '') + '</ul></div>';
+}
+function _showImportReport(title, errors, warnings) {
+  openMo(title, '<div style="max-height:380px;overflow:auto">' + _issueList('Problems', errors) + _issueList('Warnings', warnings) + '</div>', null);
+}
+
+/* Download what exists now, plus keep a copy in storage when it fits. Returns true when at least the download started. */
+function preImportBackup(tag) {
+  var b = buildBackup();
+  var text = JSON.stringify(b);
+  downloadFile('BoxEstimator_before-' + tag + '_' + safeFileName(b.companyName) + '_' + today() + '.json', text, 'application/json');
+  if (!lsWrite(_ckey('backup_pre_import'), text, 'the safety copy')) toast('Safety copy could not be kept in the browser; use the downloaded file if you need to go back.', 8000, 'warning');
+  return true;
+}
+
+function _applyBackupData(data) {
+  var d = data.db;
+  _resetDBCollections();
+  Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
+  _migrateDB();
+  _stampRecords(new Date().toISOString(), false);
+  if (data.company) { Object.keys(data.company).forEach(function (k) { CO[k] = data.company[k]; }); }
+  if (data.logo) CO.logoData = data.logo;
+  _seedUidSafe();
+}
+function _applyImportPending(fname) {
+  var data = _pendingImport; _pendingImport = null;
+  if (!data) return;
+  var before = buildBackup(), prevLogo = CO.logoData;
+  preImportBackup('import');
+  try {
+    _applyBackupData(data);
+    if (!persistDB()) throw new Error('storage rejected the data');
+    persistCO();
+  } catch (err) {
+    // roll back to exactly what was there
+    _applyBackupData({ db: before.db, company: before.company, logo: before.logo });
+    CO.logoData = prevLogo;
+    persistDB();
+    closeMo();
+    toast('Import failed (' + err.message + '). Your previous data was restored.', 9000, 'error');
+    return;
+  }
+  closeMo();
+  log('Backup imported: ' + fname);
+  persistDB();
+  toast('Backup imported: ' + DB.quotes.length + ' quotes, ' + DB.customers.length + ' customers, ' + DB.products.length + ' products.', 6000, 'success');
+  go('dash');
+}
+
+/* ── masters CSV import / export (Settings > Data) ──────────────── */
+var _mastersCsvPending = null;
+function _mastersState() { return { brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units }; }
+
+function exportMastersCSV(kind) {
+  var st = _mastersState(), d = today();
+  if (kind === 'brands') downloadCSV('Brands_' + d + '.csv', [SU.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
+  else if (kind === 'products') downloadCSV('Products_' + d + '.csv', [SU.csvTemplate('products')[0], ['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
+  else if (kind === 'prices') downloadCSV('PriceMatrix_' + d + '.csv', SU.pricesToRows(st));
+  else if (kind === 'boms') downloadCSV('BOM_Templates_' + d + '.csv', [SU.csvTemplate('boms')[0]].concat(SU.bomsToRows(st)));
+}
+function downloadMastersTemplate(kind) {
+  var rows;
+  if (kind === 'prices') {
+    rows = SU.pricesToRows({ brands: DB.brands, products: DB.products, prices: {} });
+  } else rows = SU.csvTemplate(kind);
+  downloadCSV('Template_' + kind + '.csv', rows);
+}
+
+function importMastersCSV(kind) {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain';
+  inp.onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { toast('CSV file is larger than 5 MB.', 5000, 'error'); return; }
+    var r = new FileReader();
+    r.onload = function (ev) { _previewMastersCsv(kind, String(ev.target.result || ''), f.name); };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function _previewMastersCsv(kind, text, fname) {
+  var fn = { brands: SU.importBrandsCSV, products: SU.importProductsCSV, prices: SU.importPricesCSV, boms: SU.importBomsCSV }[kind];
+  if (!fn) return;
+  var out = fn(text, _mastersState()), rep = out.report, next = out.next;
+  // optional cross-check from the Data agent's validator: only problems the import itself introduces
+  if (next && typeof validateMasters === 'function') {
+    try {
+      var base = _currentMasterIssues(), vr = validateMasters({ brands: next.brands, products: next.products, boms: next.boms, prices: next.prices }) || {};
+      (vr.errors || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); if (!base[s]) rep.errors.push({ row: '-', msg: 'Check: ' + s }); });
+      (vr.warnings || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); if (!base[s]) rep.warnings.push({ row: '-', msg: 'Check: ' + s }); });
+      if (rep.errors.length) next = null;
+    } catch (e) { rep.warnings.push({ row: '-', msg: 'Master data check could not run: ' + e.message }); }
+  }
+  _mastersCsvPending = next ? { kind: kind, next: next } : null;
+  var summary = kind === 'prices' ? (rep.set + ' price(s) set, ' + rep.cleared + ' cleared') : (rep.added + ' added, ' + rep.updated + ' updated');
+  function rowsTable(list, cls) {
+    if (!list.length) return '';
+    return '<div class="fw6 tx-sm" style="margin-top:10px">' + (cls === 'err' ? 'Problems' : 'Warnings') + ' (' + list.length + ')</div>' +
+      '<table class="mod-table" style="font-size:12px"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
+      list.slice(0, 200).map(function (x) { return '<tr><td>' + esc(x.row) + '</td><td>' + esc(x.msg) + '</td></tr>'; }).join('') +
+      (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
+  }
+  var body = '<div class="notice">' + esc(fname) + ' - ' + (next ? '<b>' + esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
+    '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
+  openMo('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null);
+  setTimeout(function () { var ok = document.getElementById('mo-ok'); if (ok) ok.textContent = 'Apply'; }, 80);
+}
+function _applyMastersCsv() {
+  var p = _mastersCsvPending; _mastersCsvPending = null;
+  if (!p) return;
+  var before = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units });
+  preImportBackup('csv-' + p.kind);
+  ['brands', 'products', 'boms', 'prices', 'product_cats', 'bomGroups', 'units'].forEach(function (k) { DB[k] = p.next[k]; });
+  _migrateDB();
+  if (!persistDB()) {
+    Object.keys(before).forEach(function (k) { DB[k] = before[k]; });
+    persistDB();
+    closeMo();
+    toast('Could not save the imported data; previous masters restored.', 8000, 'error');
+    return;
+  }
+  closeMo();
+  log('CSV import: ' + p.kind);
+  toast('Import applied.', 4000, 'success');
+  go(PAGE);
+}
+
+/* Settings > Data panel */
+function rDataSettings() {
+  var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
+  var used = storageUsage();
+  var side = listStoredSideCopies();
+  return '<span class="appl-group" style="margin-top:20px">Data &amp; Backup</span>' +
+    '<div class="appl-section">' +
+      '<div class="appl-section-hdr">Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)</div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
+        '<div class="appl-row-r"><button class="sm bA" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +
+        '<div class="appl-row-r"><button class="sm" onclick="importDataJSON()">Import backup</button></div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Browser storage used</div><div class="appl-row-d">About 5 MB is available in this browser. Large customer documents use most of it.</div></div>' +
+        '<div class="appl-row-r"><span class="tag ' + (used > 4 * 1048576 ? 'tR' : 'tA') + '">' + (used / 1048576).toFixed(2) + ' MB</span></div></div>' +
+    '</div>' +
+    '<span class="appl-group" style="margin-top:20px">Masters CSV (brands, products, prices, BOM templates)</span>' +
+    '<div class="appl-section">' +
+      '<div class="appl-section-hdr">Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.</div>' +
+      kinds.map(function (k) {
+        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + k[1] + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="xs" onclick="downloadMastersTemplate(\'' + k[0] + '\')">Template</button>' +
+          '<button class="xs" onclick="exportMastersCSV(\'' + k[0] + '\')">Export</button>' +
+          '<button class="xs bA" onclick="importMastersCSV(\'' + k[0] + '\')">Import CSV</button></div></div>';
+      }).join('') +
+    '</div>' +
+    (side.length ? '<span class="appl-group" style="margin-top:20px">Safety copies in this browser</span><div class="appl-section">' +
+      side.map(function (s) {
+        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" style="font-size:12px;word-break:break-all">' + esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
+          '<div class="appl-row-r"><button class="xs" data-k="' + esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
+      }).join('') + '</div>' : '');
+}
+function downloadSideCopy(key) {
+  var raw = ''; try { raw = localStorage.getItem(key) || ''; } catch (e) { /* ignore */ }
+  if (!raw) return;
+  downloadFile(safeFileName(key) + '.json', raw, 'application/json');
+}
+function deleteSideCopy(key) {
+  if (!confirm('Delete this safety copy permanently?')) return;
+  try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  go(PAGE);
+}
