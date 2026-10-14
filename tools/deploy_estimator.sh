@@ -280,13 +280,13 @@ step "5. Server steps"
 remote "back up the live folder first (and remember the old manifest)" "$REMOTE_BACKUP"
 if [ "$DRY" = 1 ]; then
   say "  [dry-run] would upload (tar over ssh, index.html and version.json LAST):"
-  say "        | tar -C $DIST --exclude=./.gitignore --exclude=./MANIFEST.txt --exclude=./index.html --exclude=./version.json -cf - .   ->  ssh $HOST \"tar -C $SITE -xf -\""
-  say "        | tar -C $DIST -cf - index.html version.json                                                                      ->  ssh $HOST \"tar -C $SITE -xf -\""
+  say "        | tar -C $DIST --exclude=./.gitignore --exclude=./MANIFEST.txt --exclude=./index.html --exclude=./version.json -cf - .   ->  ssh $HOST \"tar -C $SITE --no-same-owner --no-overwrite-dir -xf -\""
+  say "        | tar -C $DIST -cf - index.html version.json                                                                      ->  ssh $HOST \"tar -C $SITE --no-same-owner --no-overwrite-dir -xf -\""
   say "        | cat $DIST/MANIFEST.txt  ->  ssh $HOST \"cat > $SITE/.release/MANIFEST.txt\""
 else
   say "  server: upload the files"
-  tar -C "$DIST" --exclude=./.gitignore --exclude=./MANIFEST.txt --exclude=./index.html --exclude=./version.json -cf - . | net_ssh "tar -C '$SITE' -xf -"
-  tar -C "$DIST" -cf - index.html version.json | net_ssh "tar -C '$SITE' -xf -"
+  tar -C "$DIST" --exclude=./.gitignore --exclude=./MANIFEST.txt --exclude=./index.html --exclude=./version.json -cf - . | net_ssh "tar -C '$SITE' --no-same-owner --no-overwrite-dir -xf -"
+  tar -C "$DIST" -cf - index.html version.json | net_ssh "tar -C '$SITE' --no-same-owner --no-overwrite-dir -xf -"
   net_ssh "cat > '$SITE/.release/MANIFEST.txt'" < "$DIST/MANIFEST.txt"
 fi
 remote "remove stale files of the previous release, set owner $FILE_OWNER (not .user.ini)" "$REMOTE_FINISH"

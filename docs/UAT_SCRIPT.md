@@ -115,7 +115,7 @@ Estimates → **New Estimate**. Customer `TEST Customer 1`. This part has a **ha
 | 5.2 | Add BOM 1 from template `TEST ACDB 5 kW`, quantity 1 | Items and rates load (1,000 / 400 / 30) | ☐ | |
 | 5.3 | Add BOM 2 from template `TEST DCDB 5 kW`, quantity 1 | Loaded | ☐ | |
 | 5.4 | Set **Markup % = 20** | The word on screen is **Markup**, not "Margin". Selling prices 2,520.00 and 1,416.00 | ☐ | |
-| 5.5 | Freight **500**, Discount **200** | Subtotal 3,936.00 · taxable 4,236.00 · GST 762.48 · **Total 4,998.48** | ☐ | |
+| 5.5 | Freight **500**, Discount **200** (and GST on, if the screen has a GST switch) | Subtotal 3,936.00 · taxable 4,236.00 · GST 762.48 · **Total 4,998.48** | ☐ | |
 | 5.6 | Change a rate on one line, then use "reset to price list" | The rate returns to the matrix price | ☐ | |
 | 5.7 | Type a **negative** quantity | Refused | ☐ | |
 | 5.8 | Type quantity **2.5** metres on the cable line, then put it back to 10 | Accepted for metres; totals follow; back to the figures above | ☐ | |
@@ -126,7 +126,7 @@ Estimates → **New Estimate**. Customer `TEST Customer 1`. This part has a **ha
 | 5.13 | Print again with only BOM 1 selected | Only BOM 1 prints; its total is correct for that selection | ☐ | |
 | 5.14 | Save as PDF (browser print dialog) and open it on the phone | Readable, nothing cut off | ☐ | |
 | 5.15 | As **TEST user**: open `Q-0001`, look at prices and print | Selling prices and total visible; **cost and markup invisible** | ☐ | |
-| 5.16 | As **admin**: duplicate / edit `Q-0001`, set BOM 1 quantity **2**, save as a new estimate | New number `Q-0002`. Hand check: 2 × 2,520 + 1,416 = 6,456 + 500 − 200 = 6,756 × 1.18 = **7,972.08** | ☐ | |
+| 5.16 | As **admin**: in the Quotations list press **Clone** on `Q-0001`, set BOM 1 quantity **2**, save | New number `Q-0002`. Hand check: 2 × 2,520 + 1,416 = 6,456 + 500 − 200 = 6,756 × 1.18 = **7,972.08** | ☐ | |
 | 5.17 | Start an estimate and close the browser before saving; reopen | A prompt offers to restore the unsaved draft | ☐ | |
 
 ## Part 6 — Invoice, payments, purchase order, voiding (≈ 20 min)
@@ -196,8 +196,8 @@ After Part 6 your data is: `Q-0001` invoiced and fully paid (4,998.48), `Q-0002`
 
 | # | Do this | Expected | ✓ | Notes |
 |---|---|---|---|---|
-| 11.1 | Configuration/Settings → **Backup** (download) | A file downloads; its name has the date | ☐ | |
-| 11.2 | Create `TEST Customer 99`, then **restore** the backup you just downloaded | After restore `TEST Customer 99` is **gone**; all other test data is back as at the backup (brands, products, prices, BOMs, customers, estimates, invoices, payments, purchase orders) | ☐ | |
+| 11.1 | Dashboard → **Backup** button (download) | A file downloads; its name has the date | ☐ | |
+| 11.2 | Create `TEST Customer 99`, then press **Restore** and choose the backup you just downloaded | After restore `TEST Customer 99` is **gone** (restore = back to the state of the backup; if the screen says it only *merges*, write that in Notes — the rule is settled before sign-off); all other test data is back as at the backup (brands, products, prices, BOMs, customers, estimates, invoices, payments, purchase orders) | ☐ | |
 | 11.3 | Restore a file that is **not** a backup (for example a photo) | Refused with a plain message; nothing changed | ☐ | |
 | 11.4 | Only an admin sees Backup / Restore | Manager and user do not | ☐ | |
 

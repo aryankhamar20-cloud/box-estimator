@@ -105,6 +105,7 @@ function isCommentLine(line) {
 function walk(dir, base, out) {
   var names = fs.readdirSync(dir).sort();
   names.forEach(function (n) {
+    if (n === '.git' || n === 'node_modules') return;      /* never walked, never reported */
     var full = path.join(dir, n);
     var rel = posix(path.relative(base, full));
     var st = fs.lstatSync(full);
