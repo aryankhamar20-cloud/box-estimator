@@ -57,7 +57,7 @@
   function renderApps() {
     var box = $('o-apps'); if (!box) return;
     var q = homeQ.trim().toLowerCase();
-    homeList = APPS.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
+    homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
       return '<a class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" role="listitem" tabindex="0" data-app="' + a.id + '">' +
