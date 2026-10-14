@@ -155,8 +155,10 @@ function _loadSession() {
 function _userCan(action) {
   if(!CURRENT_USER) return false;
   var role=CURRENT_USER.role||'user';
+  if(action==='view_cost') return role==='admin'||role==='manager';
   if(role==='admin') return true;
   if(role==='manager') return action!=='manage_users'&&action!=='delete_company';
+  /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
 function userLogout() {
@@ -502,7 +504,21 @@ function _seedUid() {
   if (ids.length) _uid = Math.max(_uid, Math.max.apply(null,ids));
 }
 const uid = () => ++_uid;
-const fmt  = n => { var v=+n; if(n===null||n===undefined||isNaN(v)||!isFinite(v)) return '0'; return Math.round(v).toLocaleString('en-IN'); };
+/* Number display. fmt = whole number (counts, dashboards); fmtm = money with 2 decimals (quotes, prints,
+   invoices, purchase). A real NaN/Infinity is a bug: it is logged, and shown as "NaN" on localhost so it
+   cannot hide as "0". null/undefined/'' (a missing value) still shows 0. */
+const _DEV_HOST = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+function _numOk(n) {
+  if (n === null || n === undefined || n === '') return 0;
+  var v = +n;
+  if (isNaN(v) || !isFinite(v)) {
+    try { console.warn('fmt: value is not a number:', n, (new Error().stack || '').split(String.fromCharCode(10)).slice(2, 4).join(' | ')); } catch (e) {}
+    return null;
+  }
+  return v;
+}
+const fmt  = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0'; return Math.round(v).toLocaleString('en-IN'); };
+const fmtm = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0.00'; return v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); };
 const fd   = (n, d=1) => (+n||0).toFixed(d);
 const esc  = s => { if(s===null||s===undefined) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
 const today = () => new Date().toISOString().split('T')[0];
@@ -513,13 +529,38 @@ const gPr  = id => DB.products.find(p => p.id === id);
 const gBom = id => DB.boms.find(b => b.id === id);
 const aB   = () => DB.brands.filter(b => b.on);
 
+/* Cost rate of a BOM item inside a quote / the editor.
+   Order: cr (user override, kept) -> rate (price frozen when the row was added / the quote was saved,
+   0 is a valid frozen value) -> today's price matrix (only for rows that never had a rate). */
 function effRate(item) {
   if (!item) return 0;
-  if (item.cr !== null && item.cr !== undefined && !isNaN(+item.cr)) return +item.cr;
-  if (item.rate !== undefined && item.rate !== null && !isNaN(+item.rate) && +item.rate > 0) return +item.rate;
-  var p = gP(item.bid, item.pid);
-  return (p && !isNaN(p)) ? +p : 0;
+  if (item.cr !== null && item.cr !== undefined && item.cr !== '' && !isNaN(+item.cr)) return Math.max(0, +item.cr);
+  if (item.rate !== null && item.rate !== undefined && item.rate !== '' && !isNaN(+item.rate)) return Math.max(0, +item.rate);
+  return gP(item.bid, item.pid);
 }
+/* Cost rate of a BOM TEMPLATE item (DB.boms[].items[]): its own override `rate` (> 0), else the price matrix.
+   Same rule is used when a template is loaded into a quote, so preview = card = quote. */
+function tmplRate(i) {
+  if (!i) return 0;
+  if (i.rate !== null && i.rate !== undefined && i.rate !== '' && !isNaN(+i.rate) && +i.rate > 0) return +i.rate;
+  return gP(i.bid, i.pid);
+}
+function tmplCost(t) {
+  return round2(((t && t.items) || []).reduce(function (s, i) { return s + round2(tmplRate(i) * (+i.qty || 0)); }, 0));
+}
+/* Company GST rate (CO.gstRate). 0 is a valid rate; only a missing / non numeric value falls back to 18. */
+function coGstRate() {
+  var r = (CO.gstRate === '' || CO.gstRate === null || CO.gstRate === undefined) ? NaN : +CO.gstRate;
+  return (isNaN(r) || r < 0) ? 18 : r;
+}
+/* Number or default - never turns a valid 0 into the default. */
+function numOr(v, d) {
+  if (v === null || v === undefined || v === '') return d;
+  var n = +v;
+  return isFinite(n) ? n : d;
+}
+/* Default markup % for new quotes (CO.marginDefault is the stored name; 0 is valid). */
+function coMarkupDefault() { return Math.max(0, numOr(CO.marginDefault, 20)); }
 
 function log(msg) {
   var now = new Date();
@@ -2595,32 +2636,47 @@ function activeBOM() {
   if(!b.items)b.items=[];
   return b;
 }
-function calcAllBoms() {
-  var totalCost = 0, totalSell = 0;
-  if(!BLD||!BLD.boms||!BLD.boms.length)return {bomSummaries:[],totalCost:0,totalSell:0,fr:BLD.freight||0,oth:BLD.other||0,gstAmt:0,final:0};
-  var bomSummaries = BLD.boms.map(function(bom) {
-    var cost = 0;
-    var bomMgn = (bom.margin !== null && bom.margin !== undefined) ? bom.margin : BLD.margin;
-    var rows = (bom.items||[]).map(function(it) {
-      var rate = effRate(it), tot = rate * it.qty;
-      var itemMgn = (it.mr !== null && it.mr !== undefined) ? it.mr : bomMgn;
-      cost += tot;
-      return Object.assign({}, it, {rate:rate, tot:tot, itemMgn:itemMgn});
-    });
-    var unitSell = rows.reduce(function(s,r){ return s + r.rate*(1+r.itemMgn/100)*r.qty; }, 0);
-    var bomQty   = (bom.qty && !isNaN(+bom.qty) && +bom.qty > 0) ? Math.round(+bom.qty) : 1;
-    var unitCost = cost;
-    var sell     = unitSell * bomQty;
-    cost = cost * bomQty;
-    totalCost += cost; totalSell += sell;
-    return {bom:bom, rows:rows, cost:cost, unitCost:unitCost, unitSell:unitSell, sell:sell, bomQty:bomQty, miss:rows.filter(function(r){return r.rate===0;}).length};
+/* Totals options for a quote: the one being edited (BLD) or a saved quote object.
+   gstRate is the rate FROZEN on the quote; only a quote that never had one uses the company setting. */
+function totalsOpts(src) {
+  src = src || BLD || {};
+  var gr = (src.gstRate === undefined || src.gstRate === null || src.gstRate === '' || isNaN(+src.gstRate)) ? coGstRate() : +src.gstRate;
+  return {
+    defaultMarkup: numOr(src.margin, coMarkupDefault()),
+    freight: src.freight, other: src.other,
+    discount: src.discount, discountType: src.discType === 'amount' ? 'amount' : 'percent',
+    gst: !!src.gst, gstRate: gr
+  };
+}
+/* Quote/BLD boms -> input of computeTotals (rates resolved with effRate = frozen rate / override). */
+function bomsForTotals(boms) {
+  return (boms || []).map(function (b) {
+    return {
+      name: b.name, qty: b.qty, markup: numOr(b.margin, undefined),
+      items: (b.items || []).map(function (it) {
+        return { qty: it.qty, rate: effRate(it), markup: numOr(it.mr, undefined) };
+      })
+    };
   });
-  var fr = BLD.freight||0, oth = BLD.other||0;
-  var base = totalSell + fr + oth;
-  var disc=Math.min(Math.max(+(BLD.discount||0),0),100);
-  var discAmt=disc>0?Math.round(base*disc/100):0;
-  var gstAmt = BLD.gst ? (base-discAmt)*0.18 : 0;
-  return {bomSummaries:bomSummaries, totalCost:totalCost, totalSell:totalSell, fr:fr, oth:oth, gstAmt:gstAmt, discAmt:discAmt, disc:disc, final:base-discAmt+gstAmt};
+}
+function calcQuoteTotals(src) {
+  src = src || BLD || {};
+  return computeTotals(bomsForTotals(src.boms), totalsOpts(src));
+}
+function calcAllBoms() {
+  var T = calcQuoteTotals(BLD);
+  var boms = (BLD && BLD.boms) || [];
+  var bomSummaries = boms.map(function (bom, i) {
+    var L = T.lines[i];
+    var rows = (bom.items || []).map(function (it, j) {
+      var li = L.items[j];
+      return Object.assign({}, it, { rate: li.unitCost, tot: li.cost, itemMgn: li.markup, unitSell: li.unitSell, sell: li.amount });
+    });
+    return { bom: bom, rows: rows, cost: L.cost, unitCost: L.unitCost, unitSell: L.unitSell, sell: L.amount,
+             bomQty: L.qty, miss: rows.filter(function (r) { return r.rate === 0; }).length };
+  });
+  return { bomSummaries: bomSummaries, totals: T, totalCost: T.cost, totalSell: T.subtotal, fr: T.freight, oth: T.other,
+           gstAmt: T.gst, discAmt: T.discount, disc: T.discountPct, final: T.payable };
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -2650,15 +2706,17 @@ function renameBOM(idx,name){
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
 }
-function setBomMargin(idx,val){bldSnapDebounced('Set BOM margin');if(BLD.boms[idx])BLD.boms[idx].margin=val===''?null:Math.max(0,Math.min(100,+val||0));updSum();refreshPerBomPrices();}
-function setBomQty(idx, val) {
+function setBomMargin(idx,val){bldSnapDebounced('Set BOM markup');if(BLD.boms[idx])BLD.boms[idx].margin=(val===''||val===null||val===undefined||isNaN(+val))?null:Math.max(0,Math.min(100,+val));updSum();refreshPerBomPrices();}
+/* fromInput = true while the user is typing in the qty box: never rewrite what they typed. */
+function setBomQty(idx, val, fromInput) {
   if (!BLD.boms[idx]) return;
+  if (fromInput && (val === '' || isNaN(+val) || +val < 1)) return;   /* wait until a valid number is typed */
   var newQty = Math.max(1, Math.round(+val) || 1);
   bldSnapDebounced('Set BOM qty');
   BLD.boms[idx].qty = newQty;
-  // Sync the DOM input value so +/- buttons show correct number
+  // Sync the DOM input value so +/- buttons show correct number (not while typing)
   var qEl = document.getElementById('s3-bom-qty-' + idx);
-  if (qEl && +qEl.value !== newQty) qEl.value = newQty;
+  if (!fromInput && qEl && +qEl.value !== newQty) qEl.value = newQty;
   // Sync Step 2 qty inputs if currently on build page
   if (idx === BLD.activeBom && typeof PAGE !== 'undefined' && PAGE === 'build') {
     var s2Inputs = document.querySelectorAll('[id^="bom-qty-"]');
@@ -2677,13 +2735,58 @@ function addEmptyBOM(){
   BLD.activeBom=BLD.boms.length-1;
   go('build');
 }
+/* cost of ONE box of a BOM (cost price x qty per line, each line rounded) */
+function bomCostOf(b){
+  return round2((b.items||[]).reduce(function(s,it){return s+round2(effRate(it)*(+it.qty||0));},0));
+}
+/* Item quantity: decimals (2 dp) for measured units, whole numbers otherwise. product.unit when present,
+   else decimals are allowed. */
+function qtyIsDecimal(pid){
+  var p=gPr(pid);
+  if(!p||p.unit===undefined||p.unit===null||String(p.unit).trim()==='') return true;
+  return /^(m|mtr|mtrs|meter|meters|metre|metres|kg|kgs|ltr|ltrs|litre|liter|sqm|sq\.?\s?m|ft|feet|rmt)$/i.test(String(p.unit).trim());
+}
+function qtyStep(pid){ return qtyIsDecimal(pid)?'0.01':'1'; }
+function normQty(pid,v){
+  var n=+v; if(!isFinite(n)||n<0) n=0;
+  if(qtyIsDecimal(pid)) return Math.max(0.01,round2(n));
+  return Math.max(1,Math.round(n));
+}
+/* Items that resolve to a cost rate of 0 (a quote with these would print Rs 0) */
+function zeroRateItems(boms){
+  var out=[];
+  (boms||[]).forEach(function(b){
+    (b.items||[]).forEach(function(it){
+      if(effRate(it)===0){
+        var p=gPr(it.pid),br=gB(it.bid);
+        out.push((b.name||'BOM')+': '+(p?p.n:it.pid)+(br?' ('+br.n+')':''));
+      }
+    });
+  });
+  return out;
+}
+/* BOM template item -> editor item. The template's own rate becomes the override (cr); rate = today's matrix price. */
+function itemFromTmpl(i){
+  var ov=(i.rate!==null&&i.rate!==undefined&&i.rate!==''&&!isNaN(+i.rate)&&+i.rate>0)?+i.rate:null;
+  return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:ov,rate:gP(i.bid,i.pid),mr:numOr(i.mr,null),note:i.note||''};
+}
+/* Explicit "Refresh prices": re-read the price matrix into every row. Hand-typed rates (cr) are kept. */
+function refreshPrices(){
+  if(!BLD||!BLD.boms||!BLD.boms.length) return;
+  if(!confirm('Re-read all rates from the current Price Matrix?\n\nThis changes the quote total. Rates you typed by hand are kept.')) return;
+  bldSnap('Refresh prices');
+  var n=0;
+  BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){var np=gP(it.bid,it.pid);if(it.rate!==np){it.rate=np;n++;}});});
+  go('build');
+  toast(n?'\u2713 '+n+' rate'+(n!==1?'s':'')+' updated from the Price Matrix':'Prices already match the Price Matrix');
+}
 function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
-    var cost=(b.items||[]).reduce(function(s,it){return s+effRate(it)*it.qty;},0);
+    var cost=bomCostOf(b);
     var isAct=i===BLD.activeBom;
     return '<div style="display:flex;align-items:center">'+
       '<div onclick="switchBOM('+i+')" style="padding:8px 14px 7px;cursor:pointer;font-size:12.5px;font-weight:'+(isAct?'700':'500')+';color:'+(isAct?'var(--A)':'var(--t2)')+';border-bottom:'+(isAct?'2.5px solid var(--A)':'2.5px solid transparent')+';white-space:nowrap;display:flex;align-items:center;gap:5px">'+
-        esc(b.name)+'<span style="font-size:10.5px;opacity:.6;font-family:monospace">\u20b9'+fmt(cost)+'</span>'+
+        esc(b.name)+(_userCan('view_cost')?'<span style="font-size:10.5px;opacity:.6;font-family:monospace">\u20b9'+fmt(cost)+'</span>':'')+
       '</div>'+
       (BLD.boms.length>1?'<button onclick="removeBOM('+i+')" style="border:none;background:none;cursor:pointer;color:var(--R);font-size:12px;padding:3px 4px;opacity:.5" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5">\u00d7</button>':'')+
     '</div>';
@@ -2696,35 +2799,37 @@ function bomTabsHtml(){
 ═══════════════════════════════════════════════════════════ */
 /* ─── BOM COST BREAKDOWN ─────────────────────────────────── */
 function bomCostBreakdown(bomOrTmpl, marginPct) {
-  // Works for both DB.boms template and BLD.boms[i] entry
+  // Works for both DB.boms template and BLD.boms[i] entry. INTERNAL view: shows cost and markup.
+  // Numbers come from computeTotals (one box), the same function as every other screen.
+  if (!_userCan('view_cost')) return '<div style="text-align:center;padding:20px;color:var(--t3)">Cost details are visible to admin and manager only.</div>';
   var items = bomOrTmpl.items || [];
-  var mgn   = (marginPct !== undefined && marginPct !== null) ? marginPct : BLD.margin;
+  var mk = (marginPct !== undefined && marginPct !== null) ? marginPct : BLD.margin;
   if (items.length === 0) return '<div style="text-align:center;padding:20px;color:var(--t3)">No components</div>';
+  var isTmpl = !!bomOrTmpl.cat && !bomOrTmpl.name;   // template items carry an optional `rate` override only
+  var T = computeTotals([{ qty: 1, items: items.map(function (it) {
+    return { qty: it.qty, rate: isTmpl ? tmplRate(it) : effRate(it), markup: numOr(it.mr, undefined) };
+  }) }], { defaultMarkup: numOr(mk, coMarkupDefault()) });
+  var L = T.lines[0];
 
-  var totalCost = 0, totalSell = 0;
   var rows = items.map(function(it, i) {
-    var p    = gPr(it.pid),  b = gB(it.bid);
-    var rate = effRate(it) || (it.rate ? it.rate : (gP(it.bid, it.pid)||0));
-    var cost = rate * it.qty;
-    var itemMgn = (it.mr !== null && it.mr !== undefined) ? it.mr : mgn;
-    var sell = rate * it.qty * (1 + itemMgn/100);
-    totalCost += cost; totalSell += sell;
+    var p = gPr(it.pid), b = gB(it.bid), li = L.items[i];
     return '<tr style="border-bottom:1px solid var(--bdr)">' +
       '<td style="padding:7px 10px;color:var(--t3);font-size:11px;text-align:center">'+(i+1)+'</td>'+
       '<td style="padding:7px 10px">' +
-        '<div style="font-weight:600;font-size:12.5px;color:var(--t0)">'+(p?esc(p.n):it.pid)+'</div>'+
+        '<div style="font-weight:600;font-size:12.5px;color:var(--t0)">'+(p?esc(p.n):esc(it.pid))+'</div>'+
         (p&&p.spec?'<div style="font-size:10px;color:var(--t3);margin-top:1px">'+esc(p.spec)+'</div>':'')+
       '</td>'+
-      '<td style="padding:7px 10px;font-size:12px;color:var(--t2)">'+(b?esc(b.n):it.bid)+'</td>'+
-      '<td style="padding:7px 10px;text-align:center;font-weight:600">'+it.qty+'</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;color:var(--t2)">\u20b9'+fmt(rate)+'</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:600;color:var(--t0)">\u20b9'+fmt(cost)+'</td>'+
-      '<td style="padding:7px 10px;text-align:center;font-size:12px;color:var(--A)">'+itemMgn+'%</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:700;color:var(--T)">\u20b9'+fmt(sell)+'</td>'+
+      '<td style="padding:7px 10px;font-size:12px;color:var(--t2)">'+(b?esc(b.n):esc(it.bid))+'</td>'+
+      '<td style="padding:7px 10px;text-align:center;font-weight:600">'+esc(String(it.qty))+'</td>'+
+      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;color:var(--t2)">₹'+fmtm(li.unitCost)+'</td>'+
+      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:600;color:var(--t0)">₹'+fmtm(li.cost)+'</td>'+
+      '<td style="padding:7px 10px;text-align:center;font-size:12px;color:var(--A)">'+li.markup+'%</td>'+
+      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:700;color:var(--T)">₹'+fmtm(li.amount)+'</td>'+
     '</tr>';
   }).join('');
 
-  var marginPct2 = totalCost > 0 ? Math.round((totalSell - totalCost) / totalCost * 100) : 0;
+  var totalCost = L.unitCost, totalSell = L.unitSell;
+  var mkPct = totalCost > 0 ? Math.round((totalSell - totalCost) / totalCost * 1000) / 10 : 0;
 
   return '<div style="overflow-x:auto">'+
     '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
@@ -2733,19 +2838,19 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
         '<th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--t2)">Component</th>'+
         '<th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--t2);width:90px">Brand</th>'+
         '<th style="padding:7px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--t2);width:40px">Qty</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:80px">Rate \u20b9</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:90px">Cost \u20b9</th>'+
-        '<th style="padding:7px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--A);width:55px">Mgn%</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--T);width:90px">Sell \u20b9</th>'+
+        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:80px">Cost rate ₹</th>'+
+        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:90px">Cost ₹</th>'+
+        '<th style="padding:7px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--A);width:55px">Markup%</th>'+
+        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--T);width:90px">Sell ₹</th>'+
       '</tr></thead>'+
       '<tbody>'+rows+'</tbody>'+
       '<tfoot>'+
         '<tr style="background:var(--s2);border-top:2px solid var(--bdr)">'+
-          '<td colspan="4" style="padding:8px 10px;font-weight:800;color:var(--t0)">TOTAL</td>'+
+          '<td colspan="4" style="padding:8px 10px;font-weight:800;color:var(--t0)">TOTAL (1 box)</td>'+
           '<td style="padding:8px 10px;text-align:right;font-size:10px;color:var(--t3)">'+items.length+' items</td>'+
-          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:13px;font-weight:700;color:var(--t0)">\u20b9'+fmt(totalCost)+'</td>'+
-          '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:var(--A)">'+marginPct2+'%</td>'+
-          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:14px;font-weight:800;color:var(--T)">\u20b9'+fmt(totalSell)+'</td>'+
+          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:13px;font-weight:700;color:var(--t0)">₹'+fmtm(totalCost)+'</td>'+
+          '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:var(--A)">'+mkPct+'%</td>'+
+          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:14px;font-weight:800;color:var(--T)">₹'+fmtm(totalSell)+'</td>'+
         '</tr>'+
       '</tfoot>'+
     '</table>'+
@@ -2754,9 +2859,9 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
 
 function showBomBreakdown(tmplId) {
   var t = gBom(tmplId); if (!t) return;
-  var cost = t.items.reduce(function(s,i){return s+i.qty*(gP(i.bid,i.pid)||0);},0);
+  if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
   openMo(
-    '\ud83d\udcca Cost Breakdown \u2014 '+esc(t.n),
+    '📊 Cost Breakdown — '+esc(t.n),
     '<div style="font-size:12px;color:var(--t2);margin-bottom:10px">'+esc(t.specs)+'</div>'+
     bomCostBreakdown(t, BLD.margin),
     null
@@ -2766,9 +2871,10 @@ function showBomBreakdown(tmplId) {
 
 function showBomBreakdownForQuote(bomIdx) {
   var bom = BLD.boms[bomIdx]; if (!bom) return;
+  if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
   var mgn = (bom.margin!==null&&bom.margin!==undefined) ? bom.margin : BLD.margin;
   openMo(
-    '\ud83d\udcca Cost Breakdown \u2014 '+esc(bom.name),
+    '📊 Cost Breakdown — '+esc(bom.name),
     bomCostBreakdown(bom, mgn),
     null
   );
