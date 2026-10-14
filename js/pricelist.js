@@ -57,12 +57,12 @@ function rPricelist() {
   return '<div class="fin" style="max-width:1200px"><div id="pl-kpis"></div>' +
     '<div id="pl-tpls"></div>' +
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;background:var(--sf);border:1px solid var(--bd2);border-radius:12px">' +
-      '<input id="pl-search" placeholder="Search…" value="' + esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" style="width:190px" autocomplete="off">' +
-      '<select onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
-      '<select onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</select>' +
+      '<input id="pl-search" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" style="width:190px" autocomplete="off">' +
+      '<select onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
+      '<select onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</select>' +
       '<span class="tx-xs tx-m">₹ range</span>' +
-      '<input id="pl-min" placeholder="Min" value="' + esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
-      '<input id="pl-max" placeholder="Max" value="' + esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
+      '<input id="pl-min" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
+      '<input id="pl-max" placeholder="Max" value="' + Safe.esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
       '<div class="appl-seg" style="margin-left:auto"><button class="appl-seg-btn' + (_plView === 'list' ? ' on' : '') + '" onclick="plSetView(\'list\')">List</button><button class="appl-seg-btn' + (_plView === 'pivot' ? ' on' : '') + '" onclick="plSetView(\'pivot\')">Pivot</button></div>' +
       '<button class="sm" onclick="plClearFilters()">Clear filters</button></div>' +
     '<div id="pl-body"></div></div>';
@@ -78,7 +78,7 @@ function plRefresh() {
     _plKpi('Total products', DB.products.length, 'tA') + _plKpi('Priced', priced, 'tT') + _plKpi('Unpriced', DB.products.length - priced, DB.products.length - priced > 0 ? 'tR' : 'tT') + _plKpi('Active brands', ab.length, 'tB') + '</div>';
   var tp = document.getElementById('pl-tpls');
   if (tp) tp.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><span style="font-size:12px;font-weight:700;color:var(--t2)">Saved pricelists:</span>' +
-    (DB.pricelists.length ? DB.pricelists.map(function (pl) { return '<button class="sm" data-id="' + esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + esc(pl.name) + '</button>'; }).join('') : '<span style="font-size:11px;color:var(--t4)">None saved yet</span>') +
+    (DB.pricelists.length ? DB.pricelists.map(function (pl) { return '<button class="sm" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span style="font-size:11px;color:var(--t4)">None saved yet</span>') +
     '<button class="sm bA" onclick="savePricelistTpl()">+ Save current prices</button></div>';
   var sel = list.filter(function (p) { return _plSel.has(p.id); }).length;
   var bulk = sel > 0 ? '<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--Alt);border:1.5px solid var(--Amd);border-radius:10px;margin-bottom:10px;flex-wrap:wrap">' +
@@ -86,43 +86,43 @@ function plRefresh() {
     '<button class="sm bA" onclick="plBulkSetPrice()">₹ Set price</button><button class="sm bT" onclick="plBulkExport()">Export selection</button>' +
     '<button class="sm bR" onclick="plBulkClearPrices()">Clear prices</button><button class="sm" onclick="plDeselect()">Deselect</button></div>' : '';
   body.innerHTML = bulk + '<div class="card" style="overflow:hidden"><div style="display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--bd2);background:var(--bg2)">' +
-    '<span style="font-size:13px;font-weight:700;color:var(--t0)">' + esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + esc(_plCat) : '') + ' <span class="tag tA">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
+    '<span style="font-size:13px;font-weight:700;color:var(--t0)">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="tag tA">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
     '<div style="display:flex;gap:8px"><button class="sm bA" onclick="openAddProductMo(null)">+ Add Product</button><button class="sm bG" onclick="openCustomerPricelist()">Customer Pricelist</button></div></div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
     (list.length ? '' : '<div class="empty"><div class="empty-title">' + (DB.products.length ? 'No products match' : 'No products yet') + '</div></div>') + '</div></div>' +
-    '<div style="font-size:11px;color:var(--t3);padding:8px 0;text-align:right">' + esc(fmtDate(today())) + ' · all prices ₹ per unit, ex-GST · pick a brand to edit prices inline</div>';
+    '<div style="font-size:11px;color:var(--t3);padding:8px 0;text-align:right">' + Safe.esc(fmtDate(today())) + ' · all prices ₹ per unit, ex-GST · pick a brand to edit prices inline</div>';
 }
 function _plKpi(label, val, cls) {
-  return '<div class="card p4"><div class="tx-xs tx-m mb1">' + label + '</div><div style="font-size:24px;font-weight:800;letter-spacing:-.03em" class="' + cls + '">' + val + '</div></div>';
+  return '<div class="card p4"><div class="tx-xs tx-m mb1">' + Safe.esc(label) + '</div><div style="font-size:24px;font-weight:800;letter-spacing:-.03em" class="' + Safe.attr(cls) + '">' + Safe.esc(val) + '</div></div>';
 }
 function _plTh(col, label) {
   var on = _plSortCol === col;
-  return '<th data-col="' + col + '" onclick="plSort(this.dataset.col)" style="cursor:pointer;user-select:none;white-space:nowrap' + (on ? ';color:var(--A)' : '') + '">' + label + (on ? (_plSortDir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
+  return '<th data-col="' + Safe.attr(col) + '" onclick="plSort(this.dataset.col)" style="cursor:pointer;user-select:none;white-space:nowrap' + (on ? ';color:var(--A)' : '') + '">' + Safe.esc(label) + (on ? (_plSortDir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
 }
 function _plInput(b, p, v) {
-  return '<input type="text" inputmode="decimal" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="—" data-b="' + esc(b) + '" data-p="' + esc(p) + '" onfocus="this.select()" onchange="plCellChange(this)" style="width:90px;text-align:right" title="Price per unit (₹). Clear to remove.">';
+  return '<input type="text" inputmode="decimal" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="—" data-b="' + Safe.esc(b) + '" data-p="' + Safe.esc(p) + '" onfocus="this.select()" onchange="plCellChange(this)" style="width:90px;text-align:right" title="Price per unit (₹). Clear to remove.">';
 }
 function _plListHtml(list, brand) {
   var allSel = list.length > 0 && list.every(function (p) { return _plSel.has(p.id); });
   var brandName = brand ? (gB(brand) || {}).n : '';
   var rows = list.map(function (p) {
-    var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = esc(p.id), u = esc(p.unit || 'Nos');
+    var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
     var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)]) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
-      : (st ? '₹' + fmt(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span style="font-size:10px;color:var(--t3);margin-left:4px">(' + st.cnt + ')</span>' : '') : '<span style="color:var(--t4)">—</span>');
+      : (st ? '₹' + fmt(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span style="font-size:10px;color:var(--t3);margin-left:4px">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span style="color:var(--t4)">—</span>');
     return '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       '<td style="padding:8px 10px;text-align:center"><input type="checkbox" ' + (sel ? 'checked' : '') + ' data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
-      '<td style="padding:8px 12px;font-weight:600;color:var(--t0)">' + esc(p.n) + (p.on === 0 ? ' <span class="tag" style="font-size:9px">inactive</span>' : '') + '</td>' +
-      '<td style="padding:8px 10px">' + catTag(p.cat || '') + '</td>' +
-      '<td style="padding:8px 10px;font-size:12px;color:var(--t2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc([p.spec, p.size].filter(Boolean).join(' · ')) + '">' + esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
+      '<td style="padding:8px 12px;font-weight:600;color:var(--t0)">' + Safe.esc(p.n) + (p.on === 0 ? ' <span class="tag" style="font-size:9px">inactive</span>' : '') + '</td>' +
+      '<td style="padding:8px 10px">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
+      '<td style="padding:8px 10px;font-size:12px;color:var(--t2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
       '<td style="padding:8px 10px;font-size:11px;color:var(--t3)">' + u + '</td>' +
       '<td style="padding:8px 12px;text-align:right;font-family:var(--mn);font-weight:700;color:var(--G)">' + priceCell + '</td>' +
       (!brand ? '<td style="padding:8px 12px;text-align:right;font-family:var(--mn);color:var(--t2)">' + (st ? '₹' + fmt(st.min) : '—') + '</td><td style="padding:8px 12px;text-align:right;font-family:var(--mn);color:var(--t2)">' + (st ? '₹' + fmt(st.max) : '—') + '</td>' : '') +
-      '<td style="padding:8px 10px;text-align:center">' + (st ? '<span class="tag tA">' + st.cnt + (brand ? ' ✓' : ' brands') + '</span>' : '<span class="tag tR">No price</span>') + '</td>' +
+      '<td style="padding:8px 10px;text-align:center">' + (st ? '<span class="tag tA">' + Safe.num(st.cnt) + (brand ? ' ✓' : ' brands') + '</span>' : '<span class="tag tR">No price</span>') + '</td>' +
       '<td style="padding:6px 10px"><button class="xs bA" data-id="' + id + '" onclick="openEditProductPrice(this.dataset.id)" title="Edit prices for all brands">Edit</button></td></tr>';
   }).join('');
   return '<table><thead><tr><th style="width:28px;text-align:center"><input type="checkbox" ' + (allSel ? 'checked' : '') + ' onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
     _plTh('n', 'Product') + _plTh('cat', 'Category') + '<th>Spec / Size</th><th>Unit</th>' +
-    _plTh('price', brand ? 'Price (' + esc(brandName) + ')' : 'Avg ₹') + (!brand ? _plTh('min', 'Min ₹') + _plTh('max', 'Max ₹') : '') + '<th>Coverage</th><th style="width:70px"></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹') + (!brand ? _plTh('min', 'Min ₹') + _plTh('max', 'Max ₹') : '') + '<th>Coverage</th><th style="width:70px"></th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 function _plPivotHtml(list, brand) {
   var cols = brand ? [gB(brand)].filter(Boolean) : aB();
@@ -130,15 +130,15 @@ function _plPivotHtml(list, brand) {
   cats.forEach(function (cat) {
     var ps = list.filter(function (p) { return _same(p.cat, cat); });
     if (!ps.length) return;
-    rows += '<tr style="background:var(--s2)"><td colspan="' + (cols.length + 2) + '" style="padding:8px 12px;font-weight:700;font-size:13px">' + catTag(cat) + ' <span style="color:var(--t3);font-size:11px">(' + ps.length + ' products)</span></td></tr>';
+    rows += '<tr style="background:var(--s2)"><td colspan="' + (cols.length + 2) + '" style="padding:8px 12px;font-weight:700;font-size:13px">' + Safe.raw(catTag(cat)) + ' <span style="color:var(--t3);font-size:11px">(' + ps.length + ' products)</span></td></tr>';
     ps.forEach(function (p) {
       var st = _plStats(p.id, brand);
-      rows += '<tr class="hov"><td style="padding:8px 12px;font-size:13px;font-weight:600">' + esc(p.n) + ' <span class="tx-xs tx-m">/ ' + esc(p.unit || 'Nos') + '</span></td>' +
+      rows += '<tr class="hov"><td style="padding:8px 12px;font-size:13px;font-weight:600">' + Safe.esc(p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span></td>' +
         cols.map(function (b) { return '<td style="padding:6px 8px;text-align:right">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)]) + '</td>'; }).join('') +
         '<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:11px;color:var(--t3)">' + (st ? '₹' + fmt(st.avg) : '') + '</td></tr>';
     });
   });
-  return '<div style="overflow-x:auto"><table style="min-width:600px"><thead><tr><th style="min-width:180px">Product</th>' + cols.map(function (b) { return '<th style="text-align:right;min-width:100px">' + esc(b.n) + '</th>'; }).join('') + '<th style="text-align:right">Avg</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+  return '<div style="overflow-x:auto"><table style="min-width:600px"><thead><tr><th style="min-width:180px">Product</th>' + cols.map(function (b) { return '<th style="text-align:right;min-width:100px">' + Safe.esc(b.n) + '</th>'; }).join('') + '<th style="text-align:right">Avg</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<div style="font-size:11px;color:var(--t3);margin:8px 12px">' + cols.length + ' brand' + (cols.length === 1 ? '' : 's') + ' shown · edit any cell; clear it to remove the price</div>';
 }
 
@@ -198,11 +198,11 @@ function openEditProductPrice(pid) {
   var ab = aB();
   var rows = ab.map(function (b) {
     var v = DB.prices[SU.priceKey(b.id, pid)];
-    return '<div class="mo-field-row"><span class="mo-field-lbl">' + esc(b.n) + '</span><div class="mo-field-val"><input type="text" inputmode="decimal" class="ep-in" data-b="' + esc(b.id) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="No price" style="text-align:right"></div></div>';
+    return '<div class="mo-field-row"><span class="mo-field-lbl">' + Safe.esc(b.n) + '</span><div class="mo-field-val"><input type="text" inputmode="decimal" class="ep-in" data-b="' + Safe.esc(b.id) + '" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="No price" style="text-align:right"></div></div>';
   }).join('');
   openDlg('Edit prices - ' + p.n,
-    '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">' + esc(p.n) + ' · ' + esc(p.cat || '') + ' · per ' + esc(p.unit || 'Nos') + '</span></div>' +
-    (p.spec || p.size ? '<div style="font-size:11.5px;color:var(--t3);margin-bottom:10px;padding:0 4px">' + esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div>' : '') +
+    '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">' + Safe.esc(p.n) + ' · ' + Safe.esc(p.cat || '') + ' · per ' + Safe.esc(p.unit || 'Nos') + '</span></div>' +
+    (p.spec || p.size ? '<div style="font-size:11.5px;color:var(--t3);margin-bottom:10px;padding:0 4px">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div>' : '') +
     '<div class="mo-field-group">' + (rows || '<div class="p4 tx-m">No active brands.</div>') + '</div></div>',
     function () {
       var upd = {}, bad = [];
@@ -221,21 +221,21 @@ function openAddProductMo(existingId) {
   var p = existingId ? gPr(existingId) : null, ab = aB(), cats = _catsAll();
   var priceFields = ab.map(function (b) {
     var v = p ? DB.prices[SU.priceKey(b.id, p.id)] : undefined;
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="width:120px;font-size:12px;font-weight:500">' + esc(b.n) + '</span><input type="text" inputmode="decimal" class="np-pr" data-b="' + esc(b.id) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="Price ₹" style="flex:1;text-align:right"></div>';
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="width:120px;font-size:12px;font-weight:500">' + Safe.esc(b.n) + '</span><input type="text" inputmode="decimal" class="np-pr" data-b="' + Safe.esc(b.id) + '" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="Price ₹" style="flex:1;text-align:right"></div>';
   }).join('');
   openDlg(p ? 'Edit product: ' + p.n : '+ Add New Product',
     '<div class="mo-section"><div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="np-name" value="' + (p ? esc(p.n) : '') + '" placeholder="AC MCB 32A 4P"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span><div class="mo-field-val"><select id="np-cat"><option value="">Select…</option>' + cats.map(function (c) { return '<option' + (p && _same(p.cat, c) ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select> <input id="np-newcat" placeholder="or new category" style="margin-top:4px"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Specification</span><div class="mo-field-val"><input id="np-spec" value="' + (p ? esc(p.spec || '') : '') + '" placeholder="32A 4P 10kA"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Size</span><div class="mo-field-val"><input id="np-size" value="' + (p ? esc(p.size || '') : '') + '"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Unit</span><div class="mo-field-val"><select id="np-unit">' + DB.units.map(function (u) { return '<option' + ((p ? p.unit : 'Nos') === u ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="np-name" value="' + (p ? Safe.esc(p.n) : '') + '" placeholder="AC MCB 32A 4P"></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span><div class="mo-field-val"><select id="np-cat"><option value="">Select…</option>' + cats.map(function (c) { return '<option' + (p && _same(p.cat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select> <input id="np-newcat" placeholder="or new category" style="margin-top:4px"></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl">Specification</span><div class="mo-field-val"><input id="np-spec" value="' + (p ? Safe.esc(p.spec || '') : '') + '" placeholder="32A 4P 10kA"></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl">Size</span><div class="mo-field-val"><input id="np-size" value="' + (p ? Safe.esc(p.size || '') : '') + '"></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl">Unit</span><div class="mo-field-val"><select id="np-unit">' + DB.units.map(function (u) { return '<option' + ((p ? p.unit : 'Nos') === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></div></div>' +
     '</div><div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-title">Brand prices (₹ per unit) - optional</span></div><div class="mo-field-group">' + priceFields + '</div></div>',
     function () {
       var name = document.getElementById('np-name').value.trim();
       var cat = (document.getElementById('np-newcat').value || '').trim() || document.getElementById('np-cat').value;
       if (!name || !cat) { toast('Name and category are required.', 'warning'); return; }
-      if (SU.nameExists(DB.products, name, p ? p.id : null)) { toast('A product named "' + name + '" already exists.', 'warning'); return; }
+      if (SU.nameExists(DB.products, name, p ? p.id : null)) { toast('A product named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
       var prices = [], bad = false;
       document.querySelectorAll('#mo-b .np-pr').forEach(function (el) {
         var v = SU.parsePrice(el.value);
@@ -259,8 +259,8 @@ function openAddProductMo(existingId) {
 /* ── saved pricelists ───────────────────────────────────────────── */
 function savePricelistTpl() {
   openDlg('Save pricelist',
-    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="spl-name" value="' + esc((CO.name || 'Price') + ' Pricelist ' + today()) + '"></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><div class="mo-field-val"><select id="spl-type">' + ML.pricelistTypes.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="spl-name" value="' + Safe.esc((CO.name || 'Price') + ' Pricelist ' + today()) + '"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><div class="mo-field-val"><select id="spl-type">' + ML.pricelistTypes.map(function (t) { return '<option>' + Safe.esc(t) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><div class="mo-field-val"><input type="date" id="spl-from"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><div class="mo-field-val"><input type="date" id="spl-to"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><div class="mo-field-val"><input id="spl-notes" placeholder="Optional…"></div></div></div>' +
@@ -268,7 +268,7 @@ function savePricelistTpl() {
     function () {
       var name = document.getElementById('spl-name').value.trim();
       if (!name) { toast('Name required', 'warning'); return; }
-      if (SU.nameExists(DB.pricelists, name, null, 'name')) { toast('A pricelist named "' + name + '" already exists.', 'warning'); return; }
+      if (SU.nameExists(DB.pricelists, name, null, 'name')) { toast('A pricelist named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
       var taken = {}; DB.pricelists.forEach(function (x) { taken[x.id] = 1; });
       var pl = { id: SU.genId('pl', taken), name: name, type: document.getElementById('spl-type').value, cat: '', brand: '', validFrom: document.getElementById('spl-from').value, validTo: document.getElementById('spl-to').value, notes: document.getElementById('spl-notes').value.trim(), created: today(), prices: JSON.parse(JSON.stringify(DB.prices)), status: 'active' };
       pl.priceCount = Object.keys(pl.prices).length;
@@ -279,15 +279,15 @@ function savePricelistTpl() {
 }
 function openPricelistTpl(plId) {
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
-  var id = esc(pl.id), sc = pl.status === 'active' ? 'tT' : pl.status === 'expired' ? 'tR' : 'tA';
+  var id = Safe.esc(pl.id), sc = pl.status === 'active' ? 'tT' : pl.status === 'expired' ? 'tR' : 'tA';
   openDlg('Pricelist: ' + pl.name,
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px"><div class="card p4" style="text-align:center"><div style="font-size:20px;font-weight:800;color:var(--A)">' + Object.keys(pl.prices || {}).length + '</div><div class="tx-xs tx-m">Prices</div></div>' +
-    '<div class="card p4" style="text-align:center"><span class="tag ' + sc + '">' + esc(pl.status || 'active') + '</span><div class="tx-xs tx-m mt1">Status</div></div></div>' +
-    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="tag tA">' + esc(pl.type || 'Standard') + '</span></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Created</span><span>' + esc(fmtDate(pl.created)) + '</span></div>' +
-    (pl.validFrom ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><span>' + esc(fmtDate(pl.validFrom)) + '</span></div>' : '') +
-    (pl.validTo ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><span>' + esc(fmtDate(pl.validTo)) + '</span></div>' : '') +
-    (pl.notes ? '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><span>' + esc(pl.notes) + '</span></div>' : '') + '</div>' +
+    '<div class="card p4" style="text-align:center"><span class="tag ' + sc + '">' + Safe.esc(pl.status || 'active') + '</span><div class="tx-xs tx-m mt1">Status</div></div></div>' +
+    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="tag tA">' + Safe.esc(pl.type || 'Standard') + '</span></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Created</span><span>' + Safe.esc(fmtDate(pl.created)) + '</span></div>' +
+    (pl.validFrom ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><span>' + Safe.esc(fmtDate(pl.validFrom)) + '</span></div>' : '') +
+    (pl.validTo ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><span>' + Safe.esc(fmtDate(pl.validTo)) + '</span></div>' : '') +
+    (pl.notes ? '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><span>' + Safe.esc(pl.notes) + '</span></div>' : '') + '</div>' +
     '<div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">' +
       '<button class="bA" data-id="' + id + '" onclick="loadPricelistTpl(this.dataset.id)">Apply to Price Matrix…</button>' +
       '<button class="sm bG" data-id="' + id + '" onclick="closeMo();openCustomerPricelist(this.dataset.id)">Customer pricelist</button>' +
@@ -298,19 +298,19 @@ function openPricelistTpl(plId) {
 }
 function deletePricelistTpl(plId) {
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
-  if (!confirmDel('Delete pricelist "' + pl.name + '"?')) return;
+  if (!confirmDel('Delete pricelist ' + SU.qt(pl.name) + '?')) return;
   DB.pricelists = DB.pricelists.filter(function (p) { return !_same(p.id, plId); });
   persistDB(); closeMo(); go('pricelist');
 }
 function editPricelistTpl(plId) {
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
   openDlg('Edit: ' + pl.name,
-    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="epl-name" value="' + esc(pl.name) + '"></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><div class="mo-field-val"><select id="epl-type">' + ML.pricelistTypes.map(function (t) { return '<option' + (pl.type === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="epl-name" value="' + Safe.esc(pl.name) + '"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><div class="mo-field-val"><select id="epl-type">' + ML.pricelistTypes.map(function (t) { return '<option' + (pl.type === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Status</span><div class="mo-field-val"><select id="epl-status">' + ['active', 'draft', 'expired', 'archived'].map(function (s) { return '<option' + (pl.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><div class="mo-field-val"><input type="date" id="epl-from" value="' + esc(pl.validFrom || '') + '"></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><div class="mo-field-val"><input type="date" id="epl-to" value="' + esc(pl.validTo || '') + '"></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><div class="mo-field-val"><input id="epl-notes" value="' + esc(pl.notes || '') + '"></div></div></div>',
+    '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><div class="mo-field-val"><input type="date" id="epl-from" value="' + Safe.esc(pl.validFrom || '') + '"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><div class="mo-field-val"><input type="date" id="epl-to" value="' + Safe.esc(pl.validTo || '') + '"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><div class="mo-field-val"><input id="epl-notes" value="' + Safe.esc(pl.notes || '') + '"></div></div></div>',
     function () {
       var n = document.getElementById('epl-name').value.trim();
       if (!n) { toast('Name required', 'warning'); return; }
@@ -332,18 +332,18 @@ function loadPricelistTpl(plId) {
     if (DB.prices[k] === undefined) add++; else if (DB.prices[k] !== pl.prices[k]) over++;
   });
   window._plApply = { id: pl.id, apply: apply };
-  openDlg('Apply "' + pl.name + '" to the Price Matrix',
+  openDlg('Apply ' + SU.qt(pl.name) + ' to the Price Matrix',
     '<div class="notice"><b>' + over + '</b> existing price(s) will be overwritten, <b>' + add + '</b> new price(s) added' + (skipped ? ', ' + skipped + ' skipped (brand or product no longer exists)' : '') + '. Prices that are not in this pricelist stay as they are.</div>' +
     '<p style="margin-top:10px">A safety copy of the CURRENT prices is saved first as an archived pricelist, so you can apply it back.</p>',
     function () {
       var w = window._plApply; if (!w) return;
-      var snapName = 'Backup before applying "' + pl.name + '" ' + today() + ' ' + new Date().toTimeString().slice(0, 5);
+      var snapName = 'Backup before applying ' + SU.quote(pl.name) + ' ' + today() + ' ' + new Date().toTimeString().slice(0, 5);
       var taken = {}; DB.pricelists.forEach(function (x) { taken[x.id] = 1; });
       DB.pricelists.push({ id: SU.genId('pl', taken), name: snapName, type: 'Standard', cat: '', brand: '', validFrom: '', validTo: '', notes: 'Automatic backup', created: today(), prices: JSON.parse(JSON.stringify(DB.prices)), status: 'archived', priceCount: Object.keys(DB.prices).length });
       Object.keys(w.apply).forEach(function (k) { DB.prices[k] = w.apply[k]; });
       window._plApply = null;
       if (!persistDB()) return;
-      closeMo(); toast('Pricelist applied (' + (over + add) + ' prices). Backup saved as "' + snapName + '".', 6000, 'success'); go('pricelist');
+      closeMo(); toast('Pricelist applied (' + (over + add) + ' prices). Backup saved as ' + SU.qt(snapName) + '.', 6000, 'success'); go('pricelist');
     }, { ok: 'Apply', width: '520px', tall: false });
 }
 function exportTplCSV(plId) {
@@ -364,12 +364,12 @@ function openCustomerPricelist(sourcePlId) {
   var ab = aB();
   openDlg('Create customer pricelist',
     '<div class="mo-field-group" style="margin-bottom:10px"><div class="mo-field-row"><span class="mo-field-lbl req">Customer</span><div class="mo-field-val"><select id="cpl-cust" class="finp" onchange="document.getElementById(\'cpl-manual\').style.display=this.value===\'__new__\'?\'\':\'none\'"><option value="">Select customer…</option>' +
-      DB.customers.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name || '') + '</option>'; }).join('') + '<option value="__new__">+ Enter manually</option></select></div></div>' +
+      DB.customers.map(function (c) { return '<option value="' + Safe.esc(c.id) + '">' + Safe.esc(c.name || '') + '</option>'; }).join('') + '<option value="__new__">+ Enter manually</option></select></div></div>' +
     '<div id="cpl-manual" style="display:none" class="mo-field-row"><span class="mo-field-lbl">Name</span><div class="mo-field-val"><input id="cpl-name" class="finp" placeholder="Customer name…"></div></div></div>' +
     '<div class="mo-field-group" style="margin-bottom:10px"><div class="mo-field-row"><span class="mo-field-lbl">Base pricelist</span><div class="mo-field-val"><select id="cpl-pl"><option value="">Current price matrix</option>' +
-      DB.pricelists.map(function (pl) { return '<option value="' + esc(pl.id) + '"' + (sourcePl && _same(sourcePl.id, pl.id) ? ' selected' : '') + '>' + esc(pl.name) + '</option>'; }).join('') + '</select></div></div>' +
+      DB.pricelists.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '"' + (sourcePl && _same(sourcePl.id, pl.id) ? ' selected' : '') + '>' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Discount %</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-disc" value="0"></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl">Category</span><div class="mo-field-val"><select id="cpl-cat"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div></div></div>',
+    '<div class="mo-field-row"><span class="mo-field-lbl">Category</span><div class="mo-field-val"><select id="cpl-cat"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div></div>',
     function () {
       var custSel = document.getElementById('cpl-cust').value, custName = '';
       if (custSel === '__new__') custName = document.getElementById('cpl-name').value.trim();
@@ -404,21 +404,30 @@ function exportPricelistCSV() {
   downloadCSV('StandardPricelist_' + today() + '.csv', rows);
   toast('Pricelist exported - ' + list.length + ' products');
 }
+/* Print window. The page is built with Safe.esc on EVERY field (company, product, spec, brand ...), carries its own
+   Content-Security-Policy (no script of any kind can run in it) and has no inline handler: the Print button is wired from here. */
 function printPricelist() {
-  var brand = _plBrandOk(), list = visibleProducts(), ab = aB(), n = 1;
-  var tr = list.map(function (p) {
-    var st = _plStats(p.id, brand), u = esc(p.unit || 'Nos');
-    return '<tr><td class="c">' + (n++) + '</td><td><b>' + esc(p.n) + '</b></td><td>' + esc(p.cat || '') + '</td><td>' + esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</td><td class="c">' + u + '</td>' +
-      '<td class="r"><b>' + (st ? '₹' + fmt(st.avg) : '—') + '</b></td><td class="r">' + (st ? '₹' + fmt(st.min) : '—') + '</td><td class="r">' + (st ? '₹' + fmt(st.max) : '—') + '</td><td class="c">' + (st ? st.cnt + ' brand' + (st.cnt > 1 ? 's' : '') : '<span style="color:#c42424">Unpriced</span>') + '</td></tr>';
+  var brand = _plBrandOk(), list = visibleProducts(), ab = aB();
+  var tr = list.map(function (p, i) {
+    var st = _plStats(p.id, brand);
+    var cover = st ? Safe.esc(st.cnt + ' brand' + (st.cnt > 1 ? 's' : '')) : '<span style="color:#c42424">Unpriced</span>';   // literal markup, no data
+    return '<tr><td class="c">' + Safe.num(i + 1) + '</td><td><b>' + Safe.esc(p.n) + '</b></td><td>' + Safe.esc(p.cat || '') + '</td><td>' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</td><td class="c">' + Safe.esc(p.unit || 'Nos') + '</td>' +
+      '<td class="r"><b>' + (st ? '₹' + Safe.esc(fmt(st.avg)) : '—') + '</b></td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.min)) : '—') + '</td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.max)) : '—') + '</td><td class="c">' + cover + '</td></tr>';
   }).join('');
-  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(CO.name || '') + ' - Standard Price List</title><style>' +
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:">' +
+    '<title>' + Safe.esc((CO.name || '') + ' - Standard Price List') + '</title><style>' +
     'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}h1{font-size:20px;margin:0 0 2px}.sub{font-size:12px;color:#666;margin-bottom:16px}' +
     'table{width:100%;border-collapse:collapse}th{background:#f2f2f2;padding:7px 8px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:2px solid #ddd}td{padding:6px 8px;border-bottom:1px solid #e5e5e5}.r{text-align:right}.c{text-align:center}' +
     '.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
-    '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + esc(_plCat) : '') + '</h1><div class="sub">' + esc(CO.name || '') + ' · ' + esc(CO.address || '') + ' · ' + esc(fmtDate(today())) + '</div></div>' +
-    '<button class="no-print" onclick="window.print()">Print / Save PDF</button></div>' +
+    '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + Safe.esc(_plCat) : '') + '</h1><div class="sub">' + Safe.esc(CO.name || '') + ' · ' + Safe.esc(CO.address || '') + ' · ' + Safe.esc(fmtDate(today())) + '</div></div>' +
+    '<button class="no-print" id="pl-print-btn">Print / Save PDF</button></div>' +
     '<table><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Specification / Size</th><th>Unit</th><th class="r">Avg price</th><th class="r">Min</th><th class="r">Max</th><th class="c">Brands</th></tr></thead><tbody>' + tr + '</tbody></table>' +
-    '<div class="foot">' + list.length + ' products · ' + ab.length + ' active brands · all prices in ₹ (INR) per unit, ex-GST · internal use only</div></body></html>';
+    '<div class="foot">' + Safe.num(list.length) + ' products · ' + Safe.num(ab.length) + ' active brands · all prices in ₹ (INR) per unit, ex-GST · internal use only</div></body></html>';
   var w = window.open('', '_blank', 'width=1200,height=800');
-  if (w) { w.document.write(html); w.document.close(); } else toast('Allow pop-ups to print.', 'warning');
+  if (!w) { toast('Allow pop-ups to print.', 'warning'); return; }
+  w.document.write(html); w.document.close();
+  var pb = w.document.getElementById('pl-print-btn');
+  if (pb) pb.addEventListener('click', function () { w.print(); });
+  try { w.opener = null; } catch (e) { /* ignore */ }
 }
