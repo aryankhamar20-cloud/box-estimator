@@ -161,11 +161,21 @@
     return n;
   };
 
-  /* Lenient price parser for typed or pasted text: "₹ 1,250.50" -> 1250.5 ; "" -> null ; "abc" -> NaN */
+  /* Lenient price parser for typed or pasted text: "₹ 1,250.50" -> 1250.5 ; "" -> null ; "abc" -> NaN
+     Decimal comma: "12,5" -> 12.5, "1.250,50" -> 1250.5. A single comma followed by exactly 3 digits ("1,250") or
+     several commas ("1,25,000") are thousands separators. */
   U.parsePrice = function (s) {
     if (typeof s === 'number') return isFinite(s) ? s : NaN;
-    var t = String(s == null ? '' : s).replace(/[₹\s,]/g, '').replace(/^rs\.?/i, '').replace(/\/-$/, '');
+    var t = String(s == null ? '' : s).replace(/[₹\s]/g, '').replace(/^rs\.?/i, '').replace(/\/-$/, '');
     if (t === '') return null;
+    var lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
+    if (lc >= 0) {
+      if (ld >= 0) {
+        if (lc > ld) { if (/^-?\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else return NaN; }
+        else t = t.replace(/,/g, '');
+      } else if (t.indexOf(',') === lc && /^-?\d+,\d{1,2}$/.test(t)) t = t.replace(',', '.');
+      else t = t.replace(/,/g, '');
+    }
     if (!/^-?\d*\.?\d+$/.test(t)) return NaN;
     return parseFloat(t);
   };
@@ -291,28 +301,44 @@
   }
   function uniq(a) { var s = D(), o = []; a.forEach(function (x) { if (!s[x]) { s[x] = 1; o.push(x); } }); return o; }
 
+  /* Unsaved estimates (the one open in the builder and the autosave draft) are passed in as db.drafts; a product or brand in
+     one of them is "in use" too. Saved pricelists hold price snapshots: they are listed (informational, not blocking). */
+  function draftHits(db, test) {
+    var out = [];
+    (db.drafts || []).forEach(function (d) { var hit = false; eachQuoteItem(d, function (it) { if (test(it)) hit = true; }); if (hit) out.push('unsaved estimate' + (d && d.qno ? ' ' + d.qno : '')); });
+    return out;
+  }
+  function pricelistHits(db, test) {
+    var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; }), out = [];
+    (db.pricelists || []).forEach(function (pl) {
+      if (Object.keys(pl && pl.prices || {}).some(function (k) { var pk = U.parsePriceKey(k, bids, pids); return pk && test(pk); })) out.push(pl.name || pl.id);
+    });
+    return out;
+  }
   U.brandUsage = function (db, bid) {
     var boms = [], quotes = [], pos = [];
     (db.boms || []).forEach(function (t) { if ((t.items || []).some(function (it) { return same(it.bid, bid); })) boms.push(t.n || t.id); });
     (db.quotes || []).forEach(function (q) { var hit = false; eachQuoteItem(q, function (it) { if (same(it.bid, bid)) hit = true; }); if (hit) quotes.push(q.qno || q.id); });
+    quotes = quotes.concat(draftHits(db, function (it) { return same(it.bid, bid); }));
     (db.purchases || []).forEach(function (p) { if ((p.items || []).some(function (it) { return same(it.bid, bid); })) pos.push(p.qno || p.id); });
     var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; });
     var prices = 0;
     Object.keys(db.prices || {}).forEach(function (k) { var p = U.parsePriceKey(k, bids, pids); if (p && same(p.bid, bid)) prices++; });
     boms = uniq(boms); quotes = uniq(quotes); pos = uniq(pos);
-    return { boms: boms, quotes: quotes, purchases: pos, prices: prices, blocking: boms.length + quotes.length + pos.length };
+    return { boms: boms, quotes: quotes, purchases: pos, prices: prices, pricelists: uniq(pricelistHits(db, function (pk) { return same(pk.bid, bid); })), blocking: boms.length + quotes.length + pos.length };
   };
 
   U.productUsage = function (db, pid) {
     var boms = [], quotes = [], pos = [];
     (db.boms || []).forEach(function (t) { if ((t.items || []).some(function (it) { return same(it.pid, pid); })) boms.push(t.n || t.id); });
     (db.quotes || []).forEach(function (q) { var hit = false; eachQuoteItem(q, function (it) { if (same(it.pid, pid)) hit = true; }); if (hit) quotes.push(q.qno || q.id); });
+    quotes = quotes.concat(draftHits(db, function (it) { return same(it.pid, pid); }));
     (db.purchases || []).forEach(function (p) { if ((p.items || []).some(function (it) { return same(it.pid, pid); })) pos.push(p.qno || p.id); });
     var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; });
     var prices = 0;
     Object.keys(db.prices || {}).forEach(function (k) { var p = U.parsePriceKey(k, bids, pids); if (p && !p.orphan && same(p.pid, pid)) prices++; });
     boms = uniq(boms); quotes = uniq(quotes); pos = uniq(pos);
-    return { boms: boms, quotes: quotes, purchases: pos, prices: prices, blocking: boms.length + quotes.length + pos.length };
+    return { boms: boms, quotes: quotes, purchases: pos, prices: prices, pricelists: uniq(pricelistHits(db, function (pk) { return !pk.orphan && same(pk.pid, pid); })), blocking: boms.length + quotes.length + pos.length };
   };
 
   U.bomUsage = function (db, tid) {
@@ -336,30 +362,57 @@
     return { products: prods, blocking: prods.length };
   };
 
-  /* Customer <-> quote link: by customerId, falling back to the typed name for unlinked quotes. */
+  /* Customer <-> quote link: by customerId. A quote without a customerId (legacy) falls back to the typed name, but only
+     when that name belongs to exactly ONE customer: with two customers of the same name nobody guesses. */
+  function normName(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
+  U.normName = normName;
+  U.customersByName = function (customers, name) {
+    var nm = normName(name);
+    return nm ? (customers || []).filter(function (c) { return normName(c && c.name) === nm; }) : [];
+  };
   U.customerQuotes = function (db, cust) {
-    var nm = String(cust.name || '').trim().toLowerCase();
+    var nm = normName(cust.name);
+    var dup = nm && (db.customers || []).some(function (c) { return !same(c.id, cust.id) && normName(c.name) === nm; });
     return (db.quotes || []).filter(function (q) {
       if (q.customerId != null && q.customerId !== '') return same(q.customerId, cust.id);
-      return nm && String(q.customer || '').trim().toLowerCase() === nm;
+      return !!nm && !dup && normName(q.customer) === nm;
     });
   };
 
-  /* Give every unlinked quote a customerId when exactly one customer has that name. Returns count linked. */
+  /* Give every unlinked quote a customerId when exactly one customer has that name. Returns count linked.
+     Duplicate names stay unlinked (never guessed). Maps have no prototype: a name such as "constructor" is just a name. */
   U.linkQuotesToCustomers = function (customers, quotes) {
-    var byName = {};
+    var byName = D();
     (customers || []).forEach(function (c) {
-      var k = String(c.name || '').trim().toLowerCase();
+      var k = normName(c && c.name);
       if (!k) return;
       byName[k] = (k in byName) ? null : c.id;
     });
     var n = 0;
     (quotes || []).forEach(function (q) {
       if (q.customerId != null && q.customerId !== '') return;
-      var k = String(q.customer || '').trim().toLowerCase();
+      var k = normName(q.customer);
       if (k && byName[k] != null) { q.customerId = byName[k]; n++; }
     });
     return n;
+  };
+
+  /* Which customer does a quote belong to, when it is saved?
+       typed     : the customer name typed in the estimate
+       linkedId  : BLD.customerId (picked via "+ Quote" or carried from the saved quote), may be empty
+       origName  : the name the link was made with (the quote's saved name or the customer's name at pick time)
+     A link is kept while the typed name is still the customer's current name or the name the link was made with
+     (so renaming a customer in the list does not orphan the quotes). Otherwise the link is cleared; the typed name may
+     link to another customer, but only when it is unique. Never guesses between duplicates. -> id or null */
+  U.resolveQuoteCustomer = function (customers, typed, linkedId, origName) {
+    var t = normName(typed);
+    if (!t) return null;
+    if (linkedId != null && linkedId !== '') {
+      var c = (customers || []).filter(function (x) { return same(x.id, linkedId); })[0];
+      if (c && (normName(c.name) === t || (origName != null && normName(origName) === t))) return c.id;
+    }
+    var m = U.customersByName(customers, typed);
+    return m.length === 1 ? m[0].id : null;
   };
 
   /* ------------------------------------------------------------------ */
@@ -389,7 +442,8 @@
   U.parseCSV = function (text) {
     text = String(text == null ? '' : text).replace(/^﻿/, '');
     var firstLine = '', ls = text.split(/\r\n|\n|\r/), li;
-    for (li = 0; li < ls.length; li++) { if (ls[li].trim() !== '' && ls[li].charAt(0) !== '#') { firstLine = ls[li]; break; } }
+    /* comment rows ("# ...", also when the exporter quoted them because the text holds the separator) never decide the delimiter */
+    for (li = 0; li < ls.length; li++) { var lt = ls[li].replace(/^\s*"?\s*/, ''); if (ls[li].trim() !== '' && lt.charAt(0) !== '#') { firstLine = ls[li]; break; } }
     var counts = { ',': 0, ';': 0, '\t': 0 }, q = false, i;
     for (i = 0; i < firstLine.length; i++) {
       var ch = firstLine[i];
@@ -476,6 +530,12 @@
     };
   }
   function takenIds(list) { var t = D(); (list || []).forEach(function (x) { t[String(x.id)] = 1; }); return t; }
+  /* another record (different id) already uses this name (case-insensitive)? */
+  function nameClash(list, name, exceptId) {
+    var t = String(name || '').trim().toLowerCase();
+    if (!t) return null;
+    return (list || []).filter(function (x) { return (exceptId === undefined || !same(x.id, exceptId)) && String(x.n || '').trim().toLowerCase() === t; })[0] || null;
+  }
   function findByName(list, name) {
     var t = String(name || '').trim().toLowerCase();
     return t ? (list || []).filter(function (x) { return String(x.n || '').trim().toLowerCase() === t; })[0] : null;
@@ -526,8 +586,7 @@
       if (U.BRAND_CATS.indexOf(cat) < 0) { rep.warnings.push({ row: o._row, msg: 'Unknown category ' + U.qt(cat) + ' set to Other' }); cat = 'Other'; }
       if (rowErr) return;
       var ex = o.id ? st.brands.filter(function (b) { return same(b.id, o.id); })[0] : findByName(st.brands, o.name);
-      if (!ex && o.id === '' ) { /* new */ }
-      if (ex && !o.id) { /* matched by name */ }
+      if (!ex && o.id && nameClash(st.brands, o.name)) { err('Name ' + U.qt(o.name) + ' already used by another brand (id ' + U.qt(nameClash(st.brands, o.name).id) + ')'); return; }
       if (ex) {
         // name must not collide with another brand
         var clash = st.brands.filter(function (b) { return !same(b.id, ex.id) && String(b.n).trim().toLowerCase() === lname; })[0];
@@ -578,6 +637,7 @@
         else { st.product_cats.push(o.category); if (!newCats[o.category]) rep.warnings.push({ row: o._row, msg: 'New category ' + U.qt(o.category) + ' created' }); newCats[o.category] = 1; }
       }
       var ex = o.id ? st.products.filter(function (p) { return same(p.id, o.id); })[0] : findByName(st.products, o.name);
+      if (!ex && o.id && nameClash(st.products, o.name)) { err('Name ' + U.qt(o.name) + ' already used by another product (id ' + U.qt(nameClash(st.products, o.name).id) + ')'); return; }
       if (ex) {
         var clash = st.products.filter(function (p) { return !same(p.id, ex.id) && String(p.n).trim().toLowerCase() === lname; })[0];
         if (clash) { err('Name ' + U.qt(o.name) + ' already used by another product'); return; }
@@ -593,7 +653,7 @@
   /* Matrix export: product rows x brand columns. Header cells: "Name [id]". */
   U.pricesToRows = function (state) {
     var brands = state.brands || [], prods = state.products || [], prices = state.prices || {};
-    var rows = [['# Price matrix. Blank cell = leave unchanged on import; 0 or - = remove the price. Do not edit the [id] part of the column headings.']];
+    var rows = [['# Price matrix. Blank cell = leave unchanged on import, 0 or - = remove the price. Do not edit the [id] part of the column headings.']];
     rows.push(['product_id', 'product', 'category', 'unit'].concat(brands.map(function (b) { return b.n + ' [' + b.id + ']'; })));
     prods.forEach(function (p) {
       rows.push([p.id, p.n, p.cat, p.unit || 'Nos'].concat(brands.map(function (b) {
@@ -708,6 +768,7 @@
       if (st.bomGroups.length && st.bomGroups.indexOf(cat) < 0) { st.bomGroups.push(cat); rep.warnings.push({ row: g.row, msg: 'New BOM group ' + U.qt(cat) + ' created' }); }
       var tags = (g.tags || '').split(/[;,]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
       var ex = g.id ? st.boms.filter(function (b) { return same(b.id, g.id); })[0] : findByName(st.boms, g.n);
+      if (!ex && g.id && nameClash(st.boms, g.n)) { rep.errors.push({ row: g.row, msg: 'Name ' + U.qt(g.n) + ' already used by another template (id ' + U.qt(nameClash(st.boms, g.n).id) + ')' }); return; }
       if (ex) {
         var clash = st.boms.filter(function (b) { return !same(b.id, ex.id) && String(b.n).trim().toLowerCase() === lname; })[0];
         if (clash) { rep.errors.push({ row: g.row, msg: 'Name ' + U.qt(g.n) + ' already used by another template' }); return; }
@@ -985,7 +1046,7 @@
       [['marginDefault', 0, 99], ['defaultDisc', 0, 100], ['gstRate', 0, 100], ['autoSaveInt', 30, 3600], ['toastDuration', 500, 60000]].forEach(function (s) {
         var v = co[s[0]]; if (typeof v === 'number' && isFinite(v)) company[s[0]] = Math.max(s[1], Math.min(s[2], v));
       });
-      ['confirmDelete', 'showGST', 'roundTotals'].forEach(function (k) { if (typeof co[k] === 'boolean') company[k] = co[k]; });
+      ['confirmDelete'].forEach(function (k) { if (typeof co[k] === 'boolean') company[k] = co[k]; });   // showGST / roundTotals are gone (per-quote GST and the whole-rupee round-off replaced them)
       if (typeof co.logoData === 'string' && co.logoData && co.logoData !== '__ref__') logo = co.logoData;
     }
     if (typeof obj.logo === 'string' && obj.logo) logo = obj.logo;
@@ -1006,7 +1067,8 @@
     counts.prices = Object.keys(db.prices).length;
     counts.docs = db.customers.reduce(function (n, c) { return n + ((c.documents || []).filter(function (d) { return d.data; }).length); }, 0);
     if (errors.length) return { ok: false, errors: errors, warnings: warnings, counts: counts };
-    return { ok: true, errors: [], warnings: warnings, data: { db: db, company: company, logo: logo }, counts: counts };
+    var meta = { companyId: (typeof obj.companyId === 'string' || typeof obj.companyId === 'number') ? String(obj.companyId).slice(0, 80) : '', companyName: typeof obj.companyName === 'string' ? obj.companyName.slice(0, 200) : '' };
+    return { ok: true, errors: [], warnings: warnings, data: { db: db, company: company, logo: logo, meta: meta }, counts: counts };
   };
 
   /* Largest numeric id in a list of records (for resetting the uid() counter after import). */
@@ -1014,6 +1076,80 @@
     var m = 0;
     (lists || []).forEach(function (arr) { (arr || []).forEach(function (r) { if (r && typeof r.id === 'number' && r.id > m) m = r.id; else if (r && /^\d+$/.test(String(r.id)) && +r.id > m) m = +r.id; }); });
     return m;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Persistence logic (pure; js/storage.js applies it to localStorage)  */
+  /* ------------------------------------------------------------------ */
+  /* Case-insensitive duplicate of a name inside a list of strings (categories, units, groups). exceptIndex skips one slot. */
+  U.hasNameCI = function (list, name, exceptIndex) {
+    var t = String(name == null ? '' : name).trim().toLowerCase();
+    return !!t && (list || []).some(function (x, i) { return i !== exceptIndex && String(x).trim().toLowerCase() === t; });
+  };
+
+  U.UNCAT = 'Uncategorised';
+
+  /* Revision stamp of a saved DB blob. The writer appends _v, _savedAt and _rev LAST, so the tail of the JSON text is
+     enough (no multi-MB parse on every save); a full parse is the fallback. null = no blob / no stamp. */
+  U.blobStamp = function (raw) {
+    if (typeof raw !== 'string' || !raw) return null;
+    var tail = raw.slice(-300), m = /"_rev":"([^"]{1,80})"\s*\}\s*$/.exec(tail) || /"_savedAt":"([^"]{1,80})"[^{}\[\]]*\}\s*$/.exec(tail);
+    if (m) return m[1];
+    try { var o = JSON.parse(raw); if (isObj(o)) return typeof o._rev === 'string' ? o._rev : (typeof o._savedAt === 'string' ? o._savedAt : null); } catch (e) { /* damaged: handled by the loader */ }
+    return null;
+  };
+  U.newRev = function (nowIso, rnd) {
+    var r = (rnd === undefined ? Math.random() : rnd).toString(36).slice(2, 8) || '0';
+    return String(nowIso) + '~' + r;
+  };
+  /* Did another tab write since this tab loaded? loaded = stamp seen at restoreDB / our last successful save. */
+  U.tabConflict = function (loadedStamp, storedStamp) {
+    var a = loadedStamp == null ? null : String(loadedStamp), b = storedStamp == null ? null : String(storedStamp);
+    return a !== b;
+  };
+
+  /* A damaged blob is MOVED to <key>_corrupt_<ts>: an identical copy that already exists is reused (no second copy), and the
+     original is removed afterwards so the next load does not copy it again.
+       keys : all localStorage keys, getRaw(k) : text of a key
+     -> { reuse: copyKey | null, copyKey: new key when reuse is null } */
+  U.quarantinePlan = function (key, raw, keys, getRaw, nowMs) {
+    var prefix = key + '_corrupt_', i, k;
+    for (i = 0; i < (keys || []).length; i++) {
+      k = keys[i];
+      if (typeof k === 'string' && k.indexOf(prefix) === 0 && /^\d+$/.test(k.slice(prefix.length)) && getRaw(k) === raw) return { reuse: k, copyKey: k };
+    }
+    return { reuse: null, copyKey: prefix + nowMs };
+  };
+
+  /* Keep the pre-import safety copy in the browser only when storage stays under ~45% of the quota afterwards. */
+  U.QUOTA_BYTES = 5 * 1024 * 1024;
+  U.safetyCopyFits = function (usedBytes, textLength, quota) {
+    return (usedBytes + textLength * 2) <= 0.45 * (quota || U.QUOTA_BYTES);
+  };
+
+  /* Import REPLACES the company profile: defaults first, then what the backup carries. The appearance keys (this browser's
+     look) are not company data and stay. -> new profile object. */
+  U.replaceProfile = function (current, defaults, incoming, uiKeys) {
+    var out = {}, k;
+    uiKeys = uiKeys || [];
+    for (k in (defaults || {})) if (Object.prototype.hasOwnProperty.call(defaults, k) && !U.DANGEROUS_KEYS[k]) out[k] = defaults[k];
+    for (k in (incoming || {})) if (Object.prototype.hasOwnProperty.call(incoming, k) && !U.DANGEROUS_KEYS[k] && uiKeys.indexOf(k) < 0) out[k] = incoming[k];
+    uiKeys.forEach(function (u) { if (current && Object.prototype.hasOwnProperty.call(current, u)) out[u] = current[u]; });
+    return out;
+  };
+  /* Backup from another company? */
+  U.companyMismatch = function (meta, currentId, currentName) {
+    meta = meta || {};
+    var idDiff = meta.companyId != null && meta.companyId !== '' && String(meta.companyId) !== String(currentId);
+    var nameDiff = !!meta.companyName && String(meta.companyName).trim().toLowerCase() !== String(currentName || '').trim().toLowerCase();
+    return { differs: idDiff || nameDiff, idDiff: idDiff, nameDiff: nameDiff };
+  };
+
+  /* What kind of JSON is a stored blob supposed to be? A parsed value of another shape counts as damaged. */
+  U.isShape = function (v, shape) {
+    if (shape === 'object') return isObj(v);
+    if (shape === 'array') return Array.isArray(v);
+    return true;
   };
 
   return U;

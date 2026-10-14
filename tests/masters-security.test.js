@@ -250,7 +250,7 @@ function makeEnv() {
       return parts.join('\n');
     },
     clearScreen: function () { Object.keys(registry).forEach(function (k) { registry[k].innerHTML = ''; }); },
-    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.invoices=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0,invoice:{}};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
+    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.invoices=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0,invoice:{}};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); run("_loadedKey = null; _loadedStamp = null; _clearTabStale();"); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
   };
   return env;
 }

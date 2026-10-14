@@ -172,6 +172,7 @@ function openEditCustomer(id) {
   openAddCustomer(c);
 }
 function openAddCustomer(existing) {
+  if (existing && !_userCan('edit_masters')) toast('Your role can read this customer and change the notes only.', 4500, 'info');
   _cwOrig = existing || null;
   _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
   if (!_cw.documents) _cw.documents = [];
@@ -179,6 +180,17 @@ function openAddCustomer(existing) {
   openDlg(existing ? 'Edit customer - ' + existing.name : '+ New customer', _custTabs(0) + _custBody(0), saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer', width: '640px' });
 }
 function saveCustomerForm() {
+  if (_cwOrig && !_userCan('edit_masters')) {
+    /* role "user": may add customers and write notes on an existing one; every other field of an existing customer stays as it is */
+    _custCollect();
+    var cur = DB.customers.find(function (x) { return _same(x.id, _cwOrig.id); });
+    if (!cur) { toast('Customer not found.', 'warning'); return; }
+    var oldNotes = cur.notes;
+    cur.notes = String((_cw && _cw.notes) || '').trim().slice(0, 2000);
+    if (!persistDB()) { cur.notes = oldNotes; return; }
+    _cw = null; _cwOrig = null; closeMo(); go('customers'); toast('Notes saved', 3000, 'success');
+    return;
+  }
   _custCollect();
   var w = _cw, name = String(w.name || '').trim();
   if (!name) { toast('Name is required.', 'warning'); _cwTab = 0; _custRender(); setTimeout(function () { var e = document.getElementById('c-name'); if (e) e.focus(); }, 30); return; }
@@ -213,7 +225,7 @@ function saveCustomerForm() {
 /* documents */
 function _docById(did) { return (_cw && _cw.documents || []).find(function (d) { return _same(d.id, did); }); }
 var _DOC_MIME = SU.DOC_MIMES;      // pdf, png, jpeg, webp - no svg, no html, no gif
-function custDocAdd() {
+function custDocAdd() { if (!_need('edit_masters')) return;
   _custCollect();
   var type = (document.getElementById('doc-type') || {}).value || 'Other';
   var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
@@ -236,7 +248,7 @@ function custDocAdd() {
   reader.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
   reader.readAsDataURL(file);
 }
-function custDocDel(did) { _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
+function custDocDel(did) { if (!_need('edit_masters')) return; _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
 /* A stored document is re-checked every time it is opened: allowed MIME + magic bytes (data restored from storage or a backup is not trusted).
    The Blob gets the CHECKED type, never the one written in the stored string, so an html/svg payload can not run on this origin. */
 function _docBlob(d) {
@@ -265,13 +277,13 @@ function custDocDownload(did) {
   a.href = u; a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g|webp)$/i, '') + ext; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
 }
-function custAssignPl() {
+function custAssignPl() { if (!_need('edit_masters')) return;
   _custCollect();
   var sel = document.getElementById('c-pl-assign'); if (!sel || !sel.value) { toast('Select a pricelist.', 'warning'); return; }
   var pl = DB.pricelists.find(function (p) { return _same(p.id, sel.value); });
   if (pl && _cw.id) { pl.assignedTo = _cw.id; if (persistDB()) { _custRender(); toast('Pricelist assigned'); } }
 }
-function custUnassignPl(plId) {
+function custUnassignPl(plId) { if (!_need('edit_masters')) return;
   _custCollect();
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); });
   if (pl) { delete pl.assignedTo; if (persistDB()) { _custRender(); toast('Unassigned'); } }
@@ -286,6 +298,7 @@ function useCustomer(id) {
   if (assignedPl) BLD._custPlId = assignedPl.id;
   BLD.customer = c.name;
   BLD.customerId = c.id;
+  BLD.customerName0 = c.name;       // the name this link was made with (saveQuote keeps the link while the typed name is this or the customer's current name)
   BLD.site = c.city || '';
   BLD.project = c.firm || '';
   go('build');
@@ -293,7 +306,7 @@ function useCustomer(id) {
 }
 
 /* delete: blocked when the customer has quotes */
-function deleteCustomer(id) {
+function deleteCustomer(id) { if (!_need('delete_masters')) return;
   var c = DB.customers.find(function (x) { return _same(x.id, id); }); if (!c) return;
   if (c.archived) { c.archived = false; if (persistDB()) { go('customers'); toast('Customer restored'); } return; }
   var qs = SU.customerQuotes(DB, c);
@@ -312,7 +325,7 @@ function deleteCustomer(id) {
   persistDB(); go('customers'); toast('Customer deleted');
 }
 
-function exportCustomersCSV() {
+function exportCustomersCSV() { if (!_need('edit_masters')) return;
   var rows = [['Name', 'Firm', 'Type', 'Phone', 'Phone2', 'Email', 'Website', 'Address', 'City', 'State', 'PIN', 'Country', 'GSTIN', 'GST Type', 'PAN', 'Payment Terms', 'Credit Limit', 'Rating', 'Priority', 'Lead Source', 'Salesperson', 'Tags', 'Bank', 'IFSC', 'Bank Name', 'Notes', 'Documents', 'Archived', 'Quotes', 'Created']];
   DB.customers.forEach(function (c) {
     rows.push([c.name, c.firm || '', c.type || '', c.phone || '', c.phone2 || '', c.email || '', c.website || '', c.address || '', c.city || '', c.state || '', c.pin || '', c.country || 'India', c.gstin || '', c.gstType || '', c.pan || '', c.payTerms || '', c.creditLimit || '', c.rating || '', c.priority || '', c.source || '', c.salesperson || '', (c.tags || []).join(';'), c.bank || '', c.ifsc || '', c.bankName || '', c.notes || '', (c.documents || []).length, c.archived ? 'Yes' : '', SU.customerQuotes(DB, c).length, c.createdAt || '']);
