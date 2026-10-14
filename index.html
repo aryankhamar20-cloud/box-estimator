@@ -3,76 +3,84 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#714B67">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23714B67'/%3E%3Ccircle cx='24' cy='22' r='9' fill='%23FBB130'/%3E%3Cpath d='M16 52l6-16h28l-6 16z' fill='%231AD3BB'/%3E%3C/svg%3E" type="image/svg+xml">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F8F9FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1F24" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Box Estimator — MY SOLAR</title>
 <script>(function(){try{var t=localStorage.getItem('ms_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <meta name="description" content="MY SOLAR Box Estimator 360 &mdash; Solar ACDB/DCDB box quoting and BOM management">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/odoo-tokens.css?v=849a1606">
+<link rel="stylesheet" href="css/theme.css?v=6904d678">
+<link rel="stylesheet" href="css/base.css?v=d5dc20a7">
+<link rel="stylesheet" href="css/shell.css?v=b857f6a5">
+<link rel="stylesheet" href="css/components.css?v=6151bf93">
+<link rel="stylesheet" href="css/overrides.css?v=9760b151">
 </head>
 <body>
-<a class="skip-link" href="#cnt">Skip to content</a>
 <div id="app">
+<a class="skip-link" href="#cnt">Skip to content</a>
 <header class="o-nav hd" role="banner">
-  <button id="nav-toggle" class="o-nav-btn" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-  <button class="o-nav-btn o-home-toggle" id="o-home-toggle" onclick="oToggleHome()" title="Home menu" aria-label="Home menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="4" height="4" rx="1"/><rect x="8" y="2" width="4" height="4" rx="1"/><rect x="14" y="2" width="4" height="4" rx="1"/><rect x="2" y="8" width="4" height="4" rx="1"/><rect x="8" y="8" width="4" height="4" rx="1"/><rect x="14" y="8" width="4" height="4" rx="1"/><rect x="2" y="14" width="4" height="4" rx="1"/><rect x="8" y="14" width="4" height="4" rx="1"/><rect x="14" y="14" width="4" height="4" rx="1"/></svg></button>
-  <div class="o-brand" onclick="window._oMenuNav=true;go('dash');window._oMenuNav=false" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('dash')" title="Dashboard"><span>Box Estimator</span></div>
+  <button id="nav-toggle" class="o-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <button class="o-nav-btn o-home-toggle" id="o-home-toggle" onclick="oToggleHome()" title="Home menu" aria-label="Home menu" aria-expanded="false" aria-controls="o-home"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="4" height="4" rx="1"/><rect x="8" y="2" width="4" height="4" rx="1"/><rect x="14" y="2" width="4" height="4" rx="1"/><rect x="2" y="8" width="4" height="4" rx="1"/><rect x="8" y="8" width="4" height="4" rx="1"/><rect x="14" y="8" width="4" height="4" rx="1"/><rect x="2" y="14" width="4" height="4" rx="1"/><rect x="8" y="14" width="4" height="4" rx="1"/><rect x="14" y="14" width="4" height="4" rx="1"/></svg></button>
+  <button type="button" class="o-brand" onclick="window._oMenuNav=true;go('dash');window._oMenuNav=false" title="Dashboard"><span>Box Estimator</span></button>
   <nav class="o-menu" id="o-menu" aria-label="Main menu">
     <div class="o-menu-item" data-pages="dash"><button class="o-menu-btn" onclick="go('dash')">Dashboard</button></div>
     <div class="o-menu-item" data-pages="build quotes"><button class="o-menu-btn" data-dd>Estimates <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
       <div class="o-dd" role="menu">
-        <button class="o-dd-item" data-page="build" onclick="newQuote()">New Estimate<span class="kbd">Ctrl+N</span></button>
-        <button class="o-dd-item" data-page="quotes" onclick="go('quotes')">Quotations</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="build" onclick="newQuote()">New Estimate<span class="kbd">Ctrl+N</span></button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="quotes" onclick="go('quotes')">Quotations</button>
       </div></div>
     <div class="o-menu-item" data-pages="customers invoices"><button class="o-menu-btn" data-dd>Sales <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
       <div class="o-dd" role="menu">
-        <button class="o-dd-item" data-page="customers" onclick="go('customers')">Customers</button>
-        <button class="o-dd-item" data-page="invoices" onclick="go('invoices')">Invoices</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="customers" onclick="go('customers')">Customers</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="invoices" onclick="go('invoices')">Invoices</button>
       </div></div>
     <div class="o-menu-item" data-pages="purchase"><button class="o-menu-btn" onclick="go('purchase')">Purchase</button></div>
     <div class="o-menu-item" data-pages="price masters pricelist"><button class="o-menu-btn" data-dd>Products <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
       <div class="o-dd" role="menu">
-        <button class="o-dd-item" data-page="price" onclick="go('price')">Price Matrix</button>
-        <button class="o-dd-item" data-page="masters" onclick="go('masters')">Brands, Products &amp; BOMs</button>
-        <button class="o-dd-item" data-page="pricelist" onclick="go('pricelist')">Standard Price List</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="price" onclick="go('price')">Price Matrix</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="masters" onclick="go('masters')">Brands, Products &amp; BOMs</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="pricelist" onclick="go('pricelist')">Standard Price List</button>
       </div></div>
     <div class="o-menu-item" data-pages="profile settings users companies"><button class="o-menu-btn" data-dd>Configuration <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
       <div class="o-dd" role="menu">
-        <div class="o-dd-hdr">Company</div>
-        <button class="o-dd-item" data-page="profile" onclick="go('profile')">Company Profile</button>
-        <button class="o-dd-item" data-page="companies" onclick="go('companies')">Companies</button>
-        <div class="o-dd-sep"></div>
-        <div class="o-dd-hdr">Access</div>
-        <button class="o-dd-item" data-page="users" onclick="go('users')">Users</button>
-        <div class="o-dd-sep"></div>
-        <button class="o-dd-item" data-page="settings" onclick="go('settings')">Settings</button>
+        <div class="o-dd-hdr" role="presentation">Company</div>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="profile" onclick="go('profile')">Company Profile</button>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="companies" onclick="go('companies')">Companies</button>
+        <div class="o-dd-sep" role="separator"></div>
+        <div class="o-dd-hdr" role="presentation">Access</div>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="users" onclick="go('users')">Users</button>
+        <div class="o-dd-sep" role="separator"></div>
+        <button type="button" class="o-dd-item" role="menuitem" data-page="settings" onclick="go('settings')">Settings</button>
       </div></div>
   </nav>
   <div class="hd-actions">
     <button class="hd-btn" id="searchTrigger" onclick="openOdooSearch()" title="Search (Ctrl+K)" aria-label="Search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></button>
     <button class="hd-btn o-hide-m" onclick="showActivityLog()" title="Activity log" aria-label="Activity log"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v4.2l2.8 1.8"/></svg></button>
     <div class="o-hide-m">
-      <button class="hd-btn" onclick="toggleRecentPanel()" title="Recently viewed" aria-label="Recently viewed" aria-haspopup="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3 3v3.5h3.5"/><path d="M10 6.5V10l2.5 1.5"/></svg><span id="recent-cnt"></span></button>
-      <div id="recent-dd"></div>
+      <button class="hd-btn" onclick="toggleRecentPanel()" title="Recently viewed" aria-label="Recently viewed" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3 3v3.5h3.5"/><path d="M10 6.5V10l2.5 1.5"/></svg><span id="recent-cnt"></span></button>
+      <div id="recent-dd" role="menu" aria-label="Recently viewed"></div>
     </div>
     <button class="hd-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/></svg></button>
     <div class="o-hide-m">
       <button class="hd-btn" id="sftr-help-btn" onclick="toggleHelp(event)" title="Help" aria-label="Help" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.3"/><path d="M10 14.2v.3"/></svg></button>
-      <div id="help-menu">
-        <div class="dd-item" onclick="showHowTo();closeHelp()">Documentation</div>
-        <div class="dd-item" onclick="showKeyboardShortcuts();closeHelp()">Keyboard shortcuts</div>
-        <div class="dd-item" onclick="showQuickRef();closeHelp()">Quick reference</div>
-        <div class="dd-sep"></div>
-        <div class="dd-item" onclick="openCmdPal();closeHelp()">Command palette</div>
+      <div id="help-menu" role="menu" aria-label="Help">
+        <button type="button" class="dd-item" role="menuitem" onclick="showHowTo();closeHelp()">Documentation</button>
+        <button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts();closeHelp()">Keyboard shortcuts</button>
+        <button type="button" class="dd-item" role="menuitem" onclick="showQuickRef();closeHelp()">Quick reference</button>
+        <div class="dd-sep" role="separator"></div>
+        <button type="button" class="dd-item" role="menuitem" onclick="openCmdPal();closeHelp()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>
       </div>
     </div>
     <div>
-      <button class="hd-company-chip" onclick="toggleCompanyDropdown()" aria-haspopup="true" title="Switch company"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="13" height="14.5" rx="1"/><path d="M8 17.5v-4h4v4M7 7h2M11 7h2M7 10.5h2M11 10.5h2"/></svg><span id="hd-company-name">MY SOLAR</span></button>
-      <div id="co-dd" class="dd-menu"></div>
+      <button class="hd-company-chip" onclick="toggleCompanyDropdown()" aria-haspopup="true" aria-expanded="false" aria-label="Switch company" title="Switch company"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="13" height="14.5" rx="1"/><path d="M8 17.5v-4h4v4M7 7h2M11 7h2M7 10.5h2M11 10.5h2"/></svg><span id="hd-company-name">MY SOLAR</span></button>
+      <div id="co-dd" class="dd-menu" role="menu" aria-label="Companies"></div>
     </div>
     <div>
-      <button class="hd-user-chip" onclick="toggleUserMenu()" aria-haspopup="true" aria-label="User menu"><div class="hd-user-avatar" id="hd-user-avatar">AD</div><span class="hd-user-name" id="hd-user-name">Admin</span><span class="hd-user-role" id="hd-user-role">admin</span></button>
-      <div id="user-menu" class="dd-menu"></div>
+      <button class="hd-user-chip" onclick="toggleUserMenu()" aria-haspopup="true" aria-expanded="false" aria-label="User menu" title="User menu"><div class="hd-user-avatar" id="hd-user-avatar">AD</div><span class="hd-user-name" id="hd-user-name">Admin</span><span class="hd-user-role" id="hd-user-role">admin</span></button>
+      <div id="user-menu" class="dd-menu" role="menu" aria-label="User menu"></div>
     </div>
   </div>
 </header>
@@ -80,7 +88,7 @@
 
 <div class="lay">
   <nav id="side" role="navigation" aria-label="Main navigation">
-    <div class="o-side-hd"><span class="o-solar-mark" style="width:26px;height:26px;display:inline-flex"></span>Box Estimator</div>
+    <div class="o-side-hd"><span class="o-solar-mark"></span>Box Estimator</div>
     <div class="ns">
       <div class="nst">Workspace</div>
       <button class="ni on" id="sni-dash" onclick="go('dash')" title="Dashboard"><span class="nic"><svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10a8 8 0 1 1 16 0" stroke-linecap="round"/><path d="M10 10 7 7" stroke-linecap="round"/><circle cx="10" cy="10" r="1.5" fill="currentColor" stroke="none"/></svg></span><span>Dashboard</span></button>
@@ -120,83 +128,83 @@
       </div>
       <div class="tbar-acts" id="tbar-acts"></div>
     </div>
-    <main class="ct" id="cnt" tabindex="-1" role="main" aria-label="Main content"></main>
+    <main class="ct" id="cnt" tabindex="-1" aria-label="Main content"></main>
   </div>
 </div>
 
 </div>
 <div id="nav-overlay"></div>
 <div id="o-home"></div>
-<div id="toast-container" aria-live="polite"></div>
+<div id="toast-container"></div>
 <span id="autosave-dot" aria-hidden="true"></span>
 
-<div class="mo-ov" id="mo" onclick="_closeMo(event)" aria-hidden="true" role="dialog" aria-modal="true">
+<div class="mo-ov" id="mo" onclick="_closeMo(event)" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mo-h">
   <div class="mo-bx">
     <div class="mo-h">
-      <span id="mo-h" class="mo-h-title">&mdash;</span>
-      <button class="mo-close" onclick="closeMo()" aria-label="Close"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+      <h2 id="mo-h" class="mo-h-title">&mdash;</h2>
+      <button type="button" class="mo-close" onclick="closeMo()" aria-label="Close"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
     </div>
     <div id="mo-b"></div>
     <div class="mo-f" id="mo-f">
-      <button class="sm" onclick="closeMo()">Discard</button>
-      <button class="bA" id="mo-ok" onclick="moOk()">Save</button>
+      <button type="button" class="sm" onclick="closeMo()">Discard</button>
+      <button type="button" class="bA" id="mo-ok" onclick="moOk()">Save</button>
     </div>
   </div>
 </div>
 
 <div class="osearch-overlay" id="osearchOverlay" onclick="closeOdooSearch()" aria-hidden="true"></div>
-<div class="osearch-panel" id="osearchPanel" onclick="event.stopPropagation()" role="search">
+<div class="osearch-panel" id="osearchPanel" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Search">
   <div class="osearch-input-row">
     <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13.5 13.5L18 18" stroke-linecap="round"/></svg>
-    <input type="text" id="osearchInput" placeholder="Search quotes, customers, products&hellip;"
+    <input type="text" id="osearchInput" aria-label="Search quotes, customers, products" placeholder="Search quotes, customers, products&hellip;"
            oninput="gSearchInput(this.value)" onkeydown="gSearchKey(event)" onfocus="gSearchFocus()"
            autocomplete="off" spellcheck="false">
-    <button onclick="closeOdooSearch()" class="icon-btn" aria-label="Close"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+    <button type="button" onclick="closeOdooSearch()" class="icon-btn" aria-label="Close search"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
   </div>
-  <div class="osearch-filters" id="osearch-filters" role="tablist"></div>
-  <div id="osearchResults" role="listbox"></div>
+  <div class="osearch-filters" id="osearch-filters"></div>
+  <div id="osearchResults" role="listbox" aria-label="Search results"></div>
   <div class="osearch-hint">
     <span class="osearch-hint-item"><kbd>&uarr;&darr;</kbd> navigate</span>
     <span class="osearch-hint-item"><kbd>Enter</kbd> open</span>
     <span class="osearch-hint-item"><kbd>Esc</kbd> close</span>
-    <span class="osearch-hint-item" style="margin-left:auto;font-size:10px;color:var(--o-text4)">Try: <b>status:won</b> &nbsp; <b>markup:&gt;20</b></span>
+    <span class="osearch-hint-item osearch-hint-try">Try: <b>status:won</b> &nbsp; <b>markup:&gt;20</b></span>
   </div>
 </div>
 
 <div class="cmd-ov" id="cmd-ov" onclick="closeCmdPal()" aria-hidden="true">
-  <div class="cmd-pal" onclick="event.stopPropagation()" role="dialog">
+  <div class="cmd-pal" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="cmd-inp-row">
       <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M4 10a2 2 0 1 1 2-2M16 10a2 2 0 1 0-2-2M4 10a2 2 0 1 0 2 2M16 10a2 2 0 1 1-2 2" stroke-linecap="round"/></svg>
-      <input type="text" id="cmd-input" placeholder="Type a command or search&hellip;" oninput="renderCmdResults(this.value)" onkeydown="cmdPalKey(event)" autocomplete="off">
-      <span class="cmd-inp-esc">Esc</span>
+      <input type="text" id="cmd-input" aria-label="Type a command or search" placeholder="Type a command or search&hellip;" oninput="renderCmdResults(this.value)" onkeydown="cmdPalKey(event)" autocomplete="off">
+      <span class="cmd-inp-esc" aria-hidden="true">Esc</span>
     </div>
-    <div id="cmd-results" role="listbox"></div>
+    <div id="cmd-results" role="listbox" aria-label="Commands"></div>
   </div>
 </div>
 
-<aside id="qnotes-pan" aria-label="Quote notes" role="complementary">
+<aside id="qnotes-pan" aria-label="Quote notes">
   <div class="qnotes-hd">
     <span class="qnotes-hd-title" id="qnotes-title">Notes</span>
-    <button onclick="closeNotes()" class="icon-btn" aria-label="Close notes"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+    <button type="button" onclick="closeNotes()" class="icon-btn" aria-label="Close notes"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
   </div>
   <div id="qnotes-body"></div>
   <div class="qnotes-input">
-    <textarea id="note-text" placeholder="Add a note&hellip;" rows="3"></textarea>
-    <button class="bA" onclick="addNote()" style="width:100%">Add Note</button>
+    <textarea id="note-text" aria-label="Add a note" placeholder="Add a note&hellip;" rows="3"></textarea>
+    <button type="button" class="bA" onclick="addNote()">Add Note</button>
   </div>
 </aside>
 
 
-<script src="js/store-utils.js"></script>
-<script src="js/validate.js"></script>
-<script src="js/dev-seed.js"></script>
-<script src="js/totals.js"></script>
-<script src="js/sales-utils.js"></script>
-<script src="js/app.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/masters.js"></script>
-<script src="js/pricelist.js"></script>
-<script src="js/customers.js"></script>
-<script src="js/shell.js"></script>
+<script src="js/store-utils.js?v=a9cc1634"></script>
+<script src="js/validate.js?v=c144ee59"></script>
+<script src="js/dev-seed.js?v=65b993b5"></script>
+<script src="js/totals.js?v=144078b1"></script>
+<script src="js/sales-utils.js?v=f7f4979b"></script>
+<script src="js/app.js?v=1227f790"></script>
+<script src="js/storage.js?v=759fc0ed"></script>
+<script src="js/masters.js?v=c83f19d9"></script>
+<script src="js/pricelist.js?v=c5873cc6"></script>
+<script src="js/customers.js?v=9adecbe6"></script>
+<script src="js/shell.js?v=24891009"></script>
 </body>
 </html>

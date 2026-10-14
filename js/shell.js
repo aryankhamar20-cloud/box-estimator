@@ -1,11 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════════
-   ODOO 19 SHELL — home menu, navbar menus, breadcrumbs, notifications
-   Loaded after the Box Estimator engine; wraps a few globals safely.
+   ODOO SHELL: home menu, navbar menus, systray dropdowns, breadcrumbs, notifications,
+   overlays (dialog, command palette, search, notes) with keyboard + focus handling.
+   Loaded after the Box Estimator engine (js/app.js); wraps a few of its globals safely.
+   Does not edit js/app.js: markup the engine builds as <div> rows is converted here or in CSS.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
 
-  /* ── App icons (Odoo-style flat shapes, 64×64) ── */
+/* ── App icons (Odoo-style flat shapes, 64×64) ── */
   var P = '#985184', T = '#1AD3BB', D = '#01666B', O = '#FBB130', R = '#F06050', B = '#4B8BEA';
   function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + '</svg>'; }
   var SOLAR = '<circle cx="23" cy="21" r="12" fill="' + O + '"/>' +
@@ -51,90 +53,173 @@
 
   function $(id) { return document.getElementById(id); }
   function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function arr(list) { return Array.prototype.slice.call(list || []); }
+  function visible(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
+  function focusables(root) {
+    return arr(root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) { return visible(el) && !el.closest('[inert]'); });
+  }
+  function focusEl(el) { if (!el) return; try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  var HAS_INERT = 'inert' in HTMLElement.prototype;
+  function setInert(el, on) { if (!el) return; if (HAS_INERT) el.inert = !!on; }
+
+  /* last input device: keyboard activation may move focus into a menu, mouse clicks must not */
+  var kbd = false;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') kbd = true; }, true);
+  document.addEventListener('pointerdown', function () { kbd = false; }, true);
+
+  /* Tab key stays inside a modal-like element */
+  function trapTab(e, root) {
+    if (e.key !== 'Tab') return;
+    var f = focusables(root); if (!f.length) { e.preventDefault(); return; }
+    var first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (!root.contains(a)) { e.preventDefault(); focusEl(first); }
+    else if (e.shiftKey && a === first) { e.preventDefault(); focusEl(last); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); focusEl(first); }
+  }
 
   /* ── HOME MENU ── */
-  var homeQ = '', homeIdx = 0, homeList = APPS;
+  var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
   function renderApps() {
     var box = $('o-apps'); if (!box) return;
     var q = homeQ.trim().toLowerCase();
     homeList = APPS.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<a class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" role="listitem" tabindex="0" data-app="' + a.id + '">' +
-        '<div class="o-app-ico">' + (ICONS[a.id] || ICONS.masters) + '</div>' +
-        '<div class="o-app-name">' + escH(a.name) + '</div></a>';
-    }).join('') : '<div class="o-apps-empty">No app matches “' + escH(homeQ) + '”</div>';
+      return '<button type="button" class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + a.id + '">' +
+        '<span class="o-app-ico">' + (ICONS[a.id] || ICONS.masters) + '</span>' +
+        '<span class="o-app-name">' + escH(a.name) + '</span></button>';
+    }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
     var a = APPS.filter(function (x) { return x.id === id; })[0]; if (!a) return;
     window._oMenuNav = true;
-    oCloseHome();
+    oCloseHome(true);
     try { a.run(); } finally { window._oMenuNav = false; }
+    var cnt = $('cnt');
+    if (cnt && !document.querySelector('.mo-ov.on') && !document.querySelector('#qnotes-pan.open')) focusEl(cnt);
   }
   function buildHome() {
     var home = $('o-home'); if (!home || home.dataset.ready) return;
     home.dataset.ready = '1';
     home.setAttribute('role', 'dialog'); home.setAttribute('aria-label', 'Apps');
     home.innerHTML = '<div class="o-home-inner">' +
-      '<div class="o-home-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
-      '<input id="o-home-q" type="text" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
-      '<div class="o-apps" id="o-apps" role="list"></div></div>';
+      '<div class="o-home-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
+      '<input id="o-home-q" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
+      '<div class="o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
     renderApps();
     home.addEventListener('click', function (e) {
       var a = e.target.closest('.o-app'); if (a) launch(a.dataset.app);
-    });
-    home.addEventListener('keydown', function (e) {
-      var a = e.target.closest && e.target.closest('.o-app');
-      if (a && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); launch(a.dataset.app); }
     });
     var inp = $('o-home-q');
     inp.addEventListener('input', function () { homeQ = inp.value; homeIdx = 0; renderApps(); });
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && homeList[homeIdx]) { e.preventDefault(); launch(homeList[homeIdx].id); }
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { if (homeQ) { e.preventDefault(); homeIdx = Math.min(homeList.length - 1, homeIdx + 1); renderApps(); } }
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { if (homeQ) { e.preventDefault(); homeIdx = Math.max(0, homeIdx - 1); renderApps(); } }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); if (homeQ) { homeIdx = Math.min(homeList.length - 1, homeIdx + 1); renderApps(); } else { var f = home.querySelector('.o-app'); if (f) focusEl(f); } }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') && homeQ) { e.preventDefault(); homeIdx = Math.max(0, homeIdx - 1); renderApps(); }
+    });
+    /* arrow keys move between tiles (6 per row on desktop) */
+    home.addEventListener('keydown', function (e) {
+      var tile = e.target.closest && e.target.closest('.o-app'); if (!tile) return;
+      var tiles = arr(home.querySelectorAll('.o-app')), i = tiles.indexOf(tile), cols = 1;
+      if (tiles.length > 1) { var y0 = tiles[0].offsetTop; cols = Math.max(1, tiles.filter(function (t) { return t.offsetTop === y0; }).length); }
+      var next = -1;
+      if (e.key === 'ArrowRight') next = i + 1; else if (e.key === 'ArrowLeft') next = i - 1;
+      else if (e.key === 'ArrowDown') next = i + cols; else if (e.key === 'ArrowUp') next = i - cols;
+      else if (e.key === 'Home') next = 0; else if (e.key === 'End') next = tiles.length - 1;
+      if (next < 0 && e.key === 'ArrowUp') { e.preventDefault(); focusEl(inp); return; }
+      if (next >= 0 && next < tiles.length) { e.preventDefault(); focusEl(tiles[next]); }
     });
   }
+  function homeBackground() { return [document.querySelector('.lay'), $('o-menu'), document.querySelector('.o-brand'), document.querySelector('.hd-actions')]; }
   window.oOpenHome = function () {
-    buildHome(); closeMenus();
+    buildHome(); closeMenus(); closeSystray();
+    if (!document.body.classList.contains('o-home-open')) homeReturn = document.activeElement;
     document.body.classList.add('o-home-open');
+    homeBackground().forEach(function (el) { setInert(el, true); });
     var t = $('o-home-toggle'); if (t) { t.setAttribute('aria-expanded', 'true'); t.title = 'Back to app'; }
-    var inp = $('o-home-q'); if (inp) { inp.value = ''; homeQ = ''; renderApps(); setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }, 30); }
+    var inp = $('o-home-q'); if (inp) { inp.value = ''; homeQ = ''; renderApps(); setTimeout(function () { focusEl(inp); }, 30); }
   };
-  window.oCloseHome = function () {
+  window.oCloseHome = function (noFocus) {
+    var was = document.body.classList.contains('o-home-open');
     document.body.classList.remove('o-home-open');
+    homeBackground().forEach(function (el) { setInert(el, false); });
     var t = $('o-home-toggle'); if (t) { t.setAttribute('aria-expanded', 'false'); t.title = 'Home menu'; }
+    if (was && noFocus !== true) { var r = homeReturn && homeReturn !== document.body && document.contains(homeReturn) && visible(homeReturn) ? homeReturn : t; focusEl(r); }
+    homeReturn = null;
   };
   window.oToggleHome = function () { document.body.classList.contains('o-home-open') ? oCloseHome() : oOpenHome(); };
+  /* focus trap: the navbar toggle + everything inside the home screen */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || !document.body.classList.contains('o-home-open')) return;
+    var home = $('o-home'), t = $('o-home-toggle');
+    var list = [t].concat(focusables(home)).filter(Boolean), a = document.activeElement, i = list.indexOf(a);
+    e.preventDefault();
+    var n = i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+    focusEl(list[n]);
+  });
 
-  /* ── NAVBAR MENUS ── */
+  /* ── NAVBAR MENUS (disclosure buttons + role=menu panels) ── */
+  function menuItems(item) { return arr(item.querySelectorAll('.o-dd-item')); }
   function closeMenus(except) {
-    document.querySelectorAll('.o-menu-item.open').forEach(function (m) {
+    arr(document.querySelectorAll('.o-menu-item.open')).forEach(function (m) {
       if (m !== except) { m.classList.remove('open'); var b = m.querySelector('.o-menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
     });
   }
+  function openMenu(item, focusFirst) {
+    var btn = item.querySelector('.o-menu-btn[data-dd]'); if (!btn) return;
+    closeMenus(item); closeSystray();
+    item.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    if (focusFirst) { var f = menuItems(item)[0]; if (f) focusEl(f); }
+  }
   function initMenus() {
     var menu = $('o-menu'); if (!menu) return;
+    var tops = arr(menu.querySelectorAll('.o-menu-btn'));
     menu.querySelectorAll('.o-menu-btn[data-dd]').forEach(function (btn) {
-      btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var item = btn.parentNode, open = !item.classList.contains('open');
-        closeMenus(item); item.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
-        if (open) { var f = item.querySelector('.o-dd-item'); if (f && e.detail === 0) f.focus(); }
+        var item = btn.parentNode;
+        if (item.classList.contains('open')) { closeMenus(); btn.setAttribute('aria-expanded', 'false'); }
+        else openMenu(item, e.detail === 0 || kbd);
       });
-      btn.parentNode.addEventListener('mouseenter', function () {
-        if (menu.querySelector('.o-menu-item.open') && !btn.parentNode.classList.contains('open')) {
-          closeMenus(btn.parentNode); btn.parentNode.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+      /* hover opens a neighbouring menu only for a mouse and only while another menu is open */
+      btn.parentNode.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'mouse') return;
+        if (menu.querySelector('.o-menu-item.open') && !btn.parentNode.classList.contains('open')) openMenu(btn.parentNode, false);
+      });
+    });
+    tops.forEach(function (b) {
+      b.addEventListener('keydown', function (e) {
+        var i = tops.indexOf(b), item = b.parentNode, dd = b.hasAttribute('data-dd');
+        if (e.key === 'ArrowDown' && dd) { e.preventDefault(); openMenu(item, true); }
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault(); var n = tops[(i + (e.key === 'ArrowRight' ? 1 : -1) + tops.length) % tops.length];
+          var wasOpen = item.classList.contains('open'); focusEl(n);
+          if (wasOpen && n.hasAttribute('data-dd')) openMenu(n.parentNode, false);
         }
+        else if (e.key === 'Home') { e.preventDefault(); focusEl(tops[0]); }
+        else if (e.key === 'End') { e.preventDefault(); focusEl(tops[tops.length - 1]); }
       });
     });
     menu.addEventListener('keydown', function (e) {
-      var item = e.target.closest('.o-menu-item.open'); if (!item) return;
-      var links = Array.prototype.slice.call(item.querySelectorAll('.o-dd-item')), i = links.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown') { e.preventDefault(); (links[i + 1] || links[0]).focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); (links[i - 1] || links[links.length - 1]).focus(); }
-      else if (e.key === 'Escape') { closeMenus(); var b = item.querySelector('.o-menu-btn'); if (b) b.focus(); }
+      var item = e.target.closest('.o-menu-item.open'); if (!item || !e.target.closest('.o-dd')) return;
+      var links = menuItems(item), i = links.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); focusEl(links[(i + 1) % links.length]); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); focusEl(links[(i - 1 + links.length) % links.length]); }
+      else if (e.key === 'Home') { e.preventDefault(); focusEl(links[0]); }
+      else if (e.key === 'End') { e.preventDefault(); focusEl(links[links.length - 1]); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); focusEl(item.querySelector('.o-menu-btn')); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault(); var b = item.querySelector('.o-menu-btn'), j = tops.indexOf(b);
+        var n = tops[(j + (e.key === 'ArrowRight' ? 1 : -1) + tops.length) % tops.length];
+        if (n.hasAttribute('data-dd')) openMenu(n.parentNode, true); else { closeMenus(); focusEl(n); }
+      }
+    });
+    /* close when focus leaves the open menu (Tab away) */
+    menu.addEventListener('focusout', function (e) {
+      var item = e.target.closest && e.target.closest('.o-menu-item.open');
+      if (item && e.relatedTarget && !item.contains(e.relatedTarget)) { item.classList.remove('open'); var b = item.querySelector('.o-menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
     });
     menu.addEventListener('click', function (e) { if (e.target.closest('.o-dd-item')) closeMenus(); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.o-menu')) closeMenus(); });
@@ -149,24 +234,100 @@
     }, true);
   });
 
+  /* ── SYSTRAY DROPDOWNS (help, recent, company, user): keys, focus-out, aria-expanded ── */
+  var SYS = [
+    { menu: 'help-menu', btn: 'sftr-help-btn' },
+    { menu: 'recent-dd', btn: null, sel: 'button[onclick^="toggleRecentPanel"]' },
+    { menu: 'co-dd', btn: null, sel: '.hd-company-chip' },
+    { menu: 'user-menu', btn: null, sel: '.hd-user-chip' }
+  ];
+  function sysEntry(s) {
+    var m = $(s.menu); if (!m) return null;
+    var b = s.btn ? $(s.btn) : (m.parentNode && m.parentNode.querySelector(s.sel));
+    return { menu: m, btn: b, wrap: m.parentNode };
+  }
+  function sysOpen(m) { return m.classList.contains('open') || (m.style.display && m.style.display !== 'none'); }
+  function sysClose(en, ret) {
+    if (!sysOpen(en.menu)) return;
+    /* help-menu is class-driven (.open), the others are driven by inline display: never leave a stale inline value behind */
+    if (en.menu.classList.contains('open')) en.menu.classList.remove('open'); else en.menu.style.display = 'none';
+    if (en.btn) en.btn.setAttribute('aria-expanded', 'false');
+    if (ret) focusEl(en.btn);
+  }
+  /* the engine closes these menus with a one-shot document click listener that stays armed after a keyboard close;
+     an outside click on <body> disarms it so the next Enter/Space on the trigger opens the menu again */
+  function flushOutsideClick() { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })); } catch (e) {} }
+  function closeSystray(except) {
+    SYS.forEach(function (s) { var en = sysEntry(s); if (en && en.menu !== except) sysClose(en, false); });
+  }
+  function itemsOf(m) { return arr(m.querySelectorAll('button, [role="menuitem"], .recent-item')).filter(visible); }
+  function initSystray() {
+    SYS.forEach(function (s) {
+      var en = sysEntry(s); if (!en || !en.btn) return;
+      en.btn.setAttribute('aria-haspopup', 'menu'); en.btn.setAttribute('aria-expanded', 'false');
+      en.btn.addEventListener('click', function (e) {
+        var open = sysOpen(en.menu);
+        en.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          closeMenus(); closeSystray(en.menu);
+          arr(en.menu.querySelectorAll('.recent-item')).forEach(function (r) { r.setAttribute('role', 'menuitem'); r.setAttribute('tabindex', '0'); });
+          if (e.detail === 0 || kbd) { var f = itemsOf(en.menu)[0]; if (f) focusEl(f); }
+        }
+      });
+      en.wrap.addEventListener('keydown', function (e) {
+        if (!sysOpen(en.menu)) return;
+        var items = itemsOf(en.menu), i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); focusEl(items[(i + 1) % items.length]); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); focusEl(items[(i - 1 + items.length) % items.length]); }
+        else if (e.key === 'Home') { e.preventDefault(); focusEl(items[0]); }
+        else if (e.key === 'End') { e.preventDefault(); focusEl(items[items.length - 1]); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sysClose(en, true); flushOutsideClick(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('recent-item')) { e.preventDefault(); document.activeElement.click(); }
+      });
+      en.wrap.addEventListener('focusout', function (e) {
+        if (e.relatedTarget && !en.wrap.contains(e.relatedTarget)) sysClose(en, false);
+      });
+    });
+  }
+
+  function syncSys() {
+    SYS.forEach(function (s) { var en = sysEntry(s); if (en && en.btn) en.btn.setAttribute('aria-expanded', sysOpen(en.menu) ? 'true' : 'false'); });
+  }
+  document.addEventListener('click', function () { setTimeout(syncSys, 30); });
+
   /* ── ACTIVE STATE + BREADCRUMB SYNC (wrap go) ── */
   function pageLabel(pg) {
     try { if (typeof META !== 'undefined' && META[pg]) return META[pg][0]; } catch (e) {}
     var map = { users: 'Users', companies: 'Companies' };
     return map[pg] || (pg ? pg.charAt(0).toUpperCase() + pg.slice(1) : '');
   }
-  function syncShell(pg) {
-    document.querySelectorAll('.o-menu-item[data-pages]').forEach(function (m) {
-      m.classList.toggle('active', (' ' + m.dataset.pages + ' ').indexOf(' ' + pg + ' ') >= 0);
+  /* icon-only buttons keep an accessible name (title, or the text that CSS hides on phones) */
+  function labelButtons(root) {
+    if (!root || !root.querySelectorAll) return;
+    arr(root.querySelectorAll('button:not([aria-label])')).forEach(function (b) {
+      var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t) { if (b.title) b.setAttribute('aria-label', b.title); }
+      else if (b.closest('.tbar-acts')) b.setAttribute('aria-label', t);
     });
-    document.querySelectorAll('.o-dd-item[data-page]').forEach(function (it) { it.classList.toggle('active', it.dataset.page === pg); });
+  }
+  function syncShell(pg) {
+    arr(document.querySelectorAll('.o-menu-item[data-pages]')).forEach(function (m) {
+      var on = (' ' + m.dataset.pages + ' ').indexOf(' ' + pg + ' ') >= 0;
+      m.classList.toggle('active', on);
+      var b = m.querySelector('.o-menu-btn'); if (b && !b.hasAttribute('data-dd')) { if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    });
+    arr(document.querySelectorAll('.o-dd-item[data-page]')).forEach(function (it) {
+      var on = it.dataset.page === pg; it.classList.toggle('active', on);
+      if (on) it.setAttribute('aria-current', 'page'); else it.removeAttribute('aria-current');
+    });
     var side = $('side'); if (side && side.classList.contains('nav-open')) {
       side.classList.remove('nav-open'); var ov = $('nav-overlay'); if (ov) ov.style.display = 'none';
       var nt = $('nav-toggle'); if (nt) nt.setAttribute('aria-expanded', 'false');
     }
-    oCloseHome(); closeMenus();
+    oCloseHome(true); closeMenus();
     var t = $('tbt'); if (t && !t.textContent) t.textContent = pageLabel(pg);
     document.title = (t && t.textContent ? t.textContent : pageLabel(pg)) + ' — Box Estimator';
+    labelButtons($('tbar-acts')); labelButtons($('cnt'));
   }
   if (typeof window.go === 'function') {
     var _go = window.go;
@@ -200,38 +361,42 @@
     if (!prev.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = 'inline-flex';
     el.innerHTML = prev.map(function (h) {
-      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="go(\'' + h.page + '\')" onkeydown="if(event.key===\'Enter\')go(\'' + h.page + '\')">' + escH(h.label) + '</span><span class="breadcrumb-sep">/</span>';
+      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="go(\'' + h.page + '\')" onkeydown="if(event.key===\'Enter\')go(\'' + h.page + '\')">' + escH(h.label) + '</span><span class="breadcrumb-sep" aria-hidden="true">/</span>';
     }).join('');
   };
 
-  /* ── NOTIFICATIONS (replaces toastEMS) ── */
-  var NC = { success: 'var(--ok)', error: 'var(--err)', warning: 'var(--warn)', info: 'var(--info)' };
-  var NI = {
-    success: '<path d="M5 10.5l3.2 3.2L15 7" stroke-linecap="round" stroke-linejoin="round"/>',
-    error: '<path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round"/>',
-    warning: '<path d="M10 4v7M10 14.5v.5" stroke-linecap="round"/>',
-    info: '<path d="M10 9v6M10 5.5v.5" stroke-linecap="round"/>'
-  };
-  window.toastEMS = function (msg, type, dur) {
+  /* ── NOTIFICATIONS (replaces toastEMS): coloured bar, text, close; no icon ── */
+  var NC = { success: 'var(--odoo-success)', error: 'var(--odoo-danger)', warning: 'var(--odoo-warning)', info: 'var(--odoo-info)' };
+  /* toastEMS(msg, type, ms [, actions]); actions = [{label:'Restore', fn:function(){}}] adds Odoo-style buttons
+     and keeps the toast open until it is closed or an action is used (unless ms is given). */
+  window.toastEMS = function (msg, type, dur, actions) {
     var box = $('toast-container'); if (!box) return;
     type = NC[type] ? type : 'success';
     var text = String(msg == null ? '' : msg).replace(/^\s+/, '');
     if (!text) return;
     while (box.children.length >= 4) box.removeChild(box.firstChild);
+    var sticky = actions && actions.length && !dur;
+    var ms = Math.max(1800, dur || 3200);
     var el = document.createElement('div');
-    el.className = 'o-notif'; el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    el.style.setProperty('--nc', NC[type]);
-    el.innerHTML = '<svg class="o-notif-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8.2" stroke-width="1.6"/>' + NI[type] + '</svg>' +
-      '<div class="o-notif-msg"></div><button class="o-notif-x" aria-label="Close">×</button>';
+    el.className = 'o-notif' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
+    el.innerHTML = '<div class="o-notif-msg"></div><div class="o-notif-btns"></div><button type="button" class="o-notif-x" aria-label="Close">×</button>';
     el.querySelector('.o-notif-msg').textContent = text;
     var gone = false;
     function close() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); }
-    el.addEventListener('click', close);
+    var bx = el.querySelector('.o-notif-btns');
+    (actions || []).forEach(function (a) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'o-notif-act'; b.textContent = a.label;
+      b.addEventListener('click', function (e) { e.stopPropagation(); try { if (a.fn) a.fn(); } finally { close(); } });
+      bx.appendChild(b);
+    });
+    if (!bx.children.length) bx.parentNode.removeChild(bx);
+    el.addEventListener('click', function (e) { if (!e.target.closest('.o-notif-act')) close(); });
     box.appendChild(el);
-    setTimeout(close, Math.max(1800, dur || 3200));
+    if (!sticky) setTimeout(close, ms);
   };
 
-  /* ── USER MENU ── */
+  /* ── USER MENU (real buttons) ── */
   var _tum = window.toggleUserMenu;
   window.toggleUserMenu = function () {
     var m = $('user-menu');
@@ -240,26 +405,63 @@
       var ini = (u.name || '?').split(' ').map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2);
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       m.innerHTML =
-        '<div class="um-head"><div class="hd-user-avatar" style="background:' + escH(u.color || 'var(--A)') + '">' + escH(ini) + '</div>' +
+        '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + escH(u.color || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role || '') + '</div></div></div>' +
-        '<div class="dd-item" onclick="showHowTo()">Documentation</div>' +
-        '<div class="dd-item" onclick="showKeyboardShortcuts()">Shortcuts</div>' +
-        '<div class="dd-item" onclick="openCmdPal()">Command palette</div>' +
-        '<div class="dd-sep"></div>' +
-        '<div class="dd-item" onclick="go(\'profile\')">My company</div>' +
-        '<div class="dd-item" onclick="go(\'settings\')">Preferences</div>' +
-        '<div class="dd-item" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</div>' +
-        '<div class="dd-sep"></div>' +
-        '<div class="dd-item" onclick="userLogout()">Log out</div>';
+        '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
+        '<div class="dd-sep" role="separator"></div>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
+        '<div class="dd-sep" role="separator"></div>' +
+        '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">Log out</button>';
     }
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };
 
-  /* ── LOGIN: selected account highlight + open home menu after login ── */
+  /* ── COMPANY DROPDOWN: the engine builds <div> rows; return real buttons with the same classes/data ── */
+  var _cdh = window._companyDropdownHTML;
+  if (typeof _cdh === 'function') {
+    window._companyDropdownHTML = function () {
+      var html = String(_cdh.apply(this, arguments) || '');
+      html = html.replace(/<div data-cid="([^"]*)" class="co-dd-item"[^>]*>([\s\S]*?)<\/div>/g, function (all, cid, inner) {
+        var nm = /<span style="font-weight:(\d+)[^"]*">([\s\S]*?)<\/span>/.exec(inner);
+        var on = !!nm && nm[1] === '700';
+        return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="co-dd-item' + (on ? ' on' : '') + '" data-cid="' + cid + '">' +
+          '<span class="co-nm">' + (nm ? nm[2] : '') + '</span>' + (on ? '<span class="co-ck" aria-hidden="true">✓</span>' : '') + '</button>';
+      });
+      html = html.replace(/<div onclick="openAddCompany\(\)"[^>]*>([\s\S]*?)<\/div>/, '<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">$1</button>');
+      html = html.replace(/<div style="border-top:[^"]*"><\/div>/, '<div class="dd-sep" role="separator"></div>');
+      return html;
+    };
+  }
+
+  /* ── LOGIN: user cards become real buttons; selected account highlight; open home menu after login ── */
+  var _rlu = window._renderLoginUsers;
+  if (typeof _rlu === 'function') {
+    window._renderLoginUsers = function () {
+      var r = _rlu.apply(this, arguments);
+      var c = $('login-users'); if (!c) return r;
+      c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Choose your account');
+      arr(c.querySelectorAll('div.lu-card')).forEach(function (old) {
+        var kids = old.children, av = kids[0], nm = kids[1], rl = kids[2];
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'lu-card'; b.dataset.uid = old.dataset.uid;
+        b.innerHTML = '<span class="lu-av"></span><span class="lu-name"></span><span class="lu-role"></span>';
+        var bg = av && av.style.background; if (bg) b.firstChild.style.background = bg;
+        b.firstChild.textContent = av ? av.textContent : '';
+        b.children[1].textContent = nm ? nm.textContent : '';
+        b.children[2].textContent = rl ? rl.textContent : '';
+        b.addEventListener('click', function () { if (typeof selectLoginUser === 'function') window.selectLoginUser(b.dataset.uid); });
+        old.parentNode.replaceChild(b, old);
+      });
+      return r;
+    };
+  }
   var _slu = window.selectLoginUser;
   if (typeof _slu === 'function') {
     window.selectLoginUser = function (uid) {
-      document.querySelectorAll('.lu-card').forEach(function (c) { c.classList.toggle('sel', c.dataset.uid === uid); });
+      arr(document.querySelectorAll('.lu-card')).forEach(function (c) { var on = c.dataset.uid === uid; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on)); });
       return _slu.apply(this, arguments);
     };
   }
@@ -274,31 +476,60 @@
     };
   }
 
-
-  /* ── FIELD NORMALISER: boxed inline-styled inputs → Odoo underline fields ── */
-  var SKIP = { checkbox: 1, radio: 1, range: 1, color: 1, file: 1, hidden: 1 };
-  function normFields(root) {
-    if (!root || !root.querySelectorAll) return;
-    var list = root.querySelectorAll('input[style*="border"], select[style*="border"], select[style]');
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
-      if (el.dataset.oNorm) continue;
-      el.dataset.oNorm = '1';
-      if (el.tagName === 'INPUT' && SKIP[(el.type || '').toLowerCase()]) continue;
-      if (el.closest('.osb-wrap, .o-home-search, #osearchPanel, .cmd-pal, .iet, .bom-t, .pm-table')) continue;
-      var st = el.getAttribute('style') || '';
-      if (/border\s*:\s*(1|2|0\.5)[^;]*solid/i.test(st)) {
-        ['border', 'border-radius', 'background', 'background-color', 'box-shadow'].forEach(function (p) { el.style.removeProperty(p); });
-      }
-      if (el.tagName === 'SELECT' && !/(^|;)\s*(width|flex)\s*:/i.test(st)) {
-        var par = el.parentElement;
-        if (par && getComputedStyle(par).display.indexOf('flex') >= 0) { el.style.width = 'auto'; el.style.minWidth = '130px'; }
-      }
+  /* ── OVERLAYS: modal dialog, command palette, global search, notes panel ──
+     aria-hidden follows the open state, Tab stays inside, focus returns to the opener. */
+  function wrapOverlay(openName, closeName, elId, opts) {
+    var o = window[openName], c = window[closeName], el = $(elId);
+    if (typeof o !== 'function' || typeof c !== 'function' || !el) return;
+    var opener = null;
+    window[openName] = function () {
+      opener = document.activeElement;
+      var r = o.apply(this, arguments);
+      el.setAttribute('aria-hidden', 'false'); el.removeAttribute('inert');
+      if (opts && opts.afterOpen) opts.afterOpen();
+      return r;
+    };
+    window[closeName] = function () {
+      var inside = el.contains(document.activeElement);
+      var r = c.apply(this, arguments);
+      el.setAttribute('aria-hidden', 'true');
+      if (inside && opener && document.contains(opener) && visible(opener) && !(opts && opts.keepFocus)) focusEl(opener);
+      opener = null;
+      return r;
+    };
+  }
+  function trapOnly(elId, isOpen) {
+    var el = $(elId); if (!el) return;
+    el.addEventListener('keydown', function (e) { if (isOpen()) trapTab(e, el); });
+  }
+  function initOverlays() {
+    wrapOverlay('openCmdPal', 'closeCmdPal', 'cmd-ov');
+    wrapOverlay('openOdooSearch', 'closeOdooSearch', 'osearchOverlay');
+    var sp = $('osearchPanel');
+    if (sp) {
+      var _o = window.openOdooSearch, _c = window.closeOdooSearch;
+      window.openOdooSearch = function () { var r = _o.apply(this, arguments); sp.removeAttribute('aria-hidden'); return r; };
+      window.closeOdooSearch = function () { var r = _c.apply(this, arguments); sp.setAttribute('aria-hidden', 'true'); return r; };
+      sp.setAttribute('aria-hidden', 'true');
+    }
+    trapOnly('cmd-ov', function () { return $('cmd-ov').classList.contains('open'); });
+    trapOnly('osearchPanel', function () { return $('osearchPanel').classList.contains('open'); });
+    trapOnly('mo', function () { return $('mo').classList.contains('on'); });
+    /* the dialog engine restores focus itself; add label pass for icon-only buttons */
+    var _om = window.openMo;
+    if (typeof _om === 'function') window.openMo = function () { var r = _om.apply(this, arguments); labelButtons($('mo-b')); return r; };
+    /* notes panel: focus the composer on open, back to the opener on close */
+    var _on = window.openNotes, _cn = window.closeNotes, noteOpener = null;
+    if (typeof _on === 'function' && typeof _cn === 'function') {
+      window.openNotes = function () { noteOpener = document.activeElement; var r = _on.apply(this, arguments); setTimeout(function () { var t = $('note-text'); if (t && $('qnotes-pan').classList.contains('open')) focusEl(t); }, 40); labelButtons($('qnotes-body')); return r; };
+      window.closeNotes = function () {
+        var inside = $('qnotes-pan') && $('qnotes-pan').contains(document.activeElement);
+        var r = _cn.apply(this, arguments);
+        if (inside && noteOpener && document.contains(noteOpener)) focusEl(noteOpener);
+        noteOpener = null; return r;
+      };
     }
   }
-  var _nfq = false;
-  function queueNorm() { if (_nfq) return; _nfq = true; requestAnimationFrame(function () { _nfq = false; normFields(document.body); }); }
-  if (window.MutationObserver) new MutationObserver(queueNorm).observe(document.documentElement, { childList: true, subtree: true });
 
   /* ── GLOBAL KEYS ── */
   document.addEventListener('keydown', function (e) {
@@ -307,18 +538,20 @@
       if (homeOpen) { oCloseHome(); return; }
       closeMenus();
     }
-    if (homeOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      var inp = $('o-home-q'); if (inp && document.activeElement !== inp) inp.focus();
+    if (homeOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== 'INPUT') {
+      var inp = $('o-home-q'); if (inp) inp.focus();
     }
   });
 
   /* ── INIT ── */
   function init() {
-    initMenus(); buildHome(); normFields(document.body);
-    var mark = document.querySelectorAll('.o-solar-mark');
-    mark.forEach(function (m) { m.innerHTML = window.O_SOLAR_MARK; });
+    initMenus(); initSystray(); initOverlays(); buildHome();
+    arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = window.O_SOLAR_MARK; });
+    var sp = $('osearchPanel'); if (sp) sp.setAttribute('aria-hidden', 'true');
+    /* the login cards and company list may already be rendered by the engine */
+    try { if ($('login-users') && typeof window._renderLoginUsers === 'function') window._renderLoginUsers(); } catch (e) {}
+    try { if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof _updateHeaderUser === 'function') _updateHeaderUser(); } catch (e) {}
     try { if (typeof PAGE !== 'undefined') syncShell(PAGE); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
-
