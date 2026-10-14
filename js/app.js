@@ -914,10 +914,10 @@ function rDash() {
             <span class="lbl">Brand</span>
             <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+b.id+'">'+esc(b.n)+'</option>';}).join('')}</select>
           </div>
-          <div>
+          ${_userCan('view_cost') ? `<div>
             <span class="lbl">Markup %</span>
-            <input type="number" id="qs-m" min="0" max="80" class="finp tx-r" style="text-align:right" placeholder="${coMarkupDefault()}" value="${coMarkupDefault()}" ${_userCan('view_cost')?'':'disabled title="Set by your manager"'}>
-          </div>
+            <input type="number" id="qs-m" min="0" max="80" class="finp tx-r" style="text-align:right" placeholder="${coMarkupDefault()}" value="${coMarkupDefault()}">
+          </div>` : `<input type="hidden" id="qs-m" value="${coMarkupDefault()}">`}
         </div>
         <button class="bA" onclick="quickStart()" style="width:100%;justify-content:center;padding:9px"> Generate BOM &amp; Start</button>
         <div class="dv" style="margin:2px 0"></div>
@@ -1046,7 +1046,7 @@ function stepNav(n) {
 // STEP 1 — Template Selection
 
 function rBreak(rows) {
-  if (!rows || !rows.length) return '';
+  if (!rows || !rows.length || !_userCan('view_cost')) return '';
   const cats = {};
   rows.forEach(r => { const p=gPr(r.pid); const c=p?p.cat:'Other'; cats[c]=(cats[c]||0)+r.tot; });
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
@@ -2897,7 +2897,7 @@ function rStep1(){
     '</div>'+
     '<div style="position:sticky;top:0">'+addedListHtml+
       '<div style="font-size:12px;color:var(--t2);line-height:1.6;padding:10px;background:var(--s2);border-radius:var(--r2)">'+
-        '<b>Tip:</b> Add multiple box types, set per-BOM markup, then configure each in Step 2.'+
+        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?', set per-BOM markup,':'')+' then configure each in Step 2.'+
       '</div>'+
     '</div>'+
   '</div>';
