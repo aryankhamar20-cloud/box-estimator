@@ -3855,9 +3855,12 @@ function saveQuote(){
     toast('Tip: add customer name before sharing', 3000);
   }
   _ensureCounters();
+  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast("This estimate belongs to another company. Switch back to save it, or start a new estimate.", 5000, "error"); return; }
   var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
   if (BLD._origId && !old) { delete BLD._origId; toast('The original quote no longer exists — saving as a new quote', 3500); }
   if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return; }
+  // guard (Sales-fix): an estimate opened in another company must never overwrite a quote here; a quote with a live invoice is locked
+  if (old && SalesUtils.quoteLock(old, DB.invoices).locked) { toast(SalesUtils.quoteLock(old, DB.invoices).message, 5000, "error"); return; }
 
   // number: required, and not used by any other quote
   var qno = String(BLD.qno || '').trim();
