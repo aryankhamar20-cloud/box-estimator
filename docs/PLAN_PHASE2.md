@@ -71,3 +71,13 @@ Update TRACKER, then Phase 3 (database + API + login) with the owner's go.
 7. **Hostname:** `estimator.mysolarhome.net`; HSTS WITHOUT `includeSubDomains` (the client's wap/server subdomains must not be affected).
 8. **CSP hash of the inline theme script:** refreshed by `node tools/csp-hash.js` in the release builder.
 9. `eval` in the command palette (`execCmdItem`) is removed in Wave 3 (function table instead).
+
+## CEO decisions on the Odoo UI report (2026-10-14)
+1. Settings > "UI Design System" (shape, button style, gradient/glass, font): REMOVE the controls (pinned to Odoo values).
+2. Dark mode stays as derived (only 3 reference values exist); re-measure later only if the owner asks.
+3. The three small AA deviations (muted text #5F666D, text on teal tint #01585C, red counter #D23F3A): ACCEPTED (readability beats exact hex).
+4. Soft-badge text stays Odoo-exact.
+5. Print windows (quotation, invoice, PO, price list) keep their own professional palette; recolouring to company branding is a later option.
+6. Unmeasured weights (500) accepted.
+7. Six CSS files stay (HTTP/2 + gzip); no bundling.
+8. Wave 3 "template sweep" (app.js + masters/pricelist/customers templates): follow the Odoo agent's list: buttons for wizard steps, draft prompt via toastEMS actions, recent panel buttons, login/company dropdown buttons (then delete the converters in shell.js), chart colours from CSS variables (redraw on theme toggle), clickable table rows keyboard-accessible, ONE purple `.bA` per area, emoji icons replaced by SVG, inline `style=` offenders replaced by classes (print code excluded).

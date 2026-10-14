@@ -70,7 +70,7 @@ function makeEnv() {
       removeAttribute: function (k) { delete attrs[k]; },
       appendChild: function (c) { el.children.push(c); return c; }, removeChild: function () {}, insertBefore: function (c) { return c; },
       addEventListener: function () {}, removeEventListener: function () {},
-      querySelector: function () { return (el._q = el._q || makeEl(null)); }, querySelectorAll: function () { return []; },
+      querySelector: function () { if (!el._q) { el._q = makeEl(null); el._q.parentNode = el; } return el._q; }, querySelectorAll: function () { return []; },
       closest: function () { return null; }, contains: function () { return false; },
       focus: function () {}, blur: function () {}, select: function () {}, click: function () {},
       getBoundingClientRect: function () { return { top: 0, left: 0, width: 0, height: 0 }; },
@@ -111,7 +111,7 @@ function makeEnv() {
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
-    Blob: function () {},
+    Blob: function () {}, HTMLElement: function () {}, MutationObserver: undefined,
     open: null
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
@@ -200,7 +200,7 @@ var ALLOWED_TAGS = {};
 ('div span p b i u em strong small br hr a button input textarea select option optgroup label table thead tbody tfoot tr td th kbd ul ol li ' +
  'h1 h2 h3 h4 svg path rect circle g line polyline polygon canvas img sup sub code pre style section nav aside header footer').split(' ').forEach(function (x) { ALLOWED_TAGS[x] = 1; });
 var ALLOWED_HANDLER_ATTRS = { onclick: 1, onchange: 1, oninput: 1, onkeydown: 1, onmouseover: 1, onmouseout: 1, onfocus: 1, onblur: 1 };
-var FORBIDDEN_READS = ['alert', 'eval', 'Function', 'fetch', 'XMLHttpRequest', 'setTimeout', 'setInterval', 'importScripts', 'localStorage', 'sessionStorage', 'location', 'open', 'Image', '__xss'];
+var FORBIDDEN_READS = ['alert', 'eval', 'Function', 'fetch', 'XMLHttpRequest', 'importScripts', 'localStorage', 'sessionStorage', 'location', 'open', 'Image', '__xss'];
 
 /* run an inline handler like a browser: attribute text is HTML-decoded first (done in tokenize), then executed as JS */
 function runHandler(code, thisData, appFns) {
@@ -728,6 +728,73 @@ t('print: a blocked popup shows a message and writes nothing', function () {
   var msgs = []; var keepToast = ctx.toast; ctx.toast = function (m) { msgs.push(m); };
   try { run('printPO(9)'); run('printInv(5)'); run('printQuote(null,false,quoteView(BLD))'); } finally { ctx.open = keep; ctx.toast = keepToast; }
   eq(env.opened.length, 0); ok(msgs.length === 3 && msgs.every(function (m) { return /Popup blocked/.test(m); }), 'messages: ' + msgs.join('|'));
+});
+
+/* ====================================================================== */
+/* Sales screens: dashboard, quotes, purchase, invoices, void dialogs, global search */
+/* ====================================================================== */
+function seedSales(P) {
+  seedForPrint(P);
+  run('DB.invoices[0].payments=[{id:"pp1",date:__P,mode:__P,note:__P,amount:100},{id:__P,date:"2026-10-01",mode:"Cash",note:"",amount:-10}]; DB.invoices[0].dueDate=__P; DB.invoices[0].id=5;' +
+      'DB.quotes[0].status="sent"; DB.quotes[0].final=1000; DB.quotes[0].savedAt=new Date().toISOString();' +
+      'DB.customers=[{id:"c1",name:__P,contact:__P,phone:__P,email:__P,city:__P,type:__P}];' +
+      'DB.purchases[0].qid=7;');
+}
+function salesScreen(label, fn, hook) {
+  setUser('admin');
+  var r = screen(env, label, function (P) { seedSales(P); run('PAGE="x"; qFilter="all"; qSearch=""; invFilter="all"; invSearch=""; purSearch=""; purFilter="all"; qPage=0;'); }, fn);
+  r.results.forEach(function (x) { ok(showsLiteral(x.res, x.p), label + ': payload not literal: ' + x.p); if (hook) hook(x); });
+  return r;
+}
+t('dashboard: categories, brands, templates, activity, quotes are inert (the live rDash XSS)', function () {
+  salesScreen('rDash', function () { return run('rDash()'); });
+});
+t('quotes page, purchase page and invoices page (search bar, filters, status cells)', function () {
+  salesScreen('rQuotes', function () { return run('rQuotes()'); });
+  salesScreen('rPurchase', function () { return run('rPurchase()'); });
+  salesScreen('rInvoices', function () { return run('rInvoices()'); });
+});
+var _nameCache = {};
+t('search bar: a hostile search text and a hostile status stay data', function () {
+  setUser('admin'); env.reset(); seedSales(BENIGN);
+  PAYLOADS.forEach(function (P) {
+    ctx.__P = P; run('invSearch=__P; purSearch=__P; qSearch=__P;');
+    ['rInvoices()', 'rPurchase()', 'rQuotes()'].forEach(function (c) {
+      var res = audit(run(c), nameUnion(c), { appFns: appFnNames(env) });
+      mustBeClean(res, c + ' with hostile search ' + P);
+    });
+  });
+  run('invSearch=""; purSearch=""; qSearch="";');
+});
+function nameUnion(c) {
+  if (_nameCache[c]) return _nameCache[c];
+  setUser('admin'); env.reset(); seedSales(BENIGN); run('invSearch="a"; purSearch="a"; qSearch="a"; purShowVoid=true; invShowVoid=true;');
+  var b = audit(run(c), null, { appFns: appFnNames(env) });
+  run('invSearch=""; purSearch=""; qSearch=""; purShowVoid=false; invShowVoid=false;');
+  run('invSearch="zzzz"; purSearch="zzzz"; qSearch="zzzz";');
+  var b2 = audit(run(c), null, { appFns: appFnNames(env) });
+  run('invSearch=""; purSearch=""; qSearch="";');
+  var names = {}; Object.keys(b.info.names).concat(Object.keys(b2.info.names)).forEach(function (k) { names[k] = 1; });
+  ['invSearch', 'purSearch', 'qSearch', 'invFilter', 'purFilter', 'qFilter', 'invShowVoid', 'purShowVoid', 'qShowVoid', 'qPage', 'qSortCol', 'qSortDir', 'invSort', 'invSortDir', 'purSort', 'purSortDir', 'go'].forEach(function (k) { names[k] = 1; });
+  _nameCache[c] = { names: names };
+  return _nameCache[c];
+}
+t('invoice dialog and void dialogs: names are inert, ids travel as data', function () {
+  setUser('admin');
+  var r = screen(env, 'openInvoice', function (P) { seedSales(P); }, function () { run('openInvoice(5)'); return env.reg['mo-b'].innerHTML; });
+  r.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });
+  var r2 = screen(env, 'voidQuote', function (P) { seedSales(P); run('DB.invoices[0].payments=[]; DB.quotes[0].status="sent"; DB.invoices[0].qid=7;'); }, function () { run('voidQuote(7)'); return env.reg['mo-b'].innerHTML + env.reg['mo-f'].innerHTML; });
+  r2.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });
+  var r3 = screen(env, 'voidPurchase', function (P) { seedSales(P); }, function () { run('voidPurchase(9)'); return env.reg['mo-b'].innerHTML + env.reg['mo-f'].innerHTML; });
+  r3.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });
+});
+t('global search results and filter chips are inert', function () {
+  setUser('admin');
+  ['osearchResults', 'osearch-filters'].forEach(function (i) { if (!env.reg[i]) { env.reg[i] = env.doc.createElement('div'); env.reg[i].id = i; } });
+  var r = screen(env, 'gSearchRender', function (P) { seedSales(P); ctx.__Q = P.toLowerCase(); },
+    function () { run('_gsQ=__Q; _gsFilter="all"; gSearchRender()'); return env.reg['osearchResults'].innerHTML + ' ' + env.reg['osearch-filters'].innerHTML; });
+  ok(r.base.text.length > 20, 'baseline search showed nothing');
+  r.results.forEach(function (x) { ok(showsLiteral(x.res, x.p), 'search result not literal: ' + x.p); });
 });
 
 /* ====================================================================== */

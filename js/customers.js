@@ -37,14 +37,14 @@ function _custList() {
 function _custRows() {
   var list = _custList();
   var html = list.map(function (c) {
-    var qcnt = SU.customerQuotes(DB, c).length, docCnt = (c.documents || []).length, id = esc(c.id);
-    var typeTag = c.type ? '<span class="badge badge-info" style="font-size:10px">' + esc(c.type) + '</span>' : '';
+    var qcnt = SU.customerQuotes(DB, c).length, docCnt = (c.documents || []).length, id = Safe.esc(c.id);
+    var typeTag = c.type ? '<span class="badge badge-info" style="font-size:10px">' + Safe.esc(c.type) + '</span>' : '';
     return '<tr data-id="' + id + '" onclick="openEditCustomer(this.dataset.id)" style="cursor:pointer;' + (c.archived ? 'opacity:.55' : '') + '">' +
-      '<td><div class="cust-name">' + esc(c.name) + (c.archived ? ' <span class="tag" style="font-size:9px">archived</span>' : '') + '</div><div class="cust-firm">' + esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
-      '<td class="cust-phone">' + (c.phone ? esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
-      '<td class="cust-meta">' + (c.city ? esc(c.city) + (c.state ? ', ' + esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
-      '<td class="td-num" style="font-size:11.5px">' + (c.gstin ? '<span class="mono tx-sm">' + esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
-      '<td class="td-c"><span style="color:var(--warn);letter-spacing:-1px;font-size:11px" title="' + esc(c.rating || 'no rating') + '">' + SU.ratingStars(c.rating).text + '</span></td>' +
+      '<td><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="tag" style="font-size:9px">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
+      '<td class="cust-phone">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="cust-meta">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="td-num" style="font-size:11.5px">' + (c.gstin ? '<span class="mono tx-sm">' + Safe.esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="td-c"><span style="color:var(--warn);letter-spacing:-1px;font-size:11px" title="' + Safe.esc(c.rating || 'no rating') + '">' + Safe.esc(SU.ratingStars(c.rating).text) + '</span></td>' +
       '<td class="td-c"><span class="badge ' + (qcnt > 0 ? 'badge-A' : 'badge-neu') + '">' + qcnt + '</span></td>' +
       '<td class="td-c">' + (docCnt > 0 ? '<span class="badge badge-info">' + docCnt + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions" onclick="event.stopPropagation()">' +
@@ -52,8 +52,8 @@ function _custRows() {
         '<button class="xs bG" data-id="' + id + '" onclick="openEditCustomer(this.dataset.id)">Edit</button> ' +
         '<button class="xs bR" data-id="' + id + '" onclick="deleteCustomer(this.dataset.id)">' + (c.archived ? 'Restore' : 'Del') + '</button></td></tr>';
   }).join('');
-  return { html: html || '<tr><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
-    (custSearch || custTypeFilter ? '<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<button class="bA mt2" onclick="openAddCustomer()">+ Add First Customer</button>') + '</td></tr>', count: list.length };
+  return { html: Safe.raw(html || '<tr><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
+    (custSearch || custTypeFilter ? '<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<button class="bA mt2" onclick="openAddCustomer()">+ Add First Customer</button>') + '</td></tr>'), count: list.length };
 }
 function rCustomers() {
   var live = DB.customers.filter(function (c) { return !c.archived; });
@@ -66,19 +66,19 @@ function rCustomers() {
     '<div class="kpi" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="kpi-l">Installers</div><div class="kpi-v tT">' + installers + '</div></div>' +
     '<div class="kpi" onclick="custTypeFilter=\'_docs\';go(\'customers\')"><div class="kpi-l">With Documents</div><div class="kpi-v tB">' + withDocs + '</div></div>' +
     '<div class="kpi hl" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="kpi-l">With Pricelist</div><div class="kpi-v">' + withPl + '</div></div></div>';
-  var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" placeholder="Search name, firm, phone, city, GSTIN…" value="' + esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
+  var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
     '<div class="filter-col"><select class="finp" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
-      _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
+      _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
       '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option></select>' +
     '<select class="finp" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
     '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label>' +
     '<button class="sm bA" onclick="openAddCustomer()">+ Add Customer</button><button class="sm" onclick="exportCustomersCSV()">CSV</button></div>' +
     '<span class="list-count" id="cust-count">' + r.count + ' customers</span></div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="tbl-scroll"><table class="mod-table"><thead><tr><th>Name / Firm</th><th>Phone</th><th>City / State</th><th>GSTIN</th><th class="td-c">Rating</th><th class="td-c">Quotes</th><th class="td-c">Docs</th><th style="width:190px">Actions</th></tr></thead><tbody id="cust-body">' + r.html + '</tbody></table></div></div></div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="tbl-scroll"><table class="mod-table"><thead><tr><th>Name / Firm</th><th>Phone</th><th>City / State</th><th>GSTIN</th><th class="td-c">Rating</th><th class="td-c">Quotes</th><th class="td-c">Docs</th><th style="width:190px">Actions</th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
 }
 function custFilterInput(v) {
   custSearch = v;
-  _timer('cust', function () { var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count'); if (b) b.innerHTML = r.html; if (c) c.textContent = r.count + ' customers'; });
+  _timer('cust', function () { var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' customers'; });
 }
 function custSetSort(v) { var p = v.split('|'); custSort = p[0]; custSortDir = +p[1]; go('customers'); }
 
@@ -99,47 +99,53 @@ function _custCollect() {
 }
 function _opts(list, cur, blank) {
   var l = list.slice(); if (cur && l.indexOf(cur) < 0) l.push(cur);
-  return (blank !== undefined ? ['']: []).concat(l).map(function (s) { return '<option value="' + esc(s) + '"' + (cur === s ? ' selected' : '') + '>' + esc(s || blank) + '</option>'; }).join('');
+  return (blank !== undefined ? ['']: []).concat(l).map(function (s) { return '<option value="' + Safe.esc(s) + '"' + (cur === s ? ' selected' : '') + '>' + Safe.esc(s || blank) + '</option>'; }).join('');
 }
-function _fld(label, inner, req) { return '<div class="mo-field-row"><span class="mo-field-lbl' + (req ? ' req' : '') + '">' + label + '</span><div class="mo-field-val">' + inner + '</div></div>'; }
+/* label = plain text (escaped here). inner = markup built by inp()/_opts()/literals in this file, where every data value goes through Safe.esc (REVIEW triaged). */
+function _fld(label, inner, req) { return '<div class="mo-field-row"><span class="mo-field-lbl' + (req ? ' req' : '') + '">' + Safe.esc(label) + '</span><div class="mo-field-val">' + Safe.raw(inner) + '</div></div>'; }
 function _custBody(tab) {
   var c = _cw;
-  function inp(id, key, ph, extra) { return '<input id="' + id + '" value="' + esc(c[key] == null ? '' : c[key]) + '" placeholder="' + esc(ph || '') + '" ' + (extra || '') + '>'; }
+  /* REVIEW triage: the two optional attributes below are built from numbers / keywords passed by the call sites in this file (never from data) */
+  /* maxlen: number or 0; mode: inputmode keyword or '' (both come from this file, escaped anyway) */
+  function inp(id, key, ph, maxlen, mode) {
+    return '<input id="' + Safe.attr(id) + '" value="' + Safe.attr(c[key] == null ? '' : c[key]) + '" placeholder="' + Safe.attr(ph || '') + '"' +
+      (maxlen ? ' maxlength="' + Safe.num(maxlen) + '"' : '') + (mode ? ' inputmode="' + Safe.attr(mode) + '"' : '') + '>';
+  }
   if (tab === 0) {
     return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Contact Information</span></div><div class="mo-field-group">' +
       _fld('Contact Name', inp('c-name', 'name', 'Rajesh Patel'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Solar Systems Pvt Ltd')) +
       _fld('Mobile', inp('c-phone', 'phone', '+91 98765 43210')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91 98765 43211')) +
       _fld('Email', inp('c-email', 'email', 'rajesh@example.com')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
       '<div class="mo-section-hdr"><span class="mo-section-title">Address</span></div><div class="mo-field-group">' +
-      _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'Ahmedabad')) +
-      _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '380015', 'maxlength="6" inputmode="numeric"')) + _fld('Country', inp('c-country', 'country', 'India')) + '</div></div>';
+      _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'Ahmedabad')) +
+      _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '380015', 6, 'numeric')) + _fld('Country', inp('c-country', 'country', 'India')) + '</div></div>';
   }
   if (tab === 1) {
     return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Business Details</span></div><div class="mo-field-group">' +
       _fld('Customer Type', '<select id="c-type">' + _opts(ML.customerTypes, c.type, 'Select type...') + '</select>') + _fld('Industry', '<select id="c-industry">' + _opts(ML.industries, c.industry, 'Select industry...') + '</select>') +
-      _fld('GSTIN', inp('c-gstin', 'gstin', '24AAAAA0000A1Z5', 'maxlength="15"')) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') +
-      _fld('PAN', inp('c-pan', 'pan', 'AAAAA9999A', 'maxlength="10"')) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') +
-      _fld('Credit Limit (₹)', inp('c-credit', 'creditLimit', '100000', 'inputmode="decimal"')) + '</div>' +
+      _fld('GSTIN', inp('c-gstin', 'gstin', '24AAAAA0000A1Z5', 15)) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') +
+      _fld('PAN', inp('c-pan', 'pan', 'AAAAA9999A', 10)) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') +
+      _fld('Credit Limit (₹)', inp('c-credit', 'creditLimit', '100000', 0, 'decimal')) + '</div>' +
       '<div class="mo-section-hdr"><span class="mo-section-title">CRM</span></div><div class="mo-field-group">' +
       _fld('Rating', '<select id="c-rating">' + _opts(ML.ratings, c.rating, 'No rating') + '</select>') + _fld('Priority', '<select id="c-priority">' + _opts(ML.priorities, c.priority, 'Select...') + '</select>') +
       _fld('Lead Source', '<select id="c-source">' + _opts(ML.leadSources, c.source, 'Select source...') + '</select>') +
-      _fld('Tags', '<input id="c-tags" value="' + esc((c.tags || []).join(', ')) + '" placeholder="installer, ahmedabad, tier1">') + _fld('Salesperson', inp('c-sales', 'salesperson', '')) +
-      _fld('Notes', '<textarea id="c-notes" rows="2" style="resize:vertical">' + esc(c.notes || '') + '</textarea>') + '</div>' +
+      _fld('Tags', '<input id="c-tags" value="' + Safe.esc((c.tags || []).join(', ')) + '" placeholder="installer, ahmedabad, tier1">') + _fld('Salesperson', inp('c-sales', 'salesperson', '')) +
+      _fld('Notes', '<textarea id="c-notes" rows="2" style="resize:vertical">' + Safe.esc(c.notes || '') + '</textarea>') + '</div>' +
       '<div class="mo-section-hdr"><span class="mo-section-title">Bank Details</span></div><div class="mo-field-group">' +
       _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', 'SBIN0001234')) + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
   }
   if (tab === 2) {
     var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
     var rows = docs.length ? docs.map(function (d) {
-      return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + esc(d.name) + '</div><div class="doc-item-meta">' + esc(d.type) + ' · added ' + esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
-        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
-        '<button class="xs bR" data-did="' + esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
+      return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
+        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
+        '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
     }).join('') : '<div style="text-align:center;padding:24px;color:var(--t3)">No documents attached yet</div>';
     return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
-      '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach new document (PDF, JPG or PNG, max 512 KB)</div>' +
-      _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>') +
-      _fld('Name', '<input id="doc-name" placeholder="e.g. GST Certificate 2024-25">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="font-size:12px">') +
+      '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
+      _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
+      _fld('Name', '<input id="doc-name" placeholder="e.g. GST Certificate 2024-25">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" style="font-size:12px">') +
       '<button class="sm bA" style="width:100%;margin-top:8px" onclick="custDocAdd()">+ Attach</button></div></div>';
   }
   var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
@@ -147,11 +153,11 @@ function _custBody(tab) {
   if (!_cw.id) return '<div class="mo-section"><div class="notice">Save the customer first, then assign pricelists here.</div></div>';
   return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Assigned pricelists</span></div>' +
     (pls.length ? pls.map(function (pl) {
-      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
-        '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
+      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
+        '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No pricelists assigned.</div>') +
     '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-title">Assign an existing pricelist</span></div>' +
-    (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + esc(pl.id) + '">' + esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm bA" onclick="custAssignPl()">Assign</button></div></div>'
+    (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm bA" onclick="custAssignPl()">Assign</button></div></div>'
       : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
 }
 function _custTabs(active) {
@@ -177,7 +183,7 @@ function saveCustomerForm() {
   var w = _cw, name = String(w.name || '').trim();
   if (!name) { toast('Name is required.', 'warning'); _cwTab = 0; _custRender(); setTimeout(function () { var e = document.getElementById('c-name'); if (e) e.focus(); }, 30); return; }
   var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
-  if (dup && !confirm('A customer named "' + name + '" already exists. Quotes are linked by customer, so two customers with the same name can be confusing. Save anyway?')) return;
+  if (dup && !confirm('A customer named ' + SU.qt(name) + ' already exists. Quotes are linked by customer, so two customers with the same name can be confusing. Save anyway?')) return;
   var notes = [];
   w.name = name;
   ['firm', 'phone', 'phone2', 'email', 'website', 'address', 'city', 'pin', 'country', 'bank', 'ifsc', 'bankName', 'salesperson', 'notes'].forEach(function (k) { if (typeof w[k] === 'string') w[k] = w[k].trim(); });
@@ -206,21 +212,24 @@ function saveCustomerForm() {
 
 /* documents */
 function _docById(did) { return (_cw && _cw.documents || []).find(function (d) { return _same(d.id, did); }); }
-var _DOC_MIME = { 'application/pdf': 1, 'image/jpeg': 1, 'image/png': 1 };
+var _DOC_MIME = SU.DOC_MIMES;      // pdf, png, jpeg, webp - no svg, no html, no gif
 function custDocAdd() {
   _custCollect();
   var type = (document.getElementById('doc-type') || {}).value || 'Other';
   var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
   var fileEl = document.getElementById('doc-file'), file = fileEl && fileEl.files && fileEl.files[0];
   if (!file) { toast('Choose a file to attach.', 'warning'); return; }
-  if (!_DOC_MIME[file.type]) { toast('Only PDF, JPG or PNG files can be attached.', 5000, 'warning'); return; }
+  if (!_DOC_MIME[file.type]) { toast('Only PDF, JPG, PNG or WebP files can be attached.', 5000, 'warning'); return; }
   if (file.size > SU.MAX_DOC_BYTES) { toast('Maximum 512 KB per document (this file is ' + Math.round(file.size / 1024) + ' KB). Compress it and try again.', 6000, 'error'); return; }
   var existing = DB.customers.reduce(function (s, c) { return s + (c.documents || []).reduce(function (t, d) { return t + (d.data ? d.data.length : 0); }, 0); }, 0);
   var reader = new FileReader();
   reader.onload = function (e) {
     var data = String(e.target.result || '');
+    /* the browser-declared type can be wrong or forged: the first bytes must really be that kind of file */
+    var chk = SU.checkDataUrl(data, SU.DOC_MIMES, SU.MAX_DOC_DATA_CHARS);
+    if (!chk.ok) { toast('This file cannot be attached (' + chk.reason + '). Only real PDF, JPG, PNG or WebP files up to 512 KB are accepted.', 7000, 'error'); return; }
     if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast('Browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
-    _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: file.type });
+    _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: chk.mime });
     _cwTab = 2; _custRender();
     toast('Attached: ' + name + ' (' + Math.round(file.size / 1024) + ' KB). Press Save to keep it.', 4000, 'success');
   };
@@ -228,19 +237,33 @@ function custDocAdd() {
   reader.readAsDataURL(file);
 }
 function custDocDel(did) { _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
-function _docBlob(d) { return fetch(d.data).then(function (r) { return r.blob(); }); }
+/* A stored document is re-checked every time it is opened: allowed MIME + magic bytes (data restored from storage or a backup is not trusted).
+   The Blob gets the CHECKED type, never the one written in the stored string, so an html/svg payload can not run on this origin. */
+function _docBlob(d) {
+  var chk = SU.checkDataUrl(d.data, SU.DOC_MIMES);
+  if (!chk.ok) return null;
+  var bin = atob(d.data.slice(d.data.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { blob: new Blob([bytes], { type: chk.mime }), mime: chk.mime };
+}
 function custDocView(did) {
   var d = _docById(did); if (!d || !d.data) return;
-  _docBlob(d).then(function (b) { var u = URL.createObjectURL(b); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
-    .catch(function () { toast('Could not open the document.', 5000, 'error'); });
+  var b = null;
+  try { b = _docBlob(d); } catch (e) { b = null; }
+  if (!b) { toast('This document is not a valid PDF, JPG, PNG or WebP file and was not opened.', 6000, 'error'); return; }
+  var u = URL.createObjectURL(b.blob), a = document.createElement('a');
+  a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
 }
 function custDocDownload(did) {
   var d = _docById(did); if (!d || !d.data) return;
-  _docBlob(d).then(function (b) {
-    var u = URL.createObjectURL(b), a = document.createElement('a'), ext = d.mime === 'application/pdf' ? '.pdf' : d.mime === 'image/png' ? '.png' : '.jpg';
-    a.href = u; a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g)$/i, '') + ext; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
-  }).catch(function () { toast('Could not download the document.', 5000, 'error'); });
+  var b = null;
+  try { b = _docBlob(d); } catch (e) { b = null; }
+  if (!b) { toast('This document is not a valid PDF, JPG, PNG or WebP file and was not downloaded.', 6000, 'error'); return; }
+  var u = URL.createObjectURL(b.blob), a = document.createElement('a'), ext = b.mime === 'application/pdf' ? '.pdf' : b.mime === 'image/png' ? '.png' : b.mime === 'image/webp' ? '.webp' : '.jpg';
+  a.href = u; a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g|webp)$/i, '') + ext; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
 }
 function custAssignPl() {
   _custCollect();
@@ -278,12 +301,12 @@ function deleteCustomer(id) {
     var names = qs.slice(0, 5).map(function (q) { return q.qno || q.id; }).join(', ') + (qs.length > 5 ? ' +' + (qs.length - 5) + ' more' : '');
     window._archCust = id;
     openDlg('Cannot delete customer',
-      '<div class="notice"><b>' + esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
+      '<div class="notice"><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
       function () { var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); }); if (x) { x.archived = true; if (persistDB()) { closeMo(); go('customers'); toast('Customer archived'); } } },
       { ok: 'Archive customer', cancel: 'Close', width: '480px', tall: false });
     return;
   }
-  if (!confirmDel('Delete customer "' + c.name + '"? This cannot be undone.')) return;
+  if (!confirmDel('Delete customer ' + SU.qt(c.name) + '? This cannot be undone.')) return;
   DB.customers = DB.customers.filter(function (x) { return !_same(x.id, id); });
   DB.pricelists.forEach(function (pl) { if (pl.assignedTo != null && _same(pl.assignedTo, id)) delete pl.assignedTo; });
   persistDB(); go('customers'); toast('Customer deleted');

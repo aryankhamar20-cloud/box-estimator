@@ -31,6 +31,8 @@
     if (typeof x === 'string' && x.trim() !== '') return Number(x);
     return x;
   }
+  /* quoted text for plain-text messages (never HTML; the UI escapes on display). */
+  function qt(v) { var t = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' '); return '\u0022' + (t.length > 80 ? t.slice(0, 80) + '...' : t) + '\u0022'; }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   function validateMasters(data, options) {
@@ -60,7 +62,7 @@
       if (!isStr(b.id)) err(p + '.id', 'missing id');
       if (!isStr(b.n)) err(p + '.n', 'missing name');
       if (isStr(b.id)) {
-        if (has(brandById, b.id)) err(p + '.id', 'duplicate brand id "' + b.id + '"');
+        if (has(brandById, b.id)) err(p + '.id', 'duplicate brand id ' + qt(b.id));
         else brandById[b.id] = b;
       }
     });
@@ -74,10 +76,10 @@
       if (!isStr(pr.n)) err(p + '.n', 'missing name');
       if (!isStr(pr.cat)) err(p + '.cat', 'missing category');
       if (!isStr(pr.unit)) err(p + '.unit', 'missing unit');
-      else if (units.indexOf(pr.unit) < 0) err(p + '.unit', 'invalid unit "' + pr.unit + '" (allowed: ' + units.join(', ') + ')');
+      else if (units.indexOf(pr.unit) < 0) err(p + '.unit', 'invalid unit ' + qt(pr.unit) + ' (allowed: ' + units.join(', ') + ')');
       if (has(pr, 'size') && pr.size !== null && pr.size !== undefined && typeof pr.size !== 'string') err(p + '.size', 'size must be text');
       if (isStr(pr.id)) {
-        if (has(productById, pr.id)) err(p + '.id', 'duplicate product id "' + pr.id + '"');
+        if (has(productById, pr.id)) err(p + '.id', 'duplicate product id ' + qt(pr.id));
         else productById[pr.id] = pr;
       }
     });
@@ -119,13 +121,13 @@
       if (!isStr(b.n)) err(p + '.n', 'missing name');
       if (!isStr(b.cat)) err(p + '.cat', 'missing category');
       if (isStr(b.id)) {
-        if (has(bomById, b.id)) err(p + '.id', 'duplicate BOM id "' + b.id + '"');
+        if (has(bomById, b.id)) err(p + '.id', 'duplicate BOM id ' + qt(b.id));
         else bomById[b.id] = b;
       }
       ['in', 'out'].forEach(function (k) {
         if (has(b, k) && b[k] !== null && b[k] !== undefined) {
           var n = Number(b[k]);
-          if (!isFinite(n) || n < 1 || Math.floor(n) !== n) warn(p + '.' + k, '"' + k + '" should be a whole number >= 1 (got ' + JSON.stringify(b[k]) + ')');
+          if (!isFinite(n) || n < 1 || Math.floor(n) !== n) warn(p + '.' + k, qt(k) + ' should be a whole number >= 1 (got ' + JSON.stringify(b[k]) + ')');
         }
       });
       if (!Array.isArray(b.items)) { err(p + '.items', 'items must be an array'); return; }
@@ -137,10 +139,10 @@
         if (!isObj(it)) { err(ip, 'item must be an object'); return; }
         var okBrand = false, okProd = false;
         if (!isStr(it.bid)) err(ip + '.bid', 'missing brand id');
-        else if (!has(brandById, it.bid)) err(ip + '.bid', 'unknown brand id "' + it.bid + '"');
+        else if (!has(brandById, it.bid)) err(ip + '.bid', 'unknown brand id ' + qt(it.bid));
         else okBrand = true;
         if (!isStr(it.pid)) err(ip + '.pid', 'missing product id');
-        else if (!has(productById, it.pid)) err(ip + '.pid', 'unknown product id "' + it.pid + '"');
+        else if (!has(productById, it.pid)) err(ip + '.pid', 'unknown product id ' + qt(it.pid));
         else okProd = true;
 
         var q = toNum(it.qty);
@@ -166,10 +168,10 @@
             warn(ip + '.rate', 'rate ' + rate + ' differs from price table ' + it.bid + '_' + it.pid + ' = ' + pv);
           }
           var dupKey = it.pid + '\u0000' + String(it.n || '').trim().toLowerCase();
-          if (has(seen, dupKey)) warn(ip, 'product "' + it.pid + '" listed again with the same name as ' + seen[dupKey] + ' (name different roles, e.g. I/P and O/P)');
+          if (has(seen, dupKey)) warn(ip, 'product ' + qt(it.pid) + ' listed again with the same name as ' + seen[dupKey] + ' (name different roles, e.g. I/P and O/P)');
           else seen[dupKey] = 'items[' + j + ']';
         }
-        if (okBrand && brandById[it.bid].on === 0) warn(ip + '.bid', 'brand "' + it.bid + '" is inactive');
+        if (okBrand && brandById[it.bid].on === 0) warn(ip + '.bid', 'brand ' + qt(it.bid) + ' is inactive');
       });
     });
 
@@ -177,8 +179,8 @@
     products.forEach(function (pr, i) {
       if (!isObj(pr) || !isStr(pr.id) || productById[pr.id] !== pr) return;
       var p = 'products[' + i + ']';
-      if (!productPriced[pr.id]) warn(p, 'product "' + pr.id + '" has no price from any brand');
-      if (boms.length && !usedProducts[pr.id]) warn(p, 'product "' + pr.id + '" is not used in any BOM template');
+      if (!productPriced[pr.id]) warn(p, 'product ' + qt(pr.id) + ' has no price from any brand');
+      if (boms.length && !usedProducts[pr.id]) warn(p, 'product ' + qt(pr.id) + ' is not used in any BOM template');
     });
 
     return { errors: errors, warnings: warnings };

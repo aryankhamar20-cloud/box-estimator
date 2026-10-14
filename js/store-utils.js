@@ -11,6 +11,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var U = {};
+  /* dictionary keyed by record ids / names: no prototype, so an id such as "constructor" or "__proto__" is just a key */
+  function D() { return Object.create(null); }
 
   /* ------------------------------------------------------------------ */
   /* Constants                                                           */
@@ -18,10 +20,28 @@
   U.MAX_IMPORT_BYTES = 10 * 1024 * 1024;   // backup file cap (10 MB)
   U.MAX_DOC_BYTES = 512 * 1024;            // one customer document (file size)
   U.MAX_LOGO_CHARS = 1500 * 1024;
+  U.MAX_DOC_DATA_CHARS = 800 * 1024;       // one customer document as a data URL
+  U.MAX_DOCS_TOTAL_CHARS = 2500 * 1024;    // all documents together (browser storage is about 5 MB of UTF-16)
   U.DEFAULT_UNITS = ['Nos', 'Mtr', 'Lot', 'Set', 'Pkg', 'Kg', 'Sqm', 'L', 'Pair'];   // same list as js/validate.js
   U.BRAND_CATS = ['Primary', 'Import', 'Indian', 'Own', 'Generic', 'Other'];
   U.DANGEROUS_KEYS = { '__proto__': 1, 'constructor': 1, 'prototype': 1 };
-  var ID_RE = /^[A-Za-z0-9_.:~\-]{1,100}$/;
+  /* CEO decision 2026-10-14: record ids are 1-64 of letters, digits, "_" and "-" (also what the Phase 3 API enforces). */
+  var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  U.ID_RULE = 'use 1 to 64 letters, digits, "-" or "_"; not __proto__, constructor or prototype';
+
+  /* Output escaping and CSV neutralisation live in js/safe.js (one implementation). */
+  var _safe = null;
+  function safe() {
+    if (_safe) return _safe;
+    if (typeof Safe !== 'undefined') _safe = Safe;                                   // browser global
+    else if (typeof require === 'function') _safe = require('./safe.js');            // node tests
+    else throw new Error('js/safe.js must be loaded before js/store-utils.js');
+    return _safe;
+  }
+  /* '"text"' for plain-text messages (they are escaped when shown; this is not HTML). */
+  /* same without the length cap: for text that is STORED (e.g. an automatic pricelist name) */
+  U.quote = function (v) { return '"' + String(v == null ? '' : v) + '"'; };
+  U.qt = function (v) { var t = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' '); return '\u0022' + (t.length > 80 ? t.slice(0, 80) + '...' : t) + '\u0022'; };
 
   /* ------------------------------------------------------------------ */
   /* Generic helpers                                                     */
@@ -70,8 +90,58 @@
   };
 
   U.isSafeId = function (v) {
-    if (typeof v === 'number') return isFinite(v) && v >= 0 && Math.floor(v) === v;
-    return typeof v === 'string' && ID_RE.test(v);
+    if (typeof v === 'number') return isFinite(v) && v >= 0 && Math.floor(v) === v && ID_RE.test(String(v));
+    return typeof v === 'string' && ID_RE.test(v) && !U.DANGEROUS_KEYS[v];   // __proto__ / constructor / prototype fit the pattern but are never ids
+  };
+  /* One-line, length-capped rendering of a bad value for messages (plain text, escaped on display). */
+  U.shortVal = function (v) {
+    var s = typeof v === 'string' ? v : (v === null || v === undefined ? '' : (typeof v === 'object' ? '[object]' : String(v)));
+    s = s.replace(/[\u0000-\u001f\u007f]/g, ' ');
+    return s.length > 40 ? s.slice(0, 40) + '...' : s;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Data URLs (customer documents, logo): MIME allow-list + magic bytes */
+  /* ------------------------------------------------------------------ */
+  U.DOC_MIMES = { 'application/pdf': 1, 'image/png': 1, 'image/jpeg': 1, 'image/webp': 1 };
+  U.LOGO_MIMES = { 'image/png': 1, 'image/jpeg': 1, 'image/webp': 1 };
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function b64Prefix(s, nBytes) {
+    var out = [], acc = 0, bits = 0;
+    for (var i = 0; i < s.length && out.length < nBytes; i++) {
+      var v = B64.indexOf(s.charAt(i));
+      if (v < 0) break;
+      acc = (acc << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); acc &= (1 << bits) - 1; }
+    }
+    return out;
+  }
+  /* What the first bytes say the file is: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | ''. */
+  U.sniffMime = function (b) {
+    if (!b || b.length < 4) return '';
+    if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'application/pdf';
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+    if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+    return '';
+  };
+  /*
+   * Strict data-URL check: "data:<mime>;base64,<payload>" only, declared MIME in `allowed`
+   * (default documents: pdf/png/jpeg/webp; NO svg, NO html, NO gif), payload really is base64,
+   * and the first bytes match the declared type. Returns { ok, mime, reason }.
+   */
+  U.checkDataUrl = function (s, allowed, maxChars) {
+    allowed = allowed || U.DOC_MIMES;
+    if (typeof s !== 'string' || !s) return { ok: false, reason: 'empty' };
+    if (maxChars && s.length > maxChars) return { ok: false, reason: 'too large' };
+    var m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+\/]+={0,2})$/i.exec(s);
+    if (!m) return { ok: false, reason: 'not a plain base64 data URL' };
+    var mime = m[1].toLowerCase();
+    if (mime === 'image/jpg') mime = 'image/jpeg';
+    if (!allowed[mime]) return { ok: false, reason: 'type ' + mime + ' is not allowed' };
+    var sniffed = U.sniffMime(b64Prefix(m[2].slice(0, 24), 12));
+    if (sniffed !== mime) return { ok: false, reason: 'file content does not match its type' };
+    return { ok: true, mime: mime };
   };
 
   U.nameExists = function (list, name, exceptId, key) {
@@ -138,7 +208,7 @@
   U.priceKey = function (bid, pid) { return String(bid) + '_' + String(pid); };
 
   function toSet(list) {
-    var s = {};
+    var s = D();
     if (!list) return s;
     if (Array.isArray(list)) list.forEach(function (x) { s[String(x)] = 1; });
     else Object.keys(list).forEach(function (k) { s[k] = 1; });
@@ -219,7 +289,7 @@
   function eachPurchaseItem(db, fn) {
     (db.purchases || []).forEach(function (p) { (p.items || []).forEach(function (it) { fn(it, p); }); });
   }
-  function uniq(a) { var s = {}, o = []; a.forEach(function (x) { if (!s[x]) { s[x] = 1; o.push(x); } }); return o; }
+  function uniq(a) { var s = D(), o = []; a.forEach(function (x) { if (!s[x]) { s[x] = 1; o.push(x); } }); return o; }
 
   U.brandUsage = function (db, bid) {
     var boms = [], quotes = [], pos = [];
@@ -309,20 +379,10 @@
   /* ------------------------------------------------------------------ */
   /* CSV                                                                 */
   /* ------------------------------------------------------------------ */
-  /* Neutralise spreadsheet formulas: text starting with = + - @ TAB CR gets a leading apostrophe. */
-  U.csvCell = function (v, sep) {
-    sep = sep || ',';
-    if (v === null || v === undefined) return '';
-    var isNum = (typeof v === 'number');
-    var s = isNum ? (isFinite(v) ? String(v) : '') : String(v);
-    if (!isNum && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
-    if (s.indexOf('"') >= 0 || s.indexOf(sep) >= 0 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0) s = '"' + s.replace(/"/g, '""') + '"';
-    return s;
-  };
-  U.toCSV = function (rows, sep) {
-    sep = sep || ',';
-    return rows.map(function (r) { return r.map(function (c) { return U.csvCell(c, sep); }).join(sep); }).join('\r\n');
-  };
+  /* ONE neutralisation path: Safe.csvCell / Safe.csv (js/safe.js) prefix an apostrophe to any text a spreadsheet
+     would read as a formula (= + - @ TAB CR, also after leading blanks and with full-width look-alikes). */
+  U.csvCell = function (v, sep) { return safe().csvCell(v, sep || ','); };
+  U.toCSV = function (rows, sep) { return safe().csv(rows, sep || ','); };
   U.sepFromSetting = function (s) { return (s === ';') ? ';' : (s === 'tab' || s === '\t' || s === '\\t') ? '\t' : ','; };
 
   /* RFC4180 parser. Strips BOM, auto-detects , ; or TAB, undoes the formula apostrophe. Returns array of rows. */
@@ -353,7 +413,8 @@
     }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
     return rows.map(function (r) {
-      return r.map(function (v) { return /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v; });
+      /* undo the export apostrophe (same trigger set as Safe.csvCell) */
+      return r.map(function (v) { return /^'(?:[\t\r]|[\s\u0000-\u001f\u007f ​-‏﻿]*[=+\-@＝＋－＠])/.test(v) ? v.slice(1) : v; });
     });
   };
 
@@ -387,7 +448,8 @@
       if (!rr || rr.every(function (c) { return String(c).trim() === ''; })) continue;
       if (String(rr[0]).trim().charAt(0) === '#') continue;
       var o = { _row: i + 1 };
-      Object.keys(map).forEach(function (k) { o[k] = String(rr[map[k]] == null ? '' : rr[map[k]]).trim(); });
+      /* control characters (NUL, escape codes, ...) have no place in master data: dropped on the way in */
+      Object.keys(map).forEach(function (k) { o[k] = String(rr[map[k]] == null ? '' : rr[map[k]]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim(); });
       objs.push(o);
     }
     return { objs: objs, missing: missing, headers: raw, map: map };
@@ -413,7 +475,7 @@
       units: (st.units && st.units.length ? st.units : U.DEFAULT_UNITS).slice()
     };
   }
-  function takenIds(list) { var t = {}; (list || []).forEach(function (x) { t[String(x.id)] = 1; }); return t; }
+  function takenIds(list) { var t = D(); (list || []).forEach(function (x) { t[String(x.id)] = 1; }); return t; }
   function findByName(list, name) {
     var t = String(name || '').trim().toLowerCase();
     return t ? (list || []).filter(function (x) { return String(x.n || '').trim().toLowerCase() === t; })[0] : null;
@@ -443,24 +505,25 @@
     var parsed = U.csvObjects(U.parseCSV(text), { id: ['id (optional)', 'brand id'], name: ['brand', 'brand name', 'n'], category: ['cat', 'type'], note: ['notes', 'description'], active: ['on', 'enabled'] }, ['name']);
     if (parsed.empty) { rep.errors.push({ row: 1, msg: 'File is empty' }); return { report: rep, next: null }; }
     if (parsed.missing.length) { rep.errors.push({ row: 1, msg: 'Missing column: ' + parsed.missing.join(', ') }); return { report: rep, next: null }; }
-    var seenNames = {}, seenIds = {}, taken = takenIds(st.brands);
+    var seenNames = D(), seenIds = D(), taken = takenIds(st.brands);
     parsed.objs.forEach(function (o) {
       var rowErr = false;
       function err(m) { rep.errors.push({ row: o._row, msg: m }); rowErr = true; }
       if (!o.name) err('Name is required');
       if (o.name.length > 120) err('Name longer than 120 characters');
+      if (o.note && o.note.length > 300) err('Note longer than 300 characters');
       var lname = o.name.toLowerCase();
       if (o.name && seenNames[lname]) err('Duplicate name in file (also row ' + seenNames[lname] + ')');
       else if (o.name) seenNames[lname] = o._row;
       if (o.id) {
-        if (!U.isSafeId(o.id)) err('Invalid id "' + o.id + '" (letters, digits, - _ . only)');
+        if (!U.isSafeId(o.id)) err('Invalid id ' + U.qt(o.id) + ' (' + U.ID_RULE + ')');
         else if (seenIds[o.id]) err('Duplicate id in file (also row ' + seenIds[o.id] + ')');
         else seenIds[o.id] = o._row;
       }
       var on = flagOf(o.active, 1);
       if (on === null) err('active must be 1/0/yes/no');
       var cat = o.category || 'Other';
-      if (U.BRAND_CATS.indexOf(cat) < 0) { rep.warnings.push({ row: o._row, msg: 'Unknown category "' + cat + '" set to Other' }); cat = 'Other'; }
+      if (U.BRAND_CATS.indexOf(cat) < 0) { rep.warnings.push({ row: o._row, msg: 'Unknown category ' + U.qt(cat) + ' set to Other' }); cat = 'Other'; }
       if (rowErr) return;
       var ex = o.id ? st.brands.filter(function (b) { return same(b.id, o.id); })[0] : findByName(st.brands, o.name);
       if (!ex && o.id === '' ) { /* new */ }
@@ -468,7 +531,7 @@
       if (ex) {
         // name must not collide with another brand
         var clash = st.brands.filter(function (b) { return !same(b.id, ex.id) && String(b.n).trim().toLowerCase() === lname; })[0];
-        if (clash) { err('Name "' + o.name + '" already used by another brand'); return; }
+        if (clash) { err('Name ' + U.qt(o.name) + ' already used by another brand'); return; }
         ex.n = o.name; ex.cat = cat; ex.note = o.note; ex.on = on; rep.updated++;
       } else {
         var nid = o.id || U.genId('b', taken); taken[nid] = 1;
@@ -483,17 +546,22 @@
     var parsed = U.csvObjects(U.parseCSV(text), { id: ['id (optional)', 'product id'], name: ['product', 'product name', 'n'], category: ['cat'], spec: ['specification', 'specs'], size: [], unit: ['uom'], active: ['on', 'enabled'] }, ['name', 'category']);
     if (parsed.empty) { rep.errors.push({ row: 1, msg: 'File is empty' }); return { report: rep, next: null }; }
     if (parsed.missing.length) { rep.errors.push({ row: 1, msg: 'Missing column: ' + parsed.missing.join(', ') }); return { report: rep, next: null }; }
-    var seenNames = {}, seenIds = {}, taken = takenIds(st.products), newCats = {};
+    var seenNames = D(), seenIds = D(), taken = takenIds(st.products), newCats = D();
     parsed.objs.forEach(function (o) {
       var rowErr = false;
       function err(m) { rep.errors.push({ row: o._row, msg: m }); rowErr = true; }
       if (!o.name) err('Name is required');
       if (!o.category) err('Category is required');
+      if (o.name.length > 160) err('Name longer than 160 characters');
+      if (o.category.length > 80) err('Category longer than 80 characters');
+      if (o.spec && o.spec.length > 300) err('Specification longer than 300 characters');
+      if (o.size && o.size.length > 100) err('Size longer than 100 characters');
+      if (o.unit && o.unit.length > 20) err('Unit longer than 20 characters');
       var lname = o.name.toLowerCase();
       if (o.name && seenNames[lname]) err('Duplicate name in file (also row ' + seenNames[lname] + ')');
       else if (o.name) seenNames[lname] = o._row;
       if (o.id) {
-        if (!U.isSafeId(o.id)) err('Invalid id "' + o.id + '"');
+        if (!U.isSafeId(o.id)) err('Invalid id ' + U.qt(o.id) + ' (' + U.ID_RULE + ')');
         else if (seenIds[o.id]) err('Duplicate id in file (also row ' + seenIds[o.id] + ')');
         else seenIds[o.id] = o._row;
       }
@@ -503,16 +571,16 @@
       var known = st.units.filter(function (u) { return u.toLowerCase() === unit.toLowerCase(); })[0];
       if (known) unit = known;
       if (rowErr) return;
-      if (!known) { st.units.push(unit); rep.warnings.push({ row: o._row, msg: 'New unit "' + unit + '" added to the unit list' }); }
+      if (!known) { st.units.push(unit); rep.warnings.push({ row: o._row, msg: 'New unit ' + U.qt(unit) + ' added to the unit list' }); }
       if (o.category && st.product_cats.indexOf(o.category) < 0) {
         var kc = st.product_cats.filter(function (c) { return c.toLowerCase() === o.category.toLowerCase(); })[0];
         if (kc) o.category = kc;
-        else { st.product_cats.push(o.category); if (!newCats[o.category]) rep.warnings.push({ row: o._row, msg: 'New category "' + o.category + '" created' }); newCats[o.category] = 1; }
+        else { st.product_cats.push(o.category); if (!newCats[o.category]) rep.warnings.push({ row: o._row, msg: 'New category ' + U.qt(o.category) + ' created' }); newCats[o.category] = 1; }
       }
       var ex = o.id ? st.products.filter(function (p) { return same(p.id, o.id); })[0] : findByName(st.products, o.name);
       if (ex) {
         var clash = st.products.filter(function (p) { return !same(p.id, ex.id) && String(p.n).trim().toLowerCase() === lname; })[0];
-        if (clash) { err('Name "' + o.name + '" already used by another product'); return; }
+        if (clash) { err('Name ' + U.qt(o.name) + ' already used by another product'); return; }
         ex.n = o.name; ex.cat = o.category; ex.spec = o.spec; ex.size = o.size; ex.unit = unit; ex.on = on; rep.updated++;
       } else {
         var nid = o.id || U.genId('p', taken); taken[nid] = 1;
@@ -558,19 +626,19 @@
       if (m) b = st.brands.filter(function (x) { return same(x.id, m[1]); })[0];
       if (!b) b = st.brands.filter(function (x) { return same(x.id, raw); })[0];
       if (!b) b = findByName(st.brands, raw.replace(/\s*\[[^\]]*\]\s*$/, ''));
-      if (!b) rep.errors.push({ row: hdrIdx + 1, msg: 'Column ' + (ci + 1) + ' "' + raw + '": no such brand' });
+      if (!b) rep.errors.push({ row: hdrIdx + 1, msg: 'Column ' + (ci + 1) + ' ' + U.qt(raw) + ': no such brand' });
       else brandCols.push({ col: ci, bid: b.id, name: b.n });
     });
     if (!brandCols.length && !rep.errors.length) rep.errors.push({ row: hdrIdx + 1, msg: 'No brand columns found' });
-    var seenP = {};
+    var seenP = D();
     for (i = hdrIdx + 1; i < rows.length; i++) {
       var rr = rows[i];
       if (!rr || rr.every(function (c) { return String(c).trim() === ''; }) || String(rr[0]).trim().charAt(0) === '#') continue;
       var pid = String(rr[pidCol] || '').trim(), rowNo = i + 1;
       if (!pid) { rep.errors.push({ row: rowNo, msg: 'product_id is empty' }); continue; }
       var prod = st.products.filter(function (p) { return same(p.id, pid); })[0];
-      if (!prod) { rep.errors.push({ row: rowNo, msg: 'Unknown product_id "' + pid + '"' }); continue; }
-      if (seenP[pid]) { rep.errors.push({ row: rowNo, msg: 'product_id "' + pid + '" repeated (also row ' + seenP[pid] + ')' }); continue; }
+      if (!prod) { rep.errors.push({ row: rowNo, msg: 'Unknown product_id ' + U.qt(pid) }); continue; }
+      if (seenP[pid]) { rep.errors.push({ row: rowNo, msg: 'product_id ' + U.qt(pid) + ' repeated (also row ' + seenP[pid] + ')' }); continue; }
       seenP[pid] = rowNo;
       brandCols.forEach(function (bc) {
         var cell = String(rr[bc.col] == null ? '' : rr[bc.col]).trim();
@@ -579,7 +647,7 @@
         if (cell === '-' ) { if (key in st.prices) { delete st.prices[key]; rep.cleared++; } return; }
         var v = U.parsePrice(cell);
         if (v === null) return;
-        if (isNaN(v) || v < 0) { rep.errors.push({ row: rowNo, msg: bc.name + ': "' + cell + '" is not a valid price' }); return; }
+        if (isNaN(v) || v < 0) { rep.errors.push({ row: rowNo, msg: bc.name + ': ' + U.qt(cell) + ' is not a valid price' }); return; }
         if (v === 0) { if (key in st.prices) { delete st.prices[key]; rep.cleared++; } return; }
         if (v > 1e9) { rep.errors.push({ row: rowNo, msg: bc.name + ': price too large' }); return; }
         st.prices[key] = v; rep.set++;
@@ -603,22 +671,25 @@
     var parsed = U.csvObjects(U.parseCSV(text), { template_id: ['template id', 'tid', 'id'], template_name: ['template', 'name', 'bom', 'template name'], category: ['cat', 'group'], specs: ['spec', 'specification'], tags: [], product_id: ['product id', 'pid'], brand_id: ['brand id', 'bid'], qty: ['quantity'], rate: ['rate (optional)', 'cost'] }, ['template_name', 'product_id', 'brand_id', 'qty']);
     if (parsed.empty) { rep.errors.push({ row: 1, msg: 'File is empty' }); return { report: rep, next: null }; }
     if (parsed.missing.length) { rep.errors.push({ row: 1, msg: 'Missing column: ' + parsed.missing.join(', ') }); return { report: rep, next: null }; }
-    var groups = {}, order = [];
+    var groups = D(), order = [];
     parsed.objs.forEach(function (o) {
       var rowErr = false;
       function err(m) { rep.errors.push({ row: o._row, msg: m }); rowErr = true; }
       if (!o.template_name) err('template_name is required');
-      if (o.template_id && !U.isSafeId(o.template_id)) err('Invalid template_id "' + o.template_id + '"');
+      else if (o.template_name.length > 160) err('template_name longer than 160 characters');
+      if (o.category && o.category.length > 80) err('category longer than 80 characters');
+      if (o.specs && o.specs.length > 300) err('specs longer than 300 characters');
+      if (o.template_id && !U.isSafeId(o.template_id)) err('Invalid template_id ' + U.qt(o.template_id) + ' (' + U.ID_RULE + ')');
       var prod = st.products.filter(function (p) { return same(p.id, o.product_id); })[0];
-      if (!o.product_id) err('product_id is required'); else if (!prod) err('Unknown product_id "' + o.product_id + '"');
+      if (!o.product_id) err('product_id is required'); else if (!prod) err('Unknown product_id ' + U.qt(o.product_id));
       var br = st.brands.filter(function (b) { return same(b.id, o.brand_id); })[0];
-      if (!o.brand_id) err('brand_id is required'); else if (!br) err('Unknown brand_id "' + o.brand_id + '"');
+      if (!o.brand_id) err('brand_id is required'); else if (!br) err('Unknown brand_id ' + U.qt(o.brand_id));
       var qty = U.parsePrice(o.qty);
       if (qty === null || isNaN(qty) || qty <= 0) err('qty must be a number greater than 0');
       var rate = null;
       if (o.rate !== undefined && o.rate !== '') { rate = U.parsePrice(o.rate); if (rate === null || isNaN(rate) || rate < 0) err('rate must be a number (or blank)'); }
       if (rowErr) return;
-      if (br && !br.on) rep.warnings.push({ row: o._row, msg: 'Brand "' + br.n + '" is inactive' });
+      if (br && !br.on) rep.warnings.push({ row: o._row, msg: 'Brand ' + U.qt(br.n) + ' is inactive' });
       var gk = o.template_id ? 'id:' + o.template_id : 'n:' + o.template_name.toLowerCase();
       if (!groups[gk]) { groups[gk] = { id: o.template_id, n: o.template_name, cat: o.category, specs: o.specs, tags: o.tags, items: [], row: o._row }; order.push(gk); }
       var g = groups[gk];
@@ -628,18 +699,18 @@
       var item = { pid: prod.id, bid: br.id, qty: qty }; if (rate !== null) item.rate = rate;
       g.items.push(item);
     });
-    var taken = takenIds(st.boms), seenNames = {};
+    var taken = takenIds(st.boms), seenNames = D();
     order.forEach(function (gk) {
       var g = groups[gk], lname = g.n.toLowerCase();
-      if (seenNames[lname] && seenNames[lname] !== gk) { rep.errors.push({ row: g.row, msg: 'Two templates share the name "' + g.n + '"' }); return; }
+      if (seenNames[lname] && seenNames[lname] !== gk) { rep.errors.push({ row: g.row, msg: 'Two templates share the name ' + U.qt(g.n) }); return; }
       seenNames[lname] = gk;
       var cat = g.cat || 'Custom';
-      if (st.bomGroups.length && st.bomGroups.indexOf(cat) < 0) { st.bomGroups.push(cat); rep.warnings.push({ row: g.row, msg: 'New BOM group "' + cat + '" created' }); }
+      if (st.bomGroups.length && st.bomGroups.indexOf(cat) < 0) { st.bomGroups.push(cat); rep.warnings.push({ row: g.row, msg: 'New BOM group ' + U.qt(cat) + ' created' }); }
       var tags = (g.tags || '').split(/[;,]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
       var ex = g.id ? st.boms.filter(function (b) { return same(b.id, g.id); })[0] : findByName(st.boms, g.n);
       if (ex) {
         var clash = st.boms.filter(function (b) { return !same(b.id, ex.id) && String(b.n).trim().toLowerCase() === lname; })[0];
-        if (clash) { rep.errors.push({ row: g.row, msg: 'Name "' + g.n + '" already used by another template' }); return; }
+        if (clash) { rep.errors.push({ row: g.row, msg: 'Name ' + U.qt(g.n) + ' already used by another template' }); return; }
         ex.n = g.n; ex.cat = cat; ex.specs = g.specs || ''; ex.tags = tags; ex.items = g.items; rep.updated++;
       } else {
         var nid = g.id || U.genId('t', taken); taken[nid] = 1;
@@ -739,7 +810,7 @@
         return;
       }
       var r = T[type](v, opt);
-      if (!r) { errors.push(path + '.' + f + ': invalid ' + type + ' value'); bad = true; return; }
+      if (!r) { errors.push(path + '.' + f + (type === 'id' ? ': invalid id ' + U.qt(U.shortVal(v)) + ' (' + U.ID_RULE + ')' : ': invalid ' + type + ' value')); bad = true; return; }
       out[f] = r.v;
     });
     var extras = Object.keys(rec).filter(function (k) { return !schema.fields[k] && !U.DANGEROUS_KEYS[k]; });
@@ -759,49 +830,91 @@
     var errors = [], warnings = [], obj;
     if (typeof input === 'string') {
       if (input.length > U.MAX_IMPORT_BYTES) return { ok: false, errors: ['File is larger than ' + Math.round(U.MAX_IMPORT_BYTES / 1048576) + ' MB'], warnings: [] };
-      try { obj = JSON.parse(input); } catch (e) { return { ok: false, errors: ['Not valid JSON: ' + e.message], warnings: [] }; }
+      /* Safe.parseJSON drops __proto__ / constructor / prototype keys at every depth while parsing */
+      obj = safe().parseJSON(input, undefined);
+      if (obj === undefined) {
+        var jm = 'the file is empty or the value is null';
+        try { JSON.parse(input); } catch (e) { jm = e.message; }
+        return { ok: false, errors: ['Not valid JSON: ' + jm], warnings: [] };
+      }
     } else obj = input;
     if (!isObj(obj)) return { ok: false, errors: ['Backup must be a JSON object'], warnings: [] };
     obj = U.stripDangerous(obj);
     var src = isObj(obj.db) ? obj.db : obj;   // legacy files keep collections at top level
     if (!src.quotes && !src.customers && !src.brands && !src.products && !src.prices && !src.boms) return { ok: false, errors: ['No Box Estimator data found in this file'], warnings: [] };
     if (obj.app && obj.app !== 'box-estimator') errors.push('This file is from a different application');
-    var db = {};
+    var db = {}, tracks = D();
     ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'invoices', 'purchases', 'activity'].forEach(function (name) {
       var arr = src[name];
       if (arr === undefined || arr === null) { db[name] = []; return; }
       if (!Array.isArray(arr)) { errors.push(name + ': expected a list'); db[name] = []; return; }
       if (arr.length > 50000) { errors.push(name + ': too many records (' + arr.length + ')'); db[name] = []; return; }
-      var schema = SCHEMAS[name], out = [], seen = {}, idMap = {}, dupWarn = 0;
+      var schema = SCHEMAS[name], out = [], seen = D(), track = D(), dupWarn = 0;
       arr.forEach(function (rec, i) {
         var path = name + '[' + (i + 1) + ']';
+        /* A malformed id (see U.ID_RULE) rejects the whole file with a message naming the record: backups made by
+           this app never contain one, so it is either a typo or hostile. */
         var c = cleanRecord(rec, schema, path, errors, warnings);
         if (!c) return;
         if (c.id !== undefined) {
-          var k = String(c.id);
+          var k = String(c.id), ref = k;
+          (track[ref] = track[ref] || []).push(c);                 // every record that carried this id in the file
           if (seen[k]) {
-            if (schema.unique) { errors.push(path + ': duplicate id "' + k + '"'); return; }
-            var nid = U.uuid(); idMap[k] = idMap[k] || []; idMap[k].push(nid); c.id = nid; dupWarn++;
+            if (schema.unique) { errors.push(path + ': duplicate id ' + U.qt(k)); return; }
+            c.id = U.uuid(); dupWarn++;
           } else seen[k] = 1;
         }
         out.push(c);
       });
       if (dupWarn) warnings.push(name + ': ' + dupWarn + ' duplicate id(s) were given new ids');
       db[name] = out;
+      tracks[name] = track;
+    });
+    /* Links between documents follow the (possibly changed) ids. When several records shared the old id, a hint
+       (quote number / customer name) picks the right one; without a hint the link keeps pointing at the first. */
+    function norm(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+    function relink(fromName, field, toName, hintOf) {
+      var orphan = 0, moved = 0, dropped = 0;
+      db[fromName].forEach(function (r) {
+        var v = r[field];
+        if (v === undefined || v === null || v === '') return;
+        var list = tracks[toName] && tracks[toName][String(v)];
+        if (!list || !list.length) { if (!U.isSafeId(v)) { delete r[field]; dropped++; } else orphan++; return; }
+        var pick = list[0];
+        if (list.length > 1) { var h = hintOf(r); if (h) { var m = list.filter(h)[0]; if (m) pick = m; } }
+        if (String(pick.id) !== String(v)) { r[field] = pick.id; moved++; }
+      });
+      return { orphan: orphan, moved: moved, dropped: dropped };
+    }
+    var qHint = function (r) { var n = norm(r.qno); return n ? function (q) { return norm(q.qno) === n; } : null; };
+    var cHint = function (r) { var n = norm(r.customer); return n ? function (c) { return norm(c.name) === n; } : null; };
+    [['quotes', 'customerId', 'customers', cHint], ['invoices', 'customerId', 'customers', cHint], ['purchases', 'customerId', 'customers', cHint],
+     ['pricelists', 'assignedTo', 'customers', function () { return null; }],
+     ['invoices', 'qid', 'quotes', qHint], ['purchases', 'qid', 'quotes', qHint]].forEach(function (L) {
+      var r = relink(L[0], L[1], L[2], L[3]);
+      if (r.moved) warnings.push(L[0] + ': ' + r.moved + ' link(s) (' + L[1] + ') were re-pointed to records that received a new id');
+      if (r.dropped) warnings.push(L[0] + ': ' + r.dropped + ' link(s) (' + L[1] + ') with an invalid id were removed');
+      if (r.orphan && L[1] === 'qid') warnings.push(L[0] + ': ' + r.orphan + ' record(s) refer to a quote that is not in this file');
     });
     // documents (inside customers)
     var docBytes = 0;
     db.customers.forEach(function (c, ci) {
       if (!Array.isArray(c.documents)) { delete c.documents; return; }
+      var docIds = D();
       c.documents = c.documents.filter(function (d) { return isObj(d); }).map(function (d) {
-        var o = { id: U.isSafeId(d.id) ? d.id : U.genId('d'), type: String(d.type || 'Other').slice(0, 60), name: String(d.name || 'Document').slice(0, 200), added: String(d.added || '').slice(0, 20), size: Number(d.size) || 0, mime: String(d.mime || '').slice(0, 80) };
+        var did = U.isSafeId(d.id) && !docIds[String(d.id)] ? d.id : U.genId('d');
+        docIds[String(did)] = 1;
+        /* mime is NOT taken from the file: it is what the content really is (set below), '' when there is no file */
+        var o = { id: did, type: String(d.type || 'Other').slice(0, 60), name: String(d.name || 'Document').slice(0, 200), added: String(d.added || '').slice(0, 20), size: Number(d.size) || 0, mime: '' };
         if (typeof d.data === 'string' && d.data) {
-          if (/^data:(application\/pdf|image\/(png|jpe?g|gif|webp));base64,[A-Za-z0-9+\/=]+$/.test(d.data) && d.data.length <= 800 * 1024) { o.data = d.data; docBytes += d.data.length; }
-          else warnings.push('customers[' + (ci + 1) + '] document "' + o.name + '": file data dropped (type or size not allowed)');
+          var chk = U.checkDataUrl(d.data, U.DOC_MIMES, U.MAX_DOC_DATA_CHARS);
+          if (chk.ok) { o.data = d.data; o.mime = chk.mime; docBytes += d.data.length; }
+          else warnings.push('customers[' + (ci + 1) + '] document ' + U.qt(o.name) + ': file data dropped (' + chk.reason + '; only PDF, PNG, JPEG and WebP up to 800 KB are kept)');
         }
         return o;
       });
     });
+    if (docBytes > U.MAX_DOCS_TOTAL_CHARS) errors.push('customer documents: ' + Math.round(docBytes / 1048576 * 10) / 10 + ' MB of attached files is more than this browser can store (limit ' + Math.round(U.MAX_DOCS_TOTAL_CHARS / 1048576) + ' MB). Remove some documents from the backup.');
     // prices
     var pm = T.priceMap(src.prices === undefined ? {} : src.prices);
     if (!pm) { errors.push('prices: expected a map of key -> number'); pm = { v: {} }; }
@@ -814,9 +927,29 @@
       if (!r) { errors.push(name + ': expected a list of text'); db[name] = []; return; }
       db[name] = r.v.filter(function (s, i, a) { return s.trim() && a.indexOf(s) === i; });
     });
-    // counters: free-form but plain data only
-    db.counters = isObj(src.counters) ? U.stripDangerous(src.counters) : undefined;
-    if (db.counters === undefined) delete db.counters;
+    // counters (quote / invoice number sequences): whitelisted shape, whole numbers only; they must survive a restore
+    if (isObj(src.counters)) {
+      var cnt = {}, cn;
+      Object.keys(src.counters).forEach(function (k) {
+        var v = src.counters[k];
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(k)) { warnings.push('counters: ignored a field with an unusual name'); return; }
+        if (k === 'invoice' || k === 'quoteBy') {
+          /* invoice = { '2026-27': n } per financial year; quoteBy = { 'Q': n, 'MS': n } per quote prefix (upper case) */
+          if (!isObj(v)) { warnings.push('counters.' + k + ': expected a map, ignored'); return; }
+          var keyRe = k === 'invoice' ? /^[0-9A-Za-z_-]{1,20}$/ : /^[A-Za-z0-9 _.\/#-]{1,30}$/;
+          cnt[k] = {};
+          Object.keys(v).forEach(function (mk) {
+            cn = Number(v[mk]);
+            if (keyRe.test(mk) && isFinite(cn) && cn >= 0 && cn < 1e9 && Math.floor(cn) === cn) cnt[k][mk] = cn;
+            else warnings.push('counters.' + k + ': ignored an invalid entry for ' + U.qt(U.shortVal(mk)));
+          });
+        } else {
+          cn = Number(v);
+          if (isFinite(cn) && cn >= 0 && cn < 1e9 && Math.floor(cn) === cn) cnt[k] = cn; else warnings.push('counters.' + k + ': invalid number, ignored');
+        }
+      });
+      db.counters = cnt;
+    }
     // unknown top-level keys
     var known = { brands: 1, products: 1, boms: 1, prices: 1, product_cats: 1, bomGroups: 1, units: 1, pricelists: 1, customers: 1, quotes: 1, invoices: 1, purchases: 1, activity: 1, counters: 1, customBoms: 1, brands_custom: 1, co: 1, version: 1, exportedAt: 1, _v: 1, _savedAt: 1 };
     if (src === obj) {
@@ -826,13 +959,13 @@
     // legacy: old exports kept custom BOMs/brands in separate lists
     if (Array.isArray(src.customBoms) && !src.boms) warnings.push('Legacy field customBoms ignored (this file has no full BOM list)');
     // cross references
-    var bIds = {}, pIds = {};
+    var bIds = D(), pIds = D();
     db.brands.forEach(function (b) { bIds[String(b.id)] = 1; });
     db.products.forEach(function (p) { pIds[String(p.id)] = 1; });
     db.boms.forEach(function (t) {
       t.items.forEach(function (it, ii) {
-        if (!bIds[String(it.bid)]) warnings.push('BOM "' + t.n + '" line ' + (ii + 1) + ': brand "' + it.bid + '" not in the brand list');
-        if (!pIds[String(it.pid)]) warnings.push('BOM "' + t.n + '" line ' + (ii + 1) + ': product "' + it.pid + '" not in the product list');
+        if (!bIds[String(it.bid)]) warnings.push('BOM ' + U.qt(t.n) + ' line ' + (ii + 1) + ': brand ' + U.qt(it.bid) + ' not in the brand list');
+        if (!pIds[String(it.pid)]) warnings.push('BOM ' + U.qt(t.n) + ' line ' + (ii + 1) + ': product ' + U.qt(it.pid) + ' not in the product list');
       });
     });
     var orphans = U.orphanPriceKeys(db.prices, Object.keys(bIds), Object.keys(pIds));
@@ -857,7 +990,8 @@
     }
     if (typeof obj.logo === 'string' && obj.logo) logo = obj.logo;
     if (logo) {
-      if (!/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(logo) || logo.length > U.MAX_LOGO_CHARS) { warnings.push('Company logo dropped (not a PNG/JPG/GIF/WebP image or too large)'); logo = ''; }
+      var lchk = U.checkDataUrl(logo, U.LOGO_MIMES, U.MAX_LOGO_CHARS);
+      if (!lchk.ok) { warnings.push('Company logo dropped (' + lchk.reason + '; only PNG, JPEG and WebP images are kept)'); logo = ''; }
     }
     if (typeof opts.validateMasters === 'function') {
       try {

@@ -359,7 +359,7 @@ var CSS_FUNCS = { 'Safe.css': 1 };
 var HTML_FUNCS = { 'Safe.html': 1, 'Safe.raw': 1 };
 var CALL_FUNCS = { 'Safe.call': 1 };
 var NUM_FUNCS = {
-  fmt: 1, fmtm: 1, fd: 1, round2: 1, fmtK: 1, fmtINR: 1, fmtMoney: 1, fmtNum: 1, inr: 1, Number: 1, parseInt: 1, parseFloat: 1, isNaN: 1, Boolean: 1,
+  fmt: 1, fmtm: 1, fmt2: 1, fd: 1, round2: 1, fmtK: 1, fmtINR: 1, fmtMoney: 1, fmtNum: 1, inr: 1, Number: 1, parseInt: 1, parseFloat: 1, isNaN: 1, Boolean: 1,
   'Safe.num': 1, 'Math.round': 1, 'Math.floor': 1, 'Math.ceil': 1, 'Math.max': 1, 'Math.min': 1, 'Math.abs': 1,
   'Math.pow': 1, 'URL.createObjectURL': 1, 'Math.sqrt': 1, 'Math.random': 1, 'Date.now': 1, uid: 1, today: 1, now: 1, nowStr: 1, Date: 1
 };

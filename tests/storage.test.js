@@ -190,17 +190,17 @@ function goodBackup() {
       products: [{ id: 'p1', n: 'MCB', cat: 'AC', unit: 'Nos', on: 1 }],
       boms: [{ id: 't1', n: 'T', cat: 'DCDB', items: [{ pid: 'p1', bid: 'b1', qty: 2 }] }],
       prices: { 'b1_p1': 100 },
-      customers: [{ id: 1, name: 'Ravi', documents: [{ type: 'PAN Card', name: 'pan', data: 'data:application/pdf;base64,AAAA' }] }],
+      customers: [{ id: 1, name: 'Ravi', documents: [{ type: 'PAN Card', name: 'pan', data: 'data:application/pdf;base64,JVBERi0xLjQK' }] }],
       quotes: [{ id: 5, qno: 'Q001', customer: 'Ravi', final: 100, newFieldFromSales: { a: 1 } }],
       invoices: [{ id: 7, no: 'INV/2026-27/0001', qid: 5, amount: 100, status: 'unpaid' }],
-      purchases: [], counters: { quote: 3, invoice: 1 }, bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
+      purchases: [], counters: { quote: 3, invoice: { '2026-27': 1 } }, bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
     },
     company: { name: 'MY SOLAR', gstRate: 18, bogus: 1 }
   };
 }
 t('a good backup validates and keeps Sales-owned extra fields + counters', function () {
   var r = U.validateBackup(JSON.stringify(goodBackup()));
-  assert.ok(r.ok, r.errors.join('|')); assert.deepStrictEqual(r.data.db.quotes[0].newFieldFromSales, { a: 1 }); assert.deepStrictEqual(r.data.db.counters, { quote: 3, invoice: 1 });
+  assert.ok(r.ok, r.errors.join('|')); assert.deepStrictEqual(r.data.db.quotes[0].newFieldFromSales, { a: 1 }); assert.deepStrictEqual(r.data.db.counters, { quote: 3, invoice: { '2026-27': 1 } });
   assert.strictEqual(r.counts.docs, 1); assert.strictEqual(r.data.company.name, 'MY SOLAR'); assert.strictEqual(r.data.company.bogus, undefined);
 });
 t('rejects non-JSON, wrong shape, oversize', function () {
@@ -256,6 +256,56 @@ t('BOM template metadata (in/out/custom) and item names survive a round trip', f
   assert.strictEqual(t0.in, 2); assert.strictEqual(t0.out, 1); assert.strictEqual(t0.custom, true); assert.strictEqual(t0.items[0].n, 'MCB');
 });
 t('maxNumericId', function () { assert.strictEqual(U.maxNumericId([[{ id: 3 }, { id: '17' }], [{ id: 'abc' }]]), 17); });
+
+console.log('backup: ids, links, counters, documents (security + Sales trail; the end-to-end import/rollback tests are in tests/masters-security.test.js)');
+t('record id rule is 1-64 of [A-Za-z0-9_-] and never a prototype key', function () {
+  ['b1', 'a_b-c', 'x'.repeat(64), 7].forEach(function (v) { assert.ok(U.isSafeId(v), String(v)); });
+  ['', 'x'.repeat(65), 'a.b', 'a:b', 'a b', "a'b", '__proto__', 'constructor', 'prototype', -1, 1.5, null].forEach(function (v) { assert.ok(!U.isSafeId(v), String(v)); });
+  var b = goodBackup(); b.db.brands[0].id = 'a.b'; var r = U.validateBackup(b);
+  assert.ok(!r.ok); assert.ok(r.errors.some(function (e) { return /brands\[1\]\.id: invalid id/.test(e) && /64/.test(e); }), r.errors.join('|'));
+});
+t('duplicate ids in a backup: records get new ids and qid / customerId / assignedTo follow (qno / customer name pick the record)', function () {
+  var b = goodBackup();
+  b.db.customers = [{ id: 1, name: 'Ravi' }, { id: 1, name: 'Mohan' }];
+  b.db.quotes = [{ id: 5, qno: 'Q001', customer: 'Ravi', customerId: 1 }, { id: 5, qno: 'Q002', customer: 'Mohan', customerId: 1 }];
+  b.db.invoices = [{ id: 7, no: 'INV/2026-27/0001', qid: 5, qno: 'Q002', amount: 1 }];
+  b.db.purchases = [{ id: 9, qid: 5, qno: 'Q001', items: [] }];
+  b.db.pricelists = [{ id: 'pl1', name: 'P', prices: {}, assignedTo: 1 }];
+  var r = U.validateBackup(b); assert.ok(r.ok, r.errors.join('|'));
+  var d = r.data.db, q = d.quotes;
+  assert.notStrictEqual(String(q[0].id), String(q[1].id)); assert.notStrictEqual(String(d.customers[0].id), String(d.customers[1].id));
+  assert.strictEqual(String(d.invoices[0].qid), String(q[1].id)); assert.strictEqual(String(d.purchases[0].qid), String(q[0].id));
+  assert.strictEqual(String(q[1].customerId), String(d.customers[1].id)); assert.strictEqual(String(q[0].customerId), String(d.customers[0].id));
+  assert.strictEqual(String(d.pricelists[0].assignedTo), String(d.customers[0].id));
+});
+t('links that are not valid ids are removed; ids named like prototype keys are rejected', function () {
+  var b = goodBackup(); b.db.invoices[0].qid = "');alert(1);('"; var r = U.validateBackup(b);
+  assert.ok(r.ok); assert.strictEqual(r.data.db.invoices[0].qid, undefined);
+  b = goodBackup(); b.db.quotes.push({ id: 'constructor', qno: 'Q9' }); assert.ok(!U.validateBackup(b).ok);
+});
+t('counters keep the Sales shape and are cleaned', function () {
+  var b = goodBackup(); b.db.counters = { quote: '12', invoice: { '2026-27': 3, bad: 'x', '2025-26': 1.5 }, '<x>': 1 };
+  var r = U.validateBackup(b); assert.ok(r.ok);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.data.db.counters)), { quote: 12, invoice: { '2026-27': 3 } });
+  b = goodBackup(); delete b.db.counters; assert.strictEqual(U.validateBackup(b).data.db.counters, undefined);
+});
+t('documents: pdf/png/jpeg/webp by content only; svg, html, gif, liars dropped; mime comes from the content', function () {
+  var b = goodBackup(), docs = [
+    ['ok', 'data:application/pdf;base64,JVBERi0xLjQK'], ['png', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=='],
+    ['svg', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='], ['html', 'data:text/html;base64,PGI+eDwvYj4='],
+    ['gif', 'data:image/gif;base64,R0lGODlhAQABAAAAACw='], ['liar', 'data:application/pdf;base64,PGI+eDwvYj4=']
+  ];
+  b.db.customers[0].documents = docs.map(function (d, i) { return { id: 'd' + i, name: d[0], type: 'x', data: d[1], mime: 'text/html' }; });
+  var r = U.validateBackup(b); assert.ok(r.ok);
+  var kept = r.data.db.customers[0].documents.filter(function (d) { return d.data; }).map(function (d) { return d.name + ':' + d.mime; });
+  assert.deepStrictEqual(kept, ['ok:application/pdf', 'png:image/png']);
+  assert.strictEqual(r.counts.docs, 2);
+});
+t('CSV: formulas neutralised through the single Safe path; a hostile id column gives a clear error', function () {
+  assert.strictEqual(U.toCSV([['=cmd|calc', '+SUM(1)', '-1+1', '@x', 'ok', -5]]), "'=cmd|calc,'+SUM(1),'-1+1,'@x,ok,-5");
+  var out = U.importBrandsCSV('id,name\r\n"a b","<img src=x onerror=1>"\r\n', { brands: [], products: [], boms: [], prices: {} });
+  assert.ok(!out.next); assert.ok(/Invalid id/.test(out.report.errors[0].msg) && /64/.test(out.report.errors[0].msg));
+});
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
