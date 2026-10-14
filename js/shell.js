@@ -9,7 +9,8 @@
 
 /* ── App icons (Odoo-style flat shapes, 64×64) ── */
   var P = '#985184', T = '#1AD3BB', D = '#01666B', O = '#FBB130', R = '#F06050', B = '#4B8BEA';
-  function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + '</svg>'; }
+  /* inner is this file's own constant icon markup (never data) */
+  function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + Safe.raw(inner) + '</svg>'; }
   var SOLAR = '<circle cx="23" cy="21" r="12" fill="' + O + '"/>' +
     '<path d="M18 58 26 36H60L52 58Z" fill="' + D + '"/>' +
     '<path d="M26 36H37.3L29.3 58H18Z" fill="' + T + '"/><path d="M48.7 36H60L52 58H40.7Z" fill="' + T + '" opacity=".75"/>' +
@@ -52,7 +53,7 @@
   ];
 
   function $(id) { return document.getElementById(id); }
-  function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var escH = Safe.esc;   // js/safe.js: HTML text and quoted attribute values. Handler strings use Safe.call / Safe.js, never escH.
   function arr(list) { return Array.prototype.slice.call(list || []); }
   function visible(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
   function focusables(root) {
@@ -86,8 +87,8 @@
     homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<button type="button" class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + a.id + '">' +
-        '<span class="o-app-ico">' + (ICONS[a.id] || ICONS.masters) + '</span>' +
+      return '<button type="button" class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
+        '<span class="o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
         '<span class="o-app-name">' + escH(a.name) + '</span></button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
@@ -361,7 +362,7 @@
     if (!prev.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = 'inline-flex';
     el.innerHTML = prev.map(function (h) {
-      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="go(\'' + h.page + '\')" onkeydown="if(event.key===\'Enter\')go(\'' + h.page + '\')">' + escH(h.label) + '</span><span class="breadcrumb-sep" aria-hidden="true">/</span>';
+      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="' + Safe.call('go', h.page) + '" onkeydown="if(event.key===\'Enter\')' + Safe.call('go', h.page) + '">' + escH(h.label) + '</span><span class="breadcrumb-sep" aria-hidden="true">/</span>';
     }).join('');
   };
 
@@ -402,11 +403,11 @@
     var m = $('user-menu');
     if (m) {
       var u = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
-      var ini = (u.name || '?').split(' ').map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2);
+      var ini = SafeUI.initials(u.name);
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       m.innerHTML =
-        '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + escH(u.color || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
-        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role || '') + '</div></div></div>' +
+        '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
+        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div></div></div>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
@@ -428,8 +429,8 @@
       html = html.replace(/<div data-cid="([^"]*)" class="co-dd-item"[^>]*>([\s\S]*?)<\/div>/g, function (all, cid, inner) {
         var nm = /<span style="font-weight:(\d+)[^"]*">([\s\S]*?)<\/span>/.exec(inner);
         var on = !!nm && nm[1] === '700';
-        return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="co-dd-item' + (on ? ' on' : '') + '" data-cid="' + cid + '">' +
-          '<span class="co-nm">' + (nm ? nm[2] : '') + '</span>' + (on ? '<span class="co-ck" aria-hidden="true">✓</span>' : '') + '</button>';
+        return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="co-dd-item' + (on ? ' on' : '') + '" data-cid="' + Safe.raw(cid) + '">' +   /* cid and the name come from _companyDropdownHTML (js/app.js), which already escaped them */
+          '<span class="co-nm">' + Safe.raw(nm ? nm[2] : '') + '</span>' + (on ? '<span class="co-ck" aria-hidden="true">✓</span>' : '') + '</button>';
       });
       html = html.replace(/<div onclick="openAddCompany\(\)"[^>]*>([\s\S]*?)<\/div>/, '<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">$1</button>');
       html = html.replace(/<div style="border-top:[^"]*"><\/div>/, '<div class="dd-sep" role="separator"></div>');
@@ -546,7 +547,7 @@
   /* ── INIT ── */
   function init() {
     initMenus(); initSystray(); initOverlays(); buildHome();
-    arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = window.O_SOLAR_MARK; });
+    arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = Safe.raw(window.O_SOLAR_MARK); });   /* constant SVG built above */
     var sp = $('osearchPanel'); if (sp) sp.setAttribute('aria-hidden', 'true');
     /* the login cards and company list may already be rendered by the engine */
     try { if ($('login-users') && typeof window._renderLoginUsers === 'function') window._renderLoginUsers(); } catch (e) {}
