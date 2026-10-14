@@ -1,0 +1,299 @@
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════
+   customers.js - customer list, ONE tabbed editor, documents, delete/archive.
+
+   - The editor keeps a working copy; every tab switch writes the typed
+     values back into it, and validation happens only on Save.
+   - Quotes are linked to customers by customerId (persistDB links old
+     quotes by name once); renaming a customer keeps its quotes.
+   - Documents are attached by id (data attributes, no JSON in onclick).
+═══════════════════════════════════════════════════════════════════ */
+var custSearch = '', custTypeFilter = '', custSort = 'name', custSortDir = 1, custShowArchived = false;
+var _cw = null, _cwTab = 0, _cwOrig = null;     // working copy, active tab, record being edited (or null)
+
+function _custTypes() {
+  var t = ML.customerTypes.slice();
+  DB.customers.forEach(function (c) { if (c.type && t.indexOf(c.type) < 0) t.push(c.type); });
+  return t;
+}
+function _custList() {
+  var q = _q(custSearch);
+  var list = DB.customers.filter(function (c) {
+    if (c.archived && !custShowArchived) return false;
+    if (q && _q([c.name, c.firm, c.phone, c.city, c.gstin, c.type].join(' ')).indexOf(q) < 0) return false;
+    if (custTypeFilter === '_docs') return (c.documents || []).length > 0;
+    if (custTypeFilter === '_pl') return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); });
+    if (custTypeFilter) return c.type === custTypeFilter;
+    return true;
+  });
+  var key = custSort;
+  list.sort(function (a, b) {
+    var x = key === 'id' ? (+a.id || 0) : _q(a[key]), y = key === 'id' ? (+b.id || 0) : _q(b[key]);
+    if (key === 'rating') { x = SU.ratingStars(a.rating).n; y = SU.ratingStars(b.rating).n; }
+    return custSortDir * (x < y ? -1 : x > y ? 1 : 0);
+  });
+  return list;
+}
+function _custRows() {
+  var list = _custList();
+  var html = list.map(function (c) {
+    var qcnt = SU.customerQuotes(DB, c).length, docCnt = (c.documents || []).length, id = esc(c.id);
+    var typeTag = c.type ? '<span class="badge badge-info" style="font-size:10px">' + esc(c.type) + '</span>' : '';
+    return '<tr data-id="' + id + '" onclick="openEditCustomer(this.dataset.id)" style="cursor:pointer;' + (c.archived ? 'opacity:.55' : '') + '">' +
+      '<td><div class="cust-name">' + esc(c.name) + (c.archived ? ' <span class="tag" style="font-size:9px">archived</span>' : '') + '</div><div class="cust-firm">' + esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
+      '<td class="cust-phone">' + (c.phone ? esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="cust-meta">' + (c.city ? esc(c.city) + (c.state ? ', ' + esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="td-num" style="font-size:11.5px">' + (c.gstin ? '<span class="mono tx-sm">' + esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="td-c"><span style="color:var(--warn);letter-spacing:-1px;font-size:11px" title="' + esc(c.rating || 'no rating') + '">' + SU.ratingStars(c.rating).text + '</span></td>' +
+      '<td class="td-c"><span class="badge ' + (qcnt > 0 ? 'badge-A' : 'badge-neu') + '">' + qcnt + '</span></td>' +
+      '<td class="td-c">' + (docCnt > 0 ? '<span class="badge badge-info">' + docCnt + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="td-actions" onclick="event.stopPropagation()">' +
+        '<button class="xs bT" data-id="' + id + '" onclick="useCustomer(this.dataset.id)" title="Start a new estimate for this customer">+ Quote</button> ' +
+        '<button class="xs bG" data-id="' + id + '" onclick="openEditCustomer(this.dataset.id)">Edit</button> ' +
+        '<button class="xs bR" data-id="' + id + '" onclick="deleteCustomer(this.dataset.id)">' + (c.archived ? 'Restore' : 'Del') + '</button></td></tr>';
+  }).join('');
+  return { html: html || '<tr><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
+    (custSearch || custTypeFilter ? '<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<button class="bA mt2" onclick="openAddCustomer()">+ Add First Customer</button>') + '</td></tr>', count: list.length };
+}
+function rCustomers() {
+  var live = DB.customers.filter(function (c) { return !c.archived; });
+  var installers = live.filter(function (c) { return c.type === 'Installer'; }).length;
+  var withDocs = live.filter(function (c) { return (c.documents || []).length > 0; }).length;
+  var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
+  var r = _custRows();
+  var kpi = '<div class="kpi-row-4">' +
+    '<div class="kpi" onclick="custTypeFilter=\'\';go(\'customers\')"><div class="kpi-l">All Customers</div><div class="kpi-v">' + live.length + '</div></div>' +
+    '<div class="kpi" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="kpi-l">Installers</div><div class="kpi-v tT">' + installers + '</div></div>' +
+    '<div class="kpi" onclick="custTypeFilter=\'_docs\';go(\'customers\')"><div class="kpi-l">With Documents</div><div class="kpi-v tB">' + withDocs + '</div></div>' +
+    '<div class="kpi hl" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="kpi-l">With Pricelist</div><div class="kpi-v">' + withPl + '</div></div></div>';
+  var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" placeholder="Search name, firm, phone, city, GSTIN…" value="' + esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
+    '<div class="filter-col"><select class="finp" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
+      _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
+      '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option></select>' +
+    '<select class="finp" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
+    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label>' +
+    '<button class="sm bA" onclick="openAddCustomer()">+ Add Customer</button><button class="sm" onclick="exportCustomersCSV()">CSV</button></div>' +
+    '<span class="list-count" id="cust-count">' + r.count + ' customers</span></div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="tbl-scroll"><table class="mod-table"><thead><tr><th>Name / Firm</th><th>Phone</th><th>City / State</th><th>GSTIN</th><th class="td-c">Rating</th><th class="td-c">Quotes</th><th class="td-c">Docs</th><th style="width:190px">Actions</th></tr></thead><tbody id="cust-body">' + r.html + '</tbody></table></div></div></div>';
+}
+function custFilterInput(v) {
+  custSearch = v;
+  _timer('cust', function () { var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count'); if (b) b.innerHTML = r.html; if (c) c.textContent = r.count + ' customers'; });
+}
+function custSetSort(v) { var p = v.split('|'); custSort = p[0]; custSortDir = +p[1]; go('customers'); }
+
+/* ── editor ─────────────────────────────────────────────────────── */
+var _CUST_FIELDS = [   // [workingKey, elementId, kind]
+  ['name', 'c-name'], ['firm', 'c-firm'], ['phone', 'c-phone'], ['phone2', 'c-phone2'], ['email', 'c-email'], ['website', 'c-web'],
+  ['address', 'c-addr'], ['city', 'c-city'], ['state', 'c-state'], ['pin', 'c-pin'], ['country', 'c-country'],
+  ['type', 'c-type'], ['industry', 'c-industry'], ['gstin', 'c-gstin'], ['gstType', 'c-gsttype'], ['pan', 'c-pan'], ['payTerms', 'c-terms'], ['creditLimit', 'c-credit'],
+  ['rating', 'c-rating'], ['priority', 'c-priority'], ['source', 'c-source'], ['tags', 'c-tags', 'tags'], ['salesperson', 'c-sales'], ['notes', 'c-notes'],
+  ['bank', 'c-bank'], ['ifsc', 'c-ifsc'], ['bankName', 'c-bankname']
+];
+function _custCollect() {
+  if (!_cw) return;
+  _CUST_FIELDS.forEach(function (f) {
+    var el = document.getElementById(f[1]); if (!el) return;
+    _cw[f[0]] = f[2] === 'tags' ? el.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : el.value;
+  });
+}
+function _opts(list, cur, blank) {
+  var l = list.slice(); if (cur && l.indexOf(cur) < 0) l.push(cur);
+  return (blank !== undefined ? ['']: []).concat(l).map(function (s) { return '<option value="' + esc(s) + '"' + (cur === s ? ' selected' : '') + '>' + esc(s || blank) + '</option>'; }).join('');
+}
+function _fld(label, inner, req) { return '<div class="mo-field-row"><span class="mo-field-lbl' + (req ? ' req' : '') + '">' + label + '</span><div class="mo-field-val">' + inner + '</div></div>'; }
+function _custBody(tab) {
+  var c = _cw;
+  function inp(id, key, ph, extra) { return '<input id="' + id + '" value="' + esc(c[key] == null ? '' : c[key]) + '" placeholder="' + esc(ph || '') + '" ' + (extra || '') + '>'; }
+  if (tab === 0) {
+    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Contact Information</span></div><div class="mo-field-group">' +
+      _fld('Contact Name', inp('c-name', 'name', 'Rajesh Patel'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Solar Systems Pvt Ltd')) +
+      _fld('Mobile', inp('c-phone', 'phone', '+91 98765 43210')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91 98765 43211')) +
+      _fld('Email', inp('c-email', 'email', 'rajesh@example.com')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
+      '<div class="mo-section-hdr"><span class="mo-section-title">Address</span></div><div class="mo-field-group">' +
+      _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'Ahmedabad')) +
+      _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '380015', 'maxlength="6" inputmode="numeric"')) + _fld('Country', inp('c-country', 'country', 'India')) + '</div></div>';
+  }
+  if (tab === 1) {
+    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Business Details</span></div><div class="mo-field-group">' +
+      _fld('Customer Type', '<select id="c-type">' + _opts(ML.customerTypes, c.type, 'Select type...') + '</select>') + _fld('Industry', '<select id="c-industry">' + _opts(ML.industries, c.industry, 'Select industry...') + '</select>') +
+      _fld('GSTIN', inp('c-gstin', 'gstin', '24AAAAA0000A1Z5', 'maxlength="15"')) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') +
+      _fld('PAN', inp('c-pan', 'pan', 'AAAAA9999A', 'maxlength="10"')) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') +
+      _fld('Credit Limit (₹)', inp('c-credit', 'creditLimit', '100000', 'inputmode="decimal"')) + '</div>' +
+      '<div class="mo-section-hdr"><span class="mo-section-title">CRM</span></div><div class="mo-field-group">' +
+      _fld('Rating', '<select id="c-rating">' + _opts(ML.ratings, c.rating, 'No rating') + '</select>') + _fld('Priority', '<select id="c-priority">' + _opts(ML.priorities, c.priority, 'Select...') + '</select>') +
+      _fld('Lead Source', '<select id="c-source">' + _opts(ML.leadSources, c.source, 'Select source...') + '</select>') +
+      _fld('Tags', '<input id="c-tags" value="' + esc((c.tags || []).join(', ')) + '" placeholder="installer, ahmedabad, tier1">') + _fld('Salesperson', inp('c-sales', 'salesperson', '')) +
+      _fld('Notes', '<textarea id="c-notes" rows="2" style="resize:vertical">' + esc(c.notes || '') + '</textarea>') + '</div>' +
+      '<div class="mo-section-hdr"><span class="mo-section-title">Bank Details</span></div><div class="mo-field-group">' +
+      _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', 'SBIN0001234')) + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
+  }
+  if (tab === 2) {
+    var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
+    var rows = docs.length ? docs.map(function (d) {
+      return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + esc(d.name) + '</div><div class="doc-item-meta">' + esc(d.type) + ' · added ' + esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
+        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
+        '<button class="xs bR" data-did="' + esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
+    }).join('') : '<div style="text-align:center;padding:24px;color:var(--t3)">No documents attached yet</div>';
+    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
+      (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
+      '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach new document (PDF, JPG or PNG, max 512 KB)</div>' +
+      _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>') +
+      _fld('Name', '<input id="doc-name" placeholder="e.g. GST Certificate 2024-25">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="font-size:12px">') +
+      '<button class="sm bA" style="width:100%;margin-top:8px" onclick="custDocAdd()">+ Attach</button></div></div>';
+  }
+  var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
+  var free = DB.pricelists.filter(function (pl) { return pl.assignedTo == null && pl.status !== 'archived'; });
+  if (!_cw.id) return '<div class="mo-section"><div class="notice">Save the customer first, then assign pricelists here.</div></div>';
+  return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Assigned pricelists</span></div>' +
+    (pls.length ? pls.map(function (pl) {
+      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
+        '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
+    }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No pricelists assigned.</div>') +
+    '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-title">Assign an existing pricelist</span></div>' +
+    (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + esc(pl.id) + '">' + esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm bA" onclick="custAssignPl()">Assign</button></div></div>'
+      : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
+}
+function _custTabs(active) {
+  return '<div class="mo-tabs">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) { return '<button class="mo-tab' + (i === active ? ' on' : '') + '" data-t="' + i + '" onclick="custTab(+this.dataset.t)">' + t + '</button>'; }).join('') + '</div>';
+}
+function _custRender() { var mb = document.getElementById('mo-b'); if (mb) mb.innerHTML = _custTabs(_cwTab) + _custBody(_cwTab); }
+function custTab(i) { _custCollect(); _cwTab = i; _custRender(); }
+
+function openEditCustomer(id) {
+  var c = DB.customers.find(function (x) { return _same(x.id, id); });
+  if (!c) { toast('Customer not found.', 'warning'); return; }
+  openAddCustomer(c);
+}
+function openAddCustomer(existing) {
+  _cwOrig = existing || null;
+  _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
+  if (!_cw.documents) _cw.documents = [];
+  _cwTab = 0;
+  openDlg(existing ? 'Edit customer - ' + existing.name : '+ New customer', _custTabs(0) + _custBody(0), saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer', width: '640px' });
+}
+function saveCustomerForm() {
+  _custCollect();
+  var w = _cw, name = String(w.name || '').trim();
+  if (!name) { toast('Name is required.', 'warning'); _cwTab = 0; _custRender(); setTimeout(function () { var e = document.getElementById('c-name'); if (e) e.focus(); }, 30); return; }
+  var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
+  if (dup && !confirm('A customer named "' + name + '" already exists. Quotes are linked by customer, so two customers with the same name can be confusing. Save anyway?')) return;
+  var notes = [];
+  w.name = name;
+  ['firm', 'phone', 'phone2', 'email', 'website', 'address', 'city', 'pin', 'country', 'bank', 'ifsc', 'bankName', 'salesperson', 'notes'].forEach(function (k) { if (typeof w[k] === 'string') w[k] = w[k].trim(); });
+  w.gstin = String(w.gstin || '').trim().toUpperCase(); w.pan = String(w.pan || '').trim().toUpperCase();
+  if (w.gstin && !SU.checkGSTIN(w.gstin)) notes.push('GSTIN does not look valid (15 characters, e.g. 24AAAAA0000A1Z5)');
+  if (w.pan && !SU.checkPAN(w.pan)) notes.push('PAN does not look valid (e.g. AAAAA9999A)');
+  if (w.phone && !SU.checkPhone(w.phone)) notes.push('Mobile number should have 10 digits');
+  if (w.email && !SU.checkEmail(w.email)) notes.push('Email address does not look valid');
+  if (w.pin && !/^\d{6}$/.test(w.pin)) notes.push('PIN code should be 6 digits');
+  if (w.creditLimit !== '' && w.creditLimit != null) { var cl = SU.parsePrice(w.creditLimit); if (cl === null) w.creditLimit = ''; else if (isNaN(cl) || cl < 0) { toast('Credit limit must be a positive number.', 'warning'); _cwTab = 1; _custRender(); return; } else w.creditLimit = cl; }
+  w.createdAt = w.createdAt || today();
+  var idx = _cwOrig ? DB.customers.findIndex(function (x) { return _same(x.id, _cwOrig.id); }) : -1, prev = idx >= 0 ? DB.customers[idx] : null;
+  if (!w.id) w.id = uid();
+  if (idx >= 0) DB.customers[idx] = w; else DB.customers.unshift(w);
+  if (!persistDB()) {                                      // storage refused: undo, keep the dialog open
+    if (idx >= 0) DB.customers[idx] = prev; else DB.customers.shift();
+    if (!_cwOrig) w.id = '';
+    return;
+  }
+  var isNew = !_cwOrig;
+  _cw = null; _cwOrig = null;
+  closeMo(); go('customers');
+  toast((isNew ? 'Customer added: ' : 'Customer updated: ') + name, 3500, 'success');
+  if (notes.length) setTimeout(function () { toast('Please check: ' + notes.join('; '), 9000, 'warning'); }, 400);
+}
+
+/* documents */
+function _docById(did) { return (_cw && _cw.documents || []).find(function (d) { return _same(d.id, did); }); }
+var _DOC_MIME = { 'application/pdf': 1, 'image/jpeg': 1, 'image/png': 1 };
+function custDocAdd() {
+  _custCollect();
+  var type = (document.getElementById('doc-type') || {}).value || 'Other';
+  var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
+  var fileEl = document.getElementById('doc-file'), file = fileEl && fileEl.files && fileEl.files[0];
+  if (!file) { toast('Choose a file to attach.', 'warning'); return; }
+  if (!_DOC_MIME[file.type]) { toast('Only PDF, JPG or PNG files can be attached.', 5000, 'warning'); return; }
+  if (file.size > SU.MAX_DOC_BYTES) { toast('Maximum 512 KB per document (this file is ' + Math.round(file.size / 1024) + ' KB). Compress it and try again.', 6000, 'error'); return; }
+  var existing = DB.customers.reduce(function (s, c) { return s + (c.documents || []).reduce(function (t, d) { return t + (d.data ? d.data.length : 0); }, 0); }, 0);
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    var data = String(e.target.result || '');
+    if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast('Browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
+    _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: file.type });
+    _cwTab = 2; _custRender();
+    toast('Attached: ' + name + ' (' + Math.round(file.size / 1024) + ' KB). Press Save to keep it.', 4000, 'success');
+  };
+  reader.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
+  reader.readAsDataURL(file);
+}
+function custDocDel(did) { _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
+function _docBlob(d) { return fetch(d.data).then(function (r) { return r.blob(); }); }
+function custDocView(did) {
+  var d = _docById(did); if (!d || !d.data) return;
+  _docBlob(d).then(function (b) { var u = URL.createObjectURL(b); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
+    .catch(function () { toast('Could not open the document.', 5000, 'error'); });
+}
+function custDocDownload(did) {
+  var d = _docById(did); if (!d || !d.data) return;
+  _docBlob(d).then(function (b) {
+    var u = URL.createObjectURL(b), a = document.createElement('a'), ext = d.mime === 'application/pdf' ? '.pdf' : d.mime === 'image/png' ? '.png' : '.jpg';
+    a.href = u; a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g)$/i, '') + ext; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  }).catch(function () { toast('Could not download the document.', 5000, 'error'); });
+}
+function custAssignPl() {
+  _custCollect();
+  var sel = document.getElementById('c-pl-assign'); if (!sel || !sel.value) { toast('Select a pricelist.', 'warning'); return; }
+  var pl = DB.pricelists.find(function (p) { return _same(p.id, sel.value); });
+  if (pl && _cw.id) { pl.assignedTo = _cw.id; if (persistDB()) { _custRender(); toast('Pricelist assigned'); } }
+}
+function custUnassignPl(plId) {
+  _custCollect();
+  var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); });
+  if (pl) { delete pl.assignedTo; if (persistDB()) { _custRender(); toast('Unassigned'); } }
+}
+
+/* "+ Quote for this customer" */
+function useCustomer(id) {
+  var c = DB.customers.find(function (x) { return _same(x.id, id); });
+  if (!c) return;
+  var assignedPl = DB.pricelists.find(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, id); });
+  if (!newQuote()) return;       // asks first when the current estimate has unsaved changes
+  if (assignedPl) BLD._custPlId = assignedPl.id;
+  BLD.customer = c.name;
+  BLD.customerId = c.id;
+  BLD.site = c.city || '';
+  BLD.project = c.firm || '';
+  go('build');
+  toast('New estimate for ' + c.name);
+}
+
+/* delete: blocked when the customer has quotes */
+function deleteCustomer(id) {
+  var c = DB.customers.find(function (x) { return _same(x.id, id); }); if (!c) return;
+  if (c.archived) { c.archived = false; if (persistDB()) { go('customers'); toast('Customer restored'); } return; }
+  var qs = SU.customerQuotes(DB, c);
+  if (qs.length) {
+    var names = qs.slice(0, 5).map(function (q) { return q.qno || q.id; }).join(', ') + (qs.length > 5 ? ' +' + (qs.length - 5) + ' more' : '');
+    window._archCust = id;
+    openDlg('Cannot delete customer',
+      '<div class="notice"><b>' + esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
+      function () { var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); }); if (x) { x.archived = true; if (persistDB()) { closeMo(); go('customers'); toast('Customer archived'); } } },
+      { ok: 'Archive customer', cancel: 'Close', width: '480px', tall: false });
+    return;
+  }
+  if (!confirmDel('Delete customer "' + c.name + '"? This cannot be undone.')) return;
+  DB.customers = DB.customers.filter(function (x) { return !_same(x.id, id); });
+  DB.pricelists.forEach(function (pl) { if (pl.assignedTo != null && _same(pl.assignedTo, id)) delete pl.assignedTo; });
+  persistDB(); go('customers'); toast('Customer deleted');
+}
+
+function exportCustomersCSV() {
+  var rows = [['Name', 'Firm', 'Type', 'Phone', 'Phone2', 'Email', 'Website', 'Address', 'City', 'State', 'PIN', 'Country', 'GSTIN', 'GST Type', 'PAN', 'Payment Terms', 'Credit Limit', 'Rating', 'Priority', 'Lead Source', 'Salesperson', 'Tags', 'Bank', 'IFSC', 'Bank Name', 'Notes', 'Documents', 'Archived', 'Quotes', 'Created']];
+  DB.customers.forEach(function (c) {
+    rows.push([c.name, c.firm || '', c.type || '', c.phone || '', c.phone2 || '', c.email || '', c.website || '', c.address || '', c.city || '', c.state || '', c.pin || '', c.country || 'India', c.gstin || '', c.gstType || '', c.pan || '', c.payTerms || '', c.creditLimit || '', c.rating || '', c.priority || '', c.source || '', c.salesperson || '', (c.tags || []).join(';'), c.bank || '', c.ifsc || '', c.bankName || '', c.notes || '', (c.documents || []).length, c.archived ? 'Yes' : '', SU.customerQuotes(DB, c).length, c.createdAt || '']);
+  });
+  downloadCSV('Customers_' + today() + '.csv', rows);
+  toast('Customers exported');
+}

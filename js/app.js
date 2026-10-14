@@ -15,23 +15,23 @@ function icon(name, cls) {
 function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
   var cards=COMPANIES.map(function(c){
-    var isA=c.id===CURRENT_COMPANY_ID;
+    var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=(c.name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
-    return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+c.id+'">'
+    return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+esc(c.id)+'"'+(c.archived?' style="opacity:.6"':'')+'>'
       +'<div class="company-avatar">'+ini+'</div>'
       +'<div style="flex:1;min-width:0">'
         +'<div class="fw7 tx-md">'+esc(c.name)+'</div>'
-        +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+'</div>'
+        +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+c.id+'" onclick="switchCompany(this.dataset.cid)">Switch</button>')
-        +'<button class="sm" data-cid="'+c.id+'" onclick="openEditCompany(this.dataset.cid)" onclick="event.stopPropagation()">Edit</button>'
-        +(COMPANIES.length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+c.id+'" onclick="removeCompany(this.dataset.cid)">Remove</button>':'')
+        +(c.archived?'<button class="sm bA" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>':(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +'<button class="sm" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>'
+        +(!c.archived&&activeCompanies().length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="flex ic jb mb4">'
-      +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+COMPANIES.length+' compan'+(COMPANIES.length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
+      +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
       +'<button class="bA" onclick="openAddCompanyForm()">+ Add Company</button>'
     +'</div>'
     +'<div style="margin-bottom:16px">'+cards+'</div>'
@@ -61,8 +61,9 @@ function _openCompanyModal(c) {
       if(!name.trim()){toast('Company name required','warning');return;}
       var obj={name:name.trim(),tagline:(document.getElementById('cof-tagline')||{}).value||'',address:(document.getElementById('cof-address')||{}).value||'',phone:(document.getElementById('cof-phone')||{}).value||'',email:(document.getElementById('cof-email')||{}).value||'',gstin:(document.getElementById('cof-gstin')||{}).value||'',website:(document.getElementById('cof-web')||{}).value||'',quotePrefx:(document.getElementById('cof-qpfx')||{}).value||'Q'};
       if(c){Object.assign(c,obj);if(c.id===CURRENT_COMPANY_ID)Object.assign(CO,obj);}
-      else{var id='c'+(Date.now()%100000);COMPANIES.push(Object.assign({id:id,logoData:''},obj));}
-      _saveCompanies(); closeMo(); go('companies'); toast('Company saved.','success');
+      else{COMPANIES.push(Object.assign({id:SU.uuid(),logoData:''},obj));}
+      if(!_saveCompanies()) return;
+      closeMo(); go('companies'); toast('Company saved.','success');
     }
   );
 }
@@ -76,39 +77,39 @@ var CURRENT_USER       = null;
 function _ckey(key) {
   return CURRENT_COMPANY_ID ? ('ms_c'+CURRENT_COMPANY_ID+'_'+key) : ('ms_'+key);
 }
-function _saveCompanies() {
-  try { localStorage.setItem('ms_companies', JSON.stringify(COMPANIES)); } catch(e){}
-}
+function activeCompanies() { return COMPANIES.filter(function(c){return !c.archived;}); }
+function _isDevHost() { var h=location.hostname; return (h==='127.0.0.1'||h==='localhost') && !!window.DEV_SEED; }
+function _saveCompanies() { return lsWrite('ms_companies', JSON.stringify(COMPANIES), 'the company list'); }
 function _loadCompanies() {
-  try {
-    var raw = localStorage.getItem('ms_companies');
-    if (raw) COMPANIES = JSON.parse(raw);
-    if (!COMPANIES.length) {
-      COMPANIES = [{id:'c1',name:CO.name||'MY SOLAR',tagline:CO.tagline||'',address:CO.address||'',phone:CO.phone||'',email:CO.email||'',gstin:CO.gstin||'',logoData:CO.logoData||''}];
-      _saveCompanies();
-    }
-    if (!CURRENT_COMPANY_ID) CURRENT_COMPANY_ID = COMPANIES[0].id;
-  } catch(e) { COMPANIES=[{id:'c1',name:'MY SOLAR',tagline:''}]; CURRENT_COMPANY_ID='c1'; }
+  var res = readJSONKey('ms_companies');
+  if (res.ok && Array.isArray(res.value)) COMPANIES = res.value.filter(function(c){ return c && typeof c==='object' && SU.isSafeId(c.id) && c.name; });
+  if (!COMPANIES.length) {
+    COMPANIES = [{id:'c1',name:CO.name||'MY SOLAR',tagline:CO.tagline||'',address:CO.address||'',phone:CO.phone||'',email:CO.email||'',gstin:CO.gstin||'',logoData:CO.logoData||''}];
+    _saveCompanies();
+  }
+  var act = activeCompanies();
+  if (!act.length) { COMPANIES[0].archived = false; act = [COMPANIES[0]]; _saveCompanies(); }
+  if (!CURRENT_COMPANY_ID || !act.some(function(c){return c.id===CURRENT_COMPANY_ID;})) CURRENT_COMPANY_ID = act[0].id;
 }
-function _saveUsers() {
-  try { localStorage.setItem('ms_users', JSON.stringify(USERS)); } catch(e){}
-}
+function _saveUsers() { return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
 function _loadUsers() {
-  try {
-    var raw = localStorage.getItem('ms_users');
-    if (raw) USERS = JSON.parse(raw);
-    if (!USERS.length) {
-      USERS = [{id:'u1',name:'Admin',role:'admin',pin:'1234',companyIds:['c1'],avatar:'A',color:'#714B67'}];
-      _saveUsers();
-    }
-  } catch(e) { USERS=[{id:'u1',name:'Admin',role:'admin',pin:'1234',companyIds:['c1'],avatar:'A',color:'#714B67'}]; }
+  var res = readJSONKey('ms_users');
+  if (res.ok && Array.isArray(res.value)) USERS = res.value.filter(function(u){ return u && typeof u==='object' && SU.isSafeId(u.id) && u.name; });
+  if (!USERS.length && _isDevHost()) {
+    // local development only (js/dev-seed.js is never deployed): a PIN-less admin so the app can be opened with _completeLogin(USERS[0])
+    USERS = [{id:'u1',name:'Dev Admin',role:'admin',pin:'',companyIds:[activeCompanies()[0].id],avatar:'D',color:'#714B67',dev:true}];
+    _saveUsers();
+  }
+  // production: USERS stays empty and the login screen shows the first-run setup (creates the admin with a chosen PIN)
 }
 function _restoreSidebarState(){
   try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
 }
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
-  persistDB(); persistCO();
+  var target = COMPANIES.find(function(c){return c.id===cid;});
+  if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
+  if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
   loadCoFromCompany(cid); restoreDB(); go('dash'); closeCompanyDropdown();
@@ -117,25 +118,60 @@ function switchCompany(cid) {
 }
 function loadCoFromCompany(cid) {
   var c=COMPANIES.find(function(c){return c.id===cid;})||{};
+  if (!window._CO_DEFAULTS) window._CO_DEFAULTS = JSON.parse(JSON.stringify(CO));
+  Object.keys(window._CO_DEFAULTS).forEach(function(k){ CO[k]=window._CO_DEFAULTS[k]; });   // nothing of the previous company survives
+  ['website','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
-  try { var cco=localStorage.getItem(_ckey('co')); if(cco){var sv=JSON.parse(cco);Object.keys(sv).forEach(function(k){CO[k]=sv[k];});} } catch(e){}
-  try { var clo=localStorage.getItem(_ckey('co_logo')); if(clo) CO.logoData=clo; } catch(e){}
+  var res = readJSONKey(_ckey('co'));
+  if (res.ok && res.value && typeof res.value==='object') {
+    Object.keys(res.value).forEach(function(k){ if (SU.DANGEROUS_KEYS[k] || k==='logoData') return; CO[k]=res.value[k]; });
+  }
+  try { var clo=localStorage.getItem(_ckey('co_logo')); if (clo) CO.logoData=clo; } catch(e){}
+}
+var CO_UI_KEYS = ['uiShape','btnStyle','animSpeed','fontFamily','fontScale','sidebarMode','sidebarBg','bgType','density','logoData'];
+function _coRecord() {
+  var rec={}; Object.keys(CO).forEach(function(k){ if (CO_UI_KEYS.indexOf(k)<0) rec[k]=CO[k]; });
+  rec.logoData='__ref__'; return rec;
+}
+function _saveLogoIfChanged() {
+  var cur=''; try { cur=localStorage.getItem(_ckey('co_logo'))||''; } catch(e){}
+  if ((CO.logoData||'')===cur) return true;
+  return lsWrite(_ckey('co_logo'), CO.logoData||'', 'the company logo');
 }
 function persistCO() {
-  try { localStorage.setItem(_ckey('co'),JSON.stringify(CO)); } catch(e){}
-  if(CO.logoData){try{localStorage.setItem(_ckey('co_logo'),CO.logoData);}catch(e){}}
+  var ok = lsWrite(_ckey('co'), JSON.stringify(_coRecord()), 'the company profile');
+  return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
-  var id='c'+(Date.now()%100000);
+  var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
   if(!_userCan('delete_company')){toast('Only an admin can remove a company.','warning');return;}
-  if(COMPANIES.length<=1){toast('Cannot remove last company.','warning');return;}
-  COMPANIES=COMPANIES.filter(function(c){return c.id!==cid;}); _saveCompanies();
-  if(CURRENT_COMPANY_ID===cid) switchCompany(COMPANIES[0].id);
+  var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
+  if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
+  var affected = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cid)>=0; }).length;
+  window._rcId = cid;
+  openDlg('Archive company "'+c.name+'"',
+    '<div class="notice">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
+    '<div style="margin-top:12px"><span class="lbl">Type the company name to confirm</span><input id="rc-confirm" class="finp" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
+    function(){
+      var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
+      if ((document.getElementById('rc-confirm').value||'').trim()!==cc.name.trim()) { toast('The name does not match.','warning'); return; }
+      cc.archived = true; cc.archivedAt = new Date().toISOString();
+      USERS.forEach(function(u){ u.companyIds=(u.companyIds||[]).filter(function(x){return x!==cc.id;}); });
+      _saveCompanies(); _saveUsers(); closeMo();
+      if (CURRENT_COMPANY_ID===cc.id) switchCompany(activeCompanies()[0].id); else { _updateHeaderUser(); go('companies'); }
+      toast('Company archived. Restore it from the Companies page.',5000,'success');
+    }, { ok:'Archive company', width:'480px', tall:false });
+}
+function restoreCompany(cid) {
+  if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
+  var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
+  c.archived=false; delete c.archivedAt; _saveCompanies(); _updateHeaderUser(); go('companies');
+  toast('Company restored. Add users to it on the Users page.',5000,'success');
 }
 function closeCompanyDropdown() { var d=document.getElementById('co-dd'); if(d) d.style.display='none'; }
 function toggleCompanyDropdown() {
@@ -150,7 +186,7 @@ function _loadSession() {
     var raw=localStorage.getItem('ms_session'); if(!raw) return;
     var s=JSON.parse(raw);
     if(s.uid) CURRENT_USER=USERS.find(function(u){return u.id===s.uid;})||null;
-    if(s.cid) CURRENT_COMPANY_ID=s.cid;
+    if(s.cid && COMPANIES.some(function(c){return c.id===s.cid && !c.archived;})) CURRENT_COMPANY_ID=s.cid;
   } catch(e){}
 }
 function _userCan(action) {
@@ -196,14 +232,36 @@ function showLoginScreen() {
   _renderLoginUsers();
 }
 var _loginSelectedUser=null;
+function _renderFirstRun(c) {
+  var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
+  c.innerHTML='<div class="notice" style="margin-bottom:10px">First-time setup: create the administrator account. Choose a PIN of 4 to 8 digits and keep it safe.</div>'
+    +'<label class="o-login-lbl" for="fr-name">Your name</label><input id="fr-name" class="finp" autocomplete="off" maxlength="60">'
+    +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
+    +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
+    +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>'
+    +'<button class="bA" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
+}
+function createFirstAdmin() {
+  var name=((document.getElementById('fr-name')||{}).value||'').trim(), pin=(document.getElementById('fr-pin')||{}).value||'', pin2=(document.getElementById('fr-pin2')||{}).value||'';
+  var er=document.getElementById('fr-err');
+  function bad(m){ if(er){er.textContent=m;er.style.display='block';} }
+  if(USERS.length) return;
+  if(!name) return bad('Enter your name.');
+  if(!SU.checkPin(pin)) return bad('The PIN must be 4 to 8 digits.');
+  if(pin!==pin2) return bad('The two PINs do not match.');
+  USERS=[{id:SU.uuid(),name:name,role:'admin',pin:pin,companyIds:[activeCompanies()[0].id],avatar:name.charAt(0).toUpperCase(),color:'#714B67'}];
+  if(!_saveUsers()){ USERS=[]; return bad('Could not save (browser storage problem).'); }
+  _completeLogin(USERS[0]);
+}
 function _renderLoginUsers() {
   var c=document.getElementById('login-users'); if(!c) return;
+  if(!USERS.length){ _renderFirstRun(c); return; }
   c.innerHTML=USERS.map(function(u){
     var ini=u.name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
-    return '<div data-uid="'+u.id+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
+    return '<div data-uid="'+esc(u.id)+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
       +'<div style="width:40px;height:40px;border-radius:50%;background:'+(u.color||'var(--A)')+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">'+ini+'</div>'
-      +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+u.name+'</div>'
-      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+u.role+'</div></div>';
+      +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+esc(u.name)+'</div>'
+      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+esc(u.role)+'</div></div>';
   }).join('');
   c.querySelectorAll('.lu-card').forEach(function(el){
     el.addEventListener('click',function(){selectLoginUser(el.dataset.uid);});
@@ -228,9 +286,13 @@ function doLogin() {
   _completeLogin(_loginSelectedUser);
 }
 function _completeLogin(user) {
-  CURRENT_USER=user; _saveSession();
-  var allowed=user.companyIds||[COMPANIES[0].id];
+  CURRENT_USER=user;
+  var act=activeCompanies().map(function(c){return c.id;});
+  var allowed=(user.companyIds||[]).filter(function(id){return act.indexOf(id)>=0;});
+  if(!allowed.length && user.role==='admin') allowed=act;
+  if(!allowed.length){ toast('No company is assigned to this user. Ask an administrator.', 6000, 'error'); return; }
   if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=allowed[0];
+  _saveSession();
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
   var ls=document.getElementById('login-screen'); if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';
@@ -262,11 +324,11 @@ function _updateHeaderUser() {
 }
 function _companyDropdownHTML() {
   var html='';
-  COMPANIES.forEach(function(c){
+  activeCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
-    html+='<div data-cid="'+c.id+'" class="co-dd-item" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;background:'+(ia?'var(--Alt)':'transparent')+';color:'+(ia?'var(--A)':'var(--t0)');html+='">';
+    html+='<div data-cid="'+esc(c.id)+'" class="co-dd-item" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;background:'+(ia?'var(--Alt)':'transparent')+';color:'+(ia?'var(--A)':'var(--t0)');html+='">';
     html+='<span style="font-size:18px"></span>';
-    html+='<span style="font-weight:'+(ia?700:500)+';font-size:13px">'+c.name+'</span>';
+    html+='<span style="font-weight:'+(ia?700:500)+';font-size:13px">'+esc(c.name)+'</span>';
     if(ia) html+='<span style="margin-left:auto;color:var(--A);font-size:10px">&#x25CF;</span>';
     html+='</div>';
   });
@@ -326,7 +388,7 @@ function rManageUsers() {
 function openAddUser(){_openUserModal(null);}
 function openEditUser(uid){var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
-  var coOpts=COMPANIES.map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):true)?'checked':'';return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+c.id+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
+  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):true)?'checked':'';return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
@@ -336,7 +398,7 @@ function _openUserModal(u) {
     '<div class="mo-field-group">'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" class="finp" value="'+(u?esc(u.name):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role" class="finp"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" maxlength="8" placeholder="Leave blank = no PIN" value="'+(u&&u.pin?u.pin:'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+(u&&u.color?u.color:colors[0])+'"></div></div>'
     +'</div>',
@@ -345,18 +407,25 @@ function _openUserModal(u) {
       var role=(document.getElementById('u-role')||{}).value||'user';
       var pin=(document.getElementById('u-pin')||{}).value||'';
       var color=(document.getElementById('u-color')||{}).value||colors[0];
-      var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked').forEach(function(cb){cIds.push(cb.value);});
-      if(!cIds.length) cIds=[COMPANIES[0].id];
-      if(u){u.name=name;u.role=role;u.pin=pin;u.companyIds=cIds;u.color=color;}
-      else USERS.push({id:'u'+Date.now(),name:name,role:role,pin:pin,companyIds:cIds,color:color});
-      _saveUsers(); closeMo(); go('users'); toast('User saved.','success');
+      var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked,#mo-b input[type=checkbox]:checked').forEach(function(cb){ if(cIds.indexOf(cb.value)<0) cIds.push(cb.value); });
+      if(!cIds.length) cIds=[activeCompanies()[0].id];
+      if(pin==='' && !u){ toast('A PIN of 4 to 8 digits is required for a new user.','warning'); return; }
+      if(pin!=='' && !SU.checkPin(pin)){ toast('The PIN must be 4 to 8 digits.','warning'); return; }
+      if(u && u.role==='admin' && role!=='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==u.id;}).length===0){
+        toast('This is the last administrator. Make another user an admin first.',5000,'warning'); return; }
+      if(u){u.name=name.trim();u.role=role;if(pin!=='')u.pin=pin;u.companyIds=cIds;u.color=color;}
+      else USERS.push({id:SU.uuid(),name:name.trim(),role:role,pin:pin,companyIds:cIds,color:color});
+      if(!_saveUsers()) return;
+      closeMo(); go('users'); toast('User saved.','success');
     }
   );
 
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
-  if(!confirm('Delete this user?')) return;
+  var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
+  if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
+  if(!confirm('Delete user "'+t.name+'"?')) return;
   USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
 }
 
@@ -667,7 +736,7 @@ function log(msg) {
 function toast(msg, durOrType, type) {
   var dur = durOrType;
   if (typeof durOrType === 'string') { type = durOrType; dur = undefined; }
-  toastEMS(msg, type || 'success', dur || 3000);
+  toastEMS(msg, type || 'success', dur || (CO && CO.toastDuration) || 3000);
 }
 
 function catTag(c) {
@@ -1999,346 +2068,6 @@ function printInv(id) {
 
 
 /* ══════════════════════════════════════════════════════
-   PRICE MATRIX
-══════════════════════════════════════════════════════ */
-function setPrice(bid, pid, val) {
-  if (!bid || !pid) return;
-  var key = bid + '_' + pid;
-  var n = parseFloat(val);
-  if (val === '' || val === null || isNaN(n) || n < 0) {
-    delete DB.prices[key];
-  } else {
-    DB.prices[key] = n;
-  }
-  persistDB();
-  try { gPmRender(); } catch(e) { var tb=document.getElementById('pm-tbody'); if(!tb) go('price'); }
-}
-
-function rPrice() {
-  const ab    = aB();
-  const cats = DB.products.reduce(function(acc,p){if(acc.indexOf(p.cat)<0)acc.push(p.cat);return acc;},[]);
-  const total = Object.keys(DB.prices).length;
-  const poss  = DB.products.length * ab.length;
-  return `
-  <div class="flex ic g2 mb3" style="flex-wrap:wrap">
-    <input id="pm-f" placeholder=" Filter products…" value="${esc(pmFilter)}" oninput="pmFilterInput(this.value)" style="width:220px">
-    <select id="pm-b" style="max-width:160px" onchange="pmBrand=this.value;setTimeout(function(){var tb=document.getElementById('pm-tbody');if(tb){pmBrand=document.getElementById('pm-b')?document.getElementById('pm-b').value:'';gPmRender();}else{go('price');}},50)">
-      <option value="">All Brands</option>
-      ${ab.map(b=>`<option value="${b.id}"${pmBrand===b.id?' selected':''}>${esc(b.n)}</option>`).join('')}
-    </select>
-    <span class="tag tA">${total} prices</span>
-    <span class="tx-sm tx-m">${(poss?total/poss*100:0).toFixed(0)}% coverage</span>
-  </div>
-  ${cats.map(cat=>{
-    let prods = DB.products.filter(p=>p.cat===cat);
-    if(pmFilter) prods = prods.filter(p=>p.n.toLowerCase().includes(pmFilter.toLowerCase())||p.spec.toLowerCase().includes(pmFilter.toLowerCase()));
-    if(!prods.length) return '';
-    let showB = pmBrand ? ab.filter(b=>b.id===pmBrand) : ab.filter(b=>prods.some(p=>DB.prices[b.id+'_'+p.id]!==undefined));
-    if(!showB.length) showB = ab.slice(0,8);
-    return `<div class="mb4">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:12.5px;font-weight:700;color:var(--o-text2);text-transform:uppercase;letter-spacing:.05em">${cat}</span><span class="tx-xs tx-m">${prods.length} products × ${showB.length} brands shown</span></div>
-      <div class="pm" style="overflow-x:auto;-webkit-overflow-scrolling:touch">
-      <table>
-        <thead><tr>
-          <th style="min-width:175px">Product / Spec</th>
-          ${showB.map(b=>`<th class="pm-hd">${esc(b.n)}</th>`).join('')}
-        </tr></thead>
-        <tbody>
-        ${prods.map(prod=>`<tr>
-          <td>
-            <div class="fw6 tx-sm">${esc(prod.n)}</div>
-            <div class="tx-xs tx-m">${esc(prod.spec)}</div>
-          </td>
-          ${showB.map(b=>{
-            const k=b.id+'_'+prod.id, v=DB.prices[k];
-            return`<td class="pm-cell${v!==undefined?' has':' miss'}">
-              <input type="number" min="0" value="${v||''}" placeholder="—"
-                title="${esc(b.n)} × ${esc(prod.n)}"
-                onfocus="this.select()"
-                onchange="pmSet('${k}',+this.value,this)">
-            </td>`;
-          }).join('')}
-        </tr>`).join('')}
-        </tbody>
-      </table>
-      </div>
-    </div>`;
-  }).join('')}`;
-}
-
-function pmSet(k, v, el) {
-  if (v>0) { DB.prices[k]=v; el.closest('td').className='pm-cell has'; }
-  else { delete DB.prices[k]; el.closest('td').className='pm-cell miss'; }
-  persistDB();
-}
-
-function addPriceMo() {
-  const ab = aB();
-  openMo('Add / Update Price',`
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div><span class="lbl">Product</span>
-        <select id="ap-p">${[...new Set(DB.products.map(p=>p.cat))].map(c=>`<optgroup label="${c}">${DB.products.filter(p=>p.cat===c).map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('')}</optgroup>`).join('')}</select>
-      </div>
-      <div><span class="lbl">Brand</span><select id="ap-b">${ab.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('')}</select></div>
-      <div><span class="lbl">Unit Price ₹</span><input type="number" id="ap-v" placeholder="0" min="0"></div>
-    </div>`,
-  ()=>{
-    const v = +document.getElementById('ap-v').value;
-    if(!v){ toast(' Enter a valid price'); return; }
-    DB.prices[document.getElementById('ap-b').value+'_'+document.getElementById('ap-p').value] = v;
-    closeMo(); go('price'); toast('✓ Price saved');
-  });
-}
-
-/* ══════════════════════════════════════════════════════
-   MASTERS
-══════════════════════════════════════════════════════ */
-function refreshMAdd() {
-  var btn = document.getElementById('m-addbtn'); if(!btn) return;
-  var lbl = {brands:'+ Add Brand', cats:'+ Add Category', products:'+ Add Product', boms:'+ Build Template'}[mTab] || '+ Add';
-  var fn  = {brands:'addBrand()', cats:'addCat()', products:'addProduct()', boms:'openBomBuilder(null)'}[mTab] || '';
-  btn.textContent = lbl;
-  if (fn) btn.setAttribute('onclick', fn);
-  btn.style.display = fn ? '' : 'none';
-}
-
-// BRANDS
-function rMBrands() {
-  var _bs = (typeof brandSearch!=='undefined') ? brandSearch : '';
-  var _bc = (typeof brandCatFilter!=='undefined') ? brandCatFilter : '';
-  var cats = ['Primary','Import','Indian','Own','Generic','Other'];
-
-  var list = DB.brands.filter(function(b){
-    if (_bs && !b.n.toLowerCase().includes(_bs.toLowerCase()) && !(b.note||'').toLowerCase().includes(_bs.toLowerCase())) return false;
-    if (_bc && b.cat!==_bc) return false;
-    return true;
-  });
-
-  var afs = [];
-  if (_bs) afs.push({label:'Search: '+_bs, remove:"brandSearch='';go('masters')"});
-  if (_bc) afs.push({label:'Cat: '+_bc,    remove:"brandCatFilter='';go('masters')"});
-
-  var searchBar = _osbHtml({
-    id:'br-osb', val:_bs, placeholder:'Search brand name or note…',
-    onInput:"brandSearch=this.value;go('masters')",
-    onClear:"brandSearch='';go('masters')",
-    activeFilters:afs,
-    filters:cats.map(function(c){
-      return {label:c, action:"brandCatFilter='"+(c==='Primary'&&_bc==='Primary'?'':c)+"';go('masters')", active:_bc===c};
-    }),
-    sortBys:[
-      {label:'Name A→Z',     action:"brandSort='n';brandSortDir=1;go('masters')",  active:true},
-      {label:'Category',     action:"brandSort='cat';brandSortDir=1;go('masters')", active:false},
-      {label:'Price Count ↓',action:"brandSort='pc';brandSortDir=-1;go('masters')", active:false},
-    ]
-  });
-
-  var rows = list.length ? list.map(function(b,bi){
-    var pc = Object.keys(DB.prices).filter(function(k){return k.startsWith(b.id+'_');}).length;
-    return '<tr class="'+(b.on?'':'ie-row')+'" style="'+(b.on?'':'opacity:.5')+'">'+
-      '<td><input class="fw7" value="'+esc(b.n)+'" placeholder="Brand name" onchange="DB.brands.find(function(x){return x.id===\''+b.id+'\'}).n=this.value;persistDB()" style="font-weight:700"></td>'+
-      '<td><select onchange="DB.brands.find(function(x){return x.id===\''+b.id+'\'}).cat=this.value;persistDB()">'+
-        cats.map(function(c){return '<option value="'+c+'"'+(b.cat===c?' selected':'')+'>'+c+'</option>';}).join('')+
-      '</select></td>'+
-      '<td><input value="'+esc(b.note||'')+'" placeholder="e.g. Italian brand, SPD specialist…" onchange="DB.brands.find(function(x){return x.id===\''+b.id+'\'}).note=this.value;persistDB()"></td>'+
-      '<td class="td-c"><input type="checkbox" '+(b.on?'checked':'')+' onchange="DB.brands.find(function(x){return x.id===\''+b.id+'\'}).on=this.checked?1:0;persistDB();go(\'masters\')"></td>'+
-      '<td class="td-c"><span class="badge '+(pc>0?'badge-ok':'badge-neu')+'">'+pc+'</span></td>'+
-      '<td class="td-actions"><button class="xs bR" onclick="delBrand(\''+b.id+'\')"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M8 7V4h4v3M9 10v6M11 10v6"/></svg></button></td>'+
-    '</tr>';
-  }).join('') :
-  '<tr><td colspan="6" class="empty" style="padding:28px">'+
-    '<div class="empty-ico">🏷️</div><div class="empty-title">No matching brands</div>'+
-    (afs.length?'<button class="sm bG mt2" onclick="brandSearch=\'\';brandCatFilter=\'\';go(\'masters\')">Clear filters</button>':'')+
-  '</td></tr>';
-
-  return '<div class="card" style="overflow:hidden">'+
-    '<div class="card-hdr">'+
-      '<div class="flex ic g2">'+
-        '<span class="fw7">Brands</span>'+
-        '<span class="badge badge-neu">'+DB.brands.length+' total</span>'+
-        '<span class="badge badge-ok">'+DB.brands.filter(function(b){return b.on;}).length+' active</span>'+
-      '</div>'+
-      '<button class="sm bA" onclick="addBrand()">+ Add Brand</button>'+
-    '</div>'+
-    '<div style="padding:10px 14px;border-bottom:1px solid var(--o-border2)">'+
-      '<div class="list-toolbar">'+searchBar+'</div>'+
-    '</div>'+
-    '<div class="tbl-scroll">'+
-      '<table class="iet">'+
-        '<thead><tr>'+
-          '<th style="min-width:130px">Brand Name</th>'+
-          '<th style="width:110px">Category</th>'+
-          '<th style="min-width:160px">Note / Description</th>'+
-          '<th style="width:60px" class="td-c">Active</th>'+
-          '<th style="width:70px" class="td-c">Prices</th>'+
-          '<th style="width:42px"></th>'+
-        '</tr></thead>'+
-        '<tbody>'+rows+'</tbody>'+
-      '</table>'+
-    '</div>'+
-    '<div class="notice mt2 mb2" style="margin:8px 14px;font-size:12px">'+
-      '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
-      'Edit inline. Uncheck Active to hide from dropdowns. Prices = count of brand-product price entries.'+
-    '</div>'+
-  '</div>';
-}
-
-function addBrand() {
-  openMo('+ Add Brand',
-    '<div style="display:flex;flex-direction:column;gap:10px">'+
-    '<div><span class="lbl">Brand Name *</span><input id="nb-name" placeholder="e.g. Schneider"></div>'+
-    '<div><span class="lbl">Category</span><select id="nb-cat">'+
-    ['Primary','Import','Indian','Own','Generic','Other'].map(function(c){return '<option>'+c+'</option>';}).join('')+
-    '</select></div>'+
-    '<div><span class="lbl">Note (optional)</span><input id="nb-note" placeholder="Country, specialty"></div>'+
-    '</div>',
-    function(){
-      var n=document.getElementById('nb-name').value.trim();
-      if(!n){toast(' Brand name required');return;}
-      DB.brands.push({id:'brand_'+uid(),n:n,cat:document.getElementById('nb-cat').value,on:1,note:document.getElementById('nb-note').value.trim()});
-      persistDB();closeMo();go('masters');
-      toast('✓ Brand '+n+' added');
-    }
-  );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='420px';var ni=document.getElementById('nb-name');if(ni)ni.focus();},30);
-}
-function delBrand(id) {
-  if(!confirm('Delete brand and all its prices?')) return;
-  DB.brands = DB.brands.filter(b=>b.id!==id);
-  Object.keys(DB.prices).filter(k=>k.startsWith(id+'_')).forEach(k=>delete DB.prices[k]);
-  persistDB(); go('masters');
-}
-
-// PRODUCTS
-function rMProds() {
-  var _ps  = (typeof prodSearch!=='undefined') ? prodSearch : '';
-  var _pc  = (typeof prodCatFilter!=='undefined') ? prodCatFilter : '';
-  var allCats = (DB.product_cats&&DB.product_cats.length) ? DB.product_cats :
-    DB.products.reduce(function(a,p){if(a.indexOf(p.cat)<0)a.push(p.cat);return a;},[]);
-
-  var list = DB.products.filter(function(p){
-    if (_ps && !(p.n+' '+(p.spec||'')+' '+(p.cat||'')).toLowerCase().includes(_ps.toLowerCase())) return false;
-    if (_pc && p.cat!==_pc) return false;
-    return true;
-  });
-
-  var afs = [];
-  if (_ps) afs.push({label:'Search: '+_ps, remove:"prodSearch='';go('masters')"});
-  if (_pc) afs.push({label:'Cat: '+_pc,    remove:"prodCatFilter='';go('masters')"});
-
-  var searchBar = _osbHtml({
-    id:'pr-osb', val:_ps, placeholder:'Search product name or spec…',
-    onInput:"prodSearch=this.value;go('masters')",
-    onClear:"prodSearch='';go('masters')",
-    activeFilters:afs,
-    filters:allCats.map(function(c){
-      return {label:c, action:"prodCatFilter='"+(c===_pc?'':c)+"';go('masters')", active:_pc===c};
-    }),
-    sortBys:[
-      {label:'Name A→Z',   action:"prodSort='n';prodSortDir=1;go('masters')",  active:true},
-      {label:'Category',   action:"prodSort='cat';prodSortDir=1;go('masters')", active:false},
-      {label:'Brand Count ↓', action:"prodSort='bc';prodSortDir=-1;go('masters')", active:false},
-    ]
-  });
-
-  var units = ['Nos','Mtr','Lot','Set','Pkg','Kg','Sqm','L'];
-  var rows = list.length ? list.map(function(p,pi){
-    var bc = DB.brands.filter(function(b){return DB.prices[b.id+'_'+p.id]!==undefined;}).length;
-    var realIdx = DB.products.indexOf(p);
-    return '<tr>'+
-      '<td><input class="fw6" value="'+esc(p.n)+'" placeholder="Product name" onchange="DB.products['+realIdx+'].n=this.value;persistDB()"></td>'+
-      '<td><select onchange="DB.products['+realIdx+'].cat=this.value;persistDB()">'+
-        allCats.map(function(c){return '<option value="'+c+'"'+(p.cat===c?' selected':'')+'>'+c+'</option>';}).join('')+
-        '<option value="Other"'+(allCats.indexOf(p.cat)<0?' selected':'')+'>Other</option>'+
-      '</select></td>'+
-      '<td><input value="'+esc(p.spec||'')+'" placeholder="e.g. 600V Type-2 40kA" onchange="DB.products['+realIdx+'].spec=this.value;persistDB()" style="font-size:12px"></td>'+
-      '<td><select onchange="DB.products['+realIdx+'].unit=this.value;persistDB()">'+
-        units.map(function(u){return '<option'+(p.unit===u?' selected':'')+'>'+u+'</option>';}).join('')+
-      '</select></td>'+
-      '<td class="td-c"><span class="badge '+(bc>0?'badge-ok':'badge-neu')+'">'+bc+'</span></td>'+
-      '<td class="td-actions"><button class="xs bR" onclick="delProd(\''+p.id+'\')"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M8 7V4h4v3M9 10v6M11 10v6"/></svg></button></td>'+
-    '</tr>';
-  }).join('') :
-  '<tr><td colspan="6" class="empty" style="padding:28px">'+
-    '<div class="empty-ico">📦</div><div class="empty-title">No matching products</div>'+
-    (afs.length?'<button class="sm bG mt2" onclick="prodSearch=\'\';prodCatFilter=\'\';go(\'masters\')">Clear filters</button>':'')+
-  '</td></tr>';
-
-  return '<div class="card" style="overflow:hidden">'+
-    '<div class="card-hdr">'+
-      '<div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-neu">'+DB.products.length+' items</span></div>'+
-      '<button class="sm bA" onclick="addProduct()">+ Add Product</button>'+
-    '</div>'+
-    '<div style="padding:10px 14px;border-bottom:1px solid var(--o-border2)">'+
-      '<div class="list-toolbar">'+searchBar+'</div>'+
-    '</div>'+
-    '<div class="tbl-scroll">'+
-      '<table class="iet">'+
-        '<thead><tr>'+
-          '<th style="min-width:155px">Product Name</th>'+
-          '<th style="width:120px">Category</th>'+
-          '<th style="min-width:180px">Default Spec</th>'+
-          '<th style="width:65px">Unit</th>'+
-          '<th style="width:70px" class="td-c">Brands</th>'+
-          '<th style="width:42px"></th>'+
-        '</tr></thead>'+
-        '<tbody>'+rows+'</tbody>'+
-      '</table>'+
-    '</div>'+
-    '<div class="notice mt2 mb2" style="margin:8px 14px;font-size:12px">'+
-      '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
-      'Edit inline. Brands = count of brands with price entries for this product.'+
-    '</div>'+
-  '</div>';
-}
-
-function addProduct() {
-  var cats=(DB.product_cats&&DB.product_cats.length)?DB.product_cats:
-    DB.products.reduce(function(a,p){if(a.indexOf(p.cat)<0)a.push(p.cat);return a;},[]);
-  openMo('+ Add Product',
-    '<div style="display:flex;flex-direction:column;gap:10px">'+
-    '<div><span class="lbl">Product Name *</span><input id="np-name" placeholder="e.g. DC MCB 16A 1000V"></div>'+
-    '<div class="gr2 g2"><div><span class="lbl">Category</span><select id="np-cat">'+cats.map(function(c){return '<option>'+esc(c)+'</option>';}).join('')+'</select></div>'+
-    '<div><span class="lbl">Unit</span><select id="np-unit"><option>Nos</option><option>Mtr</option><option>Lot</option><option>Set</option></select></div></div>'+
-    '<div><span class="lbl">Specification</span><input id="np-spec" placeholder="e.g. 16A 1000Vdc 4P 10kA"></div>'+
-    '</div>',
-    function(){
-      var n=document.getElementById('np-name').value.trim();
-      if(!n){toast(' Product name required');return;}
-      DB.products.push({id:'p_'+uid(),n:n,cat:document.getElementById('np-cat').value,
-        spec:document.getElementById('np-spec').value.trim()||'',
-        unit:document.getElementById('np-unit').value});
-      persistDB();closeMo();go('masters');
-      toast('✓ Product '+n+' added');
-    }
-  );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='480px';var ni=document.getElementById('np-name');if(ni)ni.focus();},30);
-}
-function delProd(id) {
-  if(!confirm('Delete product and all its prices?')) return;
-  DB.products = DB.products.filter(p=>p.id!==id);
-  Object.keys(DB.prices).filter(k=>k.endsWith('_'+id)).forEach(k=>delete DB.prices[k]);
-  persistDB();
-  go('masters');
-}
-
-function loadAndBuild(id) { if(!newQuote())return; if(!BLD.boms)BLD.boms=[]; if(!BLD.boms.length)BLD.boms=[newBomEntry('BOM 1')];BLD.activeBom=0; loadTmpl(id); BLD.step=2; go('build'); }
-
-function cloneBom(id) {
-  const t=gBom(id); if(!t) return;
-  var tc=JSON.parse(JSON.stringify(t)); tc.id='bom_'+uid(); tc.n='Copy of '+t.n; var c=tc;
-  DB.boms.push(c); persistDB(); go('masters'); toast('✓ Cloned: '+c.n);
-}
-
-function delBomTmpl(id) {
-  var inUse = BLD.boms && BLD.boms.some(function(b){return b.tmplId===id;});
-  var msg = 'Delete this BOM template?'+(inUse?' \u26a0 It is currently loaded in your active estimate.':'');
-  if(!confirm(msg)) return;
-  DB.boms = DB.boms.filter(function(b){return b.id!==id;});
-  go('masters'); persistDB();
-}
-
-/* ══════════════════════════════════════════════════════
    COLUMN RESIZING
 ══════════════════════════════════════════════════════ */
 function initResize() {
@@ -2403,6 +2132,7 @@ function openMo(a, b, c, d) {
 }
 function closeMo() {
   document.getElementById('mo').classList.remove('on');
+  if (window._moReset) window._moReset();
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');
   if(_moov) _moov.setAttribute('aria-hidden','true');
@@ -2448,7 +2178,6 @@ var CO = {
   sidebarMode:'show',      // show | hide | auto
   sidebarBg:  'solid',     // solid | gradient
   bgType:     'solid',     // solid | gradient | corporate | minimal | dark | nature | abstract
-  openNewTab: false,
   density:    'comfortable', // compact | comfortable | spacious
   // App settings
   gstRate:       18,
@@ -2467,7 +2196,7 @@ var CO = {
    ML - Master Lists: dropdowns across the app
 ===================================================== */
 var ML = {
-  customerTypes: ['Installer','EPC Contractor','Distributor','Retailer','Trader','Government','Individual','Other'],
+  customerTypes: ['Installer','EPC Contractor','Distributor','Retailer','Trader','Government','Direct','Individual','Other'],
   industries: ['Solar Energy','Electrical Contractor','Construction','Real Estate','Manufacturing','Agriculture','Telecom','IT / Technology','Other'],
   indiaStates: ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Chandigarh','Puducherry','Andaman & Nicobar','Dadra & Nagar Haveli','Daman & Diu','Lakshadweep'],
   paymentTerms: ['Advance 100%','70% Advance + 30% Before Dispatch','50% Advance + 50% on Delivery','30 Days Credit','45 Days Credit','60 Days Credit','90 Days Credit','COD','LC - Letter of Credit'],
@@ -2528,14 +2257,6 @@ function _rAppSettings() {
           '</div>'+
         '</div>'+
       '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Open Links in New Tab</div>'+
-          '<div class="appl-row-d">Sidebar nav opens pages in a new browser tab</div></div>'+
-        '<div class="appl-row-r">'+
-          '<label class="tgl"><input type="checkbox" id="co-newtab" '+(CO.openNewTab?'checked':'')+' onchange="CO.openNewTab=this.checked">'+
-          '<span class="tgl-s"></span></label>'+
-        '</div>'+
-      '</div>'+
     '</div>'+
     /* ── Typography ── */
     '<span class="appl-group" style="margin-top:16px"> Typography</span>'+
@@ -2585,14 +2306,12 @@ function _rAppSettings() {
       '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
       _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'CO.confirmDelete=this.checked;syncCOFromForm()')) +
-      _srow('Dense Table Rows', 'Use compact row height in all tables for more data on screen',
-        _stgl('co-dense', !!CO.denseTables, 'CO.denseTables=this.checked;syncCOFromForm()')) +
       _srow('Show GST on Quotes', 'Include GST calculation in quote summary panels',
         _stgl('co-show-gst', CO.showGST!==false, 'CO.showGST=this.checked;syncCOFromForm()')) +
       _srow('Round Totals', 'Round all quote totals to nearest rupee',
         _stgl('co-round', !!CO.roundTotals, 'CO.roundTotals=this.checked;syncCOFromForm()')) +
       _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(CO.autoSaveInt||90)+'" style="width:80px" class="finp" oninput="CO.autoSaveInt=+this.value;syncCOFromForm()"> s') +
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(CO.autoSaveInt||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
     '</div>' +
     /* ── Quote Defaults ── */
     '<span class="appl-group" style="margin-top:20px"> Quote Defaults</span>' +
@@ -2601,7 +2320,7 @@ function _rAppSettings() {
       _srow('GST Rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
         '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+coGstRate()+'" style="width:80px" class="finp" oninput="syncCOFromForm()"> %') +
       _srow('Default Discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+numOr(CO.defaultDisc,0)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+(CO.defaultDisc==null?0:CO.defaultDisc)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
     '</div>' +
     /* ── Display ── */
     '<span class="appl-group" style="margin-top:20px"> Display & Formatting</span>' +
@@ -2624,9 +2343,10 @@ function _rAppSettings() {
       '<div class="appl-section-hdr">CSV and report export preferences</div>' +
       _srow('CSV Separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
-          [',','Comma ( , )'],[';','Semicolon ( ; )'],['\\t','Tab']
+          [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
         ])) +
-    '</div>';
+    '</div>' +
+    rDataSettings();
 }
 
 function rProfile() {
@@ -2716,13 +2436,13 @@ function rProfile() {
           '</div>'+
           '<div style="display:flex;flex-direction:column;gap:11px">'+
             '<div style="display:grid;grid-template-columns:100px 1fr;gap:9px;align-items:end">'+
-              pFld('Default Markup % (on cost)','co-mgnd',coMarkupDefault(),"CO.marginDefault=Math.max(0,numOr(this.value,0))",'e.g. 20')+
+              pFld('Default Markup % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
             pFld('Payment Terms','co-terms',CO.termsDefault,"CO.termsDefault=this.value",'70% Advance + 30% Before Dispatch')+
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+
               pFld('Delivery Timeline','co-del',CO.deliveryDefault,"CO.deliveryDefault=this.value",'7-8 Working Days')+
-              pFld('Quote Validity','co-val',CO.validityDefault,"CO.validityDefault=this.value",'30 Days')+
+              pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Default Note on Quotation</span>'+
@@ -2827,89 +2547,61 @@ function syncCOFromForm() {
          'co-ifsc':'ifsc','co-upi':'upi','co-city':'city',
          'co-qpfx':'quotePrefx',
          'co-terms':'termsDefault','co-del':'deliveryDefault',
-         'co-val':'validityDefault','co-note':'noteDefault'};
-  var _mgEl = document.getElementById('co-mgnd');
-  if (_mgEl) CO.marginDefault = Math.max(0, numOr(_mgEl.value, 20));
-  var _setMap = {
-    'co-date-fmt':'dateFormat','co-csv-sep':'csvSep',
-    'co-autosave':'autoSaveInt','co-toast-dur':'toastDuration'
-  };
-  Object.keys(_setMap).forEach(function(id){
-    var el=document.getElementById(id); if(el) CO[_setMap[id]]=isNaN(+el.value)?el.value:+el.value;
+         'co-note':'noteDefault'};
+  // numeric fields: an empty or invalid entry never changes the saved value (and never turns into a default)
+  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650]};
+  var intervalChanged=false;
+  Object.keys(num).forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    var v=SU.parsePrice(el.value);
+    if(v===null||isNaN(v)){ el.style.borderColor='var(--err,#d9534f)'; return; }
+    el.style.borderColor='';
+    var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
+    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; }
+    else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
   });
-  /* money settings are numbers: GST 0..100 (0 allowed, empty keeps the old value), default discount 0..100 */
-  var _gEl=document.getElementById('co-gst-rate');
-  if(_gEl) CO.gstRate=(_gEl.value===''||isNaN(+_gEl.value))?coGstRate():Math.min(100,Math.max(0,+_gEl.value));
-  var _dEl=document.getElementById('co-default-disc');
-  if(_dEl) CO.defaultDisc=(_dEl.value===''||isNaN(+_dEl.value))?0:Math.min(100,Math.max(0,+_dEl.value));
-  var _chkMap={'co-confirm-del':'confirmDelete','co-dense':'denseTables','co-show-gst':'showGST','co-round':'roundTotals'};
+  var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
+  var cs=document.getElementById('co-csv-sep'); if(cs) CO.csvSep=cs.value;
+  var td=document.getElementById('co-toast-dur'); if(td&&isFinite(+td.value)) CO.toastDuration=+td.value;
+  var _chkMap={'co-confirm-del':'confirmDelete','co-show-gst':'showGST','co-round':'roundTotals'};
   Object.keys(_chkMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_chkMap[id]]=el.checked;
   });
   Object.keys(m).forEach(function(id){var el=document.getElementById(id);if(el)CO[m[id]]=el.value;});
+  if(intervalChanged) applyAutoSaveInterval();
+  if(PAGE==='settings'){ clearTimeout(window._setSaveT); window._setSaveT=setTimeout(persistCO,400); }   // the Settings page has no Save button: settings are saved as you change them
 }
 
 function saveCoProfile(){
-  if(PAGE!=='profile'){toast('\u26a0 Go to Company Profile to save.');return;}
+  if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
-  // Persist to localStorage
-  try {
-    var saved = {
-      name: document.getElementById('co-name')     ? document.getElementById('co-name').value     : CO.name,
-      tagline: document.getElementById('co-tag')   ? document.getElementById('co-tag').value       : CO.tagline,
-      address: document.getElementById('co-addr')  ? document.getElementById('co-addr').value      : CO.address,
-      phone:   document.getElementById('co-ph')    ? document.getElementById('co-ph').value        : CO.phone,
-      email:   document.getElementById('co-em')    ? document.getElementById('co-em').value        : CO.email,
-      website: document.getElementById('co-web')   ? document.getElementById('co-web').value       : CO.website,
-      gstin:   document.getElementById('co-gst')   ? document.getElementById('co-gst').value       : CO.gstin,
-      bank:    document.getElementById('co-bank')  ? document.getElementById('co-bank').value      : CO.bank,
-      ifsc:    document.getElementById('co-ifsc')  ? document.getElementById('co-ifsc').value      : CO.ifsc,
-      upi:     document.getElementById('co-upi')   ? document.getElementById('co-upi').value       : (CO.upi||''),
-      city:    document.getElementById('co-city')  ? document.getElementById('co-city').value      : (CO.city||''),
-      quotePrefx:      document.getElementById('co-qpfx')  ? document.getElementById('co-qpfx').value  : CO.quotePrefx,
-      termsDefault:    document.getElementById('co-terms') ? document.getElementById('co-terms').value : CO.termsDefault,
-      deliveryDefault: document.getElementById('co-del')   ? document.getElementById('co-del').value   : CO.deliveryDefault,
-      marginDefault:   document.getElementById('co-mgnd') ? Math.max(0, numOr(document.getElementById('co-mgnd').value, 20)) : coMarkupDefault(),
-      gstRate:         coGstRate(),
-      dateFormat:      CO.dateFormat||'DD/MM/YYYY',
-      csvSep:          CO.csvSep||',',
-      autoSaveInt:     CO.autoSaveInt||90,
-      toastDuration:   CO.toastDuration||3000,
-      defaultDisc:     Math.max(0, numOr(CO.defaultDisc, 0)),
-      confirmDelete:   CO.confirmDelete!==false,
-      denseTables:     !!CO.denseTables,
-      showGST:         CO.showGST!==false,
-      roundTotals:     !!CO.roundTotals,
-      validityDefault: document.getElementById('co-val')   ? document.getElementById('co-val').value   : CO.validityDefault,
-      noteDefault:     document.getElementById('co-note')  ? document.getElementById('co-note').value  : CO.noteDefault,
-      logoData: CO.logoData,
-      logoPos:  CO.logoPos,
-    };
-    // Sync all form fields first
-    Object.assign(CO, saved);
-    // Save logo separately (large data) and rest without logo
-    try {
-      localStorage.setItem(_ckey('co_logo'), saved.logoData || '');
-    } catch(le) {
-      // Logo too large for localStorage — store in memory only
-      toast(' Logo saved in memory only (too large for browser storage)');
+  if(!String(CO.name||'').trim()){toast('Company name is required.','warning');return;}
+  var wantLogo=CO.logoData||'', oldLogo='';
+  try{oldLogo=localStorage.getItem(_ckey('co_logo'))||'';}catch(e){}
+  var logoOk=true;
+  if(wantLogo!==oldLogo){
+    logoOk=_saveLogoIfChanged();
+    if(!logoOk){
+      CO.logoData=oldLogo;
+      var prev=document.getElementById('logo-preview');
+      if(prev) prev.innerHTML=oldLogo?'<img src="'+oldLogo+'" style="max-height:80px;max-width:200px;object-fit:contain" alt="Company logo">':'<span class="tx-m">No logo</span>';
     }
-    var savedNoLogo = Object.assign({}, saved, {logoData: '__ref__'});
-    localStorage.setItem(_ckey('co'), JSON.stringify(savedNoLogo));
-    toast('✓ Company Profile saved');
-    // Refresh preview in-place
-    var hprev = document.getElementById('co-hdr-preview');
-    if (hprev) hprev.innerHTML = coHeaderPreview();
-  } catch(e) {
-    toast(' Save failed: '+e.message);
   }
+  if(!lsWrite(_ckey('co'),JSON.stringify(_coRecord()),'the company profile')) return;
+  // keep the company list (header, switcher) in step with the profile
+  var rec=COMPANIES.find(function(c){return c.id===CURRENT_COMPANY_ID;});
+  if(rec){ ['name','tagline','address','phone','email','gstin'].forEach(function(k){rec[k]=CO[k]||'';}); _saveCompanies(); _updateHeaderUser(); }
+  if(logoOk) toast('Company Profile saved',3000,'success');
+  else toast('Profile saved, but the logo could NOT be saved (browser storage is full). The previous logo was kept.',9000,'error');
+  var hprev=document.getElementById('co-hdr-preview');
+  if(hprev) hprev.innerHTML=coHeaderPreview();
+  refreshProfileStatus();
 }
-
 
 function refreshProfileStatus() {
   var el = document.getElementById('co-save-status');
   if (el) {
-    var saved = !!localStorage.getItem('ms_co');
+    var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
     el.textContent = saved ? '✓ Profile saved to browser' : ' Not yet saved — click Save Profile';
     el.style.color = saved ? 'var(--T)' : 'var(--A)';
   }
@@ -3115,6 +2807,14 @@ function zeroRateItems(boms){
 function itemFromTmpl(i){
   var ov=(i.rate!==null&&i.rate!==undefined&&i.rate!==''&&!isNaN(+i.rate)&&+i.rate>0)?+i.rate:null;
   return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:ov,rate:gP(i.bid,i.pid),mr:numOr(i.mr,null),note:i.note||''};
+}
+/* quote item -> template item: keeps the hand-typed rate (as `rate`), the item markup (`mr`) and the note */
+function tmplItemFromQuoteItem(it){
+  var o={pid:it.pid,bid:it.bid,qty:it.qty};
+  if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr)&&+it.cr>0)o.rate=+it.cr;
+  if(it.mr!==null&&it.mr!==undefined&&it.mr!==''&&!isNaN(+it.mr))o.mr=+it.mr;
+  if(it.note)o.note=it.note;
+  return o;
 }
 /* Explicit "Refresh prices": re-read the price matrix into every row. Hand-typed rates (cr) are kept. */
 function refreshPrices(){
@@ -4499,483 +4199,6 @@ function printQ(id){
   var q=DB.quotes.find(function(q){return String(q.id)===String(id);});if(!q)return;
   printWithBOMSelector(quoteView(q,{useStored:true}));
 }
-
-/* ═══════════════════════════════════════════════════════════
-   SAVE BOM AS TEMPLATE
-═══════════════════════════════════════════════════════════ */
-/* quote item -> template item: keeps the hand-typed rate (as `rate`), the item markup (`mr`) and the note */
-function tmplItemFromQuoteItem(it){
-  var o={pid:it.pid,bid:it.bid,qty:it.qty};
-  if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr)&&+it.cr>0)o.rate=+it.cr;
-  if(it.mr!==null&&it.mr!==undefined&&it.mr!==''&&!isNaN(+it.mr))o.mr=+it.mr;
-  if(it.note)o.note=it.note;
-  return o;
-}
-function saveBomAsTemplate(){
-  var bom=activeBOM();
-  if(!(bom.items||[]).length){toast('\u26a0 Add components first');return;}
-  var cost=bomCostOf(bom);
-  var cats=['DCDB','ACDB','ACDB+NVR','ACDB+Isolator','Combiner Box','Custom'];
-  openMo('Save BOM as Template',
-    '<div style="display:flex;flex-direction:column;gap:11px">'+
-      '<div><span class="lbl">Template Name</span><input id="st-n" value="'+esc(bom.name)+'" placeholder="DCDB 2IN2OUT MST 1000V"></div>'+
-      '<div class="gr2" style="gap:10px"><div><span class="lbl">Category</span><select id="st-cat">'+cats.map(function(c){return '<option>'+c+'</option>';}).join('')+'</select></div>'+
-        '<div><span class="lbl">Specs</span><input id="st-sp" value="'+esc(bom.specs||'')+'" placeholder="2\u00d7MCB+SPD \u00b7 1000V"></div></div>'+
-      '<div style="background:var(--s2);border-radius:var(--r2);padding:10px 12px;font-size:12px;color:var(--t2)">'+bom.items.length+' components'+(_userCan('view_cost')?' \u00b7 Cost: \u20b9'+fmtm(cost):'')+'</div>'+
-    '</div>',
-    function(){
-      var name=document.getElementById('st-n').value.trim();
-      if(!name){toast('\u26a0 Enter a name');return;}
-      DB.boms.push({id:'custom_'+uid(),n:name,cat:document.getElementById('st-cat').value,specs:document.getElementById('st-sp').value,items:JSON.parse(JSON.stringify(bom.items)).map(tmplItemFromQuoteItem)});
-      persistDB();closeMo();toast('\u2713 Template saved: '+name);log('Template saved: '+name);
-    });
-}
-
-/* ═══════════════════════════════════════════════════════════
-   BOM TEMPLATE BUILDER (MASTERS)
-═══════════════════════════════════════════════════════════ */
-var _tmplItems=[];
-
-function tmplChangeProd(idx, pid){
-  if(!_tmplItems[idx]) return;
-  _tmplItems[idx].pid=pid;
-  _tmplItems[idx].customRate=null; // reset custom rate on product change
-  var bf=aB().filter(function(b){return DB.prices[b.id+'_'+pid]!==undefined;});
-  _tmplItems[idx].bid = bf.length ? bf[0].id : 'branded';
-  renderBomBuilder();
-}
-
-function tmplChangeBrand(idx, bid){
-  if(!_tmplItems[idx]) return;
-  _tmplItems[idx].bid=bid;
-  _tmplItems[idx].customRate=null; // reset custom rate, auto-fetch new brand rate
-  renderBomBuilder();
-}
-
-function tmplSetRate(idx, val, el){
-  if(!_tmplItems[idx]) return;
-  val = Math.max(0, +val || 0);
-  _tmplItems[idx].customRate = val;
-  if(el){
-    el.style.borderColor='var(--A)';
-    el.style.background='var(--Alt)';
-    el.style.fontWeight='700';
-  }
-  /* Update just the total cell — avoid full re-render which loses focus */
-  var qty = _tmplItems[idx].qty || 1;
-  var totEl = document.getElementById('bbt-tot-'+idx);
-  if (totEl) {
-    totEl.textContent = val > 0 ? '₹'+fmt(val*qty) : '—';
-    totEl.style.color = val > 0 ? 'var(--t0)' : 'var(--R)';
-  }
-  /* Update grand total */
-  var tot = document.getElementById('bb-total');
-  if (tot) {
-    var tc = _tmplItems.reduce(function(s,it){
-      var r=(it.customRate!==undefined&&it.customRate!==null)?it.customRate:(gP(it.bid,it.pid)||0);
-      return s+it.qty*r;
-    },0);
-    tot.innerHTML = '₹'+fmt(tc);
-  }
-}
-
-function tmplResetRate(idx){
-  if(!_tmplItems[idx]) return;
-  _tmplItems[idx].customRate=null;
-  var autoRate = gP(_tmplItems[idx].bid, _tmplItems[idx].pid)||0;
-  var qty = _tmplItems[idx].qty||1;
-  /* Update rate input visual */
-  var rateEl = document.getElementById('bbt-rate-'+idx);
-  if (rateEl) {
-    rateEl.value = autoRate;
-    rateEl.style.borderColor = 'var(--bdr)';
-    rateEl.style.background  = 'transparent';
-    rateEl.style.fontWeight  = '400';
-    rateEl.title = 'Auto-filled from Price Matrix';
-  }
-  /* Update total cell */
-  var totEl = document.getElementById('bbt-tot-'+idx);
-  if (totEl) {
-    totEl.textContent = autoRate > 0 ? '₹'+fmt(autoRate*qty) : '—';
-    totEl.style.color = autoRate > 0 ? 'var(--t0)' : 'var(--R)';
-  }
-  /* Rebuild the row to show "auto" label instead of reset button */
-  renderBomBuilder();
-  toast('↺ Rate reset to Price Matrix');
-}
-
-
-function tmplAddRow(){
-  /* Pick a smarter default: same pid as last row for quick repetition */
-  var last = _tmplItems.length ? _tmplItems[_tmplItems.length-1] : null;
-  _tmplItems.push({
-    pid: last ? last.pid : 'misc',
-    bid: last ? last.bid : 'branded',
-    qty: 1,
-    customRate: null
-  });
-  renderBomBuilder();
-  /* Scroll the modal to show the new row */
-  setTimeout(function(){
-    var wrap = document.getElementById('bb-table-wrap');
-    if (wrap) wrap.scrollTop = wrap.scrollHeight;
-    var mb = document.querySelector('.mo-bx');
-    if (mb) mb.scrollTop = mb.scrollHeight;
-  }, 30);
-}
-
-function renderBomBuilder(){
-  var tbody = document.getElementById('bb-tbody');
-  var tot   = document.getElementById('bb-total');
-  if (!tbody) return;
-
-  if (!_tmplItems.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--t3);font-size:12.5px">'+
-      '<div style="font-size:28px;margin-bottom:8px"></div>'+
-      'No components yet.<br>Click <b>+ Add Row</b> below to add items.</td></tr>';
-    if (tot) tot.innerHTML = '₹0';
-    return;
-  }
-
-  var ab   = aB();
-  /* Build product option groups once (reused per row) */
-  var cats = [];
-  DB.products.forEach(function(p){ if (cats.indexOf(p.cat) < 0) cats.push(p.cat); });
-
-  var rows = _tmplItems.map(function(it, i) {
-    var prod      = gPr(it.pid);
-    var pricedB   = ab.filter(function(b){ return DB.prices[b.id+'_'+it.pid] !== undefined; });
-    var otherB    = ab.filter(function(b){ return DB.prices[b.id+'_'+it.pid] === undefined; });
-    var autoRate  = gP(it.bid, it.pid) || 0;
-    var isCustom  = (it.customRate !== undefined && it.customRate !== null);
-    var dispRate  = isCustom ? it.customRate : autoRate;
-    var hasPriceBadge = autoRate > 0 ? '' : '<span style="font-size:9px;color:var(--R);margin-left:4px">No price</span>';
-
-    var prodSel = cats.map(function(c){
-      return '<optgroup label="'+c+'">'+
-        DB.products.filter(function(p){ return p.cat===c; }).map(function(p){
-          return '<option value="'+p.id+'"'+(it.pid===p.id?' selected':'')+'>'+esc(p.n)+'</option>';
-        }).join('')+
-      '</optgroup>';
-    }).join('');
-
-    var brandSel =
-      (pricedB.length
-        ? '<optgroup label="\u2713 Has Price">'+
-            pricedB.map(function(b){
-              return '<option value="'+b.id+'"'+(it.bid===b.id?' selected':'')+'>'+
-                esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+it.pid])+'</option>';
-            }).join('')+
-          '</optgroup>'
-        : '') +
-      (otherB.length
-        ? '<optgroup label="No Price">'+
-            otherB.map(function(b){
-              return '<option value="'+b.id+'"'+(it.bid===b.id?' selected':'')+
-                ' style="color:var(--t3)">'+esc(b.n)+'</option>';
-            }).join('')+
-          '</optgroup>'
-        : '');
-
-    return '<tr style="border-bottom:1px solid var(--bdr)">'+
-      /* # + delete */
-      '<td style="padding:5px 6px;color:var(--t3);font-size:11px;text-align:center;width:28px">'+
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:1px">'+
-          '<span>'+(i+1)+'</span>'+
-          '<button onclick="_tmplItems.splice('+i+',1);renderBomBuilder()" '+
-            'style="border:none;background:none;cursor:pointer;color:var(--R);font-size:13px;line-height:1;padding:0" '+
-            'title="Remove row">\u00d7</button>'+
-        '</div>'+
-      '</td>'+
-      /* Product select + spec below */
-      '<td style="padding:4px 6px">'+
-        '<select style="min-width:155px;font-size:12.5px;font-weight:600;width:100%" '+
-          'onchange="tmplChangeProd('+i+',this.value)">'+prodSel+'</select>'+
-        (prod && prod.spec
-          ? '<div style="font-size:10px;color:var(--t3);padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">'+esc(prod.spec)+'</div>'
-          : '')+
-        hasPriceBadge+
-      '</td>'+
-      /* Brand select */
-      '<td style="padding:4px 6px">'+
-        '<select style="min-width:100px;font-size:12px" '+
-          'onchange="tmplChangeBrand('+i+',this.value)">'+brandSel+'</select>'+
-      '</td>'+
-      /* Qty */
-      '<td style="padding:4px 6px">'+
-        '<input type="number" value="'+it.qty+'" min="1" '+
-          'style="width:52px;text-align:center;font-size:13px;font-weight:600;padding:3px 5px;border:1.5px solid var(--bdr);border-radius:var(--r)" '+
-          'onchange="_tmplItems['+i+'].qty=Math.max(1,+this.value||1);renderBomBuilder()">'+
-      '</td>'+
-      /* Rate */
-      '<td style="padding:4px 6px">'+
-        '<div style="display:flex;align-items:center;gap:3px">'+
-          '<input type="number" value="'+dispRate+'" min="0" id="bbt-rate-'+i+'" '+
-            'style="width:75px;text-align:right;font-size:13px;padding:3px 6px;'+
-            'border:1.5px solid '+(isCustom?'var(--A)':'var(--bdr)')+';'+
-            'border-radius:var(--r);background:'+(isCustom?'var(--Alt)':'transparent')+';'+
-            'font-weight:'+(isCustom?'700':'400')+'" '+
-            'title="'+(isCustom?'Custom rate \u2014 \u21ba to reset':'Auto-filled from Price Matrix')+'" '+
-            'onchange="tmplSetRate('+i+',+this.value,this)">'+
-          (isCustom
-            ? '<button onclick="tmplResetRate('+i+')" title="Reset to Price Matrix" '+
-                'style="border:none;background:none;cursor:pointer;color:var(--A);font-size:14px;padding:1px 2px">\u21ba</button>'
-            : '<span style="font-size:9px;color:var(--t3)">auto</span>')+
-        '</div>'+
-      '</td>'+
-      /* Total */
-      '<td id="bbt-tot-'+i+'" style="padding:4px 6px;text-align:right;font-family:monospace;font-weight:600;'+
-        'color:'+(dispRate>0?'var(--t0)':'var(--R)')+'">'+
-        (dispRate>0?'\u20b9'+fmt(dispRate*it.qty):'—')+
-      '</td>'+
-    '</tr>';
-  }).join('');
-
-  tbody.innerHTML = rows;
-
-  var tc = _tmplItems.reduce(function(s, it){
-    var r = (it.customRate !== undefined && it.customRate !== null) ? it.customRate : (gP(it.bid,it.pid)||0);
-    return s + it.qty * r;
-  }, 0);
-  if (tot) tot.innerHTML = '\u20b9' + fmt(tc);
-}
-
-
-function openBomGroupManager() {
-  function _renderGrps() {
-    var g = (DB.bomGroups && DB.bomGroups.length) ? DB.bomGroups : ['DCDB','ACDB','ACDB+NVR','NVR','ACDB Combiner','Custom'];
-    return g.map(function(grp, i){
-      var cnt = DB.boms.filter(function(b){return b.cat===grp;}).length;
-      return '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bdr)">'+
-        '<span style="flex:1;font-size:13.5px;font-weight:500">'+catTag(grp)+' <span style="color:var(--t3);font-size:11px">'+cnt+' BOMs</span></span>'+
-        '<input id="gg-'+i+'" value="'+esc(grp)+'" style="width:160px;padding:5px 9px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;background:var(--sf);color:var(--t0);font-family:var(--ft)" onchange="DB.bomGroups['+i+']=this.value.trim();DB.boms.forEach(function(b){if(b.cat===\''+grp+'\')b.cat=this.value.trim();}.bind(this));persistDB();">'+
-        '<button class="xs bR" onclick="'+
-          '(function(){'+
-            'var g=DB.bomGroups['+i+'];'+
-            'var used=DB.boms.filter(function(b){return b.cat===g;}).length;'+
-            'if(used&&!confirm(\'Delete group \\"\''+'+g+\'\\"\\ ('+cnt+' BOMs will become uncategorised)?\')){return;}'+
-            'DB.boms.forEach(function(b){if(b.cat===g)b.cat=\'Custom\';});'+
-            'DB.bomGroups.splice('+i+',1);'+
-            'persistDB();go(\'masters\');'+
-          '})()'+
-        '"></button>'+
-      '</div>';
-    }).join('');
-  }
-  if(!DB.bomGroups||!DB.bomGroups.length) DB.bomGroups=['DCDB','ACDB','ACDB+NVR','NVR','ACDB Combiner','Custom'];
-  openMo(' Manage BOM Groups',
-    '<div id="ggr-wrap" style="border:1px solid var(--bdr);border-radius:10px;overflow:hidden;margin-bottom:12px">'+
-      _renderGrps()+
-    '</div>'+
-    '<div style="display:flex;gap:8px">'+
-      '<input id="gg-new" class="finp" placeholder="New group name…" style="flex:1">'+
-      '<button class="sm bA" onclick="'+
-        '(function(){'+
-          'var n=document.getElementById(\'gg-new\').value.trim();'+
-          'if(!n){toast(\'\\u26a0 Enter a group name\');return;}'+
-          'if(!DB.bomGroups)DB.bomGroups=[];'+
-          'if(DB.bomGroups.indexOf(n)>=0){toast(\'\\u26a0 Group already exists\');return;}'+
-          'DB.bomGroups.push(n);persistDB();'+
-          'document.getElementById(\'gg-new\').value=\'\';'+
-          'document.getElementById(\'ggr-wrap\').innerHTML=\'reloading\';'+
-          'go(\'masters\');'+
-        '})()'+
-      '">+ Add</button>'+
-    '</div>',
-    null);
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='520px';},30);
-}
-
-function openBomBuilder(tmplId){
-  var t=tmplId?gBom(tmplId):null;
-  var cats=(DB.bomGroups&&DB.bomGroups.length)?DB.bomGroups:['DCDB','ACDB','ACDB+NVR','NVR','ACDB Combiner','Custom'];
-  _tmplItems=(t&&t.items)?t.items.map(function(it){return {pid:it.pid,bid:it.bid,qty:it.qty,customRate:(it.rate||null),mr:it.mr,note:it.note};}):[{pid:'misc',bid:'branded',qty:1,customRate:null}];
-  openMo(t?'Edit: '+esc(t.n):'Create New BOM Template',
-    '<div style="display:flex;flex-direction:column;gap:12px">'+
-      '<div class="mo-field-group">'+
-        '<div class="mo-field-row"><span class="mo-field-lbl req">Template Name</span>'+
-          '<div class="mo-field-val"><input id="bb-name" value="'+(t?esc(t.n):'')+'" placeholder="DCDB 2IN2OUT MST 1000V"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span>'+
-          '<div class="mo-field-val"><select id="bb-cat">'+cats.map(function(c){return '<option'+(t&&t.cat===c?' selected':'')+'>'+c+'</option>';}).join('')+'</select></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span>'+
-          '<div class="mo-field-val"><input id="bb-specs" value="'+(t?esc(t.specs||''):'')+'" placeholder="2×MCB+SPD · 1000V"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span>'+
-          '<div class="mo-field-val"><input id="bb-tags" value="'+(t&&t.tags?esc(t.tags.join(',')):'')+'" placeholder="solar,25kw,rooftop"></div></div>'+
-      '</div>'+
-      '<div id="bb-table-wrap" style="border:1.5px solid var(--bd2);border-radius:var(--ui-r2);overflow:hidden">>'+
-        '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
-          '<thead style="background:var(--s2)"><tr><th style="padding:6px 8px;width:22px;text-align:left">#</th><th style="padding:6px 8px">Product</th><th style="padding:6px 8px;width:110px">Brand</th><th style="padding:6px 8px;width:56px;text-align:center">Qty</th><th style="padding:6px 8px;width:80px;text-align:right">Rate</th><th style="padding:6px 8px;width:85px;text-align:right">Total</th><th style="padding:6px 8px;width:30px"></th></tr></thead>'+
-          '<tbody id="bb-tbody"></tbody>'+
-          '<tfoot><tr style="background:var(--Alt)"><td colspan="5" style="padding:7px 8px;text-align:right;font-weight:700;color:var(--Adk)">Total Landing</td><td style="padding:7px 8px;text-align:right;font-family:monospace;font-weight:700;color:var(--A)" id="bb-total">\u20b90</td><td></td></tr></tfoot>'+
-        '</table>'+
-        '<button onclick="tmplAddRow()" style="width:100%;padding:7px;background:var(--s1);border:none;border-top:1.5px dashed var(--bdr);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">+ Add Row</button>'+
-      '</div>'+
-    '</div>',
-    function(){
-      var name=document.getElementById('bb-name').value.trim();
-      if(!name){toast('\u26a0 Enter name');return;}
-      if(!_tmplItems.length){toast('\u26a0 Add components');return;}
-      var items=_tmplItems.map(function(it){var obj={pid:it.pid,bid:it.bid,qty:it.qty};if(it.customRate!==null&&it.customRate!==undefined)obj.rate=it.customRate;if(it.mr!==null&&it.mr!==undefined)obj.mr=it.mr;if(it.note)obj.note=it.note;return obj;});
-      if(t){t.n=name;t.cat=document.getElementById('bb-cat').value;t.specs=document.getElementById('bb-specs').value;t.items=items;t.tags=(document.getElementById('bb-tags').value||'').split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);toast('\u2713 Updated: '+name);}
-      else{DB.boms.push({id:'custom_'+uid(),n:name,cat:document.getElementById('bb-cat').value,specs:document.getElementById('bb-specs').value,items:items,tags:(document.getElementById('bb-tags').value||'').split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean)});toast('\u2713 Created: '+name);}
-      log((t?'Updated':'Created')+' template: '+name);persistDB();closeMo();go('masters');
-    });
-  setTimeout(function(){
-    var mb = document.querySelector('.mo-bx');
-    if (mb) {
-      mb.style.maxWidth = '760px';
-      mb.style.maxHeight = '90vh';
-    }
-    // Set footer buttons for BOM builder
-    var mf = document.getElementById('mo-f');
-    if (mf) {
-      mf.innerHTML =
-        '<button class="sm" onclick="closeMo()">Cancel</button>' +
-        '<button class="sm bT" onclick="tmplAddRow()">+ Add Row</button>' +
-        '<button class="bA" onclick="moOk()"> Save Template</button>';
-    }
-    renderBomBuilder();
-  }, 80);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   rMBoms OVERRIDE
-═══════════════════════════════════════════════════════════ */
-function rMBoms(){
-  var _bmQ = (typeof bomSearch!=='undefined' && bomSearch) ? bomSearch.toLowerCase() : '';
-  var _btag = (typeof _bomTagFilter!=='undefined' && _bomTagFilter) ? _bomTagFilter.toLowerCase() : '';
-  var allBoms = DB.boms.filter(function(t){
-    if(_bmQ && (t.n+' '+t.cat+' '+(t.specs||'')).toLowerCase().indexOf(_bmQ)<0) return false;
-    if(_btag && !(t.tags&&t.tags.some(function(tg){return tg.indexOf(_btag)>=0;}))) return false;
-    return true;
-  });
-  /* Collect all unique tags */
-  var allTags=[]; DB.boms.forEach(function(t){(t.tags||[]).forEach(function(tg){if(allTags.indexOf(tg)<0)allTags.push(tg);});});
-  var bomSBar = '<div class="flex col g2 mb3">'+
-    '<div class="flex ic g2">'+
-    '<input placeholder="\uD83D\uDD0D Search templates\u2026" value="'+esc(_bmQ)+'" '+
-    'oninput="bomSearch=this.value;go(\'masters\')" '+
-    'onkeydown="if(event.key===\'Escape\'){bomSearch=\'\';this.value=\'\';go(\'masters\')}" '+
-    'style="flex:1;padding:7px 11px;border:1px solid var(--bdr);border-radius:var(--r2);background:var(--s0);font-family:inherit;font-size:13px;color:var(--t0)">'+
-    '<span class="tx-xs tx-m">'+allBoms.length+' template'+(allBoms.length!==1?'s':'')+'</span>'+
-    '</div>'+
-    (allTags.length?'<div class="flex ic g1" style="flex-wrap:wrap">'+
-      '<span style="font-size:11px;font-weight:600;color:var(--t3);white-space:nowrap"> Tags:</span>'+
-      allTags.map(function(tg){
-        var on=_btag===tg;
-        return '<button class="xs'+(on?' bA':'')+'" onclick="_bomTagFilter='+(on?'\'\'':'\'' +tg+ '\'')+'\';go(\'masters\')">'+esc(tg)+'</button>';
-      }).join('')+
-      (_btag?'<button class="xs" onclick="_bomTagFilter=\'\';go(\'masters\')"> Clear</button>':'')+
-    '</div>':'')+
-  '</div>';
-  if (!allBoms.length) return bomSBar+'<div class="empty card p4"><div class="fw6">No matching templates</div><button class="sm bG mt3" onclick="bomSearch=\'\';go(\'masters\')">Clear Search</button></div>';
-  return bomSBar+'<div class="flex col g3">'+
-    '<div class="flex ic jb"><div style="font-size:12.5px;color:var(--t2)">'+allBoms.length+(allBoms.length!==DB.boms.length?' of '+DB.boms.length:'')+' templates · click ▶ to expand</div>'+
-      '<button class="sm bA" onclick="openBomBuilder(null)">+ Build New Template</button>'+
-      '<button class="sm" onclick="openBomGroupManager()"> Manage Groups</button></div>'+
-    '<div class="card" style="overflow:hidden"><table>'+
-      '<thead><tr>'+
-        '<th style="width:22px"></th>'+
-        '<th style="min-width:180px">Template Name</th>'+
-        '<th style="width:90px">Category</th>'+
-        '<th style="min-width:150px">Specs</th>'+
-        '<th style="width:52px;text-align:center" class="xs-cell">Items</th>'+
-        '<th style="width:88px;text-align:right">Est. Cost ₹</th>'+
-        '<th style="width:160px">Actions</th>'+
-      '</tr></thead>'+
-      '<tbody class="hov" id="bom-tmpl-tbody">'+
-      allBoms.map(function(t, ti){
-        var cost=tmplCost(t);
-        var isC=t.id.indexOf('custom_')===0||t.id.indexOf('bom_')===0;
-        var mainRow='<tr id="btr-'+ti+'" style="cursor:pointer" onclick="toggleBomRow('+ti+')">'+
-          '<td style="text-align:center;color:var(--t3);font-size:12px;width:22px;user-select:none">'+
-            '<span id="btr-ico-'+ti+'">▶</span>'+
-          '</td>'+
-          '<td class="fw7 tx-sm">'+esc(t.n)+(isC?'<span class="tag tA" style="margin-left:5px;font-size:9px">Custom</span>':'')+((t.tags&&t.tags.length)?t.tags.map(function(tg){return '<span style="display:inline-block;background:var(--Plt);color:var(--P);border-radius:10px;font-size:9px;padding:1px 6px;margin-left:3px;font-weight:700">'+esc(tg)+'</span>';}).join(''):'')+'</td>'+
-          '<td>'+catTag(t.cat)+'</td>'+
-          '<td class="tx-xs tx-m">'+esc(t.specs)+'</td>'+
-          '<td style="text-align:center;font-weight:700">'+t.items.length+'</td>'+
-          '<td class="mono tx-r">₹'+fmt(cost)+'</td>'+
-          '<td onclick="event.stopPropagation()"><div class="flex g1">'+
-            '<button class="xs bA" onclick="openBomBuilder(this.dataset.id)" data-id="'+t.id+'">\u270F Edit</button>'+
-            '<button class="xs bT" onclick="loadAndBuild(this.dataset.id)" data-id="'+t.id+'">Load</button>'+
-            '<button class="xs" onclick="cloneBom(this.dataset.id)" data-id="'+t.id+'">Clone</button>'+
-            '<button class="xs bR" onclick="delBomTmpl(this.dataset.id)" data-id="'+t.id+'">\u00d7</button>'+
-          '</div></td>'+
-        '</tr>';
-        /* Expanded sub-row with all line items */
-        var itemRows=t.items.map(function(it,ii){
-          var p=gPr(it.pid), b=gB(it.bid), rate=tmplRate(it);
-          return '<tr style="background:var(--s1);border-bottom:1px solid var(--bdr)">'+
-            '<td></td>'+
-            '<td colspan="2" style="padding:5px 10px 5px 28px;font-size:12px">'+
-              '<span style="color:var(--t3);margin-right:6px">'+(ii+1)+'.</span>'+
-              '<span class="fw6">'+(p?esc(p.n):esc(it.pid))+'</span>'+
-              (p&&p.spec?'<span style="color:var(--t3);font-size:11px;margin-left:6px">'+esc(p.spec)+'</span>':'')+'</td>'+
-            '<td style="padding:5px 10px;font-size:12px;color:var(--t2)">'+(b?esc(b.n):'—')+'</td>'+
-            '<td style="text-align:center;font-weight:700;font-size:12px">'+it.qty+'</td>'+
-            '<td class="mono tx-r" style="font-size:12px;color:var(--t2)">'+
-              (rate?'₹'+fmt(rate):'<span style="color:var(--R)">No price</span>')+
-            '</td>'+
-            '<td style="font-size:12px;font-family:monospace;text-align:right;color:var(--t0)">'+
-              (rate?'₹'+fmt(rate*it.qty):'—')+'</td>'+
-          '</tr>';
-        }).join('');
-        var subRow='<tr id="btr-sub-'+ti+'" style="display:none">'+
-          '<td colspan="7" style="padding:0">'+
-            '<table style="width:100%;border-collapse:collapse">'+
-              itemRows+
-              '<tr style="background:var(--Alt);border-top:1.5px solid var(--Amd)">'+
-                '<td colspan="4" style="padding:6px 10px 6px 28px;font-size:11.5px;font-weight:700;color:var(--Adk)">Total Landing Cost</td>'+
-                '<td></td>'+
-                '<td></td>'+
-                '<td class="mono" style="padding:6px 10px;text-align:right;font-weight:800;color:var(--A);font-size:13px">₹'+fmt(cost)+'</td>'+
-              '</tr>'+
-            '</table>'+
-          '</td>'+
-        '</tr>';
-        return mainRow+subRow;
-      }).join('')+
-      '</tbody></table>'+
-    '</div>'+
-  '</div>';
-}
-
-function toggleBomRow(idx) {
-  var sub = document.getElementById('btr-sub-'+idx);
-  var ico = document.getElementById('btr-ico-'+idx);
-  if (!sub) return;
-  var open = sub.style.display === 'none' || sub.style.display === '';
-  sub.style.display = open ? 'table-row' : 'none';
-  if (ico) ico.textContent = open ? '▼' : '▶';
-}
-
-
-/* ═══════════════════════════════════════════════════════════
-   CATEGORIES MASTER
-═══════════════════════════════════════════════════════════ */
-function rMCats(){
-  var cats=DB.product_cats||[];
-  return '<div class="flex ic jb" style="margin-bottom:12px">'+
-      '<div class="flex ic g2"><span class="fw7 tx-sm">Categories</span><span style="font-size:11px;color:var(--t3)">'+cats.length+' categories</span></div>'+
-      ''+
-    '</div>'+
-    '<div style="background:var(--s2);border:1.5px solid var(--bdr);border-radius:var(--r2);padding:12px 14px;font-size:13px;color:var(--t2);margin-bottom:14px;line-height:1.65">Manage product categories used in Product Master and BOM Builder. <b style="color:var(--t1)">Edit inline</b>, add or delete.</div>'+
-    '<div class="cat-grid">'+
-    cats.map(function(c,i){
-      return '<div class="cat-card"><span style="width:20px;height:20px;border-radius:50%;background:var(--Alt);color:var(--Adk);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">'+(i+1)+'</span>'+
-        '<input value="'+esc(c)+'" oninput="DB.product_cats['+i+']=this.value" onblur="persistDB()">'+
-        '<button class="xs bR" onclick="delCat('+i+')">\u00d7</button></div>';
-    }).join('')+
-    '</div>'+
-    '<div class="flex ic jb mt2">'+
-    '<div style="font-size:11.5px;color:var(--t2)"><b>Tip:</b> Edits auto-save on blur.</div>'+
-    '<button class="sm bT" onclick="persistDB();toast(\'\u2713 Categories saved\')">Save</button>'+
-    '</div>';
-}
-function addCat(){if(!DB.product_cats)DB.product_cats=[];DB.product_cats.push('New Category');persistDB();go('masters');toast('✓ Category added');}
-function delCat(i){var n=DB.product_cats[i];if(!confirm('Delete "'+n+'"? Products move to Others.'))return;DB.product_cats.splice(i,1);DB.products.forEach(function(p){if(p.cat===n)p.cat='Others';});persistDB();go('masters');toast('Category deleted');}
-
 function onProd(sel, id) {
   var _bom = activeBOM();
   if (!_bom) return;
@@ -5012,26 +4235,6 @@ function onProd(sel, id) {
 var DEFAULT_PRODUCT_CATS = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];
 if (!DB.product_cats) DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
 
-// Masters page: tab bar + active tab content
-function rMasters() {
-  var k = mTab || 'brands';
-  var content = k==='cats'?rMCats():k==='products'?rMProds():k==='boms'?rMBoms():rMBrands();
-  var tabs = [
-    ['brands','Brands'],['cats','Categories'],['products','Products'],['boms','BOM Templates']
-  ];
-  var th = '';
-  for(var i=0;i<tabs.length;i++){
-    var cls = 'mtab'+(k===tabs[i][0]?' on':'');
-    th += '<button class="'+cls+'" data-k="'+tabs[i][0]+'" onclick="switchMTab(this.dataset.k)">'+tabs[i][1]+'</button>';
-  }
-  return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0">'+
-    '<div class="mtabs" style="flex:1;margin-bottom:0">'+th+'</div>'+
-    '<button class="bA sm" id="m-addbtn" style="flex-shrink:0;margin:0 0 0 10px">+ Add</button>'+
-  '</div>'+
-  '<div style="margin-bottom:18px"></div>'+
-  content;
-}
-function switchMTab(t){mTab=t;go('masters');}
 
 
 /* ─────────────────────────────────────────────────────────────
@@ -5354,155 +4557,6 @@ document.addEventListener('keydown', function(e) {
   }
 });
 
-// ── FIX PRICE MATRIX FILTER (debounce, no full re-render) ─────
-var _pmDebounce = null;
-function pmFilterInput(val) {
-  pmFilter = val;
-  clearTimeout(_pmDebounce);
-  _pmDebounce = setTimeout(function() { gPmRender(); }, 180);
-}
-function gPmRender() {
-  // Re-render only the price table body, not the whole page
-  var ab = aB();
-  var cats = DB.products.reduce(function(acc,p){if(acc.indexOf(p.cat)<0)acc.push(p.cat);return acc;},[]);
-  var filtered = DB.products.filter(function(p) {
-    var lq = pmFilter.toLowerCase();
-    if (!lq) return true;
-    var text = (p.n + ' ' + p.cat + ' ' + (p.spec||'')).toLowerCase();
-    return text.includes(lq);
-  });
-  if (pmBrand && typeof pmBrand === 'string' && ab.some(function(b){return b.id===pmBrand;})) { ab = ab.filter(function(b){ return b.id===pmBrand; }); } else if (pmBrand) { pmBrand = ''; }
-  var tbody = document.getElementById('pm-tbody');
-  if (!tbody) { go('price'); return; }
-  tbody.innerHTML = filtered.map(function(p){
-    return '<tr><td class="fw6 tx-sm">'+esc(p.n)+'</td><td class="tx-xs tx-m">'+esc(p.cat)+'</td><td class="tx-xs tx-m">'+esc(p.spec||'')+'</td>'+
-      ab.map(function(b){
-        var k = b.id+'_'+p.id;
-        var v = DB.prices[k];
-        return '<td style="text-align:right"><div class="pm-c">'+
-          '<input type="number" value="'+(v||'')+'" placeholder="\u2014" min="0" class="pm-i" '+
-          'onchange="setPrice(\''+b.id+'\',\''+p.id+'\',+this.value)" '+
-          'onfocus="this.select()" style="text-align:right;width:75px">'+
-          '</div></td>';
-      }).join('')+
-    '</tr>';
-  }).join('');
-}
-
-/* ─── DATA PERSISTENCE ───────────────────────────────────── */
-function persistDB() {
-  try {
-    var snap = {
-      // Strip large base64 doc data before saving to ms_db (stored separately)
-      customers: (DB.customers||[]).map(function(c){
-        if (!c.documents || !c.documents.some(function(d){return d.data;})) return c;
-        var slim=Object.assign({},c);
-        slim.documents=c.documents.map(function(d){return Object.assign({},d,{data:d.data?'__docref__:'+d.type+':'+d.name:null});});
-        return slim;
-      }),
-      quotes:      DB.quotes,
-      counters:    DB.counters   || { quote: 0, invoice: {} },   // quote / invoice sequences: only grow, never reused
-      invoices:    DB.invoices   || [],
-      purchases:   DB.purchases  || [],
-      prices:      DB.prices,
-      activity:    (DB.activity  || []).slice(0, 100),
-      customBoms:  DB.boms.filter(function(b){ return b.id && (b.id.indexOf('custom_')===0||b.id.indexOf('bom_')===0); }),
-      product_cats: DB.product_cats || [],
-      brands_custom: DB.brands.filter(function(b){return b.id&&b.id.indexOf('brand_')===0;}),
-      pricelists: DB.pricelists || [],
-      bomGroups:  DB.bomGroups  || []
-    };
-    localStorage.setItem(_ckey('db'), JSON.stringify(snap));
-    // Store doc data separately (can exceed ms_db budget)
-    try {
-      var docStore = {};
-      (DB.customers||[]).forEach(function(c){
-        (c.documents||[]).forEach(function(d,i){ if(d.data) docStore[c.id+'_'+i]=d.data; });
-      });
-      localStorage.setItem('ms_docs', JSON.stringify(docStore));
-    } catch(de) { /* doc storage full — ignore */ }
-  } catch(e) {
-    console.warn('persistDB failed:',e.message);
-    if(e.name==='QuotaExceededError'||e.code===22){
-      toast('\u26a0 Storage full! Data NOT saved. Export CSV now.',6000);
-    } else { toast('\u26a0 Save failed: '+e.message,4000); }
-  }
-}
-// Dev-only sample data (js/dev-seed.js): localhost + empty masters + not switched off.
-var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {} };
-function _clone(o) { return JSON.parse(JSON.stringify(o)); }
-function _applyDevSeed() {
-  try {
-    var host = location.hostname;
-    var isLocal = (host === '127.0.0.1' || host === 'localhost');
-    var off = false;
-    try { off = !!localStorage.getItem('ms_dev_seed_off'); } catch (e) {}
-    var empty = !DB.brands.length && !DB.products.length && !DB.boms.length && !Object.keys(DB.prices).length;
-    if (isLocal && empty && !off && window.DEV_SEED) {
-      DB.brands   = _clone(window.DEV_SEED.brands   || []);
-      DB.products = _clone(window.DEV_SEED.products || []);
-      DB.boms     = _clone(window.DEV_SEED.boms     || []);
-      DB.prices   = _clone(window.DEV_SEED.prices   || {});
-    }
-  } catch (e) { console.warn('dev seed failed:', e.message); }
-  _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices });
-}
-// Back to a clean state before loading a company's saved data, so nothing leaks between companies.
-function _resetDBCollections() {
-  DB.customers = []; DB.quotes = []; DB.invoices = []; DB.purchases = [];
-  DB.counters = { quote: 0, invoice: {} };
-  DB.activity = []; DB.pricelists = [];
-  DB.bomGroups = undefined;
-  DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
-  DB.brands   = _clone(_BASE_MASTERS.brands);
-  DB.products = _clone(_BASE_MASTERS.products);
-  DB.boms     = _clone(_BASE_MASTERS.boms);
-  DB.prices   = _clone(_BASE_MASTERS.prices);
-}
-function restoreDB() {
-  _resetDBCollections();
-  try { if (!window.localStorage) return;
-    var raw = localStorage.getItem(_ckey('db'));
-    if (!raw) return;
-    var snap = JSON.parse(raw);
-    if (Array.isArray(snap.customers))  DB.customers  = snap.customers;
-    if (Array.isArray(snap.quotes))     DB.quotes     = snap.quotes;
-    if (snap.counters && typeof snap.counters === 'object') DB.counters = snap.counters;
-    if (Array.isArray(snap.invoices))   DB.invoices   = snap.invoices;
-    if (Array.isArray(snap.purchases))  DB.purchases  = snap.purchases;
-    if (Array.isArray(snap.activity))   DB.activity   = snap.activity;
-    if (Array.isArray(snap.pricelists)) DB.pricelists = snap.pricelists;
-    if (Array.isArray(snap.bomGroups))  DB.bomGroups  = snap.bomGroups;
-    // Restore doc data from separate key
-    try {
-      var docRaw = localStorage.getItem(_ckey('docs'));
-      if (docRaw) {
-        var docStore = JSON.parse(docRaw);
-        (DB.customers||[]).forEach(function(c){
-          (c.documents||[]).forEach(function(d,i){
-            if (d.data && d.data.indexOf('__docref__:')=== 0) {
-              d.data = docStore[c.id+'_'+i] || null;
-            }
-          });
-        });
-      }
-    } catch(de) {}
-    if (snap.prices && typeof snap.prices === 'object') DB.prices = snap.prices;
-    if (snap.customBoms) snap.customBoms.forEach(function(b){
-      if (b && b.id && !DB.boms.find(function(x){return x.id===b.id;})) {
-        if (!b.items) b.items = [];
-        DB.boms.push(b);
-      }
-    });
-    if (Array.isArray(snap.product_cats)) DB.product_cats = snap.product_cats;
-    _normaliseSalesData();
-    if (snap.brands_custom && snap.brands_custom.length) {
-      snap.brands_custom.forEach(function(cb){
-        if (cb && cb.id && !DB.brands.find(function(b){ return b.id===cb.id; })) DB.brands.push(cb);
-      });
-    }
-  } catch(e) { console.warn('restoreDB failed:', e.message); setTimeout(function(){toast('\u26a0 Could not load saved data: '+e.message,5000);},1000); }
-}
 
 // Bring older saved quotes / invoices to the current shape (idempotent, runs after every load):
 // one lowercase status set, inv.no (not invno), payments array, due dates, counters caught up with existing numbers.
@@ -5645,7 +4699,7 @@ function _initApp() {
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
   setTimeout(checkDraftRestore, 800);
-  setInterval(autoSaveSchedule, (CO.autoSaveInt||90)*1000); // autosave every 90s
+  applyAutoSaveInterval();
   window.addEventListener('beforeunload', function(){if(_autoSaveDirty&&PAGE==='build')autoSaveNow();});
   // Responsive nav toggle for mobile
   var navBtn  = document.getElementById('nav-toggle');
@@ -5820,458 +4874,6 @@ function showQuickRef() {
    Discount · Expiry Alerts · WhatsApp/Email Share · Dark Mode
 ═══════════════════════════════════════════════════════════════ */
 
-/* ── 1. CUSTOMER DATABASE ─────────────────────────────────── */
-function rCustomers() {
-  var _cs = (typeof custSearch!=='undefined') ? custSearch : '';
-  var _ct = (typeof custTypeFilter!=='undefined') ? custTypeFilter : '';
-  var _csort = (typeof custSort!=='undefined') ? custSort : 'name';
-  var _csortD = (typeof custSortDir!=='undefined') ? custSortDir : 1;
-
-  var total = DB.customers.length;
-  var installers = DB.customers.filter(function(c){return c.type==='Installer';}).length;
-  var withDocs   = DB.customers.filter(function(c){return (c.documents||[]).length>0;}).length;
-  var withPl     = DB.customers.filter(function(c){
-    return DB.pricelists.some(function(pl){return pl.assignedTo===c.id;});
-  }).length;
-
-  /* KPIs */
-  var kpiRow = '<div class="kpi-row-4">'+
-    ['<div class="kpi" onclick="custTypeFilter=\'\';go(\'customers\')"><div class="kpi-l">All Customers</div><div class="kpi-v">'+total+'</div></div>',
-     '<div class="kpi" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="kpi-l">Installers</div><div class="kpi-v tT">'+installers+'</div></div>',
-     '<div class="kpi"><div class="kpi-l">With Documents</div><div class="kpi-v tB">'+withDocs+'</div></div>',
-     '<div class="kpi hl"><div class="kpi-l">With Pricelist</div><div class="kpi-v">'+withPl+'</div></div>'
-    ].join('')+'</div>';
-
-  /* Active filter pills */
-  var afs = [];
-  if (_ct) afs.push({label:'Type: '+_ct, remove:"custTypeFilter='';go('customers')"});
-  if (_cs)  afs.push({label:'Search: '+_cs, remove:"custSearch='';go('customers')"});
-
-  var searchBar = _osbHtml({
-    id:'cust-osb', val:_cs, placeholder:'Search name, firm, phone, city, GSTIN…',
-    onInput:"custSearch=this.value;go('customers')",
-    onClear:"custSearch='';go('customers')",
-    activeFilters:afs,
-    filters:[
-      {label:'Installers', action:"custTypeFilter='Installer';go('customers')", active:_ct==='Installer'},
-      {label:'Dealers',    action:"custTypeFilter='Dealer';go('customers')",    active:_ct==='Dealer'},
-      {label:'Direct',     action:"custTypeFilter='Direct';go('customers')",    active:_ct==='Direct'},
-      {label:'With Documents', action:"custTypeFilter='_docs';go('customers')", active:_ct==='_docs'},
-      {label:'With Pricelist', action:"custTypeFilter='_pl';go('customers')",   active:_ct==='_pl'},
-    ],
-    groupBys:[],
-    sortBys:[
-      {label:'Name A→Z',      action:"custSort='name';custSortDir=1;go('customers')",    active:_csort==='name', dir:'asc'},
-      {label:'Name Z→A',      action:"custSort='name';custSortDir=-1;go('customers')",   active:_csort==='name'&&_csortD===-1, dir:'desc'},
-      {label:'City',          action:"custSort='city';custSortDir=1;go('customers')",    active:_csort==='city'},
-      {label:'Rating ↓',      action:"custSort='rating';custSortDir=-1;go('customers')", active:_csort==='rating'},
-      {label:'Recent First',  action:"custSort='id';custSortDir=-1;go('customers')",     active:_csort==='id'},
-    ]
-  });
-
-  /* Filter & sort */
-  var list = DB.customers.filter(function(c){
-    if (_cs && !(c.name+' '+(c.firm||'')+' '+(c.phone||'')+' '+(c.city||'')+' '+(c.gstin||'')+' '+(c.type||'')).toLowerCase().includes(_cs.toLowerCase())) return false;
-    if (_ct==='Installer') return c.type==='Installer';
-    if (_ct==='Dealer')    return c.type==='Dealer';
-    if (_ct==='Direct')    return c.type==='Direct';
-    if (_ct==='_docs')     return (c.documents||[]).length>0;
-    if (_ct==='_pl')       return DB.pricelists.some(function(pl){return pl.assignedTo===c.id;});
-    return true;
-  }).sort(function(a,b){
-    var av=a[_csort]||'', bv=b[_csort]||'';
-    return _csortD*(av<bv?-1:av>bv?1:0);
-  });
-
-  /* Table */
-  var tableRows = list.length ? list.map(function(c){
-    var qcnt   = DB.quotes.filter(function(q){return q.customer===c.name;}).length;
-    var docCnt = (c.documents||[]).length;
-    var stars  = '★'.repeat(+(c.rating||3))+'☆'.repeat(5-+(c.rating||3));
-    var typeTag = c.type ? '<span class="badge badge-info" style="font-size:10px">'+esc(c.type)+'</span>' : '';
-    return '<tr onclick="openEditCustomer(\''+c.id+'\')" style="cursor:pointer">'+
-      '<td><div class="cust-name">'+esc(c.name)+'</div>'+
-           '<div class="cust-firm">'+(c.firm?esc(c.firm):'')+'</div>'+
-           (typeTag?'<div style="margin-top:3px">'+typeTag+'</div>':'')+
-      '</td>'+
-      '<td class="cust-phone">'+(c.phone?esc(c.phone):'<span class="tx-m">—</span>')+'</td>'+
-      '<td class="cust-meta">'+(c.city?esc(c.city)+(c.state?', '+esc(c.state):''):'<span class="tx-m">—</span>')+'</td>'+
-      '<td class="td-num" style="font-size:11.5px">'+(c.gstin?'<span class="mono tx-sm">'+esc(c.gstin)+'</span>':'<span class="tx-m">—</span>')+'</td>'+
-      '<td class="td-c"><span style="color:var(--warn);letter-spacing:-1px;font-size:11px">'+stars+'</span></td>'+
-      '<td class="td-c"><span class="badge '+(qcnt>0?'badge-A':'badge-neu')+'">'+qcnt+'</span></td>'+
-      '<td class="td-c">'+(docCnt>0?'<span class="badge badge-info">'+docCnt+'</span>':'<span class="tx-m">—</span>')+'</td>'+
-      '<td class="td-actions">'+
-        '<button class="xs bG" onclick="event.stopPropagation();openEditCustomer(\''+c.id+'\')">Edit</button> '+
-        '<button class="xs bR" onclick="event.stopPropagation();deleteCustomer(\''+c.id+'\')">Del</button>'+
-      '</td>'+
-    '</tr>';
-  }).join('') :
-  '<tr><td colspan="8" class="empty" style="padding:32px"><div class="empty-ico">👤</div><div class="empty-title">'+(_cs||_ct?'No matching customers':'No customers yet')+'</div>'+(_cs||_ct?'<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>':'<button class="bA mt2" onclick="openAddCustomer()">+ Add First Customer</button>')+'</td></tr>';
-
-  var toolbar = '<div class="list-toolbar">'+searchBar+
-    '<div class="filter-col">'+
-      '<select class="finp" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter by type">'+
-        ['','Installer','Dealer','Direct','EPC','Other'].map(function(t){
-          return '<option value="'+t+'"'+(_ct===t?' selected':'')+'>'+( t||'All Types')+'</option>';
-        }).join('')+
-      '</select>'+
-      '<button class="sm bA" onclick="openAddCustomer()">+ Add Customer</button>'+
-      '<button class="sm" onclick="exportCustomersCSV()" title="Export CSV"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14l6 4 6-4M4 10l6 4 6-4M10 2v8"/></svg> CSV</button>'+
-    '</div>'+
-    '<span class="list-count">'+list.length+(list.length!==total?' of '+total:'')+' customers</span>'+
-  '</div>';
-
-  return '<div class="mod-wrap">'+kpiRow+toolbar+
-    '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
-      '<table class="mod-table">'+
-        '<thead><tr>'+
-          '<th>Name / Firm</th><th>Phone</th><th>City / State</th>'+
-          '<th>GSTIN</th><th class="td-c">Rating</th><th class="td-c">Quotes</th><th class="td-c">Docs</th>'+
-          '<th style="width:130px">Actions</th>'+
-        '</tr></thead>'+
-        '<tbody>'+tableRows+'</tbody>'+
-      '</table>'+
-    '</div></div></div>';
-}
-
-
-function openEditCustomer(id) {
-  var c = DB.customers.find(function(x){return x.id==id;}); 
-  if (!c) return;
-  openMo('Edit Customer — ' + esc(c.name),
-    '<div class="fm-row"><div>'+
-    '<label class="fm-label">Name<span class="fm-req">*</span></label>'+
-    '<input class="finp" id="ec-name" value="'+esc(c.name||'')+'" placeholder="Full name">'+
-    '</div><div>'+
-    '<label class="fm-label">Firm / Company</label>'+
-    '<input class="finp" id="ec-firm" value="'+esc(c.firm||'')+'" placeholder="Company name">'+
-    '</div></div>'+
-    '<div class="fm-row"><div>'+
-    '<label class="fm-label">Phone</label>'+
-    '<input class="finp" id="ec-phone" value="'+esc(c.phone||'')+'" placeholder="+91 00000 00000">'+
-    '</div><div>'+
-    '<label class="fm-label">Email</label>'+
-    '<input class="finp" id="ec-email" value="'+esc(c.email||'')+'" placeholder="email@example.com">'+
-    '</div></div>'+
-    '<div class="fm-row"><div>'+
-    '<label class="fm-label">City</label>'+
-    '<input class="finp" id="ec-city" value="'+esc(c.city||'')+'">'+
-    '</div><div>'+
-    '<label class="fm-label">State</label>'+
-    '<input class="finp" id="ec-state" value="'+esc(c.state||'')+'">'+
-    '</div><div>'+
-    '<label class="fm-label">Type</label>'+
-    '<select class="finp" id="ec-type">'+
-    ['Installer','EPC','Developer','End User','Dealer','Other'].map(function(t){return '<option'+(c.type===t?' selected':'')+'>'+t+'</option>';}).join('')+
-    '</select>'+
-    '</div></div>'+
-    '<div class="fm-row"><div>'+
-    '<label class="fm-label">GSTIN</label>'+
-    '<input class="finp" id="ec-gstin" value="'+esc(c.gstin||'')+'" placeholder="24AAAAA0000A1Z5">'+
-    '</div><div>'+
-    '<label class="fm-label">Rating</label>'+
-    '<select class="finp" id="ec-rating">'+
-    ['A+','A','B+','B','C'].map(function(r){return '<option'+(c.rating===r?' selected':'')+'>'+r+'</option>';}).join('')+
-    '</select>'+
-    '</div></div>'+
-    '<textarea class="finp" id="ec-note" rows="2" placeholder="Notes…" style="resize:vertical">'+esc(c.note||'')+'</textarea>',
-    function() {
-      var name = (document.getElementById('ec-name')||{}).value||'';
-      if (!name.trim()) { toast('Name required'); return; }
-      c.name    = name.trim();
-      c.firm    = (document.getElementById('ec-firm')||{}).value||'';
-      c.phone   = (document.getElementById('ec-phone')||{}).value||'';
-      c.email   = (document.getElementById('ec-email')||{}).value||'';
-      c.city    = (document.getElementById('ec-city')||{}).value||'';
-      c.state   = (document.getElementById('ec-state')||{}).value||'';
-      c.gstin   = (document.getElementById('ec-gstin')||{}).value||'';
-      c.type    = (document.getElementById('ec-type')||{}).value||'';
-      c.rating  = (document.getElementById('ec-rating')||{}).value||'';
-      c.note    = (document.getElementById('ec-note')||{}).value||'';
-      persistDB(); closeMo(); toast('Customer updated'); go('customers');
-    }, 'Save Changes'
-  );
-}
-
-function openAddCustomer(prefill) {
-  var c = prefill || {id:'',name:'',firm:'',phone:'',email:'',city:'',address:'',gstin:''};
-  var isEdit = !!c.id;
-  var _tab = 0;
-  // Tab renderer
-  function _moTabs(active) {
-    var tabs = ['General','Business','Documents','Pricelist'];
-    return '<div class="mo-tabs">' +
-      tabs.map(function(t,i){
-        return '<button class="mo-tab'+(i===active?' on':'')+'" onclick="window._cTab='+i+';window._rerenderCustMo&&window._rerenderCustMo()">'+t+'</button>';
-      }).join('') +
-    '</div>';
-  }
-  function _buildBody(tab) {
-    var stateOpts = [''].concat(ML.indiaStates).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.state===s?' selected':'')+'>'+esc(s||'Select state...')+'</option>';
-    }).join('');
-    var custTypeOpts = [''].concat(ML.customerTypes).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.type===s?' selected':'')+'>'+esc(s||'Select type...')+'</option>';
-    }).join('');
-    var industryOpts = [''].concat(ML.industries).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.industry===s?' selected':'')+'>'+esc(s||'Select industry...')+'</option>';
-    }).join('');
-    var payTermOpts = [''].concat(ML.paymentTerms).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.payTerms===s?' selected':'')+'>'+esc(s||'Select terms...')+'</option>';
-    }).join('');
-    var gstTypeOpts = [''].concat(ML.gstTypes).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.gstType===s?' selected':'')+'>'+esc(s||'Select GST type...')+'</option>';
-    }).join('');
-    var ratingOpts = [''].concat(ML.ratings).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.rating===s?' selected':'')+'>'+esc(s||'No rating')+'</option>';
-    }).join('');
-    var priorityOpts = [''].concat(ML.priorities).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.priority===s?' selected':'')+'>'+esc(s||'Select...')+'</option>';
-    }).join('');
-    var sourceOpts = [''].concat(ML.leadSources).map(function(s){
-      return '<option value="'+esc(s)+'"'+(c.source===s?' selected':'')+'>'+esc(s||'Select source...')+'</option>';
-    }).join('');
-    var doctypeOpts = ML.docTypes.map(function(s){
-      return '<option value="'+esc(s)+'">'+esc(s)+'</option>';
-    }).join('');
-
-    if (tab === 0) { // General
-      return '<div class="mo-section">' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83D\uDC64</span><span class="mo-section-title">Contact Information</span></div>' +
-        '<div class="mo-field-group">' +
-          '<div class="mo-field-row"><span class="mo-field-lbl req">Contact Name</span><div class="mo-field-val"><input id="c-name" value="'+esc(c.name||'')+'" placeholder="Rajesh Patel"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Firm / Company</span><div class="mo-field-val"><input id="c-firm" value="'+esc(c.firm||'')+'" placeholder="Solar Systems Pvt Ltd"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl req">Mobile</span><div class="mo-field-val"><input id="c-phone" value="'+esc(c.phone||'')+'" placeholder="+91 98765 43210"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Alternate Phone</span><div class="mo-field-val"><input id="c-phone2" value="'+esc(c.phone2||'')+'" placeholder="+91 98765 43211"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input type="email" id="c-email" value="'+esc(c.email||'')+'" placeholder="rajesh@example.com"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="c-web" value="'+esc(c.website||'')+'" placeholder="www.example.com"></div></div>' +
-        '</div>' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83D\uDCCD</span><span class="mo-section-title">Address</span></div>' +
-        '<div class="mo-field-group">' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><textarea id="c-addr" rows="2" style="resize:vertical">'+esc(c.address||'')+'</textarea></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">City</span><div class="mo-field-val"><input id="c-city" value="'+esc(c.city||'')+'" placeholder="Ahmedabad"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">State</span><div class="mo-field-val"><select id="c-state">'+stateOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">PIN Code</span><div class="mo-field-val"><input id="c-pin" value="'+esc(c.pin||'')+'" placeholder="380015" maxlength="6"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Country</span><div class="mo-field-val"><input id="c-country" value="'+(esc(c.country||'India'))+'"></div></div>' +
-        '</div>' +
-      '</div>';
-    }
-    if (tab === 1) { // Business
-      return '<div class="mo-section">' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83C\uDFE2</span><span class="mo-section-title">Business Details</span></div>' +
-        '<div class="mo-field-group">' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Customer Type</span><div class="mo-field-val"><select id="c-type">'+custTypeOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Industry</span><div class="mo-field-val"><select id="c-industry">'+industryOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="c-gstin" value="'+esc(c.gstin||'')+'" placeholder="24AAAAA0000A1Z5" maxlength="15"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">GST Type</span><div class="mo-field-val"><select id="c-gsttype">'+gstTypeOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">PAN</span><div class="mo-field-val"><input id="c-pan" value="'+esc(c.pan||'')+'" placeholder="AAAAA9999A" maxlength="10"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Payment Terms</span><div class="mo-field-val"><select id="c-terms">'+payTermOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Credit Limit (\u20b9)</span><div class="mo-field-val"><input type="number" id="c-credit" value="'+(c.creditLimit||'')+'" placeholder="100000" min="0"></div></div>' +
-        '</div>' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\u2605</span><span class="mo-section-title">CRM</span></div>' +
-        '<div class="mo-field-group">' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Rating</span><div class="mo-field-val"><select id="c-rating">'+ratingOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Priority</span><div class="mo-field-val"><select id="c-priority">'+priorityOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Lead Source</span><div class="mo-field-val"><select id="c-source">'+sourceOpts+'</select></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="c-tags" value="'+esc((c.tags||[]).join(','))+'" placeholder="installer, ahmedabad, tier1"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Salesperson</span><div class="mo-field-val"><input id="c-sales" value="'+esc(c.salesperson||'')+'" placeholder="Sanket / Mehul"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><div class="mo-field-val"><textarea id="c-notes" rows="2" style="resize:vertical">'+esc(c.notes||'')+'</textarea></div></div>' +
-        '</div>' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83C\uDFE6</span><span class="mo-section-title">Bank Details</span></div>' +
-        '<div class="mo-field-group">' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Account No.</span><div class="mo-field-val"><input id="c-bank" value="'+esc(c.bank||'')+'" placeholder="Account number"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">IFSC</span><div class="mo-field-val"><input id="c-ifsc" value="'+esc(c.ifsc||'')+'" placeholder="SBIN0001234"></div></div>' +
-          '<div class="mo-field-row"><span class="mo-field-lbl">Bank Name</span><div class="mo-field-val"><input id="c-bankname" value="'+esc(c.bankName||'')+'" placeholder="SBI / HDFC / ICICI"></div></div>' +
-        '</div>' +
-      '</div>';
-    }
-    if (tab === 2) { // Documents
-      var docs = c.documents || [];
-      var docRows = docs.length ? docs.map(function(d,i){
-        return '<div class="doc-item">' +
-          '<span class="doc-item-ico">'+_docIcon(d.type)+'</span>' +
-          '<div class="doc-item-info">' +
-            '<div class="doc-item-name">'+esc(d.name)+'</div>' +
-            '<div class="doc-item-meta">'+esc(d.type)+' · Added '+d.added+'</div>' +
-          '</div>' +
-          '<div style="display:flex;gap:6px">' +
-            (d.data ? '<button class="xs bT" onclick="_custDocView('+JSON.stringify(c.id||'__new__')+','+i+')">\uD83D\uDC41 View</button>' : '') +
-            '<button class="xs bR" onclick="_custDocDel('+i+')">Del</button>' +
-          '</div>' +
-        '</div>';
-      }).join('') :
-        '<div style="text-align:center;padding:24px;color:var(--t3)"><div style="font-size:28px;margin-bottom:8px">\uD83D\uDCC2</div><div>No documents attached yet</div></div>';
-      return '<div class="mo-section">' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83D\uDCC1</span><span class="mo-section-title">Customer Documents</span></div>' +
-        '<div class="mo-field-group" id="doc-list">'+docRows+'</div>' +
-        '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px">' +
-          '<div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach New Document</div>' +
-          '<div class="mo-field-row" style="border:none;padding:0;margin-bottom:8px"><span class="mo-field-lbl">Document Type</span><div class="mo-field-val"><select id="doc-type">'+doctypeOpts+'</select></div></div>' +
-          '<div class="mo-field-row" style="border:none;padding:0;margin-bottom:8px"><span class="mo-field-lbl">Document Name</span><div class="mo-field-val"><input id="doc-name" placeholder="e.g. GST Certificate 2024-25"></div></div>' +
-          '<div class="mo-field-row" style="border:none;padding:0;margin-bottom:10px"><span class="mo-field-lbl">Upload File</span><div class="mo-field-val"><input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png" style="font-size:12px"></div></div>' +
-          '<button class="sm bA" style="width:100%" onclick="_custDocAdd()">+ Attach Document</button>' +
-        '</div>' +
-      '</div>';
-    }
-    if (tab === 3) { // Pricelist
-      var custPls = DB.pricelists.filter(function(pl){return pl.assignedTo===c.id;});
-      var allPls  = DB.pricelists.filter(function(pl){return !pl.assignedTo;});
-      return '<div class="mo-section">' +
-        '<div class="mo-section-hdr"><span class="mo-section-ico">\uD83D\uDCB0</span><span class="mo-section-title">Assigned Pricelists</span></div>' +
-        (custPls.length ? custPls.map(function(pl){
-          return '<div class="mo-field-group">' +
-            '<div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">'+esc(pl.name)+'</span></div>' +
-            '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="tag tA">'+esc(pl.type||'Standard')+'</span></div>' +
-            '<div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>'+Object.keys(pl.prices).length+'</span></div>' +
-            '<div class="mo-field-row" style="justify-content:flex-end">' +
-              '<button class="xs bR" onclick="_custUnassignPl(\''+pl.id+'\')">Unassign</button>' +
-              '<button class="xs bT" onclick="exportTplCSV(\''+pl.id+'\')" style="margin-left:5px">\u2B07 Export</button>' +
-            '</div>' +
-          '</div>';
-        }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No pricelists assigned.</div>') +
-        '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-ico">+</span><span class="mo-section-title">Assign Existing Pricelist</span></div>' +
-        (allPls.length ?
-          '<div class="mo-field-group">' +
-            '<div class="mo-field-row"><span class="mo-field-lbl">Pricelist</span><div class="mo-field-val"><select id="c-pl-assign"><option value="">Select...</option>'+allPls.map(function(pl){return '<option value="'+pl.id+'">'+esc(pl.name)+'</option>';}).join('')+'</select></div></div>' +
-            '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm bA" onclick="_custAssignPl()">Assign</button></div>' +
-          '</div>'
-        : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No unassigned pricelists available. <button class="xs bT" onclick="closeMo();savePricelistTpl()">+ Create New</button></div>') +
-        '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-ico">\uD83D\uDC64</span><span class="mo-section-title">Generate Customer Pricelist</span></div>' +
-        '<div style="margin-top:8px"><button class="sm bG" style="width:100%" onclick="closeMo();openCustomerPricelist()">Generate & Export Customer Pricelist (CSV)</button></div>' +
-      '</div>';
-    }
-    return '';
-  }
-
-  // Temporary state during modal
-  window._cTab = 0;
-  window._cDocs = JSON.parse(JSON.stringify(c.documents || []));
-
-  window._rerenderCustMo = function() {
-    var mb = document.getElementById('mo-b');
-    if (mb) mb.innerHTML = _moTabs(_cTab) + _buildBody(_cTab);
-  };
-  window._docIcon = function(type) {
-    var m = {'GST Certificate':'\uD83D\uDCDC','PAN Card':'\uD83D\uDCCB','Trade License':'\uD83C\uDFF7','Bank Statement':'\uD83C\uDFE6'};
-    return m[type] || '\uD83D\uDCC4';
-  };
-  window._custDocAdd = function() {
-    var type = (document.getElementById('doc-type')||{value:''}).value;
-    var name = ((document.getElementById('doc-name')||{value:''}).value||'').trim() || type;
-    var fileEl = document.getElementById('doc-file');
-    var file = fileEl && fileEl.files && fileEl.files[0];
-    if (!type) { toast('\u26a0 Select document type'); return; }
-    if (file) {
-      if (file.size > 512*1024) {
-        toast('\u26a0 Max 512KB per doc. Compress the file and retry.', 4000, 'error');
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function(e) {
-        _cDocs.push({type:type,name:name,added:today(),data:e.target.result,size:file.size,mime:file.type});
-        _rerenderCustMo();
-        toast('\u2713 Attached: '+name+' ('+Math.round(file.size/1024)+'KB)');
-      };
-      reader.readAsDataURL(file);
-    } else {
-      _cDocs.push({type:type,name:name,added:today(),data:null});
-      _rerenderCustMo();
-      toast('\u2713 Document noted (no file)');
-    }
-  };
-  window._custDocDel = function(idx) {
-    _cDocs.splice(idx,1);
-    _rerenderCustMo();
-  };
-  window._custDocView = function(cid,idx) {
-    var doc = _cDocs[idx]; if(!doc||!doc.data) return;
-    var w=window.open('','_blank');
-    if(w){
-      if(doc.mime&&doc.mime.startsWith('image')){
-        w.document.write('<html><body style="margin:0;background:#000"><img src="'+doc.data+'" style="max-width:100%;display:block;margin:auto"></body></html>');
-      } else {
-        w.document.write('<html><body style="margin:0"><iframe src="'+doc.data+'" style="width:100%;height:100vh;border:none"></iframe></body></html>');
-      }
-      w.document.close();
-    }
-  };
-  window._custAssignPl = function() {
-    var sel = document.getElementById('c-pl-assign');
-    if (!sel||!sel.value) { toast('\u26a0 Select a pricelist'); return; }
-    var pl = DB.pricelists.find(function(p){return p.id===sel.value;});
-    if (pl && c.id) { pl.assignedTo = c.id; persistDB(); _rerenderCustMo(); toast('\u2713 Pricelist assigned'); }
-  };
-  window._custUnassignPl = function(plId) {
-    var pl = DB.pricelists.find(function(p){return p.id===plId;});
-    if (pl) { delete pl.assignedTo; persistDB(); _rerenderCustMo(); toast('\u2713 Unassigned'); }
-  };
-
-  openMo(isEdit ? 'Edit Customer' : '+ New Customer',
-    _moTabs(0) + _buildBody(0),
-    function() {
-      var name = (document.getElementById('c-name')||{value:''}).value.trim();
-      if (!name) { toast('\u26a0 Name required'); return; }
-      var obj = {
-        id: c.id || uid(), name: name,
-        firm:       (document.getElementById('c-firm')||{value:''}).value.trim(),
-        phone:      (document.getElementById('c-phone')||{value:''}).value.trim(),
-        phone2:     (document.getElementById('c-phone2')||{value:''}).value.trim(),
-        email:      (document.getElementById('c-email')||{value:''}).value.trim(),
-        website:    (document.getElementById('c-web')||{value:''}).value.trim(),
-        address:    (document.getElementById('c-addr')||{value:''}).value.trim(),
-        city:       (document.getElementById('c-city')||{value:''}).value.trim(),
-        state:      (document.getElementById('c-state')||{value:''}).value,
-        pin:        (document.getElementById('c-pin')||{value:''}).value.trim(),
-        country:    (document.getElementById('c-country')||{value:'India'}).value.trim()||'India',
-        gstin:      (document.getElementById('c-gstin')||{value:''}).value.trim(),
-        gstType:    (document.getElementById('c-gsttype')||{value:''}).value,
-        pan:        (document.getElementById('c-pan')||{value:''}).value.trim(),
-        type:       (document.getElementById('c-type')||{value:''}).value,
-        industry:   (document.getElementById('c-industry')||{value:''}).value,
-        payTerms:   (document.getElementById('c-terms')||{value:''}).value,
-        creditLimit:(document.getElementById('c-credit')||{value:''}).value,
-        rating:     (document.getElementById('c-rating')||{value:''}).value,
-        priority:   (document.getElementById('c-priority')||{value:''}).value,
-        source:     (document.getElementById('c-source')||{value:''}).value,
-        tags:       (document.getElementById('c-tags')||{value:''}).value.split(',').map(function(t){return t.trim();}).filter(Boolean),
-        salesperson:(document.getElementById('c-sales')||{value:''}).value.trim(),
-        notes:      (document.getElementById('c-notes')||{value:''}).value.trim(),
-        bank:       (document.getElementById('c-bank')||{value:''}).value.trim(),
-        ifsc:       (document.getElementById('c-ifsc')||{value:''}).value.trim(),
-        bankName:   (document.getElementById('c-bankname')||{value:''}).value.trim(),
-        documents:  _cDocs,
-        createdAt:  c.createdAt || today(),
-        updatedAt:  today(),
-      };
-      if (isEdit) {
-        var idx = DB.customers.findIndex(function(x){return x.id===c.id;});
-        if (idx >= 0) DB.customers[idx] = obj;
-      } else {
-        DB.customers.unshift(obj);
-      }
-      persistDB();  closeMo(); go('customers');
-      toast('\u2713 Customer ' + (isEdit ? 'updated' : 'added') + ': ' + name);
-    }
-  );
-  setTimeout(function(){
-    var mb = document.querySelector('.mo-bx');
-    if (mb) { mb.style.maxWidth = '620px'; mb.style.maxHeight = '90vh'; }
-  }, 30);
-}
-
-
-function useCustomer(id) {
-  var c = DB.customers.find(function(x){return x.id===id;});
-  if (!c) return;
-  var assignedPl = DB.pricelists.find(function(pl){return pl.assignedTo===id;});
-  if (!newQuote()) return;       // asks first when the current estimate has unsaved changes
-  if (assignedPl) BLD._custPlId = assignedPl.id;
-  BLD.customer = c.name;
-  BLD.site = c.city || '';
-  BLD.project = c.firm || '';
-  go('build');
-  toast('\u2713 Quote for ' + c.name);
-}
 
 /* ── 2. DASHBOARD CHARTS ──────────────────────────────────── */
 function drawDashCharts() {
@@ -6427,743 +5029,6 @@ function exportPurchaseCSV() {
   toast('✓ Purchase lists exported');
 }
 
-/* ═══════════════════════════════════════════════════════════
-   PRICELIST PAGE
-═══════════════════════════════════════════════════════════ */
-var _plFilter='', _plCat='', _plBrand='', _bomTagFilter='', _plView='list', _plSel=new Set(), _plSelAll=false, _plPriceMin='', _plPriceMax='', _plSortCol='n', _plSortDir=1;
-
-function rPricelist() {
-  var ab = aB();
-  var cats = []; DB.products.forEach(function(p){if(cats.indexOf(p.cat)<0)cats.push(p.cat);});
-  var brands = ab.map(function(b){return b.id;});
-  var q = (_plFilter||'').toLowerCase();
-  var fBrand = _plBrand || '';
-  var fPmin  = _plPriceMin !== '' ? +_plPriceMin : null;
-  var fPmax  = _plPriceMax !== '' ? +_plPriceMax : null;
-
-  // Per-product stats for a specific brand or all brands
-  function priceStats(pid, brandId) {
-    var vals = [];
-    if (brandId) {
-      var v = DB.prices[brandId+'_'+pid]; if(v!==undefined&&v>0) vals.push(v);
-    } else {
-      ab.forEach(function(b){ var v=DB.prices[b.id+'_'+pid]; if(v!==undefined&&v>0) vals.push(v); });
-    }
-    if(!vals.length) return null;
-    var sum=vals.reduce(function(a,b){return a+b;},0);
-    return {min:Math.min.apply(null,vals),max:Math.max.apply(null,vals),avg:Math.round(sum/vals.length),cnt:vals.length};
-  }
-  function avgPrice(pid) { var s=priceStats(pid,fBrand); return s?s.avg:null; }
-
-  var filtered = DB.products.filter(function(p){
-    if(q && p.n.toLowerCase().indexOf(q)<0 && (p.spec||'').toLowerCase().indexOf(q)<0) return false;
-    if(_plCat && p.cat!==_plCat) return false;
-    if(fPmin!==null || fPmax!==null) {
-      var ap=avgPrice(p.id);
-      if(ap===null) return false;
-      if(fPmin!==null && ap<fPmin) return false;
-      if(fPmax!==null && ap>fPmax) return false;
-    }
-    return true;
-  });
-
-  // Sort
-  filtered.sort(function(a,b){
-    var av=_plSortCol==='price'?avgPrice(a.id)||0:a[_plSortCol]||a.n||'';
-    var bv=_plSortCol==='price'?avgPrice(b.id)||0:b[_plSortCol]||b.n||'';
-    return _plSortDir*(av<bv?-1:av>bv?1:0);
-  });
-
-  var totalPriced=DB.products.filter(function(p){return priceStats(p.id,fBrand);}).length;
-  var hasFilter = q||_plCat||fBrand||(fPmin!==null)||(fPmax!==null);
-  var selCnt = _plSel.size;
-
-  /* ── View: List ───────────────────────────────────────── */
-  function _th(col, label) {
-    var active=_plSortCol===col;
-    return '<th onclick="_plSortCol=\''+col+'\';_plSortDir*=active?-1:1;go(\'pricelist\')" '+
-      'style="cursor:pointer;user-select:none;white-space:nowrap'+(active?';color:var(--A)':'')+'"'+'>'+
-      label+(active?(_plSortDir>0?' ↑':' ↓'):'')+
-    '</th>';
-  }
-
-  var listView = (function(){
-    var rows = filtered.map(function(p){
-      var st  = priceStats(p.id, fBrand);
-      var ap  = st ? st.avg : null;
-      var sel = _plSel.has(p.id);
-      var priceCell = fBrand
-        ? (ap!==null ? '<input type="number" value="'+ap+'" min="0" style="width:90px;text-align:right;padding:3px 6px;border:1.5px solid var(--bdr);border-radius:6px;font-size:12.5px;font-family:var(--mn);background:var(--sf);color:var(--t0)" onchange="DB.prices[\''+fBrand+'_'+p.id+'\']=+this.value;persistDB();" title="Edit price for selected brand">' : '<span style="color:var(--t4)">—</span>')
-        : (ap!==null ? '\u20b9'+fmt(ap)+(st.cnt>1?'<span style="font-size:10px;color:var(--t3);margin-left:4px">('+st.cnt+')</span>':'') : '<span style="color:var(--t4)">—</span>');
-      return '<tr class="hov'+(sel?' hl':'')+'" onclick="event.target.type!==\'checkbox\'&&event.target.tagName!==\'INPUT\'&&_plToggleSel(\''+p.id+'\')">' +
-        '<td style="padding:8px 10px;text-align:center"><input type="checkbox" '+(sel?'checked':'')+' onchange="_plToggleSel(\''+p.id+'\')" onclick="event.stopPropagation()"></td>'+
-        '<td style="padding:8px 12px;font-weight:600;color:var(--t0)">'+esc(p.n)+'</td>'+
-        '<td style="padding:8px 10px">'+catTag(p.cat)+'</td>'+
-        '<td style="padding:8px 10px;font-size:12px;color:var(--t2);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.spec||'—')+'</td>'+
-        '<td style="padding:8px 10px;font-size:11px;color:var(--t3)">'+esc(p.unit||'')+'</td>'+
-        '<td style="padding:8px 12px;text-align:right;font-family:var(--mn);font-weight:700;color:var(--G)">'+priceCell+'</td>'+
-        (!fBrand ?
-          '<td style="padding:8px 12px;text-align:right;font-family:var(--mn);color:var(--t2)">'+(st?'\u20b9'+fmt(st.min):'—')+'</td>'+
-          '<td style="padding:8px 12px;text-align:right;font-family:var(--mn);color:var(--t2)">'+(st?'\u20b9'+fmt(st.max):'—')+'</td>'
-        : '') +
-        '<td style="padding:8px 10px;text-align:center">'+
-          (st?'<span class="tag tA">'+st.cnt+(fBrand?' ✓':' brands')+'</span>':'<span class="tag tR">No price</span>')+
-        '</td>'+
-        '<td style="padding:6px 10px" onclick="event.stopPropagation()">'+
-          '<button class="xs bA" onclick="openEditProductPrice(\''+p.id+'\')"><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14.5 2.5l3 3L6 17H3v-3z"/></svg></button>'+
-          '<button class="xs bT" onclick="openAddProductMo(\''+p.id+'\')" style="margin-left:3px">+ Price</button>'+
-        '</td>'+
-      '</tr>';
-    }).join('');
-    return '<table><thead><tr>'+
-      '<th style="width:28px;text-align:center"><input type="checkbox" '+((_plSelAll&&selCnt===filtered.length)?'checked':'')+' onchange="_plToggleAll(this.checked)" title="Select all"></th>'+
-      _th('n','Product')+_th('cat','Category')+'<th>Spec</th><th>Unit</th>'+
-      _th('price',fBrand?'Price ('+ab.find(function(b){return b.id===fBrand;}).n+')':'Avg ₹')+
-      (!fBrand?_th('n','Min ₹')+_th('n','Max ₹'):'')+'<th>Coverage</th><th style="width:90px"></th>'+
-    '</tr></thead><tbody>'+rows+'</tbody></table>';
-  })();
-
-  /* ── View: Pivot (category × brand) ───────────────────── */
-  var pivotView = (function(){
-    var pivotCats = _plCat ? [_plCat] : cats;
-    var pivotBrands = fBrand ? ab.filter(function(b){return b.id===fBrand;}) : ab.slice(0,8);
-    var rows = pivotCats.map(function(cat){
-      var prods = DB.products.filter(function(p){return p.cat===cat;});
-      if(!prods.length) return '';
-      return '<tr style="background:var(--s2);border-bottom:2px solid var(--bd2)"><td colspan="'+(pivotBrands.length+2)+'" style="padding:8px 12px;font-weight:700;font-size:13px">'+catTag(cat)+' <span style="color:var(--t3);font-size:11px">('+prods.length+' products)</span></td></tr>'+
-        prods.map(function(p){
-          var cells = pivotBrands.map(function(b){
-            var v = DB.prices[b.id+'_'+p.id];
-            return '<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:12px">'+(v?'<input type="number" value="'+v+'" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px solid var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:var(--sf)" onchange="DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();">':'<input type="number" placeholder="—" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px dashed var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:transparent;color:var(--t3)" onchange="if(+this.value>0){DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();this.style.borderStyle=\'solid\'}">')+'</td>';
-          }).join('');
-          return '<tr class="hov"><td style="padding:8px 12px;font-size:13px;font-weight:600">'+esc(p.n)+'</td>'+cells+'<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:11px;color:var(--t3)">'+(priceStats(p.id)?'\u20b9'+fmt(priceStats(p.id).avg):'')+'</td></tr>';
-        }).join('');
-    }).join('');
-    return '<div style="overflow-x:auto"><table style="min-width:600px"><thead><tr>'+
-      '<th style="min-width:160px">Product</th>'+
-      pivotBrands.map(function(b){return '<th style="text-align:right;min-width:100px">'+esc(b.n)+'</th>';}).join('')+
-      '<th style="text-align:right">Avg</th>'+
-    '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<div style="font-size:11px;color:var(--t3);margin-top:8px">Showing '+pivotBrands.length+' of '+ab.length+' brands · Edit any cell to update price instantly</div>';
-  })();
-
-  /* ── Pricelist Templates ───────────────────────────────── */
-  var tplHtml = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
-    '<span style="font-size:12px;font-weight:700;color:var(--t2)"> Saved Pricelists:</span>'+
-    (DB.pricelists.length ? DB.pricelists.map(function(pl){
-      return '<button class="sm" onclick="openPricelistTpl(\''+pl.id+'\')">'+esc(pl.name)+'</button>';
-    }).join('') : '<span style="font-size:11px;color:var(--t4)">None saved yet</span>') +
-    '<button class="sm bA" onclick="savePricelistTpl()">+ Save Current</button>'+
-  '</div>';
-
-  /* ── Bulk Action Bar ───────────────────────────────────── */
-  var bulkBar = selCnt>0 ? '<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--Alt);border:1.5px solid var(--Amd);border-radius:10px;margin-bottom:10px;flex-wrap:wrap">'+
-    '<span style="font-size:13px;font-weight:700;color:var(--Adk)">'+selCnt+' selected</span>'+
-    '<button class="sm bA" onclick="plBulkSetPrice()">₹ Set Price</button>'+
-    '<button class="sm bT" onclick="plBulkExport()"> Export</button>'+
-    '<button class="sm bR" onclick="plBulkClearPrices()">⊘ Clear Prices</button>'+
-    '<button class="sm" onclick="_plSel=new Set();_plSelAll=false;go(\'pricelist\')">Deselect</button>'+
-  '</div>' : '';
-
-  return '<div class="fin" style="max-width:1200px">'+
-    /* KPI strip */
-    '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">'+
-      _plKpi(' Total Products', DB.products.length, 'tA')+
-      _plKpi('✓ Priced', totalPriced, 'tT')+
-      _plKpi(' Unpriced', DB.products.length-totalPriced, DB.products.length-totalPriced>0?'tR':'tT')+
-      _plKpi(' Brands', aB().length, 'tB')+
-    '</div>'+
-
-    /* Pricelist templates row */
-    tplHtml+
-
-    /* Filter toolbar */
-    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;background:var(--sf);border:1px solid var(--bd2);border-radius:12px">'+
-      '<input id="pl-search" placeholder=" Search…" value="'+esc(_plFilter)+'" '+
-        'oninput="_plFilter=this.value;go(\'pricelist\')" '+
-        'onkeydown="if(event.key===\'Escape\'){_plFilter=\'\';go(\'pricelist\')}" '+
-        'style="width:180px;padding:7px 11px;border:1.5px solid var(--bd2);border-radius:9px;font-size:13px;background:var(--sf);color:var(--t0)">'+
-      '<select onchange="_plCat=this.value;go(\'pricelist\')" style="padding:7px 11px;border:1.5px solid var(--bd2);border-radius:9px;font-size:13px;background:var(--sf);color:var(--t0)">'+
-        '<option value="">All Categories</option>'+
-        cats.map(function(c){return '<option value="'+esc(c)+'"'+(_plCat===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+
-      '</select>'+
-      '<select onchange="_plBrand=this.value;go(\'pricelist\')" style="padding:7px 11px;border:1.5px solid var(--bd2);border-radius:9px;font-size:13px;background:var(--sf);color:var(--t0)" title="Filter by brand (enables inline editing)">'+
-        '<option value="">All Brands</option>'+
-        ab.map(function(b){return '<option value="'+b.id+'"'+(_plBrand===b.id?' selected':'')+'>'+esc(b.n)+'</option>';}).join('')+
-      '</select>'+
-      '<span style="font-size:11px;color:var(--t3)">₹ Range:</span>'+
-      '<input type="number" placeholder="Min" value="'+(_plPriceMin||'')+'" min="0" '+
-        'oninput="_plPriceMin=this.value;go(\'pricelist\')" '+
-        'style="width:72px;padding:6px 8px;border:1.5px solid var(--bd2);border-radius:8px;font-size:12px;text-align:right">'+
-      '<input type="number" placeholder="Max" value="'+(_plPriceMax||'')+'" min="0" '+
-        'oninput="_plPriceMax=this.value;go(\'pricelist\')" '+
-        'style="width:72px;padding:6px 8px;border:1.5px solid var(--bd2);border-radius:8px;font-size:12px;text-align:right">'+
-      /* View toggle */
-      '<div class="appl-seg" style="margin-left:auto">'+
-        '<button class="appl-seg-btn'+(_plView==='list'?' on':'')+'" onclick="_plView=\'list\';go(\'pricelist\')">List</button>'+
-        '<button class="appl-seg-btn'+(_plView==='pivot'?' on':'')+'" onclick="_plView=\'pivot\';go(\'pricelist\')">Pivot</button>'+
-      '</div>'+
-      '<span class="tag tA">'+filtered.length+' products</span>'+
-      (hasFilter?'<button class="sm" onclick="_plFilter=\'\';_plCat=\'\';_plBrand=\'\';_plPriceMin=\'\';_plPriceMax=\'\';go(\'pricelist\')">Clear</button>':'')+
-    '</div>'+
-
-    /* Bulk bar */
-    bulkBar+
-
-    /* Main view */
-    '<div class="card" style="overflow:hidden">'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--bd2);background:var(--bg2)">'+
-        '<span style="font-size:13px;font-weight:700;color:var(--t0)">MY SOLAR — Standard Pricelist'+(_plBrand?' · '+esc(ab.find(function(b){return b.id===_plBrand;})||{n:''}).n:'')+(_plCat?' · '+esc(_plCat):'')+'</span>'+
-        '<div style="display:flex;gap:8px">'+
-          '<button class="sm bA" onclick="openAddProductMo(null)">+ Add Product</button>'+
-          '<button class="sm bG" onclick="openCustomerPricelist()"> Customer Pricelist</button>'+
-        '</div>'+
-      '</div>'+
-      '<div class="rt-wrap">'+
-        (_plView==='list' ? listView : pivotView)+
-        (filtered.length===0?'<div class="empty"><div class="empty-ico"></div><div>No products match</div></div>':'')+
-      '</div>'+
-    '</div>'+
-
-    '<div style="font-size:11px;color:var(--t3);padding:8px 0;text-align:right">'+
-      today()+' · All prices ₹ ex-GST · Click brand column header to sort · Select brand to enable inline edit'+
-    '</div>'+
-  '</div>';
-}
-
-function _plKpi(label, val, cls) {
-  return '<div class="card p4">' +
-    '<div class="tx-xs tx-m mb1">'+label+'</div>' +
-    '<div style="font-size:24px;font-weight:800;letter-spacing:-.03em" class="'+cls+'">'+val+'</div>' +
-  '</div>';
-}
-
-/* ── Pricelist helpers ─────────────────────────────── */
-function _plToggleSel(pid) {
-  if(_plSel.has(pid)) _plSel.delete(pid); else _plSel.add(pid);
-  go('pricelist');
-}
-function _plToggleAll(checked) {
-  var ab=aB(), q=(_plFilter||'').toLowerCase();
-  var vis=DB.products.filter(function(p){
-    return (!q||p.n.toLowerCase().indexOf(q)>=0)&&(!_plCat||p.cat===_plCat);
-  });
-  _plSel=new Set(checked?vis.map(function(p){return p.id;}):[]);
-  _plSelAll=checked;
-  go('pricelist');
-}
-function plBulkSetPrice() {
-  var v=prompt('Set price (₹) for '+_plSel.size+' selected products'+(  _plBrand?'  for '+_plBrand:'')+':\n(applies to currently selected brand or all brands)');
-  if(v===null||isNaN(+v)||+v<0) return;
-  var ab=aB(), pv=+v;
-  _plSel.forEach(function(pid){
-    if(_plBrand) { DB.prices[_plBrand+'_'+pid]=pv; }
-    else { ab.forEach(function(b){ DB.prices[b.id+'_'+pid]=pv; }); }
-  });
-  persistDB(); 
-  toast('\u2713 Price set for '+_plSel.size+' products');
-  go('pricelist');
-}
-function plBulkClearPrices() {
-  if(!confirm('Clear prices for '+_plSel.size+' products?')) return;
-  var ab=aB();
-  _plSel.forEach(function(pid){
-    if(_plBrand) { delete DB.prices[_plBrand+'_'+pid]; }
-    else { ab.forEach(function(b){ delete DB.prices[b.id+'_'+pid]; }); }
-  });
-  persistDB(); 
-  _plSel=new Set(); go('pricelist');
-  toast('\u2713 Prices cleared');
-}
-function plBulkExport() {
-  var ab=aB();
-  var rows=[['Product','Category','Spec','Unit'].concat(ab.map(function(b){return b.n+' (₹)';}))];
-  _plSel.forEach(function(pid){
-    var p=DB.products.find(function(pr){return pr.id===pid;});
-    if(!p) return;
-    rows.push([p.n,p.cat,p.spec||'',p.unit||''].concat(ab.map(function(b){return DB.prices[b.id+'_'+pid]||'';})));
-  });
-  downloadCSV('MY_SOLAR_PricelistSelection_'+today()+'.csv',rows);
-  toast('\u2713 Exported '+_plSel.size+' products');
-}
-function openEditProductPrice(pid) {
-  var p=DB.products.find(function(pr){return pr.id===pid;});
-  if(!p) return;
-  var ab=aB();
-  var rows=ab.map(function(b){
-    var v=DB.prices[b.id+'_'+pid]||'';
-    return '<div class="mo-field-row">'+
-      '<span class="mo-field-lbl">'+esc(b.n)+'</span>'+
-      '<div class="mo-field-val" style="display:flex;align-items:center;gap:8px">'+
-        '<input type="number" id="ep-'+b.id+'" value="'+v+'" min="0" placeholder="No price" style="text-align:right;font-family:var(--mn)">'+
-        (v?'<span style="font-size:11px;color:var(--t3)">&#x20B9;'+v+'</span>':'')+
-      '</div>'+
-    '</div>';
-  }).join('');
-
-  openMo('&#x270F; Edit Prices &#x2014; '+esc(p.n),
-    '<div class="mo-section">'+
-    '<div class="mo-section-hdr"><span class="mo-section-ico">&#x1F4E6;</span><span class="mo-section-title">'+esc(p.n)+' &#xB7; '+esc(p.cat||'')+'</span></div>'+
-    (p.spec?'<div style="font-size:11.5px;color:var(--t3);margin-bottom:10px;padding:0 4px">'+esc(p.spec)+'</div>':'')+
-    '<div class="mo-field-group">'+rows+'</div>'+
-    '</div>',
-
-    function(){
-      ab.forEach(function(b){
-        var el=document.getElementById('ep-'+b.id);
-        if(!el) return;
-        var v=+el.value;
-        if(v>0) DB.prices[b.id+'_'+pid]=v;
-        else delete DB.prices[b.id+'_'+pid];
-      });
-      persistDB(); 
-      toast('\u2713 Prices updated for '+esc(p.n));
-      go('pricelist');
-    });
-}
-function openAddProductMo(existingId) {
-  var p=existingId?DB.products.find(function(pr){return pr.id===existingId;}):null;
-  var cats=[]; DB.products.forEach(function(pr){if(cats.indexOf(pr.cat)<0)cats.push(pr.cat);});
-  var ab=aB();
-  var catOpts=cats.map(function(c){return '<option'+(p&&p.cat===c?' selected':'')+'>'+esc(c)+'</option>';}).join('');
-  var priceFields=ab.map(function(b){
-    var v=p?DB.prices[b.id+'_'+(p?p.id:'')]||'':'';
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'+
-      '<span style="width:120px;font-size:12px;font-weight:500">'+esc(b.n)+'</span>'+
-      '<input type="number" id="np-price-'+b.id+'" value="'+v+'" min="0" placeholder="Price ₹" '+
-        'style="flex:1;padding:6px 10px;border:1.5px solid var(--bdr);border-radius:8px;font-size:13px;text-align:right;font-family:var(--mn)">'+
-    '</div>';
-  }).join('');
-  openMo(p?'Edit Product: '+esc(p.n):'+ Add New Product',
-    '<div class="mo-section">'+
-      '<div class="mo-section-hdr"><span class="mo-section-ico">&#x1F4E6;</span><span class="mo-section-title">Product Details</span></div>'+
-      '<div class="mo-field-group">'+
-        '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="np-name" value="'+(p?esc(p.n):'')+'\" placeholder="AC MCB 32A 4P"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span>'+
-          '<div class="mo-field-val"><select id="np-cat"><option value="">Select&#x2026;</option>'+catOpts+'<option value="__new__">+ New Category&#x2026;</option></select></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Specification</span><div class="mo-field-val"><input id="np-spec" value="'+(p?esc(p.spec||''):'')+'\" placeholder="32A 4P 10kA"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Unit</span>'+
-          '<div class="mo-field-val"><select id="np-unit">'+
-            ['Nos','Mtr','Set','Lot','Kg'].map(function(u){return '<option'+(p&&p.unit===u?' selected':'')+'>'+u+'</option>';}).join('')+
-          '</select></div></div>'+
-      '</div>'+
-      '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-ico">&#x1F3F7;</span><span class="mo-section-title">Brand Prices (&#x20B9;) &#x2014; optional</span></div>'+
-      '<div class="mo-field-group">'+
-        priceFields+
-      '</div>'+
-    '</div>',
-
-    function(){
-      var name=document.getElementById('np-name').value.trim();
-      var cat=document.getElementById('np-cat').value;
-      if(cat==='__new__') cat=prompt('New category name:')||cat;
-      if(!name||!cat||cat==='__new__'||cat==='Select…'){toast('\u26a0 Name and category required');return;}
-      var spec=document.getElementById('np-spec').value.trim();
-      var unit=document.getElementById('np-unit').value;
-      if(p) {
-        p.n=name; p.cat=cat; p.spec=spec; p.unit=unit;
-      } else {
-        var pid='prod_'+uid();
-        DB.products.push({id:pid,n:name,cat:cat,spec:spec,unit:unit});
-        p={id:pid};
-      }
-      ab.forEach(function(b){
-        var el=document.getElementById('np-price-'+b.id);
-        if(!el) return;
-        var v=+el.value;
-        if(v>0) DB.prices[b.id+'_'+p.id]=v;
-      });
-      persistDB(); 
-      toast('\u2713 '+(existingId?'Updated':'Added')+': '+name);
-      go('pricelist');
-    });
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='640px';},30);
-}
-function savePricelistTpl() {
-  var ab = aB();
-  var defName = (CO.name || 'MY SOLAR') + ' Pricelist ' + today();
-  openMo('Save Pricelist Template',
-    '<div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span>' +
-        '<div class="mo-field-val"><input id="spl-name" value="' + esc(defName) + '"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Type</span>' +
-        '<div class="mo-field-val"><select id="spl-type">' +
-          ML.pricelistTypes.map(function(t) { return '<option>' + esc(t) + '</option>'; }).join('') +
-        '</select></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Valid From</span>' +
-        '<div class="mo-field-val"><input type="date" id="spl-from"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Valid To</span>' +
-        '<div class="mo-field-val"><input type="date" id="spl-to"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span>' +
-        '<div class="mo-field-val"><input id="spl-notes" placeholder="Optional..."></div></div>' +
-    '</div>',
-    function() {
-      var name = (document.getElementById('spl-name').value || '').trim();
-      if (!name) { toast(' Name required'); return; }
-      var prices = {};
-      DB.products.forEach(function(p) {
-        ab.forEach(function(b) { var v = DB.prices[b.id + '_' + p.id]; if (v) prices[b.id + '_' + p.id] = v; });
-      });
-      var pl = {
-        id: 'pl_' + uid(), name: name,
-        type: document.getElementById('spl-type').value,
-        cat: _plCat || '', brand: _plBrand || '',
-        validFrom: document.getElementById('spl-from').value || '',
-        validTo: document.getElementById('spl-to').value || '',
-        notes: document.getElementById('spl-notes').value.trim(),
-        created: today(), prices: prices, status: 'active',
-        priceCount: Object.keys(prices).length
-      };
-      if (!DB.pricelists) DB.pricelists = [];
-      DB.pricelists.push(pl);
-      persistDB(); 
-      toast('✓ Saved: ' + pl.name + ' (' + pl.priceCount + ' prices)');
-      go('pricelist');
-    });
-  setTimeout(function() { var mb = document.querySelector('.mo-bx'); if (mb) mb.style.maxWidth = '500px'; }, 30);
-}
-function openPricelistTpl(plId) {
-  var pl = DB.pricelists.find(function(p) { return p.id === plId; }); if (!pl) return;
-  var cnt = Object.keys(pl.prices).length;
-  var sc = pl.status === 'active' ? 'tT' : pl.status === 'expired' ? 'tR' : 'tA';
-  openMo('Pricelist: ' + esc(pl.name),
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' +
-      '<div class="card p4" style="text-align:center"><div style="font-size:20px;font-weight:800;color:var(--A)">' + cnt + '</div><div class="tx-xs tx-m">Prices</div></div>' +
-      '<div class="card p4" style="text-align:center"><span class="tag ' + sc + '">' + esc(pl.status || 'active') + '</span><div class="tx-xs tx-m mt1">Status</div></div>' +
-    '</div>' +
-    '<div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="tag tA">' + esc(pl.type || 'Standard') + '</span></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Created</span><span>' + pl.created + '</span></div>' +
-      (pl.validFrom ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid From</span><span>' + pl.validFrom + '</span></div>' : '') +
-      (pl.validTo   ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid To</span><span>'   + pl.validTo   + '</span></div>' : '') +
-      (pl.notes     ? '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><span>'     + esc(pl.notes) + '</span></div>' : '') +
-    '</div>' +
-    '<div style="display:flex;flex-direction:column;gap:7px">' +
-      '<button class="bA" onclick="loadPricelistTpl(\'' + plId + '\');closeMo()">↓ Apply to Price Matrix</button>' +
-      '<button class="sm bG" onclick="openCustomerPricelist(\'' + plId + '\');closeMo()"> Customer Pricelist</button>' +
-      '<button class="sm bT" onclick="exportTplCSV(\'' + plId + '\');closeMo()"> Export CSV</button>' +
-      '<button class="sm" onclick="editPricelistTpl(\'' + plId + '\')">Edit Details</button>' +
-      '<button class="sm bR" onclick="if(confirm(\'Delete?\')) { DB.pricelists=DB.pricelists.filter(function(p){return p.id!==\''+plId+'\';});persistDB();closeMo();go(\'pricelist\');}">Delete</button>' +
-    '</div>', null);
-  setTimeout(function() { var mb = document.querySelector('.mo-bx'); if (mb) mb.style.maxWidth = '460px'; }, 30);
-}
-function editPricelistTpl(plId) {
-  var pl = DB.pricelists.find(function(p) { return p.id === plId; }); if (!pl) return;
-  openMo('Edit: ' + esc(pl.name),
-    '<div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="epl-name" value="' + esc(pl.name) + '"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Type</span><div class="mo-field-val"><select id="epl-type">' + ML.pricelistTypes.map(function(t){return '<option'+(pl.type===t?' selected':'')+'>'+esc(t)+'</option>';}).join('') + '</select></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Status</span><div class="mo-field-val"><select id="epl-status">' + ['active','draft','expired','archived'].map(function(s){return '<option'+(pl.status===s?' selected':'')+'>'+s+'</option>';}).join('') + '</select></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Valid From</span><div class="mo-field-val"><input type="date" id="epl-from" value="' + (pl.validFrom||'') + '"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Valid To</span><div class="mo-field-val"><input type="date" id="epl-to" value="' + (pl.validTo||'') + '"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><div class="mo-field-val"><input id="epl-notes" value="' + esc(pl.notes||'') + '"></div></div>' +
-    '</div>',
-    function() {
-      var n = (document.getElementById('epl-name').value || '').trim();
-      if (!n) { toast(' Name required'); return; }
-      pl.name = n; pl.type = document.getElementById('epl-type').value;
-      pl.status = document.getElementById('epl-status').value;
-      pl.validFrom = document.getElementById('epl-from').value;
-      pl.validTo = document.getElementById('epl-to').value;
-      pl.notes = document.getElementById('epl-notes').value.trim();
-      persistDB();  toast('✓ Updated: ' + pl.name); go('pricelist');
-    });
-  setTimeout(function() { var mb = document.querySelector('.mo-bx'); if (mb) mb.style.maxWidth = '500px'; }, 30);
-}
-
-function loadPricelistTpl(plId) {
-  var pl=DB.pricelists.find(function(p){return p.id===plId;});
-  if(!pl) return;
-  Object.assign(DB.prices, pl.prices);
-  persistDB(); 
-  toast('\u2713 Pricelist loaded: '+pl.name);
-  go('pricelist');
-}
-function exportTplCSV(plId) {
-  var pl=DB.pricelists.find(function(p){return p.id===plId;});
-  if(!pl) return;
-  var rows=[['Brand','Product ID','Product Name','Price (₹)']];
-  var ab=aB();
-  Object.keys(pl.prices).forEach(function(k){
-    var parts=k.split('_'); var bid=parts[0], pid=parts.slice(1).join('_');
-    var br=ab.find(function(b){return b.id===bid;});
-    var pr=DB.products.find(function(p){return p.id===pid;});
-    rows.push([(br?br.n:bid),(pr?pr.n:pid),pl.prices[k]]);
-  });
-  downloadCSV('PL_'+pl.name+'_'+today()+'.csv',rows);
-}
-function openCustomerPricelist(sourcePlId) {
-  var sourcePl=sourcePlId?DB.pricelists.find(function(p){return p.id===sourcePlId;}):null;
-  var custOpts=DB.customers.map(function(c){return '<option value="'+c.id+'">'+esc(c.name||c.n||'')+'</option>';}).join('');
-  var ab=aB();
-  openMo('\uD83D\uDC64 Create Customer Pricelist',
-    '<div style="display:flex;flex-direction:column;gap:0">'+
-      '<div class="mo-field-group" style="margin-bottom:10px">'+
-        '<div class="mo-field-row"><span class="mo-field-lbl req">Customer</span>'+
-          '<div class="mo-field-val">'+
-            '<select id="cpl-cust" class="finp">'+
-              '<option value="">Select customer…</option>'+custOpts+
-              '<option value="__new__">+ Enter manually</option>'+
-            '</select>'+
-          '</div></div>'+
-        '<div id="cpl-manual" style="display:none" class="mo-field-row"><span class="mo-field-lbl">Name</span>'+
-          '<div class="mo-field-val"><input id="cpl-name" class="finp" placeholder="Customer name…"></div></div>'+
-      '</div>'+
-      '<div class="mo-field-group" style="margin-bottom:10px">'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Base Pricelist</span>'+
-          '<div class="mo-field-val"><select id="cpl-pl">'+
-            '<option value="">Current Price Matrix</option>'+
-            DB.pricelists.map(function(pl){return '<option value="'+pl.id+'"'+(sourcePl&&sourcePl.id===pl.id?' selected':'')+'>'+esc(pl.name)+'</option>';}).join('')+
-          '</select></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Discount %</span>'+
-          '<div class="mo-field-val"><input type="number" id="cpl-disc" value="0" min="0" max="80"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Validity</span>'+
-          '<div class="mo-field-val"><input id="cpl-val" value="30 Days"></div></div>'+
-        '<div class="mo-field-row"><span class="mo-field-lbl">Currency</span>'+
-          '<div class="mo-field-val"><select id="cpl-curr">'+
-            ML.currencies.map(function(c){return '<option>'+esc(c)+'</option>';}).join('')+
-          '</select></div></div>'+
-      '</div>'+
-      '<div><span class="lbl">Category Filter</span>'+
-        '<select id="cpl-cat" class="finp">'+
-          '<option value="">All Categories</option>'+
-          (function(){var cs=[];DB.products.forEach(function(p){if(cs.indexOf(p.cat)<0)cs.push(p.cat);});return cs.map(function(c){return '<option>'+esc(c)+'</option>';}).join('');})()  +
-        '</select>'+
-      '</div>'+
-      '<div><span class="lbl">Notes</span><input id="cpl-notes" class="finp" placeholder="Optional notes…"></div>'+
-    '</div>',
-    function(){
-      var custSel=document.getElementById('cpl-cust').value;
-      var custName=custSel==='__new__'
-        ? (document.getElementById('cpl-name').value.trim()||'Customer')
-        : (function(){var c=DB.customers.find(function(cu){return cu.id===custSel;});return c?c.name||c.n||'':custSel;}());
-      if(!custName){toast('\u26a0 Select a customer');return;}
-      var disc=+document.getElementById('cpl-disc').value||0;
-      var val=document.getElementById('cpl-val').value.trim()||'30 Days';
-      var cat=document.getElementById('cpl-cat').value;
-      var notes=document.getElementById('cpl-notes').value.trim();
-      var selPlId=(document.getElementById('cpl-pl')||{value:''}).value;
-      var priceRef=selPlId?(DB.pricelists.find(function(pl){return pl.id===selPlId;})||{prices:DB.prices}).prices:DB.prices;
-      var prods=DB.products.filter(function(p){return !cat||p.cat===cat;});
-      var rows=[['#','Product','Category','Specification','Unit'].concat(ab.map(function(b){return b.n+' List (₹)';})).concat(['Disc%','Net (₹)'])];
-      var sr=1;
-      prods.forEach(function(p){
-        var vals=[];
-        ab.forEach(function(b){var v=priceRef[b.id+'_'+p.id];vals.push(v||'');});
-        var avgV=0,cnt2=0;ab.forEach(function(b){var v=priceRef[b.id+'_'+p.id];if(v){avgV+=v;cnt2++;}});
-        var listP=cnt2?Math.round(avgV/cnt2):0;
-        var netP=listP?Math.round(listP*(1-disc/100)):0;
-        rows.push([sr++,p.n,p.cat,p.spec||'',p.unit||''].concat(vals).concat([disc+'%',netP?'₹'+netP:''  ]));
-      });
-      var rows=[['#','Product','Category','Specification','Unit'].concat(ab.map(function(b){return b.n+' List (₹)';})).concat(['Disc '+disc+'%'])];
-      var sr=1;
-      prods.forEach(function(p){
-        var vals=[];
-        ab.forEach(function(b){var v=DB.prices[b.id+'_'+p.id];vals.push(v||'');});
-        var avgV=0,cnt=0;ab.forEach(function(b){var v=DB.prices[b.id+'_'+p.id];if(v){avgV+=v;cnt++;}});
-        var discP=cnt?Math.round(avgV/cnt*(1-disc/100)):0;
-        rows.push([sr++,p.n,p.cat,p.spec||'',p.unit||''].concat(vals).concat([discP?'\u20b9'+discP:'']));
-      });
-      downloadCSV('CustomerPricelist_'+custName+'_'+today()+'.csv',rows);
-      
-      toast('\u2713 Customer pricelist exported for '+custName+' ('+disc+'% discount)');
-    });
-  document.getElementById&&setTimeout(function(){
-    var sel=document.getElementById('cpl-cust');
-    if(sel) sel.onchange=function(){
-      var m=document.getElementById('cpl-manual');
-      if(m) m.style.display=this.value==='__new__'?'':'none';
-    };
-    var mb=document.querySelector('.mo-bx');if(mb){mb.style.maxWidth='580px';mb.style.maxHeight='90vh';}
-  },40);
-}
-
-function exportPricelistCSV() {
-  var ab = aB();
-  var rows = [['Sr.','Product','Category','Specification','Unit','Min Price (₹)','Max Price (₹)','Avg Price (₹)','Brands Available']];
-  var sr = 1;
-  DB.products.forEach(function(p) {
-    var vals = [];
-    ab.forEach(function(b){ var v=DB.prices[b.id+'_'+p.id]; if(v!==undefined&&v>0) vals.push(v); });
-    var minP = vals.length ? Math.min.apply(null,vals) : '';
-    var maxP = vals.length ? Math.max.apply(null,vals) : '';
-    var avgP = vals.length ? Math.round(vals.reduce(function(a,b){return a+b;},0)/vals.length) : '';
-    rows.push([sr++, p.n, p.cat, p.spec||'', p.unit||'', minP, maxP, avgP, vals.length]);
-  });
-  downloadCSV('MY_SOLAR_StandardPricelist_'+today()+'.csv', rows);
-  
-  toast('\u2713 Pricelist exported — '+DB.products.length+' products');
-}
-
-function printPricelist() {
-  var ab = aB();
-  var cats = [];
-  DB.products.forEach(function(p){ if(cats.indexOf(p.cat)<0) cats.push(p.cat); });
-
-  var tableRows = '';
-  var sr = 1;
-  DB.products.forEach(function(p) {
-    var vals = {};
-    ab.forEach(function(b){ var v=DB.prices[b.id+'_'+p.id]; if(v!==undefined&&v>0) vals[b.n]=v; });
-    var vArr = Object.values(vals);
-    var minP = vArr.length ? Math.min.apply(null,vArr) : null;
-    var avgP = vArr.length ? Math.round(vArr.reduce(function(a,b){return a+b;},0)/vArr.length) : null;
-    var maxP = vArr.length ? Math.max.apply(null,vArr) : null;
-    tableRows += '<tr style="border-bottom:1px solid #e5e5ea">' +
-      '<td style="padding:6px 8px;color:#86868b;font-size:11px">'+(sr++)+'</td>' +
-      '<td style="padding:6px 8px;font-weight:600;font-size:12.5px">'+p.n+'</td>' +
-      '<td style="padding:6px 8px"><span style="background:#e0f4f1;color:#064840;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700">'+p.cat+'</span></td>' +
-      '<td style="padding:6px 8px;font-size:11.5px;color:#424245">'+p.spec+'</td>' +
-      '<td style="padding:6px 8px;text-align:center;font-size:11px;color:#86868b">'+p.unit+'</td>' +
-      '<td style="padding:6px 8px;text-align:right;font-weight:700;color:#1a7a40;font-family:monospace">'+(avgP!=null?'\u20b9'+avgP:'—')+'</td>' +
-      '<td style="padding:6px 8px;text-align:right;font-family:monospace;color:#424245">'+(minP!=null?'\u20b9'+minP:'—')+'</td>' +
-      '<td style="padding:6px 8px;text-align:right;font-family:monospace;color:#424245">'+(maxP!=null?'\u20b9'+maxP:'—')+'</td>' +
-      '<td style="padding:6px 8px;text-align:center;font-size:11px">'+(vArr.length?vArr.length+' brands':'<span style="color:#c42424">Unpriced</span>')+'</td>' +
-    '</tr>';
-  });
-
-  var co = CO;
-  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
-    '<title>MY SOLAR — Standard Price List</title>' +
-    '<style>' +
-      'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}' +
-      'h1{font-size:20px;font-weight:800;color:#c8700a;margin:0 0 2px;letter-spacing:-.02em}' +
-      '.sub{font-size:12px;color:#86868b;margin-bottom:20px}' +
-      '.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}' +
-      '.kpi{border:1px solid #e5e5ea;border-radius:10px;padding:10px 14px}' +
-      '.kpi-v{font-size:20px;font-weight:800;color:#1d1d1f}' +
-      '.kpi-l{font-size:10px;color:#86868b;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}' +
-      'table{width:100%;border-collapse:collapse;font-size:11.5px}' +
-      'thead th{background:#f5f5f7;padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #e5e5ea}' +
-      'tbody tr:nth-child(even){background:#fafaf8}' +
-      '.foot{margin-top:16px;font-size:10px;color:#86868b;border-top:1px solid #e5e5ea;padding-top:10px;display:flex;justify-content:space-between}' +
-      '@media print{@page{margin:15mm;size:A4 landscape}button{display:none!important}.no-print{display:none}}' +
-      '.print-btn{background:#c8700a;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:16px}' +
-    '</style></head><body>' +
-    '<div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:16px">' +
-      '<div>' +
-        '<h1> Standard Price List</h1>' +
-        '<div class="sub">'+(co.name||'MY SOLAR')+' · '+(co.address||'')+' · Generated: '+today()+'</div>' +
-      '</div>' +
-      '<button class="print-btn no-print" onclick="window.print()"> Print / Save PDF</button>' +
-    '</div>' +
-    '<div class="kpi-row">' +
-      '<div class="kpi"><div class="kpi-v">'+DB.products.length+'</div><div class="kpi-l">Total Products</div></div>' +
-      '<div class="kpi"><div class="kpi-v">'+DB.products.filter(function(p){var v=false;ab.forEach(function(b){if(DB.prices[b.id+"_"+p.id])v=true;});return v;}).length+'</div><div class="kpi-l">Priced Products</div></div>' +
-      '<div class="kpi"><div class="kpi-v">'+ab.length+'</div><div class="kpi-l">Active Brands</div></div>' +
-      '<div class="kpi"><div class="kpi-v">'+Object.keys(DB.prices).length+'</div><div class="kpi-l">Price Entries</div></div>' +
-    '</div>' +
-    '<table><thead><tr>' +
-      '<th style="width:30px">#</th><th style="min-width:160px">Product</th>' +
-      '<th>Category</th><th>Specification</th><th style="width:50px">Unit</th>' +
-      '<th style="text-align:right">Avg Price</th>' +
-      '<th style="text-align:right">Min Price</th>' +
-      '<th style="text-align:right">Max Price</th>' +
-      '<th style="text-align:center">Brands</th>' +
-    '</tr></thead><tbody>'+tableRows+'</tbody></table>' +
-    '<div class="foot">' +
-      '<span>MY SOLAR Box Estimator 360 · Standard Price Reference</span>' +
-      '<span>All prices in ₹ (INR) ex-GST · Internal use only · Prices subject to change</span>' +
-    '</div>' +
-  '</body></html>';
-
-  var w = window.open('', '_blank', 'width=1200,height=800');
-  if (w) { w.document.write(html); w.document.close(); }
-}
-
-function exportPriceCSV() {
-  var rows = [['Product','Category','Spec','Brand','Rate (₹)']];
-  DB.products.forEach(function(p){
-    var hasPrices = false;
-    DB.brands.forEach(function(b){
-      var v = DB.prices[b.id+'_'+p.id];
-      if (v !== undefined) {
-        rows.push([p.n, p.cat, p.spec||'', b.n, v]);
-        hasPrices = true;
-      }
-    });
-    if (!hasPrices) rows.push([p.n, p.cat, p.spec||'', '—', '—']);
-  });
-  downloadCSV('MY_SOLAR_PriceMatrix_'+today()+'.csv', rows);
-  toast('\u2713 Price matrix exported');
-}
-
-function exportCustomersCSV() {
-  var rows = [['Name','Firm','Type','Phone','Phone2','Email','Website','City','State','PIN','Country','GSTIN','GST Type','PAN','Payment Terms','Credit Limit','Rating','Priority','Lead Source','Salesperson','Tags','Bank','IFSC','Bank Name','Notes','Documents','Created']];
-  DB.customers.forEach(function(c){
-    rows.push([c.name,c.firm||'',c.type||'',c.phone||'',c.phone2||'',c.email||'',c.website||'',c.city||'',c.state||'',c.pin||'',c.country||'India',c.gstin||'',c.gstType||'',c.pan||'',c.payTerms||'',c.creditLimit||'',c.rating||'',c.priority||'',c.source||'',c.salesperson||'',(c.tags||[]).join(';'),c.bank||'',c.ifsc||'',c.bankName||'',c.notes||'',(c.documents||[]).length,c.createdAt||'']);
-  });
-  downloadCSV('MY_SOLAR_Customers_'+today()+'.csv', rows);
-  toast('\u2713 Customers exported');
-}
-
-function exportAllDataJSON() {
-  var backup = {
-    version: 'v6', exportedAt: new Date().toISOString(),
-    customers: DB.customers, quotes: DB.quotes, invoices: DB.invoices,
-    purchases: DB.purchases, prices: DB.prices, pricelists: DB.pricelists,
-    bomGroups: DB.bomGroups, activity: (DB.activity||[]).slice(0,200),
-    co: CO
-  };
-  var blob = new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'MySolar_Backup_'+today()+'.json';
-  a.click();
-  
-  toast('\u2713 Full backup exported');
-  log('Data backup exported');
-}
-function importDataJSON() {
-  var inp = document.createElement('input');
-  inp.type='file'; inp.accept='.json';
-  inp.onchange = function(e) {
-    var f = e.target.files[0]; if(!f) return;
-    var r = new FileReader();
-    r.onload = function(ev) {
-      try {
-        var d = JSON.parse(ev.target.result);
-        if (!d.quotes && !d.customers) { toast('\u26a0 Invalid backup file', 4000, 'error'); return; }
-        if (!confirm('Import backup? This will MERGE with existing data (quotes/customers). Existing prices will be replaced.')) return;
-        if (d.customers && d.customers.length) {
-          d.customers.forEach(function(c){
-            if (!DB.customers.find(function(x){return x.id===c.id;})) DB.customers.push(c);
-          });
-        }
-        if (d.quotes && d.quotes.length) {
-          d.quotes.forEach(function(q){
-            if (!DB.quotes.find(function(x){return x.id===q.id;})) DB.quotes.unshift(q);
-          });
-        }
-        if (d.prices) Object.assign(DB.prices, d.prices);
-        if (d.pricelists) d.pricelists.forEach(function(pl){
-          if (!DB.pricelists.find(function(x){return x.id===pl.id;})) DB.pricelists.push(pl);
-        });
-        persistDB(); 
-        toast('\u2713 Backup imported: '+((d.quotes||[]).length)+' quotes, '+((d.customers||[]).length)+' customers');
-        go('dash');
-      } catch(e) { toast('\u26a0 Import failed: '+e.message, 5000, 'error'); }
-    };
-    r.readAsText(f);
-  };
-  inp.click();
-}
-
-function downloadCSV(filename, rows) {
-  var csv = rows.map(function(row){
-    return row.map(function(cell){
-      var s = String(cell).replace(/"/g,'""');
-      return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"'+s+'"' : s;
-    }).join(',');
-  }).join('\r\n');
-  var blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(a.href);
-}
 
 /* ── 4. QUOTE EXPIRY ALERTS ───────────────────────────────── */
 // Days left on a quote's validity: 0 = last valid day, negative = expired, null = unknown.
@@ -7816,4 +5681,3 @@ try{if(typeof _emsInit==='function')_emsInit();}catch(e){}
 
 
 
-function deleteCustomer(id){if(confirm('Remove this customer?')){DB.customers=DB.customers.filter(function(c){return String(c.id)!==String(id);});persistDB();go('customers');}}
