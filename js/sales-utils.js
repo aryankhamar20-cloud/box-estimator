@@ -111,16 +111,64 @@
     var sa = String(a || '').toLowerCase(), sb = String(b || '').toLowerCase();
     return sa < sb ? -1 : sa > sb ? 1 : 0;
   }
+  /* Comparison key of a quote number: 'Q012', 'q-0012' and 'Q-12' are the same number. Free text compares as lowercase text. */
+  function qnoKey(qno) {
+    var s = String(qno === null || qno === undefined ? '' : qno).trim();
+    var m = /^(.*?)[-\s]*0*(\d+)$/.exec(s);
+    if (m) return m[1].replace(/[-\s]+$/, '').toUpperCase() + '#' + parseInt(m[2], 10);
+    return s.toLowerCase();
+  }
   /* is another quote (different id) already using this number? ids compared as strings */
   function findQuoteNoClash(quotes, qno, ownId) {
-    var want = String(qno || '').trim().toLowerCase();
-    if (!want) return null;
+    var want = qnoKey(qno);
+    if (!String(qno || '').trim()) return null;
     for (var i = 0; i < (quotes || []).length; i++) {
       var q = quotes[i];
+      if (!q) continue;
       if (ownId !== undefined && ownId !== null && String(q.id) === String(ownId)) continue;
-      if (String(q.qno || '').trim().toLowerCase() === want) return q;
+      if (qnoKey(q.qno) === want) return q;
     }
     return null;
+  }
+
+  /* ---------- quote counters, one per prefix ----------
+     counters.quoteBy = { 'Q': 12, 'MS': 3 }  (key = upper-case prefix). counters.quote is the old single number
+     (kept in step with the current prefix so older readers still work). */
+  function prefixKey(prefix) { return cleanPrefix(prefix).toUpperCase(); }
+  function getQuoteCounter(counters, prefix) {
+    var by = counters && counters.quoteBy;
+    return Math.max(0, parseInt(by && by[prefixKey(prefix)], 10) || 0);
+  }
+  /* Bring the counters object to the per-prefix shape (mutates and returns it). The old single number
+     belongs to the prefix in use when the data was last saved: the current one. */
+  function migrateQuoteCounters(counters, prefix) {
+    if (!counters || typeof counters !== 'object') counters = {};
+    if (!counters.quoteBy || typeof counters.quoteBy !== 'object' || Array.isArray(counters.quoteBy)) {
+      counters.quoteBy = {};
+      var old = parseInt(counters.quote, 10) || 0;
+      if (old > 0) counters.quoteBy[prefixKey(prefix)] = old;
+    }
+    counters.quote = getQuoteCounter(counters, prefix);
+    return counters;
+  }
+  /* A saved number uses up the counter only when it is the next number or inside the range already used.
+     A number typed far ahead (Q-9999) never raises the counter: it only moves the suggestion while that quote exists. */
+  function counterAfterSave(counter, quotes, prefix, qno, ownId) {
+    var cur = Math.max(0, parseInt(counter, 10) || 0);
+    var seq = seqForPrefix(qno, prefix);
+    if (!isFinite(seq)) return cur;
+    var others = (quotes || []).filter(function (q) { return !(ownId !== undefined && ownId !== null && q && String(q.id) === String(ownId)); });
+    var last = lastQuoteSeq(cur, others, prefix);
+    return seq <= last + 1 ? Math.max(cur, seq) : cur;
+  }
+  /* Record that a quote was saved under this number (mutates counters). */
+  function noteQuoteSaved(counters, quotes, prefix, qno, ownId) {
+    migrateQuoteCounters(counters, prefix);
+    var key = prefixKey(prefix);
+    var next = counterAfterSave(counters.quoteBy[key], quotes, prefix, qno, ownId);
+    counters.quoteBy[key] = next;
+    counters.quote = next;
+    return next;
   }
 
   /* ---------- invoice numbers: INV/2026-27/0001 ---------- */
@@ -153,10 +201,12 @@
   }
 
   /* ---------- invoice money / status ---------- */
+  /* Money received = the sum of ALL payment lines. A reversal is a negative line (amount < 0) that cancels an
+     earlier payment, so the net is what counts. Lines that are not numbers are ignored. Never below 0. */
   function invoicePaid(inv) {
     var s = 0;
-    ((inv && inv.payments) || []).forEach(function (p) { var a = num(p && p.amount); if (a > 0) s += a; });
-    return round2(s);
+    ((inv && inv.payments) || []).forEach(function (p) { if (p) s += num(p.amount); });
+    return Math.max(0, round2(s));
   }
   function invoiceBalance(inv) {
     return round2(Math.max(0, num(inv && inv.amount) - invoicePaid(inv)));
@@ -169,6 +219,59 @@
     if (amount > 0 && paid >= amount - 0.005) return 'paid';
     if (paid > 0) return 'partial';
     return 'unpaid';
+  }
+  /* ---------- payments: ids, validation, reversal ---------- */
+  function idTail(id) { var m = /(\d+)$/.exec(String(id === null || id === undefined ? '' : id)); return m ? parseInt(m[1], 10) : 0; }
+  /* next payment id, unique inside the invoice: 'p' + (highest number used on this invoice + 1). Payments are never
+     deleted (a reversal is a new line), so an id is never handed out twice, also after a reload. */
+  function nextPaymentId(inv) {
+    var max = 0;
+    ((inv && inv.payments) || []).forEach(function (p) { if (p) max = Math.max(max, idTail(p.id)); });
+    return 'p' + (max + 1);
+  }
+  function findPayment(inv, pid) {
+    var l = (inv && inv.payments) || [];
+    for (var i = 0; i < l.length; i++) if (l[i] && String(l[i].id) === String(pid)) return l[i];
+    return null;
+  }
+  function isReversal(p) { return !!p && (num(p.amount) < 0 || !!p.reversalOf); }
+  function reversalOf(inv, p) {
+    var l = (inv && inv.payments) || [];
+    for (var i = 0; i < l.length; i++) if (l[i] && l[i].reversalOf !== undefined && l[i].reversalOf !== null && p && String(l[i].reversalOf) === String(p.id)) return l[i];
+    return null;
+  }
+  /* a payment can be entered when it is above 0 and not more than the balance */
+  function checkPayment(inv, amount) {
+    var a = round2(amount);
+    if (!inv || inv.void) return { ok: false, error: 'This invoice is void' };
+    if (!(a > 0)) return { ok: false, error: 'Enter a payment amount above 0' };
+    var bal = invoiceBalance(inv);
+    if (a > bal + 0.005) return { ok: false, error: 'Payment is more than the balance', balance: bal };
+    return { ok: true, amount: a };
+  }
+  /* A recorded payment is never deleted: it is cancelled by a REVERSAL line (negative amount, note required).
+     Returns { ok, entry } or { ok:false, error }. The caller pushes the entry and refreshes the status. */
+  function buildReversal(inv, pid, note, date, by) {
+    if (!inv || inv.void) return { ok: false, error: 'This invoice is void' };
+    var p = findPayment(inv, pid);
+    if (!p) return { ok: false, error: 'Payment not found' };
+    if (isReversal(p)) return { ok: false, error: 'A reversal cannot be reversed' };
+    if (!(num(p.amount) > 0)) return { ok: false, error: 'Nothing to reverse' };
+    if (reversalOf(inv, p)) return { ok: false, error: 'This payment is already reversed' };
+    var n = String(note === null || note === undefined ? '' : note).trim();
+    if (!n) return { ok: false, error: 'A note is required for a reversal' };
+    return { ok: true, entry: { id: nextPaymentId(inv), date: date || '', amount: -round2(p.amount), mode: p.mode || 'Other',
+      note: n, reversalOf: p.id, by: by || '' } };
+  }
+  /* Indian digit grouping with 2 decimals (paise): 1234567.5 -> '12,34,567.50' */
+  function fmtMoney2(n) {
+    var v = round2(n), neg = v < 0;
+    var fixed = Math.abs(v).toFixed(2), parts = fixed.split('.'), ip = parts[0], out;
+    if (ip.length > 3) {
+      var last3 = ip.slice(-3), rest = ip.slice(0, -3);
+      out = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3;
+    } else out = ip;
+    return (neg ? '-' : '') + out + '.' + parts[1];
   }
   function defaultDueDate(invDate, days) { return addDays(invDate, days === undefined ? 15 : days); }
   /* Overdue is computed when drawing the page, from the due date and today's date. */
@@ -197,9 +300,132 @@
     }
     delete inv.paidAmt;
     if (String(inv.status).toLowerCase() === 'void') inv.void = true;
-    if (!inv.dueDate && inv.date) inv.dueDate = defaultDueDate(inv.date, 15);
+    /* no due date is invented for old invoices: overdue only when a real dueDate exists (CEO decision) */
     inv.status = invoiceStatus(inv);
     return inv;
+  }
+
+  /* ---------- quote / invoice / purchase lifecycle rules ---------- */
+  function sameId(a, b) { return a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b); }
+  function liveInvoiceOf(q, invoices) {
+    if (!q) return null;
+    var l = invoices || [];
+    for (var i = 0; i < l.length; i++) if (l[i] && !l[i].void && sameId(l[i].qid, q.id)) return l[i];
+    return null;
+  }
+  /* A quote with a LIVE (not void) invoice cannot be edited: the invoice amount would drift from the document.
+     Void the invoice first (possible while nothing is paid). Clone stays available. */
+  function quoteLock(q, invoices) {
+    var inv = liveInvoiceOf(q, invoices);
+    if (!inv) return { locked: false };
+    var paid = invoicePaid(inv) > 0;
+    return { locked: true, invoice: inv, paid: paid,
+      message: 'Invoice ' + (inv.no || '') + ' exists for ' + ((q && q.qno) || 'this quote') + (paid ? ' and has payments' : ': void it first') +
+        '. Use Clone to make a changed copy.' };
+  }
+  function purchaseReceived(pur) {
+    var n = 0;
+    ((pur && pur.items) || []).forEach(function (it) { n += Math.max(0, num(it && it.rcvd)); });
+    return n;
+  }
+  /* A purchase list with received goods cannot be voided */
+  function canVoidPurchase(pur) {
+    if (!pur) return { ok: false, error: 'Not found' };
+    if (pur.void) return { ok: false, error: 'Already void' };
+    var r = purchaseReceived(pur);
+    if (r > 0) return { ok: false, received: r, error: 'Goods already received (' + r + ' unit' + (r === 1 ? '' : 's') + ' in total)' };
+    return { ok: true, received: 0 };
+  }
+  /* Voiding a quote: blocked by a paid / part-paid live invoice, or by a live purchase list with received goods.
+     Otherwise it takes its unpaid live invoice and its purchase lists with it. */
+  function quoteVoidCheck(q, invoices, purchases) {
+    if (!q) return { ok: false, reason: 'missing' };
+    if (normStatus(q.status) === 'void') return { ok: false, reason: 'already' };
+    var invs = (invoices || []).filter(function (i) { return i && sameId(i.qid, q.id) && !i.void; });
+    for (var i = 0; i < invs.length; i++) if (invoicePaid(invs[i]) > 0) return { ok: false, reason: 'paid', invoice: invs[i] };
+    var purs = (purchases || []).filter(function (p) { return p && sameId(p.qid, q.id) && !p.void; });
+    for (var j = 0; j < purs.length; j++) {
+      var r = purchaseReceived(purs[j]);
+      if (r > 0) return { ok: false, reason: 'received', purchase: purs[j], received: r };
+    }
+    return { ok: true, invoices: invs, purchases: purs };
+  }
+  /* records voided together with their quote are marked, so Restore brings back exactly those */
+  function isCascadeVoid(rec, q) {
+    if (!rec || !rec.void) return false;
+    if (rec.voidedWithQuote !== undefined) return sameId(rec.voidedWithQuote, q && q.id);
+    return !!q && String(rec.voidReason || '').indexOf('Quote ' + (q.qno || '') + ' voided') === 0;   // older records
+  }
+  /* Restore a voided quote to the status it had (prevStatus), with the invoice / purchase lists voided with it.
+     Returns { ok, status, invoice, purchases } or { ok:false, error }. */
+  function restoreQuotePlan(q, invoices, purchases) {
+    if (!q || normStatus(q.status) !== 'void') return { ok: false, error: 'This quote is not void' };
+    var st = normStatus(q.prevStatus);
+    if (q.prevStatus === undefined || q.prevStatus === null || st === 'void') st = 'draft';
+    var casc = (invoices || []).filter(function (i) { return i && sameId(i.qid, q.id) && isCascadeVoid(i, q); });
+    casc.sort(function (a, b) { return String(b.voidedAt || '') < String(a.voidedAt || '') ? -1 : 1; });
+    var inv = null;
+    if (st === 'invoiced') {
+      if (liveInvoiceOf(q, invoices)) return { ok: false, error: 'Another live invoice exists for this quote' };
+      inv = casc[0] || null;
+      if (!inv) st = 'won';                                    // its invoice was voided on its own: back to won
+    }
+    var purs = (purchases || []).filter(function (p) { return p && sameId(p.qid, q.id) && isCascadeVoid(p, q); });
+    return { ok: true, status: st, invoice: inv, purchases: purs };
+  }
+  /* Take the void marks off an invoice / purchase list (mutates and returns it). invoiceStatus() reads status === 'void',
+     so an invoice goes back to 'unpaid' first and its real status is derived again from the payments. */
+  function clearVoid(rec) {
+    if (!rec) return rec;
+    delete rec.void; delete rec.voidReason; delete rec.voidedAt; delete rec.voidedBy; delete rec.voidedWithQuote;
+    if (rec.status === 'void') rec.status = 'unpaid';
+    if (Array.isArray(rec.payments)) rec.status = invoiceStatus(rec);
+    return rec;
+  }
+  /* Restore a voided invoice: its quote must be live (not void) and have no other live invoice. */
+  function restoreInvoiceCheck(inv, q, invoices) {
+    if (!inv || !inv.void) return { ok: false, error: 'This invoice is not void' };
+    if (!q) return { ok: false, error: 'The quote of this invoice no longer exists' };
+    if (normStatus(q.status) === 'void') return { ok: false, error: 'Restore quote ' + (q.qno || '') + ' first' };
+    var other = liveInvoiceOf(q, invoices);
+    if (other) return { ok: false, error: 'Invoice ' + (other.no || '') + ' is already live for this quote' };
+    return { ok: true };
+  }
+
+  /* ---------- roles: which pages / menu entries a role may use ---------- */
+  var ADMIN_PAGES = { users: 1, companies: 1, settings: 1 };      // admin only
+  var STAFF_PAGES = { purchase: 1, invoices: 1 };                  // admin + manager (role "user" does not see them)
+  function normRole(role) { var r = String(role === null || role === undefined ? '' : role).trim().toLowerCase(); return (r === 'admin' || r === 'manager') ? r : 'user'; }
+  function roleCanOpenPage(role, pg) {
+    var r = normRole(role);
+    if (r === 'admin') return true;
+    if (ADMIN_PAGES.hasOwnProperty(pg)) return false;
+    if (r === 'manager') return true;
+    return !STAFF_PAGES.hasOwnProperty(pg);
+  }
+  function hiddenPagesForRole(role, pages) {
+    return (pages || []).filter(function (pg) { return !roleCanOpenPage(role, pg); });
+  }
+
+  /* ---------- ids ---------- */
+  /* number inside an id: 3012, '3012', 'p3012' -> 3012; anything else (uuid, long text, huge) -> NaN */
+  function idNumber(v) {
+    if (typeof v === 'number') return (isFinite(v) && v >= 0 && v < 1e9 && Math.floor(v) === v) ? v : NaN;
+    var m = /^[A-Za-z]{0,3}(\d{1,9})$/.exec(String(v === null || v === undefined ? '' : v));
+    return m ? parseInt(m[1], 10) : NaN;
+  }
+  /* highest numeric id anywhere in the given records, including NESTED ids (payments, BOM entries, BOM items,
+     purchase items), so the id generator never hands out a number that is already inside a record. */
+  function maxNumericId(lists) {
+    var max = 0;
+    function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 8) return;
+      if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) walk(o[i], depth + 1); return; }
+      if (o.id !== undefined) { var n = idNumber(o.id); if (isFinite(n) && n > max) max = n; }
+      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k) && o[k] && typeof o[k] === 'object') walk(o[k], depth + 1);
+    }
+    (lists || []).forEach(function (l) { walk(l, 0); });
+    return max;
   }
 
   /* ---------- quote validity / expiry ---------- */
@@ -294,10 +520,17 @@
     normStatus: normStatus,
     formatQuoteNo: formatQuoteNo, quoteNoNum: quoteNoNum, seqForPrefix: seqForPrefix,
     lastQuoteSeq: lastQuoteSeq, nextQuoteNo: nextQuoteNo, compareQuoteNo: compareQuoteNo,
-    findQuoteNoClash: findQuoteNoClash,
+    findQuoteNoClash: findQuoteNoClash, qnoKey: qnoKey, prefixKey: prefixKey,
+    getQuoteCounter: getQuoteCounter, migrateQuoteCounters: migrateQuoteCounters, counterAfterSave: counterAfterSave, noteQuoteSaved: noteQuoteSaved,
     financialYear: financialYear, formatInvoiceNo: formatInvoiceNo, parseInvoiceNo: parseInvoiceNo,
     lastInvoiceSeq: lastInvoiceSeq, nextInvoiceNo: nextInvoiceNo,
     invoicePaid: invoicePaid, invoiceBalance: invoiceBalance, invoiceStatus: invoiceStatus,
+    nextPaymentId: nextPaymentId, findPayment: findPayment, isReversal: isReversal, reversalOf: reversalOf,
+    checkPayment: checkPayment, buildReversal: buildReversal, fmtMoney2: fmtMoney2,
+    liveInvoiceOf: liveInvoiceOf, quoteLock: quoteLock, purchaseReceived: purchaseReceived, canVoidPurchase: canVoidPurchase,
+    quoteVoidCheck: quoteVoidCheck, isCascadeVoid: isCascadeVoid, restoreQuotePlan: restoreQuotePlan, restoreInvoiceCheck: restoreInvoiceCheck, clearVoid: clearVoid,
+    normRole: normRole, roleCanOpenPage: roleCanOpenPage, hiddenPagesForRole: hiddenPagesForRole, ADMIN_PAGES: ADMIN_PAGES, STAFF_PAGES: STAFF_PAGES,
+    idNumber: idNumber, maxNumericId: maxNumericId,
     defaultDueDate: defaultDueDate, isOverdue: isOverdue, overdueDays: overdueDays,
     migrateInvoice: migrateInvoice,
     parseValidityDays: parseValidityDays, daysLeft: daysLeft, isExpiringSoon: isExpiringSoon,

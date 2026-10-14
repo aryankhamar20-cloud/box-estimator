@@ -110,11 +110,15 @@ function switchCompany(cid) {
   var target = COMPANIES.find(function(c){return c.id===cid;});
   if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
   if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
+  var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
-  loadCoFromCompany(cid); restoreDB(); go('dash'); closeCompanyDropdown();
+  loadCoFromCompany(cid); restoreDB();
+  _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
+  _draftChecked = false; setTimeout(checkDraftRestore, 600);   // offer this company's own saved draft, if any
+  go('dash'); closeCompanyDropdown();
   var cn=(COMPANIES.find(function(c){return c.id===cid;})||{}).name||cid;
-  toast('Switched to: '+cn, 2000);
+  toast('Switched to: '+cn + (_kept ? ' (unsaved estimate kept as a draft in the previous company)' : ''), _kept ? 4500 : 2000);
 }
 function loadCoFromCompany(cid) {
   var c=COMPANIES.find(function(c){return c.id===cid;})||{};
@@ -199,6 +203,10 @@ function _userCan(action) {
   return action==='view'||action==='quote';
 }
 function userLogout() {
+  _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
+  _resetBuilder();
+  _draftChecked = false;
+  closeMo();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
   var app=document.getElementById('app'); if(app) app.style.display='none';
@@ -294,6 +302,7 @@ function _completeLogin(user) {
   if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=allowed[0];
   _saveSession();
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
+  _resetBuilder();
   var ls=document.getElementById('login-screen'); if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';
   _updateHeaderUser(); go('dash');
@@ -304,8 +313,10 @@ function _updateHeaderCompany() { _updateHeaderUser(); }
 // Users / Companies / Settings are admin-only: hide their menu entries for other roles (go() also blocks the pages)
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
-  ['users','companies','settings'].forEach(function(pg){
-    document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"]').forEach(function(el){ el.style.display = admin ? '' : 'none'; });
+  // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
+  ['users','companies','settings','purchase','invoices'].forEach(function(pg){
+    var ok = _pageAllowed(pg);
+    document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o-app[data-app="'+pg+'"], .o-menu-item[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
   document.querySelectorAll('.o-dd-hdr').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
   document.querySelectorAll('.nst').forEach(function(h){ if (/^Admin$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
@@ -536,10 +547,14 @@ function _initGlobalKeys() {
       if (side) side.classList.remove('nav-open');
       if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on'))closeMo();
     }
-    if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();
+    if(!(e.ctrlKey||e.metaKey)) return;
+    if(e.key!=='s'&&e.key!=='n'&&e.key!=='k') return;
+    if(!CURRENT_USER){ e.preventDefault(); return; }      // login screen: no shortcut may reach the app behind it
+    if((e.key==='s'||e.key==='n')&&_overlayOpen()){ e.preventDefault(); return; }   // a search box / palette / dialog is open
+    if(e.key==='s'){e.preventDefault();
       if(PAGE==='build'){saveQuote();}else if(PAGE==='profile'){saveCoProfile();}}
-    if((e.ctrlKey||e.metaKey)&&e.key==='n'){e.preventDefault();newQuote();}
-    if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();if(typeof openOdooSearch==='function')openOdooSearch();}
+    if(e.key==='n'){e.preventDefault();newQuote();}
+    if(e.key==='k'){e.preventDefault();if(typeof openOdooSearch==='function')openOdooSearch();}
   });
 }
 
@@ -583,10 +598,9 @@ const DB = {
 ══════════════════════════════════════════════════════ */
 let _uid = 3000;
 function _seedUid() {
-  var ids = [];
-  [(DB.quotes||[]),(DB.customers||[]),(DB.invoices||[]),(DB.purchases||[]),(DB.boms||[])]
-    .forEach(function(arr){arr.forEach(function(r){if(+r.id>0)ids.push(+r.id);});});
-  if (ids.length) _uid = Math.max(_uid, Math.max.apply(null,ids));
+  // also looks INSIDE records (payments, BOM entries and items, purchase items): a new id must not repeat one of those
+  var m = SalesUtils.maxNumericId([(DB.quotes||[]),(DB.customers||[]),(DB.invoices||[]),(DB.purchases||[]),(DB.boms||[])]);
+  if (m > _uid) _uid = m;
 }
 const uid = () => ++_uid;
 /* Number display. fmt = whole number (counts, dashboards); fmtm = money with 2 decimals (quotes, prints,
@@ -637,6 +651,15 @@ function _needSalesAdmin() {
   toast('Your role can view and create quotes only', 'warning');
   return false;
 }
+// Role matrix lives in js/sales-utils.js (tested). Role "user" has no Purchase / Invoices; managers have no admin pages.
+function _pageAllowed(pg) { return SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg); }
+function _needPage(pg) {
+  if (_pageAllowed(pg)) return true;
+  toast('Your role cannot open this page', 'warning');
+  return false;
+}
+// money with paise (invoice and payment screens): 12,34,567.50
+const fmt2 = n => SalesUtils.fmtMoney2(n);
 
 // Inline SVG icon, same look as the existing Edit / Delete buttons (stroke 1.6, 16px, currentColor)
 var _SVG_PATHS = {
@@ -651,6 +674,7 @@ var _SVG_PATHS = {
   trash:    '<path d="M3 6h14M8 6V3h4v3M6 6l1 11h6l1-11"/>',
   pay:      '<rect x="2" y="5" width="16" height="11" rx="1.5"/><path d="M2 9h16M5 13h3"/>',
   check:    '<path d="M3.5 10.5l4 4 9-9"/>',
+  restore:  '<path d="M4 8h8.5a4 4 0 010 8H7M4 8l3.5-3.5M4 8l3.5 3.5"/>',
   search:   '<circle cx="8.5" cy="8.5" r="5.5"/><path d="M13.5 13.5L18 18"/>',
   doc:      '<path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4M8 11h6M8 14h4"/>',
   chart:    '<path d="M3 17h14M6 17V9M10 17V4M14 17v-6"/>',
@@ -814,7 +838,7 @@ function openTmplPicker(){
 function _quotePrefix() { var p = (CO && CO.quotePrefx) ? String(CO.quotePrefx).trim() : ''; return p || 'Q'; }
 function autoQno() {
   _ensureCounters();
-  return SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, _quotePrefix()).no;
+  return SalesUtils.nextQuoteNo(SalesUtils.getQuoteCounter(DB.counters, _quotePrefix()), DB.quotes, _quotePrefix()).no;
 }
 
 /* ══════════════════════════════════════════════════════
@@ -846,10 +870,11 @@ const META = {
 var ADMIN_PAGES = { users: 1, companies: 1, settings: 1 };
 
 function go(pg) {
-  if (ADMIN_PAGES[pg] && !_userCan('manage_users')) {
-    if (CURRENT_USER) toast('Admin access required', 'warning');
+  if (!_pageAllowed(pg)) {
+    if (CURRENT_USER) toast(ADMIN_PAGES[pg] ? 'Admin access required' : 'Your role cannot open this page', 'warning');
     pg = 'dash';
   }
+  if (!_osbFiring) { clearTimeout(_osbTimer); _osbKeep = null; }   // a pending search redraw must not pull the user back to the old page
   var _prevPage = PAGE;
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
@@ -911,17 +936,20 @@ function go(pg) {
 /* ─── ODOO-STYLE SEARCH BAR ─── */
 /* Typing re-renders the page, which used to drop focus after every key. The handler is debounced and,
    once the page is redrawn, go() calls _osbRestoreFocus() to put the cursor back where it was. */
-var _osbTimer = null, _osbKeep = null;
+var _osbTimer = null, _osbKeep = null, _osbFiring = false;
 function _osbDefer(el, fn) {
   clearTimeout(_osbTimer);
+  var pg = PAGE;
   _osbTimer = setTimeout(function() {
-    if (el && el.id) _osbKeep = { id: el.id, s: el.selectionStart, e: el.selectionEnd };
-    fn();
+    if (PAGE !== pg) return;                       // the user already moved to another page
+    if (el && el.id) _osbKeep = { id: el.id, s: el.selectionStart, e: el.selectionEnd, pg: pg };
+    _osbFiring = true;
+    try { fn(); } finally { _osbFiring = false; }
   }, 220);
 }
 function _osbRestoreFocus() {
   var k = _osbKeep; _osbKeep = null;
-  if (!k) return;
+  if (!k || k.pg !== PAGE) return;
   var el = document.getElementById(k.id);
   if (!el) return;
   el.focus();
@@ -1047,12 +1075,17 @@ function rDash() {
       <div style="height:4px;background:var(--s3);border-radius:2px;margin-top:10px;overflow:hidden">
         <div style="height:100%;background:linear-gradient(90deg,var(--A),var(--Amd));border-radius:2px;width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%;transition:width .6s cubic-bezier(.16,1,.3,1)"></div>
       </div>
-    </div>` : `
+    </div>` : (_pageAllowed('invoices') ? `
     <div class="kpi hl" onclick="go('invoices')" title="Unpaid balance on invoices" style="cursor:pointer">
       <div class="kpi-l">Payments Pending</div>
       <div class="kpi-v lg" style="color:var(--A)">₹${fmt(pendingAmt)}</div>
       <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
-    </div>`}
+    </div>` : `
+    <div class="kpi hl" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer" style="cursor:pointer">
+      <div class="kpi-l">Waiting for Answer</div>
+      <div class="kpi-v lg" style="color:var(--A)">${St.sent.count}</div>
+      <div class="kpi-s"><span class="stat-chip">sent quotes</span></div>
+    </div>`)}
   </div>
 
   <!-- PIPELINE + QUICK START -->
@@ -1258,6 +1291,7 @@ function _ensureCounters() {
   if (!DB.counters || typeof DB.counters !== 'object') DB.counters = {};
   if (!(DB.counters.quote >= 0)) DB.counters.quote = 0;
   if (!DB.counters.invoice || typeof DB.counters.invoice !== 'object') DB.counters.invoice = {};
+  SalesUtils.migrateQuoteCounters(DB.counters, _quotePrefix());     // one counter per quote prefix (counters.quoteBy)
   return DB.counters;
 }
 function _nowIso() { return new Date().toISOString(); }
@@ -1309,13 +1343,14 @@ function rQuotes() {
     }
     var acts = '';
     if (!isVoid) acts += iconBtn('edit','Edit','editQ',q.id);
+    if (isVoid && _isAdmin()) acts += iconBtn('restore','Restore this voided quote','restoreQuote',q.id,'bG');
     acts += iconBtn('print','Print','printQ',q.id,'bT');
     acts += iconBtn('share','Share','shareQuote',q.id);
     acts += iconBtn('clone','Clone','cloneQuote',q.id);
     acts += iconBtn('note','Notes','openNotes',q.id);
     if (canAdmin && !isVoid) acts += iconBtn('cart','Purchase list','genPur',q.id);
     if (canAdmin && q.status==='won') acts += iconBtn('invoice','Create invoice','createInv',q.id,'bB');
-    if (q.status==='invoiced') acts += iconBtn('invoice','View invoice','viewQuoteInvoice',q.id,'bB');
+    if (q.status==='invoiced' && _pageAllowed('invoices')) acts += iconBtn('invoice','View invoice','viewQuoteInvoice',q.id,'bB');
     if (canAdmin && !isVoid) acts += iconBtn('void','Void quote','voidQuote',q.id,'bR');
     return '<tr class="hov" data-qid="'+esc(q.id)+'"'+(isVoid?' style="opacity:.6"':'')+'>'+
       '<td><span class="mono fw7 tx-A" style="font-size:13px'+(isVoid?';text-decoration:line-through':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
@@ -1402,15 +1437,15 @@ function _moFooter(html) {
 function _reasonDialog(o) {
   openMo(o.title,
     '<div style="font-size:13px;line-height:1.55;margin-bottom:10px">'+o.intro+'</div>'+
-    '<label class="lbl" for="reason-txt">Reason (required)</label>'+
-    '<textarea id="reason-txt" rows="3" maxlength="300" style="width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:6px;font-family:inherit;font-size:13px;background:var(--s0);color:var(--t0)" placeholder="Why is this being voided?"></textarea>',
+    '<label class="lbl" for="reason-txt">'+esc(o.label||'Reason (required)')+'</label>'+
+    '<textarea id="reason-txt" rows="3" maxlength="300" style="width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:6px;font-family:inherit;font-size:13px;background:var(--s0);color:var(--t0)" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
     function() {
       var r = String((document.getElementById('reason-txt')||{}).value || '').trim();
       if (!r) { toast('Please enter a reason', 'warning'); return; }
       closeMo();
       o.onOk(r);
     });
-  _moFooter('<button class="sm" onclick="closeMo()">Cancel</button>'+(o.extra||'')+'<button class="bA" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
+  _moFooter('<button class="sm" onclick="'+(o.cancelAction||'closeMo()')+'">Cancel</button>'+(o.extra||'')+'<button class="bA" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
 }
 function _infoDialog(title, html) {
   openMo(title, '<div style="font-size:13px;line-height:1.6">'+html+'</div>', null);
@@ -1422,16 +1457,23 @@ function voidQuote(id) {
   if (!_needSalesAdmin()) return;
   var q = _byId(DB.quotes, id);
   if (!q || q.status === 'void') return;
-  var invs = _quoteInvoices(q).filter(function(i){ return !i.void; });
-  var paid = invs.filter(function(i){ return SalesUtils.invoicePaid(i) > 0; })[0];
-  if (paid) {
+  var chk = SalesUtils.quoteVoidCheck(q, DB.invoices, DB.purchases);      // rules are in js/sales-utils.js (tested)
+  if (!chk.ok && chk.reason === 'paid') {
+    var paid = chk.invoice;
     _infoDialog('Cannot void ' + q.qno,
-      'Invoice <b>' + esc(paid.no) + '</b> already has <b>₹' + fmt(SalesUtils.invoicePaid(paid)) + '</b> received' +
+      'Invoice <b>' + esc(paid.no) + '</b> already has <b>₹' + fmt2(SalesUtils.invoicePaid(paid)) + '</b> received' +
       (SalesUtils.invoiceStatus(paid) === 'paid' ? ' (fully paid)' : ' (part paid)') + '.<br>' +
       'A quote with a paid or part-paid invoice cannot be voided. The invoice and its payments must stay on record.');
     return;
   }
-  var purs = (DB.purchases||[]).filter(function(p){ return _eqId(p.qid, q.id) && !p.void; });
+  if (!chk.ok && chk.reason === 'received') {
+    _infoDialog('Cannot void ' + q.qno,
+      'The purchase list for <b>' + esc(q.qno) + '</b> already has <b>' + chk.received + '</b> unit' + (chk.received === 1 ? '' : 's') + ' received.<br>' +
+      'Goods that were received cannot be voided with the quote. If the received quantities were entered by mistake, set them back to 0 on the Purchase page first.');
+    return;
+  }
+  if (!chk.ok) return;
+  var invs = chk.invoices, purs = chk.purchases;
   var neverInvoiced = _quoteInvoices(q).length === 0;
   var canDelete = q.status === 'draft' && neverInvoiced && !purs.length;
   var intro = 'Void quote <b>' + esc(q.qno) + '</b> (' + esc(q.customer || 'no customer') + ', ₹' + fmt(invoiceAmountFor(q)) + ')?<br>' +
@@ -1449,15 +1491,52 @@ function _voidInvoiceRec(inv, reason) {
   inv.status = 'void'; inv.updatedAt = _nowIso();
 }
 function _doVoidQuote(q, reason) {
-  q.prevStatus = q.status;
+  q.prevStatus = q.status;        // Restore puts the quote back to this status
   q.status = 'void'; q.voidReason = reason; q.voidedAt = _nowIso(); q.voidedBy = _userName(); q.updatedAt = _nowIso();
-  _quoteInvoices(q).forEach(function(i){ if (!i.void) { _voidInvoiceRec(i, 'Quote ' + q.qno + ' voided: ' + reason); log('Invoice voided: ' + i.no); } });
-  (DB.purchases||[]).forEach(function(p){ if (_eqId(p.qid, q.id) && !p.void) { p.void = true; p.voidReason = 'Quote ' + q.qno + ' voided: ' + reason; p.voidedAt = _nowIso(); } });
+  // records voided together with the quote carry voidedWithQuote, so Restore brings back exactly those
+  _quoteInvoices(q).forEach(function(i){ if (!i.void) { _voidInvoiceRec(i, 'Quote ' + q.qno + ' voided: ' + reason); i.voidedWithQuote = q.id; log('Invoice voided: ' + i.no); } });
+  (DB.purchases||[]).forEach(function(p){ if (_eqId(p.qid, q.id) && !p.void) { p.void = true; p.voidReason = 'Quote ' + q.qno + ' voided: ' + reason; p.voidedAt = _nowIso(); p.voidedWithQuote = q.id; } });
   _updateCounts();
   log('Voided quote ' + q.qno + ' — ' + reason);
   persistDB();
   toast(q.qno + ' voided', 2500);
   go('quotes');
+}
+function _isAdmin() { return typeof _userCan === 'function' && _userCan('manage_users'); }
+function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
+// Restore a voided quote (admin only): back to the status it had, number kept, with the invoice and purchase lists voided with it.
+function restoreQuote(id) {
+  if (!_isAdmin()) { toast('Only an administrator can restore a voided quote', 'warning'); return; }
+  var q = _byId(DB.quotes, id); if (!q) return;
+  var plan = SalesUtils.restoreQuotePlan(q, DB.invoices, DB.purchases);
+  if (!plan.ok) { toast(plan.error, 'warning'); return; }
+  var also = (plan.invoice ? ' Invoice ' + plan.invoice.no + ' comes back too.' : '') + (plan.purchases.length ? ' ' + plan.purchases.length + ' purchase list' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
+  if (!confirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also)) return;
+  var was = q.voidReason;
+  q.status = plan.status; delete q.prevStatus; delete q.voidReason; delete q.voidedAt; delete q.voidedBy;
+  q.restoredAt = _nowIso(); q.restoredBy = _userName(); q.updatedAt = _nowIso();
+  if (plan.invoice) { _clearVoid(plan.invoice); _syncInv(plan.invoice); log('Invoice restored: ' + plan.invoice.no); }
+  plan.purchases.forEach(function(p){ _clearVoid(p); p.updatedAt = _nowIso(); });
+  log('Restored quote ' + q.qno + ' as ' + plan.status + (was ? ' (was void: ' + was + ')' : ''));
+  _updateCounts(); persistDB();
+  toast(q.qno + ' restored (' + plan.status + ')', 3000);
+  go('quotes');
+}
+// Restore a voided invoice (admin only) when its quote is live and has no other live invoice. The number is kept.
+function restoreInvoice(id) {
+  if (!_isAdmin()) { toast('Only an administrator can restore a voided invoice', 'warning'); return; }
+  var inv = _byId(DB.invoices, id); if (!inv) return;
+  var q = _byId(DB.quotes, inv.qid);
+  var chk = SalesUtils.restoreInvoiceCheck(inv, q, DB.invoices);
+  if (!chk.ok) { toast(chk.error, 'warning'); return; }
+  if (!confirm('Restore invoice ' + inv.no + '? Quote ' + q.qno + ' becomes "invoiced" again.')) return;
+  var was = inv.voidReason;
+  _clearVoid(inv); _syncInv(inv);
+  q.status = 'invoiced'; if (!q.wonAt) q.wonAt = today(); q.updatedAt = _nowIso();
+  log('Restored invoice ' + inv.no + (was ? ' (was void: ' + was + ')' : ''));
+  toast(inv.no + ' restored', 2500);
+  _refreshInvoiceViews(inv);
+  closeMo();
 }
 // Only a DRAFT that never had an invoice (and no purchase list) can be removed completely.
 function hardDeleteDraft(id) {
@@ -1469,8 +1548,7 @@ function hardDeleteDraft(id) {
   }
   if (!confirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.')) return;
   _ensureCounters();
-  var seq = SalesUtils.seqForPrefix(q.qno, _quotePrefix());
-  if (isFinite(seq) && seq > DB.counters.quote) DB.counters.quote = seq;   // number stays used
+  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), q.qno, q.id);   // an issued number stays used
   DB.quotes = DB.quotes.filter(function(x){ return !_eqId(x.id, q.id); });
   closeMo();
   _updateCounts();
@@ -1506,7 +1584,7 @@ function genPur(qid) {
     });
   });
   const items = order.map(function(k){ return consolidated[k]; });
-  DB.purchases.unshift({ id:uid(), qid, qno:q.qno, customer:q.customer,
+  DB.purchases.unshift({ id:uid(), qid:q.id, qno:q.qno, customer:q.customer,
     title:q.title, date:today(), status:'pending', items, createdAt:_nowIso() });
   _updateCounts();
   log('Purchase list: ' + q.qno + ' — ' + q.customer);
@@ -1626,7 +1704,7 @@ function rPurchase() {
             '<td class="td-num fw7">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
             '<td class="td-c"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c">'+
-              (pur.void?'<span class="tx-xs tx-m">—</span>':
+              (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
               '<input type="number" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" style="width:52px;text-align:center;padding:3px 4px;border:1px solid var(--o-border);border-radius:3px;font-size:12px" '+
               'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
             '</td>'+
@@ -1644,6 +1722,7 @@ function rPurchase() {
 }
 
 function setPurRcvd(id, ii, val) {
+  if (!_needSalesAdmin()) { go('purchase'); return; }
   var pur = _byId(DB.purchases, id);
   if (!pur || pur.void || !pur.items[ii]) return;
   var it = pur.items[ii];
@@ -1655,6 +1734,13 @@ function voidPurchase(id) {
   if (!_needSalesAdmin()) return;
   var pur = _byId(DB.purchases, id);
   if (!pur || pur.void) return;
+  var cv = SalesUtils.canVoidPurchase(pur);                  // goods already received: blocked
+  if (!cv.ok) {
+    _infoDialog('Cannot void this purchase list',
+      'The purchase list for <b>' + esc(pur.qno) + '</b> has <b>' + cv.received + '</b> unit' + (cv.received === 1 ? '' : 's') + ' received.<br>' +
+      'A list with received goods stays on record. If the received quantities were entered by mistake, set them back to 0 first.');
+    return;
+  }
   _reasonDialog({
     title: 'Void purchase list',
     intro: 'Void the purchase list for <b>' + esc(pur.qno) + '</b> (' + esc(pur.customer||'—') + ')? It stays on record, marked void.',
@@ -1669,6 +1755,7 @@ function voidPurchase(id) {
 
 
 function printPO(id) {
+  if (!_needPage('purchase')) return;
   const pur = DB.purchases.find(p=>p.id==id); if(!pur) return;
   const W = window.open('','_blank');
   if (!W || W.closed) { toast(' Popup blocked — allow popups in browser settings'); return; }
@@ -1737,6 +1824,7 @@ function createInv(qid) {
   go('invoices');
 }
 function viewQuoteInvoice(qid) {
+  if (!_needPage('invoices')) return;
   var q = _byId(DB.quotes, qid); if (!q) return;
   var inv = _invFor(q) || _quoteInvoices(q)[0];
   if (!inv) { toast('No invoice found for ' + q.qno, 'warning'); return; }
@@ -1777,9 +1865,9 @@ function rInvoices() {
 
   var kpiRow = '<div class="kpi-row-4">'+
     '<div class="kpi"><div class="kpi-l">Total Invoices</div><div class="kpi-v">'+live.length+'</div><div class="kpi-s"><span class="stat-chip up">'+paidCount+' paid</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v" style="color:var(--warn)">₹'+fmt(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v" style="color:var(--ok)">₹'+fmt(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdueL.length?'tR':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="kpi-s"><span class="stat-chip down">₹'+fmt(overdueAmt)+'</span></div>':'')+'</div>'+
+    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v" style="color:var(--warn)">₹'+fmt2(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v" style="color:var(--ok)">₹'+fmt2(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdueL.length?'tR':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="kpi-s"><span class="stat-chip down">₹'+fmt2(overdueAmt)+'</span></div>':'')+'</div>'+
   '</div>';
 
   var afs = [];
@@ -1836,9 +1924,9 @@ function rInvoices() {
     return '<tr onclick="openInvoice(this.dataset.id)" data-id="'+id+'" style="cursor:pointer'+(inv.void?';opacity:.6':'')+'">'+
       '<td><span class="mono fw7 tx-A"'+(inv.void?' style="text-decoration:line-through"':'')+'>'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(inv.date||'')+'</div></td>'+
       '<td><div class="fw6">'+esc(inv.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(inv.qno||'')+(inv.title?' · '+esc(inv.title):'')+'</div></td>'+
-      '<td class="td-num fw7">₹'+fmt(inv.amount||0)+'</td>'+
-      '<td class="td-num">₹'+fmt(v.paid)+'</td>'+
-      '<td class="td-num fw7">₹'+fmt(v.balance)+'</td>'+
+      '<td class="td-num fw7">₹'+fmt2(inv.amount||0)+'</td>'+
+      '<td class="td-num">₹'+fmt2(v.paid)+'</td>'+
+      '<td class="td-num fw7">₹'+fmt2(v.balance)+'</td>'+
       '<td class="td-c">'+_invBadges(v)+'</td>'+
       '<td class="tx-sm tx-m">'+esc(inv.dueDate||'—')+'</td>'+
       '<td class="td-c" style="white-space:nowrap">'+
@@ -1877,11 +1965,15 @@ function _invDetailHtml(inv) {
   var v = _invView(inv), canAdmin = _canSalesAdmin(), id = esc(inv.id);
   var q = _byId(DB.quotes, inv.qid);
   var kv = function(label, val) { return '<div><div class="tx-xs tx-m" style="text-transform:uppercase;letter-spacing:.04em">'+label+'</div><div class="fw6" style="font-size:13.5px;margin-top:2px">'+val+'</div></div>'; };
+  // a payment is never deleted: a REVERSAL (negative line with a note) cancels it. Both stay visible.
   var pays = (inv.payments||[]).map(function(p){
-    return '<tr>'+
-      '<td>'+esc(p.date||'')+'</td><td>'+esc(p.mode||'')+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
-      '<td class="td-num fw7">₹'+fmt(p.amount)+'</td>'+
-      '<td class="td-c">'+((canAdmin&&!inv.void)?'<button class="xs bR" data-id="'+id+'" data-pid="'+esc(p.id)+'" onclick="delInvPayment(this.dataset.id,this.dataset.pid)" title="Remove this payment" aria-label="Remove payment">'+svgIcon('trash',13)+'</button>':'')+'</td>'+
+    var rev = SalesUtils.isReversal(p), reversed = !rev && !!SalesUtils.reversalOf(inv, p);
+    var tag = rev ? ' <span class="badge badge-err">Reversal</span>' : reversed ? ' <span class="badge badge-neu">Reversed</span>' : '';
+    var amtStyle = rev ? ' style="color:var(--err)"' : reversed ? ' style="text-decoration:line-through;opacity:.6"' : '';
+    return '<tr'+(rev?' style="background:var(--s1)"':'')+'>'+
+      '<td>'+esc(p.date||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
+      '<td class="td-num fw7"'+amtStyle+'>'+(rev?'−':'')+'₹'+fmt2(Math.abs(+p.amount||0))+'</td>'+
+      '<td class="td-c">'+((canAdmin&&!inv.void&&!rev&&!reversed)?'<button class="xs bR" data-id="'+id+'" data-pid="'+esc(p.id)+'" onclick="reversePayment(this.dataset.id,this.dataset.pid)" title="Reverse this payment (a note is required)" aria-label="Reverse payment">'+svgIcon('restore',13)+' Reverse</button>':'')+'</td>'+
     '</tr>';
   }).join('');
   var payForm = (canAdmin && !inv.void && v.balance > 0) ?
@@ -1889,7 +1981,7 @@ function _invDetailHtml(inv) {
       '<div class="fw7 tx-sm mb2">Add payment</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+
         '<div><label class="lbl" for="pay-date">Date</label><input id="pay-date" type="date" class="finp" value="'+esc(today())+'"></div>'+
-        '<div><label class="lbl" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" class="finp" value="'+v.balance+'"></div>'+
+        '<div><label class="lbl" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" class="finp" value="'+v.balance.toFixed(2)+'"></div>'+
         '<div><label class="lbl" for="pay-mode">Mode</label><select id="pay-mode" class="finp">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
         '<div><label class="lbl" for="pay-note">Note</label><input id="pay-note" class="finp" maxlength="120" placeholder="Reference / cheque no."></div>'+
       '</div>'+
@@ -1906,9 +1998,9 @@ function _invDetailHtml(inv) {
       kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" style="padding:3px 6px" value="'+esc(inv.dueDate||'')+'" data-id="'+id+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date">' : esc(inv.dueDate||'—'))+
     '</div>'+
     '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Invoice amount</div><div class="mono fw8" style="font-size:16px">₹'+fmt(inv.amount)+'</div></div>'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Received</div><div class="mono fw8" style="font-size:16px;color:var(--ok)">₹'+fmt(v.paid)+'</div></div>'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Balance</div><div class="mono fw8" style="font-size:16px;color:'+(v.balance>0?'var(--warn)':'var(--ok)')+'">₹'+fmt(v.balance)+'</div></div>'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Invoice amount</div><div class="mono fw8" style="font-size:16px">₹'+fmt2(inv.amount)+'</div></div>'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Received</div><div class="mono fw8" style="font-size:16px;color:var(--ok)">₹'+fmt2(v.paid)+'</div></div>'+
+      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Balance</div><div class="mono fw8" style="font-size:16px;color:'+(v.balance>0?'var(--warn)':'var(--ok)')+'">₹'+fmt2(v.balance)+'</div></div>'+
     '</div>'+
     '<div class="fw7 tx-sm mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
@@ -1918,13 +2010,15 @@ function _invDetailHtml(inv) {
     (inv.void ? '<div class="notice" style="margin-top:12px"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(String(inv.voidedAt).slice(0,10))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
 }
 function openInvoice(id) {
+  if (!_needPage('invoices')) return;
   var inv = _byId(DB.invoices, id); if (!inv) return;
   _openInvId = inv.id;
   var canAdmin = _canSalesAdmin();
   openMo('Invoice ' + inv.no, _invDetailHtml(inv), null);
   _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
     '<button class="sm" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
-    ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : ''));
+    ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : '')+
+    ((inv.void && _isAdmin()) ? '<button class="sm bG" data-id="'+esc(inv.id)+'" onclick="restoreInvoice(this.dataset.id)">'+svgIcon('restore',13)+' Restore invoice</button>' : ''));
   setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='640px'; }, 30);
 }
 function _refreshInvoiceViews(inv) {
@@ -1943,26 +2037,39 @@ function addInvPayment(id) {
   var amt  = SalesUtils.round2((document.getElementById('pay-amt')||{}).value);
   var mode = (document.getElementById('pay-mode')||{}).value || 'Other';
   var note = String((document.getElementById('pay-note')||{}).value || '').trim();
-  var bal  = SalesUtils.invoiceBalance(inv);
-  if (!(amt > 0)) { toast('Enter a payment amount above 0', 'warning'); return; }
-  if (amt > bal + 0.005) { toast('Payment is more than the balance (₹' + fmt(bal) + ')', 'warning'); return; }
+  var chk  = SalesUtils.checkPayment(inv, amt);
+  if (!chk.ok) { toast(chk.error + (chk.balance !== undefined ? ' (₹' + fmt2(chk.balance) + ')' : ''), 'warning'); return; }
   inv.payments = inv.payments || [];
-  inv.payments.push({ id:'p' + uid(), date:date, amount:amt, mode:mode, note:note, by:_userName() });
+  inv.payments.push({ id:SalesUtils.nextPaymentId(inv), date:date, amount:amt, mode:mode, note:note, by:_userName() });   // id unique inside the invoice
   _syncInv(inv);
-  log('Payment ₹' + fmt(amt) + ' on ' + inv.no + ' (' + inv.status + ')');
-  toast('Payment of ₹' + fmt(amt) + ' recorded' + (inv.status === 'paid' ? ' — invoice paid' : ''));
+  log('Payment ₹' + fmt2(amt) + ' on ' + inv.no + ' (' + inv.status + ')');
+  toast('Payment of ₹' + fmt2(amt) + ' recorded' + (inv.status === 'paid' ? ' — invoice paid' : ''));
   _refreshInvoiceViews(inv);
 }
-function delInvPayment(id, pid) {
+// Reverse a recorded payment: adds a negative line (note required, admin / manager). Nothing is deleted.
+function reversePayment(id, pid) {
   if (!_needSalesAdmin()) return;
   var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
-  var p = (inv.payments||[]).filter(function(x){ return String(x.id) === String(pid); })[0];
-  if (!p) return;
-  if (!confirm('Remove the payment of ₹' + fmt(p.amount) + ' on ' + p.date + '?')) return;
-  inv.payments = inv.payments.filter(function(x){ return x !== p; });
-  _syncInv(inv);
-  log('Payment removed from ' + inv.no + ': ₹' + fmt(p.amount));
-  _refreshInvoiceViews(inv);
+  var pre = SalesUtils.buildReversal(inv, pid, 'check', today(), _userName());
+  if (!pre.ok) { toast(pre.error, 'warning'); return; }
+  var p = SalesUtils.findPayment(inv, pid);
+  _reasonDialog({
+    title: 'Reverse payment',
+    intro: 'Reverse the payment of <b>₹' + fmt2(p.amount) + '</b> (' + esc(p.date || '') + ', ' + esc(p.mode || '') + ') on invoice <b>' + esc(inv.no) + '</b>?<br>' +
+      'The payment stays on record; a negative line cancels it and the balance goes back up.',
+    label: 'Note (required)', ph: 'Why is it reversed? e.g. cheque bounced, entered twice', okLabel: 'Reverse payment',
+    cancelAction: 'closeMo();openInvoice(_openInvId)',
+    onOk: function(note) {
+      var r = SalesUtils.buildReversal(inv, pid, note, today(), _userName());
+      if (!r.ok) { toast(r.error, 'warning'); openInvoice(inv.id); return; }
+      inv.payments.push(r.entry);
+      _syncInv(inv);
+      log('Payment reversed on ' + inv.no + ': ₹' + fmt2(p.amount) + ' — ' + r.entry.note);
+      toast('Payment of ₹' + fmt2(p.amount) + ' reversed');
+      _refreshInvoiceViews(inv);
+      openInvoice(inv.id);
+    }
+  });
 }
 function markInvoicePaid(id) {
   if (!_needSalesAdmin()) return;
@@ -1970,7 +2077,7 @@ function markInvoicePaid(id) {
   var bal = SalesUtils.invoiceBalance(inv);
   if (!(bal > 0)) { toast('Invoice is already paid'); return; }
   inv.payments = inv.payments || [];
-  inv.payments.push({ id:'p' + uid(), date:today(), amount:bal, mode:'Other', note:'Marked paid', by:_userName() });
+  inv.payments.push({ id:SalesUtils.nextPaymentId(inv), date:today(), amount:bal, mode:'Other', note:'Marked paid', by:_userName() });
   _syncInv(inv);
   log('Invoice ' + inv.no + ' marked paid (₹' + fmt(bal) + ')');
   toast('Invoice ' + inv.no + ' marked paid');
@@ -1987,7 +2094,7 @@ function voidInvoice(id) {
   if (!_needSalesAdmin()) return;
   var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
   if (SalesUtils.invoicePaid(inv) > 0) {
-    _infoDialog('Cannot void ' + inv.no,'This invoice has <b>₹' + fmt(SalesUtils.invoicePaid(inv)) + '</b> in payments. An invoice with payments cannot be voided; remove the payments first if they were entered by mistake.');
+    _infoDialog('Cannot void ' + inv.no,'This invoice has <b>₹' + fmt2(SalesUtils.invoicePaid(inv)) + '</b> received. An invoice with money received cannot be voided; reverse the payments first if they were entered by mistake.');
     return;
   }
   _reasonDialog({
@@ -2009,6 +2116,7 @@ function voidInvoice(id) {
 /* Invoice print: built from the invoice's saved snapshot (sell prices, BOM qty, freight, discount, GST, round off).
    Falls back to the linked quote's snapshot; never reads live cost rates or today's price matrix. */
 function printInv(id) {
+  if (!_needPage('invoices')) return;
   var inv = DB.invoices.find(function(i){return i.id==id;}); if(!inv) return;
   var q   = _byId(DB.quotes, inv.qid);
 
@@ -2940,7 +3048,7 @@ function rStep1(){
 
   var tmplSBar='<div class="flex ic g2 mb3">'+
     '<input placeholder=" Search templates…" class="finp" value="'+esc(_tQ)+'" '+
-    'oninput="tmplSearch=this.value;go(\'build\')" '+
+    'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}" '+
     'style="flex:1;padding:7px 11px;border:1px solid var(--bdr);border-radius:var(--r2);background:var(--s0);font-family:inherit;font-size:13px;color:var(--t0)">'+
     '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span></div>';
@@ -3738,16 +3846,14 @@ function _bldDirty() { return !!(BLD && BLD.boms) && _bldSig() !== _bldBase; }
 // true = go ahead (nothing to lose, or the user agreed to discard)
 function _confirmDiscardBld(what) {
   if (!_bldDirty()) return true;
-  return confirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?');
+  if (!confirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?')) return false;
+  autoSaveClear();                   // the autosaved draft belonged to the estimate that was just discarded
+  return true;
 }
 
-/* newQuote: returns false when the user keeps the current estimate. force===true skips the check. */
-function newQuote(force){
-  var wasDirty = _bldDirty();
-  if (force !== true && !_confirmDiscardBld('start a new estimate')) return false;
-  undoReset();
-  if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
-  BLD={
+// the empty estimate; _cid = the company it belongs to (saveQuote refuses to write it into another company)
+function _freshBld() {
+  return {
     step:1, qno:autoQno(), date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
     boms:[], activeBom:0,
@@ -3757,7 +3863,30 @@ function newQuote(force){
     terms:CO.termsDefault||'70% Advance + 30% Before Dispatch',
     delivery:CO.deliveryDefault||'7-8 Working Days',
     validity:CO.validityDefault||'30 Days',
+    _cid: CURRENT_COMPANY_ID
   };
+}
+// Unsaved work goes to the draft slot of the company it belongs to (call BEFORE the company or user changes)
+function _stashBuilder() {
+  if (!_bldDirty()) return false;
+  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
+  return autoSaveNow() === true;
+}
+// Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
+function _resetBuilder() {
+  clearTimeout(_autoSaveT); _autoSaveDirty = false;
+  undoReset();
+  BLD = _freshBld();
+  _bldMarkClean();
+}
+
+/* newQuote: returns false when the user keeps the current estimate. force===true skips the check. */
+function newQuote(force){
+  var wasDirty = _bldDirty();
+  if (force !== true && !_confirmDiscardBld('start a new estimate')) return false;
+  undoReset();
+  if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
+  BLD = _freshBld();
   _bldMarkClean();
   go('build');
   return true;
@@ -3768,6 +3897,8 @@ function editQ(id){
   var q=_byId(DB.quotes,id);if(!q)return;
   if (q.status==='void') { toast(q.qno+' is void and cannot be edited', 'warning'); return; }
   if (!_canSalesAdmin() && q.status!=='draft') { toast('Your role can edit draft quotes only', 'warning'); return; }
+  var lock = SalesUtils.quoteLock(q, DB.invoices);          // a live invoice locks the quote: void the invoice first, or Clone
+  if (lock.locked) { _infoDialog(q.qno + ' is locked', esc(lock.message)); return; }
   if (!_confirmDiscardBld('open ' + q.qno)) return;
   undoReset();
   var qm=numOr(q.margin,coMarkupDefault());
@@ -3779,7 +3910,7 @@ function editQ(id){
     gstRate:(q.gstRate!==undefined&&q.gstRate!==null&&!isNaN(+q.gstRate))?+q.gstRate:18,   // quotes saved before this field always used 18
     discount:Math.max(0,numOr(q.discount,0)),discType:q.discType==='amount'?'amount':'percent',
     terms:q.terms||CO.termsDefault,delivery:q.delivery||CO.deliveryDefault,validity:q.validity||CO.validityDefault,
-    _origId:q.id};
+    _origId:q.id, _cid:CURRENT_COMPANY_ID};
   _bldMarkClean();
   go('build');
 }
@@ -3790,6 +3921,17 @@ function editQ(id){
    - a NEW quote whose number already exists asks before taking the next free number
    - an edit merges into the old record (notes, share data, createdAt, status survive) and stamps updatedAt
 ═══════════════════════════════════════════════════════════ */
+// After a quote is saved: the counter of its prefix follows the number (a number typed far ahead does not raise it),
+// and a changed quote number is copied to the invoices / purchase lists that carry it.
+function _afterQuoteSaved(saved, old) {
+  _ensureCounters();
+  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), saved.qno, saved.id);
+  if (old && String(old.qno) !== String(saved.qno)) {
+    (DB.invoices||[]).forEach(function(i){ if (_eqId(i.qid, saved.id)) i.qno = saved.qno; });
+    (DB.purchases||[]).forEach(function(p){ if (_eqId(p.qid, saved.id)) p.qno = saved.qno; });
+    log('Quote number changed: ' + old.qno + ' → ' + saved.qno);
+  }
+}
 function saveQuote(){
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('BOM is empty — add at least one item', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
@@ -3798,9 +3940,12 @@ function saveQuote(){
     toast('Tip: add customer name before sharing', 3000);
   }
   _ensureCounters();
+  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast("This estimate belongs to another company. Switch back to save it, or start a new estimate.", 5000, "error"); return; }
   var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
   if (BLD._origId && !old) { delete BLD._origId; toast('The original quote no longer exists — saving as a new quote', 3500); }
   if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return; }
+  // guard (Sales-fix): an estimate opened in another company must never overwrite a quote here; a quote with a live invoice is locked
+  if (old && SalesUtils.quoteLock(old, DB.invoices).locked) { toast(SalesUtils.quoteLock(old, DB.invoices).message, 5000, "error"); return; }
 
   // number: required, and not used by any other quote
   var qno = String(BLD.qno || '').trim();
@@ -3845,9 +3990,7 @@ function saveQuote(){
     saved = Object.assign({ id: uid(), status: 'draft', createdAt: now, note: CO.noteDefault || '' }, q);
     DB.quotes.unshift(saved);
   }
-  // counter follows the highest number ever saved with our prefix (never goes down)
-  var seq = SalesUtils.seqForPrefix(saved.qno, _quotePrefix());
-  if (isFinite(seq) && seq > DB.counters.quote) DB.counters.quote = seq;
+  _afterQuoteSaved(saved, old);      // quote counter (per prefix) + number change copied to its invoice / purchase list
 
   // an existing invoice follows the quote total until money has been received
   var _li = _invFor(saved);
@@ -4343,7 +4486,7 @@ function gSearch(q, filter) {
         results.push({
           type: 'quote', id: q.id,
           title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
-          sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(q.final||q.sell),
+          sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(invoiceAmountFor(q)),
           tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
           icon: '\ud83d\udccb',
           action: function(id){ return function(){ var qq = _byId(DB.quotes,id); if (qq && qq.status==='void') { go('quotes'); toast('That quote is void', 'warning'); } else editQ(id); }; }(q.id)
@@ -4353,7 +4496,7 @@ function gSearch(q, filter) {
   }
 
   // ── INVOICES ──
-  if (filter === 'all' || filter === 'invoices') {
+  if ((filter === 'all' || filter === 'invoices') && _pageAllowed('invoices')) {
     DB.invoices.forEach(function(inv) {
       var text = [inv.no, inv.customer, inv.qno, inv.title, inv.status].filter(Boolean).join(' ');
       if ((matchText(text) || !cleanQ) && matchCond({status: inv.status, date: inv.date})) {
@@ -4361,7 +4504,7 @@ function gSearch(q, filter) {
         results.push({
           type: 'invoice', id: inv.id,
           title: (inv.no||'Invoice') + ' \u2014 ' + (inv.customer||'No customer'),
-          sub: (inv.qno||'') + ' \u00b7 \u20b9' + fmt(inv.amount) + (v.status === 'void' ? ' \u00b7 void' : ' \u00b7 balance \u20b9' + fmt(v.balance)),
+          sub: (inv.qno||'') + ' \u00b7 \u20b9' + fmt2(inv.amount) + (v.status === 'void' ? ' \u00b7 void' : ' \u00b7 balance \u20b9' + fmt2(v.balance)),
           tag: v.overdue ? 'overdue' : v.status, tagClass: {paid:'tT',partial:'tB',unpaid:'tA',overdue:'tR',void:''}[v.overdue?'overdue':v.status]||'',
           icon: '\ud83e\uddfe', action: function(id){ return function(){ go('invoices'); openInvoice(id); }; }(inv.id)
         });
@@ -4525,6 +4668,14 @@ function gSearchGo(idx) {
 }
 
 // ── KEYBOARD SHORTCUTS (Esc / Ctrl+S / Ctrl+N / Ctrl+K are in _initGlobalKeys) ──
+// true while something sits on top of the page: global search, command palette, notes panel, a dialog, the home menu or the login screen
+function _overlayOpen() {
+  function on(id, cls) { var el = document.getElementById(id); return !!el && el.classList.contains(cls || 'open'); }
+  if (on('osearchOverlay') || on('osearchPanel') || on('cmd-ov') || on('qnotes-pan') || on('mo', 'on')) return true;
+  if (document.body.classList.contains('o-home-open')) return true;
+  var ls = document.getElementById('login-screen');
+  return !!ls && ls.style.display !== 'none';
+}
 // true when the key press belongs to a text field (typing, native undo, etc.)
 function _isTextTarget(el) {
   if (!el) return false;
@@ -4548,7 +4699,7 @@ document.addEventListener('keydown', function(e) {
     if (PAGE==='build') { e.preventDefault(); bldRedo(); }
     return;
   }
-  if (!mod && !e.altKey && !typing && !document.getElementById('mo').classList.contains('on')) {
+  if (!mod && !e.altKey && !typing && CURRENT_USER && !_overlayOpen()) {
     if (e.key==='d'||e.key==='D') { e.preventDefault(); go('dash'); return; }
     if (e.key==='n'||e.key==='N') { e.preventDefault(); newQuote(); return; }
     if (e.key==='q'||e.key==='Q') { e.preventDefault(); go('quotes'); return; }
@@ -4568,7 +4719,6 @@ function _normaliseSalesData() {
     if (!q.createdAt && q.savedAt) q.createdAt = q.savedAt;
   });
   DB.invoices.forEach(function(i) { SalesUtils.migrateInvoice(i, t); });
-  DB.counters.quote = SalesUtils.lastQuoteSeq(DB.counters.quote, DB.quotes, _quotePrefix());
   DB.invoices.forEach(function(i) {
     var p = SalesUtils.parseInvoiceNo(i.no);
     if (p && p.seq > (DB.counters.invoice[p.fy] || 0)) DB.counters.invoice[p.fy] = p.seq;
@@ -5010,6 +5160,7 @@ function exportQuotesCSV() {
 }
 
 function exportInvoicesCSV() {
+  if (!_needPage('invoices')) return;
   var rows = [['Invoice No','Quote No','Customer','Title','Date','Due Date','Amount','Received','Balance','Status','Note','UPI']];
   DB.invoices.forEach(function(i){
     rows.push([i.no,i.qno,i.customer||'',i.title||'',i.date,i.dueDate||'',i.amount,SalesUtils.invoicePaid(i),SalesUtils.invoiceBalance(i),SalesUtils.invoiceStatus(i),i.note||'',CO.upi||'']);
@@ -5018,6 +5169,7 @@ function exportInvoicesCSV() {
   toast('Invoices exported');
 }
 function exportPurchaseCSV() {
+  if (!_needPage('purchase')) return;
   if (!_canViewCost()) { toast('Purchase rates are for admin / manager only', 'warning'); return; }
   var rows = [['Quote No','Customer','Date','Items','Total ₹']];
   DB.purchases.forEach(function(p){
@@ -5234,11 +5386,13 @@ function renderCmdResults(q) {
       return (qo.qno + ' ' + qo.customer + ' ' + qo.project).toLowerCase().includes(q);
     }).slice(0, 4).map(function(qo) {
       return {ico:'', label: qo.qno + ' — ' + (qo.customer||'No customer'),
-              sub: '₹' + fmt(qo.final) + ' · ' + qo.status, key:'', fn:"editQ('"+qo.id+"')"};
+              sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', fn:"editQ('"+qo.id+"')"};
     });
     matched = matched.concat(qMatches);
   }
 
+  // entries that open a page the role may not use are not offered
+  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || ''); return !m || _pageAllowed(m[1]); });
   if (!matched.length) {
     el.innerHTML = '<div id="cmd-empty">No results for "' + esc(q) + '"</div>';
     _cmdItems = [];
@@ -5286,14 +5440,17 @@ function cmdPalKey(e) {
 var _autoSaveT = null;
 var _autoSaveDirty = false;
 
+// returns true when a draft was written. An estimate that belongs to another company is never written into this company's slot.
 function autoSaveNow() {
-  if (!BLD || !BLD.boms || BLD.step < 2 || !_bldDirty()) return;
+  if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; }) || !_bldDirty()) return false;
+  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
   try {
     localStorage.setItem(_ckey('draft'), JSON.stringify({bld: BLD, ts: new Date().toISOString()}));
     var dot = document.getElementById('autosave-dot');
     if (dot) { dot.className = 'saved'; setTimeout(function(){ dot.className=''; }, 2000); }
     _autoSaveDirty = false;
-  } catch(e) { console.error('autoSave failed:', e); }
+    return true;
+  } catch(e) { console.error('autoSave failed:', e); return false; }
 }
 function autoSaveSchedule() {
   if (typeof PAGE !== 'undefined' && PAGE !== 'build') return;
@@ -5304,6 +5461,7 @@ function autoSaveSchedule() {
   _autoSaveT = setTimeout(autoSaveNow, 3000);
 }
 function autoSaveClear() {
+  clearTimeout(_autoSaveT); _autoSaveDirty = false;      // a pending autosave of the discarded estimate must not fire later
   try { localStorage.removeItem(_ckey('draft')); } catch(e) {}
   var dot = document.getElementById('autosave-dot');
   if (dot) dot.className = '';
@@ -5348,11 +5506,13 @@ function restoreDraft() {
     if (!raw) { closeMo(); return; }
     var d = JSON.parse(raw);
     if (!d || !d.bld) { closeMo(); return; }
-    if (!_confirmDiscardBld('restore the saved draft')) return;
+    if (!_confirmDiscardBld('restore the saved draft')) return;   // (clears the autosave slot of the estimate that was discarded)
     closeMo();
     undoReset();
     BLD = JSON.parse(JSON.stringify(d.bld));
+    BLD._cid = CURRENT_COMPANY_ID;       // the draft slot is per company, so this is its company
     _bldBase = null;                     // restored work counts as unsaved changes
+    autoSaveNow();                       // the restored estimate keeps its own draft slot until it is saved
     go('build');
     toast('Draft restored');
   } catch(e) { toast('Could not restore draft', 'error'); }
