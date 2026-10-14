@@ -249,10 +249,14 @@
   function sysOpen(m) { return m.classList.contains('open') || (m.style.display && m.style.display !== 'none'); }
   function sysClose(en, ret) {
     if (!sysOpen(en.menu)) return;
-    en.menu.classList.remove('open'); en.menu.style.display = 'none';
+    /* help-menu is class-driven (.open), the others are driven by inline display: never leave a stale inline value behind */
+    if (en.menu.classList.contains('open')) en.menu.classList.remove('open'); else en.menu.style.display = 'none';
     if (en.btn) en.btn.setAttribute('aria-expanded', 'false');
     if (ret) focusEl(en.btn);
   }
+  /* the engine closes these menus with a one-shot document click listener that stays armed after a keyboard close;
+     an outside click on <body> disarms it so the next Enter/Space on the trigger opens the menu again */
+  function flushOutsideClick() { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })); } catch (e) {} }
   function closeSystray(except) {
     SYS.forEach(function (s) { var en = sysEntry(s); if (en && en.menu !== except) sysClose(en, false); });
   }
@@ -277,7 +281,7 @@
         else if (e.key === 'ArrowUp') { e.preventDefault(); focusEl(items[(i - 1 + items.length) % items.length]); }
         else if (e.key === 'Home') { e.preventDefault(); focusEl(items[0]); }
         else if (e.key === 'End') { e.preventDefault(); focusEl(items[items.length - 1]); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sysClose(en, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sysClose(en, true); flushOutsideClick(); }
         else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('recent-item')) { e.preventDefault(); document.activeElement.click(); }
       });
       en.wrap.addEventListener('focusout', function (e) {
@@ -363,23 +367,33 @@
 
   /* ── NOTIFICATIONS (replaces toastEMS): coloured bar, text, close; no icon ── */
   var NC = { success: 'var(--odoo-success)', error: 'var(--odoo-danger)', warning: 'var(--odoo-warning)', info: 'var(--odoo-info)' };
-  window.toastEMS = function (msg, type, dur) {
+  /* toastEMS(msg, type, ms [, actions]); actions = [{label:'Restore', fn:function(){}}] adds Odoo-style buttons
+     and keeps the toast open until it is closed or an action is used (unless ms is given). */
+  window.toastEMS = function (msg, type, dur, actions) {
     var box = $('toast-container'); if (!box) return;
     type = NC[type] ? type : 'success';
     var text = String(msg == null ? '' : msg).replace(/^\s+/, '');
     if (!text) return;
     while (box.children.length >= 4) box.removeChild(box.firstChild);
+    var sticky = actions && actions.length && !dur;
     var ms = Math.max(1800, dur || 3200);
     var el = document.createElement('div');
-    el.className = 'o-notif'; el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.className = 'o-notif' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
-    el.innerHTML = '<div class="o-notif-msg"></div><button type="button" class="o-notif-x" aria-label="Close">×</button>';
+    el.innerHTML = '<div class="o-notif-msg"></div><div class="o-notif-btns"></div><button type="button" class="o-notif-x" aria-label="Close">×</button>';
     el.querySelector('.o-notif-msg').textContent = text;
     var gone = false;
     function close() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); }
-    el.addEventListener('click', close);
+    var bx = el.querySelector('.o-notif-btns');
+    (actions || []).forEach(function (a) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'o-notif-act'; b.textContent = a.label;
+      b.addEventListener('click', function (e) { e.stopPropagation(); try { if (a.fn) a.fn(); } finally { close(); } });
+      bx.appendChild(b);
+    });
+    if (!bx.children.length) bx.parentNode.removeChild(bx);
+    el.addEventListener('click', function (e) { if (!e.target.closest('.o-notif-act')) close(); });
     box.appendChild(el);
-    setTimeout(close, ms);
+    if (!sticky) setTimeout(close, ms);
   };
 
   /* ── USER MENU (real buttons) ── */

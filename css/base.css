@@ -106,6 +106,9 @@ body.o-login-open .skip-link { visibility: hidden; }
 @media (max-width: 991.98px) {
   .gr4, .grid-4, .gr3, .grid-3 { grid-template-columns: repeat(2, 1fr); }
 }
+@media (max-width: 991.98px) {
+  .bld-grid-2col > *, .s3-grid > *, .profile-grid > * { min-width: 0; }
+}
 @media (max-width: 767.98px) {
   .fin { padding: 12px 12px 28px; }
   .gr2, .grid-2 { grid-template-columns: 1fr; }

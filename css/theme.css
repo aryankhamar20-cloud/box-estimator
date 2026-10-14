@@ -22,6 +22,8 @@
   --Alt: var(--odoo-primary-active-bg);
   --o-brand: var(--odoo-primary);    --o-brand-lt: var(--odoo-primary-active-bg);
   --o-btn: var(--odoo-primary);      --o-btn-hover: var(--odoo-primary-hover);   /* primary button fill */
+  --o-on-tint: var(--odoo-link-hover);  /* text on the teal tint (current/selected): #01585C, AA */
+  --o-counter: #D23F3A;                  /* red counter dot: Odoo #EF4444 gives white text only 3.8:1 */
   --o-action: var(--odoo-action);    --o-action-hover: var(--odoo-link-hover);   --o-action-lt: var(--odoo-teal-tint);
   --o-link: var(--odoo-link);
 
@@ -44,8 +46,9 @@
 
   /* ── text ── */
   --o-text:  var(--odoo-body-color);   --o-text2: var(--odoo-gray-700);
-  --o-text3: var(--odoo-gray-600);     --o-text4: var(--odoo-gray-600);
-  --o-text-muted: var(--odoo-gray-600);
+  /* muted text: gray-600 #6C757D is 4.45:1 on #F8F9FA, so the text uses a slightly darker grey (AA 4.5:1) */
+  --o-text3: #5F666D;     --o-text4: #5F666D;
+  --o-text-muted: #5F666D;
   --o-heading: var(--odoo-heading-color);
 
   /* ── semantic (fills / bars) ── */
@@ -66,7 +69,7 @@
   --T: var(--ok-text);   --Tlt: var(--ok-lt);   --Tdk: var(--ok-dk);
   --G: var(--ok-text);   --Glt: var(--ok-lt);
   --B: var(--info-text); --Blt: var(--info-lt);
-  --P: var(--odoo-primary); --Plt: var(--odoo-primary-active-bg);
+  --P: var(--A); --Plt: var(--odoo-primary-active-bg);
   --or: var(--warn-text); --or-lt: var(--warn-lt);
 
   /* ── legacy surface / text / border aliases ── */
@@ -126,10 +129,12 @@
   --odoo-popover-shadow: 0 8px 16px rgba(0, 0, 0, .5);
   --odoo-shadow-sm: 0 2px 4px rgba(0, 0, 0, .4);
 
+  --o-text3: #9DA3AD;  --o-text4: #9DA3AD;  --o-text-muted: #9DA3AD;
   --A: #C7A0BC;  --Amd: #D3B2CA;  --Adk: #E0C6D8;
   --o-btn: #6B3E66;  --o-btn-hover: #7B4775;
   --o-surface: #272A30;
   --o-sel: rgba(2, 199, 181, .14);
+  --o-on-tint: #5FE0D3;
   --o-overlay: rgba(0, 0, 0, .55);
   --o-check: #7A808C;
 
