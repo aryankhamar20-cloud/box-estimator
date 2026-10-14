@@ -349,8 +349,7 @@ function processImportText(text, fname) {
   var body = '<div class="notice" style="margin-bottom:10px"><b>' + esc(fname) + '</b> is valid. Importing REPLACES all data of the current company (' + esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th></tr></thead><tbody>' + lines + '</tbody></table>' +
     _issueList('Warnings', res.warnings);
-  openMo('Import backup', body, function () { _applyImportPending(fname); });
-  setTimeout(function () { var ok = document.getElementById('mo-ok'); if (ok) ok.textContent = 'Replace all data'; }, 80);
+  openDlg('Import backup', body, function () { _applyImportPending(fname); }, { ok: 'Replace all data', width: '560px' });
 }
 function _issueList(title, list) {
   if (!list || !list.length) return '';
@@ -358,7 +357,7 @@ function _issueList(title, list) {
     list.slice(0, 100).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + (list.length > 100 ? '<li>... and ' + (list.length - 100) + ' more</li>' : '') + '</ul></div>';
 }
 function _showImportReport(title, errors, warnings) {
-  openMo(title, '<div style="max-height:380px;overflow:auto">' + _issueList('Problems', errors) + _issueList('Warnings', warnings) + '</div>', null);
+  openDlg(title, '<div style="max-height:380px;overflow:auto">' + _issueList('Problems', errors) + _issueList('Warnings', warnings) + '</div>', null, { cancel: 'Close', width: '560px' });
 }
 
 /* Download what exists now, plus keep a copy in storage when it fits. Returns true when at least the download started. */
@@ -462,8 +461,7 @@ function _previewMastersCsv(kind, text, fname) {
   }
   var body = '<div class="notice">' + esc(fname) + ' - ' + (next ? '<b>' + esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
     '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
-  openMo('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null);
-  setTimeout(function () { var ok = document.getElementById('mo-ok'); if (ok) ok.textContent = 'Apply'; }, 80);
+  openDlg('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }
 function _applyMastersCsv() {
   var p = _mastersCsvPending; _mastersCsvPending = null;
