@@ -1,1813 +1,485 @@
 /* ===================================================================
- * DEV ONLY - sample data, never deploy
+ * DEV ONLY - SAMPLE DATA - NEVER DEPLOY
  *
- * Original prototype masters (brands, products, BOM templates, prices),
- * copied unchanged from the baseline commit ac1e054 so the app can be
- * viewed locally. js/app.js copies this into DB only when:
+ * Clean, internally consistent sample masters (brands, products, BOM
+ * templates, prices) plus fictional customers. This is NOT the client's
+ * real data: every price, quantity, kW and voltage here is an assumption
+ * (see docs/MASTERS_DATA.md). The real data must come from MY SOLAR.
+ *
+ * Rules this file keeps (checked by tools/validate-masters.js and
+ * tests/validate.test.js):
+ *   - every BOM item brand/product id exists
+ *   - every (brand, product) pair used by a BOM has a price
+ *   - every product has at least one priced brand
+ *   - BOM item rate == price table value of its default brand
+ *   - no rate 0, no duplicate product in a BOM (except named I/P, O/P)
+ *
+ * js/app.js copies brands/products/boms/prices into DB only when:
  *   - the page is served from 127.0.0.1 or localhost, AND
  *   - the masters are empty, AND
  *   - localStorage key ms_dev_seed_off is not set.
  * Remove this file (and its <script> tag) from any deployed build.
  * ================================================================= */
 window.DEV_SEED = {
+  devOnly: true,
+  units: ["Nos","Mtr","Lot","Set","Pkg","Kg","Sqm","L","Pair"],
   brands: [
-    {id:"thelex",n:"THELEX",cat:"Primary",on:1,note:"In-house primary brand, solar protection equipment"},
-    {id:"electrocom",n:"Electrocom",cat:"Primary",on:1,note:"Enclosure manufacturer"},
-    {id:"connectwell",n:"Connectwell",cat:"Primary",on:1,note:"Terminal blocks & DIN accessories"},
-    {id:"polycab",n:"Polycab",cat:"Primary",on:1,note:"Cables & wires - TUV & FRLS"},
-    {id:"waacab",n:"Waacab",cat:"Primary",on:1,note:"DC TUV solar cables"},
-    {id:"precision",n:"Precision",cat:"Primary",on:1,note:"Din rails 35mm"},
-    {id:"havells",n:"Havells",cat:"Primary",on:1,note:"MCBs, MCCBs, SPDs, Isolators"},
-    {id:"finder",n:"Finder",cat:"Import",on:1,note:"Italian SPDs & relays"},
-    {id:"mersen",n:"Mersen",cat:"Import",on:1,note:"French fuses & SPDs (formerly Ferraz Shawmut)"},
-    {id:"elmex",n:"Elmex",cat:"Import",on:1,note:"Terminal blocks & SPDs"},
-    {id:"schneider",n:"Schneider",cat:"Import",on:1,note:"MCBs & SPDs"},
-    {id:"abb",n:"ABB",cat:"Import",on:1,note:"MCBs, MCCBs, Contactors"},
-    {id:"lt",n:"L&T",cat:"Primary",on:1,note:"MCBs, MCCBs, Contactors, Spreaders"},
-    {id:"cs",n:"C&S",cat:"Primary",on:1,note:"MCBs & SPDs"},
-    {id:"hpl",n:"HPL",cat:"Primary",on:1,note:"MCCBs & components"},
-    {id:"flux",n:"Flux",cat:"Import",on:1,note:"SPDs"},
-    {id:"beswitch",n:"BeSwitch",cat:"Import",on:1,note:"SPDs"},
-    {id:"iclosure",n:"Iclosure",cat:"Primary",on:1,note:"Branded enclosure boxes"},
-    {id:"solbox",n:"SOLBOX",cat:"Primary",on:1,note:"SOLBOX brand metal enclosures"},
-    {id:"mysolar",n:"MY SOLAR",cat:"Primary",on:1,note:"MY SOLAR brand fabricated enclosures"},
-    {id:"trinity",n:"Trinity",cat:"Import",on:1,note:"FRP IP67 enclosures"},
-    {id:"fibox",n:"Fibox",cat:"Import",on:1,note:"Polycarbonate enclosures - Nordic"},
-    {id:"schutz",n:"SCHUTZ",cat:"Import",on:1,note:"Fuse holders & links"},
-    {id:"hindal",n:"Hindal Co.",cat:"Primary",on:1,note:"Aluminium busbars"},
-    {id:"selec",n:"Selec",cat:"Primary",on:1,note:"Relays, meters, monitoring devices"},
-    {id:"multispan",n:"MULTISPAN",cat:"Primary",on:1,note:"Voltage monitoring relays SVR"},
-    {id:"ningbo",n:"Ningbo Jinguva",cat:"Import",on:1,note:"MC4 solar connectors"},
-    {id:"phoenix",n:"Phoenix Contact",cat:"Import",on:1,note:"Terminal blocks & components"},
-    {id:"siemens",n:"Siemens",cat:"Import",on:1,note:"MCBs & MCCBs"},
-    {id:"delta",n:"Delta",cat:"Import",on:1,note:"Power supplies & electronics"}
+    {"id":"thelex","n":"THELEX","cat":"Primary","on":1,"note":"In-house primary brand, solar protection equipment"},
+    {"id":"electrocom","n":"Electrocom","cat":"Primary","on":1,"note":"Enclosure manufacturer"},
+    {"id":"connectwell","n":"Connectwell","cat":"Primary","on":1,"note":"Terminal blocks & DIN accessories"},
+    {"id":"polycab","n":"Polycab","cat":"Primary","on":1,"note":"Cables & wires - TUV & FRLS"},
+    {"id":"waacab","n":"Waacab","cat":"Primary","on":1,"note":"DC TUV solar cables"},
+    {"id":"precision","n":"Precision","cat":"Primary","on":1,"note":"Din rails 35mm"},
+    {"id":"havells","n":"Havells","cat":"Primary","on":1,"note":"MCBs, MCCBs, SPDs, Isolators"},
+    {"id":"finder","n":"Finder","cat":"Import","on":1,"note":"Italian SPDs & relays"},
+    {"id":"mersen","n":"Mersen","cat":"Import","on":1,"note":"French fuses & SPDs (formerly Ferraz Shawmut)"},
+    {"id":"elmex","n":"Elmex","cat":"Import","on":1,"note":"Terminal blocks & SPDs"},
+    {"id":"schneider","n":"Schneider","cat":"Import","on":1,"note":"MCBs & SPDs"},
+    {"id":"abb","n":"ABB","cat":"Import","on":1,"note":"MCBs, MCCBs, Contactors"},
+    {"id":"lt","n":"L&T","cat":"Primary","on":1,"note":"MCBs, MCCBs, Contactors, Spreaders"},
+    {"id":"cs","n":"C&S","cat":"Primary","on":1,"note":"MCBs & SPDs"},
+    {"id":"hpl","n":"HPL","cat":"Primary","on":1,"note":"MCCBs & components"},
+    {"id":"flux","n":"Flux","cat":"Import","on":1,"note":"SPDs"},
+    {"id":"beswitch","n":"BeSwitch","cat":"Import","on":1,"note":"SPDs"},
+    {"id":"iclosure","n":"Iclosure","cat":"Primary","on":1,"note":"Branded enclosure boxes"},
+    {"id":"solbox","n":"SOLBOX","cat":"Primary","on":1,"note":"SOLBOX brand metal enclosures"},
+    {"id":"mysolar","n":"MY SOLAR","cat":"Primary","on":1,"note":"MY SOLAR brand fabricated enclosures"},
+    {"id":"trinity","n":"Trinity","cat":"Import","on":1,"note":"FRP IP67 enclosures"},
+    {"id":"fibox","n":"Fibox","cat":"Import","on":1,"note":"Polycarbonate enclosures - Nordic"},
+    {"id":"schutz","n":"SCHUTZ","cat":"Import","on":1,"note":"Fuse holders & links"},
+    {"id":"hindal","n":"Hindal Co.","cat":"Primary","on":1,"note":"Aluminium busbars"},
+    {"id":"selec","n":"Selec","cat":"Primary","on":1,"note":"Relays, meters, monitoring devices"},
+    {"id":"multispan","n":"MULTISPAN","cat":"Primary","on":1,"note":"Voltage monitoring relays SVR"},
+    {"id":"ningbo","n":"Ningbo Jinguva","cat":"Import","on":1,"note":"MC4 solar connectors"},
+    {"id":"phoenix","n":"Phoenix Contact","cat":"Import","on":1,"note":"Terminal blocks & components"},
+    {"id":"siemens","n":"Siemens","cat":"Import","on":1,"note":"MCBs & MCCBs"},
+    {"id":"delta","n":"Delta","cat":"Import","on":1,"note":"Power supplies & electronics"}
   ],
   products: [
-    {id:"enclosure_box",n:"Enclosure Box",cat:"Enclosure",spec:"Various sizes IP65/IP67 plastic & metal",on:1},
-    {id:"dc_spd",n:"DC SPD",cat:"DC Protection",spec:"600Vdc/1000Vdc Type-2 40kA",on:1},
-    {id:"ac_spd",n:"AC SPD",cat:"AC Protection",spec:"1Ph/3Ph Type-2 40kA 320Vac",on:1},
-    {id:"dc_fuse",n:"DC Fuse",cat:"DC Protection",spec:"15A/20A/30A 1000Vdc 10x38mm",on:1},
-    {id:"solar_pv_fuse",n:"Solar PV Fuse",cat:"DC Protection",spec:"15A/20A/30A 1000Vdc fuse+holder",on:1},
-    {id:"dc_mcb",n:"DC MCB",cat:"DC Protection",spec:"16A/32A/50A 500-1000Vdc 2P/4P",on:1},
-    {id:"ac_mcb",n:"AC MCB",cat:"AC Protection",spec:"16A/25A/32A/63A 2P/4P 230-415Vac",on:1},
-    {id:"ac_mccb",n:"AC MCCB",cat:"AC Protection",spec:"100A-400A 4P 10-36kA",on:1},
-    {id:"ac_isolator",n:"AC Isolator",cat:"AC Protection",spec:"32A/40A/63A 4P",on:1},
-    {id:"ac_contactor",n:"AC Contactor",cat:"AC Protection",spec:"32A-200A 4P AC1",on:1},
-    {id:"voltage_relay",n:"Voltage Monitoring relay",cat:"AC Protection",spec:"UV/OV SVR adjustable",on:1},
-    {id:"terminal_block",n:"Terminal Block",cat:"Accessories",spec:"6/10/16/25 Sq.mm DIN mount",on:1},
-    {id:"end_plate",n:"End Plate",cat:"Accessories",spec:"Standard Connectwell",on:1},
-    {id:"end_stopper",n:"End Stopper",cat:"Accessories",spec:"PVC end clamp screw type",on:1},
-    {id:"separator",n:"Separator",cat:"Accessories",spec:"DIN rail separator",on:1},
-    {id:"earthing_tb",n:"Earthing T.B.",cat:"Accessories",spec:"6/10 Sq.mm earth terminal",on:1},
-    {id:"din_rail",n:"Din Rail",cat:"Accessories",spec:"35mm DIN rail",on:1},
-    {id:"cable",n:"Cable",cat:"Cables",spec:"2.5/4/6/10/16/25 Sq.mm TUV/FRLS",on:1},
-    {id:"dc_cable",n:"DC Cable",cat:"Cables",spec:"4/6 Sq.mm TUV 1000V",on:1},
-    {id:"cable_gland",n:"Cable Gland",cat:"Accessories",spec:"PG 7/13.5/21/25 brass/nylon",on:1},
-    {id:"lugs",n:"Lugs",cat:"Accessories",spec:"4/6/10/16 Sq.mm pin/twin",on:1},
-    {id:"busbar",n:"Busbar",cat:"Accessories",spec:"Alu. 25x10/30x10/40x10 mm",on:1},
-    {id:"mounting_plate",n:"Mounting Plate",cat:"Accessories",spec:"MS/GI perforated mounting plate",on:1},
-    {id:"mc4_connector",n:"MC4 Connector",cat:"Connectors",spec:"MC4 4-6 Sq.mm 30A 1000Vdc",on:1},
-    {id:"led_indicator",n:"LED Indicator",cat:"Accessories",spec:"230V 22.5mm R/Y/B/G/W",on:1},
-    {id:"miscellaneous",n:"Miscellaneous",cat:"Accessories",spec:"Sleeves, lugs, labels, tapes",on:1},
-    {id:"labour",n:"Labour",cat:"Labour",spec:"Assembly & testing labour",on:1},
-    {id:"ac_mccb_spreader",n:"AC MCCB with Spreader",cat:"AC Protection",spec:"MCCB with spreader terminal",on:1},
-    {id:"ct",n:"CT",cat:"Metering",spec:"Current transformer 0.5 class",on:1},
-    {id:"mfm",n:"MFM",cat:"Metering",spec:"Multifunction meter KWH RS485",on:1}
+    {"id":"enclosure_box","n":"Enclosure Box - Small","cat":"Enclosure","spec":"Various sizes IP65/IP67 plastic & metal","size":"Small 200x150x100 mm","unit":"Nos","on":1},
+    {"id":"enclosure_box_m","n":"Enclosure Box - Medium","cat":"Enclosure","spec":"IP65 plastic & metal enclosure, medium size","size":"Medium 300x250x150 mm","unit":"Nos","on":1},
+    {"id":"enclosure_box_l","n":"Enclosure Box - Large","cat":"Enclosure","spec":"IP65/IP67 plastic & metal enclosure, large size","size":"Large 400x300x200 mm","unit":"Nos","on":1},
+    {"id":"enclosure_box_xl","n":"Enclosure Box - X-Large","cat":"Enclosure","spec":"Wall/floor mount powder-coated MS enclosure, extra large","size":"X-Large 600x400x250 mm","unit":"Nos","on":1},
+    {"id":"dc_spd","n":"DC SPD","cat":"DC Protection","spec":"600Vdc/1000Vdc Type-2 40kA","size":"1000Vdc","unit":"Nos","on":1},
+    {"id":"dc_fuse","n":"DC Fuse","cat":"DC Protection","spec":"15A/20A/30A 1000Vdc 10x38mm","size":"15A","unit":"Nos","on":1},
+    {"id":"solar_pv_fuse","n":"Solar PV Fuse","cat":"DC Protection","spec":"15A/20A/30A 1000Vdc fuse+holder","size":"15A","unit":"Nos","on":1},
+    {"id":"dc_mcb","n":"DC MCB","cat":"DC Protection","spec":"16A/32A/50A 500-1000Vdc 2P/4P","size":"32A 2P","unit":"Nos","on":1},
+    {"id":"ac_spd","n":"AC SPD","cat":"AC Protection","spec":"1Ph/3Ph Type-2 40kA 320Vac","size":"3Ph 4P","unit":"Nos","on":1},
+    {"id":"ac_spd_1ph","n":"AC SPD 1Ph","cat":"AC Protection","spec":"1Ph Type-2 40kA 320Vac","size":"1Ph 2P","unit":"Nos","on":1},
+    {"id":"ac_mcb","n":"AC MCB","cat":"AC Protection","spec":"16A/25A/32A/63A 2P/4P 230-415Vac","size":"32A 4P","unit":"Nos","on":1},
+    {"id":"ac_mcb_2p","n":"AC MCB 2P","cat":"AC Protection","spec":"16A/25A/32A/63A 2P 230Vac","size":"32A 2P","unit":"Nos","on":1},
+    {"id":"ac_mccb","n":"AC MCCB","cat":"AC Protection","spec":"100A-400A 4P 10-36kA","size":"160A 4P 25kA","unit":"Nos","on":1},
+    {"id":"ac_mccb_spreader","n":"AC MCCB with Spreader","cat":"AC Protection","spec":"MCCB with spreader terminal","size":"160A 4P 25kA","unit":"Nos","on":1},
+    {"id":"ac_isolator","n":"AC Isolator","cat":"AC Protection","spec":"32A/40A/63A 4P","size":"40A 4P","unit":"Nos","on":1},
+    {"id":"ac_contactor","n":"AC Contactor","cat":"AC Control","spec":"32A-200A 4P AC1","size":"32A 4P","unit":"Nos","on":1},
+    {"id":"voltage_relay","n":"Voltage Monitoring Relay","cat":"AC Control","spec":"UV/OV SVR adjustable","unit":"Nos","on":1},
+    {"id":"terminal_block","n":"Terminal Block","cat":"Wiring","spec":"6/10/16/25 Sq.mm DIN mount","size":"10 Sq.mm","unit":"Nos","on":1},
+    {"id":"end_plate","n":"End Plate","cat":"Wiring","spec":"Standard Connectwell","unit":"Nos","on":1},
+    {"id":"end_stopper","n":"End Stopper","cat":"Wiring","spec":"PVC end clamp screw type","unit":"Nos","on":1},
+    {"id":"separator","n":"Separator","cat":"Wiring","spec":"DIN rail separator","unit":"Nos","on":1},
+    {"id":"earthing_tb","n":"Earthing T.B.","cat":"Wiring","spec":"6/10 Sq.mm earth terminal","size":"10 Sq.mm","unit":"Nos","on":1},
+    {"id":"din_rail","n":"Din Rail","cat":"Wiring","spec":"35mm DIN rail","size":"35x7.5 mm, 300 mm piece","unit":"Nos","on":1},
+    {"id":"busbar","n":"Busbar","cat":"Wiring","spec":"Alu. 25x10/30x10/40x10 mm","size":"25x10 mm","unit":"Kg","on":1},
+    {"id":"mc4_connector","n":"MC4 Connector","cat":"Wiring","spec":"MC4 4-6 Sq.mm 30A 1000Vdc","size":"4-6 Sq.mm","unit":"Nos","on":1},
+    {"id":"cable","n":"Cable","cat":"Cable","spec":"2.5/4/6/10/16/25 Sq.mm TUV/FRLS","size":"4 Sq.mm","unit":"Mtr","on":1},
+    {"id":"dc_cable","n":"DC Cable","cat":"Cable","spec":"4/6 Sq.mm TUV 1000V","size":"4 Sq.mm","unit":"Mtr","on":1},
+    {"id":"cable_gland","n":"Cable Gland","cat":"Glands & Lugs","spec":"PG 7/13.5/21/25 brass/nylon","size":"PG13.5 nylon","unit":"Nos","on":1},
+    {"id":"lugs","n":"Lugs","cat":"Glands & Lugs","spec":"4/6/10/16 Sq.mm pin/twin","size":"6 Sq.mm pin","unit":"Nos","on":1},
+    {"id":"mounting_plate","n":"Mounting Plate","cat":"Structural","spec":"MS/GI perforated mounting plate","unit":"Nos","on":1},
+    {"id":"led_indicator","n":"LED Indicator","cat":"Indicators","spec":"230V 22.5mm R/Y/B/G/W","unit":"Nos","on":1},
+    {"id":"miscellaneous","n":"Miscellaneous","cat":"Others","spec":"Sleeves, lugs, labels, tapes","unit":"Lot","on":1},
+    {"id":"labour","n":"Labour","cat":"Others","spec":"Assembly & testing labour","unit":"Lot","on":1},
+    {"id":"ct","n":"CT","cat":"Others","spec":"Current transformer 0.5 class","unit":"Nos","on":1},
+    {"id":"mfm","n":"MFM","cat":"Others","spec":"Multifunction meter KWH RS485","unit":"Nos","on":1}
   ],
   boms: [
-    {
-        "id": "dcdb_11",
-        "n": "DCDB 1IN1OUT FST 600V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "1in1out",
-            "fst",
-            "600v",
-            "solar"
-        ],
-        "specs": "1IN/1OUT, Fuse+SPD+TB, 600Vdc, up to 6.6kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "branded",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 1.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex_star",
-                "n": "DC SPD",
-                "qty": 1.0,
-                "rate": 200.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 3.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "kripson",
-                "n": "Separator",
-                "qty": 2.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 6.0
-            },
-            {
-                "pid": "cable",
-                "bid": "waacab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 6.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 30.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_22",
-        "n": "DCDB 2IN2OUT 2F2ST 600V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "2in2out",
-            "fst",
-            "600v",
-            "solar"
-        ],
-        "specs": "2IN/2OUT, 2Fuse+2SPD+TB, 600Vdc, up to 13.2kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 260.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 2.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 390.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 6.0,
-                "rate": 12.64
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 6.0,
-                "rate": 1.5
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 4.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 6.0
-            },
-            {
-                "pid": "cable",
-                "bid": "waacab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 5.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 15.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 80.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_33",
-        "n": "DCDB 3IN3OUT 3F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "3in3out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "3IN/3OUT, 3Fuse+2SPD+TB, 1000Vdc, up to 19.8kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 900.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 3.0,
-                "rate": 95.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 570.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 9.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 6.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 8.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 3.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 7.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 18.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 110.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_44",
-        "n": "DCDB 4IN4OUT 4F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "4in4out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "4IN/4OUT, 4Fuse+4SPD+TB, 1000Vdc, up to 26.4kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 1100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 4.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 12.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 8.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 12.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 25.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 9.0,
-                "rate": 2.8
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 24.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 350.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 130.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_55",
-        "n": "DCDB 5IN5OUT 5F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "5in5out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "5IN/5OUT, 5Fuse+2SPD+TB, 1000Vdc, up to 33kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 5.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 15.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 10.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 19.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 5.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 11.0,
-                "rate": 3.5
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 24.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_66",
-        "n": "DCDB 6IN6OUT 6F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "6in6out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "6IN/6OUT, 6Fuse+4SPD+TB, 1000Vdc, up to 39.6kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 6.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 6.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 18.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 12.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 22.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 6.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "branded",
-                "n": "Mc4",
-                "qty": 13.0,
-                "rate": 19.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 36.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_77",
-        "n": "DCDB 7IN7OUT 7F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "7in7out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "7IN/7OUT, 7Fuse+2SPD+TB, 1000Vdc, up to 46.2kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 7.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 15.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 14.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 25.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 7.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 15.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 36.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_88",
-        "n": "DCDB 8IN8OUT 8F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "8in8out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "8IN/8OUT, 8Fuse+2SPD+TB, 1000Vdc, up to 52.8kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 8.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 24.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 16.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 30.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 8.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "ningbo_jinguva",
-                "n": "MC4 PANEL",
-                "qty": 17.0,
-                "rate": 22.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 51.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 1000.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_99",
-        "n": "DCDB 9IN9OUT 9F9ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "9in9out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "9IN/9OUT, 9Fuse+9SPD+TB, 1000Vdc, up to 59.4kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 1800.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "schutz",
-                "n": "DC Fuse",
-                "qty": 9.0,
-                "rate": 120.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 27.0,
-                "rate": 10.87
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 18.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 37.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 9.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 19.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 54.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 14.5
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 500.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_1010",
-        "n": "DCDB 10IN10OUT 10M4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "10in10out",
-            "mst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "10IN/10OUT, 10MCB+4SPD+TB, 1000Vdc, up to 108kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_mcb",
-                "bid": "thelex",
-                "n": "DC MCB",
-                "qty": 10.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex_supreme",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 30.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 20.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 40.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 10.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 21.0,
-                "rate": 2.65
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 66.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 400.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 14.5
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 500.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_1212",
-        "n": "DCDB 12IN12OUT 12F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "12in12out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "12IN/12OUT, 12Fuse+4SPD+TB, 1000Vdc",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 12.0,
-                "rate": 90.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 30.0,
-                "rate": 11.5
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 20.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 36.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 10.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "elmex",
-                "n": "MC4 PANEL",
-                "qty": 25.0,
-                "rate": 2.65
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 60.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 400.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 700.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_1ph",
-        "n": "ACDB 1Ph MST 25A/32A",
-        "cat": "ACDB 1Ph",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "1ph",
-            "mst",
-            "solar"
-        ],
-        "specs": "25A/32A, 1Ph MCB+SPD, 230Vac, up to 7.36kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "branded",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "thelex",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 200.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "flux",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 2.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 2.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 4.5
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 6.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 30.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_3ph",
-        "n": "ACDB 3Ph MST 16A/32A",
-        "cat": "ACDB 3Ph",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "3ph",
-            "mst",
-            "solar"
-        ],
-        "specs": "16A/32A, 3Ph MCB+SPD, 720Vac, up to 23kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 220.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "c_s",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 560.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 549.02
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 4.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 2.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 3.0,
-                "rate": 9.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 12.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 75.0
-            }
-        ]
-    },
-    {
-        "id": "dc_combiner",
-        "n": "DC Combiner Box 2In1Out FST",
-        "cat": "Combiner",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "combiner",
-            "2in1out",
-            "solar"
-        ],
-        "specs": "2In/1Out DC Combiner, Fuse+SPD, 600Vdc",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC FUSE",
-                "qty": 2.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "flux",
-                "n": "DC SPD",
-                "qty": 1.0,
-                "rate": 150.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "O/P Terminal Block",
-                "qty": 2.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 4.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 5.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "dc_cable",
-                "bid": "polycab",
-                "n": "DC Cable",
-                "qty": 2.0,
-                "rate": 36.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "branded",
-                "n": "Din rail",
-                "qty": 1.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable gland",
-                "qty": 3.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 8.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 85.0
-            }
-        ]
-    },
-    {
-        "id": "ac_isolator",
-        "n": "AC Isolator Box 3Ph 40A",
-        "cat": "AC Isolator",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "isolator",
-            "3ph",
-            "solar"
-        ],
-        "specs": "40A 3Ph AC Isolator, IP65 Box",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "ac_isolator",
-                "bid": "havells",
-                "n": "AC Isolator",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 2.35
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellineous",
-                "qty": 1.0,
-                "rate": 20.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_nvr_3ph",
-        "n": "ACDB 3Ph NVR 32A (With Contactor)",
-        "cat": "ACDB+NVR",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "nvr",
-            "3ph",
-            "contactor",
-            "solar"
-        ],
-        "specs": "32A 3Ph MCB+SPD+NVR Contactor+Relay",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "havells",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 665.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "ac_contactor",
-                "bid": "c_s",
-                "n": "AC Contactor",
-                "qty": 1.0,
-                "rate": 1100.0
-            },
-            {
-                "pid": "voltage_relay",
-                "bid": "multispan",
-                "n": "Voltage Monitoring relay",
-                "qty": 1.0,
-                "rate": 420.0
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 4.0,
-                "rate": 5.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 36.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 3.0,
-                "rate": 10.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 20.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "thelex",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 200.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_combiner",
-        "n": "ACDB Combiner Box 3In1Out MCCB",
-        "cat": "AC Combiner",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "combiner",
-            "mccb",
-            "3in1out",
-            "solar"
-        ],
-        "specs": "3In/1Out, MCCB+SPD, 719Vac (Large Capacity)",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "mysolar",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 15000.0
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "I/P AC MCCB",
-                "qty": 2.0,
-                "rate": 12922.4
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "I/P AC MCCB",
-                "qty": 1.0,
-                "rate": 5469.4
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "O/P AC MCCB",
-                "qty": 1.0,
-                "rate": 38285.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "busbar",
-                "bid": "hindal_co",
-                "n": "Busbar",
-                "qty": 15.0,
-                "rate": 420.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "led_indicator",
-                "bid": "branded",
-                "n": "Indicator",
-                "qty": 3.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "standard",
-                "n": "Cable Gland",
-                "qty": 4.0,
-                "rate": 350.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 10.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "branded",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellenious",
-                "qty": 1.0,
-                "rate": 2000.0
-            },
-            {
-                "pid": "labour",
-                "bid": "my_solar",
-                "n": "Labour",
-                "qty": 1.0,
-                "rate": 4000.0
-            }
-        ]
-    },
-    {
-        "id": "dc_smb",
-        "n": "DC String Monitoring Combiner 10CH",
-        "cat": "SMB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "smb",
-            "monitoring",
-            "combiner",
-            "solar"
-        ],
-        "specs": "10 Channel String Monitor+Combiner, Fibox IP67",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "fibox",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2650.0
-            }
-        ]
-    }
-],
+    {id:"dcdb_11",n:"DCDB 1IN1OUT FST 600V",cat:"DCDB",in:1,out:1,tags:["dcdb","1in1out","fst","600v","solar"],specs:"1IN/1OUT, Fuse+SPD+TB, 600Vdc, up to 6.6kW",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"solar_pv_fuse","bid":"thelex","n":"Solar PV Fuse","qty":1,"rate":190},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":1,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":3,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":1,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":2,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"waacab","n":"Cable","qty":1,"rate":36},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":2,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":6,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":1,"rate":50}
+    ]},
+    {id:"dcdb_22",n:"DCDB 2IN2OUT 2F2ST 600V",cat:"DCDB",in:2,out:2,tags:["dcdb","2in2out","fst","600v","solar"],specs:"2IN/2OUT, 2Fuse+2SPD+TB, 600Vdc, up to 13.2kW",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"solar_pv_fuse","bid":"thelex","n":"Solar PV Fuse","qty":2,"rate":190},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":6,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":6,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":4,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"waacab","n":"Cable","qty":1,"rate":36},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":5,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":15,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":2,"rate":50}
+    ]},
+    {id:"dcdb_33",n:"DCDB 3IN3OUT 3F2ST 1000V",cat:"DCDB",in:3,out:3,tags:["dcdb","3in3out","fst","1000v","solar"],specs:"3IN/3OUT, 3Fuse+2SPD+TB, 1000Vdc, up to 19.8kW",items:[
+      {"pid":"enclosure_box_m","bid":"electrocom","n":"Enclosure Box - Medium","qty":1,"rate":1000},
+      {"pid":"solar_pv_fuse","bid":"thelex","n":"Solar PV Fuse","qty":3,"rate":190},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":9,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":6,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":8,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":3,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":7,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":18,"rate":3},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":3,"rate":50}
+    ]},
+    {id:"dcdb_44",n:"DCDB 4IN4OUT 4F4ST 1000V",cat:"DCDB",in:4,out:4,tags:["dcdb","4in4out","fst","1000v","solar"],specs:"4IN/4OUT, 4Fuse+4SPD+TB, 1000Vdc, up to 26.4kW",items:[
+      {"pid":"enclosure_box_m","bid":"electrocom","n":"Enclosure Box - Medium","qty":1,"rate":1000},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":4,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":4,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":12,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":8,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":12,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":4,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":9,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":24,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":3,"rate":50}
+    ]},
+    {id:"dcdb_55",n:"DCDB 5IN5OUT 5F2ST 1000V",cat:"DCDB",in:5,out:5,tags:["dcdb","5in5out","fst","1000v","solar"],specs:"5IN/5OUT, 5Fuse+2SPD+TB, 1000Vdc, up to 33kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":5,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":15,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":10,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":19,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":5,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":11,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":24,"rate":3},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":4,"rate":50}
+    ]},
+    {id:"dcdb_66",n:"DCDB 6IN6OUT 6F4ST 1000V",cat:"DCDB",in:6,out:6,tags:["dcdb","6in6out","fst","1000v","solar"],specs:"6IN/6OUT, 6Fuse+4SPD+TB, 1000Vdc, up to 39.6kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":6,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":6,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":18,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":12,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":22,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":6,"rate":38},
+      {"pid":"mc4_connector","bid":"ningbo","n":"MC4 Connector","qty":13,"rate":24},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":36,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":5,"rate":50}
+    ]},
+    {id:"dcdb_77",n:"DCDB 7IN7OUT 7F2ST 1000V",cat:"DCDB",in:7,out:7,tags:["dcdb","7in7out","fst","1000v","solar"],specs:"7IN/7OUT, 7Fuse+2SPD+TB, 1000Vdc, up to 46.2kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":7,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":15,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":14,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":25,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":7,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":15,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":36,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":6,"rate":50}
+    ]},
+    {id:"dcdb_88",n:"DCDB 8IN8OUT 8F2ST 1000V",cat:"DCDB",in:8,out:8,tags:["dcdb","8in8out","fst","1000v","solar"],specs:"8IN/8OUT, 8Fuse+2SPD+TB, 1000Vdc, up to 52.8kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":8,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":24,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":16,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":30,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":8,"rate":38},
+      {"pid":"mc4_connector","bid":"ningbo","n":"MC4 Connector","qty":17,"rate":24},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":51,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":7,"rate":50}
+    ]},
+    {id:"dcdb_99",n:"DCDB 9IN9OUT 9F9ST 1000V",cat:"DCDB",in:9,out:9,tags:["dcdb","9in9out","fst","1000v","solar"],specs:"9IN/9OUT, 9Fuse+9SPD+TB, 1000Vdc, up to 59.4kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"schutz","n":"DC Fuse","qty":9,"rate":120},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":4,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":27,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":18,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":37,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":9,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":19,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":54,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":8,"rate":50}
+    ]},
+    {id:"dcdb_1010",n:"DCDB 10IN10OUT 10M4ST 1000V",cat:"DCDB",in:10,out:10,tags:["dcdb","10in10out","mst","1000v","solar"],specs:"10IN/10OUT, 10MCB+4SPD+TB, 1000Vdc, up to 66kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_mcb","bid":"thelex","n":"DC MCB","qty":10,"rate":520},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":4,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":30,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":20,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":40,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":10,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":21,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":66,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":9,"rate":50}
+    ]},
+    {id:"dcdb_1212",n:"DCDB 12IN12OUT 12F4ST 1000V",cat:"DCDB",in:12,out:12,tags:["dcdb","12in12out","fst","1000v","solar"],specs:"12IN/12OUT, 12Fuse+4SPD+TB, 1000Vdc, up to 79.2kW",items:[
+      {"pid":"enclosure_box_l","bid":"electrocom","n":"Enclosure Box - Large","qty":1,"rate":2150},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":12,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":4,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":30,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":20,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":36,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":10,"rate":38},
+      {"pid":"mc4_connector","bid":"ningbo","n":"MC4 Connector","qty":25,"rate":24},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":60,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":10,"rate":50}
+    ]},
+    {id:"acdb_1ph",n:"ACDB 1Ph MST 25A/32A",cat:"ACDB 1Ph",in:1,out:1,tags:["acdb","1ph","mst","solar"],specs:"25A/32A, 1Ph MCB+SPD, 230Vac, up to 7.36kW",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"ac_mcb_2p","bid":"thelex","n":"AC MCB 2P","qty":1,"rate":200},
+      {"pid":"ac_spd_1ph","bid":"flux","n":"AC SPD 1Ph","qty":1,"rate":260},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":2,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":1,"rate":3},
+      {"pid":"end_stopper","bid":"connectwell","n":"End Stopper","qty":2,"rate":8},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":1,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":2,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":6,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":1,"rate":50}
+    ]},
+    {id:"acdb_3ph",n:"ACDB 3Ph MST 16A/32A",cat:"ACDB 3Ph",in:1,out:1,tags:["acdb","3ph","mst","solar"],specs:"16A/32A, 3Ph MCB+SPD, 415Vac, up to 23kW",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"ac_mcb","bid":"cs","n":"AC MCB","qty":1,"rate":560},
+      {"pid":"ac_spd","bid":"thelex","n":"AC SPD","qty":1,"rate":480},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":4,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":1,"rate":3},
+      {"pid":"end_stopper","bid":"connectwell","n":"End Stopper","qty":2,"rate":8},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":4,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":3,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":12,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":2,"rate":50}
+    ]},
+    {id:"dc_combiner",n:"DC Combiner Box 2In1Out FST",cat:"Combiner",in:2,out:1,tags:["dcdb","combiner","2in1out","solar"],specs:"2In/1Out DC Combiner, Fuse+SPD, 600Vdc",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":2,"rate":90},
+      {"pid":"dc_spd","bid":"flux","n":"DC SPD","qty":1,"rate":720},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":2,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":4,"rate":3},
+      {"pid":"end_stopper","bid":"connectwell","n":"End Stopper","qty":5,"rate":8},
+      {"pid":"dc_cable","bid":"polycab","n":"DC Cable","qty":2,"rate":48},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":3,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":8,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":2,"rate":50}
+    ]},
+    {id:"ac_isolator",n:"AC Isolator Box 3Ph 40A",cat:"AC Isolator",in:1,out:1,tags:["acdb","isolator","3ph","solar"],specs:"40A 3Ph AC Isolator, 415Vac, IP65 Box",items:[
+      {"pid":"enclosure_box","bid":"electrocom","n":"Enclosure Box - Small","qty":1,"rate":280},
+      {"pid":"ac_isolator","bid":"havells","n":"AC Isolator","qty":1,"rate":980},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":2,"rate":8},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":1,"rate":50}
+    ]},
+    {id:"acdb_nvr_3ph",n:"ACDB 3Ph NVR 32A (With Contactor)",cat:"ACDB+NVR",in:1,out:1,tags:["acdb","nvr","3ph","contactor","solar"],specs:"32A 3Ph MCB+SPD+NVR Contactor+Relay, 415Vac",items:[
+      {"pid":"enclosure_box_m","bid":"electrocom","n":"Enclosure Box - Medium","qty":1,"rate":1000},
+      {"pid":"ac_mcb","bid":"havells","n":"AC MCB","qty":1,"rate":665},
+      {"pid":"ac_spd","bid":"thelex","n":"AC SPD","qty":1,"rate":480},
+      {"pid":"ac_contactor","bid":"cs","n":"AC Contactor","qty":1,"rate":1350},
+      {"pid":"voltage_relay","bid":"multispan","n":"Voltage Monitoring Relay","qty":1,"rate":780},
+      {"pid":"end_stopper","bid":"connectwell","n":"End Stopper","qty":4,"rate":8},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":1,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":4,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":3,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":20,"rate":3},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":3,"rate":50}
+    ]},
+    {id:"acdb_combiner",n:"ACDB Combiner Box 3In1Out MCCB",cat:"AC Combiner",in:3,out:1,tags:["acdb","combiner","mccb","3in1out","solar"],specs:"3In/1Out, MCCB+SPD+MFM, 415Vac 3Ph (Large Capacity)",items:[
+      {"pid":"enclosure_box_xl","bid":"mysolar","n":"Enclosure Box - X-Large","qty":1,"rate":14500},
+      {"pid":"ac_mccb","bid":"lt","n":"I/P AC MCCB","qty":3,"rate":5200},
+      {"pid":"ac_mccb_spreader","bid":"lt","n":"O/P AC MCCB with Spreader","qty":1,"rate":6200},
+      {"pid":"ac_spd","bid":"thelex","n":"AC SPD","qty":1,"rate":480},
+      {"pid":"ct","bid":"selec","n":"CT","qty":3,"rate":520},
+      {"pid":"mfm","bid":"selec","n":"MFM","qty":1,"rate":2450},
+      {"pid":"busbar","bid":"hindal","n":"Busbar","qty":4,"rate":340},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"led_indicator","bid":"havells","n":"LED Indicator","qty":3,"rate":70},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":4,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":10,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":12,"rate":50},
+      {"pid":"labour","bid":"mysolar","n":"Labour","qty":1,"rate":2500}
+    ]},
+    {id:"dc_smb",n:"DC String Monitoring Combiner 10CH",cat:"SMB",in:10,out:1,tags:["dcdb","smb","monitoring","combiner","solar"],specs:"10 Channel String Combiner, 10Fuse+2SPD, 1000Vdc, Fibox IP67 (string-monitoring module not in product master)",items:[
+      {"pid":"enclosure_box_l","bid":"fibox","n":"Enclosure Box - Large","qty":1,"rate":2650},
+      {"pid":"dc_fuse","bid":"thelex","n":"DC Fuse","qty":10,"rate":90},
+      {"pid":"dc_spd","bid":"thelex","n":"DC SPD","qty":2,"rate":650},
+      {"pid":"terminal_block","bid":"connectwell","n":"Terminal Block","qty":20,"rate":14},
+      {"pid":"end_plate","bid":"connectwell","n":"End Plate","qty":12,"rate":3},
+      {"pid":"separator","bid":"connectwell","n":"Separator","qty":20,"rate":4},
+      {"pid":"din_rail","bid":"precision","n":"Din Rail","qty":2,"rate":35},
+      {"pid":"cable","bid":"polycab","n":"Cable","qty":10,"rate":38},
+      {"pid":"cable_gland","bid":"thelex","n":"Cable Gland","qty":21,"rate":8},
+      {"pid":"lugs","bid":"thelex","n":"Lugs","qty":40,"rate":3},
+      {"pid":"mounting_plate","bid":"mysolar","n":"Mounting Plate","qty":1,"rate":380},
+      {"pid":"earthing_tb","bid":"connectwell","n":"Earthing T.B.","qty":1,"rate":38},
+      {"pid":"miscellaneous","bid":"thelex","n":"Miscellaneous","qty":8,"rate":50}
+    ]}
+  ],
   prices: {
-    "finder_dc_spd": 460,
-    "thelex_dc_spd": 850,
-    "thelex_ac_spd": 460,
-    "finder_ac_spd": 850,
-    "elmex_ac_spd": 475,
+    "electrocom_enclosure_box": 280,
+    "iclosure_enclosure_box": 340,
+    "mysolar_enclosure_box": 480,
+    "solbox_enclosure_box": 520,
+    "fibox_enclosure_box": 650,
+    "trinity_enclosure_box": 700,
+    "electrocom_enclosure_box_m": 1000,
+    "iclosure_enclosure_box_m": 1150,
+    "mysolar_enclosure_box_m": 1350,
+    "solbox_enclosure_box_m": 1450,
+    "fibox_enclosure_box_m": 1750,
+    "trinity_enclosure_box_m": 1900,
+    "electrocom_enclosure_box_l": 2150,
+    "iclosure_enclosure_box_l": 2400,
+    "fibox_enclosure_box_l": 2650,
+    "mysolar_enclosure_box_l": 2950,
+    "solbox_enclosure_box_l": 3200,
+    "trinity_enclosure_box_l": 3900,
+    "electrocom_enclosure_box_xl": 13800,
+    "iclosure_enclosure_box_xl": 14200,
+    "mysolar_enclosure_box_xl": 14500,
+    "solbox_enclosure_box_xl": 15500,
+    "trinity_enclosure_box_xl": 17500,
+    "thelex_dc_spd": 650,
+    "flux_dc_spd": 720,
+    "beswitch_dc_spd": 780,
+    "elmex_dc_spd": 850,
+    "cs_dc_spd": 900,
+    "havells_dc_spd": 1300,
+    "finder_dc_spd": 1450,
+    "mersen_dc_spd": 1750,
+    "schneider_dc_spd": 2100,
     "thelex_dc_fuse": 90,
+    "schutz_dc_fuse": 120,
     "mersen_dc_fuse": 150,
-    "thelex_solar_pv_fuse": 110,
-    "mersen_solar_pv_fuse": 150,
-    "thelex_dc_mcb": 500,
-    "havells_dc_mcb": 310,
-    "lt_dc_mcb": 750,
-    "thelex_ac_mcb": 200,
-    "havells_ac_mcb": 290,
+    "thelex_solar_pv_fuse": 190,
+    "schutz_solar_pv_fuse": 230,
+    "mersen_solar_pv_fuse": 260,
+    "thelex_dc_mcb": 520,
+    "havells_dc_mcb": 640,
+    "lt_dc_mcb": 780,
+    "thelex_ac_spd": 480,
+    "flux_ac_spd": 520,
+    "beswitch_ac_spd": 560,
+    "elmex_ac_spd": 600,
+    "cs_ac_spd": 650,
+    "havells_ac_spd": 850,
+    "finder_ac_spd": 1100,
+    "mersen_ac_spd": 1300,
+    "schneider_ac_spd": 1500,
+    "thelex_ac_spd_1ph": 240,
+    "flux_ac_spd_1ph": 260,
+    "beswitch_ac_spd_1ph": 280,
+    "elmex_ac_spd_1ph": 300,
+    "cs_ac_spd_1ph": 310,
+    "havells_ac_spd_1ph": 420,
+    "finder_ac_spd_1ph": 600,
+    "thelex_ac_mcb": 480,
+    "hpl_ac_mcb": 540,
     "cs_ac_mcb": 560,
+    "havells_ac_mcb": 665,
     "lt_ac_mcb": 838,
+    "siemens_ac_mcb": 1150,
+    "abb_ac_mcb": 1180,
+    "schneider_ac_mcb": 1250,
+    "thelex_ac_mcb_2p": 200,
+    "hpl_ac_mcb_2p": 230,
+    "cs_ac_mcb_2p": 240,
+    "havells_ac_mcb_2p": 290,
+    "lt_ac_mcb_2p": 330,
+    "abb_ac_mcb_2p": 520,
+    "hpl_ac_mccb": 4900,
     "lt_ac_mccb": 5200,
+    "havells_ac_mccb": 5600,
+    "abb_ac_mccb": 8200,
+    "siemens_ac_mccb": 8800,
+    "hpl_ac_mccb_spreader": 5800,
     "lt_ac_mccb_spreader": 6200,
-    "electrocom_enclosure_box": 96,
-    "solbox_enclosure_box": 3600,
-    "mysolar_enclosure_box": 4300,
-    "trinity_enclosure_box": 5800,
-    "connectwell_terminal_block": 11,
-    "connectwell_end_plate": 2,
-    "connectwell_end_stopper": 2,
-    "precision_din_rail": 6,
-    "polycab_cable": 30,
-    "polycab_dc_cable": 36,
-    "thelex_cable_gland": 3,
-    "thelex_lugs": 1,
-    "hindal_busbar": 420,
+    "havells_ac_mccb_spreader": 6600,
+    "abb_ac_mccb_spreader": 9200,
+    "thelex_ac_isolator": 650,
+    "cs_ac_isolator": 780,
+    "havells_ac_isolator": 980,
+    "lt_ac_isolator": 1040,
+    "abb_ac_isolator": 1650,
+    "cs_ac_contactor": 1350,
+    "havells_ac_contactor": 1500,
+    "lt_ac_contactor": 1650,
+    "abb_ac_contactor": 2400,
+    "siemens_ac_contactor": 2600,
+    "multispan_voltage_relay": 780,
+    "selec_voltage_relay": 920,
+    "finder_voltage_relay": 1450,
+    "connectwell_terminal_block": 14,
+    "elmex_terminal_block": 16,
+    "phoenix_terminal_block": 42,
+    "connectwell_end_plate": 3,
+    "phoenix_end_plate": 7,
+    "connectwell_end_stopper": 8,
+    "phoenix_end_stopper": 14,
+    "connectwell_separator": 4,
+    "phoenix_separator": 9,
+    "connectwell_earthing_tb": 38,
+    "phoenix_earthing_tb": 85,
+    "precision_din_rail": 35,
+    "connectwell_din_rail": 40,
+    "hindal_busbar": 340,
+    "mysolar_busbar": 380,
+    "ningbo_mc4_connector": 24,
+    "phoenix_mc4_connector": 140,
+    "waacab_cable": 36,
+    "polycab_cable": 38,
+    "waacab_dc_cable": 44,
+    "polycab_dc_cable": 48,
+    "thelex_cable_gland": 8,
+    "connectwell_cable_gland": 9,
+    "thelex_lugs": 3,
+    "connectwell_lugs": 3.5,
+    "mysolar_mounting_plate": 380,
+    "solbox_mounting_plate": 420,
+    "havells_led_indicator": 70,
+    "schneider_led_indicator": 140,
     "thelex_miscellaneous": 50,
-    "ningbo_mc4_connector": 22,
-    "havells_led_indicator": 75,
-    "selec_voltage_relay": 850,
-    "selec_ct": 500,
-    "selec_mfm": 2000
-},
+    "mysolar_miscellaneous": 60,
+    "mysolar_labour": 2500,
+    "selec_ct": 520,
+    "havells_ct": 640,
+    "selec_mfm": 2450,
+    "havells_mfm": 3200,
+    "schneider_mfm": 4800
+  },
+  customers: [
+    {"id":"dev_c1","name":"Dev Sample 1","firm":"DEV Sample Solar Installers (fictional)","phone":"+91 90000 00001","phone2":"","email":"dev1@example.com","website":"","address":"Plot 1, Sample Industrial Estate","city":"Ahmedabad","state":"Gujarat","pin":"380001","country":"India","gstin":"24DEVSA0001A1Z5","gstType":"Regular","pan":"","type":"Installer","industry":"Solar Energy","payTerms":"30 Days Credit","creditLimit":"","rating":"A","priority":"High","source":"Direct Inquiry","tags":["installer","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"},
+    {"id":"dev_c2","name":"Dev Sample 2","firm":"DEV Sample EPC Contractors (fictional)","phone":"+91 90000 00002","phone2":"","email":"dev2@example.com","website":"","address":"Plot 2, Sample Industrial Estate","city":"Surat","state":"Gujarat","pin":"395001","country":"India","gstin":"24DEVSB0002B1Z5","gstType":"Regular","pan":"","type":"EPC Contractor","industry":"Solar Energy","payTerms":"50% Advance + 50% on Delivery","creditLimit":"","rating":"A+","priority":"High","source":"Reference / Referral","tags":["epc","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"},
+    {"id":"dev_c3","name":"Dev Sample 3","firm":"DEV Sample Distributors (fictional)","phone":"+91 90000 00003","phone2":"","email":"dev3@example.com","website":"","address":"Plot 3, Sample Trade Centre","city":"Pune","state":"Maharashtra","pin":"411001","country":"India","gstin":"27DEVSC0003C1Z5","gstType":"Regular","pan":"","type":"Distributor","industry":"Electrical Contractor","payTerms":"45 Days Credit","creditLimit":"","rating":"B+","priority":"Medium","source":"Distributor Network","tags":["distributor","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"},
+    {"id":"dev_c4","name":"Dev Sample 4","firm":"DEV Sample Retail Traders (fictional)","phone":"+91 90000 00004","phone2":"","email":"dev4@example.com","website":"","address":"Shop 4, Sample Market","city":"Jaipur","state":"Rajasthan","pin":"302001","country":"India","gstin":"08DEVSD0004D1Z5","gstType":"Regular","pan":"","type":"Retailer","industry":"Electrical Contractor","payTerms":"Advance 100%","creditLimit":"","rating":"B","priority":"Low","source":"Online / Website","tags":["retailer","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"},
+    {"id":"dev_c5","name":"Dev Sample 5","firm":"DEV Sample Engineering Works (fictional)","phone":"+91 90000 00005","phone2":"","email":"dev5@example.com","website":"","address":"Unit 5, Sample Industrial Park","city":"Rajkot","state":"Gujarat","pin":"360001","country":"India","gstin":"24DEVSE0005E1Z5","gstType":"Regular","pan":"","type":"Installer","industry":"Manufacturing","payTerms":"COD","creditLimit":"","rating":"B+","priority":"Medium","source":"Exhibition / Trade Show","tags":["installer","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"},
+    {"id":"dev_c6","name":"Dev Sample 6","firm":"","phone":"+91 90000 00006","phone2":"","email":"dev6@example.com","website":"","address":"House 6, Sample Residency","city":"Indore","state":"Madhya Pradesh","pin":"452001","country":"India","gstin":"","gstType":"Unregistered","pan":"","type":"Individual","industry":"Other","payTerms":"Advance 100%","creditLimit":"","rating":"C","priority":"Low","source":"Social Media","tags":["individual","dev-sample"],"salesperson":"","notes":"DEV ONLY - fictional sample customer, not a real person or firm.","bank":"","ifsc":"","bankName":"","documents":[],"createdAt":"2026-10-01","updatedAt":"2026-10-01"}
+  ]
 };
