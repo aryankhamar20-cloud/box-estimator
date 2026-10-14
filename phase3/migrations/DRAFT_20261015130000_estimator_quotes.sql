@@ -320,7 +320,7 @@ begin
   if p_input is null or jsonb_typeof(p_input) <> 'object' then
     raise exception 'The quote is missing.' using errcode = 'PT400';
   end if;
-  if jsonb_typeof(p_input->'boms') <> 'array' or jsonb_array_length(p_input->'boms') = 0 then
+  if coalesce(jsonb_typeof(p_input->'boms'), '') <> 'array' or jsonb_array_length(p_input->'boms') = 0 then
     raise exception 'A quote needs at least one BOM.' using errcode = 'PT400';
   end if;
   if jsonb_array_length(p_input->'boms') > 100 then
@@ -409,7 +409,7 @@ begin
       v_bom_mk := null;
     end if;
 
-    if jsonb_typeof(rb.j->'items') <> 'array' or jsonb_array_length(rb.j->'items') > 500 then
+    if coalesce(jsonb_typeof(rb.j->'items'), '') <> 'array' or jsonb_array_length(rb.j->'items') > 500 then
       raise exception 'BOM % needs a list of at most 500 lines.', rb.n using errcode = 'PT400';
     end if;
 
@@ -426,6 +426,7 @@ begin
         if found then
           v_found := true;
           select * into v_oic from estimator.quote_item_costs where quote_item_id = v_oi.id;
+          if v_oic.quote_item_id is null then v_found := false; end if;     -- defensive: a line without its cost row is priced afresh
         end if;
       end if;
 

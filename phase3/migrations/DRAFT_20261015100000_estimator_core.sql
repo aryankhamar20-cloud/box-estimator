@@ -529,8 +529,8 @@ create or replace function estimator.fy_of(p_date date)
 returns text language sql immutable
 as $$
   select case when extract(month from p_date) >= 4
-              then extract(year from p_date)::int::text || '-' || to_char((extract(year from p_date)::int + 1) % 100, 'FM00')
-              else (extract(year from p_date)::int - 1)::text || '-' || to_char(extract(year from p_date)::int % 100, 'FM00')
+              then extract(year from p_date)::int::text || '-' || lpad(((extract(year from p_date)::int + 1) % 100)::text, 2, '0')
+              else (extract(year from p_date)::int - 1)::text || '-' || lpad((extract(year from p_date)::int % 100)::text, 2, '0')
          end;
 $$;
 
