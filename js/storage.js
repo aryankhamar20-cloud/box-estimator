@@ -45,20 +45,23 @@ function lsWrite(key, text, what) {
   }
 }
 
+var _BAD_JSON = {};            // sentinel for Safe.parseJSON
 /* Read + parse. Corrupt JSON is copied aside, never overwritten.  -> {missing, ok, value} */
 function readJSONKey(key) {
   var raw = null;
   try { raw = localStorage.getItem(key); } catch (e) { return { missing: true, ok: false }; }
   if (raw === null || raw === undefined) return { missing: true, ok: false };
-  try { return { missing: false, ok: true, value: JSON.parse(raw) }; }
-  catch (e) {
+  /* Safe.parseJSON: no __proto__ / constructor / prototype keys at any depth. Unparseable (or the literal null) = damaged. */
+  var parsed = Safe.parseJSON(raw, _BAD_JSON);
+  if (parsed !== _BAD_JSON) return { missing: false, ok: true, value: parsed };
+  {
     var copy = key + '_corrupt_' + Date.now();
     try {
       localStorage.setItem(copy, raw);
-      setTimeout(function () { toast('Saved data "' + key + '" is damaged. A copy was kept as "' + copy + '" (Settings > Data). Starting with empty data.', 12000, 'error'); }, 600);
+      setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged. A copy was kept as ' + SU.qt(copy) + ' (Settings > Data). Starting with empty data.', 12000, 'error'); }, 600);
     } catch (e2) {
       _storageBlocked[key] = true;
-      setTimeout(function () { toast('Saved data "' + key + '" is damaged and could not be backed up. Saving is disabled for it.', 12000, 'error'); }, 600);
+      setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged and could not be backed up. Saving is disabled for it.', 12000, 'error'); }, 600);
     }
     return { missing: false, ok: false, corrupt: true };
   }
@@ -158,7 +161,7 @@ function _recJson(r) {
 function _stampRecords(now, prime) {
   RECORD_COLLECTIONS.forEach(function (coll) {
     var arr = DB[coll]; if (!Array.isArray(arr)) return;
-    var h = _recHash[coll] || (_recHash[coll] = {}), seen = {};
+    var h = _recHash[coll] || (_recHash[coll] = Object.create(null)), seen = Object.create(null);
     arr.forEach(function (r) {
       if (!r || typeof r !== 'object' || r.id === undefined) return;
       var id = String(r.id), s = _recJson(r);
@@ -240,7 +243,7 @@ function restoreDB() {
   // customer documents: new store { customerId: { docId: dataURL } }, with fallbacks for the two older layouts
   var dres = readJSONKey(_ckey('docs')), store = (dres.ok && _isPlain(dres.value)) ? dres.value : {};
   var oldStore = {};
-  try { var r2 = localStorage.getItem('ms_docs'); if (r2) oldStore = JSON.parse(r2) || {}; } catch (e) { oldStore = {}; }
+  try { var r2 = localStorage.getItem('ms_docs'); if (r2) oldStore = Safe.parseJSON(r2, {}); } catch (e) { oldStore = {}; }
   DB.customers.forEach(function (c) {
     (c.documents || []).forEach(function (d, i) {
       if (d.data && typeof d.data === 'string' && d.data.indexOf('__docref__:') === 0) d.data = null;
@@ -296,6 +299,9 @@ function buildBackup() {
   var db = {};
   Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) db[k] = DB[k]; });
   db.activity = (DB.activity || []).slice(0, 200);
+  /* Everything Sales owns is always in the file, so a restore keeps the document trail and the number sequences */
+  ['customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
+  db.counters = (DB.counters && typeof DB.counters === 'object') ? DB.counters : { quote: 0, invoice: {} };
   var co = Object.assign({}, CO); delete co.logoData;
   var cc = (COMPANIES.find(function (c) { return c.id === CURRENT_COMPANY_ID; }) || {});
   return JSON.parse(JSON.stringify({
@@ -344,17 +350,17 @@ function processImportText(text, fname) {
   var c = res.counts;
   var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length };
   var lines = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].map(function (k) {
-    return '<tr><td>' + k + '</td><td class="td-r">' + (cur[k] != null ? cur[k] : DB[k] ? DB[k].length : 0) + '</td><td class="td-r"><b>' + c[k] + '</b></td></tr>';
+    return '<tr><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(cur[k] != null ? cur[k] : DB[k] ? DB[k].length : 0) + '</td><td class="td-r"><b>' + Safe.num(c[k]) + '</b></td></tr>';
   }).join('');
-  var body = '<div class="notice" style="margin-bottom:10px"><b>' + esc(fname) + '</b> is valid. Importing REPLACES all data of the current company (' + esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+  var body = '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th></tr></thead><tbody>' + lines + '</tbody></table>' +
     _issueList('Warnings', res.warnings);
   openDlg('Import backup', body, function () { _applyImportPending(fname); }, { ok: 'Replace all data', width: '560px' });
 }
 function _issueList(title, list) {
   if (!list || !list.length) return '';
-  return '<div style="margin-top:10px;max-height:180px;overflow:auto"><div class="fw6 tx-sm">' + title + ' (' + list.length + ')</div><ul style="margin:4px 0 0 18px;font-size:12px">' +
-    list.slice(0, 100).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + (list.length > 100 ? '<li>... and ' + (list.length - 100) + ' more</li>' : '') + '</ul></div>';
+  return '<div style="margin-top:10px;max-height:180px;overflow:auto"><div class="fw6 tx-sm">' + Safe.esc(title) + ' (' + list.length + ')</div><ul style="margin:4px 0 0 18px;font-size:12px">' +
+    list.slice(0, 100).map(function (w) { return '<li>' + Safe.esc(w) + '</li>'; }).join('') + (list.length > 100 ? '<li>... and ' + (list.length - 100) + ' more</li>' : '') + '</ul></div>';
 }
 function _showImportReport(title, errors, warnings) {
   openDlg(title, '<div style="max-height:380px;overflow:auto">' + _issueList('Problems', errors) + _issueList('Warnings', warnings) + '</div>', null, { cancel: 'Close', width: '560px' });
@@ -369,15 +375,22 @@ function preImportBackup(tag) {
   return true;
 }
 
+/* Sales' own normaliser (statuses, inv.no, payments array, counters caught up with the numbers in use) is part of an
+   import: if it cannot run, the import fails and the caller rolls back, instead of leaving half-normalised data. */
+function _normaliseSalesDataStrict() {
+  if (typeof _normaliseSalesData !== 'function') throw new Error('the Sales data normaliser is not loaded');
+  _normaliseSalesData();
+}
 function _applyBackupData(data) {
   var d = data.db;
   _resetDBCollections();
   Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
-  _migrateDB();
-  _normaliseSalesDataSafe();
-  _stampRecords(new Date().toISOString(), true);
-  if (data.company) { Object.keys(data.company).forEach(function (k) { CO[k] = data.company[k]; }); }
+  /* company profile first: the quote-number prefix (CO.quotePrefx) is what the counters are caught up against */
+  if (data.company) { Object.keys(data.company).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k]) CO[k] = data.company[k]; }); }
   if (data.logo) CO.logoData = data.logo;
+  _migrateDB();
+  _normaliseSalesDataStrict();
+  _stampRecords(new Date().toISOString(), true);
   _seedUidSafe();
 }
 function _applyImportPending(fname) {
@@ -391,11 +404,15 @@ function _applyImportPending(fname) {
     persistCO();
   } catch (err) {
     // roll back to exactly what was there
-    _applyBackupData({ db: before.db, company: before.company, logo: before.logo });
-    CO.logoData = prevLogo;
-    persistDB();
+    var restored = true;
+    try {
+      _applyBackupData({ db: before.db, company: before.company, logo: before.logo });
+      CO.logoData = prevLogo;
+      persistDB();
+    } catch (e2) { restored = false; console.error('rollback failed:', e2); }
     closeMo();
-    toast('Import failed (' + err.message + '). Your previous data was restored.', 9000, 'error');
+    toast(restored ? 'Import failed (' + err.message + '). Your previous data was restored.'
+                   : 'Import failed (' + err.message + ') and the previous data could not be re-applied. Do not close this tab: restore from the file BoxEstimator_before-import that was just downloaded.', 12000, 'error');
     return;
   }
   closeMo();
@@ -456,10 +473,10 @@ function _previewMastersCsv(kind, text, fname) {
     if (!list.length) return '';
     return '<div class="fw6 tx-sm" style="margin-top:10px">' + (cls === 'err' ? 'Problems' : 'Warnings') + ' (' + list.length + ')</div>' +
       '<table class="mod-table" style="font-size:12px"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
-      list.slice(0, 200).map(function (x) { return '<tr><td>' + esc(x.row) + '</td><td>' + esc(x.msg) + '</td></tr>'; }).join('') +
+      list.slice(0, 200).map(function (x) { return '<tr><td>' + Safe.esc(x.row) + '</td><td>' + Safe.esc(x.msg) + '</td></tr>'; }).join('') +
       (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
   }
-  var body = '<div class="notice">' + esc(fname) + ' - ' + (next ? '<b>' + esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
+  var body = '<div class="notice">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
     '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
   openDlg('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }
@@ -504,16 +521,16 @@ function rDataSettings() {
     '<div class="appl-section">' +
       '<div class="appl-section-hdr">Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.</div>' +
       kinds.map(function (k) {
-        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + k[1] + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button class="xs" onclick="downloadMastersTemplate(\'' + k[0] + '\')">Template</button>' +
-          '<button class="xs" onclick="exportMastersCSV(\'' + k[0] + '\')">Export</button>' +
-          '<button class="xs bA" onclick="importMastersCSV(\'' + k[0] + '\')">Import CSV</button></div></div>';
+        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="xs" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
+          '<button class="xs" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+          '<button class="xs bA" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
       }).join('') +
     '</div>' +
     (side.length ? '<span class="appl-group" style="margin-top:20px">Safety copies in this browser</span><div class="appl-section">' +
       side.map(function (s) {
-        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" style="font-size:12px;word-break:break-all">' + esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
-          '<div class="appl-row-r"><button class="xs" data-k="' + esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
+        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" style="font-size:12px;word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
+          '<div class="appl-row-r"><button class="xs" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
       }).join('') + '</div>' : '');
 }
 function downloadSideCopy(key) {
