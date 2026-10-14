@@ -218,6 +218,28 @@ $$;
 revoke all on function estimator.people() from public, anon;
 grant execute on function estimator.people() to authenticated;
 
+-- Replace the companies a login may open (admin only; admins open all and need no rows).
+create or replace function estimator.set_user_companies(p_user uuid, p_ids bigint[])
+returns void
+language plpgsql volatile security definer set search_path = estimator, pg_temp
+as $$
+begin
+  if not estimator.is_admin() then
+    raise exception 'Only an administrator can change who opens which company.' using errcode = 'PT403';
+  end if;
+  if not exists (select 1 from estimator.profiles where user_id = p_user) then
+    raise exception 'That login has no Box Estimator access yet.' using errcode = 'PT404';
+  end if;
+  if exists (select 1 from unnest(coalesce(p_ids, '{}'::bigint[])) x where not exists (select 1 from estimator.companies c where c.id = x)) then
+    raise exception 'One of those companies does not exist.' using errcode = 'PT400';
+  end if;
+  delete from estimator.user_companies where user_id = p_user and company_id <> all (coalesce(p_ids, '{}'::bigint[]));
+  insert into estimator.user_companies (user_id, company_id)
+  select p_user, x from unnest(coalesce(p_ids, '{}'::bigint[])) x on conflict do nothing;
+end $$;
+revoke all on function estimator.set_user_companies(uuid, bigint[]) from public, anon;
+grant execute on function estimator.set_user_companies(uuid, bigint[]) to authenticated;
+
 -- ── 4. Policy helper (internal) ─────────────────────────────────────────────
 -- One uniform way to write the standard policies, so a reviewer reads the
 -- expressions, not 400 lines of boilerplate. Called only from migrations.
