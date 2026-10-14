@@ -373,6 +373,15 @@
     var purs = (purchases || []).filter(function (p) { return p && sameId(p.qid, q.id) && isCascadeVoid(p, q); });
     return { ok: true, status: st, invoice: inv, purchases: purs };
   }
+  /* Take the void marks off an invoice / purchase list (mutates and returns it). invoiceStatus() reads status === 'void',
+     so an invoice goes back to 'unpaid' first and its real status is derived again from the payments. */
+  function clearVoid(rec) {
+    if (!rec) return rec;
+    delete rec.void; delete rec.voidReason; delete rec.voidedAt; delete rec.voidedBy; delete rec.voidedWithQuote;
+    if (rec.status === 'void') rec.status = 'unpaid';
+    if (Array.isArray(rec.payments)) rec.status = invoiceStatus(rec);
+    return rec;
+  }
   /* Restore a voided invoice: its quote must be live (not void) and have no other live invoice. */
   function restoreInvoiceCheck(inv, q, invoices) {
     if (!inv || !inv.void) return { ok: false, error: 'This invoice is not void' };
@@ -519,7 +528,7 @@
     nextPaymentId: nextPaymentId, findPayment: findPayment, isReversal: isReversal, reversalOf: reversalOf,
     checkPayment: checkPayment, buildReversal: buildReversal, fmtMoney2: fmtMoney2,
     liveInvoiceOf: liveInvoiceOf, quoteLock: quoteLock, purchaseReceived: purchaseReceived, canVoidPurchase: canVoidPurchase,
-    quoteVoidCheck: quoteVoidCheck, isCascadeVoid: isCascadeVoid, restoreQuotePlan: restoreQuotePlan, restoreInvoiceCheck: restoreInvoiceCheck,
+    quoteVoidCheck: quoteVoidCheck, isCascadeVoid: isCascadeVoid, restoreQuotePlan: restoreQuotePlan, restoreInvoiceCheck: restoreInvoiceCheck, clearVoid: clearVoid,
     normRole: normRole, roleCanOpenPage: roleCanOpenPage, hiddenPagesForRole: hiddenPagesForRole, ADMIN_PAGES: ADMIN_PAGES, STAFF_PAGES: STAFF_PAGES,
     idNumber: idNumber, maxNumericId: maxNumericId,
     defaultDueDate: defaultDueDate, isOverdue: isOverdue, overdueDays: overdueDays,

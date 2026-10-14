@@ -1459,7 +1459,7 @@ function _doVoidQuote(q, reason) {
   go('quotes');
 }
 function _isAdmin() { return typeof _userCan === 'function' && _userCan('manage_users'); }
-function _clearVoid(rec) { delete rec.void; delete rec.voidReason; delete rec.voidedAt; delete rec.voidedBy; delete rec.voidedWithQuote; }
+function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
 // Restore a voided quote (admin only): back to the status it had, number kept, with the invoice and purchase lists voided with it.
 function restoreQuote(id) {
   if (!_isAdmin()) { toast('Only an administrator can restore a voided quote', 'warning'); return; }

@@ -413,6 +413,14 @@ t('restore invoice: needs a live quote without another live invoice; number is u
   eq(S.restoreInvoiceCheck(inv, { id: 7, status: 'won' }, [inv, mk({ id: 102, no: 'INV/2026-27/0002' })]).error.indexOf('INV/2026-27/0002') >= 0, true);
 });
 
+t('clearVoid: a restored invoice gets its real status back (not stuck on void), marks are gone', function () {
+  var inv = mk({ void: true, status: 'void', voidReason: 'x', voidedAt: 'y', voidedBy: 'z', voidedWithQuote: 7, payments: [{ id: 'p1', amount: 400 }] });
+  S.clearVoid(inv);
+  eq(inv.void, undefined); eq(inv.voidReason, undefined); eq(inv.voidedWithQuote, undefined); eq(inv.status, 'partial'); eq(S.invoiceStatus(inv), 'partial');
+  eq(S.clearVoid(mk({ void: true, status: 'void' })).status, 'unpaid');
+  var pur = S.clearVoid({ id: 1, status: 'pending', void: true, voidReason: 'r' }); eq(pur.void, undefined); eq(pur.status, 'pending');
+});
+
 console.log('quote lock');
 t('a live invoice locks the quote; a void invoice does not; message names the invoice', function () {
   var q = { id: 7, qno: 'Q-0007' };
