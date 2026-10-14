@@ -205,11 +205,12 @@ function makeEnv() {
   run(read('js/safe.js'), 'safe.js');
   run(read('js/store-utils.js'), 'store-utils.js');
   run(read('js/validate.js'), 'validate.js');
+  run(read('js/totals.js'), 'totals.js');
   run(read('js/sales-utils.js'), 'sales-utils.js');
   run([
-    grabLine(app, 'const esc '), grabLine(app, 'const fmt '), grabLine(app, 'const fd '),
+    grabLine(app, 'const _DEV_HOST'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
-    grabFn(app, 'catTag'), grabBlock(app, 'var ML = {', '\n};'),
+    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplCost'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),
     grabFn(app, '_ckey'), grabLine(app, 'var DEFAULT_PRODUCT_CATS'),
     grabLine(app, 'let PAGE = ').replace(/^let /, 'var '),
@@ -676,22 +677,31 @@ t('import runs the Sales normaliser: statuses lowercase, inv.no, payments array,
   assert.strictEqual(d.purchases.length, 1);
   assert.strictEqual(d.counters.quote, 9); assert.strictEqual(d.counters.invoice['2026-27'], 4);
 });
-t('counters are caught up with the numbers in use when the file has none, or lower ones', function () {
-  var db = salesDb(); delete db.counters;
-  env.reset(); doImport(env, backupOf(db, { company: { quotePrefx: 'Q' } }));
-  assert.strictEqual(env.db().counters.quote, 9); assert.strictEqual(env.db().counters.invoice['2026-27'], 4);
-  db = salesDb(); db.counters = { quote: 2, invoice: { '2026-27': 1 } };
+t('counters per prefix (quote + quoteBy) and per financial year survive an import; invoice counters are caught up', function () {
+  var db = salesDb(); db.counters = { quote: 9, quoteBy: { Q: 9, MS: 3 }, invoice: { '2026-27': 4 } };
   env.reset(); doImport(env, backupOf(db));
-  assert.strictEqual(env.db().counters.quote, 9); assert.strictEqual(env.db().counters.invoice['2026-27'], 4);
-  db = salesDb(); db.counters = { quote: 50, invoice: { '2026-27': 40, '2025-26': 12 } };
+  var c = env.db().counters;
+  assert.strictEqual(c.quote, 9); assert.deepStrictEqual(c.quoteBy, { Q: 9, MS: 3 }); assert.strictEqual(c.invoice['2026-27'], 4);
+  db = salesDb(); db.counters = { quote: 2, quoteBy: { Q: 2 }, invoice: { '2026-27': 1 } };
+  env.reset(); doImport(env, backupOf(db));
+  assert.strictEqual(env.db().counters.invoice['2026-27'], 4, 'invoice counter caught up with INV/2026-27/0004');
+  assert.strictEqual(env.run('SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, "Q").no'), 'Q-0010', 'the next quote number never reuses a number in the file');
+  db = salesDb(); db.counters = { quote: 50, quoteBy: { Q: 50 }, invoice: { '2026-27': 40, '2025-26': 12 } };
   env.reset(); doImport(env, backupOf(db));
   assert.strictEqual(env.db().counters.quote, 50); assert.strictEqual(env.db().counters.invoice['2025-26'], 12);
+  db = salesDb(); delete db.counters;
+  env.reset(); doImport(env, backupOf(db));
+  assert.strictEqual(env.db().counters.invoice['2026-27'], 4);
+  assert.strictEqual(env.run('SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, "Q").no'), 'Q-0010');
 });
-t('the quote prefix of the BACKUP is used when catching counters up', function () {
-  var db = salesDb(); db.quotes.forEach(function (q) { q.qno = q.qno.replace('Q-', 'EST-'); }); db.counters = { quote: 0, invoice: {} };
+t('an old single quote counter is mapped to the BACKUP company prefix (quoteBy), via _ensureCounters', function () {
+  var db = salesDb(); db.quotes.forEach(function (q) { q.qno = q.qno.replace('Q-', 'EST-'); }); db.counters = { quote: 9, invoice: {} };
   env.reset(); doImport(env, backupOf(db, { company: { quotePrefx: 'EST' } }));
-  assert.strictEqual(env.db().counters.quote, 9);
+  var c = env.db().counters;
+  assert.deepStrictEqual(c.quoteBy, { EST: 9 }); assert.strictEqual(c.quote, 9);
+  assert.strictEqual(env.run('SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, "EST").no'), 'EST-0010');
 });
+
 t('malformed counters are cleaned (only whole numbers; odd names dropped)', function () {
   var db = salesDb(); db.counters = { quote: '12', invoice: { '2026-27': 'x', '2025-26': 3.5, '2024-25': 7 }, '<img>': 5, nested: { a: 1 }, neg: -3 };
   var res = U.validateBackup(JSON.stringify(backupOf(db)));
@@ -700,6 +710,12 @@ t('malformed counters are cleaned (only whole numbers; odd names dropped)', func
   db.counters = { quote: 1, invoice: 5 };
   res = U.validateBackup(JSON.stringify(backupOf(db)));
   assert.ok(res.ok); assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 1 });
+  db.counters = { quote: 4, quoteBy: { Q: 4, MS: '7', '<b>': 1, X: -1, Y: 1.5 }, invoice: {} };
+  res = U.validateBackup(JSON.stringify(backupOf(db)));
+  assert.ok(res.ok); assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 4, quoteBy: { Q: 4, MS: 7 }, invoice: {} });
+  db.counters = { quote: 4, quoteBy: 'x' };
+  res = U.validateBackup(JSON.stringify(backupOf(db)));
+  assert.ok(res.ok); assert.strictEqual(res.data.db.counters.quoteBy, undefined);
 });
 t('colliding ids are remapped and the links follow (qid, customerId, assignedTo), chosen by quote number / customer name', function () {
   var db = salesDb();
@@ -797,5 +813,11 @@ t('damaged storage is quarantined; __proto__ keys in stored JSON are ignored', f
   assert.ok(Object.keys(env.sb.__store).some(function (k) { return /^ms_cc1_db_corrupt_\d+$/.test(k); }));
 });
 
+t('validLogoDataUrl (for the logo upload): png/jpeg/webp by content only', function () {
+  var f = env.run('validLogoDataUrl');
+  assert.ok(f('data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==')); assert.ok(f('data:image/jpeg;base64,/9j/4AAQSkZJRg==')); assert.ok(f('data:image/webp;base64,UklGRiQAAABXRUJQVlA4'));
+  ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', PDF, 'data:image/png;base64,PGI+eDwvYj4=', 'javascript:alert(1)', 'https://x/y.png', '', null, 5].forEach(function (v) { assert.ok(!f(v), String(v)); });
+});
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
+

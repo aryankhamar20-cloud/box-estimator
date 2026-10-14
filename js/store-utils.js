@@ -933,13 +933,15 @@
       Object.keys(src.counters).forEach(function (k) {
         var v = src.counters[k];
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(k)) { warnings.push('counters: ignored a field with an unusual name'); return; }
-        if (k === 'invoice') {
-          if (!isObj(v)) { warnings.push('counters.invoice: expected a list of financial years, ignored'); return; }
-          cnt.invoice = {};
-          Object.keys(v).forEach(function (fy) {
-            cn = Number(v[fy]);
-            if (/^[0-9A-Za-z_-]{1,20}$/.test(fy) && isFinite(cn) && cn >= 0 && cn < 1e9 && Math.floor(cn) === cn) cnt.invoice[fy] = cn;
-            else warnings.push('counters.invoice: ignored an invalid entry for ' + U.qt(U.shortVal(fy)));
+        if (k === 'invoice' || k === 'quoteBy') {
+          /* invoice = { '2026-27': n } per financial year; quoteBy = { 'Q': n, 'MS': n } per quote prefix (upper case) */
+          if (!isObj(v)) { warnings.push('counters.' + k + ': expected a map, ignored'); return; }
+          var keyRe = k === 'invoice' ? /^[0-9A-Za-z_-]{1,20}$/ : /^[A-Za-z0-9 _.\/#-]{1,30}$/;
+          cnt[k] = {};
+          Object.keys(v).forEach(function (mk) {
+            cn = Number(v[mk]);
+            if (keyRe.test(mk) && isFinite(cn) && cn >= 0 && cn < 1e9 && Math.floor(cn) === cn) cnt[k][mk] = cn;
+            else warnings.push('counters.' + k + ': ignored an invalid entry for ' + U.qt(U.shortVal(mk)));
           });
         } else {
           cn = Number(v);

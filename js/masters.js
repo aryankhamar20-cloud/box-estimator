@@ -784,7 +784,7 @@ function saveBomAsTemplate() {
     '<div style="display:flex;flex-direction:column;gap:11px"><div><span class="lbl">Template Name</span><input id="st-n" value="' + Safe.esc(bom.name) + '" placeholder="DCDB 2IN2OUT MST 1000V"></div>' +
     '<div class="gr2" style="gap:10px"><div><span class="lbl">Category</span><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
     '<div><span class="lbl">Specs</span><input id="st-sp" value="' + Safe.esc(bom.specs || '') + '" placeholder="2xMCB+SPD · 1000V"></div></div>' +
-    '<div style="background:var(--s2);border-radius:var(--r2);padding:10px 12px;font-size:12px;color:var(--t2)">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + fmtm(cost) : '') + '</div></div>',
+    '<div style="background:var(--s2);border-radius:var(--r2);padding:10px 12px;font-size:12px;color:var(--t2)">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
     function () {
       var name = document.getElementById('st-n').value.trim();
       if (!name) { toast('Enter a name', 'warning'); return; }

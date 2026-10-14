@@ -543,3 +543,9 @@ function deleteSideCopy(key) {
   try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
   go(PAGE);
 }
+
+/* Company logo: ONLY base64 PNG / JPEG / WebP data URLs whose content matches the type, up to SU.MAX_LOGO_CHARS.
+   No SVG (it can carry script), no GIF, no URL. Used by the backup import; the logo upload / profile code should call it too. */
+function validLogoDataUrl(s) {
+  return typeof s === 'string' && SU.checkDataUrl(s, SU.LOGO_MIMES, SU.MAX_LOGO_CHARS).ok;
+}
