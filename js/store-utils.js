@@ -702,6 +702,7 @@
         var q = typeof it.qty === 'string' ? Number(it.qty) : it.qty;
         if (typeof q !== 'number' || !isFinite(q) || q < 0) return null;
         var o = { pid: it.pid, bid: it.bid, qty: q };
+        if (typeof it.n === 'string') o.n = it.n.slice(0, 160);
         if (it.rate !== undefined && it.rate !== null) {
           var r = typeof it.rate === 'string' ? Number(it.rate) : it.rate;
           if (typeof r !== 'number' || !isFinite(r) || r < 0) return null;
@@ -717,7 +718,7 @@
   var SCHEMAS = {
     brands: { label: 'brand', fields: { id: ['id', 1], n: ['str', 1, { max: 120 }], cat: ['str', 0, { max: 40 }], on: ['flag'], note: ['str', 0, { max: 300 }], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     products: { label: 'product', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], spec: ['str', 0, { max: 300 }], size: ['str', 0, { max: 100 }], unit: ['str', 0, { max: 20 }], on: ['flag'], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
-    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
+    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },

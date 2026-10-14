@@ -370,7 +370,7 @@ function _applyBackupData(data) {
   _resetDBCollections();
   Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
   _migrateDB();
-  _stampRecords(new Date().toISOString(), false);
+  _stampRecords(new Date().toISOString(), true);
   if (data.company) { Object.keys(data.company).forEach(function (k) { CO[k] = data.company[k]; }); }
   if (data.logo) CO.logoData = data.logo;
   _seedUidSafe();

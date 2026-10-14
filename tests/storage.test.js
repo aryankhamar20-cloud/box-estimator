@@ -250,6 +250,11 @@ t('validateMasters hook output is reported as warnings', function () {
   var r = U.validateBackup(goodBackup(), { validateMasters: function () { return { errors: ['BOM t1 uses missing brand'], warnings: ['x'] }; } });
   assert.ok(r.ok); assert.ok(r.warnings.some(function (w) { return /Check: BOM t1/.test(w); }));
 });
+t('BOM template metadata (in/out/custom) and item names survive a round trip', function () {
+  var b = goodBackup(); b.db.boms[0].in = 2; b.db.boms[0].out = 1; b.db.boms[0].custom = true; b.db.boms[0].items[0].n = 'MCB';
+  var r = U.validateBackup(b); assert.ok(r.ok); var t0 = r.data.db.boms[0];
+  assert.strictEqual(t0.in, 2); assert.strictEqual(t0.out, 1); assert.strictEqual(t0.custom, true); assert.strictEqual(t0.items[0].n, 'MCB');
+});
 t('maxNumericId', function () { assert.strictEqual(U.maxNumericId([[{ id: 3 }, { id: '17' }], [{ id: 'abc' }]]), 17); });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
