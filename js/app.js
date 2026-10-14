@@ -7,15 +7,7 @@ function icon(name, cls) {
   if (cls) s = s.replace('<svg ', '<svg class="' + cls + '" ');
   return s;
 }
-function iconBtn(name, label, onclick, cls, title) {
-  cls = cls || 'sm';
-  var ic = icon(name, 'btn-icon');
-  var t = title ? ' title="' + title + '"' : '';
-  if (label) return '<button class="' + cls + '" onclick="' + onclick + '"' + t + '>' + ic + '<span>' + label + '</span></button>';
-  return '<button class="icon-btn ' + cls + '" onclick="' + onclick + '"' + t + '>' + ic + '</button>';
-}
 
-function showHelp(e){ toggleHelp(e); }
 'use strict';
 
 
@@ -74,15 +66,6 @@ function _openCompanyModal(c) {
     }
   );
 }
-// ── THEME PICKER ────────────────────────────────────────────────────
-function rThemePicker() {
-  var themes=[{id:'',name:'Odoo',color:'#714B67'},{id:'solar',name:'Solar',color:'#C26A0A'},{id:'dark',name:'Dark',color:'#262A36'},{id:'ocean',name:'Ocean',color:'#0b6960'},{id:'midnight',name:'Midnight',color:'#1848a0'},{id:'rose',name:'Rose',color:'#be185d'},{id:'forest',name:'Forest',color:'#166534'},{id:'slate',name:'Slate',color:'#475569'},{id:'ruby',name:'Ruby',color:'#b91c1c'}];
-  var cur=document.documentElement.getAttribute('data-theme')||'';
-  return '<div class="appl-section"><span class="appl-group">Colour Theme</span>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:10px;padding:12px 16px">'
-    +themes.map(function(t){var a=cur===t.id;return '<div data-th-id="'+t.id+'" onclick="setTh(this.dataset.thId)" style="cursor:pointer;border:2px solid '+(a?'var(--A)':'var(--o-border)')+';border-radius:4px;padding:8px 10px;background:'+(a?'var(--Alt)':'#fff')+';transition:all .15s;min-width:72px;text-align:center"><div style="width:24px;height:24px;border-radius:50%;background:'+t.color+';margin:0 auto 4px"></div><div style="font-size:11.5px;font-weight:600">'+t.name+'</div></div>';}).join('')
-    +'</div></div>';
-}
 
 // ── MULTI-COMPANY + MULTI-USER SYSTEM ─────────────────────────────
 var COMPANIES = [];
@@ -119,11 +102,6 @@ function _loadUsers() {
       _saveUsers();
     }
   } catch(e) { USERS=[{id:'u1',name:'Admin',role:'admin',pin:'1234',companyIds:['c1'],avatar:'A',color:'#714B67'}]; }
-}
-function toggleSidebar(){
-  var s=document.getElementById("side");if(!s)return;
-  s.classList.toggle("collapsed");
-  try{localStorage.setItem("ms_sidebar_collapsed",s.classList.contains("collapsed")?"1":"0");}catch(e){}
 }
 function _restoreSidebarState(){
   try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
@@ -331,7 +309,6 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function _roleColor(r){return r==='admin'?'#c8700a':r==='manager'?'#1848a0':'#1a7a40';}
 function openAddUser(){_openUserModal(null);}
 function openEditUser(uid){var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
@@ -367,159 +344,6 @@ function deleteUser(uid) {
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   if(!confirm('Delete this user?')) return;
   USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
-}
-var _bulkSelected=[];
-function _bulkToggle(id){
-  var idx=_bulkSelected.indexOf(id);
-  if(idx>=0) _bulkSelected.splice(idx,1); else _bulkSelected.push(id);
-  _refreshBulkBar();
-  var cb=document.getElementById('bsel-'+id); if(cb) cb.checked=_bulkSelected.indexOf(id)>=0;
-}
-function _bulkSelectAll(){
-  _bulkSelected=DB.boms.map(function(b){return b.id;}); _refreshBulkBar();
-  document.querySelectorAll('.bom-sel-cb').forEach(function(cb){cb.checked=true;});
-}
-function _bulkClear(){
-  _bulkSelected=[]; _refreshBulkBar();
-  document.querySelectorAll('.bom-sel-cb').forEach(function(cb){cb.checked=false;});
-}
-function _refreshBulkBar(){
-  var bar=document.getElementById('bulk-action-bar'); var cnt=document.getElementById('bulk-sel-count');
-  if(!bar) return;
-  if(_bulkSelected.length>0){bar.style.display='flex';if(cnt) cnt.textContent=_bulkSelected.length+' template'+(_bulkSelected.length!==1?'s':'')+' selected';}
-  else bar.style.display='none';
-}
-function bulkGenerate(mode){
-  if(!_bulkSelected.length){toast('Select at least one template.','warning');return;}
-  var templates=_bulkSelected.map(function(id){return DB.boms.find(function(b){return b.id===id;});}).filter(Boolean);
-  if(!templates.length){toast('No valid templates.','warning');return;}
-  _openBulkShareModal(templates,mode);
-}
-function _openBulkShareModal(templates,mode){
-  var custOpts=DB.customers.map(function(c){
-    return '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--bd2)">'
-    +'<input type="checkbox" class="bc-cust-cb" value="'+c.id+'" style="accent-color:var(--A);width:15px;height:15px"> '+esc(c.name||'')+(c.firm?' \u2014 <span style="color:var(--t3)">'+esc(c.firm)+'</span>':'')+'</label>';
-  }).join('')||'<div style="color:var(--t3);font-size:13px;text-align:center;padding:20px">No customers yet.</div>';
-  var tmplTags=templates.map(function(t){return '<span class="tag" style="background:var(--Alt);color:var(--A)">'+esc(t.n)+'</span>';}).join('');
-  var html='<div class="mo-field-group" style="margin-bottom:12px">'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Mode</span><div class="mo-field-val">'
-    +'<div style="display:flex;gap:8px">'
-    +'<button id="bmode-bp" class="sm'+(mode==='bom_price'?' on':'')+'" data-mode="bom_price">BOM + Price</button>'
-    +'<button id="bmode-po" class="sm'+(mode==='price_only'?' on':'')+'" data-mode="price_only">Price Only</button>'
-    +'<input type="hidden" id="bmode" value="'+mode+'"></div></div></div></div>'
-    +'<div class="tx-sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">'+templates.length+' Templates:</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">'+tmplTags+'</div>'
-    +'<div class="tx-sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Send To:</div>'
-    +'<div style="max-height:200px;overflow-y:auto;border:1.5px solid var(--bd2);border-radius:var(--ui-r);padding:8px 12px;background:var(--s1)">'
-    +'<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;font-weight:700;border-bottom:2px solid var(--bd2);margin-bottom:4px"><input type="checkbox" id="bc-sel-all" style="accent-color:var(--A)"> Select All</label>'
-    +custOpts+'</div>';
-  openMo('bulk-share-mo','Bulk Generate & Share',html,function(){
-    var m=(document.getElementById('bmode')||{}).value||'bom_price';
-    var sc=[];document.querySelectorAll('.bc-cust-cb:checked').forEach(function(cb){sc.push(cb.value);});
-    if(!sc.length&&DB.customers.length){toast('Select at least one customer.','warning');return;}
-    _executeBulkGenerate(templates,m,sc); closeMo();
-  });
-  // Set up mode buttons after modal opens
-  setTimeout(function(){
-    ['bmode-bp','bmode-po'].forEach(function(bid){
-      var btn=document.getElementById(bid); if(!btn) return;
-      btn.addEventListener('click',function(){
-        document.getElementById('bmode').value=btn.dataset.mode;
-        document.getElementById('bmode-bp').classList.remove('on');
-        document.getElementById('bmode-po').classList.remove('on');
-        btn.classList.add('on');
-      });
-    });
-    var selAll=document.getElementById('bc-sel-all');
-    if(selAll) selAll.addEventListener('change',function(){document.querySelectorAll('.bc-cust-cb').forEach(function(c){c.checked=selAll.checked;});});
-  },50);
-}
-function _executeBulkGenerate(templates,mode,custIds){
-  var results=[]; var margin=CO.marginDefault||20;
-  templates.forEach(function(tmpl){
-    var custs=custIds.length?custIds.map(function(cid){return DB.customers.find(function(c){return c.id===cid;});}).filter(Boolean):[null];
-    custs.forEach(function(cust){
-      var q={id:_uid(),qno:_nextQno(),status:'Draft',date:new Date().toISOString().slice(0,10),
-        title:tmpl.n,category:tmpl.cat,customer:cust?cust.name:'',customerId:cust?cust.id:'',
-        project:'',terms:CO.termsDefault||'',delivery:CO.deliveryDefault||'',validity:CO.validityDefault||'30 days',
-        margin:margin,gst:CO.gstDefault!==false,freight:0,other:0,discount:0,
-        bomId:tmpl.id,mode:mode,boms:[{tmplId:tmpl.id,name:tmpl.n,qty:1,rows:tmpl.rows?JSON.parse(JSON.stringify(tmpl.rows)):[]}],note:''};
-      _calcQuoteTotal(q); DB.quotes.push(q); results.push(q);
-      if(q.customer) _actLog('Bulk quote: '+q.title+' for '+q.customer);
-    });
-  });
-  persistDB(); _bulkClear(); go('quotes');
-  toast(results.length+' quote'+(results.length!==1?'s':'')+' generated! ✓', 3000, 'success');
-}
-function _calcQuoteTotal(q){
-  var sub=0;
-  (q.boms||[]).forEach(function(bom){(bom.rows||[]).forEach(function(r){var rate=r.rate||0;var mg=(r.margin!=null?r.margin:(q.margin||20));sub+=(rate*(1+mg/100))*(r.qty||1)*(bom.qty||1);});});
-  var disc=sub*(q.discount||0)/100; var fr=q.freight||0; var oth=q.other||0;
-  var taxable=sub-disc+fr+oth; var gst=q.gst?taxable*0.18:0;
-  q.subtotal=sub;q.discountAmt=disc;q.total=taxable+gst;q.gstAmt=gst;
-}
-function _nextQno(){
-  var max=0; DB.quotes.forEach(function(q){var n=parseInt((q.qno||'').replace(/[^0-9]/g,''));if(n>max)max=n;}); return (CO.quotePrefx||'Q')+(String(max+1).padStart(3,'0'));
-}
-
-// ── SMART BOOKMARK SYSTEM ─────────────────────────────────────────
-var _bookmarks = [];  // [{id, label, page, icon}]
-
-function _loadBookmarks() {
-  try { var r=localStorage.getItem('ms_bookmarks'); if(r) _bookmarks=JSON.parse(r); } catch(e){}
-}
-function _saveBookmarks() {
-  try { localStorage.setItem('ms_bookmarks', JSON.stringify(_bookmarks)); } catch(e){}
-}
-function _isBookmarked(page) {
-  return _bookmarks.some(function(b){return b.page===page;});
-}
-function toggleBookmark(page, label, icon) {
-  if (_isBookmarked(page)) {
-    _bookmarks = _bookmarks.filter(function(b){return b.page!==page;});
-    toast('Bookmark removed', 1500);
-  } else {
-    _bookmarks.push({id:_uid(),page:page,label:label||page,icon:icon||'bm'});
-    toast('Bookmarked', 1500, 'success');
-  }
-  _saveBookmarks();
-  _renderBookmarkBtn(page);
-  _renderBookmarkBar();
-}
-function _renderBookmarkBtn(page) {
-  var btn = document.getElementById('bm-toggle-btn');
-  if (!btn) return;
-  var isBm = _isBookmarked(page);
-  btn.title = isBm ? 'Remove Bookmark' : 'Bookmark this page';
-  btn.style.color = isBm ? 'var(--A)' : 'var(--t3)';
-  btn.setAttribute('data-bm', isBm ? '1' : '0');
-}
-function _renderBookmarkBar() {
-  var bar = document.getElementById('bm-bar');
-  if (!bar) return;
-  if (!_bookmarks.length) { bar.style.display='none'; return; }
-  bar.style.display='flex';
-  bar.innerHTML = '<span style="font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-right:6px">Bookmarks:</span>'
-    + _bookmarks.map(function(b){
-        return '<button class="bm-item" data-page="'+b.page+'" onclick="go(\''+b.page+'\');toggleBookmarksPanel(false)" '
-          +'style="display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:var(--ui-r);background:var(--Alt);'
-          +'color:var(--A);border:1.5px solid var(--A);font-size:11.5px;font-weight:600;cursor:pointer;font-family:var(--ft)">'
-          +'<span>'+b.icon+'</span><span>'+esc(b.label)+'</span>'
-          +'<span onclick="event.stopPropagation();_removeBookmark(\''+b.id+'\')" '
-          +'style="margin-left:3px;opacity:.5;font-size:10px;cursor:pointer" title="Remove">×</span>'
-          +'</button>';
-      }).join('');
-}
-function _removeBookmark(id) {
-  _bookmarks = _bookmarks.filter(function(b){return b.id!==id;});
-  _saveBookmarks();
-  _renderBookmarkBar();
-}
-function toggleBookmarksPanel(show) {
-  var bar = document.getElementById('bm-bar');
-  if (!bar) return;
-  if (typeof show === 'boolean') { bar.style.display = show ? 'flex' : 'none'; return; }
-  bar.style.display = bar.style.display==='flex' ? 'none' : 'flex';
 }
 
 // ── RECENTLY VIEWED RECORDS ────────────────────────────────────────
@@ -569,7 +393,6 @@ function _timeAgo(ts) {
   return Math.floor(s/86400)+'d ago';
 }
 
-window.onerror=function(msg,src,line,col,err){if(typeof console!=='undefined'&&console.error)console.error('[BoxEstimator] Uncaught:',msg,'at',src+':'+line+':'+col,err);return false;};
 
 /* ══════════════════════════════════════════════════════
    EMS DESIGN SYSTEM — ADVANCED FEATURES
@@ -598,399 +421,50 @@ function _initDarkMode() {
   } catch(e){}
 }
 
-// ── Clock ──────────────────────────────────────────────
-function _startClock() {
-  function tick() {
-    var el = document.getElementById('clk');
-    if (!el) return;
-    var now = new Date();
-    var h = now.getHours().toString().padStart(2,'0');
-    var m = now.getMinutes().toString().padStart(2,'0');
-    var s = now.getSeconds().toString().padStart(2,'0');
-    el.textContent = h + ':' + m + ':' + s;
-  }
-  tick();
-  setInterval(tick, 1000);
-}
-
-// ── Toast (EMS-style, typed) ───────────────────────────
-function toastEMS(msg, type, dur) {
-  var colors = {success:'#10b981', error:'#ef4444', warning:'#f59e0b', info:'#3b82f6'};
-  var bg = colors[type] || colors.success;
-  var dur2 = dur || 3000;
-  var el = document.createElement('div');
-  el.style.cssText = 'background:' + bg + ';color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.15);animation:toastIn .3s ease;max-width:340px;cursor:pointer;pointer-events:auto;display:flex;align-items:center;gap:8px';
-  el.textContent = msg;
-  el.onclick = function() { el.remove(); };
-  var container = document.getElementById('toast-container');
-  if (container) {
-    container.appendChild(el);
-    setTimeout(function() {
-      el.style.animation = 'toastOut .3s ease';
-      setTimeout(function() { el.remove(); }, 280);
-    }, dur2);
-  }
-}
-
-// ── Status Pill (EMS ps() function) ───────────────────
-function ps(st) {
-  if (!st) return '<span class="st-pill" style="background:var(--bg2);color:var(--tx3)">—</span>';
-  var colors = {
-    'draft': '#9ca3af', 'Draft': '#9ca3af',
-    'sent': '#3b82f6', 'Sent': '#3b82f6',
-    'won': '#10b981', 'Won': '#10b981',
-    'lost': '#ef4444', 'Lost': '#ef4444',
-    'invoiced': '#8b5cf6', 'Invoiced': '#8b5cf6',
-    'unpaid': '#ef4444', 'Unpaid': '#ef4444',
-    'partial': '#f59e0b', 'Partial': '#f59e0b',
-    'paid': '#10b981', 'Paid': '#10b981',
-    'Open': '#3b82f6', 'Pending': '#f59e0b',
-    'Completed': '#10b981', 'Cancelled': '#ef4444',
-    'Critical': '#ef4444', 'High': '#f97316',
-    'Medium': '#3b82f6', 'Low': '#6b7280',
-    'Overdue': '#ef4444', 'On Hold': '#8b5cf6',
-    'In Progress': '#f59e0b'
-  };
-  var c = colors[st] || '#6b7280';
-  return '<span class="st-pill" style="background:' + c + '15;color:' + c + ';border:1px solid ' + c + '30">' + st + '</span>';
-}
-
-// ── Audit Trail ───────────────────────────────────────
-var _auditLog = [];
-function logAudit(action, module, recId, detail) {
-  _auditLog.unshift({
-    ts: new Date().toLocaleString('en-IN', {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
-    action: action,
-    module: module,
-    recId: recId || '',
-    detail: detail || '',
-    by: (CO && CO.name) || 'MY SOLAR'
-  });
-  if (_auditLog.length > 200) _auditLog.pop();
-}
-
-function openAuditPanel() {
-  var pan = document.getElementById('audit-trail-pan');
-  var ov  = document.getElementById('slideOverlay');
-  if (!pan) return;
-  var body = document.getElementById('audit-trail-body');
-  if (body) {
-    if (!_auditLog.length) {
-      body.innerHTML = '<div style="padding:32px;text-align:center;color:var(--tx3)"><div style="font-size:32px;margin-bottom:8px"></div><div style="font-size:13px">No audit records yet</div></div>';
-    } else {
-      body.innerHTML = _auditLog.map(function(a) {
-        return '<div style="padding:10px;border-bottom:1px solid var(--bd2);font-size:12px">' +
-          '<div style="display:flex;justify-content:space-between;margin-bottom:3px">' +
-          '<span style="font-weight:700;color:var(--tx1)">' + a.action + ' — ' + a.module + '</span>' +
-          '<span style="color:var(--tx3);font-size:10px">' + a.ts + '</span></div>' +
-          (a.recId ? '<span style="color:var(--tx3)">' + a.recId + '</span> ' : '') +
-          (a.detail ? '<span style="color:var(--tx2)">' + a.detail + '</span>' : '') +
-        '</div>';
-      }).join('');
-    }
-  }
-  pan.classList.add('open');
-  if (ov) ov.classList.add('open');
-}
-
-function closeAuditPanel() {
-  var pan = document.getElementById('audit-trail-pan');
-  var ov  = document.getElementById('slideOverlay');
-  if (pan) pan.classList.remove('open');
-  if (ov)  ov.classList.remove('open');
-}
-
-function closeSlide() {
-  closeAuditPanel();
-  var ov = document.getElementById('slideOverlay');
-  if (ov) ov.classList.remove('open');
-}
-
-// ── Live Ticker (EMS updateTicker ported) ─────────────
-function updateTicker() {
-  var el = document.getElementById('tickerContent');
-  if (!el) return;
-  var items = [];
-  var now = new Date();
-
-  // Summary
-  var totalQ = DB.quotes.length;
-  var wonQ   = DB.quotes.filter(function(q){return q.status==='won';}).length;
-  var draftQ = DB.quotes.filter(function(q){return q.status==='draft';}).length;
-  items.push('<span class="ticker-item"><span class="ticker-dot"></span>Quotes: <b>' + totalQ + '</b> total · Won: <b>' + wonQ + '</b> · Draft: <b>' + draftQ + '</b></span>');
-
-  // Expiring soon
-  var expiring = DB.quotes.filter(function(q) {
-    if (q.status==='won'||q.status==='lost'||q.status==='invoiced') return false;
-    var d = quoteExpireDays(q);
-    return d !== null && d >= 0 && d <= 7;
-  });
-  if (expiring.length) {
-    expiring.slice(0,3).forEach(function(q) {
-      var d = quoteExpireDays(q);
-      items.push('<span class="ticker-item" style="color:var(--R)"><span class="ticker-dot" style="background:var(--R)"></span> ' + q.qno + ' expires in ' + d + 'd</span>');
-    });
-  }
-
-  // Unpaid invoices
-  var unpaid = DB.invoices.filter(function(i){return i.status==='unpaid';});
-  if (unpaid.length) {
-    var unpaidTotal = unpaid.reduce(function(s,i){return s+(i.amount||0);}, 0);
-    items.push('<span class="ticker-item"><span class="ticker-dot" style="background:var(--or)"></span> Unpaid invoices: <b>' + unpaid.length + '</b> · ₹' + fmt(unpaidTotal) + '</span>');
-  }
-
-  // Recent activity
-  DB.activity.slice(0,3).forEach(function(a) {
-    var _amsg = (typeof a === 'string') ? a : (a && a.msg ? a.msg : JSON.stringify(a));
-    items.push('<span class="ticker-item"><span class="ticker-dot" style="background:var(--B)"></span>' + _amsg + '</span>');
-  });
-
-  // Pipeline value
-  var pipelineVal = DB.quotes.filter(function(q){return q.status==='draft'||q.status==='sent';})
-    .reduce(function(s,q){return s+(q.final||q.sell||0);}, 0);
-  if (pipelineVal > 0) {
-    items.push('<span class="ticker-item"><span class="ticker-dot"></span>Pipeline: ₹' + fmt(pipelineVal) + '</span>');
-  }
-
-  if (!items.length) items.push('<span class="ticker-item">MY SOLAR Box Estimator 360 — Ready</span>');
-
-  // Repeat items for continuous scroll
-  el.innerHTML = items.join('') + '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' + items.join('');
-}
-
 // ── Global Spotlight Search (EMS openOdooSearch ported) ─
-var _osearchCat = '';
-
 function openOdooSearch() {
   document.getElementById('osearchOverlay').classList.add('open');
   document.getElementById('osearchPanel').classList.add('open');
   var inp = document.getElementById('osearchInput');
   if (inp) { inp.value = ''; inp.focus(); }
-  _osearchCat = '';
-  _renderOsearchHint();
+  document.getElementById('osearchPanel').style.display = '';
+  _gsQ = ''; _gsActive = -1;
+  var _res = document.getElementById('osearchResults'); if (_res) _res.innerHTML = '';
 }
 
 function closeOdooSearch() {
   document.getElementById('osearchOverlay').classList.remove('open');
-  document.getElementById('osearchPanel').classList.remove('open');
+  var _p = document.getElementById('osearchPanel');
+  _p.classList.remove('open');
+  _p.style.display = '';
 }
 
-function odooSearchCat(cat) {
-  _osearchCat = cat;
-  var inp = document.getElementById('osearchInput');
-  if (inp) inp.focus();
-  _updateOsearchFilters();
-  odooSearchLive(inp ? inp.value : '');
-}
-
-function _updateOsearchFilters() {
-  var el = document.getElementById('osearchFilters');
-  if (!el) return;
-  var cats = ['quotes','customers','products','invoices','purchase','commands'];
-  el.innerHTML = cats.map(function(c) {
-    var icons = {quotes:'',customers:'',products:'',invoices:'',purchase:'',commands:'⌘'};
-    return '<button class="osearch-filter' + (_osearchCat===c?' active':'') + '" onclick="odooSearchCat(\'' + c + '\')">' +
-      (icons[c]||'') + ' ' + c.charAt(0).toUpperCase()+c.slice(1) + '</button>';
-  }).join('');
-}
-
-function _renderOsearchHint() {
-  var el = document.getElementById('osearchResults');
-  if (!el) return;
-  el.innerHTML = '<div class="osearch-hint">' +
-    '<div class="osearch-hint-title">Quick Search</div>' +
-    '<div class="osearch-hint-row"><kbd style="background:var(--bg2);padding:2px 6px;border-radius:4px;border:1px solid var(--bd2)">↑↓</kbd> Navigate <kbd style="background:var(--bg2);padding:2px 6px;border-radius:4px;border:1px solid var(--bd2)">⏎</kbd> Open <kbd style="background:var(--bg2);padding:2px 6px;border-radius:4px;border:1px solid var(--bd2)">Esc</kbd> Close</div>' +
-    '<div class="osearch-cats">' +
-    ['quotes','customers','products','invoices','purchase','commands'].map(function(c) {
-      var icons = {quotes:'',customers:'',products:'',invoices:'',purchase:'',commands:'⌘'};
-      return '<div class="osearch-cat" onclick="odooSearchCat(\'' + c + '\')">' + (icons[c]||'') + ' ' + c.charAt(0).toUpperCase()+c.slice(1) + '</div>';
-    }).join('') +
-    '</div></div>';
-}
-
-var _osearchIdx = -1;
-function odooSearchLive(q) {
-  var body = document.getElementById('osearchBody');
-  if (!body) return;
-  if (!q || q.length < 1) { _renderOsearchHint(); return; }
-  _osearchIdx = -1;
-  var results = [];
-  var ql = q.toLowerCase();
-
-  var searchCats = _osearchCat ? [_osearchCat] : ['quotes','customers','products','invoices','purchase','commands'];
-
-  if (searchCats.indexOf('quotes') >= 0) {
-    DB.quotes.filter(function(q2) {
-      return (q2.qno||'').toLowerCase().includes(ql) ||
-             (q2.customer||'').toLowerCase().includes(ql) ||
-             (q2.title||'').toLowerCase().includes(ql);
-    }).slice(0,5).forEach(function(q2) {
-      results.push({ico:'', title:q2.qno + ' — ' + (q2.customer||'—'), sub:'₹'+fmt(q2.final||q2.sell||0) + ' · ' + (q2.status||''), fn:function(){closeOdooSearch();editQ(q2.id);} });
-    });
-  }
-  if (searchCats.indexOf('customers') >= 0) {
-    DB.customers.filter(function(c) {
-      return (c.name||'').toLowerCase().includes(ql) || (c.firm||'').toLowerCase().includes(ql);
-    }).slice(0,4).forEach(function(c) {
-      results.push({ico:'', title:c.name + (c.firm?' — '+c.firm:''), sub:c.phone||c.email||'', fn:function(){closeOdooSearch();go('customers');}});
-    });
-  }
-  if (searchCats.indexOf('products') >= 0) {
-    DB.products.filter(function(p) {
-      return (p.n||'').toLowerCase().includes(ql) || (p.cat||'').toLowerCase().includes(ql) || (p.spec||'').toLowerCase().includes(ql);
-    }).slice(0,5).forEach(function(p) {
-      results.push({ico:'', title:p.n, sub:p.cat + ' · ' + (p.spec||''), fn:function(){closeOdooSearch();mTab='products';go('masters');}});
-    });
-  }
-  if (searchCats.indexOf('invoices') >= 0) {
-    DB.invoices.filter(function(i) {
-      return (i.no||'').toLowerCase().includes(ql)||(i.customer||'').toLowerCase().includes(ql);
-    }).slice(0,4).forEach(function(i) {
-      results.push({ico:'', title:i.no + ' — ' + (i.customer||'—'), sub:'₹'+fmt(i.amount||0)+' · '+i.status, fn:function(){closeOdooSearch();go('invoices');}});
-    });
-  }
-  if (searchCats.indexOf('commands') >= 0) {
-    CMD_ACTIONS.filter(function(a) {
-      return (a.label||'').toLowerCase().includes(ql)||(a.sub||'').toLowerCase().includes(ql);
-    }).slice(0,4).forEach(function(a) {
-      results.push({ico:a.ico||'⌘', title:a.label, sub:a.sub, fn:function(){closeOdooSearch();try{eval(a.fn);}catch(e){}}});
-    });
-  }
-
-  if (!results.length) {
-    body.innerHTML = '<div class="osearch-empty"><div class="osearch-empty-icon">' + icon('search','') + '</div><div style="font-size:13px">No results for "' + esc(q) + '"</div></div>';
-    return;
-  }
-
-  body.innerHTML = results.map(function(r, i) {
-    return '<div class="osearch-res-item" id="osr-' + i + '" onclick="this._fn&&this._fn()">' +
-      '<div class="osearch-res-ico">' + (r.title||'?').charAt(0).toUpperCase() + '</div>' +
-      '<div class="osearch-res-content">' +
-        '<div class="osearch-res-title">' + esc(r.title) + '</div>' +
-        '<div class="osearch-res-sub">' + esc(r.sub||'') + '</div>' +
-      '</div></div>';
-  }).join('');
-
-  // Attach click handlers
-  results.forEach(function(r, i) {
-    var el = document.getElementById('osr-' + i);
-    if (el) el._fn = r.fn;
-  });
-}
-
-function odooSearchKeyNav(e) {
-  var items = document.querySelectorAll('.osearch-res-item');
-  if (e.key === 'ArrowDown') { _osearchIdx = Math.min(_osearchIdx+1, items.length-1); }
-  else if (e.key === 'ArrowUp') { _osearchIdx = Math.max(_osearchIdx-1, 0); }
-  else if (e.key === 'Enter') { if (items[_osearchIdx] && items[_osearchIdx]._fn) { items[_osearchIdx]._fn(); return; } }
-  else if (e.key === 'Escape') { closeOdooSearch(); return; }
-  items.forEach(function(el, i) { el.classList.toggle('hi', i === _osearchIdx); });
-  if (items[_osearchIdx]) items[_osearchIdx].scrollIntoView({block:'nearest'});
-}
-
-// ── Sidebar nav active state ───────────────────────────
-function _updateSidebarActive(pg) {
-  document.querySelectorAll('.ni,.sni').forEach(function(n) { n.classList.remove('on'); });
-  var el = document.getElementById('sni-' + pg);
-  if (el) el.classList.add('on');
-}
-
-// ── Render wrapper (wraps all page renders in .fin) ───
-function _renderPage(html) {
-  var cnt = document.getElementById('cnt');
-  if (cnt) cnt.innerHTML = '<div class="fin" style="animation:fadeIn .22s var(--ease)">' + html + '</div>';
-}
-
-// ── Mobile sidebar toggle ─────────────────────────────
-function _initMobileNav() {
-  var side = document.getElementById('side');
-  var ov   = document.getElementById('nav-overlay');
-  // Touch swipe to close
-  if (side) {
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        closeOdooSearch();
-        closeCmdPal();
-        closeNotes();
-        side.classList.remove('nav-open');
-        if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on'))closeMo();
-      }
+// ── Global keyboard shortcuts (Esc / Ctrl+S / Ctrl+N / Ctrl+K) ─────
+function _initGlobalKeys() {
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      closeOdooSearch();
+      closeCmdPal();
+      closeNotes();
+      var side = document.getElementById('side');
+      if (side) side.classList.remove('nav-open');
+      if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on'))closeMo();
+    }
     if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();
-      if(PAGE==='build'){saveQuoteNew();}else if(PAGE==='profile'){saveCoProfile();}}
+      if(PAGE==='build'){saveQuote();}else if(PAGE==='profile'){saveCoProfile();}}
     if((e.ctrlKey||e.metaKey)&&e.key==='n'){e.preventDefault();newQuote();}
     if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();if(typeof openOdooSearch==='function')openOdooSearch();}
-    });
-  }
-}
-
-// ── Override toast() to use EMS-style toast ───────────
-// The original toast() function will be replaced:
-// We intercept it and forward to EMS toast
-function _installToastOverride() {
-  // Store original
-  var _origToast = window.toast;
-  window.toast = function(msg, dur, type) {
-    // Use EMS toast only (legacy #toast skipped to avoid double notifications)
-    // if (typeof _origToast === 'function') { try { _origToast(msg, dur); } catch(e) {} }
-    var t = 'success';
-    
-    
-    if (type) t = type;
-    toastEMS(msg, t, dur || 3000);
-  };
-}
-
-// ── Undo/Redo UI (EMS-style header buttons) ───────────
-function _refreshUndoUI_EMS() {
-  var ub = document.getElementById('undoBtn');
-  var rb = document.getElementById('redoBtn');
-  var ui = document.getElementById('undoInfo');
-  if (ub) ub.disabled = (_undoStack.length === 0);
-  if (rb) rb.disabled = (_redoStack.length === 0);
-  if (ui) ui.textContent = _undoStack.length ? _undoStack.length + ' steps' : '';
-}
-
-// Patch _refreshUndoUI to also call EMS version
-var _origRefreshUndoUI;
-function _patchUndoUI() {
-  if (typeof _refreshUndoUI === 'function') {
-    _origRefreshUndoUI = _refreshUndoUI;
-    _refreshUndoUI = function() {
-      _origRefreshUndoUI();
-      _refreshUndoUI_EMS();
-    };
-  }
+  });
 }
 
 // ── Activity Log panel (EMS-style) ────────────────────
 /* showActivityLog: see original BE engine below */
 
 
-// ── Override openMo to use EMS modal style ────────────
-var _origOpenMo;
-function _patchOpenMo() {
-  if (typeof openMo === 'function') {
-    _origOpenMo = openMo;
-    // openMo uses modal-box / mobg elements which now have EMS styles
-    // No change needed — just ensure they exist
-  }
-}
-
-// ── Init function additions ────────────────────────────
+// ── Init: dark mode + global keyboard shortcuts ─────────
 function _emsInit() {
   _initDarkMode();
-  _startClock();
-  _installToastOverride();
-  _patchUndoUI();
-  _patchOpenMo();
-  _initMobileNav();
-  // Start ticker after DB is loaded
-  setTimeout(updateTicker, 500);
-  // Refresh ticker every 60s
-  setInterval(updateTicker, 60000);
-  // go() already updates .sni/.ni via querySelectorAll('.sni,.ni') - no wrapping needed
-  // Render pages using the content wrapper
-  // (existing go() already handles this via #cnt.innerHTML)
+  _initGlobalKeys();
 }
 
 /* ── END EMS INTEGRATION ADDITIONS ────────────────────── */
@@ -1001,1806 +475,12 @@ function _emsInit() {
    DATA
 ══════════════════════════════════════════════════════ */
 const DB = {
-  brands: [
-    {id:"thelex",n:"THELEX",cat:"Primary",on:1,note:"In-house primary brand, solar protection equipment"},
-    {id:"electrocom",n:"Electrocom",cat:"Primary",on:1,note:"Enclosure manufacturer"},
-    {id:"connectwell",n:"Connectwell",cat:"Primary",on:1,note:"Terminal blocks & DIN accessories"},
-    {id:"polycab",n:"Polycab",cat:"Primary",on:1,note:"Cables & wires - TUV & FRLS"},
-    {id:"waacab",n:"Waacab",cat:"Primary",on:1,note:"DC TUV solar cables"},
-    {id:"precision",n:"Precision",cat:"Primary",on:1,note:"Din rails 35mm"},
-    {id:"havells",n:"Havells",cat:"Primary",on:1,note:"MCBs, MCCBs, SPDs, Isolators"},
-    {id:"finder",n:"Finder",cat:"Import",on:1,note:"Italian SPDs & relays"},
-    {id:"mersen",n:"Mersen",cat:"Import",on:1,note:"French fuses & SPDs (formerly Ferraz Shawmut)"},
-    {id:"elmex",n:"Elmex",cat:"Import",on:1,note:"Terminal blocks & SPDs"},
-    {id:"schneider",n:"Schneider",cat:"Import",on:1,note:"MCBs & SPDs"},
-    {id:"abb",n:"ABB",cat:"Import",on:1,note:"MCBs, MCCBs, Contactors"},
-    {id:"lt",n:"L&T",cat:"Primary",on:1,note:"MCBs, MCCBs, Contactors, Spreaders"},
-    {id:"cs",n:"C&S",cat:"Primary",on:1,note:"MCBs & SPDs"},
-    {id:"hpl",n:"HPL",cat:"Primary",on:1,note:"MCCBs & components"},
-    {id:"flux",n:"Flux",cat:"Import",on:1,note:"SPDs"},
-    {id:"beswitch",n:"BeSwitch",cat:"Import",on:1,note:"SPDs"},
-    {id:"iclosure",n:"Iclosure",cat:"Primary",on:1,note:"Branded enclosure boxes"},
-    {id:"solbox",n:"SOLBOX",cat:"Primary",on:1,note:"SOLBOX brand metal enclosures"},
-    {id:"mysolar",n:"MY SOLAR",cat:"Primary",on:1,note:"MY SOLAR brand fabricated enclosures"},
-    {id:"trinity",n:"Trinity",cat:"Import",on:1,note:"FRP IP67 enclosures"},
-    {id:"fibox",n:"Fibox",cat:"Import",on:1,note:"Polycarbonate enclosures - Nordic"},
-    {id:"schutz",n:"SCHUTZ",cat:"Import",on:1,note:"Fuse holders & links"},
-    {id:"hindal",n:"Hindal Co.",cat:"Primary",on:1,note:"Aluminium busbars"},
-    {id:"selec",n:"Selec",cat:"Primary",on:1,note:"Relays, meters, monitoring devices"},
-    {id:"multispan",n:"MULTISPAN",cat:"Primary",on:1,note:"Voltage monitoring relays SVR"},
-    {id:"ningbo",n:"Ningbo Jinguva",cat:"Import",on:1,note:"MC4 solar connectors"},
-    {id:"phoenix",n:"Phoenix Contact",cat:"Import",on:1,note:"Terminal blocks & components"},
-    {id:"siemens",n:"Siemens",cat:"Import",on:1,note:"MCBs & MCCBs"},
-    {id:"delta",n:"Delta",cat:"Import",on:1,note:"Power supplies & electronics"}
-  ],
-  products: [
-    {id:"enclosure_box",n:"Enclosure Box",cat:"Enclosure",spec:"Various sizes IP65/IP67 plastic & metal",on:1},
-    {id:"dc_spd",n:"DC SPD",cat:"DC Protection",spec:"600Vdc/1000Vdc Type-2 40kA",on:1},
-    {id:"ac_spd",n:"AC SPD",cat:"AC Protection",spec:"1Ph/3Ph Type-2 40kA 320Vac",on:1},
-    {id:"dc_fuse",n:"DC Fuse",cat:"DC Protection",spec:"15A/20A/30A 1000Vdc 10x38mm",on:1},
-    {id:"solar_pv_fuse",n:"Solar PV Fuse",cat:"DC Protection",spec:"15A/20A/30A 1000Vdc fuse+holder",on:1},
-    {id:"dc_mcb",n:"DC MCB",cat:"DC Protection",spec:"16A/32A/50A 500-1000Vdc 2P/4P",on:1},
-    {id:"ac_mcb",n:"AC MCB",cat:"AC Protection",spec:"16A/25A/32A/63A 2P/4P 230-415Vac",on:1},
-    {id:"ac_mccb",n:"AC MCCB",cat:"AC Protection",spec:"100A-400A 4P 10-36kA",on:1},
-    {id:"ac_isolator",n:"AC Isolator",cat:"AC Protection",spec:"32A/40A/63A 4P",on:1},
-    {id:"ac_contactor",n:"AC Contactor",cat:"AC Protection",spec:"32A-200A 4P AC1",on:1},
-    {id:"voltage_relay",n:"Voltage Monitoring relay",cat:"AC Protection",spec:"UV/OV SVR adjustable",on:1},
-    {id:"terminal_block",n:"Terminal Block",cat:"Accessories",spec:"6/10/16/25 Sq.mm DIN mount",on:1},
-    {id:"end_plate",n:"End Plate",cat:"Accessories",spec:"Standard Connectwell",on:1},
-    {id:"end_stopper",n:"End Stopper",cat:"Accessories",spec:"PVC end clamp screw type",on:1},
-    {id:"separator",n:"Separator",cat:"Accessories",spec:"DIN rail separator",on:1},
-    {id:"earthing_tb",n:"Earthing T.B.",cat:"Accessories",spec:"6/10 Sq.mm earth terminal",on:1},
-    {id:"din_rail",n:"Din Rail",cat:"Accessories",spec:"35mm DIN rail",on:1},
-    {id:"cable",n:"Cable",cat:"Cables",spec:"2.5/4/6/10/16/25 Sq.mm TUV/FRLS",on:1},
-    {id:"dc_cable",n:"DC Cable",cat:"Cables",spec:"4/6 Sq.mm TUV 1000V",on:1},
-    {id:"cable_gland",n:"Cable Gland",cat:"Accessories",spec:"PG 7/13.5/21/25 brass/nylon",on:1},
-    {id:"lugs",n:"Lugs",cat:"Accessories",spec:"4/6/10/16 Sq.mm pin/twin",on:1},
-    {id:"busbar",n:"Busbar",cat:"Accessories",spec:"Alu. 25x10/30x10/40x10 mm",on:1},
-    {id:"mounting_plate",n:"Mounting Plate",cat:"Accessories",spec:"MS/GI perforated mounting plate",on:1},
-    {id:"mc4_connector",n:"MC4 Connector",cat:"Connectors",spec:"MC4 4-6 Sq.mm 30A 1000Vdc",on:1},
-    {id:"led_indicator",n:"LED Indicator",cat:"Accessories",spec:"230V 22.5mm R/Y/B/G/W",on:1},
-    {id:"miscellaneous",n:"Miscellaneous",cat:"Accessories",spec:"Sleeves, lugs, labels, tapes",on:1},
-    {id:"labour",n:"Labour",cat:"Labour",spec:"Assembly & testing labour",on:1},
-    {id:"ac_mccb_spreader",n:"AC MCCB with Spreader",cat:"AC Protection",spec:"MCCB with spreader terminal",on:1},
-    {id:"ct",n:"CT",cat:"Metering",spec:"Current transformer 0.5 class",on:1},
-    {id:"mfm",n:"MFM",cat:"Metering",spec:"Multifunction meter KWH RS485",on:1}
-  ],
-  boms: [
-    {
-        "id": "dcdb_11",
-        "n": "DCDB 1IN1OUT FST 600V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "1in1out",
-            "fst",
-            "600v",
-            "solar"
-        ],
-        "specs": "1IN/1OUT, Fuse+SPD+TB, 600Vdc, up to 6.6kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "branded",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 1.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex_star",
-                "n": "DC SPD",
-                "qty": 1.0,
-                "rate": 200.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 3.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "kripson",
-                "n": "Separator",
-                "qty": 2.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 6.0
-            },
-            {
-                "pid": "cable",
-                "bid": "waacab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 6.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 30.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_22",
-        "n": "DCDB 2IN2OUT 2F2ST 600V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "2in2out",
-            "fst",
-            "600v",
-            "solar"
-        ],
-        "specs": "2IN/2OUT, 2Fuse+2SPD+TB, 600Vdc, up to 13.2kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 260.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 2.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 390.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 6.0,
-                "rate": 12.64
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 6.0,
-                "rate": 1.5
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 4.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 6.0
-            },
-            {
-                "pid": "cable",
-                "bid": "waacab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 5.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 15.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 80.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_33",
-        "n": "DCDB 3IN3OUT 3F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "3in3out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "3IN/3OUT, 3Fuse+2SPD+TB, 1000Vdc, up to 19.8kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 900.0
-            },
-            {
-                "pid": "solar_pv_fuse",
-                "bid": "thelex",
-                "n": "Solar PV Fuse",
-                "qty": 3.0,
-                "rate": 95.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 570.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 9.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 6.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 8.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 3.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 7.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 18.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 110.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_44",
-        "n": "DCDB 4IN4OUT 4F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "4in4out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "4IN/4OUT, 4Fuse+4SPD+TB, 1000Vdc, up to 26.4kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 1100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 4.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 12.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 8.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 12.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 25.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 9.0,
-                "rate": 2.8
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 24.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 350.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 130.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_55",
-        "n": "DCDB 5IN5OUT 5F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "5in5out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "5IN/5OUT, 5Fuse+2SPD+TB, 1000Vdc, up to 33kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 5.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 15.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 10.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 19.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 5.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 11.0,
-                "rate": 3.5
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 24.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_66",
-        "n": "DCDB 6IN6OUT 6F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "6in6out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "6IN/6OUT, 6Fuse+4SPD+TB, 1000Vdc, up to 39.6kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 6.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 6.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 18.0,
-                "rate": 13.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 12.0,
-                "rate": 1.8
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 22.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 6.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "branded",
-                "n": "Mc4",
-                "qty": 13.0,
-                "rate": 19.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 36.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_77",
-        "n": "DCDB 7IN7OUT 7F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "7in7out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "7IN/7OUT, 7Fuse+2SPD+TB, 1000Vdc, up to 46.2kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 7.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 15.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 14.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 25.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 7.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 15.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 36.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 350.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_88",
-        "n": "DCDB 8IN8OUT 8F2ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "8in8out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "8IN/8OUT, 8Fuse+2SPD+TB, 1000Vdc, up to 52.8kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 8.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 2.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 24.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 16.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 30.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 8.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "ningbo_jinguva",
-                "n": "MC4 PANEL",
-                "qty": 17.0,
-                "rate": 22.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 51.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 1000.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_99",
-        "n": "DCDB 9IN9OUT 9F9ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "9in9out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "9IN/9OUT, 9Fuse+9SPD+TB, 1000Vdc, up to 59.4kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 1800.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "schutz",
-                "n": "DC Fuse",
-                "qty": 9.0,
-                "rate": 120.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 27.0,
-                "rate": 10.87
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 18.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 37.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 9.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 19.0,
-                "rate": 4.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 54.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 14.5
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 500.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_1010",
-        "n": "DCDB 10IN10OUT 10M4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "10in10out",
-            "mst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "10IN/10OUT, 10MCB+4SPD+TB, 1000Vdc, up to 108kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2200.0
-            },
-            {
-                "pid": "dc_mcb",
-                "bid": "thelex",
-                "n": "DC MCB",
-                "qty": 10.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex_supreme",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 30.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 20.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 40.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 10.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 21.0,
-                "rate": 2.65
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 66.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 400.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 14.5
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 500.0
-            }
-        ]
-    },
-    {
-        "id": "dcdb_1212",
-        "n": "DCDB 12IN12OUT 12F4ST 1000V",
-        "cat": "DCDB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "12in12out",
-            "fst",
-            "1000v",
-            "solar"
-        ],
-        "specs": "12IN/12OUT, 12Fuse+4SPD+TB, 1000Vdc",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2100.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC Fuse",
-                "qty": 12.0,
-                "rate": 90.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "thelex",
-                "n": "DC SPD",
-                "qty": 4.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 30.0,
-                "rate": 11.5
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 20.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "separator",
-                "bid": "connectwell",
-                "n": "Separator",
-                "qty": 36.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 2.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 10.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "mc4_connector",
-                "bid": "elmex",
-                "n": "MC4 PANEL",
-                "qty": 25.0,
-                "rate": 2.65
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 60.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "my_solar",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 400.0
-            },
-            {
-                "pid": "earthing_tb",
-                "bid": "connectwell",
-                "n": "Earthing T.B.",
-                "qty": 1.0,
-                "rate": 12.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 700.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_1ph",
-        "n": "ACDB 1Ph MST 25A/32A",
-        "cat": "ACDB 1Ph",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "1ph",
-            "mst",
-            "solar"
-        ],
-        "specs": "25A/32A, 1Ph MCB+SPD, 230Vac, up to 7.36kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "branded",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "thelex",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 200.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "flux",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 110.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 2.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 2.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 4.5
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 1.0,
-                "rate": 30.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 6.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 30.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_3ph",
-        "n": "ACDB 3Ph MST 16A/32A",
-        "cat": "ACDB 3Ph",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "3ph",
-            "mst",
-            "solar"
-        ],
-        "specs": "16A/32A, 3Ph MCB+SPD, 720Vac, up to 23kW",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 220.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "c_s",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 560.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 549.02
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "Terminal Block",
-                "qty": 4.0,
-                "rate": 11.43
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 1.0,
-                "rate": 1.35
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 2.0,
-                "rate": 1.65
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 3.0,
-                "rate": 9.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 12.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 75.0
-            }
-        ]
-    },
-    {
-        "id": "dc_combiner",
-        "n": "DC Combiner Box 2In1Out FST",
-        "cat": "Combiner",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "combiner",
-            "2in1out",
-            "solar"
-        ],
-        "specs": "2In/1Out DC Combiner, Fuse+SPD, 600Vdc",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "dc_fuse",
-                "bid": "thelex",
-                "n": "DC FUSE",
-                "qty": 2.0,
-                "rate": 115.0
-            },
-            {
-                "pid": "dc_spd",
-                "bid": "flux",
-                "n": "DC SPD",
-                "qty": 1.0,
-                "rate": 150.0
-            },
-            {
-                "pid": "terminal_block",
-                "bid": "connectwell",
-                "n": "O/P Terminal Block",
-                "qty": 2.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "end_plate",
-                "bid": "connectwell",
-                "n": "End Plate",
-                "qty": 4.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 5.0,
-                "rate": 2.0
-            },
-            {
-                "pid": "dc_cable",
-                "bid": "polycab",
-                "n": "DC Cable",
-                "qty": 2.0,
-                "rate": 36.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "branded",
-                "n": "Din rail",
-                "qty": 1.0,
-                "rate": 20.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable gland",
-                "qty": 3.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 8.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 85.0
-            }
-        ]
-    },
-    {
-        "id": "ac_isolator",
-        "n": "AC Isolator Box 3Ph 40A",
-        "cat": "AC Isolator",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "isolator",
-            "3ph",
-            "solar"
-        ],
-        "specs": "40A 3Ph AC Isolator, IP65 Box",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 96.0
-            },
-            {
-                "pid": "ac_isolator",
-                "bid": "havells",
-                "n": "AC Isolator",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 2.0,
-                "rate": 2.35
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellineous",
-                "qty": 1.0,
-                "rate": 20.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_nvr_3ph",
-        "n": "ACDB 3Ph NVR 32A (With Contactor)",
-        "cat": "ACDB+NVR",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "nvr",
-            "3ph",
-            "contactor",
-            "solar"
-        ],
-        "specs": "32A 3Ph MCB+SPD+NVR Contactor+Relay",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "electrocom",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 250.0
-            },
-            {
-                "pid": "ac_mcb",
-                "bid": "havells",
-                "n": "AC MCB",
-                "qty": 1.0,
-                "rate": 665.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 750.0
-            },
-            {
-                "pid": "ac_contactor",
-                "bid": "c_s",
-                "n": "AC Contactor",
-                "qty": 1.0,
-                "rate": 1100.0
-            },
-            {
-                "pid": "voltage_relay",
-                "bid": "multispan",
-                "n": "Voltage Monitoring relay",
-                "qty": 1.0,
-                "rate": 420.0
-            },
-            {
-                "pid": "end_stopper",
-                "bid": "connectwell",
-                "n": "End Stopper",
-                "qty": 4.0,
-                "rate": 5.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 15.0
-            },
-            {
-                "pid": "cable",
-                "bid": "polycab",
-                "n": "Cable",
-                "qty": 4.0,
-                "rate": 36.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "branded",
-                "n": "Cable Gland",
-                "qty": 3.0,
-                "rate": 10.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 20.0,
-                "rate": 1.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "thelex",
-                "n": "Miscellaneous",
-                "qty": 1.0,
-                "rate": 200.0
-            }
-        ]
-    },
-    {
-        "id": "acdb_combiner",
-        "n": "ACDB Combiner Box 3In1Out MCCB",
-        "cat": "AC Combiner",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "acdb",
-            "combiner",
-            "mccb",
-            "3in1out",
-            "solar"
-        ],
-        "specs": "3In/1Out, MCCB+SPD, 719Vac (Large Capacity)",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "mysolar",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 15000.0
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "I/P AC MCCB",
-                "qty": 2.0,
-                "rate": 12922.4
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "I/P AC MCCB",
-                "qty": 1.0,
-                "rate": 5469.4
-            },
-            {
-                "pid": "ac_mccb",
-                "bid": "l_t",
-                "n": "O/P AC MCCB",
-                "qty": 1.0,
-                "rate": 38285.0
-            },
-            {
-                "pid": "ac_spd",
-                "bid": "thelex",
-                "n": "AC SPD",
-                "qty": 1.0,
-                "rate": 700.0
-            },
-            {
-                "pid": "busbar",
-                "bid": "hindal_co",
-                "n": "Busbar",
-                "qty": 15.0,
-                "rate": 420.0
-            },
-            {
-                "pid": "din_rail",
-                "bid": "precision",
-                "n": "Din Rail",
-                "qty": 1.0,
-                "rate": 40.0
-            },
-            {
-                "pid": "led_indicator",
-                "bid": "branded",
-                "n": "Indicator",
-                "qty": 3.0,
-                "rate": 35.0
-            },
-            {
-                "pid": "cable_gland",
-                "bid": "standard",
-                "n": "Cable Gland",
-                "qty": 4.0,
-                "rate": 350.0
-            },
-            {
-                "pid": "lugs",
-                "bid": "branded",
-                "n": "Lugs",
-                "qty": 10.0,
-                "rate": 3.0
-            },
-            {
-                "pid": "mounting_plate",
-                "bid": "branded",
-                "n": "Mounting Plate",
-                "qty": 1.0,
-                "rate": 0.0
-            },
-            {
-                "pid": "miscellaneous",
-                "bid": "branded",
-                "n": "Miscellenious",
-                "qty": 1.0,
-                "rate": 2000.0
-            },
-            {
-                "pid": "labour",
-                "bid": "my_solar",
-                "n": "Labour",
-                "qty": 1.0,
-                "rate": 4000.0
-            }
-        ]
-    },
-    {
-        "id": "dc_smb",
-        "n": "DC String Monitoring Combiner 10CH",
-        "cat": "SMB",
-        "in": 1,
-        "out": 1,
-        "tags": [
-            "dcdb",
-            "smb",
-            "monitoring",
-            "combiner",
-            "solar"
-        ],
-        "specs": "10 Channel String Monitor+Combiner, Fibox IP67",
-        "items": [
-            {
-                "pid": "enclosure_box",
-                "bid": "fibox",
-                "n": "Enclosure Box",
-                "qty": 1.0,
-                "rate": 2650.0
-            }
-        ]
-    }
-],
-  prices: {
-    "finder_dc_spd": 460,
-    "thelex_dc_spd": 850,
-    "thelex_ac_spd": 460,
-    "finder_ac_spd": 850,
-    "elmex_ac_spd": 475,
-    "thelex_dc_fuse": 90,
-    "mersen_dc_fuse": 150,
-    "thelex_solar_pv_fuse": 110,
-    "mersen_solar_pv_fuse": 150,
-    "thelex_dc_mcb": 500,
-    "havells_dc_mcb": 310,
-    "lt_dc_mcb": 750,
-    "thelex_ac_mcb": 200,
-    "havells_ac_mcb": 290,
-    "cs_ac_mcb": 560,
-    "lt_ac_mcb": 838,
-    "lt_ac_mccb": 5200,
-    "lt_ac_mccb_spreader": 6200,
-    "electrocom_enclosure_box": 96,
-    "solbox_enclosure_box": 3600,
-    "mysolar_enclosure_box": 4300,
-    "trinity_enclosure_box": 5800,
-    "connectwell_terminal_block": 11,
-    "connectwell_end_plate": 2,
-    "connectwell_end_stopper": 2,
-    "precision_din_rail": 6,
-    "polycab_cable": 30,
-    "polycab_dc_cable": 36,
-    "thelex_cable_gland": 3,
-    "thelex_lugs": 1,
-    "hindal_busbar": 420,
-    "thelex_miscellaneous": 50,
-    "ningbo_mc4_connector": 22,
-    "havells_led_indicator": 75,
-    "selec_voltage_relay": 850,
-    "selec_ct": 500,
-    "selec_mfm": 2000
-},
+  // Masters start EMPTY. Real data comes from the user (and, from Phase 3, the server).
+  // Local-only sample data lives in js/dev-seed.js and is loaded by _applyDevSeed().
+  brands: [],
+  products: [],
+  boms: [],
+  prices: {},
   quotes: [],
   customers: [],
   invoices: [],
@@ -2833,34 +513,12 @@ const gPr  = id => DB.products.find(p => p.id === id);
 const gBom = id => DB.boms.find(b => b.id === id);
 const aB   = () => DB.brands.filter(b => b.on);
 
-function brandsFor(pid) {
-  const hasPrices = aB().filter(b => DB.prices[b.id + '_' + pid] !== undefined);
-  return hasPrices.length ? hasPrices : aB().slice(0, 3);
-}
-
 function effRate(item) {
   if (!item) return 0;
   if (item.cr !== null && item.cr !== undefined && !isNaN(+item.cr)) return +item.cr;
   if (item.rate !== undefined && item.rate !== null && !isNaN(+item.rate) && +item.rate > 0) return +item.rate;
   var p = gP(item.bid, item.pid);
   return (p && !isNaN(p)) ? +p : 0;
-}
-
-function calcBld() {
-  const _bld = (BLD.boms && BLD.boms.length) ? (BLD.boms[BLD.activeBom]||BLD.boms[0]) : {items:[],margin:20};
-  const _items = _bld.items || BLD.items || [];
-  let cost = 0;
-  const rows = _items.map(it => {
-    const rate = effRate(it);
-    const tot  = rate * it.qty;
-    cost += tot;
-    return { ...it, rate, tot };
-  });
-  const sell = cost * (1 + BLD.margin / 100);
-  const fr   = BLD.freight || 0;
-  const oth  = BLD.other   || 0;
-  const gstAmt = BLD.gst ? (sell + fr + oth) * 0.18 : 0;
-  return { rows, cost, sell, fr, oth, gstAmt, final: sell + fr + oth + gstAmt };
 }
 
 function log(msg) {
@@ -2871,20 +529,11 @@ function log(msg) {
   if (DB.activity.length > 100) DB.activity.splice(100);
 }
 
-let _toastT = null;
-function toast(msg, dur, type) {
-  dur = dur || 2400;
-  const el = document.getElementById('toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.remove('toast-success','toast-warning','toast-info');
-  if(type==='success') el.classList.add('toast-success');
-  else if(type==='warning') el.classList.add('toast-warning');
-  else if(type==='info') el.classList.add('toast-info');
-  el.style.background = type==='error'?'var(--R)':type==='success'?'var(--T)':'';
-  el.classList.add('on');
-  clearTimeout(_toastT);
-  _toastT = setTimeout(function(){ el.classList.remove('on'); el.style.background=''; }, dur);
+// toast(msg, [durationMs | type], [type])  type: success | error | warning | info
+function toast(msg, durOrType, type) {
+  var dur = durOrType;
+  if (typeof durOrType === 'string') { type = durOrType; dur = undefined; }
+  toastEMS(msg, type || 'success', dur || 3000);
 }
 
 function catTag(c) {
@@ -2956,24 +605,6 @@ function openTmplPicker(){
   },30);
 }
 
-function newQuote() {
-  BLD = {
-    step: 1,
-    tmplId: null,
-    qno: autoQno(),
-    date: today(),
-    title: 'New Estimate',
-    customer: '', project: '', site: '',
-    items: [], boms: [], activeBom: 0,
-    margin: CO.marginDefault||20,
-    freight: 0, other: 0, gst: false, discount: 0,
-    terms: CO.termsDefault||'70% Advance + 30% Before Dispatch',
-    delivery: CO.deliveryDefault||'7-8 Working Days',
-    validity: CO.validityDefault||'30 Days',
-  };
-  SND.play('quote');go('build');
-}
-
 function autoQno() {
   var pfx = (CO && CO.quotePrefx) ? CO.quotePrefx.trim() : 'Q';
   if (!pfx) pfx = 'Q';
@@ -2992,6 +623,7 @@ function autoQno() {
    NAVIGATION
 ══════════════════════════════════════════════════════ */
 let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', invFilter = 'all', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0;
+var _qSrchT = null;
 
 const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
@@ -3013,14 +645,9 @@ function go(pg) {
   var _prevPage = PAGE;
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
-  // Update mobile bottom nav active state
-  document.querySelectorAll('.mob-nav-btn').forEach(function(b){b.classList.remove('on');});
-  var _mnb = document.getElementById('mnb-'+pg);
-  if (_mnb) _mnb.classList.add('on');
   var _bcLabel = (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
   if(typeof _trackRecent==='function') _trackRecent(pg, _bcLabel);
-  if(typeof _renderBookmarkBtn==='function') _renderBookmarkBtn(pg);
   document.querySelectorAll('.sni,.ni').forEach(n => n.classList.remove('on'));
   const ni = document.getElementById('sni-' + pg);
   if (ni) ni.classList.add('on');
@@ -3043,7 +670,7 @@ function go(pg) {
 
   const acts = {
     dash:     `<button class="bA" onclick="newQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>New Estimate</button><button class="sm" onclick="exportQuotesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>CSV</button><button class="sm" onclick="showActivityLog()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 10h3l2-7 3 14 3-10 2 3h5"/></svg></span>Activity</button><button class="sm bT" onclick="exportAllDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3a7 7 0 1 1-6 0M10 1v8"/></svg></span>Backup</button><button class="sm" onclick="importDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 10a8 8 0 0 1 13.7-5.7L18 7M18 10a8 8 0 0 1-13.7 5.7L2 13M2 7h4M14 13h4"/></svg></span>Restore</button>`,
-    build:    `<button class="bA sm no-print" onclick="saveQuoteNew()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/></svg></span>Save</button><button class="sm no-print" onclick="showMarginOptimizer()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="2.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"/></svg></span>Optimize</button><button class="sm no-print" onclick="printWithBOMSelector()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/></svg></span>Print</button>`,
+    build:    `<button class="bA sm no-print" onclick="saveQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/></svg></span>Save</button><button class="sm no-print" onclick="showMarginOptimizer()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="2.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"/></svg></span>Optimize</button><button class="sm no-print" onclick="printWithBOMSelector()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/></svg></span>Print</button>`,
     quotes:   `<button class="bA sm" onclick="newQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>New Quote</button><button class="sm bG" onclick="openTmplPicker()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9"/></svg></span>Template</button><button class="sm" onclick="exportQuotesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
     purchase: `<button class="sm" onclick="exportPurchaseCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
     invoices: `<button class="sm" onclick="exportInvoicesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
@@ -3063,6 +690,7 @@ function go(pg) {
   if(_rg) _rg.style.display = _onBuild ? '' : 'none';
   if(_onBuild) _refreshUndoUI();
   if (pg === 'masters') setTimeout(refreshMAdd, 50);
+  if (pg === 'profile') setTimeout(refreshProfileStatus, 50);
   setTimeout(initResize, 80);
   if (pg === 'dash') setTimeout(drawDashCharts, 120);
 }
@@ -3359,224 +987,13 @@ function quickStart() {
   go('build');
 }
 
-/* ══════════════════════════════════════════════════════
-   BOM BUILDER
-══════════════════════════════════════════════════════ */
-function loadTmpl(id) {
-  const t = gBom(id);
-  if (!t) return;
-  BLD.tmplId = id;
-  if (BLD.boms&&BLD.boms.length) { var _b=BLD.boms[BLD.activeBom||0]||BLD.boms[0]; _b.tmplId=id; _b.name=t.n; _b.items=t.items.map(function(i){return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:null,mr:null,note:''};});}
-  else { BLD.title=t.n; BLD.items=t.items.map(function(i){return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:null,note:''};});}
-  log('Loaded template: ' + t.n);
-}
-
-function rBuild() {
-  const s = BLD.step || 1;
-  const {rows,cost,sell,fr,oth,gstAmt,final} = calcBld();
-  const miss = rows.filter(r => r.rate === 0).length;
-  const STEPS = ['Select Template','Configure BOM','Pricing & Terms','Review'];
-
-  return `
-  <div class="wiz">
-    <div class="wiz-hdr"><div class="wiz-ttl"> Estimate Wizard — ${STEPS[s-1]}</div></div>
-    <div class="wiz-steps">
-      ${STEPS.map((txt,i)=>`
-        <div class="ws${s===i+1?' active':s>i+1?' done':''}" onclick="stepNav(${i+1})">
-          <div class="ws-num">${s>i+1?'✓':i+1}</div>
-          <div class="ws-txt">${txt}</div>
-        </div>${i<3?'<div class="ws-sep"></div>':''}`).join('')}
-    </div>
-  </div>
-
-  <div id="wiz-body">
-    ${s===1 ? rStep1() : s===2 ? rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth) : s===3 ? rStep3(cost,sell,fr,oth,gstAmt,final) : rStep4(rows,cost,sell,fr,oth,gstAmt,final)}
-  </div>
-
-  <div class="flex ic jb mt4 no-print">
-    ${s>1 ? `<button onclick="BLD.step=${s-1};go('build')">← Back</button>` : `<span></span>`}
-    <div class="flex g2">
-      ${s<4 ? `<button class="bA" onclick="stepNext(${s})">Continue </button>` : ''}
-      ${s===4 ? `<button class="bA" onclick="saveQuoteNew()"> Save Quote</button><button class="bA" onclick="printWithBOMSelector()"> Print PDF</button>` : ''}
-    </div>
-  </div>`;
-}
-
-function stepPrev(current) {
-  if (current <= 1) return;
-  BLD.step = current - 1;
-  go('build');
-}
 function stepNav(n) {
   if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast(' Load a template or add items first'); return; }
   BLD.step = n;
   go('build');
 }
 
-function stepNext(current) {
-  if (current === 1) {
-    if (!BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast(' Select a template or add items'); return; }
-    BLD.step = 2;
-  } else {
-    BLD.step = current + 1;
-  }
-  go('build');
-}
-
 // STEP 1 — Template Selection
-
-function s1Select(id) {
-  BLD.tmplId = id;
-  go('build');
-}
-
-function _s1ApplyLegacy() {
-  if (brand) BLD.items.forEach(i => { i.bid = brand; i.cr = null; });
-  BLD.step = 2;
-  go('build');
-}
-
-// STEP 2 — Configure BOM
-function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth) {
-  const ab = aB();
-  const prodOpts = () => [...new Set(DB.products.map(p=>p.cat))].map(c=>
-    `<optgroup label="${c}">${DB.products.filter(p=>p.cat===c).map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('')}</optgroup>`
-  ).join('');
-  const brandOpts = () => ab.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('');
-
-  return `
-  <div style="display:grid;grid-template-columns:1fr 295px;gap:16px;align-items:start">
-    <div>
-      <div class="card mb3" style="padding:0;overflow:hidden">
-        <div class="mo-section-hdr" style="padding:10px 16px 9px;border-bottom:1.5px solid var(--bd2)"><span class="mo-section-ico">&#x2699;</span><span class="mo-section-title">Quotation Details</span></div>
-        <div style="padding:12px 16px 14px">
-          <div class="gr2" style="gap:10px;margin-bottom:10px">
-            <div>
-              <span class="lbl" style="display:block;margin-bottom:4px">Quote No.</span>
-              <input id="b-qno" class="finp" value="${esc(BLD.qno)}" oninput="BLD.qno=this.value">
-            </div>
-            <div>
-              <span class="lbl" style="display:block;margin-bottom:4px">Date</span>
-              <input type="date" id="b-dt" class="finp" value="${BLD.date}" oninput="BLD.date=this.value">
-            </div>
-          </div>
-          <div style="margin-bottom:10px">
-            <span class="lbl" style="display:block;margin-bottom:4px">Box / Product Title</span>
-            <input id="b-ttl" class="finp" value="${esc(BLD.title)}" oninput="BLD.title=this.value" placeholder="e.g. DCDB 2IN2OUT MST 1000V">
-          </div>
-          <div class="gr2" style="gap:10px">
-            <div>
-              <span class="lbl" style="display:block;margin-bottom:4px">Customer</span>
-              <input id="b-cust" class="finp" value="${esc(BLD.customer)}" placeholder="Customer name" oninput="BLD.customer=this.value">
-            </div>
-            <div>
-              <span class="lbl" style="display:block;margin-bottom:4px">Project / Site</span>
-              <input id="b-proj" class="finp" value="${esc(BLD.project)}" placeholder="Project name" oninput="BLD.project=this.value">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card" style="overflow:hidden">
-        <div class="flex ic jb" style="padding:9px 13px;border-bottom:1.5px solid var(--bdr)">
-          <div class="flex ic g2">
-            <span class="fw7">Bill of Materials</span>
-            <span class="tx-xs tx-m">${BLD.items.length} items</span>
-            ${miss ? `<span class="tag tR"> ${miss} rate missing</span>` : (BLD.items.length?`<span class="tag tT">✓ All rates set</span>`:'')}
-          </div>
-          <div class="flex g2 ic">
-            <select id="bb-b" style="font-size:12px;max-width:140px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);padding:5px 8px;background:var(--sf);color:var(--t0);font-family:var(--ft)"><option value="">Batch Brand…</option>${brandOpts()}</select>
-            <button class="sm" onclick="batchBrand()">Apply</button>
-            <button class="sm" onclick="addRowNew()">+ Row</button>
-            <button class="sm bR" onclick="clearBom()">Clear</button>
-          </div>
-        </div>
-
-        ${BLD.items.length > 0 ? `
-        <div style="overflow-x:auto">
-        <table class="bom-t" id="bom-table">
-          <thead><tr>
-            <th style="width:22px">#</th>
-            <th style="min-width:160px">Product</th>
-            <th style="min-width:105px">Brand</th>
-            <th style="width:58px;text-align:center">Qty</th>
-            <th style="width:95px;text-align:right">Rate ₹</th>
-            <th style="width:90px;text-align:right">Total ₹</th>
-            <th style="min-width:90px">Note</th>
-            <th style="width:30px"></th>
-          </tr></thead>
-          <tbody id="bom-tb">
-          ${rows.map((r, i) => {
-            const prod = gPr(r.pid);
-            const isC  = (r.cr !== null && r.cr !== undefined);
-            return `<tr id="btr${r.id}">
-              <td style="color:var(--t3);font-size:11px">${i+1}</td>
-              <td>
-                <select style="min-width:155px;font-size:12.5px;font-weight:600;border:1.5px solid var(--bd2);border-radius:var(--ui-r);padding:5px 8px;background:var(--sf);color:var(--t0);font-family:var(--ft)" onchange="onProd(${r.id},this.value)">
-                  ${prodOpts().replace(`value="${r.pid}"`, `value="${r.pid}" selected`)}
-                </select>
-                <div style="font-size:9.5px;color:var(--t3);padding:1px 4px">${prod?esc(prod.spec):''}</div>
-              </td>
-              <td>
-                <select id="bbr${r.id}" style="border:1.5px solid var(--bd2);border-radius:var(--ui-r);padding:5px 8px;background:var(--sf);color:var(--t0);font-family:var(--ft);font-size:12.5px" onchange="onBrand(${r.id},this.value)">
-                  ${ab.map(b=>`<option value="${b.id}"${r.bid===b.id?' selected':''}>${esc(b.n)}</option>`).join('')}
-                </select>
-              </td>
-              <td><input type="number" min="0" value="${r.qty}" style="width:52px;text-align:center" id="bqt${r.id}" onchange="onQty(${r.id},+this.value)"></td>
-              <td style="text-align:right">
-                <div class="flex ic g1" style="justify-content:flex-end">
-                  <input type="number" min="0" value="${r.rate}" id="brt${r.id}" class="${isC?'cr':''}" style="width:72px;text-align:right;font-size:12.5px" onchange="onRate(${r.id},+this.value)" title="${isC?'Custom rate — click ↺ to reset':'From Price Master'}">
-                  ${isC ? `<span class="rate-reset" onclick="resetRate(${r.id})" title="Reset to Price Master">↺</span>` : ''}
-                </div>
-              </td>
-              <td class="mono fw6 tx-r" id="btot${r.id}" style="color:${r.rate===0?'var(--R)':'var(--t0)'}">₹${fmt(r.tot)}</td>
-              <td><input value="${esc(r.note||'')}" placeholder="Note…" style="font-size:11.5px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);padding:4px 8px;background:var(--sf);color:var(--t0);font-family:var(--ft)" onchange="onNote(${r.id},this.value)"></td>
-              <td><button class="xs bR" onclick="delRow(${r.id})"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button></td>
-            </tr>`;
-          }).join('')}
-          </tbody>
-        </table>
-        </div>
-        <button class="add-row-btn" onclick="addRowNew()">+ Add Component Row</button>
-        ` : `<div class="empty" style="padding:32px">
-          <div class="empty-ico"></div>
-          <div class="fw6">No components yet</div>
-          <div class="tx-sm mt2">Go back to Step 1 to load a template, or add rows manually</div>
-          <button class="sm mt3" onclick="addRowNew()">+ Add First Row</button>
-        </div>`}
-      </div>
-    </div>
-
-    <!-- SUMMARY PANEL -->
-    <div class="sum">
-      <div class="fw7 tx-sm mb1">Cost Summary</div>
-      <div class="sum-row"><span class="tx-m tx-sm">Landing Cost</span><span class="sum-v" id="sc">₹${fmt(cost)}</span></div>
-      <div class="sum-row tx-sm"><span class="tx-m">Margin (${BLD.margin}%)</span><span class="sum-v tx-A" id="sm2">+ ₹${fmt(sell-cost)}</span></div>
-      <div class="dv"></div>
-      <div class="sum-row"><span class="fw6 tx-sm">Selling Price</span><span class="sum-v tx-T fw6" id="ss">₹${fmt(sell)}</span></div>
-      <div class="sum-row tx-sm">
-        <span class="flex ic g2"><input type="checkbox" id="gst-c" ${BLD.gst?'checked':''} onchange="BLD.gst=this.checked;updSumNew()"><label for="gst-c" style="cursor:pointer">GST 18%</label></span>
-        <span class="sum-v tx-xs" id="sg">₹${fmt(gstAmt)}</span>
-      </div>
-      <div class="sum-total">
-        <span class="fw7">FINAL</span>
-        <span class="sum-v" id="sf">₹${fmt(final)}</span>
-      </div>
-      <div class="lbl mt3">Profit Margin</div>
-      <div class="mg-row">
-        <input type="range" id="mg-rng" min="5" max="60" value="${BLD.margin}" oninput="BLD.margin=+this.value;document.getElementById('mg-val').textContent=this.value+'%';updSumNew()">
-        <div class="mg-val" id="mg-val">${BLD.margin}%</div>
-      </div>
-      <div class="flex jb tx-xs tx-m"><span>5%</span><span>20%</span><span>40%</span><span>60%</span></div>
-      ${miss ? `<div style="background:var(--Rlt);border:1.5px solid var(--Rmd);border-radius:var(--r2);padding:10px;margin-top:4px">
-        <div class="tx-xs fw7" style="color:var(--R);mb-2"> ${miss} item${miss>1?'s':''} missing price</div>
-        <div class="tx-xs" style="color:var(--R)">Set rates manually in the table, or open Price Matrix</div>
-        <button class="xs bR mt2" onclick="go('price')"> Price Matrix</button>
-      </div>` : ''}
-      ${rBreak(rows)}
-    </div>
-  </div>`;
-}
 
 function rBreak(rows) {
   if (!rows || !rows.length) return '';
@@ -3594,164 +1011,8 @@ function rBreak(rows) {
   </div>`).join('')}`;
 }
 
-// BOM ROW EVENT HANDLERS (partial DOM update — no full re-render)
-function onQty(id, val) {
-  const it = BLD.items.find(i=>i.id===id); if(!it) return;
-  it.qty = val;
-  const rate = effRate(it), tot = rate * val;
-  const te = document.getElementById('btot'+id);
-  if (te) { te.textContent = '₹'+fmt(tot); te.style.color = rate===0?'var(--R)':'var(--t0)'; }
-  updSumNew();
-}
-
-function onRate(id, val) {
-  const it = BLD.items.find(i=>i.id===id); if(!it) return;
-  val = Math.max(0, +val || 0);
-  it.cr = val;
-  const tot = val * it.qty;
-  const re = document.getElementById('brt'+id);
-  if (re) re.classList.add('cr');
-  const te = document.getElementById('btot'+id);
-  if (te) { te.textContent = '₹'+fmt(tot); te.style.color = val===0?'var(--R)':'var(--t0)'; }
-  updSumNew();
-}
-
-function resetRate(id) {
-  const it = BLD.items.find(i=>i.id===id); if(!it) return;
-  it.cr = null;
-  const rate = gP(it.bid, it.pid), tot = rate * it.qty;
-  const re = document.getElementById('brt'+id);
-  if (re) { re.value = rate; re.classList.remove('cr'); }
-  const te = document.getElementById('btot'+id);
-  if (te) { te.textContent = '₹'+fmt(tot); te.style.color = rate===0?'var(--R)':'var(--t0)'; }
-  updSumNew();
-  toast('↺ Rate reset to Price Master');
-}
-
-function onNote(id, val) {
-  const it = BLD.items.find(i=>i.id===id); if(it) it.note = val;
-}
-
-function onBrand(id, bid) {
-  var _b = activeBOM();
-  var it = (_b && _b.items ? _b.items : []).find(function(i){ return i.id===id; });
-  if (!it) return;
-  it.bid = bid; it.cr = null;
-  var rate = gP(bid, it.pid), tot = rate * it.qty;
-  var re = document.getElementById('brt'+id);
-  if (re) { re.value = rate; re.classList.remove('cr'); }
-  var te = document.getElementById('btot'+id);
-  if (te) { te.textContent = '₹'+fmt(tot); te.style.color = rate===0?'var(--R)':'var(--t0)'; }
-  updSumNew();
-}
-
-
-function updSum() {
-  const {cost,sell,gstAmt,final} = calcBld();
-  const q = id => document.getElementById(id);
-  if(q('sc')) q('sc').textContent = '₹'+fmt(cost);
-  if(q('sm2')) q('sm2').textContent = '+ ₹'+fmt(sell-cost);
-  if(q('ss')) q('ss').textContent = '₹'+fmt(sell);
-  if(q('sg')) q('sg').textContent = '₹'+fmt(gstAmt);
-  if(q('sf')) q('sf').textContent = '₹'+fmt(final);
-  // Step 3 fields
-  if(q('s3-sell')) q('s3-sell').textContent = '₹'+fmt(sell);
-  if(q('s3-final')) q('s3-final').textContent = '₹'+fmt(final);
-}
-
-function addRow() {
-  BLD.items.push({id:uid(), pid:'misc', bid:'branded', qty:1, cr:null, note:''});
-  go('build');
-}
-function delRow(id) { BLD.items = BLD.items.filter(i=>i.id!==id); go('build'); }
-function clearBom() { if(!BLD.items.length||confirm('Clear all BOM rows?')) { BLD.items=[]; go('build'); } }
-function batchBrand() {
-  const sel = document.getElementById('bb-b');
-  if(!sel||!sel.value) { toast(' Select a brand first'); return; }
-  BLD.items.forEach(i => { i.bid=sel.value; i.cr=null; });
-  go('build');
-  toast('✓ Brand applied to all rows');
-}
 
 // STEP 3 — Pricing & Terms
-
-// STEP 4 — Review & Save
-function rStep4(rows, cost, sell, fr, oth, gstAmt, final) {
-  return `
-  <div class="card" style="overflow:hidden;margin-bottom:14px">
-    <div style="background:var(--t0);padding:18px 22px;color:#fff">
-      <div class="flex ic jb">
-        <div><div style="font-size:20px;font-weight:800;color:var(--Amd)">+esc(CO.name||'MY SOLAR')+'</div><div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">Box Estimator 360"+(CO.city?'  '+CO.city:'')+"</div></div>
-        <div style="text-align:right"><div style="font-size:15px;font-weight:700;letter-spacing:.08em">QUOTATION</div><div class="mono" style="color:var(--Amd);font-size:13px;margin-top:3px">${esc(BLD.qno)}</div><div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px">${BLD.date}</div></div>
-      </div>
-      <div class="flex g4 mt3 fw">
-        ${[['Customer',BLD.customer],['Project',BLD.project],['Product',BLD.title],['Validity',BLD.validity]].map(([l,v])=>
-          `<div><div style="font-size:9.5px;color:rgba(255,255,255,.35);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${l}</div><div style="font-size:13px;font-weight:600">${esc(v||'—')}</div></div>`
-        ).join('')}
-      </div>
-    </div>
-    <div style="overflow-x:auto">
-    <table>
-      <thead><tr><th style="width:24px">#</th><th>Component</th><th>Specification</th><th style="width:90px">Brand</th><th style="width:46px;text-align:center">Qty</th><th style="width:80px;text-align:right">Rate ₹</th><th style="width:85px;text-align:right">Total ₹</th><th>Note</th></tr></thead>
-      <tbody class="hov">
-      ${rows.map((r,i)=>{const p=gPr(r.pid),b=gB(r.bid);
-        return`<tr><td class="tx-xs tx-m">${i+1}</td><td class="fw6 tx-sm">${p?esc(p.n):r.pid}</td>
-          <td class="tx-xs tx-m">${p?esc(p.spec):''}</td><td class="tx-sm">${b?esc(b.n):r.bid}</td>
-          <td style="text-align:center">${r.qty}</td>
-          <td class="mono tx-r">₹${fmt(r.rate)}</td>
-          <td class="mono tx-r fw6">₹${fmt(r.tot)}</td>
-          <td class="tx-xs tx-m">${esc(r.note||'')}</td>
-        </tr>`;
-      }).join('')}
-      </tbody>
-    </table>
-    </div>
-    <div style="padding:14px 22px;background:var(--s2);border-top:1.5px solid var(--bdr)">
-      <div style="max-width:280px;margin-left:auto">
-        ${[['Landing Cost',fmt(cost)],['Freight',fmt(fr)],['Other',fmt(oth)],['Margin ('+BLD.margin+'%)',fmt(sell-cost)]].filter(r=>+r[1].replace(/,/g,'')>0).map(([l,v])=>`
-          <div class="flex jb mb1 tx-sm"><span class="tx-m">${l}</span><span class="mono">₹${v}</span></div>`).join('')}
-        <div class="flex jb mb1" style="border-top:1px solid var(--bdr);padding-top:6px"><span class="fw6">Selling (ex-GST)</span><span class="mono fw6 tx-T">₹${fmt(sell+fr+oth)}</span></div>
-        ${BLD.gst?`<div class="flex jb mb1 tx-sm"><span class="tx-m">GST 18%</span><span class="mono">₹${fmt(gstAmt)}</span></div>`:''}
-        <div style="background:var(--Alt);border:1.5px solid var(--Amd);border-radius:var(--r);padding:8px 12px;display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-          <span class="fw7" style="color:var(--Adk)">FINAL</span>
-          <span class="mono fw7" style="color:var(--A);font-size:17px">₹${fmt(final)}</span>
-        </div>
-      </div>
-    </div>
-    <div style="padding:10px 22px;border-top:1px solid var(--bdr)" class="tx-xs tx-m">
-      <b>Payment:</b> ${esc(BLD.terms)} &nbsp;|&nbsp; <b>Delivery:</b> ${esc(BLD.delivery)} &nbsp;|&nbsp; <b>Validity:</b> ${esc(BLD.validity)}
-    </div>
-  </div>`;
-}
-
-// Save + Print
-function saveQuote() {
-  if (!BLD.items.length) { toast(' BOM is empty — add components first'); return; }
-  const {cost,sell,fr,oth,gstAmt,final} = calcBld();
-  const q = {
-    id: uid(), qno: BLD.qno, title: BLD.title, customer: BLD.customer,
-    project: BLD.project, site: BLD.site||'', date: BLD.date,
-    items: JSON.parse(JSON.stringify(BLD.items)),
-    margin: BLD.margin, freight: fr, other: oth, gst: BLD.gst,
-    terms: BLD.terms, delivery: BLD.delivery, validity: BLD.validity,
-    cost, sell: sell+fr+oth, gstAmt, final, status: 'draft',
-    saved: new Date().toISOString()
-  };
-  DB.quotes.unshift(q);
-  document.getElementById('qcnt').textContent = DB.quotes.length;
-  log('Quote saved: ' + q.qno + ' — ' + (q.customer||'Customer') + ' — ₹' + fmt(q.sell));
-  SND.play('save');toast('✓ Quote ' + q.qno + ' saved');
-  // auto-increment for next
-  const m = BLD.qno.match(/(\d+)$/);
-  if (m) BLD.qno = BLD.qno.replace(m[0], String(+m[0]+1).padStart(m[0].length,'0'));
-}
-
-function printQuote() {
-  var all  = calcAllBoms();
-  var bsums = all.bomSummaries || [];
-  var indices = bsums.map(function(_,i){return i;});
-  printQuoteNew(indices, true);
-}
 
 
 /* ══════════════════════════════════════════════════════
@@ -3760,36 +1021,7 @@ function printQuote() {
 const STATUSES = ['draft','sent','won','lost','invoiced'];
 const ST_COL   = {draft:'st-draft',sent:'st-sent',won:'st-won',lost:'st-lost',invoiced:'st-invoiced',paid:'st-paid'};
 
-function _rQuotesKanban(){
-  var statuses=['Draft','Sent','Won','Lost','Invoiced'];
-  var clrs={Draft:'#86868b',Sent:'var(--B)',Won:'var(--G)',Lost:'var(--R)',Invoiced:'var(--P)'};
-  var cols={}; statuses.forEach(function(s){cols[s]=[];});
-  DB.quotes.forEach(function(q){var st=q.status||'Draft';if(cols[st])cols[st].push(q);else cols['Draft'].push(q);});
-  var colsH=statuses.map(function(s){
-    var cards=cols[s].map(function(q){
-      return '<div class="kn-card" data-qid="'+q.id+'" style="background:var(--sf);border-radius:var(--ui-r2);border:1px solid var(--bd2);padding:12px 14px;margin-bottom:8px;cursor:pointer">'+
-        '<div style="font-weight:700;font-size:13px;color:var(--t0);margin-bottom:3px">'+esc(q.qno||'-')+'</div>'+
-        '<div style="font-size:12px;color:var(--t2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-bottom:6px">'+esc(q.title||'Untitled')+'</div>'+
-        (q.customer?'<div style="font-size:11.5px;color:var(--t3);margin-bottom:6px">&#x1F464; '+esc(q.customer)+'</div>':'')+
-        '<div style="display:flex;justify-content:space-between">'+
-          '<span style="font-size:13px;font-weight:700;color:var(--A)">&#x20B9;'+fmt(q.total||0)+'</span>'+
-          '<span style="font-size:10px;color:var(--t3)">'+((q.date||'').slice(5))+'</span>'+
-        '</div></div>';
-    }).join('');
-    return '<div style="min-width:200px;flex:1">'+
-      '<div style="display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:var(--ui-r2);background:var(--s2);margin-bottom:10px">'+
-      '<span style="width:9px;height:9px;border-radius:50%;background:'+clrs[s]+';display:inline-block"></span>'+
-      '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--t2)">'+s+'</span>'+
-      '<span style="font-size:11px;color:var(--t3);margin-left:auto">'+cols[s].length+'</span></div>'+
-    cards+'</div>';
-  }).join('');
-  return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">'+
-    '<button class="sm" onclick="qKanban=false;go(\'quotes\')">&#x2630; List</button>'+
-    '<button class="sm" style="background:var(--A);color:#fff" onclick="qKanban=true;go(\'quotes\')">&#x2609; Kanban</button>'+
-    '</div><div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:16px">'+colsH+'</div>';
-}
 function rQuotes() {
-  if(typeof qKanban!=='undefined'&&qKanban) return _rQuotesKanban();
   var f = qFilter;
   var _qs = (typeof qSearch !== 'undefined') ? qSearch.toLowerCase().trim() : '';
   var _qSortCol = (typeof qSortCol!=='undefined') ? qSortCol : 'savedAt';
@@ -3891,7 +1123,7 @@ function rQuotes() {
   ${totalPages>1 ? `<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:var(--bg2);border-top:1px solid var(--bd2)">
     <button class="sm" onclick="qPage=Math.max(0,qPage-1);go('quotes')" ${_qPage===0?'disabled':''}>&#x2039; Prev</button>
     <span style="font-size:12px;color:var(--t2)">${_qPage+1} of ${totalPages} &nbsp;&bull;&nbsp; ${list.length} quotes</span>
-    <button class="sm" onclick="qPage=Math.min(totalPages-1,qPage+1);go('quotes')" ${_qPage>=totalPages-1?'disabled':''}>Next &#x203A;</button>
+    <button class="sm" onclick="qPage=Math.min(${totalPages-1},qPage+1);go('quotes')" ${_qPage>=totalPages-1?'disabled':''}>Next &#x203A;</button>
   </div>` : ''}
   `}`;
 }
@@ -3922,18 +1154,6 @@ function updQSt(id, st) {
   if (PAGE === 'dash')   { setTimeout(function(){ go('dash');   }, 200); }
 }
 
-function editQ(id) {
-  const q = DB.quotes.find(q=>q.id==id); if(!q) return;
-  BLD = {
-    step:2, tmplId:q.bomId||null, qno:q.qno, date:q.date, title:q.title,
-    customer:q.customer, project:q.project, site:q.site||'',
-    items:JSON.parse(JSON.stringify(q.items)),
-    margin:q.margin, freight:q.freight||0, other:q.other||0, gst:q.gst,
-    terms:q.terms, delivery:q.delivery, validity:q.validity,
-  };
-  go('build');
-}
-
 function delQ(id) {
   var q = DB.quotes.find(function(x){return x.id==id;});
   if (!q) return;
@@ -3955,59 +1175,6 @@ function delQ(id) {
   log('Deleted quote ' + q.qno);
   persistDB();
   go('quotes');
-}
-
-function printQ(id) {
-  var q = DB.quotes.find(function(x){return x.id==id;}); if(!q) return;
-  var prev = JSON.parse(JSON.stringify(BLD));
-  var boms = q.boms && q.boms.length
-    ? JSON.parse(JSON.stringify(q.boms))
-    : [{id:'b1', name: q.title||'Items', items: JSON.parse(JSON.stringify(q.items||[]))}];
-  BLD = Object.assign({}, BLD, q, {boms: boms, step:3,
-    margin: q.margin||20, freight: q.freight||0, other: q.other||0,
-    gst: q.gst||false, discount: q.discount||0,
-    terms: q.terms||BLD.terms, delivery: q.delivery||BLD.delivery,
-    validity: q.validity||BLD.validity
-  });
-  var indices = boms.map(function(_,i){return i;});
-  printQuoteNew(indices, false);
-  BLD = prev;
-}
-
-/* ══════════════════════════════════════════════════════
-   PURCHASE
-══════════════════════════════════════════════════════ */
-function editInv(invId) {
-  var inv = DB.invoices.find(function(i){return String(i.id)===String(invId);});
-  if (!inv) return;
-  openMo('Edit Invoice ' + inv.no,
-    '<div class="mo-field-group">'+
-    '<div class="mo-field-row"><span class="mo-field-lbl req">Invoice Amount ₹</span>'+
-      '<div class="mo-field-val"><input type="number" id="ei-amt" value="'+inv.amount+'" min="0" style="text-align:right"></div></div>'+
-    '<div class="mo-field-row"><span class="mo-field-lbl">Paid Amount ₹</span>'+
-      '<div class="mo-field-val"><input type="number" id="ei-paid" value="'+(inv.paidAmt||0)+'" min="0" style="text-align:right"></div></div>'+
-    '<div class="mo-field-row"><span class="mo-field-lbl">Due Date</span>'+
-      '<div class="mo-field-val"><input type="date" id="ei-due" value="'+(inv.dueDate||'')+'" onchange="inv.dueDate=this.value;persistDB()"></div></div>'+
-    '<div class="mo-field-row"><span class="mo-field-lbl">Note / Remarks</span>'+
-      '<div class="mo-field-val"><input id="ei-note" value="'+esc(inv.note||'')+'" placeholder="Payment ref, cheque no."></div></div>'+
-  '</div>',
-    function() {
-      var amt  = +document.getElementById('ei-amt').value  || inv.amount;
-      var paid = +document.getElementById('ei-paid').value || 0;
-      inv.amount  = amt;
-      inv.paidAmt = paid;
-      var dueEl   = document.getElementById('ei-due'); if (dueEl && dueEl.value) inv.dueDate = dueEl.value;
-      inv.note    = document.getElementById('ei-note').value;
-      if (paid >= amt) inv.status = 'paid';
-      else if (paid > 0) inv.status = 'partial';
-      else inv.status = 'unpaid';
-      log('Invoice ' + inv.no + ' updated \u20b9' + fmt(amt) + ' paid \u20b9' + fmt(paid));
-      persistDB();
-      toast('\u2713 Invoice updated');
-      go('invoices');
-    }
-  );
-  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='440px'; }, 30);
 }
 
 function genPur(qid) {
@@ -4272,7 +1439,7 @@ function rInvoices() {
       '<td class="td-c">'+
         (inv.status!=='paid'?'<button class="xs bG" onclick="event.stopPropagation();markInvoicePaid(\''+inv.id+'\')">Mark Paid</button>':
          '<span class="tx-xs tx-m">Paid</span>')+
-        ' <button class="xs" onclick="event.stopPropagation();printInvoice(\''+inv.id+'\')" title="Print">🖨</button>'+
+        ' <button class="xs" onclick="event.stopPropagation();printInv(\''+inv.id+'\')" title="Print">🖨</button>'+
       '</td>'+
     '</tr>';
   }).join('') :
@@ -4548,35 +1715,9 @@ function addPriceMo() {
   });
 }
 
-function exportCSV() {
-  // Legacy dead code — redirect to exportPriceCSV
-  return exportPriceCSV();
-}
-function _exportCSV_original() {
-  const rows = ['Product,Specification,Brand,Price (₹)'];
-  Object.entries(DB.prices).forEach(([k,v])=>{
-    const us = k.indexOf('_');
-    if(us<0) return;
-    const bid=k.slice(0,us), pid=k.slice(us+1);
-    const b=gB(bid), p=gPr(pid);
-    if(b&&p) rows.push(`"${p.n}","${p.spec}","${b.n}",${v}`);
-  });
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
-  a.download='MySolar_Prices.csv'; a.click();
-  toast('✓ CSV exported');
-}
-
 /* ══════════════════════════════════════════════════════
    MASTERS
 ══════════════════════════════════════════════════════ */
-function rMasters() {
-  const tabs=[['brands','Brands'],['cats','Categories'],['products','Products'],['boms','BOM Templates']];
-  return `
-  <div class="mtabs">${tabs.map(([k,l])=>`<button class="mtab${mTab===k?' on':''}" onclick="mTab='${k}';go('masters')">${l}</button>`).join('')}</div>
-  ${mTab==='brands'?rMBrands():mTab==='cats'?rMCats():mTab==='products'?rMProds():rMBomsNew()}`;
-}
-
 function refreshMAdd() {
   var btn = document.getElementById('m-addbtn'); if(!btn) return;
   var lbl = {brands:'+ Add Brand', cats:'+ Add Category', products:'+ Add Product', boms:'+ Build Template'}[mTab] || '+ Add';
@@ -4806,42 +1947,6 @@ function delProd(id) {
   go('masters');
 }
 
-// BOM TEMPLATES
-function rMBoms() {
-  return `
-  <div class="card" style="overflow:hidden">
-  <table>
-    <thead><tr>
-      <th style="min-width:180px">Template Name</th>
-      <th style="width:90px">Category</th>
-      <th style="min-width:180px">Specs</th>
-      <th style="width:55px;text-align:center">Items</th>
-      <th style="width:90px;text-align:right">Est. Cost</th>
-      <th style="width:150px">Actions</th>
-    </tr></thead>
-    <tbody class="hov">
-    ${DB.boms.map(t=>{
-      const cost=t.items.reduce((s,i)=>s+i.qty*(gP(i.bid,i.pid)||0),0);
-      return`<tr>
-        <td class="fw7 tx-sm">${esc(t.n)}</td>
-        <td>${catTag(t.cat)}</td>
-        <td class="tx-xs tx-m">${esc(t.specs)}</td>
-        <td style="text-align:center;font-weight:700">${t.items.length}</td>
-        <td class="mono tx-r">₹${fmt(cost)}</td>
-        <td><div class="flex g1">
-          <button class="xs bT" onclick="loadAndBuild('${t.id}')">Load</button>
-          <button class="xs" onclick="editBomTmpl('${t.id}')">Edit</button>
-          <button class="xs" onclick="cloneBom('${t.id}')">Clone</button>
-          <button class="xs bR" onclick="delBomTmpl('${t.id}')"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
-        </div></td>
-      </tr>`;
-    }).join('')}
-    </tbody>
-  </table>
-  <button class="iet-add" onclick="addBomTmpl()">+ Create New BOM Template</button>
-  </div>`;
-}
-
 function loadAndBuild(id) { newQuote(); if(!BLD.boms)BLD.boms=[]; if(!BLD.boms.length)BLD.boms=[newBomEntry('BOM 1')];BLD.activeBom=0; loadTmpl(id); BLD.step=2; go('build'); }
 
 function cloneBom(id) {
@@ -4850,40 +1955,6 @@ function cloneBom(id) {
   DB.boms.push(c); persistDB(); go('masters'); toast('✓ Cloned: '+c.n);
 }
 
-function addBomTmpl() {
-  openMo('New BOM Template',`
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div><span class="lbl">Template Name</span><input id="nt-n" placeholder="DCDB 3IN3OUT 3FST 1000V"></div>
-      <div class="gr2">
-        <div><span class="lbl">Category</span><select id="nt-cat"><option>DCDB</option><option>ACDB</option><option>ACDB+NVR</option></select></div>
-        <div><span class="lbl">Specs</span><input id="nt-sp" placeholder="20.9 KW · 1000V"></div>
-      </div>
-    </div>`,
-  ()=>{
-    const name=document.getElementById('nt-n').value.trim();
-    if(!name){toast(' Enter template name');return;}
-    DB.boms.push({id:'bom_'+uid(),n:name,cat:document.getElementById('nt-cat').value,specs:document.getElementById('nt-sp').value,items:[]});
-    closeMo(); go('masters'); toast('✓ Template created');
-  });
-}
-
-function editBomTmpl(id) {
-  const t=gBom(id); if(!t) return;
-  openMo('Edit Template: '+t.n,`
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div><span class="lbl">Name</span><input id="et-n" value="${esc(t.n)}"></div>
-      <div><span class="lbl">Specs</span><input id="et-sp" value="${esc(t.specs)}"></div>
-      <div><span class="lbl">Category</span><select id="et-cat"><option${t.cat==='DCDB'?' selected':''}>DCDB</option><option${t.cat==='ACDB'?' selected':''}>ACDB</option><option${t.cat==='ACDB+NVR'?' selected':''}>ACDB+NVR</option></select></div>
-    </div>`,
-  ()=>{
-    t.n=document.getElementById('et-n').value;
-    t.specs=document.getElementById('et-sp').value;
-    t.cat=document.getElementById('et-cat').value;
-    closeMo(); go('masters'); toast('✓ Updated');
-  });
-}
-
-function deleteBomTmpl(id) { delBomTmpl(id); }
 function delBomTmpl(id) {
   var inUse = BLD.boms && BLD.boms.some(function(b){return b.tmplId===id;});
   var msg = 'Delete this BOM template?'+(inUse?' \u26a0 It is currently loaded in your active estimate.':'');
@@ -5028,136 +2099,6 @@ var ML = {
   currencies: ['INR ₹','USD $','EUR €','AED د.إ'],
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   SND — Interaction Sound Engine (Web Audio API, no CDN)
-   Synthesises short tones for UI events. Persists via localStorage.
-═══════════════════════════════════════════════════════════════ */
-var SND = {
-  enabled: true,
-  volume:  0.4,
-  theme:   'crystal',   // crystal | soft | bold | minimal | off
-  events: {
-    save:   true,   // quote / profile saved
-    quote:  true,   // new quote created
-    add:    true,   // BOM / item added
-    remove: true,   // item removed
-    error:  true,   // validation error
-    toast:  false,  // general toast
-    modal:  false,  // modal open
-    nav:    false,  // page navigation
-  },
-  _ctx: null,
-
-  _resume: function() {
-    if (!SND._ctx) {
-      try { SND._ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return; }
-    }
-    if (SND._ctx && SND._ctx.state === 'suspended') {
-      try { SND._ctx.resume(); } catch(e) {}
-    }
-  },
-  _unlock: false,
-
-  play: function(type) {
-    if (!SND.enabled || SND.theme === 'off') return;
-    if (SND.events.hasOwnProperty(type) && SND.events[type] === false) return;
-    SND._resume();
-    var ctx = SND._ctx;
-    if (!ctx) return;
-    // If context just resumed, schedule notes slightly ahead to avoid glitches
-    var now = ctx.currentTime + (ctx.state !== 'running' ? 0.05 : 0);
-    var vol = Math.max(0, Math.min(1, SND.volume));
-
-    // Note definitions per theme: {f:freq, t:attack, d:decay}
-    var defs = {
-      crystal: {
-        save:   [{f:880,t:.07,d:.22},{f:1108,t:.07,d:.20}],
-        quote:  [{f:523,t:.06,d:.16},{f:659,t:.06,d:.16},{f:784,t:.06,d:.20}],
-        add:    [{f:660,t:.05,d:.15}],
-        remove: [{f:440,t:.06,d:.14},{f:330,t:.06,d:.13}],
-        error:  [{f:220,t:.08,d:.18},{f:185,t:.08,d:.17}],
-        toast:  [{f:600,t:.05,d:.13}],
-        modal:  [{f:740,t:.04,d:.11}],
-        nav:    [{f:500,t:.04,d:.10}],
-      },
-      soft: {
-        save:   [{f:440,t:.10,d:.28},{f:550,t:.09,d:.25}],
-        quote:  [{f:330,t:.09,d:.22},{f:415,t:.09,d:.22},{f:523,t:.09,d:.26}],
-        add:    [{f:415,t:.08,d:.20}],
-        remove: [{f:330,t:.08,d:.18},{f:262,t:.08,d:.17}],
-        error:  [{f:165,t:.10,d:.24},{f:147,t:.10,d:.22}],
-        toast:  [{f:370,t:.07,d:.17}],
-        modal:  [{f:466,t:.06,d:.15}],
-        nav:    [{f:330,t:.05,d:.11}],
-      },
-      bold: {
-        save:   [{f:880,t:.05,d:.14},{f:1320,t:.05,d:.13}],
-        quote:  [{f:660,t:.04,d:.12},{f:990,t:.04,d:.11},{f:1320,t:.04,d:.13}],
-        add:    [{f:990,t:.04,d:.11}],
-        remove: [{f:440,t:.05,d:.11},{f:330,t:.05,d:.11}],
-        error:  [{f:165,t:.06,d:.13},{f:110,t:.06,d:.13}],
-        toast:  [{f:880,t:.04,d:.10}],
-        modal:  [{f:660,t:.04,d:.08}],
-        nav:    [{f:660,t:.04,d:.08}],
-      },
-      minimal: {
-        save:   [{f:800,t:.04,d:.11}],
-        quote:  [{f:700,t:.04,d:.10}],
-        add:    [{f:600,t:.04,d:.08}],
-        remove: [{f:400,t:.04,d:.08}],
-        error:  [{f:200,t:.05,d:.10}],
-        toast:  [{f:500,t:.03,d:.07}],
-        modal:  [{f:600,t:.03,d:.06}],
-        nav:    [{f:500,t:.03,d:.06}],
-      },
-    };
-
-    var oscType = SND.theme === 'bold' ? 'sawtooth' : (SND.theme === 'minimal' ? 'sine' : 'triangle');
-    var th = defs[SND.theme] || defs.crystal;
-    var notes = th[type] || th.toast || [{f:600,t:.05,d:.12}];
-    var delay = 0;
-    notes.forEach(function(n) {
-      var osc  = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = oscType;
-      osc.frequency.setValueAtTime(n.f, now + delay);
-      gain.gain.setValueAtTime(0, now + delay);
-      gain.gain.linearRampToValueAtTime(vol * 0.18, now + delay + n.t * 0.35);
-      gain.gain.linearRampToValueAtTime(vol * 0.14, now + delay + n.t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + n.d);
-      osc.start(now + delay);
-      osc.stop(now + delay + n.d + 0.02);
-      delay += n.t;
-    });
-  },
-
-  preview: function() { SND.play('save'); },
-
-  load: function() {
-    try {
-      var s = JSON.parse(localStorage.getItem('ms_snd') || 'null');
-      if (!s) return;
-      if (s.enabled !== undefined) SND.enabled = !!s.enabled;
-      if (s.volume  !== undefined && !isNaN(+s.volume)) SND.volume = Math.max(0, Math.min(1, +s.volume));
-      if (s.theme   !== undefined) SND.theme  = s.theme;
-      if (s.events  !== undefined) Object.assign(SND.events, s.events);
-    } catch(e) {}
-  },
-
-  save: function() {
-    try {
-      localStorage.setItem('ms_snd', JSON.stringify({
-        enabled: SND.enabled,
-        volume:  SND.volume,
-        theme:   SND.theme,
-        events:  SND.events,
-      }));
-    } catch(e) {}
-  },
-};
-
 function _rAppSettings() {
   function _ssel(id, val, opts) {
     return '<select id="'+id+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
@@ -5165,7 +2106,7 @@ function _rAppSettings() {
     '</select>';
   }
   function _stgl(id, val, onchg) {
-    return '<label class="tgl"><input type="checkbox" id="'+id+'" '+(val?'checked':'')+' onchange="'+onchg+';SND.play(\'add\')"><span class="tgl-s"></span></label>';
+    return '<label class="tgl"><input type="checkbox" id="'+id+'" '+(val?'checked':'')+' onchange="'+onchg+'"><span class="tgl-s"></span></label>';
   }
   function _srow(label, desc, ctrl) {
     return '<div class="appl-section-row">' +
@@ -5209,7 +2150,7 @@ function _rAppSettings() {
         '<div class="appl-row-l"><div class="appl-row-t">Open Links in New Tab</div>'+
           '<div class="appl-row-d">Sidebar nav opens pages in a new browser tab</div></div>'+
         '<div class="appl-row-r">'+
-          '<label class="tgl"><input type="checkbox" id="co-newtab" '+(CO.openNewTab?'checked':'')+' onchange="CO.openNewTab=this.checked;SND.save()">'+
+          '<label class="tgl"><input type="checkbox" id="co-newtab" '+(CO.openNewTab?'checked':'')+' onchange="CO.openNewTab=this.checked">'+
           '<span class="tgl-s"></span></label>'+
         '</div>'+
       '</div>'+
@@ -5229,19 +2170,10 @@ function _rAppSettings() {
         '</div>'+
       '</div>'+
     '</div>'+
-    /* ── Background ── */
-    '<span class="appl-group" style="margin-top:16px"> Background &amp; Appearance</span>'+
+    /* ── Layout ── */
+    '<span class="appl-group" style="margin-top:16px"> Layout</span>'+
     '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Background Preset</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Main Background</div>'+
-          '<div class="appl-row-d">Sets the app background style</div></div>'+
-        '<div class="appl-row-r" style="flex-direction:column;align-items:flex-start;gap:5px">'+
-          [['solid','&#9632; Solid (Default)'],['gradient','&#9641; Subtle Gradient'],['corporate','&#127970; Corporate'],['minimal','&#9744; Minimal White'],['dark','&#127769; Dark Mode'],['nature','&#127807; Nature'],['abstract','&#127752; Abstract']].map(function(b){
-            return '<button onclick="applyBgType(\''+b[0]+'\')" style="font-size:11px;padding:4px 10px;border:1.5px solid var(--bdr);border-radius:var(--ui-r);background:'+(CO.bgType===b[0]?'var(--A);color:#fff':'var(--s1);color:var(--t1)')+';cursor:pointer;font-family:inherit;margin-bottom:2px">'+b[1]+'</button>';
-          }).join('')+
-        '</div>'+
-      '</div>'+
+      '<div class="appl-section-hdr">Sidebar &amp; density</div>'+
       '<div class="appl-section-row">'+
         '<div class="appl-row-l"><div class="appl-row-t">Sidebar Mode</div>'+
           '<div class="appl-row-d">Show, hide or auto-hide the sidebar</div></div>'+
@@ -5260,17 +2192,6 @@ function _rAppSettings() {
           '<div class="appl-seg" id="ui-density-seg">'+
             [['compact','Compact'],['comfortable','Default'],['spacious','Spacious']].map(function(s){
               return '<button class="appl-seg-btn'+((CO.density||'comfortable')===s[0]?' on':'')+'" onclick="applyDensity(\''+s[0]+'\');document.querySelectorAll(\'#ui-density-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s[1]+'</button>';
-            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Sidebar Style</div>'+
-          '<div class="appl-row-d">Background style of the navigation sidebar</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-sidebarbg-seg">'+
-            [['','Default'],['gradient','Gradient'],['dark','Dark']].map(function(s){
-              return '<button class="appl-seg-btn'+((CO.sidebarBg||'')===s[0]?' on':'')+'" onclick="applySidebarBg(\''+s[0]+'\');document.querySelectorAll(\'#ui-sidebarbg-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s[1]+'</button>';
             }).join('')+
           '</div>'+
         '</div>'+
@@ -5323,119 +2244,6 @@ function _rAppSettings() {
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['\\t','Tab']
         ])) +
-    '</div>';
-}
-
-function _rSndSettings() {
-  var themeList = ['crystal','soft','bold','minimal','off'];
-  var eventList = [
-    ['save',   'Quote &amp; Profile Save', 'When a quote or profile is saved successfully'],
-    ['quote',  'New Quote Created',        'When a new estimate is started'],
-    ['add',    'Item / BOM Added',         'When a BOM template or line item is added'],
-    ['remove', 'Item Removed',             'When an item or BOM is deleted'],
-    ['error',  'Validation Error',         'For warnings and validation failures'],
-    ['toast',  'General Notifications',    'For informational toast messages'],
-    ['modal',  'Modal / Dialog Open',      'When a modal or dialog opens'],
-    ['nav',    'Page Navigation',          'When switching between pages'],
-  ];
-
-  var themeSeg = themeList.map(function(t) {
-    return '<button class="appl-seg-btn' + (SND.theme === t ? ' on' : '') + '" ' +
-      'onclick="SND.theme=\'' + t + '\';SND.save();' +
-      'document.querySelectorAll(\'#snd-theme-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});' +
-      'this.classList.add(\'on\');' +
-      'setTimeout(function(){if(SND.theme!==\'off\')SND.preview();},80)">' +
-      t.charAt(0).toUpperCase() + t.slice(1) +
-    '</button>';
-  }).join('');
-
-  var evRows = eventList.map(function(ev) {
-    return '<div class="appl-section-row">' +
-      '<div class="appl-row-l">' +
-        '<div class="appl-row-t">' + ev[1] + '</div>' +
-        '<div class="appl-row-d">' + ev[2] + '</div>' +
-      '</div>' +
-      '<label class="tgl">' +
-        '<input type="checkbox" ' + (SND.events[ev[0]] ? 'checked' : '') +
-          ' onchange="SND.events[\'' + ev[0] + '\']=this.checked;SND.save()">' +
-        '<span class="tgl-s"></span>' +
-      '</label>' +
-    '</div>';
-  }).join('');
-
-  return '' +
-    '<span class="appl-group" style="margin-top:26px">&#x1F50A; Sound &amp; Notifications</span>' +
-
-    /* ── Sound master card ── */
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Interaction Sounds</div>' +
-
-      /* Enable row */
-      '<div class="appl-section-row">' +
-        '<div class="appl-row-l">' +
-          '<div class="appl-row-t">Enable Sounds</div>' +
-          '<div class="appl-row-d">Subtle audio feedback for saves, actions and alerts</div>' +
-        '</div>' +
-        '<div class="appl-row-r" style="gap:10px">' +
-          '<div class="snd-bar' + (SND.enabled ? '' : ' muted') + '" id="snd-anim">' +
-            '<span></span><span></span><span></span><span></span>' +
-          '</div>' +
-          '<label class="tgl">' +
-            '<input type="checkbox" id="snd-on" ' + (SND.enabled ? 'checked' : '') +
-              ' onchange="SND.enabled=this.checked;SND.save();' +
-              'var a=document.getElementById(\'snd-anim\');' +
-              'if(a)a.className=\'snd-bar\'+(this.checked?\'\':' + '\' muted\');">' +
-            '<span class="tgl-s"></span>' +
-          '</label>' +
-        '</div>' +
-      '</div>' +
-
-      /* Volume row */
-      '<div class="appl-section-row">' +
-        '<div class="appl-row-l">' +
-          '<div class="appl-row-t">Volume</div>' +
-          '<div class="appl-row-d">Controls the loudness of all interaction sounds</div>' +
-        '</div>' +
-        '<div class="appl-row-r" style="gap:6px;min-width:210px">' +
-          '<span style="font-size:13px;opacity:.6">&#x1F508;</span>' +
-          '<input type="range" min="0" max="100" value="' + Math.round(SND.volume * 100) + '" ' +
-            'style="width:100px;accent-color:var(--A)" ' +
-            'oninput="SND.volume=+this.value/100;' +
-              'var v=document.getElementById(\'snd-vol-v\');if(v)v.textContent=this.value+\'%\';' +
-              'SND.save()">' +
-          '<span style="font-size:13px">&#x1F50A;</span>' +
-          '<div class="appl-slider-pill" id="snd-vol-v">' + Math.round(SND.volume * 100) + '%</div>' +
-        '</div>' +
-      '</div>' +
-
-      /* Theme row */
-      '<div class="appl-section-row" style="flex-wrap:wrap;gap:10px">' +
-        '<div class="appl-row-l">' +
-          '<div class="appl-row-t">Sound Theme</div>' +
-          '<div class="appl-row-d">Choose the character of all UI sounds</div>' +
-        '</div>' +
-        '<div class="appl-row-r">' +
-          '<div class="appl-seg" id="snd-theme-seg">' + themeSeg + '</div>' +
-        '</div>' +
-      '</div>' +
-
-      /* Preview row */
-      '<div class="appl-section-row">' +
-        '<div class="appl-row-l">' +
-          '<div class="appl-row-t">Preview Sound</div>' +
-          '<div class="appl-row-d">Test your current theme and volume setting</div>' +
-        '</div>' +
-        '<div class="appl-row-r">' +
-          '<button class="sm bA" onclick="SND.preview()" style="gap:6px">&#x25B6; Play</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
-
-    /* ── Per-event card ── */
-    '<span class="appl-group" style="margin-top:18px">&#x1F514; Per-Event Controls</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Choose which actions trigger a sound</div>' +
-      evRows +
     '</div>';
 }
 
@@ -5611,26 +2419,12 @@ function rProfile() {
 
       '</div>'+
     _rAppSettings()+
-    _rSndSettings()+
     '<div style="display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button onclick="saveCoProfile()" class="bA" style="padding:9px 22px;border-radius:var(--r2);cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px">\u2713 Save Profile</button>'+
     '</div>'+
   '</div>';
 }
 
-function pFldSel(label, id, val, opts, onchange) {
-  var ev = onchange ? (' oninput="' + onchange + '" onchange="' + onchange + '"') : '';
-  return '<div><span class="lbl">' + label + '</span>'
-    + '<select id="' + id + '" class="finp" style="margin-top:3px"' + ev + '>'
-    + opts.map(function(o) {
-        var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o;
-        return '<option value="' + esc(v) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
-      }).join('') + '</select></div>';
-}
-function pFldTA(label, id, val, placeholder, rows) {
-  return '<div><span class="lbl">' + label + '</span>'
-    + '<textarea id="' + id + '" class="finp" rows="' + (rows || 2) + '" placeholder="' + (placeholder || '') + '" style="margin-top:3px;resize:vertical">' + esc(val || '') + '</textarea></div>';
-}
 function pFld(label, id, val, onchange, placeholder) {
   return '<div><span class="lbl">'+label+'</span>' +
     '<input id="'+id+'" class="finp" value="'+esc(val||'')+'" placeholder="'+(placeholder||'')+'" oninput="'+onchange+'" ' +
@@ -5715,28 +2509,13 @@ function saveCoProfile(){
     }
     var savedNoLogo = Object.assign({}, saved, {logoData: '__ref__'});
     localStorage.setItem(_ckey('co'), JSON.stringify(savedNoLogo));
-    SND.play('save');toast('✓ Company Profile saved');
+    toast('✓ Company Profile saved');
     // Refresh preview in-place
     var hprev = document.getElementById('co-hdr-preview');
     if (hprev) hprev.innerHTML = coHeaderPreview();
   } catch(e) {
     toast(' Save failed: '+e.message);
   }
-}
-
-function loadCoProfile() {
-  try {
-    var saved = localStorage.getItem(_ckey('co'));
-    if (!saved) saved = localStorage.getItem('ms_co');
-    if (saved) {
-      var parsed = JSON.parse(saved);
-      if (parsed.logoData === '__ref__') {
-        parsed.logoData = localStorage.getItem(_ckey('co_logo')) || localStorage.getItem('ms_co_logo') || '';
-      }
-      Object.assign(CO, parsed);
-    }
-  } catch(e) {}
-  SND.load();
 }
 
 
@@ -5747,18 +2526,6 @@ function refreshProfileStatus() {
     el.textContent = saved ? '✓ Profile saved to browser' : ' Not yet saved — click Save Profile';
     el.style.color = saved ? 'var(--T)' : 'var(--A)';
   }
-}
-
-function fld(label, id, val, onchange, placeholder) {
-  return '<div><span class="lbl">'+label+'</span>' +
-    '<input id="'+id+'" value="'+esc(val||'')+'" placeholder="'+(placeholder||'')+'" oninput="'+onchange+'" ' +
-    'style="border:1.5px solid var(--bdr);border-radius:var(--r2);padding:7px 10px;font-family:inherit;font-size:13px;color:var(--t0);background:var(--s1);width:100%;transition:.12s" ' +
-    'onfocus="this.style.borderColor=\'var(--A)\'" onblur="this.style.borderColor=\'var(--bdr)\'"></div>';
-}
-
-function radioBtn(name, val, label, checked, onclick) {
-  return '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;padding:6px 10px;background:var(--s1);border:1.5px solid var(--bdr);border-radius:var(--r);font-size:12.5px;flex:1;justify-content:center;transition:.12s;'+(checked?'background:var(--Alt);border-color:var(--A);font-weight:600;':'')+'" onclick="'+onclick+';go(\'profile\')">' +
-    '<input type="radio" name="'+name+'" value="'+val+'"'+(checked?' checked':'')+' style="accent-color:var(--A)"> '+label+'</label>';
 }
 
 function coHeaderPreview() {
@@ -5883,7 +2650,7 @@ function renameBOM(idx,name){
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
 }
-function setBomMargin(idx,val){bldSnapDebounced('Set BOM margin');if(BLD.boms[idx])BLD.boms[idx].margin=val===''?null:Math.max(0,Math.min(100,+val||0));updSumNew();refreshPerBomPrices();}
+function setBomMargin(idx,val){bldSnapDebounced('Set BOM margin');if(BLD.boms[idx])BLD.boms[idx].margin=val===''?null:Math.max(0,Math.min(100,+val||0));updSum();refreshPerBomPrices();}
 function setBomQty(idx, val) {
   if (!BLD.boms[idx]) return;
   var newQty = Math.max(1, Math.round(+val) || 1);
@@ -5897,15 +2664,10 @@ function setBomQty(idx, val) {
     var s2Inputs = document.querySelectorAll('[id^="bom-qty-"]');
     if (s2Inputs.length > idx && +s2Inputs[idx].value !== newQty) s2Inputs[idx].value = newQty;
   }
-  updSumNew();
+  updSum();
   refreshPerBomPrices();
 }
 
-function setItemMgn(id,val){
-  var _b=activeBOM(),it=(_b.items||[]).find(function(i){return i.id===id;});if(!it)return;
-  bldSnapDebounced('Set margin');
-  it.mr=(val===''||val===null)?null:Math.max(0,Math.min(100,+val));updSumNew();
-}
 function addEmptyBOM(){
   bldSnap('Add empty BOM');
   if(!BLD.boms)BLD.boms=[];
@@ -6089,14 +2851,7 @@ function rStep1(){
     '</div>'+
   '</div>';
 
-  return '<div id="bulk-action-bar" style="display:none;position:sticky;top:0;z-index:20;background:var(--A);color:#fff;padding:9px 16px;border-radius:var(--ui-r2);margin-bottom:12px;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(200,112,10,.3)">'+
-    '<span id="bulk-sel-count" style="font-size:13px;font-weight:600">0 selected</span>'+
-    '<div style="flex:1"></div>'+
-    '<button class="sm" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4)" data-mode="bom_price" onclick="bulkGenerate(this.dataset.mode)">&#x1F4E4; BOM+Price</button>'+
-    '<button class="sm" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4)" data-mode="price_only" onclick="bulkGenerate(this.dataset.mode)">&#x1F4B0; Price Only</button>'+
-    '<button class="sm" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)" onclick="_bulkClear()">&#x2715; Clear</button>'+
-  '</div>'+
-  '<div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">'+
+  return '<div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">'+
     '<div>'+
       '<div class="sh mb3"><h3>Select Templates</h3><span class="tx-xs tx-m">Add one or more templates to this quote</span></div>'+
       tmplSBar+
@@ -6124,7 +2879,7 @@ function s1AddBom(tmplId){
   BLD.activeBom=BLD.boms.length-1;
   BLD.step=1; // Stay on select template to allow adding more
   go('build');
-  SND.play('add');toast('\u2713 '+t.n+' added \u2014 '+BLD.boms.length+' BOM(s)');
+  toast('\u2713 '+t.n+' added \u2014 '+BLD.boms.length+' BOM(s)');
 }
 
 function s1Preview(tmplId){
@@ -6158,12 +2913,11 @@ function s1Preview(tmplId){
     '</tr></tfoot></table></div>',
     null);
 }
-function s1Apply(){BLD.step=2;go('build');}
 
 /* ═══════════════════════════════════════════════════════════
    STEP 2: BOM EDITOR (MULTI-BOM)
 ═══════════════════════════════════════════════════════════ */
-function rStep2Multi(rows, miss, cost, sell, gstAmt, final, fr, oth){
+function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
   if(!BLD.boms||!BLD.boms.length){
     return '<div class="card p4" style="text-align:center;padding:40px 24px">'+
@@ -6200,18 +2954,18 @@ function rStep2Multi(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var prodOpts2=prodOptsStr.replace('value="'+r.pid+'"','value="'+r.pid+'" selected');
     return '<tr id="btr'+r.id+'">'+
       '<td style="color:var(--t3);font-size:11px;text-align:center">'+(i+1)+'</td>'+
-      '<td><select style="min-width:155px;font-size:12.5px;font-weight:600" onchange="onProdNew(this,'+r.id+')">'+prodOpts2+'</select>'+
+      '<td><select style="min-width:155px;font-size:12.5px;font-weight:600" onchange="onProd(this,'+r.id+')">'+prodOpts2+'</select>'+
         '<div style="font-size:9.5px;color:var(--t3);padding:1px 4px">'+(prod?esc(prod.spec):'')+'</div></td>'+
-      '<td><select id="bbr'+r.id+'" onchange="onBrandNew('+r.id+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
-      '<td><input type="number" min="0" value="'+r.qty+'" style="width:52px;text-align:center" id="bqt'+r.id+'" onchange="onQtyNew('+r.id+',+this.value)"></td>'+
+      '<td><select id="bbr'+r.id+'" onchange="onBrand('+r.id+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
+      '<td><input type="number" min="0" value="'+r.qty+'" style="width:52px;text-align:center" id="bqt'+r.id+'" onchange="onQty('+r.id+',+this.value)"></td>'+
       '<td style="text-align:right"><div class="flex ic g1" style="justify-content:flex-end">'+
-        '<input type="number" min="0" value="'+r.rate+'" id="brt'+r.id+'" class="'+(isC?'cr':'')+'" style="width:72px;text-align:right;font-size:12.5px" onchange="onRateNew('+r.id+',+this.value)">'+
+        '<input type="number" min="0" value="'+r.rate+'" id="brt'+r.id+'" class="'+(isC?'cr':'')+'" style="width:72px;text-align:right;font-size:12.5px" onchange="onRate('+r.id+',+this.value)">'+
         (isC?'<span class="rate-reset" onclick="resetRate('+r.id+')" title="Reset">&#x21BA;</span>':'')+
       '</div></td>'+
       
       '<td class="mono tx-r" id="bsell'+r.id+'" style="min-width:60px;text-align:right;font-size:12px;color:var(--T)">\u20b9'+fmt(rowSell)+'</td>'+
-      '<td><input value="'+esc(r.note||'')+'" placeholder="Note" style="font-size:11.5px;min-width:70px" onchange="onNoteNew('+r.id+',this.value)"></td>'+
-      '<td><button class="xs bR" onclick="delRowNew('+r.id+')">\u00d7</button></td>'+
+      '<td><input value="'+esc(r.note||'')+'" placeholder="Note" style="font-size:11.5px;min-width:70px" onchange="onNote('+r.id+',this.value)"></td>'+
+      '<td><button class="xs bR" onclick="delRow('+r.id+')">\u00d7</button></td>'+
     '</tr>';
   }).join('');
 
@@ -6265,7 +3019,7 @@ function rStep2Multi(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div style="display:flex;align-items:center;border-bottom:1.5px solid var(--bdr);overflow-x:auto;background:var(--s1)">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input value="'+esc(bom.name)+'" style="border:none;background:transparent;font-weight:700;font-size:13px;color:var(--t0);outline:none;min-width:80px;max-width:160px" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m" style="white-space:nowrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl" style="margin:0;white-space:nowrap">QTY</span>'+'<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+'<button onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">&minus;</button>'+'<input type="number" value="'+(bom.qty||1)+'" min="1" style="width:36px;text-align:center;font-size:12.5px;font-weight:700;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:2px 0" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">+</button>'+'</div>'+'<span class="lbl" style="margin:0;white-space:nowrap">&#8226; BOM MARGIN%</span>'+'<input type="number" value="'+(bom.margin!==null&&bom.margin!==undefined?bom.margin:'')+'" min="0" max="100" placeholder="'+BLD.margin+'" style="width:52px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)" onchange="setBomMargin(BLD.activeBom,this.value)">'+'<select id="bb-b" style="font-size:12px;max-width:120px;padding:3px 8px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)"><option value="">Batch Brand&hellip;</option>'+ab.map(function(b){return '<option value="'+b.id+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button class="sm" onclick="batchBrand()">Apply</button>'+'<button class="sm" onclick="addRowNew()">+ Row</button>'+'<button class="sm bR" onclick="clearBom()">Clear</button>'+'<button class="sm" onclick="saveBomAsTemplate()" title="Save as template">&#128190; Tmpl</button>'+'<button class="sm bB" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">&#128202; Breakdown</button>'+'</div>'+'</div>'+((bom.items||[]).length>0?
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input value="'+esc(bom.name)+'" style="border:none;background:transparent;font-weight:700;font-size:13px;color:var(--t0);outline:none;min-width:80px;max-width:160px" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m" style="white-space:nowrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl" style="margin:0;white-space:nowrap">QTY</span>'+'<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+'<button onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">&minus;</button>'+'<input type="number" value="'+(bom.qty||1)+'" min="1" style="width:36px;text-align:center;font-size:12.5px;font-weight:700;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:2px 0" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">+</button>'+'</div>'+'<span class="lbl" style="margin:0;white-space:nowrap">&#8226; BOM MARGIN%</span>'+'<input type="number" value="'+(bom.margin!==null&&bom.margin!==undefined?bom.margin:'')+'" min="0" max="100" placeholder="'+BLD.margin+'" style="width:52px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)" onchange="setBomMargin(BLD.activeBom,this.value)">'+'<select id="bb-b" style="font-size:12px;max-width:120px;padding:3px 8px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)"><option value="">Batch Brand&hellip;</option>'+ab.map(function(b){return '<option value="'+b.id+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button class="sm" onclick="batchBrand()">Apply</button>'+'<button class="sm" onclick="addRow()">+ Row</button>'+'<button class="sm bR" onclick="clearBom()">Clear</button>'+'<button class="sm" onclick="saveBomAsTemplate()" title="Save as template">&#128190; Tmpl</button>'+'<button class="sm bB" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">&#128202; Breakdown</button>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div style="overflow-x:auto"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th style="width:22px">#</th><th style="min-width:155px">Product</th>'+
@@ -6277,13 +3031,13 @@ function rStep2Multi(rows, miss, cost, sell, gstAmt, final, fr, oth){
             '</tr></thead>'+
             '<tbody id="bom-tb">'+rowsHtml+'</tbody>'+
           '</table></div>'+
-          '<button class="add-row-btn" onclick="addRowNew()">\uff0b Add Row</button>'
+          '<button class="add-row-btn" onclick="addRow()">\uff0b Add Row</button>'
         :
           '<div class="empty" style="padding:24px">'+
             '<div class="empty-ico">\ud83d\udccb</div>'+
             '<div class="fw6">Empty BOM</div>'+
             '<div class="tx-sm mt2">Add rows manually or go back to Step 1 to load a template</div>'+
-            '<button class="sm mt3" onclick="addRowNew()">+ Add Row</button>'+
+            '<button class="sm mt3" onclick="addRow()">+ Add Row</button>'+
           '</div>'
         )+
       '</div>'+
@@ -6294,42 +3048,19 @@ function rStep2Multi(rows, miss, cost, sell, gstAmt, final, fr, oth){
       (BLD.boms.length>1?'<div style="font-size:11.5px;color:var(--B);padding:5px 8px;background:var(--Blt);border-radius:var(--r);margin-bottom:4px">'+BLD.boms.length+' BOMs combined</div>':'')+
       '<div class="sum-row"><span class="tx-m tx-sm">Total Landing</span><span class="sum-v" id="sc">\u20b9'+fmt(all.totalCost)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmt(all.totalSell)+'</span></div>'+
-      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="BLD.gst=this.checked;updSumNew()"><label for="gst-c" style="cursor:pointer">GST 18%</label></span><span class="sum-v tx-xs" id="sg">\u20b9'+fmt(all.gstAmt)+'</span></div>'+
+      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="BLD.gst=this.checked;updSum()"><label for="gst-c" style="cursor:pointer">GST 18%</label></span><span class="sum-v tx-xs" id="sg">\u20b9'+fmt(all.gstAmt)+'</span></div>'+
       '<div class="sum-total"><span class="fw7">FINAL</span><span class="sum-v" id="sf">\u20b9'+fmt(all.final)+'</span></div>'+
       '<div class="lbl mt3">Default Margin %</div>'+
-      '<div class="mg-row"><input type="range" id="mg-rng" min="5" max="60" value="'+BLD.margin+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSumNew()"><div class="mg-val" id="mg-val">'+BLD.margin+'%</div></div>'+
+      '<div class="mg-row"><input type="range" id="mg-rng" min="5" max="60" value="'+BLD.margin+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+BLD.margin+'%</div></div>'+
       rBreak(rows)+
     '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button class="sm bG" onclick="BLD.step=1;go(\'build\')">← Back</button>'+
       '<div style="flex:1"></div>'+
       '<button class="sm bT" onclick="saveBomAsTemplate()"> Save Template</button>'+
-      '<button class="bA sm" onclick="stepNextNew(2)">Pricing & Terms </button>'+
+      '<button class="bA sm" onclick="stepNext(2)">Pricing & Terms </button>'+
     '</div>'+
     '</div>'+
   '</div>';
-}
-
-/* ═══════════════════════════════════════════════════════════
-   onProd FIX: rebuild brand dropdown with price-aware options
-═══════════════════════════════════════════════════════════ */
-function onProd(sel, id) {
-  var _bom=activeBOM(), it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
-  var pid=sel.value;
-  it.pid=pid; it.cr=null;
-  var bf=aB().filter(function(b){return DB.prices[b.id+'_'+pid]!==undefined;});
-  if(bf.length) it.bid=bf[0].id;
-  var bs=document.getElementById('bbr'+id);
-  if(bs){
-    var pricedB=aB().filter(function(b){return DB.prices[b.id+'_'+pid]!==undefined;});
-    var otherB=aB().filter(function(b){return DB.prices[b.id+'_'+pid]===undefined;});
-    bs.innerHTML=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+b.id+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+pid])+'</option>';}).join('')+'</optgroup>':'')+
-      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+b.id+'"'+(b.id===it.bid?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
-    bs.value=it.bid;
-  }
-  var rate=effRate(it),tot=rate*it.qty;
-  var re=document.getElementById('brt'+id);if(re){re.value=rate;re.classList.remove('cr');}
-  var te=document.getElementById('btot'+id);if(te)te.textContent='\u20b9'+fmt(tot);
-  updSumNew();
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -6439,11 +3170,11 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div class="gr2" style="gap:10px;margin-bottom:10px">'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Freight ₹</span>'+
-              '<input type="number" id="s3-fr" class="finp" value="'+(BLD.freight||0)+'" min="0" onchange="BLD.freight=+this.value||0;updSumNew()" oninput="BLD.freight=+this.value||0;updSumNew()">'+
+              '<input type="number" id="s3-fr" class="finp" value="'+(BLD.freight||0)+'" min="0" onchange="BLD.freight=+this.value||0;updSum()" oninput="BLD.freight=+this.value||0;updSum()">'+
             '</div>'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Other Charges ₹</span>'+
-              '<input type="number" id="s3-oth" class="finp" value="'+(BLD.other||0)+'" min="0" onchange="BLD.other=+this.value||0;updSumNew()" oninput="BLD.other=+this.value||0;updSumNew()">'+
+              '<input type="number" id="s3-oth" class="finp" value="'+(BLD.other||0)+'" min="0" onchange="BLD.other=+this.value||0;updSum()" oninput="BLD.other=+this.value||0;updSum()">'+
             '</div>'+
           '</div>'+
           '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'+
@@ -6453,7 +3184,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             '<span id="s3-disc" style="margin-left:auto;font-family:monospace;font-weight:700;color:var(--R)">—</span>'+
           '</div>'+
           '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--Alt);border-radius:var(--ui-r2)">'+
-            '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="BLD.gst=this.checked;updSumNew()" style="accent-color:var(--A);width:16px;height:16px">'+
+            '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="BLD.gst=this.checked;updSum()" style="accent-color:var(--A);width:16px;height:16px">'+
             '<label for="s3-gst" style="cursor:pointer;font-size:13px;font-weight:600">Include GST @ 18%</label>'+
             '<span class="mono" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--A)" id="sg">₹'+fmt(all.gstAmt)+'</span>'+
           '</div>'+
@@ -6509,7 +3240,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div style="margin-bottom:14px">'+
           '<div class="lbl mb2">Default Margin % (quote-level)</div>'+
           '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" min="0" max="80" value="'+BLD.margin+'" style="flex:1;accent-color:var(--A)" oninput="BLD.margin=Math.max(0,+this.value||0);var v=document.getElementById(\'mg-val\');if(v)v.textContent=this.value+\'%\';updSumNew()">'+
+            '<input type="range" id="mg-rng" min="0" max="80" value="'+BLD.margin+'" style="flex:1;accent-color:var(--A)" oninput="BLD.margin=Math.max(0,+this.value||0);var v=document.getElementById(\'mg-val\');if(v)v.textContent=this.value+\'%\';updSum()">'+
             '<div style="font-size:14px;font-weight:800;color:var(--A);min-width:40px;text-align:right" id="mg-val">'+BLD.margin+'%</div>'+
           '</div>'+
           '<div style="font-size:11px;color:var(--t3);margin-top:3px">Applies to BOMs with no margin override</div>'+
@@ -6529,8 +3260,8 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button class="sm bG" onclick="BLD.step=2;go(\'build\')">← Configure BOM</button>'+
       '<div style="flex:1"></div>'+
-      '<button class="bT sm" onclick="saveQuoteNew()"> Save Quote</button>'+
-      '<button class="bA sm" onclick="stepNextNew(3)">Review </button>'+
+      '<button class="bT sm" onclick="saveQuote()"> Save Quote</button>'+
+      '<button class="bA sm" onclick="stepNext(3)">Review </button>'+
     '</div>'+
   '</div>';
 }
@@ -6539,7 +3270,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 /* ═══════════════════════════════════════════════════════════
    STEP 4: REVIEW
 ═══════════════════════════════════════════════════════════ */
-function rStep4Multi() {
+function rStep4() {
   var all=calcAllBoms();
   var fr=all.fr,oth=all.oth,gstAmt=all.gstAmt;
 
@@ -6611,7 +3342,7 @@ function rStep4Multi() {
     '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button class="sm bG" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing \u0026 Terms</button>'+
       '<div style="flex:1"></div>'+
-      '<button class="bA sm" onclick="saveQuoteNew()"> Save</button>'+
+      '<button class="bA sm" onclick="saveQuote()"> Save</button>'+
       '<button class="sm no-print" onclick="printWithBOMSelector()"> Print Quotation</button>'+
     '</div>'+
   '</div>';
@@ -6620,10 +3351,10 @@ function rStep4Multi() {
 /* ═══════════════════════════════════════════════════════════
    UPDATED rBuild (FIX DISPATCH)
 ═══════════════════════════════════════════════════════════ */
-function rBuildNew() {
+function rBuild() {
   var s=BLD.step||1;
   var all=calcAllBoms();
-  var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):(calcBld().rows||[]);
+  var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
   var miss=rows.filter(function(r){return r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
@@ -6633,14 +3364,14 @@ function rBuildNew() {
     '</div></div>'+
     '<div style="height:3px;background:var(--s3);overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,var(--A),var(--Amd));width:'+Math.round(s/4*100)+'%;transition:width .4s ease"></div></div>'+
     '<div id="wiz-body">'+
-      (s===1?rStep1():s===2?rStep2Multi(rows,miss,cost,sell,gstAmt,final,fr,oth):s===3?rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final):rStep4Multi())+
+      (s===1?rStep1():s===2?rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth):s===3?rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final):rStep4())+
     '</div>';
 }
 
 /* ═══════════════════════════════════════════════════════════
    stepNext FIX
 ═══════════════════════════════════════════════════════════ */
-function stepNextNew(s) {
+function stepNext(s) {
   if(s===1){
     // Allow proceeding with empty BOMs — user can add custom in Step 2
     BLD.step=2;
@@ -6693,7 +3424,7 @@ function refreshPerBomPrices() {
 
 
 function _updateS3ChargeRows(){var el=document.getElementById('s3-charge-rows');if(!el)return;var rows='';if((BLD.freight||0)>0)rows+='<tr><td colspan="3">Freight Charges</td><td class="mono tx-r">'+'\u20b9'+fmt(BLD.freight)+'</td></tr>';if((BLD.other||0)>0)rows+='<tr><td colspan="3">Other Charges</td><td class="mono tx-r">'+'\u20b9'+fmt(BLD.other)+'</td></tr>';el.innerHTML=rows;}
-function updSumNew() {
+function updSum() {
   var all = calcAllBoms();
   var q = function(id){ return document.getElementById(id); };
 
@@ -6743,7 +3474,7 @@ function updSumNew() {
 /* ═══════════════════════════════════════════════════════════
    onQty / onBrand / onNote FIXES (use activeBOM)
 ═══════════════════════════════════════════════════════════ */
-function onQtyNew(id,val){
+function onQty(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   bldSnapDebounced('Set qty');
   it.qty=Math.max(1,Math.round(+val)||1);var rate=effRate(it),tot=rate*it.qty;
@@ -6751,10 +3482,10 @@ function onQtyNew(id,val){
   var bMgn=(_bom.margin!==null&&_bom.margin!==undefined)?_bom.margin:BLD.margin;
   var mg=(it.mr!==null&&it.mr!==undefined)?it.mr:bMgn;
   var se=document.getElementById('bsell'+id);if(se)se.textContent='\u20b9'+fmt(rate*(1+mg/100)*it.qty);
-  updSumNew();
+  updSum();
   autoSaveSchedule();
 }
-function onBrandNew(id,bid){
+function onBrand(id,bid){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   bldSnap('Set brand');
   it.bid=bid;it.cr=null;var _np=gP(bid,it.pid);if(!_np||+_np===0){var _bo=gB(bid),_po=gPr(it.pid);toast('\u26a0 No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid));}var rate=gP(bid,it.pid),tot=rate*it.qty;
@@ -6763,16 +3494,16 @@ function onBrandNew(id,bid){
   var bMgn=(_bom.margin!==null&&_bom.margin!==undefined)?_bom.margin:BLD.margin;
   var mg=(it.mr!==null&&it.mr!==undefined)?it.mr:bMgn;
   var se=document.getElementById('bsell'+id);if(se)se.textContent='\u20b9'+fmt(rate*(1+mg/100)*it.qty);
-  updSumNew();
+  updSum();
   autoSaveSchedule();
 }
-function onNoteNew(id,val){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(it)it.note=val;}
-function addRowNew(){bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:'misc',bid:'branded',qty:1,cr:null,mr:null,note:''});go('build');}
-function delRowNew(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
-function clearBomNew(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
-function batchBrandNew(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('\u26a0 Select a brand');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;});go('build');}
-function loadTmplNew(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.items=t.items.map(function(i){return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:null,mr:null,note:''};});log('Loaded: '+t.n);}
-function onRateNew(id,val){
+function onNote(id,val){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(it)it.note=val;}
+function addRow(){bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:'misc',bid:'branded',qty:1,cr:null,mr:null,note:''});go('build');}
+function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
+function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
+function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('\u26a0 Select a brand');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;});go('build');}
+function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.items=t.items.map(function(i){return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:null,mr:null,note:''};});log('Loaded: '+t.n);}
+function onRate(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   val = Math.max(0, +val || 0);  // clamp: no negative rates
   bldSnapDebounced('Set rate');
@@ -6782,14 +3513,14 @@ function onRateNew(id,val){
   var bMgn=(_bom.margin!==null&&_bom.margin!==undefined)?_bom.margin:BLD.margin;
   var mg=(it.mr!==null&&it.mr!==undefined)?it.mr:bMgn;
   var se=document.getElementById('bsell'+id);if(se)se.textContent='\u20b9'+fmt(val*(1+mg/100)*it.qty);
-  updSumNew();
+  updSum();
 }
-function resetRateNew(id){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;it.cr=null;var rate=effRate(it),tot=rate*it.qty;var re=document.getElementById('brt'+id);if(re){re.value=rate;re.classList.remove('cr');}var te=document.getElementById('btot'+id);if(te)te.textContent='\u20b9'+fmt(tot);updSumNew();}
+function resetRate(id){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;it.cr=null;var rate=effRate(it),tot=rate*it.qty;var re=document.getElementById('brt'+id);if(re){re.value=rate;re.classList.remove('cr');}var te=document.getElementById('btot'+id);if(te)te.textContent='\u20b9'+fmt(tot);updSum();}
 
 /* ═══════════════════════════════════════════════════════════
    newQuote OVERRIDE
 ═══════════════════════════════════════════════════════════ */
-function newQuoteNew(){
+function newQuote(){
   undoReset();
   BLD={
     step:1, qno:autoQno(), date:today(), title:'New Estimate',
@@ -6806,9 +3537,9 @@ function newQuoteNew(){
 /* ═══════════════════════════════════════════════════════════
    editQ OVERRIDE
 ═══════════════════════════════════════════════════════════ */
-function editQNew(id){
+function editQ(id){
   undoReset();
-  var q=DB.quotes.find(function(q){return q.id===id;});if(!q)return;
+  var q=DB.quotes.find(function(q){return String(q.id)===String(id);});if(!q)return;
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:q.margin||20})];
   boms.forEach(function(b){ if(!b.qty||isNaN(+b.qty)||+b.qty<1)b.qty=1; if(!b.items)b.items=[]; });
   BLD={step:2,qno:q.qno,date:q.date,title:q.title,
@@ -6822,7 +3553,7 @@ function editQNew(id){
 /* ═══════════════════════════════════════════════════════════
    saveQuote OVERRIDE
 ═══════════════════════════════════════════════════════════ */
-function saveQuoteNew(){
+function saveQuote(){
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast(' BOM is empty — add at least one item');return;}
   if(!BLD.customer||!BLD.customer.trim()){
     toast('ℹ Tip: add customer name before sharing', 3000);
@@ -6850,26 +3581,13 @@ function saveQuoteNew(){
     persistDB();
     autoSaveClear();
     log('Quote saved: '+q.qno+' \u2014 \u20b9'+fmt(q.final));
-    SND.play('save');
+    
     toast('\u2713 '+q.qno+' saved \u2014 \u20b9'+fmt(q.final||0));
     go('quotes');
   } catch(e) {
-    console.error('saveQuoteNew failed:', e);
+    console.error('saveQuote failed:', e);
     toast('\u26a0 Save failed: '+e.message, 5000, 'error');
   }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   PROFESSIONAL PRINT
-═══════════════════════════════════════════════════════════ */
-function buildCoHeader(){
-  var logoHtml=CO.logoData?'<img src="'+CO.logoData+'" style="max-height:60px;max-width:140px;object-fit:contain" alt="'+esc(CO.name||'Company Logo')+'">':'';
-  var nameHtml='<div style="font-size:22px;font-weight:900;color:#c8700a;letter-spacing:-.02em;line-height:1">'+esc(CO.name)+'</div>'+
-    '<div style="font-size:11px;color:#8a7a60;margin-top:3px;line-height:1.5">'+esc(CO.tagline)+'<br>'+esc(CO.address)+'<br>'+esc(CO.phone)+(CO.gstin?' &nbsp;\u00b7&nbsp; GSTIN: '+esc(CO.gstin):'')+' &nbsp;\u00b7&nbsp; '+esc(CO.website)+'</div>';
-  var pos=CO.logoPos;
-  if(pos==='center')return '<div style="text-align:center;border-bottom:3px solid #c8700a;padding-bottom:16px;margin-bottom:20px">'+(logoHtml?'<div style="margin-bottom:8px">'+logoHtml+'</div>':'')+nameHtml+'</div>';
-  if(pos==='right')return '<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #c8700a;padding-bottom:16px;margin-bottom:20px">'+nameHtml+logoHtml+'</div>';
-  return '<div style="display:flex;align-items:flex-start;gap:14px;border-bottom:3px solid #c8700a;padding-bottom:16px;margin-bottom:20px">'+(logoHtml?'<div style="flex-shrink:0">'+logoHtml+'</div>':'')+nameHtml+'</div>';
 }
 
 /* BOM Print Selector */
@@ -7003,14 +3721,10 @@ function _doPrint(n) {
   var detail = (mode === 'detail');
   // Now close and print
   closeMo();
-  setTimeout(function() { printQuoteNew(sel, detail); }, 60);
-}
-function setBOMPrintAll(state) {
-  var i = 0, cb;
-  while ((cb = document.getElementById('bom-sel-' + i))) { cb.checked = state; i++; }
+  setTimeout(function() { printQuote(sel, detail); }, 60);
 }
 
-function printQuoteNew(selectedIndices, includeBOMDetail){
+function printQuote(selectedIndices, includeBOMDetail){
   var all   = calcAllBoms();
   var bsums = all.bomSummaries;
   if (!bsums || !bsums.length) { toast('\u26a0 No BOM data to print'); return; }
@@ -7311,8 +4025,8 @@ function printQuoteNew(selectedIndices, includeBOMDetail){
 
 
 
-function printQNew(id){
-  var q=DB.quotes.find(function(q){return q.id===id;});if(!q)return;
+function printQ(id){
+  var q=DB.quotes.find(function(q){return String(q.id)===String(id);});if(!q)return;
   var prev=JSON.parse(JSON.stringify(BLD));
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:q.margin||20})];
   BLD=Object.assign({},q,{boms:boms,activeBom:0,margin:q.margin||20,freight:q.freight||0,other:q.other||0});
@@ -7555,12 +4269,12 @@ function renderBomBuilder(){
 
 function openBomGroupManager() {
   function _renderGrps() {
-    var g = DB.bomGroups || ['DCDB','ACDB','ACDB+NVR','NVR','ACDB Combiner','Custom'];
+    var g = (DB.bomGroups && DB.bomGroups.length) ? DB.bomGroups : ['DCDB','ACDB','ACDB+NVR','NVR','ACDB Combiner','Custom'];
     return g.map(function(grp, i){
       var cnt = DB.boms.filter(function(b){return b.cat===grp;}).length;
       return '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bdr)">'+
         '<span style="flex:1;font-size:13.5px;font-weight:500">'+catTag(grp)+' <span style="color:var(--t3);font-size:11px">'+cnt+' BOMs</span></span>'+
-        '<input id="gg-'+i+'" value="'+esc(grp)+'" style="width:160px;padding:5px 9px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;background:var(--sf);color:var(--t0);font-family:var(--ft)" onchange="DB.bomGroups['+i+']=this.value.trim();DB.boms.forEach(function(b){if(b.cat===\''+grp+'\')b.cat=this.value.trim();}.bind(this));persistDB();SND.play(\'add\')">'+
+        '<input id="gg-'+i+'" value="'+esc(grp)+'" style="width:160px;padding:5px 9px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;background:var(--sf);color:var(--t0);font-family:var(--ft)" onchange="DB.bomGroups['+i+']=this.value.trim();DB.boms.forEach(function(b){if(b.cat===\''+grp+'\')b.cat=this.value.trim();}.bind(this));persistDB();">'+
         '<button class="xs bR" onclick="'+
           '(function(){'+
             'var g=DB.bomGroups['+i+'];'+
@@ -7568,7 +4282,7 @@ function openBomGroupManager() {
             'if(used&&!confirm(\'Delete group \\"\''+'+g+\'\\"\\ ('+cnt+' BOMs will become uncategorised)?\')){return;}'+
             'DB.boms.forEach(function(b){if(b.cat===g)b.cat=\'Custom\';});'+
             'DB.bomGroups.splice('+i+',1);'+
-            'persistDB();SND.play(\'remove\');go(\'masters\');'+
+            'persistDB();go(\'masters\');'+
           '})()'+
         '"></button>'+
       '</div>';
@@ -7587,7 +4301,7 @@ function openBomGroupManager() {
           'if(!n){toast(\'\\u26a0 Enter a group name\');return;}'+
           'if(!DB.bomGroups)DB.bomGroups=[];'+
           'if(DB.bomGroups.indexOf(n)>=0){toast(\'\\u26a0 Group already exists\');return;}'+
-          'DB.bomGroups.push(n);persistDB();SND.play(\'add\');'+
+          'DB.bomGroups.push(n);persistDB();'+
           'document.getElementById(\'gg-new\').value=\'\';'+
           'document.getElementById(\'ggr-wrap\').innerHTML=\'reloading\';'+
           'go(\'masters\');'+
@@ -7653,7 +4367,7 @@ function openBomBuilder(tmplId){
 /* ═══════════════════════════════════════════════════════════
    rMBoms OVERRIDE
 ═══════════════════════════════════════════════════════════ */
-function rMBomsNew(){
+function rMBoms(){
   var _bmQ = (typeof bomSearch!=='undefined' && bomSearch) ? bomSearch.toLowerCase() : '';
   var _btag = (typeof _bomTagFilter!=='undefined' && _bomTagFilter) ? _bomTagFilter.toLowerCase() : '';
   var allBoms = DB.boms.filter(function(t){
@@ -7788,418 +4502,7 @@ function rMCats(){
 function addCat(){if(!DB.product_cats)DB.product_cats=[];DB.product_cats.push('New Category');persistDB();go('masters');toast('✓ Category added');}
 function delCat(i){var n=DB.product_cats[i];if(!confirm('Delete "'+n+'"? Products move to Others.'))return;DB.product_cats.splice(i,1);DB.products.forEach(function(p){if(p.cat===n)p.cat='Others';});persistDB();go('masters');toast('Category deleted');}
 
-/* ═══════════════════════════════════════════════════════════
-   THEME
-═══════════════════════════════════════════════════════════ */
-function setTh(t){
-  document.documentElement.setAttribute('data-theme',t);
-  document.querySelectorAll('[data-th]').forEach(function(el){el.classList.toggle('on',el.dataset.th===t);});
-  try{localStorage.setItem('ms_th',t);}catch(e){}
-}
-function restorePrefs(){
-  try {
-    var t = localStorage.getItem('ms_th');
-    if (t) {
-      if (t.startsWith('__custom__')) {
-        // Custom theme — applied after loadCustomThemes in _initApp
-        setTimeout(function(){
-          var id = t.replace('__custom__','');
-          if (_customThemes[id]) applyCustomTheme(id);
-          else setTh('warm'); // fallback if custom theme deleted
-        }, 200);
-      } else {
-        setTh(t);
-      }
-    }
-  } catch(e) {}
-}
-
-
-
-/* ═══════════════════════════════════════════════════════════
-   THEME EDITOR ENGINE
-═══════════════════════════════════════════════════════════ */
-var _customThemes = {};
-function loadCustomThemes(){
-  try{var r=localStorage.getItem('ms_custom_themes');if(r)_customThemes=JSON.parse(r)||{};}catch(e){}
-  if(typeof renderSavedThemes==='function')renderSavedThemes();
-}
-function saveCustomTheme(name){
-  if(!name)return;
-  var vars=(typeof snapVars==='function')?snapVars():{};
-  var id='ct_'+Date.now();
-  _customThemes[id]={name:name,vars:vars};
-  try{localStorage.setItem('ms_custom_themes',JSON.stringify(_customThemes));}catch(e){}
-  toast('\u2713 Theme saved: '+name);
-  if(typeof renderSavedThemes==='function')renderSavedThemes();
-}
-function deleteCustomTheme(id){
-  delete _customThemes[id];
-  try{localStorage.setItem('ms_custom_themes',JSON.stringify(_customThemes));}catch(e){}
-  toast('Theme deleted');
-  if(typeof renderSavedThemes==='function')renderSavedThemes();
-}
-
-
-/* ── CORE HELPERS ─────────────────────────────────────────── */
-function teRgbToHex(rgb) {
-  var m = rgb.match(/\d+/g);
-  if (!m || m.length < 3) return '#000000';
-  return '#' + m.slice(0,3).map(function(x){ return (+x).toString(16).padStart(2,'0'); }).join('');
-}
-function teHexToRgb(hex) {
-  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
-  return {r:r,g:g,b:b};
-}
-function teLighten(hex, amount) {
-  var c=teHexToRgb(hex);
-  c.r=Math.min(255,Math.round(c.r+(255-c.r)*amount));
-  c.g=Math.min(255,Math.round(c.g+(255-c.g)*amount));
-  c.b=Math.min(255,Math.round(c.b+(255-c.b)*amount));
-  return '#'+[c.r,c.g,c.b].map(function(x){return x.toString(16).padStart(2,'0')}).join('');
-}
-function teDarken(hex, amount) {
-  var c=teHexToRgb(hex);
-  c.r=Math.max(0,Math.round(c.r*(1-amount)));
-  c.g=Math.max(0,Math.round(c.g*(1-amount)));
-  c.b=Math.max(0,Math.round(c.b*(1-amount)));
-  return '#'+[c.r,c.g,c.b].map(function(x){return x.toString(16).padStart(2,'0')}).join('');
-}
-function teContrastRatio(hex1, hex2) {
-  function lum(hex) {
-    var c=teHexToRgb(hex);
-    var rgb=[c.r/255,c.g/255,c.b/255].map(function(v){
-      return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);
-    });
-    return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
-  }
-  var l1=lum(hex1),l2=lum(hex2);
-  var bright=Math.max(l1,l2),dark=Math.min(l1,l2);
-  return (bright+0.05)/(dark+0.05);
-}
-
-/* ── LIVE EDIT HANDLERS ─────────────────────────────────── */
-function teSet(varName, val) {
-  if (!val || !/^#[0-9a-fA-F]{6}$/.test(val)) return;
-  document.documentElement.style.setProperty(varName, val);
-  // Sync hex input
-  var hexId = 'te-' + varName.replace('--','') + '-hex';
-  var hexEl = document.getElementById(hexId);
-  if (hexEl) hexEl.value = val;
-  teUpdateContrast();
-}
-function teHex(varName, val) {
-  if (!/^#[0-9a-fA-F]{6}$/.test(val)) return;
-  document.documentElement.style.setProperty(varName, val);
-  // Sync color swatch
-  var swId = 'te-' + varName.replace('--','');
-  var swEl = document.getElementById(swId);
-  if (swEl) swEl.value = val;
-  teUpdateContrast();
-}
-function teSlider(varName, val, unit) {
-  document.documentElement.style.setProperty(varName, val + (unit||''));
-}
-function teAutoVar(srcVar, destVar, mode, amount) {
-  var s = getComputedStyle(document.documentElement);
-  var hex = s.getPropertyValue(srcVar).trim();
-  if (hex.startsWith('rgb')) hex = teRgbToHex(hex);
-  if (!/^#/.test(hex)) return;
-  var result = (mode==='dark') ? teDarken(hex,amount) : teLighten(hex,amount);
-  document.documentElement.style.setProperty(destVar, result);
-  var id = 'te-' + destVar.replace('--','');
-  var sw=document.getElementById(id); if(sw) sw.value=result;
-  var hx=document.getElementById(id+'-hex'); if(hx) hx.value=result;
-}
-function teAutoLight(srcVar, destVar) { teAutoVar(srcVar, destVar, 'light', 0.88); }
-function teUpdateContrast() {
-  var el = document.getElementById('te-contrast-bar');
-  if (!el) return;
-  var s = getComputedStyle(document.documentElement);
-  var bg  = s.getPropertyValue('--s0').trim(); if(bg.startsWith('rgb')) bg=teRgbToHex(bg);
-  var txt = s.getPropertyValue('--t0').trim(); if(txt.startsWith('rgb')) txt=teRgbToHex(txt);
-  var acc = s.getPropertyValue('--A').trim();  if(acc.startsWith('rgb')) acc=teRgbToHex(acc);
-  if (!/^#/.test(bg)||!/^#/.test(txt)) return;
-  var ratio = teContrastRatio(bg, txt);
-  var wcag  = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'AA Large' : 'Fail';
-  var col   = ratio >= 4.5 ? 'var(--T)' : ratio >= 3 ? 'var(--A)' : 'var(--R)';
-  el.innerHTML = 'Contrast (BG/Text): <b style="color:'+col+'">'+ratio.toFixed(1)+':1 '+wcag+'</b>';
-}
-
-/* ── POPULATE EDITOR ─────────────────────────────────────── */
-function populateEditor() {
-  var s = getComputedStyle(document.documentElement);
-  var fields = [
-    '--A','--Alt','--Amd','--Adk',
-    '--bg','--s0','--s1','--s2','--s3','--bdr','--bdr2',
-    '--t0','--t1','--t2','--t3',
-    '--T','--Tlt','--Tdk','--R','--Rlt','--Rmd','--G','--Glt',
-    '--B','--Blt','--P','--Plt'
-  ];
-  fields.forEach(function(varName) {
-    var val = s.getPropertyValue(varName).trim();
-    if (!val) return;
-    if (val.startsWith('rgb')) val = teRgbToHex(val);
-    if (!/^#/.test(val)) return;
-    var id = 'te-' + varName.replace('--','');
-    var sw=document.getElementById(id); if(sw) sw.value=val;
-    var hx=document.getElementById(id+'-hex'); if(hx) hx.value=val;
-  });
-  // Radius sliders
-  var rVals = {'--r':'te-r-rng','--r2':'te-r2-rng','--r3':'te-r3-rng','--r4':'te-r4-rng'};
-  var rDisplays = {'--r':'te-r-val','--r2':'te-r2-val','--r3':'te-r3-val','--r4':'te-r4-val'};
-  Object.keys(rVals).forEach(function(v){
-    var px = parseInt(s.getPropertyValue(v))||0;
-    var sl=document.getElementById(rVals[v]); if(sl) sl.value=px;
-    var lbl=document.getElementById(rDisplays[v]); if(lbl) lbl.textContent=px+'px';
-  });
-  teUpdateContrast();
-}
-
-/* ── SNAP ALL VARS ───────────────────────────────────────── */
-function snapVars() {
-  var s = getComputedStyle(document.documentElement);
-  var keys = [
-    '--bg','--s0','--s1','--s2','--s3','--bdr','--bdr2',
-    '--t0','--t1','--t2','--t3',
-    '--A','--Alt','--Amd','--Adk',
-    '--T','--Tlt','--Tdk','--B','--Blt',
-    '--R','--Rlt','--Rmd','--G','--Glt',
-    '--P','--Plt','--sh','--sh2','--sh3',
-    '--r','--r2','--r3','--r4',
-    '--font','--font-mono','--ease'
-  ];
-  var out = {};
-  keys.forEach(function(k) {
-    var val = s.getPropertyValue(k).trim();
-    if (val) out[k] = val;
-  });
-  return out;
-}
-
-/* ── RANDOM ACCENT ───────────────────────────────────────── */
-function teRandomAccent() {
-  var palettes = [
-    ['#c8700a','#fef3e5','#e07f1a','#7c3e04'],  // warm amber
-    ['#2563eb','#eff6ff','#3b82f6','#1e40af'],  // classic blue
-    ['#7c3aed','#f5f3ff','#8b5cf6','#4c1d95'],  // purple
-    ['#059669','#ecfdf5','#10b981','#065f46'],  // emerald
-    ['#dc2626','#fef2f2','#ef4444','#991b1b'],  // red
-    ['#0891b2','#ecfeff','#06b6d4','#164e63'],  // cyan
-    ['#d97706','#fffbeb','#f59e0b','#92400e'],  // amber
-    ['#be185d','#fdf2f8','#ec4899','#831843'],  // pink
-    ['#0f766e','#f0fdfa','#14b8a6','#134e4a'],  // teal-green
-    ['#6d28d9','#f5f3ff','#7c3aed','#3b0764'],  // violet
-  ];
-  var p = palettes[Math.floor(Math.random()*palettes.length)];
-  var vars = {'--A':p[0],'--Alt':p[1],'--Amd':teLighten(p[0],0.25),'--Adk':teDarken(p[0],0.5)};
-  Object.keys(vars).forEach(function(k){ document.documentElement.style.setProperty(k,vars[k]); });
-  // Update swatches
-  Object.keys(vars).forEach(function(k){
-    var id='te-'+k.replace('--','');
-    var sw=document.getElementById(id); if(sw) sw.value=vars[k];
-    var hx=document.getElementById(id+'-hex'); if(hx) hx.value=vars[k];
-  });
-  teUpdateContrast();
-  toast(' New accent applied — save to keep it');
-}
-
-/* ── COPY CSS ─────────────────────────────────────────────── */
-function teCopyCSS() {
-  var vars = snapVars();
-  var lines = [':root {'];
-  Object.keys(vars).forEach(function(k){ lines.push('  '+k+': '+vars[k]+';'); });
-  lines.push('}');
-  var css = lines.join('\n');
-  navigator.clipboard ? navigator.clipboard.writeText(css).then(function(){ toast(' CSS variables copied to clipboard'); })
-    : (function(){ var ta=document.createElement('textarea');ta.value=css;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast(' CSS copied'); })();
-}
-
-/* ── RESET ───────────────────────────────────────────────── */
-function resetEditorToBase() {
-  var t = localStorage.getItem('ms_th') || 'warm';
-  if (t.startsWith('__custom__')) t = 'warm';
-  setTh(t);
-  // Clear inline style overrides
-  var root = document.documentElement;
-  var keys = Object.keys(snapVars());
-  keys.forEach(function(k){ root.style.removeProperty(k); });
-  setTimeout(populateEditor, 60);
-  toast('↺ Reset to "' + t + '" theme');
-}
-
-/* ── SAVE / APPLY / DELETE CUSTOM THEMES ────────────────── */
-
-function applyCustomTheme(id) {
-  var t = _customThemes[id]; if(!t) return;
-  document.documentElement.removeAttribute('data-theme');
-  // Remove any existing inline vars first
-  var root = document.documentElement;
-  Object.keys(snapVars()).forEach(function(k){ root.style.removeProperty(k); });
-  // Apply all vars
-  Object.keys(t.vars).forEach(function(k){ root.style.setProperty(k, t.vars[k]); });
-  // Update swatch highlights
-  document.querySelectorAll('.sw').forEach(function(el){ el.classList.remove('on'); });
-  document.querySelectorAll('.ts-card').forEach(function(el){ el.classList.toggle('active', el.dataset.id===id); });
-  try { localStorage.setItem('ms_th', '__custom__'+id); } catch(e){}
-}
-
-function editCustomTheme(id) {
-  var t = _customThemes[id]; if(!t) return;
-  applyCustomTheme(id);
-  var nameEl = document.getElementById('te-name'); if(nameEl) nameEl.value = t.name;
-  switchThemeTab('editor');
-  setTimeout(populateEditor, 60);
-}
-
-/* ── RENDER SAVED THEMES ─────────────────────────────────── */
-function renderSavedThemes() {
-  var list = document.getElementById('tp-saved-list');
-  var wrap = document.getElementById('tp-saved-wrap');
-  if (!list || !wrap) return;
-  var ids = Object.keys(_customThemes);
-  wrap.style.display = ids.length ? '' : 'none';
-  if (!ids.length) { list.innerHTML = ''; return; }
-  list.innerHTML = ids.map(function(id){
-    var t = _customThemes[id];
-    var a  = (t.vars['--A']  ||'#888');
-    var bg = (t.vars['--bg'] ||'#f5f2ed');
-    var s2 = (t.vars['--s2'] ||'#e8e4dc');
-    var isActive = (localStorage.getItem('ms_th') === '__custom__'+id);
-    return '<div class="ts-card'+(isActive?' active':'')+'" data-cid="'+esc(id)+'">'+
-      '<div class="ts-dot-row">'+
-        '<div class="ts-dot" style="background:'+a+'"></div>'+
-        '<div class="ts-dot" style="background:'+bg+'"></div>'+
-        '<div class="ts-dot" style="background:'+s2+'"></div>'+
-      '</div>'+
-      '<div class="ts-name" title="'+esc(t.name)+'">'+esc(t.name)+'</div>'+
-      '<div class="ts-actions">'+
-        '<button class="ts-btn ts-apply" data-cid="'+esc(id)+'" title="Apply">Apply</button>'+
-        '<button class="ts-btn ts-edit"  data-cid="'+esc(id)+'" title="Edit"><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14.5 2.5l3 3L6 17H3v-3z"/></svg></button>'+
-        '<button class="ts-btn del ts-del" data-cid="'+esc(id)+'" title="Delete"><svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>'+
-      '</div>'+
-    '</div>';
-  }).join('');
-  // Bind events via delegation
-  list.querySelectorAll('.ts-card').forEach(function(card){
-    card.addEventListener('click', function(e){
-      var btn = e.target.closest('button');
-      if (!btn) { applyCustomTheme(this.dataset.cid); return; }
-      e.stopPropagation();
-      var cid = btn.dataset.cid;
-      if (btn.classList.contains('ts-apply')) applyCustomTheme(cid);
-      else if (btn.classList.contains('ts-edit'))  editCustomTheme(cid);
-      else if (btn.classList.contains('ts-del'))   deleteCustomTheme(cid);
-    });
-  });
-}
-
-
-/* ── EXPORT / IMPORT ─────────────────────────────────────── */
-function exportThemeJSON() {
-  var vars = snapVars();
-  var name = (document.getElementById('te-name')||{}).value || 'my-theme';
-  var data = JSON.stringify({ name:name, version:'1', vars:vars }, null, 2);
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  a.download = (name.replace(/\s+/g,'_')||'theme') + '.json';
-  a.click();
-  URL.revokeObjectURL(a.href);
-  toast('✓ Theme exported as JSON');
-}
-function importThemeJSON(input) {
-  var file = input.files[0]; if(!file) return;
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      var data = JSON.parse(e.target.result);
-      if (!data.vars) throw new Error('Invalid theme file — missing vars');
-      Object.keys(data.vars).forEach(function(k){
-        document.documentElement.style.setProperty(k, data.vars[k]);
-      });
-      var nameEl = document.getElementById('te-name');
-      if (nameEl && data.name) nameEl.value = data.name;
-      setTimeout(populateEditor, 60);
-      toast('✓ Theme "' + (data.name||'imported') + '" applied — Save to keep it');
-    } catch(ex) {
-      toast(' Could not import: ' + ex.message);
-    }
-  };
-  reader.readAsText(file);
-  input.value = '';
-}
-
-/* ── SWITCH TAB ──────────────────────────────────────────── */
-
-
-function _tpShapeUpdate(){}
-function switchThemeTab(tab) {
-  document.querySelectorAll('.tp-tab').forEach(function(el){ el.classList.toggle('on', el.dataset.tab===tab); });
-  var uiEl = document.getElementById('tptab-uisettings');
-  if (uiEl) uiEl.style.display = (tab==='uisettings') ? 'block' : 'none';
-  if (tab==='uisettings') setTimeout(_tpShapeUpdate, 20);
-  var presets = document.getElementById('tptab-presets');
-  var editor  = document.getElementById('tptab-editor');
-  if (presets) { presets.style.display = tab==='presets' ? '' : 'none'; }
-  if (editor)  { editor.style.display  = tab==='editor'  ? 'flex' : 'none'; }
-  if (tab === 'editor') {
-    setTimeout(populateEditor, 30);
-  }
-}
-
-/* ── OPEN / CLOSE ─────────────────────────────────────────── */
-
-
-
-/* ── LOAD / RESTORE ──────────────────────────────────────── */
-
-
-/* ── LEGACY ALIASES (backward compat for any inline calls) ── */
-var snapVars       = snapVars;
-var applyVarsLive  = function(vars){ Object.keys(vars).forEach(function(k){ document.documentElement.style.setProperty(k,vars[k]); }); };
-var liveVar        = function(v,val){ teSet(v,val); };
-var hexToSwatch    = function(id,val){ var vn='--'+id.replace('te-','').replace(/-hex$/,''); teHex(vn,val); };
-var hexLighten     = teLighten;
-var hexDarken      = teDarken;
-var rgbToHex       = teRgbToHex;
-var autoLighten    = function(src,dest){ teAutoVar(src,dest,'light',0.88); };
-var autoDarken     = function(src,dest){ teAutoVar(src,dest,'dark',0.55); };
-
-
-// openTP — open theme settings page
-function openTP() { go('settings'); }
-var _origOpenTP = openTP;
-openTP = function() {
-  _origOpenTP();
-  // If editor tab is active, repopulate
-  var editorTab = document.getElementById('tptab-editor');
-  if (editorTab && editorTab.style.display !== 'none') {
-    setTimeout(populateEditor, 60);
-  }
-  renderSavedThemes();
-};
-
-// Override old functions with new multi-BOM versions
-newQuote   = newQuoteNew;
-rBuild     = rBuildNew;
-stepNext   = stepNextNew;
-updSum     = updSumNew;
-onQty      = onQtyNew;
-onRate     = onRateNew;
-onBrand    = onBrandNew;
-onNote     = onNoteNew;
-addRow     = addRowNew;
-delRow     = delRowNew;
-clearBom   = clearBomNew;
-batchBrand = batchBrandNew;
-loadTmpl   = loadTmplNew;
-resetRate  = resetRateNew;
-saveQuote  = saveQuoteNew;
-editQ      = editQNew;
-printQuote = printQuoteNew;
-printQ     = printQNew;
-rMBoms     = rMBomsNew;
-function onProdNew(sel, id) {
+function onProd(sel, id) {
   var _bom = activeBOM();
   if (!_bom) return;
   var it = (_bom.items||[]).find(function(i){ return i.id===id; });
@@ -8226,38 +4529,18 @@ function onProdNew(sel, id) {
   if (re2) { re2.value = rate; re2.classList.remove('cr'); }
   var te = document.getElementById('btot'+id);
   if (te) te.textContent = '₹'+fmt(tot);
-  updSumNew();
+  updSum();
 }
 
-onProd     = function(sel,id){onProdNew(sel,id);};
-
-// Add profile route to go()
-var _origGo = go;
-go = function(pg) {
-  if (pg === 'profile') {
-    PAGE = pg;
-    document.querySelectorAll('.sni,.ni').forEach(function(n){n.classList.remove('on');});
-    var ni = document.getElementById('sni-profile');
-    if(ni) ni.classList.add('on');
-    var _tb1=document.getElementById('tbt');if(_tb1)_tb1.textContent='Company Profile';
-    var _tb2=document.getElementById('tbs');if(_tb2)_tb2.textContent='Company details, logo & quotation settings';
-    var _ta=document.getElementById('tbar-acts'); if(_ta) _ta.innerHTML='';
-    var _tw_p=document.getElementById('tbar-wrap'); if(_tw_p) _tw_p.style.display='flex';
-    document.getElementById('cnt').innerHTML = rProfile();
-    setTimeout(refreshProfileStatus, 50);
-    return;
-  }
-  _origGo(pg);
-};
 
 // Add product_cats to DB if missing
-if (!DB.product_cats) DB.product_cats = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];
+var DEFAULT_PRODUCT_CATS = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];
+if (!DB.product_cats) DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
 
-// Override masters tab routing to include categories and new rMBoms
-var _origRMasters = typeof rMasters !== 'undefined' ? rMasters : null;
-rMasters = function() {
-  var k = typeof mTab !== 'undefined' ? mTab : 'brands';
-  var content = k==='cats'?rMCats():k==='products'?rMProds():k==='boms'?rMBomsNew():rMBrands();
+// Masters page: tab bar + active tab content
+function rMasters() {
+  var k = mTab || 'brands';
+  var content = k==='cats'?rMCats():k==='products'?rMProds():k==='boms'?rMBoms():rMBrands();
   var tabs = [
     ['brands','Brands'],['cats','Categories'],['products','Products'],['boms','BOM Templates']
   ];
@@ -8266,15 +4549,13 @@ rMasters = function() {
     var cls = 'mtab'+(k===tabs[i][0]?' on':'');
     th += '<button class="'+cls+'" data-k="'+tabs[i][0]+'" onclick="switchMTab(this.dataset.k)">'+tabs[i][1]+'</button>';
   }
-  var addLabels = {brands:'+ Add Brand',cats:'+ Add Category',products:'+ Add Product',boms:'+ Build Template'};
-  var addFns    = {brands:'addBrand()',cats:'addCat()',products:'addProduct()',boms:'openBomBuilder(null)'};
   return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0">'+
     '<div class="mtabs" style="flex:1;margin-bottom:0">'+th+'</div>'+
     '<button class="bA sm" id="m-addbtn" style="flex-shrink:0;margin:0 0 0 10px">+ Add</button>'+
   '</div>'+
   '<div style="margin-bottom:18px"></div>'+
   content;
-};
+}
 function switchMTab(t){mTab=t;go('masters');}
 
 
@@ -8304,11 +4585,6 @@ function gSearchInput(val) {
 function gSearchFocus() {
   var panel = document.getElementById('osearchResults');
   if (panel && _gsQ.length > 0) panel.style.display = 'block';
-}
-
-function gSearchBlur() {
-  var panel = document.getElementById('osearchResults');
-  if (panel) panel.style.display = 'none';
 }
 
 function gSearchKey(e) {
@@ -8561,7 +4837,7 @@ document.addEventListener('keydown', function(e) {
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault();
-    if (PAGE==='build') { saveQuoteNew(); }
+    if (PAGE==='build') { saveQuote(); }
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
@@ -8661,18 +4937,49 @@ function persistDB() {
     } else { toast('\u26a0 Save failed: '+e.message,4000); }
   }
 }
+// Dev-only sample data (js/dev-seed.js): localhost + empty masters + not switched off.
+var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {} };
+function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+function _applyDevSeed() {
+  try {
+    var host = location.hostname;
+    var isLocal = (host === '127.0.0.1' || host === 'localhost');
+    var off = false;
+    try { off = !!localStorage.getItem('ms_dev_seed_off'); } catch (e) {}
+    var empty = !DB.brands.length && !DB.products.length && !DB.boms.length && !Object.keys(DB.prices).length;
+    if (isLocal && empty && !off && window.DEV_SEED) {
+      DB.brands   = _clone(window.DEV_SEED.brands   || []);
+      DB.products = _clone(window.DEV_SEED.products || []);
+      DB.boms     = _clone(window.DEV_SEED.boms     || []);
+      DB.prices   = _clone(window.DEV_SEED.prices   || {});
+    }
+  } catch (e) { console.warn('dev seed failed:', e.message); }
+  _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices });
+}
+// Back to a clean state before loading a company's saved data, so nothing leaks between companies.
+function _resetDBCollections() {
+  DB.customers = []; DB.quotes = []; DB.invoices = []; DB.purchases = [];
+  DB.activity = []; DB.pricelists = [];
+  DB.bomGroups = undefined;
+  DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
+  DB.brands   = _clone(_BASE_MASTERS.brands);
+  DB.products = _clone(_BASE_MASTERS.products);
+  DB.boms     = _clone(_BASE_MASTERS.boms);
+  DB.prices   = _clone(_BASE_MASTERS.prices);
+}
 function restoreDB() {
-  try { if (!window.localStorage) return; 
+  _resetDBCollections();
+  try { if (!window.localStorage) return;
     var raw = localStorage.getItem(_ckey('db'));
     if (!raw) return;
     var snap = JSON.parse(raw);
-    if (snap.customers  && snap.customers.length)  DB.customers  = snap.customers;
-    if (snap.quotes     && snap.quotes.length)     DB.quotes     = snap.quotes;
-    if (snap.invoices   && snap.invoices.length)   DB.invoices   = snap.invoices;
-    if (snap.purchases  && snap.purchases.length)  DB.purchases  = snap.purchases;
-    if (snap.activity   && snap.activity.length)   DB.activity   = snap.activity;
-    if (snap.pricelists && snap.pricelists.length)  DB.pricelists = snap.pricelists;
-    if (snap.bomGroups  && snap.bomGroups.length)   DB.bomGroups  = snap.bomGroups;
+    if (Array.isArray(snap.customers))  DB.customers  = snap.customers;
+    if (Array.isArray(snap.quotes))     DB.quotes     = snap.quotes;
+    if (Array.isArray(snap.invoices))   DB.invoices   = snap.invoices;
+    if (Array.isArray(snap.purchases))  DB.purchases  = snap.purchases;
+    if (Array.isArray(snap.activity))   DB.activity   = snap.activity;
+    if (Array.isArray(snap.pricelists)) DB.pricelists = snap.pricelists;
+    if (Array.isArray(snap.bomGroups))  DB.bomGroups  = snap.bomGroups;
     // Restore doc data from separate key
     try {
       var docRaw = localStorage.getItem(_ckey('docs'));
@@ -8687,14 +4994,14 @@ function restoreDB() {
         });
       }
     } catch(de) {}
-    if (snap.prices)     Object.assign(DB.prices, snap.prices);
+    if (snap.prices && typeof snap.prices === 'object') DB.prices = snap.prices;
     if (snap.customBoms) snap.customBoms.forEach(function(b){
       if (b && b.id && !DB.boms.find(function(x){return x.id===b.id;})) {
         if (!b.items) b.items = [];
         DB.boms.push(b);
       }
     });
-    if (snap.product_cats && snap.product_cats.length) DB.product_cats = snap.product_cats;
+    if (Array.isArray(snap.product_cats)) DB.product_cats = snap.product_cats;
     if (snap.brands_custom && snap.brands_custom.length) {
       snap.brands_custom.forEach(function(cb){
         if (cb && cb.id && !DB.brands.find(function(b){ return b.id===cb.id; })) DB.brands.push(cb);
@@ -8782,9 +5089,7 @@ function loadUIPrefs() {
     var bs = localStorage.getItem('ms_bstyle');  if (bs) applyBtnStyle(bs);
     var an = localStorage.getItem('ms_anim');    if (an) applyAnimSpeed(an);
     var fn = localStorage.getItem('ms_font');    if (fn) applyFontFamily(fn);
-    var bg = localStorage.getItem('ms_bg');      if (bg) applyBgType(bg);
     var sb = localStorage.getItem('ms_sidebar');   if (sb) applySidebarMode(sb);
-    var sbg= localStorage.getItem('ms_sidebarbg'); if (sbg) applySidebarBg(sbg);
     var dn = localStorage.getItem('ms_density');   if (dn)  applyDensity(dn);
   } catch(e) {}
 }
@@ -8813,66 +5118,18 @@ function _bcRender() {
 }
 
 
-// ── SEED SAMPLE DATA if first run ─────────────────────────────────────────
-function _seedSampleData() {
-  if (DB.quotes && DB.quotes.length) return; // Already has data
-  var today = typeof window._today === 'function' ? window._today() : new Date().toISOString().split('T')[0];
-  // Sample customers
-  if (!DB.customers || !DB.customers.length) {
-    DB.customers = [
-      {id:'1001',name:'Rajesh Patel',firm:'Patel Solar Systems',phone:'+91 98765 43210',email:'rajesh@patelsolar.com',city:'Ahmedabad',state:'Gujarat',gstin:'24AAAAA0000A1Z5',type:'Installer',rating:'A',createdAt:today},
-      {id:'1002',name:'Suresh Shah',firm:'ShahTech Energies',phone:'+91 97654 32109',email:'suresh@shahtech.in',city:'Surat',state:'Gujarat',type:'EPC',rating:'B+',createdAt:today},
-      {id:'1003',name:'Kiran Mehta',firm:'Mehta Renewables',phone:'+91 96543 21098',email:'kiran@mehtarenew.com',city:'Vadodara',state:'Gujarat',type:'Developer',rating:'A+',createdAt:today},
-    ];
-  }
-  // Sample quotes
-  DB.quotes = [
-    {id:'2001',qno:'Q-001',customer:'Rajesh Patel',project:'25kW Rooftop Solar',site:'Ahmedabad',date:'2026-10-04',status:'won',cost:185000,sell:230000,final:230000,margin:24.3,gst:true,validity:'30 Days',savedAt:'2026-10-04',items:[],boms:[]},
-    {id:'2002',qno:'Q-002',customer:'Suresh Shah',project:'50kW Ground Mount',site:'Surat',date:'2026-10-04',status:'sent',cost:320000,sell:400000,final:400000,margin:25,gst:true,validity:'30 Days',savedAt:'2026-10-04',items:[],boms:[]},
-    {id:'2003',qno:'Q-003',customer:'Kiran Mehta',project:'10kW Rooftop',site:'Vadodara',date:'2026-10-04',status:'draft',cost:85000,sell:105000,final:105000,margin:23.5,gst:true,validity:'30 Days',savedAt:'2026-10-04',items:[],boms:[]},
-    {id:'2004',qno:'Q-004',customer:'Rajesh Patel',project:'100kW Commercial',site:'Ahmedabad',date:'2026-10-04',status:'won',cost:750000,sell:950000,final:950000,margin:26.7,gst:true,validity:'30 Days',savedAt:'2026-10-04',items:[],boms:[]},
-    {id:'2005',qno:'Q-005',customer:'Suresh Shah',project:'5kW Residential',site:'Surat',date:'2026-10-04',status:'lost',cost:42000,sell:52000,final:52000,margin:23.8,gst:true,validity:'30 Days',savedAt:'2026-10-04',items:[],boms:[]},
-  ];
-  // Sample invoices
-  DB.invoices = [
-    {id:'3001',no:'INV-001',qno:'Q-001',customer:'Rajesh Patel',title:'25kW Rooftop Solar',date:'2026-10-04',amount:230000,status:'paid',note:''},
-    {id:'3002',no:'INV-002',qno:'Q-004',customer:'Rajesh Patel',title:'100kW Commercial',date:'2026-10-04',amount:950000,status:'pending',note:'50% advance pending'},
-  ];
-  // Sample purchases
-  DB.purchases = [
-    {id:'4001',qno:'Q-001',customer:'Rajesh Patel',date:'2026-10-04',items:[
-      {pid:'mcb4p',bid:'thelex',n:'MCB 4P 32A',qty:2,pRate:1200},
-      {pid:'spd',bid:'finder',n:'SPD 1000V',qty:1,pRate:3500},
-    ]},
-  ];
-  persistDB();
-}
-
 function _initApp() {
-  // Unlock Web Audio API on first user gesture (autoplay policy)
-  function _sndUnlock() {
-    if (!SND._unlock) { SND._unlock = true; SND._resume(); }
-    document.removeEventListener('click',    _sndUnlock);
-    document.removeEventListener('keydown',  _sndUnlock);
-    document.removeEventListener('touchend', _sndUnlock);
-  }
-  document.addEventListener('click',    _sndUnlock, {once:true, passive:true});
-  document.addEventListener('keydown',  _sndUnlock, {once:true, passive:true});
-  document.addEventListener('touchend', _sndUnlock, {once:true, passive:true});
   _loadCompanies();
   _loadUsers();
   _loadSession();
-  restorePrefs();
   loadUIPrefs();
   loadCoFromCompany(CURRENT_COMPANY_ID);
+  _applyDevSeed();
   restoreDB();
   _seedUid();
   if (!DB.activity) DB.activity = [];
-  _seedSampleData();
-  if (typeof _loadBookmarks==='function') _loadBookmarks();
   if (typeof _loadRecent==='function') _loadRecent();
   if (typeof _restoreSidebarState==='function') _restoreSidebarState();
-  if (typeof loadCustomThemes==='function') loadCustomThemes();
   newQuote();
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
@@ -9166,55 +5423,6 @@ function rCustomers() {
     '</div></div></div>';
 }
 
-
-function renderCustomerList(q) {
-  var list = DB.customers;
-  if (q) list = list.filter(function(c){
-    return (c.name+' '+(c.firm||'')+' '+c.phone+' '+(c.phone2||'')+' '+c.email+' '+c.gstin+' '+c.city+' '+(c.state||'')+' '+(c.type||'')+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q.toLowerCase());
-  });
-  if (!list.length) return '<div class="card p4" style="text-align:center;color:var(--t3)">'+
-    '<div style="font-size:32px;margin-bottom:8px"></div>No customers yet. Add one to auto-fill quotes.</div>';
-  return '<div class="card" style="overflow:hidden"><table class="mod-table">'+
-    '<thead><tr><th>Name / Firm</th><th>Type</th><th>Phone</th><th>City / State</th><th>GSTIN</th><th>Rating</th><th style="width:140px">Actions</th></tr></thead>'+
-    '<tbody class="hov">'+
-    list.map(function(c){
-      var qcount = DB.quotes.filter(function(q){return q.customer===c.name;}).length;
-      var docCnt = (c.documents||[]).length;
-      var tagBadges = (c.tags||[]).slice(0,3).map(function(t){
-        return '<span class="tag tP" style="font-size:9px;padding:1px 5px">'+esc(t)+'</span>';
-      }).join(' ');
-      return '<tr onclick="openEditCustomer(\''+c.id+'\')" style="cursor:pointer">'+
-        '<td><div class="fw7">'+esc(c.name)+'</div>'+
-          (c.firm?'<div class="tx-xs tx-m">'+esc(c.firm)+'</div>':'')+
-          (tagBadges?'<div style="margin-top:3px">'+tagBadges+'</div>':'')+
-        '</td>'+
-        '<td>'+(c.type?'<span class="tag tB" style="font-size:9px">'+esc(c.type)+'</span>':'—')+'</td>'+
-        '<td class="tx-sm">'+esc(c.phone||'—')+(c.phone2?'<div class="tx-xs tx-m">'+esc(c.phone2)+'</div>':'')+'</td>'+
-        '<td class="tx-sm">'+esc(c.city||'—')+(c.state?'<div class="tx-xs tx-m">'+esc(c.state)+'</div>':'')+'</td>'+
-        '<td class="tx-xs mono">'+esc(c.gstin||'—')+'</td>'+
-        '<td>'+(c.rating?'<span class="tag tT">'+esc(c.rating)+'</span>':'—')+'</td>'+
-        '<td><div class="flex g1" style="flex-wrap:wrap">'+
-          '<button class="xs bT" onclick="useCustomer(\''+c.id+'\')">+Q</button>'+
-          (qcount?'<span class="tag tA" style="font-size:10px;padding:1px 5px;cursor:pointer" onclick="qFilter=\'all\';qSearch=\''+esc(c.name)+'\';go(\'quotes\')">'+qcount+' Q</span>':'')+
-          (docCnt?'<span class="tag tP" style="font-size:10px;padding:1px 5px;cursor:pointer" onclick="editCustomer(\''+c.id+'\')">'+docCnt+' doc'+(docCnt>1?'s':'')+'</span>':'')+
-          '<button class="xs" onclick="editCustomer(\''+c.id+'\')">&#x270F;</button>'+
-          '<button class="xs bR" onclick="delCustomer(\''+c.id+'\')">&#xd7;</button>'+
-        '</div></td>'+
-      '</tr>';
-    })
-.join('') +
-    '</tbody></table></div>';
-}
-
-function filterCustomers(q) {
-  var el = document.getElementById('cust-list');
-  if (el) el.innerHTML = renderCustomerList(q);
-}
-
-function saveCustomer(id) {
-  var c = DB.customers && DB.customers.find(function(x){ return x.id==id; });
-  if (c) { persistDB(); toast('✓ Customer saved'); }
-}
 
 function openEditCustomer(id) {
   var c = DB.customers.find(function(x){return x.id==id;}); 
@@ -9530,7 +5738,7 @@ function openAddCustomer(prefill) {
       } else {
         DB.customers.unshift(obj);
       }
-      persistDB(); SND.play('save'); closeMo(); go('customers');
+      persistDB();  closeMo(); go('customers');
       toast('\u2713 Customer ' + (isEdit ? 'updated' : 'added') + ': ' + name);
     }
   );
@@ -9540,18 +5748,6 @@ function openAddCustomer(prefill) {
   }, 30);
 }
 
-
-function editCustomer(id) {
-  var c = DB.customers.find(function(x){return x.id===id;});
-  if (c) openAddCustomer(c);
-}
-
-function delCustomer(id) {
-  var c = DB.customers.find(function(x){return x.id===id;});
-  if (!c || !confirm('Delete customer "'+c.name+'"?')) return;
-  DB.customers = DB.customers.filter(function(x){return x.id!==id;});
-  persistDB(); go('customers'); toast('Customer deleted');
-}
 
 function useCustomer(id) {
   var c = DB.customers.find(function(x){return x.id===id;});
@@ -9793,7 +5989,7 @@ function rPricelist() {
       var ap  = st ? st.avg : null;
       var sel = _plSel.has(p.id);
       var priceCell = fBrand
-        ? (ap!==null ? '<input type="number" value="'+ap+'" min="0" style="width:90px;text-align:right;padding:3px 6px;border:1.5px solid var(--bdr);border-radius:6px;font-size:12.5px;font-family:var(--mn);background:var(--sf);color:var(--t0)" onchange="DB.prices[\''+fBrand+'_'+p.id+'\']=+this.value;persistDB();SND.play(\'add\')" title="Edit price for selected brand">' : '<span style="color:var(--t4)">—</span>')
+        ? (ap!==null ? '<input type="number" value="'+ap+'" min="0" style="width:90px;text-align:right;padding:3px 6px;border:1.5px solid var(--bdr);border-radius:6px;font-size:12.5px;font-family:var(--mn);background:var(--sf);color:var(--t0)" onchange="DB.prices[\''+fBrand+'_'+p.id+'\']=+this.value;persistDB();" title="Edit price for selected brand">' : '<span style="color:var(--t4)">—</span>')
         : (ap!==null ? '\u20b9'+fmt(ap)+(st.cnt>1?'<span style="font-size:10px;color:var(--t3);margin-left:4px">('+st.cnt+')</span>':'') : '<span style="color:var(--t4)">—</span>');
       return '<tr class="hov'+(sel?' hl':'')+'" onclick="event.target.type!==\'checkbox\'&&event.target.tagName!==\'INPUT\'&&_plToggleSel(\''+p.id+'\')">' +
         '<td style="padding:8px 10px;text-align:center"><input type="checkbox" '+(sel?'checked':'')+' onchange="_plToggleSel(\''+p.id+'\')" onclick="event.stopPropagation()"></td>'+
@@ -9834,7 +6030,7 @@ function rPricelist() {
         prods.map(function(p){
           var cells = pivotBrands.map(function(b){
             var v = DB.prices[b.id+'_'+p.id];
-            return '<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:12px">'+(v?'<input type="number" value="'+v+'" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px solid var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:var(--sf)" onchange="DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();SND.play(\'add\')">':'<input type="number" placeholder="—" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px dashed var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:transparent;color:var(--t3)" onchange="if(+this.value>0){DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();SND.play(\'add\');this.style.borderStyle=\'solid\'}">')+'</td>';
+            return '<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:12px">'+(v?'<input type="number" value="'+v+'" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px solid var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:var(--sf)" onchange="DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();">':'<input type="number" placeholder="—" min="0" style="width:82px;text-align:right;padding:3px 5px;border:1.5px dashed var(--bdr);border-radius:5px;font-size:12px;font-family:var(--mn);background:transparent;color:var(--t3)" onchange="if(+this.value>0){DB.prices[\''+b.id+'_'+p.id+'\']=+this.value;persistDB();this.style.borderStyle=\'solid\'}">')+'</td>';
           }).join('');
           return '<tr class="hov"><td style="padding:8px 12px;font-size:13px;font-weight:600">'+esc(p.n)+'</td>'+cells+'<td style="padding:8px 10px;text-align:right;font-family:var(--mn);font-size:11px;color:var(--t3)">'+(priceStats(p.id)?'\u20b9'+fmt(priceStats(p.id).avg):'')+'</td></tr>';
         }).join('');
@@ -9960,7 +6156,7 @@ function plBulkSetPrice() {
     if(_plBrand) { DB.prices[_plBrand+'_'+pid]=pv; }
     else { ab.forEach(function(b){ DB.prices[b.id+'_'+pid]=pv; }); }
   });
-  persistDB(); SND.play('save');
+  persistDB(); 
   toast('\u2713 Price set for '+_plSel.size+' products');
   go('pricelist');
 }
@@ -9971,7 +6167,7 @@ function plBulkClearPrices() {
     if(_plBrand) { delete DB.prices[_plBrand+'_'+pid]; }
     else { ab.forEach(function(b){ delete DB.prices[b.id+'_'+pid]; }); }
   });
-  persistDB(); SND.play('remove');
+  persistDB(); 
   _plSel=new Set(); go('pricelist');
   toast('\u2713 Prices cleared');
 }
@@ -10016,7 +6212,7 @@ function openEditProductPrice(pid) {
         if(v>0) DB.prices[b.id+'_'+pid]=v;
         else delete DB.prices[b.id+'_'+pid];
       });
-      persistDB(); SND.play('save');
+      persistDB(); 
       toast('\u2713 Prices updated for '+esc(p.n));
       go('pricelist');
     });
@@ -10073,7 +6269,7 @@ function openAddProductMo(existingId) {
         var v=+el.value;
         if(v>0) DB.prices[b.id+'_'+p.id]=v;
       });
-      persistDB(); SND.play('save');
+      persistDB(); 
       toast('\u2713 '+(existingId?'Updated':'Added')+': '+name);
       go('pricelist');
     });
@@ -10116,7 +6312,7 @@ function savePricelistTpl() {
       };
       if (!DB.pricelists) DB.pricelists = [];
       DB.pricelists.push(pl);
-      persistDB(); SND.play('save');
+      persistDB(); 
       toast('✓ Saved: ' + pl.name + ' (' + pl.priceCount + ' prices)');
       go('pricelist');
     });
@@ -10166,7 +6362,7 @@ function editPricelistTpl(plId) {
       pl.validFrom = document.getElementById('epl-from').value;
       pl.validTo = document.getElementById('epl-to').value;
       pl.notes = document.getElementById('epl-notes').value.trim();
-      persistDB(); SND.play('save'); toast('✓ Updated: ' + pl.name); go('pricelist');
+      persistDB();  toast('✓ Updated: ' + pl.name); go('pricelist');
     });
   setTimeout(function() { var mb = document.querySelector('.mo-bx'); if (mb) mb.style.maxWidth = '500px'; }, 30);
 }
@@ -10175,7 +6371,7 @@ function loadPricelistTpl(plId) {
   var pl=DB.pricelists.find(function(p){return p.id===plId;});
   if(!pl) return;
   Object.assign(DB.prices, pl.prices);
-  persistDB(); SND.play('save');
+  persistDB(); 
   toast('\u2713 Pricelist loaded: '+pl.name);
   go('pricelist');
 }
@@ -10265,7 +6461,7 @@ function openCustomerPricelist(sourcePlId) {
         rows.push([sr++,p.n,p.cat,p.spec||'',p.unit||''].concat(vals).concat([discP?'\u20b9'+discP:'']));
       });
       downloadCSV('CustomerPricelist_'+custName+'_'+today()+'.csv',rows);
-      SND.play('save');
+      
       toast('\u2713 Customer pricelist exported for '+custName+' ('+disc+'% discount)');
     });
   document.getElementById&&setTimeout(function(){
@@ -10291,7 +6487,7 @@ function exportPricelistCSV() {
     rows.push([sr++, p.n, p.cat, p.spec||'', p.unit||'', minP, maxP, avgP, vals.length]);
   });
   downloadCSV('MY_SOLAR_StandardPricelist_'+today()+'.csv', rows);
-  SND.play('save');
+  
   toast('\u2713 Pricelist exported — '+DB.products.length+' products');
 }
 
@@ -10410,7 +6606,7 @@ function exportAllDataJSON() {
   a.href = URL.createObjectURL(blob);
   a.download = 'MySolar_Backup_'+today()+'.json';
   a.click();
-  SND.play('save');
+  
   toast('\u2713 Full backup exported');
   log('Data backup exported');
 }
@@ -10439,7 +6635,7 @@ function importDataJSON() {
         if (d.pricelists) d.pricelists.forEach(function(pl){
           if (!DB.pricelists.find(function(x){return x.id===pl.id;})) DB.pricelists.push(pl);
         });
-        persistDB(); SND.play('quote');
+        persistDB(); 
         toast('\u2713 Backup imported: '+((d.quotes||[]).length)+' quotes, '+((d.customers||[]).length)+' customers');
         go('dash');
       } catch(e) { toast('\u26a0 Import failed: '+e.message, 5000, 'error'); }
@@ -10572,7 +6768,7 @@ function setDiscount(val) {
   di && (di.style.borderColor = BLD.discount > 0 ? 'var(--R)' : 'var(--bdr)');
   di && (di.style.color = BLD.discount > 0 ? 'var(--R)' : 'var(--t0)');
   di && (di.style.fontWeight = BLD.discount > 0 ? '700' : '400');
-  updSumNew();
+  updSum();
 }
 
 /* ── 7. EXPIRY ALERT on Dashboard ────────────────────────── */
@@ -10622,39 +6818,6 @@ function showActivityLog() {
     var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="sm bG" onclick="DB.activity=[];persistDB();closeMo();toast(\' Activity cleared\')">Clear</button><button class="sm" onclick="closeMo()">Close</button>';
   },30);
 }
-
-/* ── go() extension for customers ────────────────────────── */
-var _gapOrigGo = go;
-go = function(pg) {
-  if (pg === 'price') {
-    _gapOrigGo(pg);
-    return;
-  }
-  if (pg === 'dash') {
-    _gapOrigGo(pg);
-    return;
-  }
-  if (pg === 'customers') {
-    PAGE = pg;
-    document.querySelectorAll('.sni,.ni').forEach(function(n){n.classList.remove('on');});
-    var ni = document.getElementById('sni-customers');
-    if (ni) ni.classList.add('on');
-    var _tbt=document.getElementById('tbt');
-    var _tbs=document.getElementById('tbs');
-    if(_tbt) _tbt.textContent = META['customers'] ? META['customers'][0] : 'Customers';
-    if(_tbs) _tbs.textContent = META['customers'] ? META['customers'][1] : '';
-    var _tw_c2=document.getElementById('tbar-wrap'); if(_tw_c2) _tw_c2.style.display='flex';
-    var ta = document.getElementById('tbar-acts');
-    if (ta) ta.innerHTML =
-      '<button class="sm bA" onclick="openAddCustomer()">+ Add Customer</button>' +
-      '<button class="sm" onclick="exportCustomersCSV()">\u2193 Export CSV</button>';
-    document.getElementById('cnt').innerHTML = rCustomers();
-    return;
-  }
-  _gapOrigGo(pg);
-};
-
-
 
 /* ═══════════════════════════════════════════════════════
    COMMAND PALETTE
@@ -10787,7 +6950,7 @@ function autoSaveSchedule() {
   _autoSaveT = setTimeout(autoSaveNow, 3000);
 }
 function autoSaveClear() {
-  try { localStorage.removeItem('ms_draft'); } catch(e) {}
+  try { localStorage.removeItem(_ckey('draft')); } catch(e) {}
   var dot = document.getElementById('autosave-dot');
   if (dot) dot.className = '';
 }
@@ -10948,7 +7111,7 @@ function showMarginOptimizer() {
     if (sl) {
       bldSnap('Set margin via optimizer');
       BLD.margin = parseFloat(sl.value);
-      updSumNew();
+      updSum();
       // Update the visible margin range if on step 2/3
       var rng = document.getElementById('mg-rng');
       if (rng) { rng.value = BLD.margin; var mgv = document.getElementById('mg-val'); if(mgv) mgv.textContent = BLD.margin+'%'; }
@@ -10983,27 +7146,6 @@ function updateMO(val) {
   if (pctEl) {
     pctEl.className = 'amt m-badge ' + (val >= 30 ? 'good' : val >= 20 ? 'ok' : 'low');
   }
-}
-
-/* ═══════════════════════════════════════════════════════
-   QUICK QUOTE FROM TEMPLATE
-═══════════════════════════════════════════════════════ */
-function quickQuoteFromTemplate(bomId) {
-  var t = DB.boms.find(function(b){return b.id===bomId;});
-  if (!t) return;
-  newQuote();
-  addEmptyBOM();
-  if (BLD.boms.length === 0) BLD.boms.push(newBomEntry(t.n));
-  var bom = BLD.boms[BLD.activeBom||0];
-  if (bom) {
-    bom.name = t.n;
-    bom.specs = t.specs||'';
-    bom.items = JSON.parse(JSON.stringify(t.items||[]));
-    bom.margin = t.margin||BLD.margin;
-  }
-  BLD.title = t.n;
-  go('build');
-  toast('✓ Quick quote from: ' + t.n);
 }
 
 function cloneQuote(qid) {
@@ -11085,86 +7227,6 @@ function cloneQuote(qid) {
 
 
 
-
-/* ── NEW THEME EDITOR HELPER FUNCTIONS ─────────────────────────── */
-
-function teShadow(varName, blur) {
-  var b = +blur;
-  var alpha = b === 0 ? 0 : 0.06 + (b/80)*0.12;
-  var alpha2 = b === 0 ? 0 : 0.04 + (b/80)*0.08;
-  var val;
-  if (b === 0) {
-    val = 'none';
-  } else if (varName === '--sh') {
-    val = '0 1px '+b+'px rgba(0,0,0,'+alpha.toFixed(2)+'),0 1px '+Math.max(2,Math.round(b/2))+'px rgba(0,0,0,'+alpha2.toFixed(2)+')';
-  } else if (varName === '--sh2') {
-    val = '0 4px '+b+'px rgba(0,0,0,'+alpha.toFixed(2)+'),0 2px '+Math.max(4,Math.round(b/3))+'px rgba(0,0,0,'+alpha2.toFixed(2)+')';
-  } else {
-    val = '0 8px '+b+'px rgba(0,0,0,'+alpha.toFixed(2)+'),0 2px '+Math.max(6,Math.round(b/4))+'px rgba(0,0,0,'+alpha2.toFixed(2)+')';
-  }
-  document.documentElement.style.setProperty(varName, val);
-}
-
-function teFontSet(varName, val) {
-  document.documentElement.style.setProperty(varName, val);
-}
-
-function teFontSize(px) {
-  document.documentElement.style.fontSize = px + 'px';
-}
-
-function teAnimSpeed(speed) {
-  var root = document.documentElement;
-  if (speed === 'none') {
-    root.style.setProperty('--ease', 'linear');
-    document.body.style.setProperty('--anim-scale', '0');
-    // Inject speed override
-    var existing = document.getElementById('te-anim-override');
-    if (!existing) {
-      var s = document.createElement('style');
-      s.id = 'te-anim-override';
-      s.textContent = '*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}';
-      document.head.appendChild(s);
-    }
-  } else {
-    var existing2 = document.getElementById('te-anim-override');
-    if (existing2) existing2.remove();
-    var scales = {fast:'0.75', normal:'1', slow:'1.5'};
-    var scale = scales[speed] || '1';
-    // Apply scale to all transitions via CSS variable
-    var tScale = +scale;
-    root.style.setProperty('--ease', tScale < 1 ? 'cubic-bezier(.25,.46,.45,.94)' : 'cubic-bezier(.16,1,.3,1)');
-  }
-  toast('Animation: ' + speed);
-}
-
-function teToggleDark() {
-  var s = getComputedStyle(document.documentElement);
-  var bg = s.getPropertyValue('--bg').trim();
-  var isLight = true;
-  if (bg.startsWith('rgb')) {
-    var m = bg.match(/\d+/g);
-    if (m) {
-      var lum = (0.299*+m[0] + 0.587*+m[1] + 0.114*+m[2]) / 255;
-      isLight = lum > 0.5;
-    }
-  } else if (bg.startsWith('#')) {
-    var r2=parseInt(bg.slice(1,3),16), g2=parseInt(bg.slice(3,5),16), b2=parseInt(bg.slice(5,7),16);
-    var lum2 = (0.299*r2 + 0.587*g2 + 0.114*b2) / 255;
-    isLight = lum2 > 0.5;
-  }
-  // Swap to dark/light
-  if (isLight) {
-    setTh('dark');
-    document.querySelectorAll('.tp-tab').forEach(function(el){ el.classList.remove('on'); });
-    toast(' Switched to Dark mode');
-  } else {
-    setTh('warm');
-    document.querySelectorAll('.tp-tab').forEach(function(el){ el.classList.remove('on'); });
-    toast('Switched to Warm mode');
-  }
-  setTimeout(populateEditor, 80);
-}
 
 /* ══════════════════════════════════════════════════════════════
    UNDO / REDO ENGINE  —  BLD snapshot stack
@@ -11252,6 +7314,6 @@ try{if(typeof _emsInit==='function')_emsInit();}catch(e){}
 
 
 
-function deleteCustomer(id){if(confirm('Remove this customer?')){DB.customers=DB.customers.filter(function(c){return c.id!==id;});persistDB();go('customers');}}
-function openInvoice(id){var inv=DB.invoices.find(function(i){return i.id===id;});if(inv)openMo('Invoice Details','<pre>'+JSON.stringify(inv,null,2)+'</pre>');}
-function markInvoicePaid(id){var inv=DB.invoices.find(function(i){return i.id===id;});if(inv){inv.status='paid';persistDB();go('invoices');toast('Invoice marked as paid');}}
+function deleteCustomer(id){if(confirm('Remove this customer?')){DB.customers=DB.customers.filter(function(c){return String(c.id)!==String(id);});persistDB();go('customers');}}
+function openInvoice(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv)openMo('Invoice Details','<pre>'+JSON.stringify(inv,null,2)+'</pre>');}
+function markInvoicePaid(id){var inv=DB.invoices.find(function(i){return String(i.id)===String(id);});if(inv){inv.status='paid';persistDB();go('invoices');toast('Invoice marked as paid');}}

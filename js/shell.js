@@ -255,12 +255,6 @@
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };
 
-  /* ── BOOKMARK (favorite current page) ── */
-  window.oToggleBookmark = function () {
-    if (typeof toggleBookmark !== 'function' || typeof PAGE === 'undefined') return;
-    toggleBookmark(PAGE, pageLabel(PAGE), '');
-  };
-
   /* ── LOGIN: selected account highlight + open home menu after login ── */
   var _slu = window.selectLoginUser;
   if (typeof _slu === 'function') {
@@ -324,7 +318,6 @@
     var mark = document.querySelectorAll('.o-solar-mark');
     mark.forEach(function (m) { m.innerHTML = window.O_SOLAR_MARK; });
     try { if (typeof PAGE !== 'undefined') syncShell(PAGE); } catch (e) {}
-    try { if (typeof _renderBookmarkBar === 'function') _renderBookmarkBar(); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
