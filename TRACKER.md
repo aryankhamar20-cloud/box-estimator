@@ -15,7 +15,7 @@ Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with s
 |---|---|---|
 | 0 | Receive prototype, decide approach | DONE (2026-10-08) |
 | 1 | Audit of the whole prototype (read-only) | DONE (2026-10-08) |
-| 2 | Fix the prototype (still on browser storage) | NOT STARTED, waiting for owner decisions + "go" |
+| 2 | Fix the prototype (still on browser storage) | IN PROGRESS (started 2026-10-14). Plan: docs/PLAN_PHASE2.md. Wave 1 clean-up running |
 | 3 | Make it server-ready (database, API, login, roles, GST) | NOT STARTED |
 | 4 | Deploy (subdomain, SSL, deploy script) | NOT STARTED |
 | 5 | Real data import, client test (UAT), fixes | NOT STARTED |
@@ -33,7 +33,10 @@ Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with s
 
 Not touched at any point: the live server, DNS, Supabase, MySolar 360 code, Hostinger settings.
 
-## WAITING ON OWNER (blocks Phase 2/3)
+## OWNER DECISIONS (2026-10-14: "work according to your recommendation" -> all approved as suggested)
+See docs/PLAN_PHASE2.md. Open for later: hosting confirmation (Contabo assumed), GST HSN need (client).
+
+## (old) WAITING ON OWNER
 
 | # | Decision | My suggestion |
 |---|---|---|
@@ -98,3 +101,4 @@ Not touched at any point: the live server, DNS, Supabase, MySolar 360 code, Host
 ## Log
 - 2026-10-08: prototype received and moved; analysed; split into 4 files; Phase 1 audit done (`AUDIT.md`).
 - 2026-10-14: this tracker written. No code changed since 2026-10-08.
+- 2026-10-14: Phase 2 plan written and approved (CEO). Git repo created in this folder (baseline ac1e054). Local viewer on http://127.0.0.1:8780/. Wave 1 (dead-code clean-up) started in worktree wave1.
