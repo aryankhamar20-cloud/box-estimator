@@ -16,9 +16,9 @@ function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
   var cards=COMPANIES.map(function(c){
     var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
-    var ini=(c.name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+    var ini=SafeUI.initials(c.name);
     return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+esc(c.id)+'"'+(c.archived?' style="opacity:.6"':'')+'>'
-      +'<div class="company-avatar">'+ini+'</div>'
+      +'<div class="company-avatar">'+esc(ini)+'</div>'
       +'<div style="flex:1;min-width:0">'
         +'<div class="fw7 tx-md">'+esc(c.name)+'</div>'
         +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
@@ -181,10 +181,10 @@ function toggleCompanyDropdown() {
 }
 function _saveSession() { try{localStorage.setItem('ms_session',JSON.stringify({uid:(CURRENT_USER||{}).id,cid:CURRENT_COMPANY_ID}));}catch(e){} }
 function _loadSession() {
-  try { var lc=localStorage.getItem('ms_last_company'); if(lc) CURRENT_COMPANY_ID=lc; } catch(e){}
+  try { var lc=localStorage.getItem('ms_last_company'); if(lc && SU.isSafeId(lc)) CURRENT_COMPANY_ID=lc; } catch(e){}
   try {
     var raw=localStorage.getItem('ms_session'); if(!raw) return;
-    var s=JSON.parse(raw);
+    var s=Safe.parseJSON(raw,null); if(!s||typeof s!=='object') return;
     if(s.uid) CURRENT_USER=USERS.find(function(u){return u.id===s.uid;})||null;
     if(s.cid && COMPANIES.some(function(c){return c.id===s.cid && !c.archived;})) CURRENT_COMPANY_ID=s.cid;
   } catch(e){}
@@ -216,7 +216,7 @@ function showLoginScreen() {
   var el=document.createElement('div'); el.id='login-screen';
   el.style.cssText='position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--o-bg);z-index:9999;';
   el.innerHTML='<div class="o-login">'
-    +'<div class="o-login-logo"><span class="o-login-mark">'+(window.O_SOLAR_MARK||'')+'</span>'
+    +'<div class="o-login-logo"><span class="o-login-mark">'+Safe.raw(window.O_SOLAR_MARK||'')+'</span>'  /* constant SVG built in js/shell.js, no stored data */
     +'<div class="o-login-word">'+((typeof esc==='function')?esc(CO.name||'MY SOLAR'):'MY SOLAR')+'</div><div class="o-login-sub">Box Estimator 360</div></div>'
     +'<span class="o-login-lbl">Choose your account</span>'
     +'<div id="login-users"></div>'
@@ -257,11 +257,11 @@ function _renderLoginUsers() {
   var c=document.getElementById('login-users'); if(!c) return;
   if(!USERS.length){ _renderFirstRun(c); return; }
   c.innerHTML=USERS.map(function(u){
-    var ini=u.name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+    var ini=SafeUI.initials(u.name);
     return '<div data-uid="'+esc(u.id)+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
-      +'<div style="width:40px;height:40px;border-radius:50%;background:'+(u.color||'var(--A)')+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">'+ini+'</div>'
+      +'<div style="width:40px;height:40px;border-radius:50%;background:'+(Safe.css(u.color)||'var(--A)')+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">'+esc(ini)+'</div>'
       +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+esc(u.name)+'</div>'
-      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+esc(u.role)+'</div></div>';
+      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+esc(SafeUI.role(u.role))+'</div></div>';
   }).join('');
   c.querySelectorAll('.lu-card').forEach(function(el){
     el.addEventListener('click',function(){selectLoginUser(el.dataset.uid);});
@@ -353,19 +353,20 @@ function openAddCompany() {
 function rManageUsers() {
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">🔒</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
-    var ini = u.name.split(' ').map(function(w){return w[0]||'';}).join('').toUpperCase().slice(0,2);
-    var roleColors = {Admin:'var(--A)',Manager:'var(--info)',Sales:'var(--ok)',Viewer:'var(--o-text3)'};
-    var rc = roleColors[u.role]||'var(--o-text3)';
-    return '<tr onclick="openEditUser(\''+u.id+'\')" style="cursor:pointer">'+
-      '<td><div class="user-avatar" style="background:'+( u.color||'var(--A)')+'">'+ini+'</div></td>'+
+    var ini = SafeUI.initials(u.name);
+    var role = SafeUI.role(u.role);                               // only admin | manager | user is ever shown or used
+    var roleColors = {Admin:'var(--A)',Manager:'var(--info)',Sales:'var(--ok)',Viewer:'var(--o-text3)'};   // (keys never match the lower-case roles: same grey badge as before)
+    var rc = Safe.css(Object.prototype.hasOwnProperty.call(roleColors,role)?roleColors[role]:'')||'var(--o-text3)';
+    return '<tr onclick="'+Safe.call('openEditUser',u.id)+'" style="cursor:pointer">'+
+      '<td><div class="user-avatar" style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
       '<td><div class="fw7">'+esc(u.name)+'</div>'+(u.email?'<div class="tx-xs tx-m">'+esc(u.email)+'</div>':'')+
       '</td>'+
-      '<td><span class="badge" style="background:'+rc+'22;color:'+rc+';border-color:'+rc+'44">'+esc(u.role)+'</span></td>'+
-      '<td class="tx-sm">'+(u.companyIds||[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="tag">'+esc(cx.name)+'</span>':cid;}).join(' ')+'</td>'+
+      '<td><span class="badge" style="background:'+rc+'22;color:'+rc+';border-color:'+rc+'44">'+esc(role)+'</span></td>'+
+      '<td class="tx-sm">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="tag">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
       '<td class="td-c"><span class="badge '+(u.pin?'badge-ok':'badge-neu')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
       '<td onclick="event.stopPropagation()" class="td-actions">'+
-        '<button class="xs bG" onclick="event.stopPropagation();openEditUser(\''+u.id+'\')">Edit</button> '+
-        (USERS.length>1?'<button class="xs bR" onclick="event.stopPropagation();deleteUser(\''+u.id+'\')">Del</button>':'')+
+        '<button class="xs bG" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">Edit</button> '+
+        (USERS.length>1?'<button class="xs bR" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">Del</button>':'')+
       '</td>'+
     '</tr>';
   }).join('');
@@ -392,7 +393,7 @@ function _openUserModal(u) {
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
-    return '<span class="co-btn" data-col="'+c+'" style="display:inline-block;width:22px;height:22px;border-radius:50%;background:'+c+';cursor:pointer;border:2.5px solid '+(isSel?'#000':'transparent')+'"></span>';
+    return '<span class="co-btn" data-col="'+Safe.attr(c)+'" style="display:inline-block;width:22px;height:22px;border-radius:50%;background:'+Safe.css(c)+';cursor:pointer;border:2.5px solid '+(isSel?'#000':'transparent')+'"></span>';
   }).join('');
   openMo('user-mo',u?'Edit User':'Add User',
     '<div class="mo-field-group">'
@@ -400,13 +401,13 @@ function _openUserModal(u) {
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role" class="finp"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+(u&&u.color?u.color:colors[0])+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
     function(){
       var name=(document.getElementById('u-name')||{}).value||''; if(!name.trim()){toast('Name required','warning');return;}
-      var role=(document.getElementById('u-role')||{}).value||'user';
+      var role=SafeUI.role((document.getElementById('u-role')||{}).value);
       var pin=(document.getElementById('u-pin')||{}).value||'';
-      var color=(document.getElementById('u-color')||{}).value||colors[0];
+      var color=Safe.css((document.getElementById('u-color')||{}).value)||colors[0];
       var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked,#mo-b input[type=checkbox]:checked').forEach(function(cb){ if(cIds.indexOf(cb.value)<0) cIds.push(cb.value); });
       if(!cIds.length) cIds=[activeCompanies()[0].id];
       if(pin==='' && !u){ toast('A PIN of 4 to 8 digits is required for a new user.','warning'); return; }
@@ -440,7 +441,11 @@ function _trackRecent(page, label) {
   _renderRecentBtn();
 }
 function _loadRecent() {
-  try { var r=localStorage.getItem('ms_recent'); if(r) _recentPages=JSON.parse(r); } catch(e){}
+  try {
+    var r=Safe.parseJSON(localStorage.getItem('ms_recent'),[]);
+    // keep only well-formed entries: page = a short lower-case page name, label = text
+    _recentPages=(Array.isArray(r)?r:[]).filter(function(x){ return x && typeof x==='object' && /^[a-z]{2,20}$/.test(String(x.page)) && isFinite(+x.time); }).slice(0,10);
+  } catch(e){}
 }
 function _renderRecentBtn() {
   var cnt = document.getElementById('recent-cnt');
@@ -455,10 +460,10 @@ function toggleRecentPanel() {
     dd.innerHTML = '<div style="padding:8px 14px;font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--bd2)">Recently Viewed</div>'
       + (_recentPages.length ? _recentPages.map(function(r){
           var ago = _timeAgo(r.time);
-          return '<div data-page="'+r.page+'" class="recent-item" style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px" onclick="go(\''+r.page+'\');toggleRecentPanel()">'
-            +'<span style="font-size:16px">'+_pageIcon(r.page)+'</span>'
+          return '<div data-page="'+esc(r.page)+'" class="recent-item" style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px" onclick="'+Safe.call('go',r.page)+';toggleRecentPanel()">'
+            +'<span style="font-size:16px">'+esc(_pageIcon(r.page))+'</span>'
             +'<div style="flex:1"><div style="font-weight:600;color:var(--t0)">'+esc(r.label)+'</div>'
-            +'<div style="font-size:11px;color:var(--t3)">'+ago+'</div></div>'
+            +'<div style="font-size:11px;color:var(--t3)">'+esc(ago)+'</div></div>'
             +'</div>';
         }).join('') : '<div style="padding:20px;text-align:center;color:var(--t3);font-size:13px">No recent pages</div>');
     setTimeout(function(){document.addEventListener('click',function _rdd(){dd.style.display='none';document.removeEventListener('click',_rdd);},{once:true});},10);
@@ -605,7 +610,7 @@ function _numOk(n) {
 const fmt  = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0'; return Math.round(v).toLocaleString('en-IN'); };
 const fmtm = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0.00'; return v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); };
 const fd   = (n, d=1) => (+n||0).toFixed(d);
-const esc  = s => { if(s===null||s===undefined) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+const esc  = Safe.esc;   // HTML text and quoted attribute values (js/safe.js). Never use it inside onclick="..." strings: Safe.call / Safe.js there.
 // Local calendar date (IST 00:00-05:30 must not give yesterday). Logic lives in js/sales-utils.js.
 const today = () => SalesUtils.todayLocal();
 
@@ -659,12 +664,16 @@ var _SVG_PATHS = {
   box:      '<path d="M10 2l8 4v8l-8 4-8-4V6z"/><path d="M10 2v16M2 6l8 4 8-4"/>'
 };
 function svgIcon(name, size) {
-  var s = size || 16;
-  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(_SVG_PATHS[name]||'')+'</svg>';
+  var s = Safe.num(size, 16);
+  var path = Object.prototype.hasOwnProperty.call(_SVG_PATHS, name) ? _SVG_PATHS[name] : '';   // constant markup from the table above
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+Safe.raw(path)+'</svg>';
 }
-// icon button with title + aria-label; the handler gets the record id through data-id
+// icon button with title + aria-label; the handler gets the record id through data-id.
+// fn is the NAME of a function written in our own code (never data); anything else is refused.
 function iconBtn(name, label, fn, id, cls) {
-  return '<button type="button" class="xs'+(cls?' '+cls:'')+'" data-id="'+esc(id)+'" onclick="'+fn+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+'</button>';
+  if (!/^[A-Za-z_$][\w$]*$/.test(String(fn))) fn = 'void';
+  // REVIEW-accepted: fn is a function NAME written in our own code and checked above; the record id travels in data-id
+  return '<button type="button" class="xs'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(fn)+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+'</button>';
 }
 
 // One status helper for every badge (soft look: tint + dark text, existing classes only)
@@ -674,7 +683,7 @@ function stLabel(s) { s = String(s||''); return s.charAt(0).toUpperCase() + s.sl
 function stBadge(kind, status) {
   var map = kind === 'invoice' ? INV_ST_CLASS : QUOTE_ST_CLASS;
   var st = kind === 'invoice' ? String(status||'unpaid') : SalesUtils.normStatus(status);
-  return '<span class="'+(kind==='invoice'?'badge ':'tag ')+(map[st]||'badge-neu')+'">'+esc(stLabel(st))+'</span>';
+  return '<span class="'+(kind==='invoice'?'badge ':'tag ')+Safe.attr(Object.prototype.hasOwnProperty.call(map,st)?map[st]:'badge-neu')+'">'+esc(stLabel(st))+'</span>';
 }
 // live (not void) records
 function _liveQuotes() { return (DB.quotes||[]).filter(function(q){ return q.status !== 'void'; }); }
@@ -746,7 +755,7 @@ function catTag(c) {
     'HYBRID':'tA', 'SOLAR':'tA', 'DC':'tB', 'AC':'tT'
   };
   const key = Object.keys(m).find(k => c && c.toUpperCase().includes(k.toUpperCase()));
-  return '<span class="tag '+(key?m[key]:'tA')+'">'+esc(c)+'</span>';
+  return '<span class="tag '+Safe.attr(key?m[key]:'tA')+'">'+esc(c)+'</span>';
 }
 
 /* ══════════════════════════════════════════════════════
@@ -766,7 +775,7 @@ function openTmplPicker(){
         cb.map(function(t){
           var cost=tmplCost(t);
           var mp=t.items.filter(function(i){return !tmplRate(i);}).length;
-          return '<div onclick="_tpPick(\''+t.id+'\')" style="padding:10px 12px;border:1.5px solid var(--bdr);border-radius:var(--r2);cursor:pointer;background:var(--s0)" '+
+          return '<div onclick="'+Safe.call('_tpPick',t.id)+'" style="padding:10px 12px;border:1.5px solid var(--bdr);border-radius:var(--r2);cursor:pointer;background:var(--s0)" '+
             'onmouseover="this.style.borderColor=\'var(--A)\';this.style.background=\'var(--Alt)\'" '+
             'onmouseout="this.style.borderColor=\'var(--bdr)\';this.style.background=\'var(--s0)\'">'+
             '<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--t3);margin-bottom:2px">'+esc(t.cat)+'</div>'+
@@ -870,7 +879,9 @@ function go(pg) {
   const renders = { dash:rDash, build:rBuild, quotes:rQuotes, purchase:rPurchase, invoices:rInvoices, price:rPrice, masters:rMasters, pricelist:rPricelist, users:rManageUsers, companies:rManageCompanies, profile:rProfile, settings:_rAppSettings, customers:rCustomers };
   if (pg==='invoices' && _prevPage!=='invoices') { invFilter = 'all'; invSearch = ''; }
   if (pg==='masters' && _prevPage!=='masters') bomSearch = '';
-  document.getElementById('cnt').innerHTML = `<div class="fin">${(renders[pg]||rDash)()}</div>`;
+  // every page renderer returns MARKUP in which each stored value was escaped by its builder (esc / Safe.*)
+  var _render = Object.prototype.hasOwnProperty.call(renders, pg) ? renders[pg] : rDash;
+  document.getElementById('cnt').innerHTML = `<div class="fin">${Safe.raw(_render())}</div>`;
   _osbRestoreFocus();
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
@@ -887,7 +898,7 @@ function go(pg) {
     customers:`<button class="bA sm" onclick="openAddCustomer()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>Add Customer</button><button class="sm" onclick="exportCustomersCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
   };
     var _ta = document.getElementById('tbar-acts');
-  if (_ta) { _ta.innerHTML = acts[pg] || ''; }
+  if (_ta) { _ta.innerHTML = Safe.raw(Object.prototype.hasOwnProperty.call(acts, pg) ? acts[pg] : ''); }   // constant toolbar buttons defined above
   var _sb=document.getElementById('tbar-set-btn');
   if(_sb) _sb.classList.toggle('active', pg==='profile');
   var _ug=document.getElementById('undoBtn');
@@ -1236,9 +1247,9 @@ function rBreak(rows) {
   const cols = ['#c8700a','#0b6960','#1848a0','#6b21a8','#0e7490','#b31818'];
   return `<div class="dv"></div><div class="tx-xs fw7 tx-m mb2">COST BREAKDOWN</div>
   ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>`<div class="br-r">
-    <div style="width:7px;height:7px;border-radius:50%;background:${cols[i%cols.length]};flex-shrink:0"></div>
-    <div class="f1 tx-xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c}</div>
-    <div class="br-bar"><div class="br-fill" style="width:${(v/tot*100).toFixed(0)}%;background:${cols[i%cols.length]}"></div></div>
+    <div style="width:7px;height:7px;border-radius:50%;background:${Safe.css(cols[i%cols.length])};flex-shrink:0"></div>
+    <div class="f1 tx-xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c)}</div>
+    <div class="br-bar"><div class="br-fill" style="width:${(v/tot*100).toFixed(0)}%;background:${Safe.css(cols[i%cols.length])}"></div></div>
     <div class="mono" style="font-size:11px;min-width:58px;text-align:right">₹${fmt(v)}</div>
   </div>`).join('')}`;
 }
@@ -1670,8 +1681,6 @@ function voidPurchase(id) {
 
 function printPO(id) {
   const pur = DB.purchases.find(p=>p.id==id); if(!pur) return;
-  const W = window.open('','_blank');
-  if (!W || W.closed) { toast(' Popup blocked — allow popups in browser settings'); return; }
   function line(it){ return round2((+it.qty||0)*(+(it.pRate!==undefined?it.pRate:it.rate)||0)); }
   const tot = round2(pur.items.reduce((s,i)=>s+line(i),0));
   const rows = pur.items.map((it,i)=>{
@@ -1682,19 +1691,18 @@ function printPO(id) {
       '<td style="text-align:center">'+esc(String(it.qty))+'</td><td style="text-align:right">₹'+fmtm(rate)+'</td>'+
       '<td style="text-align:right;font-weight:600">₹'+fmtm(line(it))+'</td><td>'+esc(it.vendor||'—')+'</td><td>'+esc(it.poNote||it.note||'')+'</td></tr>';
   }).join('');
-  W.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PO-'+esc(pur.qno)+'</title>'+
-  "<style>body{font-family:'Segoe UI',Arial,sans-serif;font-size:11.5px;padding:22px;max-width:940px;margin:0 auto}"+
+  var poCss = "body{font-family:'Segoe UI',Arial,sans-serif;font-size:11.5px;padding:22px;max-width:940px;margin:0 auto}"+
   'table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#f0ede6;padding:6px 8px;font-size:10.5px;border:1px solid #d8d3c8;font-weight:700}'+
-  'td{padding:5px 8px;border:1px solid #e8e4dc}@media print{button{display:none}}</style></head><body>'+
+  'td{padding:5px 8px;border:1px solid #e8e4dc}@media print{button{display:none}}';
+  var poBody =
   '<h2 style="color:#c8700a;margin:0 0 4px">'+esc(CO.name||'MY SOLAR')+' — PURCHASE ORDER</h2>'+
   '<p style="color:#7a705e;font-size:11px;margin-bottom:12px">For Quote: '+esc(pur.qno)+' · '+esc(pur.title||'')+' · '+esc(pur.customer||'—')+' · '+esc(pur.date||'')+'</p>'+
   '<table><tr><th>#</th><th>Component</th><th>Spec</th><th>Brand</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th>Vendor</th><th>Note</th></tr>'+
   rows+
   '<tr style="background:#fdf0e0;font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
   '</table>'+
-  '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:#c8700a;color:#fff;border:none;cursor:pointer;border-radius:5px"> Print</button>'+
-  '</body></html>');
-  W.document.close();
+  '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:#c8700a;color:#fff;border:none;cursor:pointer;border-radius:5px"> Print</button>';
+  _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), poCss, poBody, ' Popup blocked — allow popups in browser settings');
 }
 
 /* ══════════════════════════════════════════════════════
@@ -2016,9 +2024,6 @@ function printInv(id) {
   if (inv.boms && inv.boms.length && inv.totals) { boms = inv.boms; T = inv.totals; }
   else if (q) { var qv = quoteView(q, {useStored:true}); boms = qv.boms; T = qv.totals; }
 
-  var W = window.open('','_blank');
-  if (!W || W.closed) { toast('⚠ Popup blocked — allow popups and retry'); return; }
-
   var tableHtml;
   if (boms && T) {
     tableHtml = '<div class="sec-hdr" style="margin-top:0">Invoice</div>' + priceTableHtml(boms, T) +
@@ -2030,12 +2035,8 @@ function printInv(id) {
       '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:#fff">₹' + fmtm(inv.amount) + '</td></tr></tbody></table></div>';
   }
 
-  var ST = '<' + 'style>', SE = '<' + '/style>';
-  W.document.write(
-    '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
-    '<title>Invoice ' + esc(inv.no) + '</title>' +
-    ST + printCss() + SE +
-    '</head><body><div class="pg">' +
+  var body =
+    '<div class="pg">' +
     printCoHeader() +
     '<div style="display:flex;justify-content:flex-end;align-items:flex-start;margin-bottom:20px">' +
       '<div class="doc-block">' +
@@ -2061,9 +2062,8 @@ function printInv(id) {
         '</div>'
       : '') +
     printFooter() +
-    '</div></body></html>'
-  );
-  W.document.close();
+    '</div>';
+  _openPrintWindow('Invoice ' + (inv.no == null ? '' : inv.no), printCss(), body, '⚠ Popup blocked — allow popups and retry');
 }
 
 
@@ -2121,7 +2121,8 @@ function openMo(a, b, c, d) {
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
   if(_moov){_moov.setAttribute('aria-label', title);_moov.removeAttribute('aria-hidden');}
-  document.getElementById('mo-b').innerHTML = body;
+  // body is dialog MARKUP built by the caller (every data value in it already went through esc / Safe.*); title is text (textContent above)
+  document.getElementById('mo-b').innerHTML = Safe.raw(body);
   document.getElementById('mo').classList.add('on');
   _moOk = ok || null;
   document.getElementById('mo-ok').style.display = ok ? '' : 'none';
@@ -2212,17 +2213,19 @@ var ML = {
 function _rAppSettings() {
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div></div>';
   function _ssel(id, val, opts) {
-    return '<select id="'+id+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
-      opts.map(function(o){return '<option value="'+o[0]+'"'+(String(val)===String(o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')+
+    return '<select id="'+esc(id)+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
+      opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
     '</select>';
   }
-  function _stgl(id, val, onchg) {
-    return '<label class="tgl"><input type="checkbox" id="'+id+'" '+(val?'checked':'')+' onchange="'+onchg+'"><span class="tgl-s"></span></label>';
+  // syncCOFromForm() reads every checkbox by id, so the handler is a constant (no code is passed in)
+  function _stgl(id, val) {
+    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
   }
+  // label and desc are plain text (escaped); ctrl is markup built right here from constants and numbers (Safe.raw)
   function _srow(label, desc, ctrl) {
     return '<div class="appl-section-row">' +
-      '<div class="appl-row-l"><div class="appl-row-t">'+label+'</div><div class="appl-row-d">'+desc+'</div></div>' +
-      '<div class="appl-row-r">'+ctrl+'</div>' +
+      '<div class="appl-row-l"><div class="appl-row-t">'+esc(label)+'</div><div class="appl-row-d">'+esc(desc)+'</div></div>' +
+      '<div class="appl-row-r">'+Safe.raw(ctrl)+'</div>' +
     '</div>';
   }
   return '' +
@@ -2235,7 +2238,7 @@ function _rAppSettings() {
           '<div class="appl-row-d">Controls radius of all UI components globally</div></div>'+
         '<div class="appl-row-r">'+
           '<div class="appl-seg" id="ui-shape-seg">'+
-            ['rounded','soft','sharp'].map(function(s){              return '<button class="appl-seg-btn'+(CO.uiShape===s?' on':'')+'" onclick="applyUIShape(\''+s+'\');document.querySelectorAll(\'#ui-shape-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
+            ['rounded','soft','sharp'].map(function(s){              return '<button class="appl-seg-btn'+(CO.uiShape===s?' on':'')+'" onclick="applyUIShape(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-shape-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
           '</div>'+
         '</div>'+
       '</div>'+
@@ -2244,7 +2247,7 @@ function _rAppSettings() {
           '<div class="appl-row-d">Solid, Outline, Gradient or Glass</div></div>'+
         '<div class="appl-row-r">'+
           '<div class="appl-seg" id="ui-btn-seg">'+
-            ['solid','outline','gradient','glass'].map(function(s){              return '<button class="appl-seg-btn'+(CO.btnStyle===s?' on':'')+'" onclick="applyBtnStyle(\''+s+'\');document.querySelectorAll(\'#ui-btn-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
+            ['solid','outline','gradient','glass'].map(function(s){              return '<button class="appl-seg-btn'+(CO.btnStyle===s?' on':'')+'" onclick="applyBtnStyle(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-btn-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
           '</div>'+
         '</div>'+
       '</div>'+
@@ -2253,7 +2256,7 @@ function _rAppSettings() {
           '<div class="appl-row-d">Controls all hover and transition animations</div></div>'+
         '<div class="appl-row-r">'+
           '<div class="appl-seg" id="ui-anim-seg">'+
-            ['off','fast','normal','slow'].map(function(s){              return '<button class="appl-seg-btn'+(CO.animSpeed===s?' on':'')+'" onclick="applyAnimSpeed(\''+s+'\');document.querySelectorAll(\'#ui-anim-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
+            ['off','fast','normal','slow'].map(function(s){              return '<button class="appl-seg-btn'+(CO.animSpeed===s?' on':'')+'" onclick="applyAnimSpeed(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-anim-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
           '</div>'+
         '</div>'+
       '</div>'+
@@ -2267,7 +2270,7 @@ function _rAppSettings() {
         '<div class="appl-row-r">'+
           '<select id="co-font" onchange="applyFontFamily(this.value)" style="font-size:12px;border:1.5px solid var(--bdr);border-radius:var(--ui-r);padding:5px 8px;background:var(--sf);color:var(--t1);cursor:pointer">'+
             [['system','System (SF Pro)'],['inter','Inter'],['roboto','Roboto'],['mono','Monospace']].map(function(f){
-              return '<option value="'+f[0]+'"'+(CO.fontFamily===f[0]?' selected':'')+'>'+f[1]+'</option>';
+              return '<option value="'+esc(f[0])+'"'+(CO.fontFamily===f[0]?' selected':'')+'>'+esc(f[1])+'</option>';
             }).join('')+
           '</select>'+
         '</div>'+
@@ -2283,7 +2286,7 @@ function _rAppSettings() {
         '<div class="appl-row-r">'+
           '<div class="appl-seg" id="ui-sidebar-seg">'+
             [['show','Show'],['hide','Hide'],['auto','Auto']].map(function(s){
-              return '<button class="appl-seg-btn'+(CO.sidebarMode===s[0]?' on':'')+'" onclick="applySidebarMode(\''+s[0]+'\');document.querySelectorAll(\'#ui-sidebar-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s[1]+'</button>';
+              return '<button class="appl-seg-btn'+(CO.sidebarMode===s[0]?' on':'')+'" onclick="applySidebarMode(\''+Safe.js(s[0])+'\');document.querySelectorAll(\'#ui-sidebar-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+esc(s[1])+'</button>';
             }).join('')+
           '</div>'+
         '</div>'+
@@ -2294,7 +2297,7 @@ function _rAppSettings() {
         '<div class="appl-row-r">'+
           '<div class="appl-seg" id="ui-density-seg">'+
             [['compact','Compact'],['comfortable','Default'],['spacious','Spacious']].map(function(s){
-              return '<button class="appl-seg-btn'+((CO.density||'comfortable')===s[0]?' on':'')+'" onclick="applyDensity(\''+s[0]+'\');document.querySelectorAll(\'#ui-density-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s[1]+'</button>';
+              return '<button class="appl-seg-btn'+((CO.density||'comfortable')===s[0]?' on':'')+'" onclick="applyDensity(\''+Safe.js(s[0])+'\');document.querySelectorAll(\'#ui-density-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+esc(s[1])+'</button>';
             }).join('')+
           '</div>'+
         '</div>'+
@@ -2305,22 +2308,22 @@ function _rAppSettings() {
     '<div class="appl-section">' +
       '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
       _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
-        _stgl('co-confirm-del', CO.confirmDelete!==false, 'CO.confirmDelete=this.checked;syncCOFromForm()')) +
+        _stgl('co-confirm-del', CO.confirmDelete!==false)) +
       _srow('Show GST on Quotes', 'Include GST calculation in quote summary panels',
-        _stgl('co-show-gst', CO.showGST!==false, 'CO.showGST=this.checked;syncCOFromForm()')) +
+        _stgl('co-show-gst', CO.showGST!==false)) +
       _srow('Round Totals', 'Round all quote totals to nearest rupee',
-        _stgl('co-round', !!CO.roundTotals, 'CO.roundTotals=this.checked;syncCOFromForm()')) +
+        _stgl('co-round', !!CO.roundTotals)) +
       _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(CO.autoSaveInt||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
     '</div>' +
     /* ── Quote Defaults ── */
     '<span class="appl-group" style="margin-top:20px"> Quote Defaults</span>' +
     '<div class="appl-section">' +
       '<div class="appl-section-hdr">Applied to every new estimate</div>' +
       _srow('GST Rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
-        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+coGstRate()+'" style="width:80px" class="finp" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" oninput="syncCOFromForm()"> %') +
       _srow('Default Discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+(CO.defaultDisc==null?0:CO.defaultDisc)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
     '</div>' +
     /* ── Display ── */
     '<span class="appl-group" style="margin-top:20px"> Display & Formatting</span>' +
@@ -2346,13 +2349,22 @@ function _rAppSettings() {
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
         ])) +
     '</div>' +
-    rDataSettings();
+    rDataSettings();   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
 }
 
+/* The company logo <img>. CO.logoData is stored data: only a png / jpeg / webp base64 data URL is ever put in src
+   (SafeUI.logoSrc refuses svg and every other scheme), the alt text is escaped. kind picks one of our own styles. */
+function _logoImg(kind) {
+  var src = SafeUI.logoSrc(CO.logoData);
+  if (!src) return '';
+  return '<img src="'+Safe.href(src,{data:true})+'" style="'+(kind==='profile'
+      ? 'max-height:80px;max-width:200px;object-fit:contain;border-radius:var(--ui-r);border:1.5px solid var(--bd2);padding:8px;background:#fff'
+      : kind==='preview' ? 'max-height:50px;max-width:120px;object-fit:contain'
+      : 'max-height:65px;max-width:150px;object-fit:contain')+'" alt="'+esc(CO.name||'Company Logo')+'">';
+}
 function rProfile() {
-  var logoPreview = CO.logoData
-    ? '<img src="'+CO.logoData+'" style="max-height:80px;max-width:200px;object-fit:contain;border-radius:var(--ui-r);border:1.5px solid var(--bd2);padding:8px;background:#fff" alt="\'+esc(CO.name||\'Company Logo\')+\'" >'
-    : '<div style="width:200px;height:80px;border:2px dashed var(--bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:12px;flex-direction:column;gap:4px"><span style="font-size:24px"></span><span>No logo uploaded</span></div>';
+  var logoPreview = _logoImg('profile')
+    || '<div style="width:200px;height:80px;border:2px dashed var(--bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:12px;flex-direction:column;gap:4px"><span style="font-size:24px"></span><span>No logo uploaded</span></div>';
 
   return '<div style="max-width:900px">'+
 
@@ -2363,7 +2375,7 @@ function rProfile() {
         '<div style="font-size:12.5px;color:var(--t2);margin-top:3px">Used on all quotations, proforma invoices and print headers</div>'+
     '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
       '<div style="margin-top:6px;display:flex;align-items:center;gap:8px">'+
-        (function(){
+        Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
           var sc=0;
           if(CO.name)sc++;if(CO.address)sc++;if(CO.phone)sc++;
           if(CO.gstin)sc++;if(CO.bank)sc++;if(CO.logoData)sc++;
@@ -2372,7 +2384,7 @@ function rProfile() {
           return '<div style="height:4px;width:90px;background:var(--s3);border-radius:2px;overflow:hidden">'+
             '<div style="height:100%;background:'+(pct>=80?'var(--T)':'var(--A)')+';width:'+pct+'%;border-radius:2px"></div>'+
           '</div><span style="font-size:11px;color:var(--t2)">'+pct+'% profile complete</span>';
-        })()+
+        })())+
       '</div>'+
       '</div>'+
       '<button onclick="saveCoProfile()" class="bA" style="padding:9px 22px;border-radius:var(--r2);cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px">&#x2713; Save Profile</button>'+
@@ -2527,9 +2539,15 @@ function rProfile() {
   '</div>';
 }
 
+/* Profile text field. label is our own constant markup (may contain &amp;); onchange is either 'syncCOFromForm()' or
+   'CO.<field>=this.value': the second form is turned into data-k + coField(this), so no code string is ever copied
+   into the page from the caller. */
+var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1};
+function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
-  return '<div><span class="lbl">'+label+'</span>' +
-    '<input id="'+id+'" class="finp" value="'+esc(val||'')+'" placeholder="'+(placeholder||'')+'" oninput="'+onchange+'" ' +
+  var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
+  return '<div><span class="lbl">'+Safe.raw(label)+'</span>' +
+    '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'" ' +
     'style="margin-top:3px" ' +
     '>'+
     '</div>';
@@ -2537,8 +2555,8 @@ function pFld(label, id, val, onchange, placeholder) {
 
 function logoPos(val, label, current) {
   var on = (current === val);
-  return '<label style="display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:7px 10px;background:'+(on?'var(--Alt)':'var(--s1)')+';border:1.5px solid '+(on?'var(--A)':'var(--bdr)')+';border-radius:var(--r);font-size:12.5px;font-weight:'+(on?'700':'500')+';transition:.12s" onclick="CO.logoPos=\''+val+'\';go(\'profile\')">'+
-    '<input type="radio" name="co-lp" value="'+val+'"'+(on?' checked':'')+' style="accent-color:var(--A)"> '+label+'</label>';
+  return '<label style="display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:7px 10px;background:'+(on?'var(--Alt)':'var(--s1)')+';border:1.5px solid '+(on?'var(--A)':'var(--bdr)')+';border-radius:var(--r);font-size:12.5px;font-weight:'+(on?'700':'500')+';transition:.12s" onclick="CO.logoPos=\''+Safe.js(val)+'\';go(\'profile\')">'+
+    '<input type="radio" name="co-lp" value="'+esc(val)+'"'+(on?' checked':'')+' style="accent-color:var(--A)"> '+esc(label)+'</label>';
 }
 
 function syncCOFromForm() {
@@ -2584,7 +2602,7 @@ function saveCoProfile(){
     if(!logoOk){
       CO.logoData=oldLogo;
       var prev=document.getElementById('logo-preview');
-      if(prev) prev.innerHTML=oldLogo?'<img src="'+oldLogo+'" style="max-height:80px;max-width:200px;object-fit:contain" alt="Company logo">':'<span class="tx-m">No logo</span>';
+      if(prev) prev.innerHTML=SafeUI.logoSrc(oldLogo)?'<img src="'+Safe.href(SafeUI.logoSrc(oldLogo),{data:true})+'" style="max-height:80px;max-width:200px;object-fit:contain" alt="Company logo">':'<span class="tx-m">No logo</span>';
     }
   }
   if(!lsWrite(_ckey('co'),JSON.stringify(_coRecord()),'the company profile')) return;
@@ -2608,8 +2626,7 @@ function refreshProfileStatus() {
 }
 
 function coHeaderPreview() {
-  var logoHtml = CO.logoData ?
-    '<img src="'+CO.logoData+'" style="max-height:50px;max-width:120px;object-fit:contain" alt="\'+esc(CO.name||\'Company Logo\')+\'" >' : '';
+  var logoHtml = _logoImg('preview');
   var pos = CO.logoPos;
   var nameBlock = '<div style="font-size:16px;font-weight:800;color:var(--A)">'+esc(CO.name)+'</div>' +
     '<div style="font-size:10px;color:var(--t2);margin-top:2px">'+esc(CO.tagline)+'</div>' +
@@ -2628,6 +2645,7 @@ function coHeaderPreview() {
 function uploadLogo(input) {
   var file = input.files[0];
   if (!file) return;
+  if (!/^image\//i.test(file.type || '')) { toast('Please choose an image file (PNG, JPG or WEBP).', 'warning'); return; }
   if (file.size > 3 * 1024 * 1024) {
     toast(' Logo too large — use an image under 3MB');
     return;
@@ -2646,11 +2664,18 @@ function uploadLogo(input) {
       CO.logoData = canvas.toDataURL('image/png', 0.85);
       applyLogoPreview();
     };
-    img.onerror = function() { CO.logoData = raw; applyLogoPreview(); };
+    // the picture could not be decoded: keep the original only when it is a plain png / jpeg / webp data URL
+    img.onerror = function() {
+      if (!SafeUI.logoSrc(raw)) { toast('That file is not a usable logo image (use PNG, JPG or WEBP).', 'warning'); return; }
+      CO.logoData = raw; applyLogoPreview();
+    };
+    // REVIEW-accepted: raw is the data URL of the file the user just picked; it is only decoded by an off-screen Image
+    // (to be redrawn as PNG on a canvas), never inserted into the page, and only an image/* data URL is accepted.
+    if (!/^data:image\//i.test(String(raw))) { toast('That file is not an image.', 'warning'); return; }
     img.src = raw;
     function applyLogoPreview() {
       var prev = document.getElementById('logo-preview');
-      if (prev) prev.innerHTML = '<img src="'+CO.logoData+'" style="max-height:80px;max-width:200px;object-fit:contain;border-radius:var(--ui-r);border:1.5px solid var(--bd2);padding:8px;background:#fff" alt="\'+esc(CO.name||\'Company Logo\')+\'" >';
+      if (prev) prev.innerHTML = _logoImg('profile');
       var hp = document.getElementById('co-hdr-preview');
       if (hp) hp.innerHTML = coHeaderPreview();
       var rmv = document.getElementById('logo-remove-btn');
@@ -2869,7 +2894,7 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
       '<td style="padding:7px 10px;text-align:center;font-weight:600">'+esc(String(it.qty))+'</td>'+
       '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;color:var(--t2)">₹'+fmtm(li.unitCost)+'</td>'+
       '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:600;color:var(--t0)">₹'+fmtm(li.cost)+'</td>'+
-      '<td style="padding:7px 10px;text-align:center;font-size:12px;color:var(--A)">'+li.markup+'%</td>'+
+      '<td style="padding:7px 10px;text-align:center;font-size:12px;color:var(--A)">'+Safe.num(li.markup,0)+'%</td>'+
       '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:700;color:var(--T)">₹'+fmtm(li.amount)+'</td>'+
     '</tr>';
   }).join('');
@@ -2907,7 +2932,7 @@ function showBomBreakdown(tmplId) {
   var t = gBom(tmplId); if (!t) return;
   if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
   openMo(
-    '📊 Cost Breakdown — '+esc(t.n),
+    '📊 Cost Breakdown — '+t.n,   // dialog title is set with textContent: no esc() here
     '<div style="font-size:12px;color:var(--t2);margin-bottom:10px">'+esc(t.specs)+'</div>'+
     bomCostBreakdown(t, BLD.margin),
     null
@@ -2920,7 +2945,7 @@ function showBomBreakdownForQuote(bomIdx) {
   if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
   var mgn = (bom.margin!==null&&bom.margin!==undefined) ? bom.margin : BLD.margin;
   openMo(
-    '📊 Cost Breakdown — '+esc(bom.name),
+    '📊 Cost Breakdown — '+bom.name,   // dialog title is set with textContent: no esc() here
     bomCostBreakdown(bom, mgn),
     null
   );
@@ -2967,9 +2992,9 @@ function rStep1(){
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
           (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' landing</div>':'')+
           '<div class="tc-actions">'+
-            '<button class="tc-btn-add'+(already?' tc-btn-added':'')+' sm" onclick="s1AddBom(this.dataset.id)" data-id="'+t.id+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
-            '<button class="tc-btn-prev sm" onclick="s1Preview(this.dataset.id)" data-id="'+t.id+'">Preview</button>'+
-            (_userCan('view_cost')?'<button class="tc-btn-cost sm" onclick="showBomBreakdown(this.dataset.id)" data-id="'+t.id+'">Cost</button>':'')+
+            '<button class="tc-btn-add'+(already?' tc-btn-added':'')+' sm" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
+            '<button class="tc-btn-prev sm" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
+            (_userCan('view_cost')?'<button class="tc-btn-cost sm" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
           '</div>'+
         '</div>';
       }).join('')+
@@ -2988,8 +3013,8 @@ function rStep1(){
         '<input value="'+esc(b.name)+'" title="'+esc(b.name)+'" style="flex:1;border:none;background:transparent;font-weight:600;font-family:var(--ft);color:var(--t0);font-size:12px;color:var(--t0);outline:none;min-width:0;width:0;text-overflow:ellipsis;overflow:hidden" oninput="BLD.boms['+i+'].name=this.value;this.title=this.value">'+
         '<span style="font-size:11px;color:var(--t2);white-space:nowrap">'+(b.items||[]).length+' items</span>'+
         '<span style="font-size:11px;color:var(--t3)">×</span>'+
-        '<input type="number" value="'+(b.qty||1)+'" min="1" style="width:34px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);background:var(--sf);color:var(--t0);font-family:var(--ft);border:1.5px solid var(--bdr);border-radius:var(--r)" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
-        (_userCan('view_cost')?'<input type="number" value="'+(b.margin!==null&&b.margin!==undefined?b.margin:'')+'" min="0" max="100" style="width:48px;text-align:right;font-size:11.5px;padding:2px 5px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--sf);color:var(--t0);font-family:var(--ft)" placeholder="'+BLD.margin+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
+        '<input type="number" value="'+(Safe.num(b.qty,1)||1)+'" min="1" style="width:34px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);background:var(--sf);color:var(--t0);font-family:var(--ft);border:1.5px solid var(--bdr);border-radius:var(--r)" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
+        (_userCan('view_cost')?'<input type="number" value="'+Safe.num(b.margin,'')+'" min="0" max="100" style="width:48px;text-align:right;font-size:11.5px;padding:2px 5px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--sf);color:var(--t0);font-family:var(--ft)" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
         '<span style="font-size:10px;color:var(--t3)">%</span>':'')+
         (BLD.boms.length>1?'<button onclick="removeBOM('+i+')" style="border:none;background:none;cursor:pointer;color:var(--R);font-size:13px;padding:0 3px">\u00d7</button>':'')+
       '</div>';
@@ -3049,7 +3074,7 @@ function s1Preview(tmplId){
       '<td style="padding:5px 8px;text-align:right;font-family:monospace;font-weight:600">\u20b9'+fmtm(round2(it.qty*r))+'</td>':'')+
     '</tr>';
   }).join('');
-  openMo(esc(t.n)+' \u2014 Preview',
+  openMo(t.n+' \u2014 Preview',   // title is set with textContent: no esc() here
     '<div style="color:var(--t2);font-size:12px;margin-bottom:10px">'+esc(t.specs)+'</div>'+
     '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
     '<thead style="background:var(--s2)"><tr>'+
@@ -3094,8 +3119,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   var prodOptsStr='';
   var cats=[]; DB.products.forEach(function(p){if(cats.indexOf(p.cat)<0)cats.push(p.cat);});
   cats.forEach(function(c){
-    prodOptsStr+='<optgroup label="'+c+'">';
-    DB.products.filter(function(p){return p.cat===c;}).forEach(function(p){prodOptsStr+='<option value="'+p.id+'">'+esc(p.n)+'</option>';});
+    prodOptsStr+='<optgroup label="'+esc(c)+'">';
+    DB.products.filter(function(p){return p.cat===c;}).forEach(function(p){prodOptsStr+='<option value="'+esc(p.id)+'">'+esc(p.n)+'</option>';});
     prodOptsStr+='</optgroup>';
   });
 
@@ -3106,22 +3131,22 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     // Build brand opts with price-awareness
     var pricedB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]!==undefined;});
     var otherB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]===undefined;});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+_dBid+'" selected style="color:var(--t3)">'+((_dBObj)?esc(_dBObj.n):_dBid)+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+b.id+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
-      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+b.id+'"'+(r.bid===b.id?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
-    var prodOpts2=prodOptsStr.replace('value="'+r.pid+'"','value="'+r.pid+'" selected');
-    return '<tr id="btr'+r.id+'">'+
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected style="color:var(--t3)">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
+      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
+    var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
+    return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td style="color:var(--t3);font-size:11px;text-align:center">'+(i+1)+'</td>'+
-      '<td><select style="min-width:155px;font-size:12.5px;font-weight:600" onchange="onProd(this,'+r.id+')">'+prodOpts2+'</select>'+
+      '<td><select style="min-width:155px;font-size:12.5px;font-weight:600" onchange="onProd(this,'+Safe.num(r.id,0)+')">'+prodOpts2+'</select>'+
         '<div style="font-size:9.5px;color:var(--t3);padding:1px 4px">'+(prod?esc(prod.spec):'')+'</div></td>'+
-      '<td><select id="bbr'+r.id+'" onchange="onBrand('+r.id+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
-      '<td><input type="number" min="0" step="'+qtyStep(r.pid)+'" value="'+r.qty+'" style="width:60px;text-align:center" id="bqt'+r.id+'" onchange="onQty('+r.id+',this.value)"></td>'+
+      '<td><select id="bbr'+Safe.num(r.id,0)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
+      '<td><input type="number" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+Safe.num(r.qty,0)+'" style="width:60px;text-align:center" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td style="text-align:right"><div class="flex ic g1" style="justify-content:flex-end">'+
-        '<input type="number" min="0" step="0.01" value="'+r.rate+'" id="brt'+r.id+'" class="'+(isC?'cr':'')+'" style="width:72px;text-align:right;font-size:12.5px" onchange="onRate('+r.id+',+this.value)">'+
-        (isC?'<span class="rate-reset" onclick="resetRate('+r.id+')" title="Reset to price matrix">&#x21BA;</span>':'')+
+        '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="'+(isC?'cr':'')+'" style="width:72px;text-align:right;font-size:12.5px" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
+        (isC?'<span class="rate-reset" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix">&#x21BA;</span>':'')+
       '</div></td>':'')+
-      '<td class="mono tx-r" id="bsell'+r.id+'" style="min-width:60px;text-align:right;font-size:12px;color:var(--T)">\u20b9'+fmtm(rowSell)+'</td>'+
-      '<td><input value="'+esc(r.note||'')+'" placeholder="Note" style="font-size:11.5px;min-width:70px" onchange="onNote('+r.id+',this.value)"></td>'+
-      '<td><button class="xs bR" onclick="delRow('+r.id+')">\u00d7</button></td>'+
+      '<td class="mono tx-r" id="bsell'+Safe.num(r.id,0)+'" style="min-width:60px;text-align:right;font-size:12px;color:var(--T)">\u20b9'+fmtm(rowSell)+'</td>'+
+      '<td><input value="'+esc(r.note||'')+'" placeholder="Note" style="font-size:11.5px;min-width:70px" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><button class="xs bR" onclick="delRow('+Safe.num(r.id,0)+')">\u00d7</button></td>'+
     '</tr>';
   }).join('');
 
@@ -3144,9 +3169,9 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
             '<td style="padding:4px 0;font-weight:'+(isAct?'700':'500')+';cursor:pointer">'+
             '\u25b6 '+esc(bs.bom.name)+' <button onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" style="border:none;background:none;cursor:pointer;color:var(--B);font-size:10.5px;padding:1px 4px;font-family:inherit;font-weight:700">[\ud83d\udcca]</button>'+
             '</td>'+
-            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+bs.bom.items.length+'</td>'+
-            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+bs.bomQty+'</td>'+
-            (_userCan('view_cost')?'<td style="padding:4px 0;text-align:right;color:var(--A)">'+bmg+'%</td>'+
+            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+Safe.num(bs.bom.items.length,0)+'</td>'+
+            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+Safe.num(bs.bomQty,1)+'</td>'+
+            (_userCan('view_cost')?'<td style="padding:4px 0;text-align:right;color:var(--A)">'+Safe.num(bmg,0)+'%</td>'+
             '<td style="padding:4px 0;text-align:right;font-family:monospace;color:var(--t2)">\u20b9'+fmtm(bs.cost)+'</td>':'')+
             '<td style="padding:4px 0;text-align:right;font-family:monospace;font-weight:700;color:var(--T)">\u20b9'+fmtm(bs.sell)+'</td>'+
           '</tr>';
@@ -3165,7 +3190,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="lbl mb2">Quotation Details</div>'+
         '<div class="gr3 bld-hdr-grid" style="gap:8px;margin-bottom:8px">'+
           '<div><span class="lbl">Quote No.</span><input id="b-qno" value="'+esc(BLD.qno)+'" oninput="BLD.qno=this.value"></div>'+
-          '<div><span class="lbl">Date</span><input type="date" id="b-dt" value="'+BLD.date+'" oninput="BLD.date=this.value"></div>'+
+          '<div><span class="lbl">Date</span><input type="date" id="b-dt" value="'+esc(BLD.date)+'" oninput="BLD.date=this.value"></div>'+
           '<div><span class="lbl">Title</span><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
         '<div class="gr2" style="gap:8px">'+
@@ -3177,7 +3202,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div style="display:flex;align-items:center;border-bottom:1.5px solid var(--bdr);overflow-x:auto;background:var(--s1)">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input value="'+esc(bom.name)+'" style="border:none;background:transparent;font-weight:700;font-size:13px;color:var(--t0);outline:none;min-width:80px;max-width:160px" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m" style="white-space:nowrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl" style="margin:0;white-space:nowrap">QTY</span>'+'<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+'<button onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">&minus;</button>'+'<input type="number" value="'+(bom.qty||1)+'" min="1" style="width:36px;text-align:center;font-size:12.5px;font-weight:700;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:2px 0" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl" style="margin:0;white-space:nowrap">&#8226; BOM MARKUP%</span>'+'<input type="number" value="'+(bom.margin!==null&&bom.margin!==undefined?bom.margin:'')+'" min="0" max="100" placeholder="'+BLD.margin+'" style="width:52px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" style="font-size:12px;max-width:120px;padding:3px 8px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)"><option value="">Batch Brand&hellip;</option>'+ab.map(function(b){return '<option value="'+b.id+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button class="sm" onclick="batchBrand()">Apply</button>'+'<button class="sm" onclick="addRow()">+ Row</button>'+'<button class="sm bR" onclick="clearBom()">Clear</button>'+'<button class="sm" onclick="saveBomAsTemplate()" title="Save as template">&#128190; Tmpl</button>'+'<button class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">&#8635; Refresh prices</button>'+(_userCan('view_cost')?'<button class="sm bB" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">&#128202; Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input value="'+esc(bom.name)+'" style="border:none;background:transparent;font-weight:700;font-size:13px;color:var(--t0);outline:none;min-width:80px;max-width:160px" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m" style="white-space:nowrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl" style="margin:0;white-space:nowrap">QTY</span>'+'<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+'<button onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" style="width:36px;text-align:center;font-size:12.5px;font-weight:700;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:2px 0" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl" style="margin:0;white-space:nowrap">&#8226; BOM MARKUP%</span>'+'<input type="number" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" style="width:52px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" style="font-size:12px;max-width:120px;padding:3px 8px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)"><option value="">Batch Brand&hellip;</option>'+ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button class="sm" onclick="batchBrand()">Apply</button>'+'<button class="sm" onclick="addRow()">+ Row</button>'+'<button class="sm bR" onclick="clearBom()">Clear</button>'+'<button class="sm" onclick="saveBomAsTemplate()" title="Save as template">&#128190; Tmpl</button>'+'<button class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">&#8635; Refresh prices</button>'+(_userCan('view_cost')?'<button class="sm bB" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">&#128202; Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div style="overflow-x:auto"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th style="width:22px">#</th><th style="min-width:155px">Product</th>'+
@@ -3205,11 +3230,11 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       (BLD.boms.length>1?'<div style="font-size:11.5px;color:var(--B);padding:5px 8px;background:var(--Blt);border-radius:var(--r);margin-bottom:4px">'+BLD.boms.length+' BOMs combined</div>':'')+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
-      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" style="cursor:pointer" id="gst-c-lbl">'+gstLabel()+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
+      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" style="cursor:pointer" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span class="fw7">NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m" style="margin-top:4px">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
-      '<div class="mg-row"><input type="range" id="mg-rng" min="0" max="80" value="'+BLD.margin+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+BLD.margin+'%</div></div>':'')+
+      '<div class="mg-row"><input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
       rBreak(_allRows)+
     '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
       '<button class="sm bG" onclick="BLD.step=1;go(\'build\')">← Back</button>'+
@@ -3251,18 +3276,18 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         (vc?'<button onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" style="border:none;background:var(--Blt);color:var(--B);cursor:pointer;font-size:10.5px;padding:2px 7px;border-radius:10px;font-family:inherit;font-weight:700" title="Cost breakdown">📊 Breakdown</button>':'')+
         '</div>'+
       '</td>'+
-      '<td style="padding:9px 12px;text-align:center;font-weight:600;color:var(--t2)">'+bom.items.length+'</td>'+
+      '<td style="padding:9px 12px;text-align:center;font-weight:600;color:var(--t2)">'+Safe.num(bom.items.length,0)+'</td>'+
       '<td style="padding:8px 10px;text-align:center">'+
         '<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+
         '<button onclick="setBomQty('+i+',Math.max(1,(BLD.boms['+i+'].qty||1)-1));event.stopPropagation()" style="border:none;background:var(--s2);cursor:pointer;padding:3px 7px;font-size:13px;line-height:1;font-weight:700;color:var(--t1)">−</button>'+
-        '<input type="number" id="s3-bom-qty-'+i+'" value="'+(bom.qty||1)+'" min="1" step="1" style="width:42px;text-align:center;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:3px 0;background:var(--sf);font-family:var(--ft);font-size:13px;font-weight:700" onchange="setBomQty('+i+',this.value);event.stopPropagation()" oninput="setBomQty('+i+',this.value,true);event.stopPropagation()" onclick="event.stopPropagation()">'+
+        '<input type="number" id="s3-bom-qty-'+i+'" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" step="1" style="width:42px;text-align:center;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:3px 0;background:var(--sf);font-family:var(--ft);font-size:13px;font-weight:700" onchange="setBomQty('+i+',this.value);event.stopPropagation()" oninput="setBomQty('+i+',this.value,true);event.stopPropagation()" onclick="event.stopPropagation()">'+
         '<button onclick="setBomQty('+i+',(BLD.boms['+i+'].qty||1)+1);event.stopPropagation()" style="border:none;background:var(--s2);cursor:pointer;padding:3px 7px;font-size:13px;line-height:1;font-weight:700;color:var(--t1)">+</button>'+
         '</div>'+
       '</td>'+
       (vc?
       '<td style="padding:9px 12px;text-align:center">'+
         '<div style="display:flex;align-items:center;justify-content:center;gap:4px">'+
-          '<input type="number" value="'+bmg+'" min="0" max="100" '+
+          '<input type="number" value="'+Safe.num(bmg,0)+'" min="0" max="100" '+
             'style="width:56px;text-align:center;padding:4px 6px;background:var(--Alt);font-family:var(--ft);font-size:13px;font-weight:700;border:1.5px solid var(--A);border-radius:var(--r);color:var(--Adk)" '+
             'title="BOM markup % on cost" '+
             'onchange="setBomMargin('+i+',this.value)" '+
@@ -3278,9 +3303,9 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 
   /* charge rows live in their OWN tbody and are never re-rendered: only their text / visibility changes */
   function chargeRow(id, label, bg, color, on, val) {
-    return '<tr id="'+id+'" style="border-bottom:1px solid var(--bdr);background:'+bg+(on?'':';display:none')+'">'+
-      '<td colspan="'+(ncols-1)+'" style="padding:8px 14px;color:'+color+';font-weight:700" id="'+id+'-l">'+label+'</td>'+
-      '<td style="padding:8px 12px;text-align:right;font-family:var(--mn,monospace);font-size:13px;font-weight:700;color:'+color+'" id="'+id+'-v">'+val+'</td>'+
+    return '<tr id="'+esc(id)+'" style="border-bottom:1px solid var(--bdr);background:'+Safe.css(bg)+(on?'':';display:none')+'">'+
+      '<td colspan="'+(ncols-1)+'" style="padding:8px 14px;color:'+Safe.css(color)+';font-weight:700" id="'+esc(id)+'-l">'+esc(label)+'</td>'+
+      '<td style="padding:8px 12px;text-align:right;font-family:var(--mn,monospace);font-size:13px;font-weight:700;color:'+Safe.css(color)+'" id="'+esc(id)+'-v">'+esc(val)+'</td>'+
     '</tr>';
   }
 
@@ -3294,16 +3319,16 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div class="gr2" style="gap:10px;margin-bottom:10px">'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Freight ₹</span>'+
-              '<input type="number" id="s3-fr" class="finp" value="'+T.freight+'" min="0" step="0.01" onchange="setCharge(\'freight\',this.value,true)" oninput="setCharge(\'freight\',this.value)">'+
+              '<input type="number" id="s3-fr" class="finp" value="'+Safe.num(T.freight,0)+'" min="0" step="0.01" onchange="setCharge(\'freight\',this.value,true)" oninput="setCharge(\'freight\',this.value)">'+
             '</div>'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Other Charges ₹</span>'+
-              '<input type="number" id="s3-oth" class="finp" value="'+T.other+'" min="0" step="0.01" onchange="setCharge(\'other\',this.value,true)" oninput="setCharge(\'other\',this.value)">'+
+              '<input type="number" id="s3-oth" class="finp" value="'+Safe.num(T.other,0)+'" min="0" step="0.01" onchange="setCharge(\'other\',this.value,true)" oninput="setCharge(\'other\',this.value)">'+
             '</div>'+
           '</div>'+
           '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">'+
             '<span class="lbl" style="min-width:90px">Discount</span>'+
-            '<input type="number" id="s3-discount" value="'+numOr(BLD.discount,0)+'" min="0" step="0.01" style="width:90px;text-align:right;padding:6px 10px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;font-family:var(--ft);background:var(--sf)" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
+            '<input type="number" id="s3-discount" value="'+Safe.num(numOr(BLD.discount,0),0)+'" min="0" step="0.01" style="width:90px;text-align:right;padding:6px 10px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;font-family:var(--ft);background:var(--sf)" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
             '<select id="s3-disc-type" style="padding:6px 8px" onchange="setDiscType(this.value)">'+
               '<option value="percent"'+(BLD.discType==='amount'?'':' selected')+'>% of BOM subtotal</option>'+
               '<option value="amount"'+(BLD.discType==='amount'?' selected':'')+'>₹ amount</option>'+
@@ -3313,7 +3338,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div style="padding:9px 12px;background:var(--Alt);border-radius:var(--ui-r2)">'+
             '<div style="display:flex;align-items:center;gap:8px">'+
               '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)" style="accent-color:var(--A);width:16px;height:16px">'+
-              '<label for="s3-gst" id="s3-gst-lbl" style="cursor:pointer;font-size:13px;font-weight:600">'+gstLabel()+'</label>'+
+              '<label for="s3-gst" id="s3-gst-lbl" style="cursor:pointer;font-size:13px;font-weight:600">'+esc(gstLabel())+'</label>'+
               '<span class="mono" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--A)" id="sg">'+(BLD.gst?'₹'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
             '<div class="tx-xs tx-m" style="margin-top:4px" id="s3-gst-note">'+(BLD.gst?'GST is calculated once on the taxable amount (BOMs + freight + other − discount).':'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.')+' Rate comes from Company Profile.</div>'+
@@ -3359,8 +3384,8 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</div>'+
       '</div>';
 
-  function sumRow(id, label, extraStyle, on, val) {
-    return '<div id="'+id+'" style="display:'+(on?'flex':'none')+';justify-content:space-between;font-size:12.5px;'+(extraStyle||'')+'"><span style="color:var(--t2)" id="'+id+'-l">'+label+'</span><span class="mono fw6" id="'+id+'-v">'+val+'</span></div>';
+  function sumRow(id, label, color, on, val) {
+    return '<div id="'+esc(id)+'" style="display:'+(on?'flex':'none')+';justify-content:space-between;font-size:12.5px;'+(color?'color:'+Safe.css(color):'')+'"><span style="color:var(--t2)" id="'+esc(id)+'-l">'+esc(label)+'</span><span class="mono fw6" id="'+esc(id)+'-v">'+esc(val)+'</span></div>';
   }
 
   return '<div class="bld-grid-2col s3-grid" style="display:grid;grid-template-columns:1fr 280px;gap:16px;align-items:start">'+
@@ -3384,7 +3409,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<tbody id="s3-charge-rows">'+
             chargeRow('s3r-fr','Freight Charges','var(--s2)','var(--t2)',T.freight>0,'\u20b9'+fmtm(T.freight))+
             chargeRow('s3r-oth','Other Charges','var(--s2)','var(--t2)',T.other>0,'\u20b9'+fmtm(T.other))+
-            chargeRow('s3r-disc','Discount'+(T.discountType==='percent'?' ('+T.discountPct+'% of BOM subtotal)':' (amount)'),'var(--Rlt)','var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
+            chargeRow('s3r-disc','Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of BOM subtotal)':' (amount)'),'var(--Rlt)','var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
           '</tbody>'+
           '<tfoot><tr style="background:var(--s3);border-top:2px solid var(--Amd)">'+
             '<td colspan="'+(ncols-1)+'" style="padding:10px 14px;font-weight:800;font-size:13px;color:var(--Adk)">BOM Subtotal (before freight, other, discount, GST)</td>'+
@@ -3407,8 +3432,8 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div style="margin-bottom:14px">'+
           '<div class="lbl mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" min="0" max="80" value="'+BLD.margin+'" style="flex:1;accent-color:var(--A)" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
-            '<div style="font-size:14px;font-weight:800;color:var(--A);min-width:40px;text-align:right" id="mg-val">'+BLD.margin+'%</div>'+
+            '<input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" style="flex:1;accent-color:var(--A)" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
+            '<div style="font-size:14px;font-weight:800;color:var(--A);min-width:40px;text-align:right" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
           '</div>'+
           '<div style="font-size:11px;color:var(--t3);margin-top:3px">Applies to BOMs with no markup of their own</div>'+
         '</div>':'')+
@@ -3420,9 +3445,9 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)">BOM subtotal</span><span class="mono fw6" id="s3-sub">₹'+fmtm(T.subtotal)+'</span></div>'+
           sumRow('s3p-fr','+ Freight','',T.freight>0,'\u20b9'+fmtm(T.freight))+
           sumRow('s3p-oth','+ Other charges','',T.other>0,'\u20b9'+fmtm(T.other))+
-          sumRow('s3p-disc','− Discount','color:var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
+          sumRow('s3p-disc','− Discount','var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
           '<div style="border-top:1px solid var(--bdr);padding-top:7px;display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600;color:var(--T)">Selling (ex-GST)</span><span class="mono fw7 tx-T" id="s3-sell" style="font-size:14px">₹'+fmtm(T.taxable)+'</span></div>'+
-          '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)" id="sg2-l">'+(BLD.gst?'+ GST @ '+T.gstRate+'%':'GST: not added')+'</span><span class="mono" id="sg2">'+(BLD.gst?'₹'+fmtm(T.gst):'—')+'</span></div>'+
+          '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)" id="sg2-l">'+(BLD.gst?'+ GST @ '+Safe.num(T.gstRate,0)+'%':'GST: not added')+'</span><span class="mono" id="sg2">'+(BLD.gst?'₹'+fmtm(T.gst):'—')+'</span></div>'+
           sumRow('s3p-ro','Round off','',T.roundOff!==0,(T.roundOff>0?'+':'−')+'\u20b9'+fmtm(Math.abs(T.roundOff)))+
         '</div>'+
 
@@ -3489,10 +3514,10 @@ function rStep4() {
     var multi = bs.bomQty > 1;
     var header =
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;margin-top:'+(bi?'16px':'0')+'px;flex-wrap:wrap;gap:6px">'+
-        '<div style="font-size:13px;font-weight:700;color:var(--t0)">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="tag tA" style="font-size:10px">× '+bs.bomQty+' boxes</span>':'')+'</div>'+
-        '<div style="font-size:11.5px;font-family:monospace;color:var(--t2)">'+bs.bom.items.length+' items'+
+        '<div style="font-size:13px;font-weight:700;color:var(--t0)">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="tag tA" style="font-size:10px">× '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
+        '<div style="font-size:11.5px;font-family:monospace;color:var(--t2)">'+Safe.num(bs.bom.items.length,0)+' items'+
           (vc?' · Cost ₹'+fmtm(bs.cost):'')+
-          ' · '+(multi?'₹'+fmtm(bs.unitSell)+' × '+bs.bomQty+' = ':'')+'<b style="color:var(--T)">₹'+fmtm(bs.sell)+'</b></div>'+
+          ' · '+(multi?'₹'+fmtm(bs.unitSell)+' × '+Safe.num(bs.bomQty,1)+' = ':'')+'<b style="color:var(--T)">₹'+fmtm(bs.sell)+'</b></div>'+
       '</div>';
     var rows = bs.rows.map(function(r, i){
       var p = gPr(r.pid), b = gB(r.bid);
@@ -3524,22 +3549,23 @@ function rStep4() {
       '</div>';
   }).join('');
 
-  function line(label, val, style) {
-    return '<tr'+(style?' style="'+style+'"':'')+'><td style="padding:3px 0;color:var(--t2)">'+label+'</td><td class="mono tx-r">'+val+'</td></tr>';
+  // label / val are MARKUP built right here (our words, numbers, esc()'d names, a <b>); style is a keyword, never CSS text from outside
+  function s4Line(label, val, style) {
+    return '<tr'+(style==='top'?' style="border-top:1px solid var(--bdr)"':style==='disc'?' style="background:var(--Rlt);color:var(--R)"':'')+'><td style="padding:3px 0;color:var(--t2)">'+Safe.raw(label)+'</td><td class="mono tx-r">'+Safe.raw(val)+'</td></tr>';
   }
   var multiBom = all.bomSummaries.length > 1;
   var totalsTable =
     '<table style="width:100%;font-size:13px">'+
-      (multiBom ? all.bomSummaries.map(function(bs, bi){
-        return line((bi+1)+'. '+esc(bs.bom.name)+(bs.bomQty>1?' × '+bs.bomQty:''), '₹'+fmtm(bs.sell));
+      Safe.raw(multiBom ? all.bomSummaries.map(function(bs, bi){   // each row: s4Line(markup built from esc()'d names and numbers)
+        return s4Line((bi+1)+'. '+esc(bs.bom.name)+(bs.bomQty>1?' × '+Safe.num(bs.bomQty,1):''), '₹'+fmtm(bs.sell));
       }).join('') : '')+
-      line('BOM subtotal', '₹'+fmtm(T.subtotal), multiBom?'border-top:1px solid var(--bdr)':'')+
-      (T.freight?line('+ Freight','₹'+fmtm(T.freight)):'')+
-      (T.other?line('+ Other charges','₹'+fmtm(T.other)):'')+
-      (T.discount>0?line('− Discount'+(T.discountType==='percent'?' ('+T.discountPct+'%)':''),'−₹'+fmtm(T.discount),'background:var(--Rlt);color:var(--R)'):'')+
-      line('<b>Selling (ex-GST)</b>', '<b>₹'+fmtm(T.taxable)+'</b>', 'border-top:1px solid var(--bdr)')+
-      (T.gstEnabled?line('+ GST @ '+T.gstRate+'%','₹'+fmtm(T.gst)):line('GST','not added (prices are ex-GST)'))+
-      (T.roundOff?line('Round off',(T.roundOff>0?'+':'−')+'₹'+fmtm(Math.abs(T.roundOff))):'')+
+      s4Line('BOM subtotal', '₹'+fmtm(T.subtotal), multiBom?'top':'')+
+      (T.freight?s4Line('+ Freight','₹'+fmtm(T.freight)):'')+
+      (T.other?s4Line('+ Other charges','₹'+fmtm(T.other)):'')+
+      (T.discount>0?s4Line('− Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'%)':''),'−₹'+fmtm(T.discount),'disc'):'')+
+      s4Line('<b>Selling (ex-GST)</b>', '<b>₹'+fmtm(T.taxable)+'</b>', 'top')+
+      (T.gstEnabled?s4Line('+ GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst)):s4Line('GST','not added (prices are ex-GST)'))+
+      (T.roundOff?s4Line('Round off',(T.roundOff>0?'+':'−')+'₹'+fmtm(Math.abs(T.roundOff))):'')+
       '<tr style="background:var(--Alt)"><td style="padding:5px 8px;font-weight:700;font-size:14px;color:var(--Adk)">NET PAYABLE</td><td class="mono fw7" style="padding:5px 8px;text-align:right;font-size:17px;color:var(--A)">₹'+fmtm(T.payable)+'</td></tr>'+
     '</table>';
 
@@ -3556,7 +3582,7 @@ function rStep4() {
       '</div>'+
       '<div class="flex g4 mt3 fw">'+
         [['Customer',BLD.customer],['Project',BLD.project],['Product',BLD.title],['Validity',BLD.validity]].map(function(kv){
-          return '<div><div style="font-size:9.5px;color:rgba(255,255,255,.35);font-weight:700;text-transform:uppercase;letter-spacing:.05em">'+kv[0]+'</div><div style="font-size:13px;font-weight:600">'+esc(kv[1]||'—')+'</div></div>';
+          return '<div><div style="font-size:9.5px;color:rgba(255,255,255,.35);font-weight:700;text-transform:uppercase;letter-spacing:.05em">'+esc(kv[0])+'</div><div style="font-size:13px;font-weight:600">'+esc(kv[1]||'—')+'</div></div>';
         }).join('')+
       '</div>'+
     '</div>'+
@@ -3580,15 +3606,15 @@ function rStep4() {
    UPDATED rBuild (FIX DISPATCH)
 ═══════════════════════════════════════════════════════════ */
 function rBuild() {
-  var s=BLD.step||1;
+  var s=Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1))));   // BLD may come from a restored draft: the step is always a number 1-4
   var all=calcAllBoms();
   var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
   var miss=rows.filter(function(r){return r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
-  return '<div class="wiz"><div class="wiz-hdr"><div class="wiz-ttl">\u2699 Estimate Wizard \u2014 '+STEPS[s-1]+'</div></div>'+
+  return '<div class="wiz"><div class="wiz-hdr"><div class="wiz-ttl">\u2699 Estimate Wizard \u2014 '+esc(STEPS[s-1])+'</div></div>'+
     '<div class="wiz-steps">'+
-      STEPS.map(function(txt,i){return '<div class="ws'+(s===i+1?' active':s>i+1?' done':'')+'" onclick="stepNav('+(i+1)+')"><div class="ws-num">'+(s>i+1?'\u2713':i+1)+'</div><div class="ws-txt">'+txt+'</div></div>'+(i<3?'<div class="ws-sep"></div>':'');}).join('')+
+      STEPS.map(function(txt,i){return '<div class="ws'+(s===i+1?' active':s>i+1?' done':'')+'" onclick="stepNav('+(i+1)+')"><div class="ws-num">'+(s>i+1?'\u2713':i+1)+'</div><div class="ws-txt">'+esc(txt)+'</div></div>'+(i<3?'<div class="ws-sep"></div>':'');}).join('')+
     '</div></div>'+
     '<div style="height:3px;background:var(--s3);overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,var(--A),var(--Amd));width:'+Math.round(s/4*100)+'%;transition:width .4s ease"></div></div>'+
     '<div id="wiz-body">'+
@@ -3903,24 +3929,25 @@ function priceTableHtml(boms, T){
         (b.specs?'<div style="font-size:11px;color:#9a8a78;margin-top:2px">'+esc(b.specs)+'</div>':'')+
         '<div style="font-size:11px;color:#bbb;margin-top:3px">'+(b.items||[]).length+' components</div>'+
       '</td>'+
-      '<td style="'+td+'text-align:center;font-weight:600;font-size:13px;color:#1c1810;width:52px">'+L.qty+'</td>'+
+      '<td style="'+td+'text-align:center;font-weight:600;font-size:13px;color:#1c1810;width:52px">'+Safe.num(L.qty,1)+'</td>'+
       '<td style="'+td+'text-align:right;font-family:monospace;font-size:13px;color:#3e3a30;width:110px">₹'+fmtm(L.unitSell)+'</td>'+
       '<td style="padding:10px 14px;text-align:right;font-family:monospace;font-size:13.5px;font-weight:700;color:#1c1810;width:120px">₹'+fmtm(L.amount)+'</td>'+
     '</tr>';
   });
+  // label and val are plain text (our words + formatted numbers), style / lblStyle are our own constant CSS
   function sum(label, val, style, lblStyle){
-    return '<tr style="border-bottom:1px solid #ede8e0;'+(style||'')+'">'+
-      '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+(lblStyle||'color:#5a4a30')+'">'+label+'</td>'+
-      '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+(lblStyle||'color:#5a4a30')+'">'+val+'</td>'+
+    return '<tr style="border-bottom:1px solid #ede8e0;'+Safe.raw(style||'')+'">'+
+      '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(label)+'</td>'+
+      '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(val)+'</td>'+
     '</tr>';
   }
   var adj = T.freight>0||T.other>0||T.discount>0;
   rows+=sum('Sub-Total','₹'+fmtm(T.subtotal),'background:#f0fdf4;border-top:2px solid #c8e8d8;','color:#1a7040;font-weight:700');
   if(T.freight>0) rows+=sum('Freight Charges','₹'+fmtm(T.freight));
   if(T.other>0) rows+=sum('Other Charges','₹'+fmtm(T.other));
-  if(T.discount>0) rows+=sum('Discount'+(T.discountType==='percent'?' ('+T.discountPct+'% of Sub-Total)':''),'− ₹'+fmtm(T.discount),'background:#fff9f0;','color:#a04000');
+  if(T.discount>0) rows+=sum('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of Sub-Total)':''),'− ₹'+fmtm(T.discount),'background:#fff9f0;','color:#a04000');
   if(T.gstEnabled||adj) rows+=sum(T.gstEnabled?'Taxable Amount (Excl. GST)':'Total (Excl. GST)','₹'+fmtm(T.taxable),'','color:#1c1810;font-weight:700');
-  if(T.gstEnabled) rows+=sum('GST @ '+T.gstRate+'%','₹'+fmtm(T.gst));
+  if(T.gstEnabled) rows+=sum('GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst));
   if(T.roundOff!==0) rows+=sum('Round off',(T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
   rows+='<tr style="background:#c8700a">'+
     '<td colspan="4" style="padding:14px 18px;text-align:right;color:#fff;font-size:15px;font-weight:800;letter-spacing:.04em">NET PAYABLE'+(T.gstEnabled?'':' (Excl. GST)')+'</td>'+
@@ -3954,7 +3981,7 @@ function detailHtml(boms, T, title){
         '<td style="text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:#1a7040">₹'+fmtm(li.amount)+'</td>'+
       '</tr>';
     });
-    out+='<tr style="background:#faf7f2"><td colspan="5" style="text-align:right;font-weight:700;padding:7px 12px">Price per box'+(L.qty>1?' (× '+L.qty+' = ₹'+fmtm(L.amount)+')':'')+'</td>'+
+    out+='<tr style="background:#faf7f2"><td colspan="5" style="text-align:right;font-weight:700;padding:7px 12px">Price per box'+(L.qty>1?' (× '+Safe.num(L.qty,1)+' = ₹'+fmtm(L.amount)+')':'')+'</td>'+
       '<td style="text-align:right;font-family:monospace;font-weight:800;padding:7px 12px">₹'+fmtm(L.unitSell)+'</td></tr>'+
       '</tbody></table></div>';
   });
@@ -3973,7 +4000,7 @@ function printWithBOMSelector(view) {
 
   var bomRows = view.boms.map(function(b, i) {
     var L = T.lines[i];
-    var qtyTxt  = L.qty > 1 ? ' \xd7' + L.qty : '';
+    var qtyTxt  = L.qty > 1 ? ' \xd7' + Safe.num(L.qty, 1) : '';
     return '<label style="display:flex;align-items:center;gap:10px;padding:10px 14px;' +
       'background:var(--s1);border:1.5px solid var(--bdr);border-radius:8px;cursor:pointer;transition:.12s"' +
       ' onmouseover="this.style.background=\'var(--Alt)\';this.style.borderColor=\'var(--A)\'"' +
@@ -3981,7 +4008,7 @@ function printWithBOMSelector(view) {
       '<input type="checkbox" id="psel-' + i + '" checked' +
       ' style="width:15px;height:15px;accent-color:var(--A);cursor:pointer;flex-shrink:0">' +
       '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:700;font-size:13px;color:var(--t0)">' + esc(b.name) + qtyTxt + '</div>' +
+        '<div style="font-weight:700;font-size:13px;color:var(--t0)">' + esc(b.name) + esc(qtyTxt) + '</div>' +
         '<div style="font-size:11.5px;color:var(--t2);margin-top:1px">' + (b.items||[]).length + ' components' +
           (b.specs ? ' \xb7 ' + esc(b.specs) : '') + '</div>' +
       '</div>' +
@@ -4032,7 +4059,7 @@ function printWithBOMSelector(view) {
     var mf = document.getElementById('mo-f');
     if (mf) mf.innerHTML =
       '<button class="sm" onclick="closeMo()">Cancel</button>' +
-      '<button class="bA" style="gap:7px" id="mo-print-btn" data-n="' + n + '" onclick="_doPrint(+this.dataset.n)">' +
+      '<button class="bA" style="gap:7px" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
         ' Print / Save PDF' +
       '</button>';
     var radios = document.querySelectorAll('[name="pmode"]');
@@ -4103,9 +4130,7 @@ function printCss(){
     '@media print{.pbt{display:none}.pg{padding:16px 20px}}';
 }
 function printCoHeader(){
-  var logoHtml = CO.logoData
-    ? '<img src="' + esc(CO.logoData) + '" style="max-height:65px;max-width:150px;object-fit:contain" alt="' + esc(CO.name || 'Company Logo') + '">'
-    : '';
+  var logoHtml = _logoImg('print');       // png / jpeg / webp data URL only (SafeUI.logoSrc), alt text escaped
   var nameBlock =
     '<div class="co-name">☀️ ' + esc(CO.name || 'MY SOLAR') + '</div>' +
     '<div class="co-info">' +
@@ -4141,6 +4166,18 @@ function printFooter(){
     '</div>';
 }
 
+/* The ONE place a print popup is opened and written (CEO decision 2026-10-14: document.write stays for now).
+   Every value in `body` was escaped by its builder (esc / Safe.*), `title` is escaped by SafeUI.printDoc, `css` is our
+   constant stylesheet, and the only script in the page is the constant window.print() / window.close() button handlers.
+   Returns false when the browser blocked the popup. */
+function _openPrintWindow(title, css, body, blockedMsg) {
+  var W = window.open('', '_blank');
+  if (!W || W.closed) { toast(blockedMsg || '⚠ Popup blocked — allow popups in browser address bar and retry'); return false; }
+  W.document.write(SafeUI.printDoc({title: title, css: css, body: body}));   // REVIEW-accepted: see the comment above
+  W.document.close();
+  return true;
+}
+
 /* Print a quote. view = quoteView() of the wizard draft or of a SAVED quote (explicit - the global BLD is never swapped). */
 function printQuote(selectedIndices, includeBOMDetail, view){
   view = view || quoteView(BLD);
@@ -4153,17 +4190,8 @@ function printQuote(selectedIndices, includeBOMDetail, view){
   }
 
   var detailSection = includeBOMDetail ? detailHtml(boms, T) : '';
-  var ST = '<' + 'style>', SE = '<' + '/style>';
-  var W = window.open('', '_blank');
-  if (!W || W.closed) {
-    toast('⚠ Popup blocked — allow popups in browser address bar and retry');
-    return;
-  }
-  W.document.write(
-    '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
-    '<title>Quotation – ' + esc(view.qno) + '</title>' +
-    ST + printCss() + SE +
-    '</head><body><div class="pg">' +
+  var body =
+    '<div class="pg">' +
     printCoHeader() +
     '<div style="display:flex;justify-content:flex-end;align-items:flex-start;margin-bottom:20px">' +
       '<div class="doc-block">' +
@@ -4189,9 +4217,8 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<b>Note:</b> ' + esc(CO.noteDefault || 'All prices in INR. GST as applicable per prevailing government norms.') +
     '</div>' +
     printFooter() +
-    '</div></body></html>'
-  );
-  W.document.close();
+    '</div>';
+  _openPrintWindow('Quotation – ' + (view.qno == null ? '' : view.qno), printCss(), body);
 }
 
 /* Print a SAVED quote from the list: uses the stored snapshot, not the wizard and not today's prices. */
@@ -4216,10 +4243,10 @@ function onProd(sel, id) {
     var pB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]!==undefined; });
     var oB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]===undefined; });
     bs.innerHTML = (pB.length ? '<optgroup label="✓ Has Price">' +
-      pB.map(function(b){ return '<option value="'+b.id+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' ₹'+fmt(DB.prices[b.id+'_'+pid])+'</option>'; }).join('') +
+      pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' ₹'+fmt(DB.prices[b.id+'_'+pid])+'</option>'; }).join('') +
       '</optgroup>' : '') +
       (oB.length ? '<optgroup label="No Price">' +
-      oB.map(function(b){ return '<option value="'+b.id+'"'+(b.id===it.bid?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>'; }).join('') +
+      oB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>'; }).join('') +
       '</optgroup>' : '');
     bs.value = it.bid;
   }
@@ -4677,8 +4704,8 @@ function _bcRender() {
     var isLast = i === last5.length - 1;
     var sep = i > 0 ? '<span class="breadcrumb-sep">›</span>' : '';
     var cls = 'breadcrumb-item' + (isLast ? ' active' : '');
-    var clk = isLast ? '' : (' onclick="go(\'' + h.page + '\')"');
-    return sep + '<span class="' + cls + '"' + clk + '>' + esc(h.label) + '</span>';
+    if (isLast) return sep + '<span class="' + cls + '">' + esc(h.label) + '</span>';
+    return sep + '<span class="' + cls + '" onclick="' + Safe.call('go', h.page) + '">' + esc(h.label) + '</span>';
   }).join('');
 }
 
@@ -4792,17 +4819,17 @@ function showHowTo() {
 function htSection(num, ico, title, desc, rows) {
   return '<div style="background:var(--s1);border:1.5px solid var(--bdr);border-radius:10px;overflow:hidden">' +
     '<div style="background:linear-gradient(135deg,var(--A),var(--Adk));padding:11px 16px;display:flex;align-items:center;gap:10px">' +
-      '<span style="background:rgba(255,255,255,.2);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--s0);flex-shrink:0">' + num + '</span>' +
-      '<span style="font-size:14px">' + ico + '</span>' +
-      '<span style="font-weight:800;font-size:14px;color:var(--s0)">' + title + '</span>' +
+      '<span style="background:rgba(255,255,255,.2);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--s0);flex-shrink:0">' + esc(num) + '</span>' +
+      '<span style="font-size:14px">' + esc(ico) + '</span>' +
+      '<span style="font-weight:800;font-size:14px;color:var(--s0)">' + esc(title) + '</span>' +
     '</div>' +
     '<div style="padding:12px 16px">' +
-      '<p style="font-size:13px;color:var(--t0);margin-bottom:10px;line-height:1.65">' + desc + '</p>' +
+      '<p style="font-size:13px;color:var(--t0);margin-bottom:10px;line-height:1.65">' + Safe.raw(desc) + '</p>' +   /* desc: constant help text that may contain <b> (callers pass literals only) */
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
         rows.map(function(r){
           return '<div style="display:flex;align-items:flex-start;gap:6px;font-size:12px">' +
-            '<span style="color:var(--A);font-weight:800;min-width:64px;flex-shrink:0">' + r[0] + '</span>' +
-            '<span style="color:var(--t2)">' + r[1] + '</span></div>';
+            '<span style="color:var(--A);font-weight:800;min-width:64px;flex-shrink:0">' + esc(r[0]) + '</span>' +
+            '<span style="color:var(--t2)">' + esc(r[1]) + '</span></div>';
         }).join('') +
       '</div>' +
     '</div>' +
@@ -4827,8 +4854,8 @@ function showKeyboardShortcuts() {
     '<div style="display:flex;flex-direction:column;gap:7px">' +
     shortcuts.map(function(s){
       return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:var(--s1);border-radius:var(--r2)">' +
-        '<span style="font-size:13px;color:var(--t1)">' + s[1] + '</span>' +
-        '<kbd style="background:var(--s0);border:1.5px solid var(--bdr);border-radius:5px;padding:4px 11px;font-size:12px;font-family:monospace;font-weight:800;color:var(--t0);box-shadow:0 2px 0 var(--bdr2)">' + s[0] + '</kbd>' +
+        '<span style="font-size:13px;color:var(--t1)">' + esc(s[1]) + '</span>' +
+        '<kbd style="background:var(--s0);border:1.5px solid var(--bdr);border-radius:5px;padding:4px 11px;font-size:12px;font-family:monospace;font-weight:800;color:var(--t0);box-shadow:0 2px 0 var(--bdr2)">' + esc(s[0]) + '</kbd>' +
       '</div>';
     }).join('') +
     '</div>',
@@ -4852,11 +4879,11 @@ function showQuickRef() {
       [' Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Saved to browser']],
     ].map(function(s){
       return '<div style="background:var(--s1);border:1.5px solid var(--bdr);border-radius:9px;padding:12px 14px">' +
-        '<div style="font-size:13px;font-weight:900;color:var(--t0);margin-bottom:8px">' + s[0] + '</div>' +
+        '<div style="font-size:13px;font-weight:900;color:var(--t0);margin-bottom:8px">' + esc(s[0]) + '</div>' +
         '<ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px">' +
         s[1].map(function(item){
           return '<li style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)">' +
-            '<span style="color:var(--A);font-size:8px">\u25C6</span>' + item + '</li>';
+            '<span style="color:var(--A);font-size:8px">\u25C6</span>' + esc(item) + '</li>';
         }).join('') + '</ul></div>';
     }).join('') +
     '</div>',
@@ -5046,8 +5073,8 @@ function expiryBadge(q) {
   if (d === null) return '';
   if (d < 0)  return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expired</span>';
   if (d === 0) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires today</span>';
-  if (d <= 3) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires in '+d+'d</span>';
-  if (d <= 7) return '<span class="tag" style="background:var(--Alt);color:var(--Adk);font-size:9.5px">'+d+'d left</span>';
+  if (d <= 3) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires in '+Safe.num(d,0)+'d</span>';
+  if (d <= 7) return '<span class="tag" style="background:var(--Alt);color:var(--Adk);font-size:9.5px">'+Safe.num(d,0)+'d left</span>';
   return '';
 }
 
@@ -5100,7 +5127,7 @@ function shareViaWhatsApp() {
   var msg = document.getElementById('share-msg');
   if (!msg) return;
   var text = encodeURIComponent(msg.value);
-  window.open('https://wa.me/?text='+text, '_blank');
+  window.open('https://wa.me/?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
 }
 
 function shareViaEmail(qno, customer) {
@@ -5108,7 +5135,7 @@ function shareViaEmail(qno, customer) {
   if (!msg) return;
   var subject = encodeURIComponent('Quotation ' + qno + ' from ' + (CO.name||'MY SOLAR'));
   var body = encodeURIComponent(msg.value);
-  window.location.href = 'mailto:?subject='+subject+'&body='+body;
+  window.location.href = 'mailto:?subject='+subject+'&body='+body;   // REVIEW-accepted: fixed mailto: scheme, subject and body are encodeURIComponent()'d
 }
 
 function copyShareMsg() {
@@ -5138,7 +5165,7 @@ function rExpiryAlerts() {
       var d = quoteExpireDays(q);
       return '<div class="flex ic jb" style="font-size:12.5px">'+
         '<span class="fw6">'+esc(q.qno)+' — '+esc(q.customer||'—')+'</span>'+
-        '<span style="color:var(--R);font-weight:700">'+(d===0?'Expires today':d+'d left')+'</span>'+
+        '<span style="color:var(--R);font-weight:700">'+(d===0?'Expires today':Safe.num(d,0)+'d left')+'</span>'+
       '</div>';
     }).join('') +
     (exp.length>5?'<div class="tx-xs tx-m">…and '+(exp.length-5)+' more</div>':'')+
@@ -5150,16 +5177,17 @@ function rActivityLog() {
   if (!DB.activity.length) return '<div class="tx-sm tx-m" style="text-align:center;padding:20px">No activity yet</div>';
   return '<div style="display:flex;flex-direction:column;gap:0">' +
     DB.activity.slice(0,30).map(function(a, i) {
-      var dotColor = a.msg.includes('saved')||a.msg.includes('Quote') ? 'var(--A)' :
-          a.msg.includes('Invoice') ? 'var(--B)' :
-          a.msg.includes('Purchase') ? 'var(--T)' :
-          (a.msg.includes('Markup')||a.msg.includes('Margin')) ? 'var(--P)' : 'var(--t3)';
+      var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
+      var dotColor = am.includes('saved')||am.includes('Quote') ? 'var(--A)' :
+          am.includes('Invoice') ? 'var(--B)' :
+          am.includes('Purchase') ? 'var(--T)' :
+          (am.includes('Markup')||am.includes('Margin')) ? 'var(--P)' : 'var(--t3)';
       return '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;'+
         (i<DB.activity.length-1?'border-bottom:1px solid var(--bdr)':'')+'">' +
         '<span style="width:8px;height:8px;border-radius:50%;background:'+dotColor+';flex-shrink:0;margin-top:5px"></span>'+
         '<div style="flex:1;min-width:0">'+
-          '<div style="font-size:12.5px;font-weight:600;color:var(--t0)">'+esc(a.msg)+'</div>'+
-          '<div style="font-size:11px;color:var(--t3)">'+esc(a.ts||'')+'</div>'+
+          '<div style="font-size:12.5px;font-weight:600;color:var(--t0)">'+esc(am)+'</div>'+
+          '<div style="font-size:11px;color:var(--t3)">'+esc(a && a.ts || '')+'</div>'+
         '</div></div>';
     }).join('') +
     '</div>';
@@ -5180,25 +5208,27 @@ var _cmdOpen = false;
 var _cmdIdx  = -1;
 var _cmdItems = [];
 
+/* Every palette entry carries a function (run), never a code string: nothing is evaluated, and a record id
+   (quote search results) is only ever captured as DATA in a closure. */
 var CMD_ACTIONS = [
-  {ico:'',  label:'New Estimate',          sub:'Start a new quote wizard',        key:'N',  fn:'newQuote()'},
-  {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  fn:"go('quotes')"},
-  {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  fn:"go('dash')"},
-  {ico:'', label:'Customers',              sub:'Customer database',               key:'',   fn:"go('customers')"},
-  {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   fn:"go('purchase')"},
-  {ico:'', label:'Invoices',               sub:'Billing & payments',              key:'',   fn:"go('invoices')"},
-  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  fn:"go('price')"},
-  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   fn:"go('masters')"},
-  {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   fn:"go('profile')"},
-  {ico:'', label:'Change Theme',           sub:'Switch color theme',              key:'T',  fn:"go('settings')"},
-  {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  fn:'showBomBreakdownForQuote(BLD.activeBom)'},
-  {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  fn:'saveQuote()'},
-  {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   fn:'printWithBOMSelector()'},
-  {ico:'↓',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   fn:'exportQuotesCSV()'},
-  {ico:'↓',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   fn:'exportPriceCSV()'},
-  {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   fn:'showActivityLog()'},
-  {ico:'', label:'How to Use',             sub:'Open usage guide',                key:'',   fn:'showHowTo()'},
-  {ico:'⌨', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  fn:'showKeyboardShortcuts()'},
+  {ico:'',  label:'New Estimate',          sub:'Start a new quote wizard',        key:'N',  run:function(){ newQuote(); }},
+  {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  run:function(){ go('quotes'); }},
+  {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  run:function(){ go('dash'); }},
+  {ico:'', label:'Customers',              sub:'Customer database',               key:'',   run:function(){ go('customers'); }},
+  {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   run:function(){ go('purchase'); }},
+  {ico:'', label:'Invoices',               sub:'Billing & payments',              key:'',   run:function(){ go('invoices'); }},
+  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  run:function(){ go('price'); }},
+  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   run:function(){ go('masters'); }},
+  {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   run:function(){ go('profile'); }},
+  {ico:'', label:'Change Theme',           sub:'Switch color theme',              key:'T',  run:function(){ go('settings'); }},
+  {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
+  {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  run:function(){ saveQuote(); }},
+  {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   run:function(){ printWithBOMSelector(); }},
+  {ico:'↓',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   run:function(){ exportQuotesCSV(); }},
+  {ico:'↓',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   run:function(){ exportPriceCSV(); }},
+  {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   run:function(){ showActivityLog(); }},
+  {ico:'', label:'How to Use',             sub:'Open usage guide',                key:'',   run:function(){ showHowTo(); }},
+  {ico:'⌨', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  run:function(){ showKeyboardShortcuts(); }},
 ];
 
 function openCmdPal() {
@@ -5219,7 +5249,7 @@ function closeCmdPal() {
 function renderCmdResults(q) {
   var el = document.getElementById('cmd-results');
   if (!el) return;
-  q = q.toLowerCase().trim();
+  q = String(q == null ? '' : q).toLowerCase().trim();
   _cmdItems = [];
   var matched = [];
 
@@ -5229,12 +5259,13 @@ function renderCmdResults(q) {
     matched = CMD_ACTIONS.filter(function(a) {
       return a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q);
     });
-    // Also search quotes
+    // Also search quotes: the id is captured as data in the closure, it is never written into code or markup
     var qMatches = DB.quotes.filter(function(qo) {
       return (qo.qno + ' ' + qo.customer + ' ' + qo.project).toLowerCase().includes(q);
     }).slice(0, 4).map(function(qo) {
+      var qid = qo.id;
       return {ico:'', label: qo.qno + ' — ' + (qo.customer||'No customer'),
-              sub: '₹' + fmt(qo.final) + ' · ' + qo.status, key:'', fn:"editQ('"+qo.id+"')"};
+              sub: '₹' + fmt(qo.final) + ' · ' + qo.status, key:'', run: function(){ editQ(qid); }};
     });
     matched = matched.concat(qMatches);
   }
@@ -5248,20 +5279,20 @@ function renderCmdResults(q) {
   el.innerHTML = (q ? '' : '<div class="cmd-section">Quick Actions</div>') +
     matched.map(function(a, i) {
       return '<div class="cmd-item' + (i===_cmdIdx?' active':'') + '" data-idx="'+i+'" onclick="execCmdItem('+i+')">'+
-        '<div class="cmd-ico2" style="font-size:11px;font-weight:700">'+((a.label||'?').charAt(0).toUpperCase())+'</div>'+
+        '<div class="cmd-ico2" style="font-size:11px;font-weight:700">'+esc((String(a.label||'?')).charAt(0).toUpperCase())+'</div>'+
         '<div style="flex:1;min-width:0">'+
           '<div class="cmd-label">'+esc(a.label)+'</div>'+
           '<div class="cmd-sub">'+esc(a.sub)+'</div>'+
         '</div>'+
-        (a.key ? '<kbd class="cmd-kbd">'+a.key+'</kbd>' : '')+
+        (a.key ? '<kbd class="cmd-kbd">'+esc(a.key)+'</kbd>' : '')+
       '</div>';
     }).join('');
 }
 function execCmdItem(idx) {
   var action = _cmdItems[idx];
-  if (!action) return;
+  if (!action || typeof action.run !== 'function') return;
   closeCmdPal();
-  setTimeout(function() { try { eval(action.fn); } catch(e) { toast(' ' + e.message); } }, 60);
+  setTimeout(function() { try { action.run(); } catch(e) { toast(' ' + e.message); } }, 60);
 }
 function cmdPalKey(e) {
   if (!_cmdOpen) return;
@@ -5318,7 +5349,7 @@ function checkDraftRestore() {
   try {
     var raw = localStorage.getItem(_ckey('draft'));
     if (!raw) return;
-    var d = JSON.parse(raw);
+    var d = Safe.parseJSON(raw, null);
     var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
     if (!hasItems) { autoSaveClear(); return; }
     var dt = new Date(d.ts);
@@ -5337,7 +5368,7 @@ function checkDraftRestore() {
     var nItems = d.bld.boms.reduce(function(n,b){ return n + (b.items||[]).length; }, 0);
     openMo('Unsaved draft found',
       '<div style="font-size:13.5px;line-height:1.6">An estimate you were working on was not saved ('+esc(label)+').<br>'+
-      '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+d.bld.boms.length+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+nItems+' item'+(nItems!==1?'s':'')+'.<br>'+
+      '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+Safe.num(d.bld.boms.length,0)+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+Safe.num(nItems,0)+' item'+(nItems!==1?'s':'')+'.<br>'+
       '<span class="tx-m">Restore it, or discard it and start fresh.</span></div>', null);
     _moFooter('<button class="sm" onclick="discardDraft()">Discard</button><button class="bA" onclick="restoreDraft()">Restore draft</button>');
   } catch(e) { console.warn('draft check failed:', e.message); }
@@ -5346,12 +5377,12 @@ function restoreDraft() {
   try {
     var raw = localStorage.getItem(_ckey('draft'));
     if (!raw) { closeMo(); return; }
-    var d = JSON.parse(raw);
-    if (!d || !d.bld) { closeMo(); return; }
+    var d = Safe.parseJSON(raw, null);
+    if (!d || !d.bld || typeof d.bld !== 'object' || !Array.isArray(d.bld.boms)) { closeMo(); return; }
     if (!_confirmDiscardBld('restore the saved draft')) return;
     closeMo();
     undoReset();
-    BLD = JSON.parse(JSON.stringify(d.bld));
+    BLD = Safe.clean(d.bld);             // plain data copy without __proto__ / constructor / prototype keys
     _bldBase = null;                     // restored work counts as unsaved changes
     go('build');
     toast('Draft restored');
@@ -5440,19 +5471,19 @@ function showMarginOptimizer() {
   var body =
     '<div style="margin-bottom:16px">' +
       '<div style="font-size:12px;color:var(--t2);margin-bottom:4px">Cost Base: <span class="amt" style="font-weight:700;color:var(--t0)">₹'+fmt(cost)+'</span></div>' +
-      '<div style="font-size:12px;color:var(--t2)">Current Markup: <span class="amt" style="font-weight:700;color:var(--A)" id="mo-cur-m">'+BLD.margin+'%</span>  ₹<span class="amt" id="mo-cur-s">'+fmt(calcSell(BLD.margin))+'</span></div>' +
+      '<div style="font-size:12px;color:var(--t2)">Current Markup: <span class="amt" style="font-weight:700;color:var(--A)" id="mo-cur-m">'+Safe.num(BLD.margin,0)+'%</span>  ₹<span class="amt" id="mo-cur-s">'+fmt(calcSell(BLD.margin))+'</span></div>' +
     '</div>' +
     '<div style="margin-bottom:16px">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
         '<label class="lbl">Target Markup % (on cost)</label>' +
-        '<span class="amt m-badge good" id="mo-pct">'+BLD.margin+'%</span>' +
+        '<span class="amt m-badge good" id="mo-pct">'+Safe.num(BLD.margin,0)+'%</span>' +
       '</div>' +
-      '<input type="range" min="5" max="60" step="0.5" value="'+BLD.margin+'" id="mo-slider" style="width:100%;accent-color:var(--A)" oninput="updateMO(this.value)">' +
+      '<input type="range" min="5" max="60" step="0.5" value="'+Safe.num(BLD.margin,0)+'" id="mo-slider" style="width:100%;accent-color:var(--A)" oninput="updateMO(this.value)">' +
       '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:2px"><span>5%</span><span>60%</span></div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">' +
     presets.map(function(p) {
-      return '<button class="sm" onclick="document.getElementById(\'mo-slider\').value='+p+';updateMO('+p+')" style="flex:1">'+p+'%</button>';
+      return '<button class="sm" onclick="document.getElementById(\'mo-slider\').value='+Safe.num(p,0)+';updateMO('+Safe.num(p,0)+')" style="flex:1">'+Safe.num(p,0)+'%</button>';
     }).join('') +
     '</div>' +
     '<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:var(--r2);padding:12px">' +
@@ -5465,7 +5496,7 @@ function showMarginOptimizer() {
         '<span class="amt fw7" id="mo-profit" style="color:var(--G)">₹'+fmt(calcSell(BLD.margin)-cost)+'</span>' +
       '</div>' +
       '<div style="height:6px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:8px">' +
-        '<div id="mo-bar" style="height:100%;background:linear-gradient(90deg,var(--A),var(--G));border-radius:3px;width:'+Math.min(BLD.margin/60*100,100)+'%;transition:width .2s"></div>' +
+        '<div id="mo-bar" style="height:100%;background:linear-gradient(90deg,var(--A),var(--G));border-radius:3px;width:'+Safe.num(Math.min(BLD.margin/60*100,100),0)+'%;transition:width .2s"></div>' +
       '</div>' +
     '</div>';
 

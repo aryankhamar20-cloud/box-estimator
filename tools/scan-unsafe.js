@@ -7,7 +7,7 @@
  *   node tools/scan-unsafe.js --max-unsafe 0   exit 1 when UNSAFE count is above N (gate)
  *   node tools/scan-unsafe.js --src a.js,b.js  scan these files instead of js/*.js
  *   node tools/scan-unsafe.js --out file.md    worklist path
- *   node tools/scan-unsafe.js --include-dev    also scan js/dev-seed.js and js/safe.js
+ *   node tools/scan-unsafe.js --include-dev    also scan js/dev-seed.js, js/safe.js and js/templates-safe.js (the helper libraries)
  *   node tools/scan-unsafe.js --json           machine readable findings on stdout
  *
  * What it finds (a "finding" = one place where data can reach a dangerous sink):
@@ -359,7 +359,7 @@ var CSS_FUNCS = { 'Safe.css': 1 };
 var HTML_FUNCS = { 'Safe.html': 1, 'Safe.raw': 1 };
 var CALL_FUNCS = { 'Safe.call': 1 };
 var NUM_FUNCS = {
-  fmt: 1, fmtK: 1, fmtINR: 1, fmtMoney: 1, fmtNum: 1, inr: 1, Number: 1, parseInt: 1, parseFloat: 1, isNaN: 1, Boolean: 1,
+  fmt: 1, fmtm: 1, fd: 1, round2: 1, fmtK: 1, fmtINR: 1, fmtMoney: 1, fmtNum: 1, inr: 1, Number: 1, parseInt: 1, parseFloat: 1, isNaN: 1, Boolean: 1,
   'Safe.num': 1, 'Math.round': 1, 'Math.floor': 1, 'Math.ceil': 1, 'Math.max': 1, 'Math.min': 1, 'Math.abs': 1,
   'Math.pow': 1, 'URL.createObjectURL': 1, 'Math.sqrt': 1, 'Math.random': 1, 'Date.now': 1, uid: 1, today: 1, now: 1, nowStr: 1, Date: 1
 };
@@ -1182,7 +1182,7 @@ function main(argv) {
   if (opt.src) files = opt.src.map(function (f) { return path.resolve(f); });
   else {
     var dir = path.join(ROOT, 'js');
-    files = fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f) && (opt.dev || (f !== 'dev-seed.js' && f !== 'safe.js')); }).sort().map(function (f) { return path.join(dir, f); });
+    files = fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f) && (opt.dev || (f !== 'dev-seed.js' && f !== 'safe.js' && f !== 'templates-safe.js')); }).sort().map(function (f) { return path.join(dir, f); });
   }
   var all = [], stats = { handlersConst: 0, handlersDynamic: 0, styleAttrs: 0, innerHTMLliteral: 0, innerHTMLother: 0, documentWrite: 0, evalLike: 0 };
   var labels = [];

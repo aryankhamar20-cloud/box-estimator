@@ -7,7 +7,8 @@
 
   /* ── App icons (Odoo-style flat shapes, 64×64) ── */
   var P = '#985184', T = '#1AD3BB', D = '#01666B', O = '#FBB130', R = '#F06050', B = '#4B8BEA';
-  function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + '</svg>'; }
+  /* inner is this file's own constant icon markup (never data) */
+  function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + Safe.raw(inner) + '</svg>'; }
   var SOLAR = '<circle cx="23" cy="21" r="12" fill="' + O + '"/>' +
     '<path d="M18 58 26 36H60L52 58Z" fill="' + D + '"/>' +
     '<path d="M26 36H37.3L29.3 58H18Z" fill="' + T + '"/><path d="M48.7 36H60L52 58H40.7Z" fill="' + T + '" opacity=".75"/>' +
@@ -50,7 +51,7 @@
   ];
 
   function $(id) { return document.getElementById(id); }
-  function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var escH = Safe.esc;   // js/safe.js: HTML text and quoted attribute values. Handler strings use Safe.call / Safe.js, never escH.
 
   /* ── HOME MENU ── */
   var homeQ = '', homeIdx = 0, homeList = APPS;
@@ -60,8 +61,8 @@
     homeList = APPS.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<a class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" role="listitem" tabindex="0" data-app="' + a.id + '">' +
-        '<div class="o-app-ico">' + (ICONS[a.id] || ICONS.masters) + '</div>' +
+      return '<a class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" role="listitem" tabindex="0" data-app="' + escH(a.id) + '">' +
+        '<div class="o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</div>' +   /* constant icon markup */
         '<div class="o-app-name">' + escH(a.name) + '</div></a>';
     }).join('') : '<div class="o-apps-empty">No app matches “' + escH(homeQ) + '”</div>';
   }
@@ -200,7 +201,7 @@
     if (!prev.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = 'inline-flex';
     el.innerHTML = prev.map(function (h) {
-      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="go(\'' + h.page + '\')" onkeydown="if(event.key===\'Enter\')go(\'' + h.page + '\')">' + escH(h.label) + '</span><span class="breadcrumb-sep">/</span>';
+      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="' + Safe.call('go', h.page) + '" onkeydown="if(event.key===\'Enter\')' + Safe.call('go', h.page) + '">' + escH(h.label) + '</span><span class="breadcrumb-sep">/</span>';
     }).join('');
   };
 
@@ -221,7 +222,7 @@
     var el = document.createElement('div');
     el.className = 'o-notif'; el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]);
-    el.innerHTML = '<svg class="o-notif-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8.2" stroke-width="1.6"/>' + NI[type] + '</svg>' +
+    el.innerHTML = '<svg class="o-notif-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8.2" stroke-width="1.6"/>' + Safe.raw(NI[type]) + '</svg>' +
       '<div class="o-notif-msg"></div><button class="o-notif-x" aria-label="Close">×</button>';
     el.querySelector('.o-notif-msg').textContent = text;
     var gone = false;
@@ -237,11 +238,11 @@
     var m = $('user-menu');
     if (m) {
       var u = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
-      var ini = (u.name || '?').split(' ').map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2);
+      var ini = SafeUI.initials(u.name);
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       m.innerHTML =
-        '<div class="um-head"><div class="hd-user-avatar" style="background:' + escH(u.color || 'var(--A)') + '">' + escH(ini) + '</div>' +
-        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role || '') + '</div></div></div>' +
+        '<div class="um-head"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--A)') + '">' + escH(ini) + '</div>' +
+        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div></div></div>' +
         '<div class="dd-item" onclick="showHowTo()">Documentation</div>' +
         '<div class="dd-item" onclick="showKeyboardShortcuts()">Shortcuts</div>' +
         '<div class="dd-item" onclick="openCmdPal()">Command palette</div>' +
@@ -316,7 +317,7 @@
   function init() {
     initMenus(); buildHome(); normFields(document.body);
     var mark = document.querySelectorAll('.o-solar-mark');
-    mark.forEach(function (m) { m.innerHTML = window.O_SOLAR_MARK; });
+    mark.forEach(function (m) { m.innerHTML = Safe.raw(window.O_SOLAR_MARK);   /* constant SVG built above */ });
     try { if (typeof PAGE !== 'undefined') syncShell(PAGE); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
