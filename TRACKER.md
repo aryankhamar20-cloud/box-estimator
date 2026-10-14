@@ -15,7 +15,7 @@ Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with s
 |---|---|---|
 | 0 | Receive prototype, decide approach | DONE (2026-10-08) |
 | 1 | Audit of the whole prototype (read-only) | DONE (2026-10-08) |
-| 2 | Fix the prototype (still on browser storage) | IN PROGRESS (started 2026-10-14). Plan: docs/PLAN_PHASE2.md. Wave 1 clean-up running |
+| 2 | Fix the prototype (still on browser storage) | IN PROGRESS (started 2026-10-14). Waves 1+2 MERGED; Wave 3 (security, template restyle, QA) running. See 'Phase 2 progress' below |
 | 3 | Make it server-ready (database, API, login, roles, GST) | NOT STARTED |
 | 4 | Deploy (subdomain, SSL, deploy script) | NOT STARTED |
 | 5 | Real data import, client test (UAT), fixes | NOT STARTED |
@@ -91,6 +91,14 @@ See docs/PLAN_PHASE2.md. Open for later: hosting confirmation (Contabo assumed),
 - [ ] 5.2 Staff logins and roles
 - [ ] 5.3 Client UAT, fix what they find
 - [ ] 5.4 Owner sign-off
+
+
+## Phase 2 progress (updated 2026-10-14)
+Merged into main: Wave 1 clean-up (app.js 11,257 -> ~5,700 lines, dead code + demo data out, checker); Data (clean dev-seed, validator); Sales (numbering, void, payments, dashboard); Masters (storage, masters/customers/pricelist, backup/import); Money (one `computeTotals`, frozen prices, prints/invoice/PO); Odoo UI (Odoo 20 tokens, shell, a11y); Sales-fix (14 review fixes + CEO decisions); Security-A (Masters files UNSAFE 68 -> 0); prep work: Security-prep, Deploy-prep, Phase 3 design (all docs/tools, nothing applied anywhere).
+In progress: Security-B (app.js print/wizard/admin, eval removal, merge reconciliation), Masters-fix (docs/REVIEW_MASTERS.md).
+Next: "later" Masters items (company access, first-run, company edit), Odoo template sweep (inline styles/buttons/charts), full QA click-through (several testers), final review, remove the dev-seed hook before any real deploy, update AUDIT.md statuses.
+Tests on main: totals 111, sales 93, storage 58, validate 42, safe 34, scan-unsafe 12, masters-security 37 (+ checker, deploy builder selftest 28). Unsafe-output scanner: 241 -> ~104 (target 0).
+Phase 3 estimate (design agent): ~59 h (48-72), not 16-20: see docs/phase3/DESIGN.md; 17 owner questions in DESIGN section 10.
 
 ## Risks to watch
 - 5 users saving at once (fixed by per-record saves in 3.3).
