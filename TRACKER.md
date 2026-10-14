@@ -1,0 +1,100 @@
+# Box Estimator — Tracker
+
+Last updated: 2026-10-14. One page: what is done, what is left, what is waiting on whom.
+Details of every problem: [AUDIT.md](AUDIT.md). Estimate: ~40-54 working hours (6-8 days), plus waiting time.
+
+## Goal
+Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with shared data and real login.
+- Plain HTML + CSS + JS front end (no framework), same as sales.
+- Own subdomain on the same Contabo server (`estimator.mysolarhome.net`, name not final), deployed like sales.
+- Same Supabase project as MySolar 360, via the PHP API. Real client data goes in last.
+
+## Status at a glance
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Receive prototype, decide approach | DONE (2026-10-08) |
+| 1 | Audit of the whole prototype (read-only) | DONE (2026-10-08) |
+| 2 | Fix the prototype (still on browser storage) | NOT STARTED, waiting for owner decisions + "go" |
+| 3 | Make it server-ready (database, API, login, roles, GST) | NOT STARTED |
+| 4 | Deploy (subdomain, SSL, deploy script) | NOT STARTED |
+| 5 | Real data import, client test (UAT), fixes | NOT STARTED |
+
+## DONE
+
+- [x] Prototype received, moved to `C:\My solar\Box Estimator\` (2026-10-08). Original file kept untouched.
+- [x] Prototype analysed: single HTML (~12.9k lines), data in `localStorage`, 388 functions, 30 brands, 30 products, 18 BOM templates, 37 prices.
+- [x] First build estimate given: 15-18 days from scratch, reduced to 6-8 days by reusing the prototype.
+- [x] Decisions made: plain HTML/CSS/JS; same Contabo server, own subdomain, deployed like sales; same Supabase database; real data last; audit and fix the prototype first.
+- [x] Prototype split into `index.html` + `css/styles.css` + `js/app.js` + `js/shell.js` (byte-identical; loads with no console errors; 9 screens render).
+- [x] Phase 1 audit by 8 reviewers: ~140 distinct problems (~35 serious), full list in `AUDIT.md`.
+- [x] Project decision saved in Claude memory.
+- [x] Hostinger control panel opened in the browser pane at the owner's request (owner does that setup; nothing was changed there by me).
+
+Not touched at any point: the live server, DNS, Supabase, MySolar 360 code, Hostinger settings.
+
+## WAITING ON OWNER (blocks Phase 2/3)
+
+| # | Decision | My suggestion |
+|---|---|---|
+| 1 | GST: flat 18% as a setting, or CGST/SGST/IGST + HSN codes? | Ask the client; +12-16 h if full GST |
+| 2 | "Margin" is really markup on cost (20% = 16.7% true margin): keep and rename label, or change formula? | Keep formula, relabel "Markup" |
+| 3 | Invoice/quote number format, financial-year reset | `INV/2026-27/0001`, never reused |
+| 4 | Which roles may see cost price and margin? | Admin + manager only |
+| 5 | Hosting: Hostinger or Contabo? (notes say Contabo) | Contabo (same as sales) |
+| 6 | Say "go" for Phase 2 | — |
+
+## WAITING ON CLIENT (blocks Phase 5)
+
+- [ ] Real brand list, product list (with unit and size), price list, BOM templates (current sample data is unusable: 49% of BOM lines price to ₹0).
+- [ ] GST requirements for invoices (HSN codes, CGST/SGST/IGST?).
+- [ ] Company details, logo, bank details, quote/invoice terms, customer list, staff list and roles.
+- [ ] DNS: A record `estimator` -> `161.97.144.95` (needed before SSL, Phase 4).
+
+## REMAINING WORK
+
+### Phase 2 — Fix the prototype (~12-16 h)
+- [ ] 2.1 Delete dead code: old single-BOM wizard, theme editor, ticker, bookmarks, sound, bulk-generate, old search, audit trail, old customer list (AUDIT §8); rename `*New` functions to plain names
+- [ ] 2.2 Checker script: every `onclick="fn()"` points to an existing function
+- [ ] 2.3 Remove `_seedSampleData` and demo data (keep schemas)
+- [ ] 2.4 One `computeTotals()`, one rounding rule, GST as a setting; use on screen, save, print, invoice (M1-M3, M9, M12)
+- [ ] 2.5 Freeze rates at save; fix template rate loading (M4, M10)
+- [ ] 2.6 Fix broken features F1-F22 (search, paging, invoice print/mark paid, Step 2/3, print-saved-quote, customer modal, drafts, price list, icons, ...)
+- [ ] 2.7 Fix id comparisons (`String(a)===String(b)`) and storage key mismatches
+- [ ] 2.8 Fix data-loss bugs D1-D15 (persist products/brands/BOMs, docs key, company switch leak, delete checks, soft-delete)
+- [ ] 2.9 Dashboard/invoice maths: won = won+invoiced, pipeline, partial payments, FY invoice numbers, local-date `today()` (M13-M16)
+- [ ] 2.10 Escape all output; remove `eval`; data attributes where cheap (S2, S3, S5)
+- [ ] 2.11 Front end: draft prompt, dark-mode contrast, iOS zoom, table clipping, keyboard access for menus (AUDIT §7)
+- [ ] 2.12 Click-test every screen in the browser; report
+
+### Phase 3 — Server-ready (~16-20 h)
+- [ ] 3.1 Database design + migrations (brands, products, prices, BOMs, customers, quotes, invoices, POs, pricelists, notes, activity, drafts); row-level security per company
+- [ ] 3.2 PHP API routes (`Guard::`, `Session::token()`, `Audit::record()` on every write)
+- [ ] 3.3 Replace `persistDB`/`restoreDB` with per-record save/load + "someone else changed this" check
+- [ ] 3.4 Server-generated ids and quote/invoice numbers
+- [ ] 3.5 Real login + roles; API hides cost/margin from roles that must not see it; remove PIN login
+- [ ] 3.6 Files (logo, customer documents) in storage, not the browser
+- [ ] 3.7 GST per owner decision #1
+- [ ] 3.8 Tests (DB/RLS, role checks, no key in browser), security review
+
+### Phase 4 — Deploy (~3-4 h; owner OK for each server change)
+- [ ] 4.1 DNS A record (owner/client)
+- [ ] 4.2 nginx vhost + SSL (acme.sh) + deploy script, modelled on sales
+- [ ] 4.3 Cache-busting, gzip, no-cache for html/js/css, security headers (CSP interim policy in AUDIT §7)
+- [ ] 4.4 Live smoke test
+
+### Phase 5 — Real data + UAT (~6-10 h + client time)
+- [ ] 5.1 Import real brands, products, prices, BOMs, customers
+- [ ] 5.2 Staff logins and roles
+- [ ] 5.3 Client UAT, fix what they find
+- [ ] 5.4 Owner sign-off
+
+## Risks to watch
+- 5 users saving at once (fixed by per-record saves in 3.3).
+- Real price list late = UAT late.
+- Full GST would add ~2 days.
+- Estimates were made before reading all code; re-estimate Phase 3 after Phase 2.
+
+## Log
+- 2026-10-08: prototype received and moved; analysed; split into 4 files; Phase 1 audit done (`AUDIT.md`).
+- 2026-10-14: this tracker written. No code changed since 2026-10-08.
