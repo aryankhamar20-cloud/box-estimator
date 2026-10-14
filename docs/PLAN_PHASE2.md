@@ -60,3 +60,14 @@ Then CEO runs a final code review pass and updates AUDIT/TRACKER.
 
 ## After Phase 2
 Update TRACKER, then Phase 3 (database + API + login) with the owner's go.
+
+## CEO security decisions (2026-10-14, from the Security-prep report)
+1. **Print popups:** keep `document.write` for now, but every interpolated value goes through `Safe.*` (no unescaped data). A same-origin `print.html` + postMessage is a later hardening step (Phase 4+), not Phase 2.
+2. **Inline `style=""`:** kept permanently; CSP uses `style-src 'self' 'unsafe-inline'`. We do not convert ~1000 inline styles to classes.
+3. **Inline `on*=` handlers:** keep for now (interim CSP `script-src-attr 'unsafe-inline'`); any handler that carries data (ids, names) is built with `Safe.call` / `Safe.js`, never `esc()`. Delegated `data-action` listeners are a later hardening, not Phase 2.
+4. **Record ids:** rule `^[A-Za-z0-9_-]{1,64}$`; enforced on import now and by the API in Phase 3.
+5. **Scanner gate:** `node tools/scan-unsafe.js --max-unsafe N`; baseline N=241 on 2026-10-14; Wave 3 target UNSAFE = 0 and every REVIEW triaged; the gate runs in the release builder.
+6. **Trusted Types / COOP:** not in scope.
+7. **Hostname:** `estimator.mysolarhome.net`; HSTS WITHOUT `includeSubDomains` (the client's wap/server subdomains must not be affected).
+8. **CSP hash of the inline theme script:** refreshed by `node tools/csp-hash.js` in the release builder.
+9. `eval` in the command palette (`execCmdItem`) is removed in Wave 3 (function table instead).
