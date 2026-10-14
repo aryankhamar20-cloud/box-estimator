@@ -48,7 +48,7 @@ function project(mut) {
   return d;
 }
 function run(d, extra) {
-  var o = { src: d, out: path.join(d, 'dist'), releaseId: 'T-1', quiet: true, allowDevHook: false };
+  var o = { src: d, out: path.join(d, 'dist'), releaseId: 'T-1', quiet: true, allowDevHook: false, noGit: true };
   Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
   return builder.build(o);
 }

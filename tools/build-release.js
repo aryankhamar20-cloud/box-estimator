@@ -92,7 +92,9 @@ function pad2(n) { return (n < 10 ? '0' : '') + n; }
 function stampNow(d) {
   return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
 }
+var NO_GIT = false;          /* the self-test sets this: spawning git is slow on Windows */
 function git(args, cwd) {
+  if (NO_GIT) return '';
   try { return cp.execFileSync('git', args, { cwd: cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
   catch (e) { return ''; }
 }
@@ -116,6 +118,7 @@ function walk(dir, base, out) {
 /* Main build, exported so the self-test can call it in-process         */
 /* ------------------------------------------------------------------ */
 function build(opts) {
+  NO_GIT = !!opts.noGit;
   var log = opts.quiet ? function () {} : function (s) { console.log(s === undefined ? '' : s); };
   var SRC = path.resolve(opts.src);
   var OUT = path.resolve(opts.out);
@@ -144,7 +147,7 @@ function build(opts) {
     /* files that must never travel get an error even if "outside" the whitelist
        but inside a whitelisted place */
     if ((inDir || inclRoot) && FORBIDDEN_FILE.test(rel)) { err('Forbidden file would be in the release: ' + rel); return; }
-    if (!inDir && !inclRoot) { skippedTop[isRoot ? '(root files)' : top + '/'] = (skippedTop[isRoot ? '(root files)' : top + '/'] || 0) + 1; return; }
+    if (!inDir && !inclRoot) { if (top === 'dist') return; skippedTop[isRoot ? '(root files)' : top + '/'] = (skippedTop[isRoot ? '(root files)' : top + '/'] || 0) + 1; return; }
     if (EXCLUDE_DIR.test(rel) || (name.charAt(0) === '.') || EXCLUDE_NAME.test(name)) { skippedIn.push(rel); return; }
     var allowed = ALLOWED_EXT.indexOf(ext) >= 0 || (top === 'api' && ALLOWED_EXT_API.indexOf(ext) >= 0);
     if (!allowed) { skippedIn.push(rel + '  (extension ' + (ext || 'none') + ' not allowed)'); return; }
