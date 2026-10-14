@@ -15,23 +15,23 @@ function icon(name, cls) {
 function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
   var cards=COMPANIES.map(function(c){
-    var isA=c.id===CURRENT_COMPANY_ID;
+    var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=(c.name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
-    return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+c.id+'">'
+    return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+esc(c.id)+'"'+(c.archived?' style="opacity:.6"':'')+'>'
       +'<div class="company-avatar">'+ini+'</div>'
       +'<div style="flex:1;min-width:0">'
         +'<div class="fw7 tx-md">'+esc(c.name)+'</div>'
-        +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+'</div>'
+        +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+c.id+'" onclick="switchCompany(this.dataset.cid)">Switch</button>')
-        +'<button class="sm" data-cid="'+c.id+'" onclick="openEditCompany(this.dataset.cid)" onclick="event.stopPropagation()">Edit</button>'
-        +(COMPANIES.length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+c.id+'" onclick="removeCompany(this.dataset.cid)">Remove</button>':'')
+        +(c.archived?'<button class="sm bA" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>':(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +'<button class="sm" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>'
+        +(!c.archived&&activeCompanies().length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="flex ic jb mb4">'
-      +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+COMPANIES.length+' compan'+(COMPANIES.length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
+      +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
       +'<button class="bA" onclick="openAddCompanyForm()">+ Add Company</button>'
     +'</div>'
     +'<div style="margin-bottom:16px">'+cards+'</div>'
@@ -61,8 +61,9 @@ function _openCompanyModal(c) {
       if(!name.trim()){toast('Company name required','warning');return;}
       var obj={name:name.trim(),tagline:(document.getElementById('cof-tagline')||{}).value||'',address:(document.getElementById('cof-address')||{}).value||'',phone:(document.getElementById('cof-phone')||{}).value||'',email:(document.getElementById('cof-email')||{}).value||'',gstin:(document.getElementById('cof-gstin')||{}).value||'',website:(document.getElementById('cof-web')||{}).value||'',quotePrefx:(document.getElementById('cof-qpfx')||{}).value||'Q'};
       if(c){Object.assign(c,obj);if(c.id===CURRENT_COMPANY_ID)Object.assign(CO,obj);}
-      else{var id='c'+(Date.now()%100000);COMPANIES.push(Object.assign({id:id,logoData:''},obj));}
-      _saveCompanies(); closeMo(); go('companies'); toast('Company saved.','success');
+      else{COMPANIES.push(Object.assign({id:SU.uuid(),logoData:''},obj));}
+      if(!_saveCompanies()) return;
+      closeMo(); go('companies'); toast('Company saved.','success');
     }
   );
 }
@@ -76,39 +77,39 @@ var CURRENT_USER       = null;
 function _ckey(key) {
   return CURRENT_COMPANY_ID ? ('ms_c'+CURRENT_COMPANY_ID+'_'+key) : ('ms_'+key);
 }
-function _saveCompanies() {
-  try { localStorage.setItem('ms_companies', JSON.stringify(COMPANIES)); } catch(e){}
-}
+function activeCompanies() { return COMPANIES.filter(function(c){return !c.archived;}); }
+function _isDevHost() { var h=location.hostname; return (h==='127.0.0.1'||h==='localhost') && !!window.DEV_SEED; }
+function _saveCompanies() { return lsWrite('ms_companies', JSON.stringify(COMPANIES), 'the company list'); }
 function _loadCompanies() {
-  try {
-    var raw = localStorage.getItem('ms_companies');
-    if (raw) COMPANIES = JSON.parse(raw);
-    if (!COMPANIES.length) {
-      COMPANIES = [{id:'c1',name:CO.name||'MY SOLAR',tagline:CO.tagline||'',address:CO.address||'',phone:CO.phone||'',email:CO.email||'',gstin:CO.gstin||'',logoData:CO.logoData||''}];
-      _saveCompanies();
-    }
-    if (!CURRENT_COMPANY_ID) CURRENT_COMPANY_ID = COMPANIES[0].id;
-  } catch(e) { COMPANIES=[{id:'c1',name:'MY SOLAR',tagline:''}]; CURRENT_COMPANY_ID='c1'; }
+  var res = readJSONKey('ms_companies');
+  if (res.ok && Array.isArray(res.value)) COMPANIES = res.value.filter(function(c){ return c && typeof c==='object' && SU.isSafeId(c.id) && c.name; });
+  if (!COMPANIES.length) {
+    COMPANIES = [{id:'c1',name:CO.name||'MY SOLAR',tagline:CO.tagline||'',address:CO.address||'',phone:CO.phone||'',email:CO.email||'',gstin:CO.gstin||'',logoData:CO.logoData||''}];
+    _saveCompanies();
+  }
+  var act = activeCompanies();
+  if (!act.length) { COMPANIES[0].archived = false; act = [COMPANIES[0]]; _saveCompanies(); }
+  if (!CURRENT_COMPANY_ID || !act.some(function(c){return c.id===CURRENT_COMPANY_ID;})) CURRENT_COMPANY_ID = act[0].id;
 }
-function _saveUsers() {
-  try { localStorage.setItem('ms_users', JSON.stringify(USERS)); } catch(e){}
-}
+function _saveUsers() { return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
 function _loadUsers() {
-  try {
-    var raw = localStorage.getItem('ms_users');
-    if (raw) USERS = JSON.parse(raw);
-    if (!USERS.length) {
-      USERS = [{id:'u1',name:'Admin',role:'admin',pin:'1234',companyIds:['c1'],avatar:'A',color:'#714B67'}];
-      _saveUsers();
-    }
-  } catch(e) { USERS=[{id:'u1',name:'Admin',role:'admin',pin:'1234',companyIds:['c1'],avatar:'A',color:'#714B67'}]; }
+  var res = readJSONKey('ms_users');
+  if (res.ok && Array.isArray(res.value)) USERS = res.value.filter(function(u){ return u && typeof u==='object' && SU.isSafeId(u.id) && u.name; });
+  if (!USERS.length && _isDevHost()) {
+    // local development only (js/dev-seed.js is never deployed): a PIN-less admin so the app can be opened with _completeLogin(USERS[0])
+    USERS = [{id:'u1',name:'Dev Admin',role:'admin',pin:'',companyIds:[activeCompanies()[0].id],avatar:'D',color:'#714B67',dev:true}];
+    _saveUsers();
+  }
+  // production: USERS stays empty and the login screen shows the first-run setup (creates the admin with a chosen PIN)
 }
 function _restoreSidebarState(){
   try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
 }
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
-  persistDB(); persistCO();
+  var target = COMPANIES.find(function(c){return c.id===cid;});
+  if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
+  if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
   loadCoFromCompany(cid); restoreDB(); go('dash'); closeCompanyDropdown();
@@ -117,24 +118,58 @@ function switchCompany(cid) {
 }
 function loadCoFromCompany(cid) {
   var c=COMPANIES.find(function(c){return c.id===cid;})||{};
+  if (!window._CO_DEFAULTS) window._CO_DEFAULTS = JSON.parse(JSON.stringify(CO));
+  Object.keys(window._CO_DEFAULTS).forEach(function(k){ CO[k]=window._CO_DEFAULTS[k]; });   // nothing of the previous company survives
+  ['website','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
-  try { var cco=localStorage.getItem(_ckey('co')); if(cco){var sv=JSON.parse(cco);Object.keys(sv).forEach(function(k){CO[k]=sv[k];});} } catch(e){}
-  try { var clo=localStorage.getItem(_ckey('co_logo')); if(clo) CO.logoData=clo; } catch(e){}
+  var res = readJSONKey(_ckey('co'));
+  if (res.ok && res.value && typeof res.value==='object') {
+    Object.keys(res.value).forEach(function(k){ if (SU.DANGEROUS_KEYS[k] || k==='logoData') return; CO[k]=res.value[k]; });
+  }
+  try { var clo=localStorage.getItem(_ckey('co_logo')); if (clo) CO.logoData=clo; } catch(e){}
+}
+var CO_UI_KEYS = ['uiShape','btnStyle','animSpeed','fontFamily','fontScale','sidebarMode','sidebarBg','bgType','density','logoData'];
+function _coRecord() {
+  var rec={}; Object.keys(CO).forEach(function(k){ if (CO_UI_KEYS.indexOf(k)<0) rec[k]=CO[k]; });
+  rec.logoData='__ref__'; return rec;
+}
+function _saveLogoIfChanged() {
+  var cur=''; try { cur=localStorage.getItem(_ckey('co_logo'))||''; } catch(e){}
+  if ((CO.logoData||'')===cur) return true;
+  return lsWrite(_ckey('co_logo'), CO.logoData||'', 'the company logo');
 }
 function persistCO() {
-  try { localStorage.setItem(_ckey('co'),JSON.stringify(CO)); } catch(e){}
-  if(CO.logoData){try{localStorage.setItem(_ckey('co_logo'),CO.logoData);}catch(e){}}
+  var ok = lsWrite(_ckey('co'), JSON.stringify(_coRecord()), 'the company profile');
+  return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
-  var id='c'+(Date.now()%100000);
+  var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
-  if(COMPANIES.length<=1){toast('Cannot remove last company.','warning');return;}
-  COMPANIES=COMPANIES.filter(function(c){return c.id!==cid;}); _saveCompanies();
-  if(CURRENT_COMPANY_ID===cid) switchCompany(COMPANIES[0].id);
+  var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
+  if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
+  var affected = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cid)>=0; }).length;
+  window._rcId = cid;
+  openDlg('Archive company "'+c.name+'"',
+    '<div class="notice">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
+    '<div style="margin-top:12px"><span class="lbl">Type the company name to confirm</span><input id="rc-confirm" class="finp" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
+    function(){
+      var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
+      if ((document.getElementById('rc-confirm').value||'').trim()!==cc.name.trim()) { toast('The name does not match.','warning'); return; }
+      cc.archived = true; cc.archivedAt = new Date().toISOString();
+      USERS.forEach(function(u){ u.companyIds=(u.companyIds||[]).filter(function(x){return x!==cc.id;}); });
+      _saveCompanies(); _saveUsers(); closeMo();
+      if (CURRENT_COMPANY_ID===cc.id) switchCompany(activeCompanies()[0].id); else { _updateHeaderUser(); go('companies'); }
+      toast('Company archived. Restore it from the Companies page.',5000,'success');
+    }, { ok:'Archive company', width:'480px', tall:false });
+}
+function restoreCompany(cid) {
+  var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
+  c.archived=false; delete c.archivedAt; _saveCompanies(); _updateHeaderUser(); go('companies');
+  toast('Company restored. Add users to it on the Users page.',5000,'success');
 }
 function closeCompanyDropdown() { var d=document.getElementById('co-dd'); if(d) d.style.display='none'; }
 function toggleCompanyDropdown() {
@@ -149,7 +184,7 @@ function _loadSession() {
     var raw=localStorage.getItem('ms_session'); if(!raw) return;
     var s=JSON.parse(raw);
     if(s.uid) CURRENT_USER=USERS.find(function(u){return u.id===s.uid;})||null;
-    if(s.cid) CURRENT_COMPANY_ID=s.cid;
+    if(s.cid && COMPANIES.some(function(c){return c.id===s.cid && !c.archived;})) CURRENT_COMPANY_ID=s.cid;
   } catch(e){}
 }
 function _userCan(action) {
@@ -193,14 +228,36 @@ function showLoginScreen() {
   _renderLoginUsers();
 }
 var _loginSelectedUser=null;
+function _renderFirstRun(c) {
+  var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
+  c.innerHTML='<div class="notice" style="margin-bottom:10px">First-time setup: create the administrator account. Choose a PIN of 4 to 8 digits and keep it safe.</div>'
+    +'<label class="o-login-lbl" for="fr-name">Your name</label><input id="fr-name" class="finp" autocomplete="off" maxlength="60">'
+    +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
+    +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
+    +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>'
+    +'<button class="bA" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
+}
+function createFirstAdmin() {
+  var name=((document.getElementById('fr-name')||{}).value||'').trim(), pin=(document.getElementById('fr-pin')||{}).value||'', pin2=(document.getElementById('fr-pin2')||{}).value||'';
+  var er=document.getElementById('fr-err');
+  function bad(m){ if(er){er.textContent=m;er.style.display='block';} }
+  if(USERS.length) return;
+  if(!name) return bad('Enter your name.');
+  if(!SU.checkPin(pin)) return bad('The PIN must be 4 to 8 digits.');
+  if(pin!==pin2) return bad('The two PINs do not match.');
+  USERS=[{id:SU.uuid(),name:name,role:'admin',pin:pin,companyIds:[activeCompanies()[0].id],avatar:name.charAt(0).toUpperCase(),color:'#714B67'}];
+  if(!_saveUsers()){ USERS=[]; return bad('Could not save (browser storage problem).'); }
+  _completeLogin(USERS[0]);
+}
 function _renderLoginUsers() {
   var c=document.getElementById('login-users'); if(!c) return;
+  if(!USERS.length){ _renderFirstRun(c); return; }
   c.innerHTML=USERS.map(function(u){
     var ini=u.name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
-    return '<div data-uid="'+u.id+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
+    return '<div data-uid="'+esc(u.id)+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
       +'<div style="width:40px;height:40px;border-radius:50%;background:'+(u.color||'var(--A)')+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">'+ini+'</div>'
-      +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+u.name+'</div>'
-      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+u.role+'</div></div>';
+      +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+esc(u.name)+'</div>'
+      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+esc(u.role)+'</div></div>';
   }).join('');
   c.querySelectorAll('.lu-card').forEach(function(el){
     el.addEventListener('click',function(){selectLoginUser(el.dataset.uid);});
@@ -225,9 +282,13 @@ function doLogin() {
   _completeLogin(_loginSelectedUser);
 }
 function _completeLogin(user) {
-  CURRENT_USER=user; _saveSession();
-  var allowed=user.companyIds||[COMPANIES[0].id];
+  CURRENT_USER=user;
+  var act=activeCompanies().map(function(c){return c.id;});
+  var allowed=(user.companyIds||[]).filter(function(id){return act.indexOf(id)>=0;});
+  if(!allowed.length && user.role==='admin') allowed=act;
+  if(!allowed.length){ toast('No company is assigned to this user. Ask an administrator.', 6000, 'error'); return; }
   if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=allowed[0];
+  _saveSession();
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
   var ls=document.getElementById('login-screen'); if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';
@@ -248,11 +309,11 @@ function _updateHeaderUser() {
 }
 function _companyDropdownHTML() {
   var html='';
-  COMPANIES.forEach(function(c){
+  activeCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
-    html+='<div data-cid="'+c.id+'" class="co-dd-item" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;background:'+(ia?'var(--Alt)':'transparent')+';color:'+(ia?'var(--A)':'var(--t0)');html+='">';
+    html+='<div data-cid="'+esc(c.id)+'" class="co-dd-item" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;background:'+(ia?'var(--Alt)':'transparent')+';color:'+(ia?'var(--A)':'var(--t0)');html+='">';
     html+='<span style="font-size:18px"></span>';
-    html+='<span style="font-weight:'+(ia?700:500)+';font-size:13px">'+c.name+'</span>';
+    html+='<span style="font-weight:'+(ia?700:500)+';font-size:13px">'+esc(c.name)+'</span>';
     if(ia) html+='<span style="margin-left:auto;color:var(--A);font-size:10px">&#x25CF;</span>';
     html+='</div>';
   });
@@ -312,7 +373,7 @@ function rManageUsers() {
 function openAddUser(){_openUserModal(null);}
 function openEditUser(uid){var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
-  var coOpts=COMPANIES.map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):true)?'checked':'';return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+c.id+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
+  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):true)?'checked':'';return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
@@ -322,7 +383,7 @@ function _openUserModal(u) {
     '<div class="mo-field-group">'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" class="finp" value="'+(u?esc(u.name):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role" class="finp"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" maxlength="8" placeholder="Leave blank = no PIN" value="'+(u&&u.pin?u.pin:'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+(u&&u.color?u.color:colors[0])+'"></div></div>'
     +'</div>',
@@ -331,18 +392,25 @@ function _openUserModal(u) {
       var role=(document.getElementById('u-role')||{}).value||'user';
       var pin=(document.getElementById('u-pin')||{}).value||'';
       var color=(document.getElementById('u-color')||{}).value||colors[0];
-      var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked').forEach(function(cb){cIds.push(cb.value);});
-      if(!cIds.length) cIds=[COMPANIES[0].id];
-      if(u){u.name=name;u.role=role;u.pin=pin;u.companyIds=cIds;u.color=color;}
-      else USERS.push({id:'u'+Date.now(),name:name,role:role,pin:pin,companyIds:cIds,color:color});
-      _saveUsers(); closeMo(); go('users'); toast('User saved.','success');
+      var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked,#mo-b input[type=checkbox]:checked').forEach(function(cb){ if(cIds.indexOf(cb.value)<0) cIds.push(cb.value); });
+      if(!cIds.length) cIds=[activeCompanies()[0].id];
+      if(pin==='' && !u){ toast('A PIN of 4 to 8 digits is required for a new user.','warning'); return; }
+      if(pin!=='' && !SU.checkPin(pin)){ toast('The PIN must be 4 to 8 digits.','warning'); return; }
+      if(u && u.role==='admin' && role!=='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==u.id;}).length===0){
+        toast('This is the last administrator. Make another user an admin first.',5000,'warning'); return; }
+      if(u){u.name=name.trim();u.role=role;if(pin!=='')u.pin=pin;u.companyIds=cIds;u.color=color;}
+      else USERS.push({id:SU.uuid(),name:name.trim(),role:role,pin:pin,companyIds:cIds,color:color});
+      if(!_saveUsers()) return;
+      closeMo(); go('users'); toast('User saved.','success');
     }
   );
 
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
-  if(!confirm('Delete this user?')) return;
+  var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
+  if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
+  if(!confirm('Delete user "'+t.name+'"?')) return;
   USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
 }
 
@@ -533,7 +601,7 @@ function log(msg) {
 function toast(msg, durOrType, type) {
   var dur = durOrType;
   if (typeof durOrType === 'string') { type = durOrType; dur = undefined; }
-  toastEMS(msg, type || 'success', dur || 3000);
+  toastEMS(msg, type || 'success', dur || (CO && CO.toastDuration) || 3000);
 }
 
 function catTag(c) {
@@ -1666,7 +1734,7 @@ function openMo(a, b, c, d) {
   var title = (d !== undefined) ? b : a;
   var body  = (d !== undefined) ? c : b;
   var ok    = (d !== undefined) ? d : c;
-  // Original openMo body below:
+  if (window._moReset) window._moReset();
   _moTrigger = document.activeElement || null;
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
@@ -1682,6 +1750,7 @@ function openMo(a, b, c, d) {
 }
 function closeMo() {
   document.getElementById('mo').classList.remove('on');
+  if (window._moReset) window._moReset();
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');
   if(_moov) _moov.setAttribute('aria-hidden','true');
@@ -1727,7 +1796,6 @@ var CO = {
   sidebarMode:'show',      // show | hide | auto
   sidebarBg:  'solid',     // solid | gradient
   bgType:     'solid',     // solid | gradient | corporate | minimal | dark | nature | abstract
-  openNewTab: false,
   density:    'comfortable', // compact | comfortable | spacious
   // App settings
   gstRate:       18,
@@ -1746,7 +1814,7 @@ var CO = {
    ML - Master Lists: dropdowns across the app
 ===================================================== */
 var ML = {
-  customerTypes: ['Installer','EPC Contractor','Distributor','Retailer','Trader','Government','Individual','Other'],
+  customerTypes: ['Installer','EPC Contractor','Distributor','Retailer','Trader','Government','Direct','Individual','Other'],
   industries: ['Solar Energy','Electrical Contractor','Construction','Real Estate','Manufacturing','Agriculture','Telecom','IT / Technology','Other'],
   indiaStates: ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Chandigarh','Puducherry','Andaman & Nicobar','Dadra & Nagar Haveli','Daman & Diu','Lakshadweep'],
   paymentTerms: ['Advance 100%','70% Advance + 30% Before Dispatch','50% Advance + 50% on Delivery','30 Days Credit','45 Days Credit','60 Days Credit','90 Days Credit','COD','LC - Letter of Credit'],
@@ -1806,14 +1874,6 @@ function _rAppSettings() {
           '</div>'+
         '</div>'+
       '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Open Links in New Tab</div>'+
-          '<div class="appl-row-d">Sidebar nav opens pages in a new browser tab</div></div>'+
-        '<div class="appl-row-r">'+
-          '<label class="tgl"><input type="checkbox" id="co-newtab" '+(CO.openNewTab?'checked':'')+' onchange="CO.openNewTab=this.checked">'+
-          '<span class="tgl-s"></span></label>'+
-        '</div>'+
-      '</div>'+
     '</div>'+
     /* ── Typography ── */
     '<span class="appl-group" style="margin-top:16px"> Typography</span>'+
@@ -1863,14 +1923,12 @@ function _rAppSettings() {
       '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
       _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'CO.confirmDelete=this.checked;syncCOFromForm()')) +
-      _srow('Dense Table Rows', 'Use compact row height in all tables for more data on screen',
-        _stgl('co-dense', !!CO.denseTables, 'CO.denseTables=this.checked;syncCOFromForm()')) +
       _srow('Show GST on Quotes', 'Include GST calculation in quote summary panels',
         _stgl('co-show-gst', CO.showGST!==false, 'CO.showGST=this.checked;syncCOFromForm()')) +
       _srow('Round Totals', 'Round all quote totals to nearest rupee',
         _stgl('co-round', !!CO.roundTotals, 'CO.roundTotals=this.checked;syncCOFromForm()')) +
       _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(CO.autoSaveInt||90)+'" style="width:80px" class="finp" oninput="CO.autoSaveInt=+this.value;syncCOFromForm()"> s') +
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(CO.autoSaveInt||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
     '</div>' +
     /* ── Quote Defaults ── */
     '<span class="appl-group" style="margin-top:20px"> Quote Defaults</span>' +
@@ -1879,7 +1937,7 @@ function _rAppSettings() {
       _srow('GST Rate %', 'Default GST percentage applied when GST is toggled on',
         '<input type="number" id="co-gst-rate" min="0" max="28" value="'+(CO.gstRate||18)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
       _srow('Default Discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+(CO.defaultDisc||0)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+(CO.defaultDisc==null?0:CO.defaultDisc)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
     '</div>' +
     /* ── Display ── */
     '<span class="appl-group" style="margin-top:20px"> Display & Formatting</span>' +
@@ -1902,9 +1960,10 @@ function _rAppSettings() {
       '<div class="appl-section-hdr">CSV and report export preferences</div>' +
       _srow('CSV Separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
-          [',','Comma ( , )'],[';','Semicolon ( ; )'],['\\t','Tab']
+          [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
         ])) +
-    '</div>';
+    '</div>' +
+    rDataSettings();
 }
 
 function rProfile() {
@@ -1994,13 +2053,13 @@ function rProfile() {
           '</div>'+
           '<div style="display:flex;flex-direction:column;gap:11px">'+
             '<div style="display:grid;grid-template-columns:100px 1fr;gap:9px;align-items:end">'+
-              pFld('Default Margin %','co-mgnd',CO.marginDefault||20,"CO.marginDefault=Math.max(0,+this.value)||20",'e.g. 20')+
+              pFld('Default Margin %','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
             pFld('Payment Terms','co-terms',CO.termsDefault,"CO.termsDefault=this.value",'70% Advance + 30% Before Dispatch')+
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+
               pFld('Delivery Timeline','co-del',CO.deliveryDefault,"CO.deliveryDefault=this.value",'7-8 Working Days')+
-              pFld('Quote Validity','co-val',CO.validityDefault,"CO.validityDefault=this.value",'30 Days')+
+              pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
               '<span class="lbl" style="display:block;margin-bottom:4px">Default Note on Quotation</span>'+
@@ -2105,84 +2164,61 @@ function syncCOFromForm() {
          'co-ifsc':'ifsc','co-upi':'upi','co-city':'city',
          'co-qpfx':'quotePrefx',
          'co-terms':'termsDefault','co-del':'deliveryDefault',
-         'co-val':'validityDefault','co-note':'noteDefault'};
-  var _mgEl = document.getElementById('co-mgnd');
-  if (_mgEl) CO.marginDefault = +_mgEl.value||20;
-  var _setMap = {
-    'co-gst-rate':'gstRate','co-date-fmt':'dateFormat','co-csv-sep':'csvSep',
-    'co-autosave':'autoSaveInt','co-toast-dur':'toastDuration','co-default-disc':'defaultDisc'
-  };
-  Object.keys(_setMap).forEach(function(id){
-    var el=document.getElementById(id); if(el) CO[_setMap[id]]=isNaN(+el.value)?el.value:+el.value;
+         'co-note':'noteDefault'};
+  // numeric fields: an empty or invalid entry never changes the saved value (and never turns into a default)
+  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650]};
+  var intervalChanged=false;
+  Object.keys(num).forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    var v=SU.parsePrice(el.value);
+    if(v===null||isNaN(v)){ el.style.borderColor='var(--err,#d9534f)'; return; }
+    el.style.borderColor='';
+    var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
+    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; }
+    else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
   });
-  var _chkMap={'co-confirm-del':'confirmDelete','co-dense':'denseTables','co-show-gst':'showGST','co-round':'roundTotals'};
+  var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
+  var cs=document.getElementById('co-csv-sep'); if(cs) CO.csvSep=cs.value;
+  var td=document.getElementById('co-toast-dur'); if(td&&isFinite(+td.value)) CO.toastDuration=+td.value;
+  var _chkMap={'co-confirm-del':'confirmDelete','co-show-gst':'showGST','co-round':'roundTotals'};
   Object.keys(_chkMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_chkMap[id]]=el.checked;
   });
   Object.keys(m).forEach(function(id){var el=document.getElementById(id);if(el)CO[m[id]]=el.value;});
+  if(intervalChanged) applyAutoSaveInterval();
+  if(PAGE==='settings'){ clearTimeout(window._setSaveT); window._setSaveT=setTimeout(persistCO,400); }   // the Settings page has no Save button: settings are saved as you change them
 }
 
 function saveCoProfile(){
-  if(PAGE!=='profile'){toast('\u26a0 Go to Company Profile to save.');return;}
+  if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
-  // Persist to localStorage
-  try {
-    var saved = {
-      name: document.getElementById('co-name')     ? document.getElementById('co-name').value     : CO.name,
-      tagline: document.getElementById('co-tag')   ? document.getElementById('co-tag').value       : CO.tagline,
-      address: document.getElementById('co-addr')  ? document.getElementById('co-addr').value      : CO.address,
-      phone:   document.getElementById('co-ph')    ? document.getElementById('co-ph').value        : CO.phone,
-      email:   document.getElementById('co-em')    ? document.getElementById('co-em').value        : CO.email,
-      website: document.getElementById('co-web')   ? document.getElementById('co-web').value       : CO.website,
-      gstin:   document.getElementById('co-gst')   ? document.getElementById('co-gst').value       : CO.gstin,
-      bank:    document.getElementById('co-bank')  ? document.getElementById('co-bank').value      : CO.bank,
-      ifsc:    document.getElementById('co-ifsc')  ? document.getElementById('co-ifsc').value      : CO.ifsc,
-      upi:     document.getElementById('co-upi')   ? document.getElementById('co-upi').value       : (CO.upi||''),
-      city:    document.getElementById('co-city')  ? document.getElementById('co-city').value      : (CO.city||''),
-      quotePrefx:      document.getElementById('co-qpfx')  ? document.getElementById('co-qpfx').value  : CO.quotePrefx,
-      termsDefault:    document.getElementById('co-terms') ? document.getElementById('co-terms').value : CO.termsDefault,
-      deliveryDefault: document.getElementById('co-del')   ? document.getElementById('co-del').value   : CO.deliveryDefault,
-      marginDefault:   document.getElementById('co-mgnd') ? +document.getElementById('co-mgnd').value||20 : (CO.marginDefault||20),
-      gstRate:         CO.gstRate||18,
-      dateFormat:      CO.dateFormat||'DD/MM/YYYY',
-      csvSep:          CO.csvSep||',',
-      autoSaveInt:     CO.autoSaveInt||90,
-      toastDuration:   CO.toastDuration||3000,
-      defaultDisc:     CO.defaultDisc||0,
-      confirmDelete:   CO.confirmDelete!==false,
-      denseTables:     !!CO.denseTables,
-      showGST:         CO.showGST!==false,
-      roundTotals:     !!CO.roundTotals,
-      validityDefault: document.getElementById('co-val')   ? document.getElementById('co-val').value   : CO.validityDefault,
-      noteDefault:     document.getElementById('co-note')  ? document.getElementById('co-note').value  : CO.noteDefault,
-      logoData: CO.logoData,
-      logoPos:  CO.logoPos,
-    };
-    // Sync all form fields first
-    Object.assign(CO, saved);
-    // Save logo separately (large data) and rest without logo
-    try {
-      localStorage.setItem(_ckey('co_logo'), saved.logoData || '');
-    } catch(le) {
-      // Logo too large for localStorage — store in memory only
-      toast(' Logo saved in memory only (too large for browser storage)');
+  if(!String(CO.name||'').trim()){toast('Company name is required.','warning');return;}
+  var wantLogo=CO.logoData||'', oldLogo='';
+  try{oldLogo=localStorage.getItem(_ckey('co_logo'))||'';}catch(e){}
+  var logoOk=true;
+  if(wantLogo!==oldLogo){
+    logoOk=_saveLogoIfChanged();
+    if(!logoOk){
+      CO.logoData=oldLogo;
+      var prev=document.getElementById('logo-preview');
+      if(prev) prev.innerHTML=oldLogo?'<img src="'+oldLogo+'" style="max-height:80px;max-width:200px;object-fit:contain" alt="Company logo">':'<span class="tx-m">No logo</span>';
     }
-    var savedNoLogo = Object.assign({}, saved, {logoData: '__ref__'});
-    localStorage.setItem(_ckey('co'), JSON.stringify(savedNoLogo));
-    toast('✓ Company Profile saved');
-    // Refresh preview in-place
-    var hprev = document.getElementById('co-hdr-preview');
-    if (hprev) hprev.innerHTML = coHeaderPreview();
-  } catch(e) {
-    toast(' Save failed: '+e.message);
   }
+  if(!lsWrite(_ckey('co'),JSON.stringify(_coRecord()),'the company profile')) return;
+  // keep the company list (header, switcher) in step with the profile
+  var rec=COMPANIES.find(function(c){return c.id===CURRENT_COMPANY_ID;});
+  if(rec){ ['name','tagline','address','phone','email','gstin'].forEach(function(k){rec[k]=CO[k]||'';}); _saveCompanies(); _updateHeaderUser(); }
+  if(logoOk) toast('Company Profile saved',3000,'success');
+  else toast('Profile saved, but the logo could NOT be saved (browser storage is full). The previous logo was kept.',9000,'error');
+  var hprev=document.getElementById('co-hdr-preview');
+  if(hprev) hprev.innerHTML=coHeaderPreview();
+  refreshProfileStatus();
 }
-
 
 function refreshProfileStatus() {
   var el = document.getElementById('co-save-status');
   if (el) {
-    var saved = !!localStorage.getItem('ms_co');
+    var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
     el.textContent = saved ? '✓ Profile saved to browser' : ' Not yet saved — click Save Profile';
     el.style.color = saved ? 'var(--T)' : 'var(--A)';
   }
@@ -3186,7 +3222,7 @@ function newQuote(){
     step:1, qno:autoQno(), date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
     boms:[], activeBom:0,
-    margin: CO.marginDefault||20, freight:0, other:0, gst:false, discount:0,
+    margin: CO.marginDefault||20, freight:0, other:0, gst:false, discount:(isNaN(+CO.defaultDisc)?0:+CO.defaultDisc),
     terms:CO.termsDefault||'70% Advance + 30% Before Dispatch',
     delivery:CO.deliveryDefault||'7-8 Working Days',
     validity:CO.validityDefault||'30 Days',
@@ -4160,7 +4196,7 @@ function _initApp() {
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
   setTimeout(checkDraftRestore, 800);
-  setInterval(autoSaveSchedule, (CO.autoSaveInt||90)*1000); // autosave every 90s
+  applyAutoSaveInterval();
   window.addEventListener('beforeunload', function(){if(_autoSaveDirty&&PAGE==='build')autoSaveNow();});
   // Responsive nav toggle for mobile
   var navBtn  = document.getElementById('nav-toggle');
@@ -4478,10 +4514,7 @@ function exportInvoicesCSV() {
   DB.invoices.forEach(function(i){
     rows.push([i.no,i.qno,i.customer||'',i.title||'',i.date,i.amount,i.status,i.note||'',CO.upi||'']);
   });
-  var csv = rows.map(function(r){return r.map(function(c){return '"'+(c+'').replace(/"/g,'""')+'"';}).join(',');}).join('\n');
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download = 'MySolar_Invoices.csv'; a.click();
+  downloadCSV('MY_SOLAR_Invoices_'+today()+'.csv', rows);
   toast('✓ Invoices exported');
 }
 function exportPurchaseCSV() {

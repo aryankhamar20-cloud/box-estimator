@@ -81,7 +81,8 @@ function storageUsage() {
 }
 
 /* ── masters base (dev seed) ────────────────────────────────────── */
-var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {} };
+var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {}, units: null };
+var _devCustomers = null, _devSeedCompany = null;   // dev-only sample customers go to the first company only
 function _clone(o) { return JSON.parse(JSON.stringify(o)); }
 function _applyDevSeed() {
   try {
@@ -95,9 +96,12 @@ function _applyDevSeed() {
       DB.products = _clone(window.DEV_SEED.products || []);
       DB.boms     = _clone(window.DEV_SEED.boms     || []);
       DB.prices   = _clone(window.DEV_SEED.prices   || {});
+      DB.units    = _clone(window.DEV_SEED.units    || SU.DEFAULT_UNITS);
+      _devCustomers = _clone(window.DEV_SEED.customers || []);
+      _devSeedCompany = CURRENT_COMPANY_ID;
     }
   } catch (e) { console.warn('dev seed failed:', e.message); }
-  _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices });
+  _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, units: DB.units || null });
 }
 
 /* Back to a clean state before loading a company's data: nothing leaks between companies. */
@@ -107,7 +111,7 @@ function _resetDBCollections() {
   DB.activity = []; DB.pricelists = [];
   DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
   DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
-  DB.units = SU.DEFAULT_UNITS.slice();
+  DB.units = (_BASE_MASTERS.units && _BASE_MASTERS.units.length ? _BASE_MASTERS.units : SU.DEFAULT_UNITS).slice();
   DB.brands   = _clone(_BASE_MASTERS.brands);
   DB.products = _clone(_BASE_MASTERS.products);
   DB.boms     = _clone(_BASE_MASTERS.boms);
@@ -215,6 +219,7 @@ function restoreDB() {
   _resetDBCollections();
   var now = new Date().toISOString();
   var res = readJSONKey(_ckey('db'));
+  if (res.missing && _devCustomers && CURRENT_COMPANY_ID === _devSeedCompany) DB.customers = _clone(_devCustomers);
   if (!res.ok) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return !res.corrupt; }
   var snap = res.value;
   if (!_isPlain(snap)) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return false; }
@@ -306,8 +311,8 @@ function exportAllDataJSON() {
 function _currentMasterIssues() {
   var out = {};
   if (typeof validateMasters === 'function') {
-    try { var r = validateMasters({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices }) || {};
-      (r.errors || []).concat(r.warnings || []).forEach(function (e) { out[typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e))] = 1; }); } catch (e) { /* ignore */ }
+    try { var r = validateMasters({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, units: DB.units }) || {};
+      (r.errors || []).concat(r.warnings || []).forEach(function (e) { out[SU.issueText(e)] = 1; }); } catch (e) { /* ignore */ }
   }
   return out;
 }
@@ -433,9 +438,9 @@ function _previewMastersCsv(kind, text, fname) {
   // optional cross-check from the Data agent's validator: only problems the import itself introduces
   if (next && typeof validateMasters === 'function') {
     try {
-      var base = _currentMasterIssues(), vr = validateMasters({ brands: next.brands, products: next.products, boms: next.boms, prices: next.prices }) || {};
-      (vr.errors || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); if (!base[s]) rep.errors.push({ row: '-', msg: 'Check: ' + s }); });
-      (vr.warnings || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); if (!base[s]) rep.warnings.push({ row: '-', msg: 'Check: ' + s }); });
+      var base = _currentMasterIssues(), vr = validateMasters({ brands: next.brands, products: next.products, boms: next.boms, prices: next.prices, units: next.units }) || {};
+      (vr.errors || []).forEach(function (e) { var s = SU.issueText(e); if (!base[s]) rep.errors.push({ row: '-', msg: 'Check: ' + s }); });
+      (vr.warnings || []).forEach(function (e) { var s = SU.issueText(e); if (!base[s]) rep.warnings.push({ row: '-', msg: 'Check: ' + s }); });
       if (rep.errors.length) next = null;
     } catch (e) { rep.warnings.push({ row: '-', msg: 'Master data check could not run: ' + e.message }); }
   }

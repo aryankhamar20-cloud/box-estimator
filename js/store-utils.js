@@ -18,7 +18,7 @@
   U.MAX_IMPORT_BYTES = 10 * 1024 * 1024;   // backup file cap (10 MB)
   U.MAX_DOC_BYTES = 512 * 1024;            // one customer document (file size)
   U.MAX_LOGO_CHARS = 1500 * 1024;
-  U.DEFAULT_UNITS = ['Nos', 'Mtr', 'Set', 'Kg', 'Pair', 'Pkt', 'Lot', 'Pkg', 'Roll', 'Sqm', 'Ltr'];
+  U.DEFAULT_UNITS = ['Nos', 'Mtr', 'Lot', 'Set', 'Pkg', 'Kg', 'Sqm', 'L', 'Pair'];   // same list as js/validate.js
   U.BRAND_CATS = ['Primary', 'Import', 'Indian', 'Own', 'Generic', 'Other'];
   U.DANGEROUS_KEYS = { '__proto__': 1, 'constructor': 1, 'prototype': 1 };
   var ID_RE = /^[A-Za-z0-9_.:~\-]{1,100}$/;
@@ -29,6 +29,12 @@
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function same(a, b) { return String(a) === String(b); }
   U.same = same;
+  /* validateMasters issues are {path,msg} objects (or plain strings). */
+  U.issueText = function (e) {
+    if (typeof e === 'string') return e;
+    if (e && e.msg) return (e.path ? e.path + ': ' : '') + e.msg;
+    return (e && e.message) || JSON.stringify(e);
+  };
   U.isObj = isObj;
 
   U.hex = function (n) {
@@ -854,10 +860,10 @@
     }
     if (typeof opts.validateMasters === 'function') {
       try {
-        var vr = opts.validateMasters({ brands: db.brands, products: db.products, boms: db.boms, prices: db.prices }) || {};
+        var vr = opts.validateMasters({ brands: db.brands, products: db.products, boms: db.boms, prices: db.prices, units: db.units.length ? db.units : undefined }) || {};
         var base = opts.currentMasterIssues || {};
-        (vr.errors || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); warnings.push('Check: ' + s); });
-        (vr.warnings || []).forEach(function (e) { var s = typeof e === 'string' ? e : (e.message || e.msg || JSON.stringify(e)); if (!base[s]) warnings.push('Check: ' + s); });
+        (vr.errors || []).forEach(function (e) { var s = U.issueText(e); if (!base[s]) warnings.push('Check: ' + s); });
+        (vr.warnings || []).forEach(function (e) { var s = U.issueText(e); if (!base[s]) warnings.push('Check: ' + s); });
       } catch (e) { warnings.push('Master data check could not run: ' + e.message); }
     }
     var counts = {};
