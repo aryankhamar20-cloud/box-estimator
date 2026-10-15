@@ -39,10 +39,13 @@ return function (Router $r): void {
         Session::refreshProfile($profile);
         $now  = Session::setCompanies($first['companies']);
         $cost = Guard::canSeeCost();      // from the role just re-read
+        $me   = Guard::profileOut();
         $out = [
-            'profile'   => ['id' => $profile['user_id'], 'email' => $profile['email'], 'full_name' => $profile['full_name'],
-                            'role' => $cost ? $profile['role'] : 'user', 'can_see_cost' => $cost, 'csrf_token' => Session::csrfToken()],
-            'companies' => ['active' => $now['company_id'], 'companies' => $now['companies'], 'can_manage' => Guard::isAdmin()],
+            'profile'           => $me,                         // what the browser reads as the signed-in person
+            'me'                => $me,                         // the same, under the second name the front end also accepts
+            'permissions'       => $me['permissions'],          // the action names _userCan asks about; the browser takes this list as it is
+            'active_company_id' => $me['active_company_id'],
+            'companies'         => Guard::companiesOut(),       // {active, companies:[{id,name,is_active,archived,role}], can_manage}
         ];
         if ($now['company_id'] === null) {
             Http::json($out);

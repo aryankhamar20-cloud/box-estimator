@@ -80,6 +80,19 @@ final class T
 
 function t(string $name, callable $fn): void { T::run($name, $fn); }
 
+/** The last rpc call the API made to the fake, by function name: its JSON body. */
+function lastRpc(string $fn): ?array
+{
+    $found = null;
+    foreach (Env::dataLog() as $e) { if ($e['p'] === '/rest/v1/rpc/' . $fn) { $found = $e['body']; } }
+    return $found;
+}
+
+function rpcCalls(string $fn): int
+{
+    return count(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/rpc/' . $fn));
+}
+
 /** True when $fn throws InvalidArgumentException. */
 function rejects(callable $fn): bool
 {
@@ -120,6 +133,7 @@ final class Client
     public ?string $csrf = null;
     public ?int $company = null;       // sent as X-Estimator-Company when set
     public bool $sendCsrf = true;
+    public bool $sendXrw = true;        // X-Requested-With: XMLHttpRequest, as the front end's Store always sends
     /** @var array<string,string> */
     public array $extra = [];
 
@@ -135,6 +149,7 @@ final class Client
         $resHeaders = [];
         $cookies = [];
         if ($this->cookie !== '') { $h[] = 'Cookie: ' . $this->cookie; }
+        if ($this->sendXrw && !in_array($method, ['GET', 'HEAD'], true)) { $h[] = 'X-Requested-With: XMLHttpRequest'; }
         if ($this->csrf !== null && $this->sendCsrf && !in_array($method, ['GET', 'HEAD'], true)) { $h[] = 'X-CSRF-Token: ' . $this->csrf; }
         if ($this->company !== null) { $h[] = 'X-Estimator-Company: ' . $this->company; }
         foreach ($this->extra + $headers as $k => $v) { $h[] = $k . ': ' . $v; }

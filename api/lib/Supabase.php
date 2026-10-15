@@ -537,7 +537,7 @@ final class Supabase
         if (self::sameInstant((string) ($now['updated_at'] ?? ''), $expected)) {
             throw new PermissionDenied('You do not have permission to change this.');
         }
-        throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.');
+        throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.', 'stale');
     }
 
     private static function sameInstant(string $a, string $b): bool
@@ -566,21 +566,6 @@ final class Supabase
             self::throwFrom($response);
         }
         return is_array($response['body']) ? $response['body'] : [];
-    }
-
-    /**
-     * Deletes brand x product cells in batches (one request per 100 cells, not one per cell).
-     * The pairs are integers by type, so they are safe inside the or=(...) filter.
-     *
-     * @param array<string,string> $filters rows to stay inside (company, pricelist ...), at least one
-     * @param array<int,array{0:int,1:int}> $pairs [brand_id, product_id]
-     */
-    public static function deleteCells(string $table, array $filters, array $pairs, ?string $token = null): void
-    {
-        foreach (array_chunk($pairs, 100) as $chunk) {
-            $terms = array_map(static fn (array $bp): string => 'and(brand_id.eq.' . (int) $bp[0] . ',product_id.eq.' . (int) $bp[1] . ')', $chunk);
-            self::delete($table, $filters + ['or' => '(' . implode(',', $terms) . ')'], $token);
-        }
     }
 
     /**
@@ -685,7 +670,7 @@ final class Supabase
         if ($code === 'PT400') { throw new InvalidArgumentException($own ?? 'That request cannot be accepted.'); }
         if ($code === 'PT403') { throw new PermissionDenied($own ?? 'You do not have permission for that.'); }
         if ($code === 'PT404') { throw new NotFoundError($own ?? 'That record no longer exists.'); }
-        if ($code === 'PT409') { throw new ConflictError($own ?? 'That conflicts with the current state. Reload and try again.'); }
+        if ($code === 'PT409') { throw new ConflictError($own ?? 'That conflicts with the current state. Reload and try again.', $own !== null && stripos($own, 'deactivate') !== false ? 'in_use' : ''); }
 
         if ($status === 401 && $code !== '42501') {
             throw new AuthExpired('Your session has ended. Sign in again.');
@@ -694,12 +679,12 @@ final class Supabase
             throw new PermissionDenied('You do not have permission for that.');
         }
         if ($code === '23503') {
-            throw new ConflictError(str_contains($details, 'is still referenced')
-                ? 'This record is still used elsewhere. Deactivate it instead of deleting it.'
-                : 'This refers to a record that does not exist.');
+            throw str_contains($details, 'is still referenced')
+                ? new ConflictError('This record is still used elsewhere. Deactivate it instead of deleting it.', 'in_use')
+                : new ConflictError('This refers to a record that does not exist.');
         }
         if ($code === '23505') {
-            throw new ConflictError('That already exists.');
+            throw new ConflictError('That already exists.', 'exists');
         }
         if ($code === '23514' || str_starts_with($code, '22')) {
             throw new InvalidArgumentException('A value is out of range.');
@@ -722,7 +707,24 @@ final class Supabase
 }
 
 final class PermissionDenied extends RuntimeException {}
-final class ConflictError extends RuntimeException {}
+/** HTTP 409. $slug is a machine-readable reason the browser acts on: stale | company_changed | exists | in_use | exists_in_auth (or ''). */
+final class ConflictError extends RuntimeException
+{
+    public function __construct(string $message = '', public readonly string $slug = '')
+    {
+        parent::__construct($message);
+    }
+}
+
+/** HTTP 400 that also says WHICH field is wrong, so the form can highlight it: body {error, fields:{name: sentence}}. */
+final class FieldError extends InvalidArgumentException
+{
+    /** @param array<string,string> $fields */
+    public function __construct(string $message, public readonly array $fields)
+    {
+        parent::__construct($message);
+    }
+}
 final class NotFoundError extends RuntimeException {}
 
 /** The user's Supabase token was refused (expired and not refreshable): HTTP 401, and the PHP session is ended. */

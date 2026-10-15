@@ -19,6 +19,21 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  */
 final class V
 {
+    /**
+     * Runs one check for a named field; a failure carries the field name, so the form can highlight it
+     * (answer {error, fields:{<field>: sentence}}).
+     */
+    public static function in(string $field, callable $check): mixed
+    {
+        try {
+            return $check();
+        } catch (FieldError $e) {
+            throw $e;
+        } catch (InvalidArgumentException $e) {
+            throw new FieldError($e->getMessage(), [$field => $e->getMessage()]);
+        }
+    }
+
     /** A JSON integer or a string of digits. "4.9", "4e0", " 4", "00", "-0", 4.5, true are refused. */
     public static function int(mixed $v, int $min, int $max, string $label): int
     {

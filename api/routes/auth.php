@@ -16,24 +16,11 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  *    estimator.profiles. No row, or is_active=false, means "Incorrect email or
  *    password" (the same vague answer; nobody learns who has a 360 login).
  *  - The sign-in throttle is the app's own (estimator.login_throttle_*).
- *  - Answers carry `csrf_token`: the browser must send it back in the
- *    X-CSRF-Token header on every POST/PUT/PATCH/DELETE (index.php).
+ *  - Answers carry `csrf_token`, `permissions` (the action names the browser's _userCan asks about) and
+ *    `active_company_id`: the browser sends the token back in X-CSRF-Token on every POST/PUT/PATCH/DELETE (index.php).
  */
 
 return function (Router $r): void {
-
-    // What the browser may know about its login: never a token, never another person's role.
-    $profileOut = static function (array $p): array {
-        $role = in_array($p['role'] ?? '', ['admin', 'manager'], true) ? (string) $p['role'] : 'user';
-        return [
-            'id'           => (string) ($p['user_id'] ?? ''),
-            'email'        => (string) ($p['email'] ?? ''),
-            'full_name'    => (string) ($p['full_name'] ?? ''),
-            'role'         => $role,
-            'can_see_cost' => $role !== 'user',
-            'csrf_token'   => Session::csrfToken(),
-        ];
-    };
 
     // Fails OPEN (a database hiccup must not lock every user out) but is logged each time.
     $throttle = static function (string $function, array $args): mixed {
@@ -52,14 +39,14 @@ return function (Router $r): void {
     $clientIp = static fn (): string => (string) ($_SERVER['REMOTE_ADDR'] ?? '');   // never X-Forwarded-For: the client writes that
 
     // ── POST auth/login ─ audit: api (Audit::security for failures / throttle, Audit::record for success) ──
-    $r->post('auth/login', function (array $params) use ($throttle, $profileOut, $clientIp): void {
+    $r->post('auth/login', function (array $params) use ($throttle, $clientIp): void {
         if (!Http::isJson()) {
             // A cross-site <form> cannot send application/json without a CORS preflight, which this API never grants.
             Http::fail(415, 'Send the sign-in as JSON.');
         }
         $body = Http::body();
         V::only($body, ['email', 'password']);
-        $address  = V::email($body['email'] ?? null);
+        $address  = V::in('email', fn () => V::email($body['email'] ?? null));
         $password = $body['password'] ?? null;
         if (!is_string($password) || $password === '' || strlen($password) > 1024) {
             throw new InvalidArgumentException('Enter your password');
@@ -84,7 +71,7 @@ return function (Router $r): void {
         $throttle('login_throttle_clear', ['p_email' => $address]);
 
         Audit::record('login', 'session', (string) ($profile['user_id'] ?? ''), ['email' => $address]);
-        Http::json($profileOut($profile));
+        Http::json(Guard::profileOut());
     });
 
     // ── POST auth/logout ─ audit: api ───────────────────────────────────────
@@ -96,7 +83,7 @@ return function (Router $r): void {
     });
 
     // ── GET auth/me ─ re-reads, so a role change or deactivation applies on the next page load ──
-    $r->get('auth/me', function (array $params) use ($profileOut): void {
+    $r->get('auth/me', function (array $params): void {
         $user = Guard::signedIn();
         $rows = Supabase::selectMany([
             'profile'   => ['profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => 'user_id,email,full_name,role,is_active']],
@@ -109,7 +96,7 @@ return function (Router $r): void {
         }
         Session::refreshProfile($profile);          // keeps the session's role copy in step
         Session::setCompanies($rows['companies']);
-        Http::json($profileOut($profile));
+        Http::json(Guard::profileOut());
     });
 
     // ── POST auth/change-password ─ audit: api. The password is SHARED with MySolar 360 (open question Q3). ──

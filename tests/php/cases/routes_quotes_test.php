@@ -3,19 +3,6 @@ declare(strict_types=1);
 
 // quotes (preview, save, status, notes, drafts), invoices and payments, purchase orders, dashboard, activity, export/import.
 
-/** The last rpc call the API made to the fake, by function name: its JSON body. */
-function lastRpc(string $fn): ?array
-{
-    $found = null;
-    foreach (Env::dataLog() as $e) { if ($e['p'] === '/rest/v1/rpc/' . $fn) { $found = $e['body']; } }
-    return $found;
-}
-
-function rpcCalls(string $fn): int
-{
-    return count(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/rpc/' . $fn));
-}
-
 function makeQuote(Client $c, array $over = []): array
 {
     $r = $c->post('quotes', ['quote' => Env::quoteBody($over)]);
@@ -232,6 +219,8 @@ t('drafts: private to the user, keyed new or q<id>', function () {
     foreach (['q0', 'q', 'Q5', 'new2', 'q5x', 'q12345678901234567890', 'q-1'] as $key) {
         T::status($u->get("drafts/$key"), 400, "key $key");
     }
+    T::status($u->put('drafts/new', ['payload' => ['step' => 4], 'expected_updated_at' => $u->get('drafts/new')->json()['updated_at']]), 200, 'the Store sends expected_updated_at: accepted, a draft has no lock');
+    T::status($u->put('drafts/new', ['payload' => ['step' => 4], 'expected_updated_at' => 'yesterday']), 400, 'but it must look like a stamp');
     T::status($u->put('drafts/new', ['payload' => 'x']), 400, 'payload must be an object');
     T::status($u->put('drafts/new', ['payload' => ['a' => 1], 'user_id' => Env::UID['manager']]), 400, 'user_id cannot be sent');
     T::status($u->put('drafts/new', []), 400, 'no payload');

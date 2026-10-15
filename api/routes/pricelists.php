@@ -121,16 +121,10 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['cells']);
         [$set, $clear] = V::priceCells($body['cells'] ?? null);
-        $token = Session::token();
-        if ($set !== []) {
-            $rows = array_map(static fn (array $c): array => ['pricelist_id' => $id, 'company_id' => $company] + $c, $set);
-            foreach (array_chunk($rows, 500) as $chunk) {
-                Supabase::upsert('pricelist_prices', $chunk, 'pricelist_id,brand_id,product_id', $token, 'brand_id');
-            }
-        }
-        Supabase::deleteCells('pricelist_prices', ['pricelist_id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $clear, $token);
+        $cells = array_merge($set, array_map(static fn (array $bp): array => ['brand_id' => $bp[0], 'product_id' => $bp[1], 'unit_cost' => null], $clear));
+        $done = Supabase::rpcJson('save_price_cells', ['p_company' => $company, 'p_pricelist' => $id, 'p_cells' => $cells], Session::token());
         Audit::record('update_prices', 'pricelists', $id, ['set' => count($set), 'cleared' => count($clear)]);
-        Http::json(['saved' => count($set), 'cleared' => count($clear)]);
+        Http::json(['saved' => (int) ($done['saved'] ?? 0), 'cleared' => (int) ($done['cleared'] ?? 0)]);
     });
 
     // ── PUT pricelists/{id}/assignments {customer_ids:[...]} ─ manager. Replaces the list. A customer already on another list moves. ──
@@ -141,19 +135,10 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['customer_ids']);
         $ids = V::ids($body['customer_ids'] ?? [], 'Customers', 1000);
-        $token = Session::token();
-        $mine = ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id];
-        // Add first (customer_id is unique per company: the upsert moves a customer off any other list),
-        // then drop the ones no longer ticked: a failure in between never leaves the list empty.
-        if ($ids !== []) {
-            Supabase::upsert('pricelist_assignments', array_map(static fn (int $c): array => ['company_id' => $company, 'pricelist_id' => $id, 'customer_id' => $c], $ids),
-                'company_id,customer_id', $token, 'customer_id');
-            Supabase::delete('pricelist_assignments', $mine + ['customer_id' => 'not.in.(' . implode(',', $ids) . ')'], $token);
-        } else {
-            Supabase::delete('pricelist_assignments', $mine, $token);
-        }
+        // One transaction (rpc set_pricelist_customers): a customer moves off any other list, the rest of this list is cleared.
+        $done = Supabase::rpcJson('set_pricelist_customers', ['p_company' => $company, 'p_pricelist' => $id, 'p_customer_ids' => $ids], Session::token());
         Audit::record('assign_pricelist', 'pricelists', $id, ['customers' => count($ids)]);
-        Http::json(['customer_ids' => $ids]);
+        Http::json(['customer_ids' => array_map('intval', (array) ($done['customer_ids'] ?? []))]);
     });
 
     // ── DELETE pricelists/{id} ─ manager. A quote that used it keeps its frozen rates (its pricelist link is informational). ──

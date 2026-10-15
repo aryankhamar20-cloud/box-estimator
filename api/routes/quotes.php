@@ -249,7 +249,8 @@ return function (Router $r): void {
         $company = Guard::requireWritableCompany();
         $key = $draftKey($params);
         $body = Http::body();
-        V::only($body, ['payload']);
+        V::only($body, ['payload', 'expected_updated_at']);
+        if (array_key_exists('expected_updated_at', $body)) { V::stamp($body['expected_updated_at']); }      // accepted from the Store; a draft is last-write-wins (no lock)
         if (!is_array($body['payload'] ?? null) || strlen((string) json_encode($body['payload'])) > Http::MAX_BODY) {
             throw new InvalidArgumentException('The draft is missing or too large');
         }

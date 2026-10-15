@@ -115,3 +115,29 @@ t('an oversized or malformed JSON body is refused before any work', function () 
     T::status($c->req('POST', 'brands', null, ['Content-Type' => 'application/json'], null, str_repeat('[', 100) . str_repeat(']', 100)), 400, 'nesting 100 deep');
     T::eq(Env::writesReached(), [], 'nothing was written');
 });
+
+t('every state-changing call needs X-Requested-With, sign-in included', function () {
+    $c = Env::as('manager');
+    $c->sendXrw = false;
+    foreach ([['POST', 'brands', ['name' => 'NoXrw']], ['PATCH', 'settings', []], ['DELETE', 'brands/1', null], ['PUT', 'drafts/new', ['payload' => []]], ['POST', 'auth/logout', []]] as [$m, $p, $b]) {
+        T::status($c->req($m, $p, $b), 403, "$m $p without X-Requested-With");
+    }
+    $c->extra = ['X-Requested-With' => 'fetch'];
+    T::status($c->post('brands', ['name' => 'WrongValue']), 403, 'a value other than XMLHttpRequest');
+    T::eq(Env::writesReached(), [], 'nothing written');
+    $anon = Env::anon();
+    $anon->sendXrw = false;
+    T::status($anon->req('POST', 'auth/login', ['email' => Env::email('user'), 'password' => Env::PASSWORDS['user']]), 403, 'sign-in without the header');
+    T::status($c->get('bootstrap'), 200, 'reads do not need it');
+});
+
+t('only JSON bodies, and multipart on the two upload routes', function () {
+    $c = Env::as('admin');
+    T::status($c->req('POST', 'brands', null, ['Content-Type' => 'application/x-www-form-urlencoded'], null, 'name=Form'), 415, 'urlencoded form to a JSON route');
+    T::status($c->req('POST', 'brands', null, ['Content-Type' => 'text/plain'], null, '{"name":"Plain"}'), 415, 'text/plain');
+    T::status($c->req('POST', 'brands', null, [], ['name' => 'Multipart']), 415, 'multipart to a JSON route');
+    T::status($c->upload('customers/1/documents', Samples::pdf(), 'a.pdf', 'application/pdf', ['doc_type' => 'Other']), 201, 'multipart is fine on the document upload');
+    T::status($c->upload('settings/logo', Samples::png(), 'l.png', 'image/png', ['expected_updated_at' => $c->get('settings')->json()['updated_at']]), 201, 'and on the logo upload');
+    T::status($c->req('POST', 'settings/logo', ['expected_updated_at' => 'x']), 400, 'JSON to the logo route: no file');
+    T::eq(Env::dataLog() !== [], true, 'sanity');
+});

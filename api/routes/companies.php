@@ -14,15 +14,15 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * Companies are archived, never deleted. These are the Estimator's own
  * companies (a copy of the group list, not a live link to 360's).
  *
- * Answer shape of every route here: {active, companies:[{id,name,is_active}], can_manage}
+ * Answer shape of every route here: {active, companies:[{id,name,is_active,archived,role}], can_manage}
  */
 
 return function (Router $r): void {
 
     $refresh = static function (?int $active = null): array {
         $rows = Supabase::select('companies', ['select' => 'id,name,is_active', 'order' => 'id.asc'], Session::token());
-        $now  = Session::setCompanies($rows, $active);
-        return ['active' => $now['company_id'], 'companies' => $now['companies'], 'can_manage' => Guard::isAdmin()];
+        Session::setCompanies($rows, $active);
+        return Guard::companiesOut();
     };
 
     // ── GET companies ─ any member (no company header: this is how a tab learns its company) ──
@@ -50,11 +50,11 @@ return function (Router $r): void {
         Guard::requireAdmin();
         $body = Http::body();
         V::only($body, ['name']);
-        $name = V::name($body['name'] ?? null, 'Company name', 120);
+        $name = V::in('name', fn () => V::name($body['name'] ?? null, 'Company name', 120));
         try {
             $created = Supabase::rpc('create_company', ['p_name' => $name], Session::token())[0] ?? null;
         } catch (ConflictError) {
-            throw new ConflictError('A company with that name already exists.');
+            throw new ConflictError('A company with that name already exists.', 'exists');
         }
         $out = $refresh();
         $out['created'] = (int) ($created['id'] ?? 0);
@@ -78,11 +78,11 @@ return function (Router $r): void {
             $saved = Supabase::update('companies', ['id' => 'eq.' . $id], $set, Session::token(), 'id');
         } catch (DatabaseError $e) {
             if (str_contains($e->dbMessage, 'last active company')) {
-                throw new ConflictError('This is the last active company. Create or restore another one before archiving it.');
+                throw new ConflictError('This is the last active company. Create or restore another one before archiving it.', 'last_company');
             }
             throw $e;
         } catch (ConflictError) {
-            throw new ConflictError('A company with that name already exists.');
+            throw new ConflictError('A company with that name already exists.', 'exists');
         }
         if ($saved === []) {
             Http::fail(404, 'No such company');

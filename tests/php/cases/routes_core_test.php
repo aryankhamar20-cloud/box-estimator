@@ -107,7 +107,7 @@ t('users: an email that already has a login (MySolar 360) needs link_existing an
     T::eq(userRow(Env::email('outsider'))['role'], 'user', 'profile created');
     T::status(Env::anon()->req('POST', 'auth/login', ['email' => Env::email('outsider'), 'password' => Env::PASSWORDS['outsider']]), 200, 'their own password still works');
     T::status(Env::anon()->req('POST', 'auth/login', ['email' => Env::email('outsider'), 'password' => 'ignored-new-pw-1']), 401, 'the password in the request was NOT set');
-    $dup = $a->post('users', ['email' => Env::email('manager'), 'role' => 'user', 'companies' => [], 'link_existing' => true]);
+    $dup = $a->post('users', ['email' => Env::email('manager'), 'role' => 'user', 'companies' => [1], 'link_existing' => true]);
     T::status($dup, 409, 'already has Box Estimator access');
     T::contains($dup->error(), 'already has', 'plain sentence');
     T::ok(userRow(Env::email('manager'))['role'] === 'manager', 'the existing profile is untouched');

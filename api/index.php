@@ -49,13 +49,25 @@ foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pri
 }
 
 try {
-    // CSRF: a signed-in browser must echo the token it got from sign-in / auth/me / bootstrap
-    // in the X-CSRF-Token header on every state-changing call. Sign-in itself is exempt
-    // (there is no token yet) and is protected by the JSON content type + same-origin rule.
-    if (!in_array(Http::method(), ['GET', 'HEAD'], true) && Http::path() !== 'auth/login' && Session::user() !== null) {
-        $sent = Http::header('X-CSRF-Token');
-        if ($sent === null || !hash_equals(Session::csrfToken(), $sent)) {
-            Http::fail(403, 'Your session needs a refresh. Reload the page and try again.');
+    // State-changing calls (everything but GET) must prove they come from our own page, three ways:
+    //   1. Http::requireSameOrigin() above: an Origin/Referer of another site is refused;
+    //   2. the custom header X-Requested-With: XMLHttpRequest and a JSON body (multipart only on the two upload routes):
+    //      a plain <form> or a cross-site fetch cannot send either without a CORS preflight, which this API never grants;
+    //   3. a signed-in browser must also echo the session's CSRF token (X-CSRF-Token) from sign-in / auth/me / bootstrap.
+    if (!in_array(Http::method(), ['GET', 'HEAD'], true)) {
+        if (Http::header('X-Requested-With') !== 'XMLHttpRequest') {
+            Http::fail(403, 'Request refused.');
+        }
+        $kind = Http::contentKind();
+        $upload = preg_match('#^(settings/logo|customers/[0-9]+/documents)\z#', Http::path()) === 1 && Http::method() === 'POST';
+        if (($kind === 'multipart' && !$upload) || $kind === 'other') {
+            Http::fail(415, 'Send JSON.');
+        }
+        if (Http::path() !== 'auth/login' && Session::user() !== null) {
+            $sent = Http::header('X-CSRF-Token');
+            if ($sent === null || !hash_equals(Session::csrfToken(), $sent)) {
+                Http::fail(403, 'Your session needs a refresh. Reload the page and try again.');
+            }
         }
     }
     $router->dispatch(Http::method(), Http::path());
@@ -67,7 +79,9 @@ try {
 } catch (NotFoundError $e) {
     Http::fail(404, $e->getMessage());
 } catch (ConflictError $e) {
-    Http::fail(409, $e->getMessage());
+    $e->slug === '' ? Http::fail(409, $e->getMessage()) : Http::json(['error' => $e->getMessage(), 'code' => $e->slug], 409);
+} catch (FieldError $e) {
+    Http::failFields(400, $e->getMessage(), $e->fields);
 } catch (InvalidArgumentException $e) {
     Http::fail(400, $e->getMessage());
 } catch (Throwable $e) {

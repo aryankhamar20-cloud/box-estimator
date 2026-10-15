@@ -1,0 +1,139 @@
+# Box Estimator API - build notes (Phase 3, wave A)
+
+The PHP API in `api/` (PHP 8.2 compatible, no composer). Contract: `docs/phase3/API_CONTRACT.md`. This file says how to run it, what it does that the contract does not say, where it differs, and what it needs from the database. Nothing here was run against Supabase or any server: the tests use a fake on 127.0.0.1.
+
+## 1. Layout
+
+```
+api/index.php            front controller (CSRF / X-Requested-With / same-origin checks, error mapping)
+api/lib/                 Config Router Http Session Supabase Guard Audit V Files   (fork of MySolar 360's libs, see API_CONTRACT 1.1)
+api/routes/              auth users companies bootstrap settings masters pricelists customers quotes invoices purchases dashboard importexport
+tests/php/run.php        the test runner (no PHPUnit, no composer)
+tests/php/mutation_check.php   mutation proof (rule 24)
+tools/check_no_service_key.py  key-leak gate, tools/php-lint.sh   php -l on every PHP file
+```
+Every file starts with `if (!defined('ESTIMATOR_APP')) { 404 }`. Route files are loaded by name from `index.php` (a stray file in `routes/` is never run).
+
+## 2. Run it locally
+
+```
+php -S 127.0.0.1:8814 -t api            # routes through api/index.php; the front end calls /api/...
+```
+Needs `curl`, `fileinfo`, `mbstring`, `json`, `session`. The config file is read from `ESTIMATOR_CONFIG` (absolute path), else `<folder above the site folder>/estimator-config.php`. A config file inside `api/` is refused. Example (placeholders only, never commit a real one; the file is outside the repo):
+
+```php
+<?php
+return [
+    'SUPABASE_URL'         => 'https://YOUR-PROJECT.supabase.co',
+    'SUPABASE_ANON_KEY'    => 'paste-the-anon-key-here',
+    'SUPABASE_SERVICE_KEY' => 'paste-the-service-key-here',   // Auth admin API, sign-in audit events, sign-in throttle. Nothing else.
+    'APP_ENV'              => 'development',                   // 'development' only on your own machine: allows the session cookie over plain http.
+];                                                             // anything else (or missing) = production = Secure cookie
+```
+Local run: `ESTIMATOR_CONFIG=/path/outside/repo/estimator-config.php php -S 127.0.0.1:8814 -t api`. Never point a test at the real project.
+
+Tests: `php tests/php/run.php` (about 5 minutes; `--only=TEXT` runs part, `--api=DIR` tests another copy), `php tests/php/mutation_check.php` (about 4 minutes), `bash tools/php-lint.sh`, `python tools/check_no_service_key.py`. The runner starts two servers on free 127.0.0.1 ports (the API and `tests/php/fake_supabase.php`), prints both PIDs and stops them.
+
+## 3. nginx
+
+Replace the placeholder API block of `deploy/nginx/estimator.mysolarhome.net.conf` (not edited here) with:
+
+```nginx
+# only index.php is ever executed; lib/ and routes/ are code, never URLs
+location ~* ^/api/(lib|routes)(/|$) { return 404; }
+location = /api/index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
+    fastcgi_param HTTPS           on;                                   # the session cookie is Secure
+    fastcgi_param HTTP_PROXY      "";                                   # httpoxy
+    fastcgi_param ESTIMATOR_CONFIG /www/estimator/estimator-config.php; # the variable is ESTIMATOR_CONFIG (the placeholder said MYSOLAR_CONFIG)
+    fastcgi_pass  unix:/tmp/php-cgi-82.sock;
+    fastcgi_read_timeout 60s;
+    client_max_body_size 7m;                                            # logo 1 MB, documents 5 MB + form overhead; JSON bodies are capped at 1 MB by PHP
+}
+location /api/ { try_files $uri /api/index.php$is_args$args; }
+location = /api { try_files $uri /api/index.php$is_args$args; }
+```
+PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 7M`, `session.gc_maxlifetime` at least 28800.
+
+## 4. How a request is checked (in this order)
+
+1. `Http::requireSameOrigin()`: an Origin/Referer of another host on a non-GET call: 403.
+2. Non-GET: header `X-Requested-With: XMLHttpRequest` (else 403, sign-in included); body must be JSON (multipart only on `POST settings/logo` and `POST customers/{id}/documents`; else 415).
+3. Signed in + non-GET (not sign-in): header `X-CSRF-Token` equal to the session's token (`hash_equals`), else 403 "Reload the page". The token comes with `auth/login`, `auth/me`, `bootstrap` (`csrf_token`) and `auth/change-password` (a new one: the session id is regenerated).
+4. The route: `Guard::` first (401 no session, 403 role/archived company, 409 stale tab via `X-Estimator-Company`), then `V::only` (unknown key = 400) and the validators, then Supabase with `Session::token()`.
+5. Every JSON answer passes `Guard::scrub()`: for a signed-in role `user` all cost keys (`cost unit_cost markup_pct markup_applied rate_override rate_source default_markup_pct avg_markup_pct cost_total prices ...`) are removed, whatever the database returned. The database stays the first line (zero rows from cost tables).
+6. Errors: `{"error": "..."}` (+ `code` on 409, + `fields` on 400). Unknown/internal errors are a generic 500 with a reference; the detail goes to the PHP error log only.
+
+Cookie: `estimator_session`, HttpOnly, SameSite=Lax, Secure (unless APP_ENV=development on plain http), host-only, id regenerated at sign-in. Sign-in throttle 5 per email / 20 per IP / 15 min through the service-key rpc functions (fails open and logs `[estimator][throttle-unavailable]`); `auth/change-password` uses the same counter. `REMOTE_ADDR` only, never `X-Forwarded-For`.
+
+## 5. Routes as implemented (91, all of the contract)
+
+Role: any = any active member of the active company, mgr = admin or manager, adm = admin. "scope" = needs the session's active company (403 if the login has none; 409 for a stale `X-Estimator-Company`; writes also 403 in an archived company). Common errors not repeated: 400 bad input / unknown key, 401, 403, 409 stale `expected_updated_at`.
+
+| Method path | Role | Answer / notes |
+|---|---|---|
+| POST auth/login | none | 200 profile (below); 400; 401 vague; 415 not JSON; 429 + `Retry-After` |
+| POST auth/logout | any | 200 `{ok}`; audit row is written before the token is revoked |
+| GET auth/me | any | 200 profile; 401 if deactivated since |
+| POST auth/change-password | any | 200 `{ok, csrf_token}`; 401 wrong current; 429 |
+| GET users | adm | `[{id,email,full_name,role,is_active,companies,created_at}]` |
+| POST users | adm | 201 user; 409 `exists_in_auth` / `exists`; non-admin needs >= 1 company; a failed row step deletes the Auth user it just made |
+| PATCH users/{uuid} | adm | `{ok}`; 400 own demotion/deactivation; 409 `last_admin`; 404 |
+| POST users/{uuid}/reset-password | adm | `{ok}`; 404 |
+| GET companies | any | `{active, companies:[{id,name,is_active,archived,role}], can_manage}` |
+| POST companies/switch | any | same shape; 403 not yours; archived may be opened |
+| POST companies / PATCH companies/{id} | adm | same shape (+ `created`); 409 `exists` / `last_company`; 404 |
+| GET bootstrap | any | see 6 |
+| GET settings / PATCH settings | any / adm | settings (+ cost fields for cost roles); 503 no row; PATCH needs `expected_updated_at`, markup also `cost_expected_updated_at` (checked first) |
+| GET/POST/DELETE settings/logo | any / adm / adm | image stream (private, 5 min) / 201 `{has_logo, updated_at}` / 204 |
+| units, product-categories, bom-groups: GET, POST, PATCH {id}, DELETE {id} | any, mgr, mgr, mgr | 409 duplicate / `in_use` (rpc `delete_master`) |
+| brands, products: GET, POST, PATCH {id}, DELETE {id} | any, mgr, mgr, mgr | same |
+| GET prices / GET sell-prices / PUT prices | mgr / any / mgr | PUT = one rpc `save_price_cells`, `{saved, cleared}`; sell-prices pages through the 1000-row cap |
+| bom-templates: GET, GET {id}, POST, PUT {id}, DELETE {id} | any, any, mgr, mgr, mgr | `rate_override` only for cost roles; POST 201 `{id, updated_at}` |
+| pricelists: GET, GET {id}, POST, PATCH {id}, PUT {id}/prices, PUT {id}/assignments, DELETE {id} | any, any, mgr x5 | prices of a list only for cost roles; assignments = one rpc `set_pricelist_customers`; 409 when a quote used the list |
+| customers: GET (paged `{rows,total}`), GET {id}, POST, PATCH {id} | any (a user edits only own) | 409 GSTIN exists; user `is_active` = 403 |
+| customers/{id}/documents: GET, POST (multipart), GET {docId}/file, DELETE {docId} | any, any, any, mgr | file types by magic bytes; stream with `nosniff`, CSP sandbox, PDFs as attachment; DELETE voids |
+| quotes: GET, GET {id}, POST preview, POST, PUT {id}, POST {id}/status | any | money only by the database; user sending markup/cost = 403; void needs a reason |
+| quotes/{id}/notes: GET, POST, DELETE {noteId}; drafts/{key}: GET, PUT, DELETE | any | drafts private to the user; PUT accepts and ignores `expected_updated_at` |
+| invoices: GET, GET {id}, POST quotes/{id}/invoice, PATCH {id}, POST {id}/payments, POST payments/{id}/void, POST {id}/void | mgr | 201 for create invoice and payment |
+| purchase-orders: GET, GET {id}, POST quotes/{id}/purchase-order, PATCH {id}, PATCH {id}/items/{itemId}, POST {id}/void | mgr | line lock = the line's own `updated_at` |
+| GET dashboard / GET activity | any | dashboard: quote figures only for a user; activity: user gets `{rows:[],total:0}` without a database call |
+| GET export/{entity}, POST import/preview, POST import/commit | mgr / adm / adm | 501 skeletons (Phase 5), checks already in place |
+
+## 6. Shapes the front end reads (tools/mock-api.js, js/store.js)
+
+* `auth/login`, `auth/me`: `{id, email, full_name, name, role, can_see_cost, permissions, active_company_id, csrf_token}`.
+* `permissions` (the names `_userCan` asks about), decided by the server: admin `view quote view_cost edit_masters delete_masters manage_users delete_company edit_profile sales_admin`; manager `view quote view_cost edit_masters sales_admin`; user `view quote`. An **archived active company** removes `quote edit_masters delete_masters edit_profile sales_admin`.
+* `bootstrap`: `{profile, me (same), permissions, active_company_id, companies:{active, companies:[{id,name,is_active,archived,role}], can_manage}, settings (has_logo, no storage path), units, categories, bom_groups, brands, products, bom_templates[+items], pricelists[+customer_ids]}` plus, for cost roles, `prices`, `default_markup_pct`, template `rate_override`; for role user `sell_prices`. A login with no company gets only the first five keys.
+* 409 `code`: `stale`, `company_changed`, `exists`, `in_use`, `exists_in_auth`, `last_admin`, `last_company`. 400 `fields`: `{field: sentence}` on customers, settings, users, companies, sign-in.
+
+## 7. Deviations from docs/phase3/API_CONTRACT.md
+
+1. **CSRF / XRW / content type** added (section 4); sign-in answers 415 for a non-JSON body.
+2. **Answer shapes** of sign-in, me, bootstrap and the company list carry the extra fields of section 6 (the contract's bootstrap listed `profile` and `companies` only). Sign-in additionally needs `X-Requested-With`.
+3. **JSON body limit 1 MB for every JSON route** (413). The contract's import limit of 2 MB cannot be met until that route is built (Phase 5 may raise it for `import/*`).
+4. **Prices and pricelist assignments** use the database functions `save_price_cells` and `set_pricelist_customers` (one transaction each) instead of the contract's loop of per-cell requests ("known gaps" list of the contract).
+5. **Audit**: every write route calls `Audit::record()` except the ones whose database function already writes the richer business event (`save_quote`, `set_quote_status`, `create_invoice_from_quote`, `update_invoice`, `record_payment`, `void_payment`, `void_invoice`, `create_po_from_quote`, `void_purchase_order`) and the draft auto-save. Contract rows marked `db` still get an API event too (`create`, `update`, `delete`, `update_prices` ...). A PHP-side test (`every write route leaves an audit trail`) enforces the list.
+6. `X-Estimator-Company` is optional: when present and different from the session's company: 409 `company_changed`; it never chooses the company.
+7. Void times of documents and notes are sent by PHP as a placeholder and replaced by the database trigger `void_stamp()` (which closes the contract's "known gap").
+8. A user (role) sending `markup_pct`, `unit_cost_override`, `default_markup_pct` with a value gets **403 before the database is called**; an explicit `null` is accepted and not forwarded.
+9. Uploads are stricter than the contract: no bytes after the end of an image, no `<script`/`<?php` inside an image, PDFs with `/JavaScript /Launch /EmbeddedFile /OpenAction /AA` refused, images at most 4000 x 4000.
+10. `users` POST needs at least one company unless the role is admin (as the mock).
+11. Mock/contract differences, following the mock: `fields` on 400, `code` on 409, `companies` object with `active/can_manage`, `permissions`, `name`, rating/priority accepted as numbers (stored as text), drafts accept `expected_updated_at`. **Not implemented from the mock**: `PATCH companies/{id}` with `expected_updated_at` (the Store never sends it; the companies row has `updated_at` if wanted), error sentences end without a full stop ("Incorrect email or password"), 429 text says minutes of the real wait.
+
+## 8. What the API needs from the database (checked against `C:\My solar\Box Estimator-wt\p3-sql\db\migrations`, all present with the same names and argument names)
+
+Functions (all through PostgREST rpc with the user's token unless noted): `login_throttle_begin(p_email,p_ip)`, `login_throttle_clear(p_email)` (**service key**); `set_user_companies(p_user,p_ids)`; `create_company(p_name)`; `sell_prices(p_company,p_pricelist)` (GET, paged with `order/limit/offset`); `delete_master(p_company,p_kind,p_id)` with kinds `unit category bom_group brand product`; `save_bom_template(p_company,p_id,p_expected,p_header,p_items)`; `save_price_cells(p_company,p_pricelist,p_cells)`; `set_pricelist_customers(p_company,p_pricelist,p_customer_ids)`; `compute_quote(p_company,p_quote_id,p_input,p_reprice)`; `save_quote(p_company,p_quote_id,p_expected,p_input,p_reprice)`; `get_quote(p_company,p_id)`; `set_quote_status(p_company,p_quote_id,p_expected,p_status,p_reason)`; `create_invoice_from_quote(p_company,p_quote_id,p_expected_quote,p_invoice_date,p_due_date,p_note)`; `update_invoice(p_company,p_id,p_expected,p_due_date,p_note)`; `record_payment(p_company,p_invoice_id,p_paid_on,p_amount,p_mode,p_reference,p_note)`; `void_payment(p_company,p_payment_id,p_reason)`; `void_invoice(p_company,p_id,p_expected,p_reason)`; `get_invoice(p_company,p_id)`; `create_po_from_quote(p_company,p_quote_id)`; `void_purchase_order(p_company,p_id,p_expected,p_reason)`; `get_purchase_order(p_company,p_id)`; `dashboard(p_company)`.
+Not called: `master_usage`, `people`, `admin_set_counter`, and the SQL track's newer `restore_quote`, `restore_invoice`, `po_mark_reviewed` (no route in the contract: ask the CEO if routes are wanted).
+
+Tables read or written with the user's token (columns as in the route files): `profiles(user_id,email,full_name,role,is_active,created_at,created_by)`, `companies(id,name,is_active)`, `user_companies(user_id,company_id)`, `company_settings(...)`, `company_cost_settings(default_markup_pct,updated_at)`, `units`, `product_categories`, `bom_groups`, `brands`, `products`, `prices`, `bom_templates`, `bom_template_items`, `bom_template_item_costs(item_id,rate_override)`, `pricelists`, `pricelist_prices`, `pricelist_assignments`, `customers`, `customer_documents(... sha256, void_at, void_reason)`, `quote_notes`, `quote_drafts(company_id,user_id,draft_key,payload)` (upsert on `company_id,user_id,draft_key`), `quotes` (list columns, and `pricelist_id` for the delete check), `v_invoices`, `purchase_orders`, `po_items(... updated_at)`, `audit_log` (insert with `return=minimal`; also read by `activity`). The service key writes `audit_log` rows with `source='auth'` and `company_id` null.
+Every table with a row lock needs `updated_at` that the client can send back verbatim (`updateLocked` filters `updated_at=eq.<stamp>`).
+Storage: private bucket `estimator-files`; paths `<company>/logo/<uuid>.<ext>` and `<company>/customers/<customerId>/<uuid>.<ext>`; the user's token uploads (`POST object/estimator-files/...`, `x-upsert: false`), downloads (`GET object/authenticated/...`) and deletes.
+
+## 9. Known limits and risks
+
+* Supabase caps a response at 1000 rows by default; every list that can be longer is fetched page by page (`selectAll`, `selectManyAll`) with a deterministic `order`. If the project's max-rows setting is lower than 1000 the paging still works only if it is >= 1000: check the setting.
+* Writes that touch two tables in the API (settings + default markup; user profile + memberships) are not one transaction. Order is chosen so a stale stamp stops before anything changes; a failed membership step removes a login the request just created.
+* Audit rows are written after the response (`fastcgi_finish_request`); a PHP process killed in that window loses them (logged otherwise, `[estimator][audit-failed]` with the whole row).
+* The fake Supabase proves what the API *sends* and how it reacts; the SQL behind it is tested by the SQL track. First run against the real schema: a smoke test per route by the CEO, with a test company only.

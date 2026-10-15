@@ -70,7 +70,8 @@ t('a login that belongs to no company is refused on every company route', functi
     }
     $b = $c->get('bootstrap');
     T::status($b, 200, 'bootstrap works');
-    T::eq(array_keys($b->json()), ['profile', 'companies'], 'and carries only profile and companies');
+    T::eq(array_keys($b->json()), ['profile', 'me', 'permissions', 'active_company_id', 'companies'], 'and carries only the person and the company list');
+    T::eq($b->json()['active_company_id'], null, 'no active company');
     T::status($c->post('companies/switch', ['company_id' => 1]), 403, 'cannot switch into a company');
 });
 

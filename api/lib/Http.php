@@ -63,6 +63,13 @@ final class Http
         return is_string($value) && $value !== '' ? $value : $default;
     }
 
+    /** The two content types a state-changing request may carry: JSON, or multipart for the two upload routes. */
+    public static function contentKind(): string
+    {
+        $type = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''))[0]));
+        return $type === 'application/json' ? 'json' : ($type === 'multipart/form-data' ? 'multipart' : ($type === '' ? 'none' : 'other'));
+    }
+
     /** True when the request body was declared as JSON. */
     public static function isJson(): bool
     {
@@ -130,6 +137,15 @@ final class Http
         header('Content-Disposition: attachment; filename="' . $safe . '"');
         header('Content-Length: ' . strlen($body));
         echo $body;
+        exit;
+    }
+
+    /** An error that also names the wrong fields: {error, fields:{name: sentence}}. */
+    public static function failFields(int $status, string $message, array $fields): never
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => $message, 'fields' => $fields], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
     }
 

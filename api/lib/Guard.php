@@ -113,6 +113,68 @@ final class Guard
         return $out;
     }
 
+    /**
+     * The action names the browser's _userCan() asks about, decided here from the role and the state of the
+     * active company; the browser takes this list as it is (it fails closed). An archived company is read-only,
+     * so the write actions drop out of the list.
+     *
+     * @return array<int,string>
+     */
+    public static function permissions(): array
+    {
+        $role = self::role();
+        $list = match ($role) {
+            self::ADMIN   => ['view', 'quote', 'view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company', 'edit_profile', 'sales_admin'],
+            self::MANAGER => ['view', 'quote', 'view_cost', 'edit_masters', 'sales_admin'],
+            default       => ['view', 'quote'],
+        };
+        $user = Session::requireUser();
+        $active = is_int($user['company_id'] ?? null) ? self::membership((int) $user['company_id']) : null;
+        if ($active !== null && ($active['is_active'] ?? false) !== true) {
+            $list = array_values(array_diff($list, ['quote', 'edit_masters', 'delete_masters', 'edit_profile', 'sales_admin']));
+        }
+        return $list;
+    }
+
+    /**
+     * What the browser may know about its login (sign-in, auth/me, bootstrap): never a token, never anybody
+     * else's role. `permissions` and `active_company_id` come from the session as it is NOW.
+     *
+     * @return array<string,mixed>
+     */
+    public static function profileOut(): array
+    {
+        $user = Session::requireUser();
+        $role = self::role();
+        return [
+            'id'                => (string) ($user['user_id'] ?? ''),
+            'email'             => (string) ($user['email'] ?? ''),
+            'full_name'         => (string) ($user['full_name'] ?? ''),
+            'name'              => (string) (($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['email'] ?? '')),
+            'role'              => $role,
+            'can_see_cost'      => $role !== self::USER,
+            'permissions'       => self::permissions(),
+            'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
+            'csrf_token'        => Session::csrfToken(),
+        ];
+    }
+
+    /**
+     * The company list in the shape every route answers: {active, companies:[{id,name,is_active,archived,role}], can_manage}.
+     *
+     * @return array<string,mixed>
+     */
+    public static function companiesOut(): array
+    {
+        $user = Session::requireUser();
+        $role = self::role();
+        return [
+            'active'     => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
+            'companies'  => array_map(static fn (array $c): array => $c + ['archived' => ($c['is_active'] ?? false) !== true, 'role' => $role], self::companies()),
+            'can_manage' => $role === self::ADMIN,
+        ];
+    }
+
     // ── Companies ──────────────────────────────────────────────────────────
     //
     // The session carries the companies this login may open (read at sign-in
@@ -154,7 +216,7 @@ final class Guard
         $id = self::sessionCompanyId();
         $shown = Http::header('X-Estimator-Company');
         if ($shown !== null && $shown !== (string) $id) {
-            throw new ConflictError('You switched company in another tab or window. Reload this page.');
+            throw new ConflictError('You switched company in another tab or window. Reload this page.', 'company_changed');
         }
         return $id;
     }
@@ -179,7 +241,7 @@ final class Guard
         $id = self::sessionCompanyId();
         $shown = Http::header('X-Estimator-Company');
         if ($shown !== null && $shown !== (string) $id) {
-            throw new ConflictError('You switched company in another tab or window. Reload this page before saving.');
+            throw new ConflictError('You switched company in another tab or window. Reload this page before saving.', 'company_changed');
         }
         if ((self::membership($id)['is_active'] ?? false) !== true) {
             throw new PermissionDenied('This company is archived. It can be viewed but not changed.');

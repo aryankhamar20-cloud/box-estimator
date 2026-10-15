@@ -63,25 +63,25 @@ return function (Router $r): void {
         $set = [];
         foreach (['legal_name' => 160, 'tagline' => 200, 'address' => 400, 'city' => 80, 'state' => 60, 'pin' => 12, 'phone' => 40,
                   'website' => 200, 'bank_name' => 120, 'bank_account' => 40, 'ifsc' => 20, 'upi' => 80] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::name($body[$k], $k, $max, false); }
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::name($body[$k], $k, $max, false)); }
         }
         if (array_key_exists('email', $body)) {
-            $set['email'] = $body['email'] === '' || $body['email'] === null ? '' : V::email($body['email']);
+            $set['email'] = V::in('email', fn () => $body['email'] === '' || $body['email'] === null ? '' : V::email($body['email']));
         }
         foreach (['terms_default' => 600, 'delivery_default' => 200, 'validity_default' => 60, 'note_default' => 600] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::text($body[$k], $k, $max); }
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::text($body[$k], $k, $max)); }
         }
-        if (array_key_exists('gstin', $body))            { $set['gstin'] = V::gstin($body['gstin']); }
-        if (array_key_exists('pan', $body))              { $set['pan'] = V::pan($body['pan']); }
-        if (array_key_exists('logo_pos', $body))         { $set['logo_pos'] = V::enum($body['logo_pos'], ['left', 'right', 'center'], 'Logo position'); }
+        if (array_key_exists('gstin', $body))            { $set['gstin'] = V::in('gstin', fn () => V::gstin($body['gstin'])); }
+        if (array_key_exists('pan', $body))              { $set['pan'] = V::in('pan', fn () => V::pan($body['pan'])); }
+        if (array_key_exists('logo_pos', $body))         { $set['logo_pos'] = V::in('logo_pos', fn () => V::enum($body['logo_pos'], ['left', 'right', 'center'], 'Logo position')); }
         foreach (['quote_prefix', 'invoice_prefix', 'po_prefix'] as $k) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::prefix($body[$k]); }
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::prefix($body[$k])); }
         }
-        if (array_key_exists('invoice_due_days', $body))  { $set['invoice_due_days'] = V::int($body['invoice_due_days'], 0, 365, 'Invoice due days'); }
-        if (array_key_exists('gst_rate', $body))          { $set['gst_rate'] = V::percent($body['gst_rate'], 'GST rate'); }
-        if (array_key_exists('gst_default_on', $body))    { $set['gst_default_on'] = V::bool($body['gst_default_on'], 'GST on by default'); }
-        if (array_key_exists('max_discount_pct_user', $body)) { $set['max_discount_pct_user'] = V::percent($body['max_discount_pct_user'], 'Discount limit for users'); }
-        $markup = array_key_exists('default_markup_pct', $body) ? V::percent($body['default_markup_pct'], 'Default markup', 1000.0) : null;
+        if (array_key_exists('invoice_due_days', $body))  { $set['invoice_due_days'] = V::in('invoice_due_days', fn () => V::int($body['invoice_due_days'], 0, 365, 'Invoice due days')); }
+        if (array_key_exists('gst_rate', $body))          { $set['gst_rate'] = V::in('gst_rate', fn () => V::percent($body['gst_rate'], 'GST rate')); }
+        if (array_key_exists('gst_default_on', $body))    { $set['gst_default_on'] = V::in('gst_default_on', fn () => V::bool($body['gst_default_on'], 'GST on by default')); }
+        if (array_key_exists('max_discount_pct_user', $body)) { $set['max_discount_pct_user'] = V::in('max_discount_pct_user', fn () => V::percent($body['max_discount_pct_user'], 'Discount limit for users')); }
+        $markup = array_key_exists('default_markup_pct', $body) ? V::in('default_markup_pct', fn () => V::percent($body['default_markup_pct'], 'Default markup', 1000.0)) : null;
         if ($set === [] && $markup === null) {
             throw new InvalidArgumentException('Nothing to update');
         }

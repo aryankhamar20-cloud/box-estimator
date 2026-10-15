@@ -476,6 +476,41 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 if ($p['company_id'] === (int) $a['p_company']) { $rows[] = ['brand_id' => $p['brand_id'], 'product_id' => $p['product_id'], 'sell_rate' => round($p['unit_cost'] * 1.2, 2)]; }
             }
             return $rows;
+        case 'save_price_cells': case 'set_pricelist_customers':
+            need_member($who, (int) $a['p_company']);
+            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change prices.'); }
+            $company = (int) $a['p_company'];
+            if ($fn === 'set_pricelist_customers') {
+                $pl = find_row($s, 'pricelists', (int) $a['p_pricelist']);
+                if ($pl === null || $pl['company_id'] !== $company) { throw pt(404, 'PT404', 'That pricelist does not exist.'); }
+                $ids = array_map('intval', $a['p_customer_ids']);
+                foreach ($ids as $cid) { $c = find_row($s, 'customers', $cid); if ($c === null || $c['company_id'] !== $company) { throw pt(400, 'PT400', 'One of those customers does not exist.'); } }
+                $rows = array_values(array_filter($s['tables']['pricelist_assignments'] ?? [], static fn ($r) => !($r['company_id'] === $company && ($r['pricelist_id'] === (int) $a['p_pricelist'] ? !in_array($r['customer_id'], $ids, true) : in_array($r['customer_id'], $ids, true)))));
+                foreach ($ids as $cid) { $rows[] = ['company_id' => $company, 'pricelist_id' => (int) $a['p_pricelist'], 'customer_id' => $cid]; }
+                $s['tables']['pricelist_assignments'] = $rows;
+                return ['customer_ids' => array_values(array_map(static fn ($r) => $r['customer_id'], array_filter($rows, static fn ($r) => $r['pricelist_id'] === (int) $a['p_pricelist'])))];
+            }
+            $tbl = $a['p_pricelist'] === null ? 'prices' : 'pricelist_prices';
+            if ($a['p_pricelist'] !== null) { $pl = find_row($s, 'pricelists', (int) $a['p_pricelist']); if ($pl === null || $pl['company_id'] !== $company) { throw pt(404, 'PT404', 'That pricelist does not exist.'); } }
+            if (count($a['p_cells']) > 1000) { throw pt(400, 'PT400', 'Send a list of at most 1000 price cells.'); }
+            $seen = []; $saved = 0; $cleared = 0;
+            foreach ($a['p_cells'] as $cell) {
+                $b = find_row($s, 'brands', (int) $cell['brand_id']); $p = find_row($s, 'products', (int) $cell['product_id']);
+                if ($b === null || $p === null || $b['company_id'] !== $company || $p['company_id'] !== $company) { throw pt(409, 'PT409', 'A brand or product in the list does not exist.'); }
+                $key = $cell['brand_id'] . ':' . $cell['product_id'];
+                if (isset($seen[$key])) { throw pt(400, 'PT400', 'The same brand and product appear twice in the list.'); }
+                $seen[$key] = true;
+            }
+            foreach ($a['p_cells'] as $cell) {
+                $match = static fn ($r) => $r['company_id'] === $company && $r['brand_id'] === (int) $cell['brand_id'] && $r['product_id'] === (int) $cell['product_id'] && ($tbl === 'prices' || $r['pricelist_id'] === (int) $a['p_pricelist']);
+                $before = count($s['tables'][$tbl] ?? []);
+                $s['tables'][$tbl] = array_values(array_filter($s['tables'][$tbl] ?? [], static fn ($r) => !$match($r)));
+                if ($cell['unit_cost'] === null) { if (count($s['tables'][$tbl]) < $before) { $cleared++; } continue; }
+                $row = ['company_id' => $company, 'brand_id' => (int) $cell['brand_id'], 'product_id' => (int) $cell['product_id'], 'unit_cost' => $cell['unit_cost'], 'updated_at' => stamp($s)];
+                if ($tbl === 'pricelist_prices') { $row['pricelist_id'] = (int) $a['p_pricelist']; }
+                $s['tables'][$tbl][] = $row; $saved++;
+            }
+            return ['saved' => $saved, 'cleared' => $cleared];
         case 'delete_master':
             need_member($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }

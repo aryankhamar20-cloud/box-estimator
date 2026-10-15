@@ -23,23 +23,26 @@ return function (Router $r): void {
     $docCols = 'id,customer_id,doc_type,title,mime_type,size_bytes,sha256,note,void_at,created_at,created_by,updated_at';
 
     $shape = static function (array $body, bool $full): array {
+        foreach (['rating', 'priority'] as $k) {
+            if (isset($body[$k]) && is_int($body[$k])) { $body[$k] = (string) $body[$k]; }      // the front end may send a star count as a number
+        }
         $set = [];
-        if ($full || array_key_exists('name', $body)) { $set['name'] = V::name($body['name'] ?? null, 'Customer name', 200); }
+        if ($full || array_key_exists('name', $body)) { $set['name'] = V::in('name', fn () => V::name($body['name'] ?? null, 'Customer name', 200)); }
         foreach (['firm' => 200, 'customer_type' => 60, 'industry' => 60, 'phone' => 40, 'phone2' => 40, 'website' => 200, 'address' => 400,
                   'city' => 80, 'state' => 60, 'pin' => 12, 'country' => 60, 'gst_type' => 40, 'pay_terms' => 120, 'rating' => 4, 'priority' => 12,
                   'source' => 60, 'salesperson' => 120, 'bank_name' => 120, 'bank_account' => 40, 'ifsc' => 20] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::name($body[$k], $k, $max, false); }
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::name($body[$k], $k, $max, false)); }
         }
-        if (array_key_exists('email', $body))        { $set['email'] = ($body['email'] === null || $body['email'] === '') ? '' : V::email($body['email']); }
-        if (array_key_exists('gstin', $body))        { $set['gstin'] = V::gstin($body['gstin']); }
-        if (array_key_exists('pan', $body))          { $set['pan'] = V::pan($body['pan']); }
-        if (array_key_exists('credit_limit', $body)) { $set['credit_limit'] = ($body['credit_limit'] === null || $body['credit_limit'] === '') ? null : V::money($body['credit_limit'], 'Credit limit'); }
-        if (array_key_exists('notes', $body))        { $set['notes'] = V::text($body['notes'], 'Notes', 2000); }
+        if (array_key_exists('email', $body))        { $set['email'] = V::in('email', fn () => ($body['email'] === null || $body['email'] === '') ? '' : V::email($body['email'])); }
+        if (array_key_exists('gstin', $body))        { $set['gstin'] = V::in('gstin', fn () => V::gstin($body['gstin'])); }
+        if (array_key_exists('pan', $body))          { $set['pan'] = V::in('pan', fn () => V::pan($body['pan'])); }
+        if (array_key_exists('credit_limit', $body)) { $set['credit_limit'] = V::in('credit_limit', fn () => ($body['credit_limit'] === null || $body['credit_limit'] === '') ? null : V::money($body['credit_limit'], 'Credit limit')); }
+        if (array_key_exists('notes', $body))        { $set['notes'] = V::in('notes', fn () => V::text($body['notes'], 'Notes', 2000)); }
         if (array_key_exists('tags', $body)) {
-            if (!is_array($body['tags']) || !array_is_list($body['tags']) || count($body['tags']) > 30) { throw new InvalidArgumentException('Tags must be a list of at most 30'); }
-            $set['tags'] = array_map(static fn ($t) => V::name($t, 'Tag', 40), $body['tags']);
+            if (!is_array($body['tags']) || !array_is_list($body['tags']) || count($body['tags']) > 30) { throw new FieldError('Tags must be a list of at most 30', ['tags' => 'Must be a list of at most 30.']); }
+            $set['tags'] = V::in('tags', fn () => array_map(static fn ($t) => V::name($t, 'Tag', 40), $body['tags']));
         }
-        if (array_key_exists('is_active', $body))   { $set['is_active'] = V::bool($body['is_active'], 'Active'); }
+        if (array_key_exists('is_active', $body))   { $set['is_active'] = V::in('is_active', fn () => V::bool($body['is_active'], 'Active')); }
         return $set;
     };
     $allowed = ['name', 'firm', 'customer_type', 'industry', 'phone', 'phone2', 'email', 'website', 'address', 'city', 'state', 'pin', 'country',

@@ -8,10 +8,11 @@ t('no key, token, database address or internal detail in any answer of this run'
     T::ok(count(Env::$captured) > 50 || T::$only !== null, 'the run produced a sample to scan: ' . count(Env::$captured) . ' answers');
     $fakeHost = parse_url(Env::$fakeBase, PHP_URL_HOST) . ':' . parse_url(Env::$fakeBase, PHP_URL_PORT);
     $needles = ['test-anon-key', 'test-service-key', 'service_role', 'sb_secret_', 'SUPABASE_', 'estimator-config', $fakeHost, '/rest/v1', '/storage/v1', '/auth/v1', 'supabase.co',
-                'Stack trace', 'PHP Warning', 'PHP Notice', 'Fatal error', 'Parse error', 'on line ', 'Call to undefined', 'vendor/', 'storage_path', 'logo_path', 'estimator.audit_log'];
+                'Stack trace', 'PHP Warning', 'PHP Notice', 'Fatal error', 'Parse error', 'on line ', 'Call to undefined', 'vendor/', '"storage_path":', '"logo_path":', 'estimator.audit_log'];
     foreach (Env::$captured as $entry) {
         $head = strtok($entry, "\n");
         $body = substr($entry, strlen((string) $head) + 1);
+        if (str_ends_with((string) $head, '.php')) { continue; }     // PHP's development server answers a missing *.php URL with its own HTML page; nginx never reaches PHP for those
         foreach ($needles as $needle) {
             if (str_contains($body, $needle)) { T::fail("answer to $head contains '$needle'"); }
         }

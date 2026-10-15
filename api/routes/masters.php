@@ -200,16 +200,11 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['cells']);
         [$set, $clear] = V::priceCells($body['cells'] ?? null);
-        $token = Session::token();
-        if ($set !== []) {
-            $rows = array_map(static fn (array $c): array => ['company_id' => $company] + $c, $set);
-            foreach (array_chunk($rows, 500) as $chunk) {
-                Supabase::upsert('prices', $chunk, 'company_id,brand_id,product_id', $token, 'brand_id');   // last write wins on a single cell; the old value is in the audit log
-            }
-        }
-        Supabase::deleteCells('prices', ['company_id' => 'eq.' . $company], $clear, $token);
+        // One database transaction (rpc save_price_cells, matrix = no pricelist): all cells or none.
+        $cells = array_merge($set, array_map(static fn (array $bp): array => ['brand_id' => $bp[0], 'product_id' => $bp[1], 'unit_cost' => null], $clear));
+        $done = Supabase::rpcJson('save_price_cells', ['p_company' => $company, 'p_pricelist' => null, 'p_cells' => $cells], Session::token());
         Audit::record('update_prices', 'prices', '', ['set' => count($set), 'cleared' => count($clear)]);
-        Http::json(['saved' => count($set), 'cleared' => count($clear)]);
+        Http::json(['saved' => (int) ($done['saved'] ?? 0), 'cleared' => (int) ($done['cleared'] ?? 0)]);
     });
 
     // ── BOM templates ────────────────────────────────────────────────────────

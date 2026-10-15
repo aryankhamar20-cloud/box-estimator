@@ -68,10 +68,13 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['email', 'full_name', 'role', 'password', 'companies', 'link_existing']);
 
-        $address   = V::email($body['email'] ?? null);
-        $name      = V::name($body['full_name'] ?? '', 'Name', 120, false);
-        $role      = V::enum($body['role'] ?? 'user', $roles, 'Role');
-        $companies = V::ids($body['companies'] ?? [], 'Companies', 50);
+        $address   = V::in('email', fn () => V::email($body['email'] ?? null));
+        $name      = V::in('full_name', fn () => V::name($body['full_name'] ?? '', 'Name', 120, false));
+        $role      = V::in('role', fn () => V::enum($body['role'] ?? 'user', $roles, 'Role'));
+        $companies = V::in('companies', fn () => V::ids($body['companies'] ?? [], 'Companies', 50));
+        if ($companies === [] && $role !== 'admin') {
+            throw new FieldError('Choose at least one company.', ['companies' => 'Choose at least one company.']);      // an admin opens every company anyway
+        }
         $link      = array_key_exists('link_existing', $body) ? V::bool($body['link_existing'], 'link_existing') : false;
 
         // 1. Is there already an Auth user with this email (a MySolar 360 login)?
@@ -94,11 +97,11 @@ return function (Router $r): void {
         if ($existingId !== null) {
             if (!$link) {
                 // The UI asks: "<email> already has a MySolar login. Give them Box Estimator access with the same password?"
-                Http::json(['error' => 'That email already has a login (for example in MySolar 360).', 'code' => 'exists_in_auth'], 409);
+                throw new ConflictError('That email already has a login (for example in MySolar 360). Give it Box Estimator access with the existing password?', 'exists_in_auth');
             }
             $userId = V::uuid($existingId);
         } else {
-            $password = V::password($body['password'] ?? null, 'The new login\'s password');
+            $password = V::in('password', fn () => V::password($body['password'] ?? null, 'The new login\'s password'));
             $res = Supabase::serviceRequest('POST', '/auth/v1/admin/users', [
                 'email' => $address, 'password' => $password, 'email_confirm' => true,
             ]);
@@ -122,7 +125,7 @@ return function (Router $r): void {
                 Supabase::serviceRequest('DELETE', '/auth/v1/admin/users/' . $userId);
             }
             if ($e instanceof ConflictError) {
-                throw new ConflictError('That person already has Box Estimator access.');
+                throw new ConflictError('That person already has Box Estimator access.', 'exists');
             }
             throw $e;
         }
@@ -155,7 +158,7 @@ return function (Router $r): void {
                 $saved = Supabase::update('profiles', ['user_id' => 'eq.' . $id], $set, Session::token(), 'user_id');
             } catch (DatabaseError $e) {
                 if (str_contains($e->dbMessage, 'ESTIMATOR_LAST_ADMIN')) {
-                    throw new ConflictError('At least one active administrator must remain.');
+                    throw new ConflictError('At least one active administrator must remain.', 'last_admin');
                 }
                 throw $e;
             }

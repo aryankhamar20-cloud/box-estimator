@@ -142,18 +142,31 @@ t('prices: cost roles read the matrix, a user is refused; sell rates for everybo
     T::eq([$call['q']['p_company'], $call['q']['p_pricelist']], ['1', '7'], 'company from the session, pricelist from the query');
 });
 
-t('prices: save and clear cells in a batch', function () {
+function seedProducts(int $from, int $to): void
+{
+    $rows = [];
+    for ($i = $from; $i <= $to; $i++) { $rows[] = ['id' => $i, 'company_id' => 1, 'name' => "P$i", 'size' => '', 'spec' => '', 'is_active' => true, 'sort_order' => 0, 'updated_at' => '2026-10-01T00:00:00.000000+00:00']; }
+    Env::ctl('seed', ['tables' => ['products' => $rows]]);
+}
+
+t('prices: save and clear cells in ONE database call (save_price_cells)', function () {
     $m = Env::as('manager');
-    $r = $m->put('prices', ['cells' => [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '180.50'], ['brand_id' => 1, 'product_id' => 2, 'unit_cost' => 99], ['brand_id' => 2, 'product_id' => 1, 'unit_cost' => null]]]);
+    seedProducts(2, 2);
+    Env::ctl('seed', ['tables' => ['brands' => [['id' => 3, 'company_id' => 1, 'name' => 'Third', 'is_active' => true, 'sort_order' => 0, 'updated_at' => '2026-10-01T00:00:00.000000+00:00']],
+        'prices' => [['company_id' => 1, 'brand_id' => 3, 'product_id' => 1, 'unit_cost' => 5, 'updated_at' => '2026-10-01T00:00:00.000000+00:00']]]]);
+    Env::clearLog();
+    $r = $m->put('prices', ['cells' => [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '180.50'], ['brand_id' => 1, 'product_id' => 2, 'unit_cost' => 99], ['brand_id' => 3, 'product_id' => 1, 'unit_cost' => null]]]);
     T::status($r, 200, 'save');
     T::eq($r->json(), ['saved' => 2, 'cleared' => 1], 'counts');
     $rows = table('prices');
     $by = [];
     foreach ($rows as $x) { $by[$x['brand_id'] . ':' . $x['product_id']] = $x['unit_cost']; }
     T::eq($by, ['1:1' => '180.50', '1:2' => '99'], 'matrix after the save');
-    foreach (array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/prices' && $e['m'] === 'POST') as $e) {
-        foreach ($e['body'] as $cell) { T::eq($cell['company_id'], 1, 'every cell carries the session company'); }
-    }
+    $sent = lastRpc('save_price_cells');
+    T::eq([$sent['p_company'], $sent['p_pricelist'], count($sent['p_cells'])], [1, null, 3], 'one call: company from the session, the matrix, three cells');
+    T::eq($sent['p_cells'][2], ['brand_id' => 3, 'product_id' => 1, 'unit_cost' => null], 'a cleared cell is a null cost');
+    T::eq(rpcCalls('save_price_cells'), 1, 'one transaction for the whole save');
+    T::eq(count(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/prices')), 0, 'no per-cell requests');
     foreach ([[], [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '1.234']], [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '-1']], [['brand_id' => 0, 'product_id' => 1, 'unit_cost' => 1]],
               [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => 1], ['brand_id' => 1, 'product_id' => 1, 'unit_cost' => 2]], [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => 1, 'company_id' => 2]],
               [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => 'abc']], 'cells', [[1, 2, 3]]] as $bad) {
@@ -166,17 +179,20 @@ t('prices: save and clear cells in a batch', function () {
     noWrite('and nothing was written');
 });
 
-t('prices: clearing 250 cells takes 3 delete requests, each kept inside the company', function () {
+t('prices: 250 cells are one call, and a cell of another company\'s brand is refused as a whole', function () {
     $m = Env::as('manager');
-    $cells = array_map(fn ($i) => ['brand_id' => 1, 'product_id' => $i + 10, 'unit_cost' => null], range(1, 250));
+    seedProducts(2, 260);
+    $cells = array_map(fn ($i) => ['brand_id' => 1, 'product_id' => $i + 1, 'unit_cost' => (string) $i], range(1, 250));
     Env::clearLog();
-    T::status($m->put('prices', ['cells' => $cells]), 200, 'clear');
-    $dels = array_values(array_filter(Env::dataLog(), static fn ($e) => $e['m'] === 'DELETE'));
-    T::eq(count($dels), 3, '250 cells = 100 + 100 + 50');
-    foreach ($dels as $d) {
-        T::eq($d['q']['company_id'], 'eq.1', 'filtered to the company');
-        T::ok(str_starts_with($d['q']['or'], '(and(brand_id.eq.1,product_id.eq.'), 'or(and(...)) pairs: ' . substr($d['q']['or'], 0, 50));
-    }
+    $r = $m->put('prices', ['cells' => $cells]);
+    T::status($r, 200, 'save 250 cells');
+    T::eq($r->json(), ['saved' => 250, 'cleared' => 0], 'counts');
+    T::eq(rpcCalls('save_price_cells'), 1, 'a single database call');
+    T::eq(count(array_filter(Env::dataLog(), static fn ($e) => $e['m'] === 'DELETE')), 0, 'no per-cell deletes');
+    $before = count(table('prices'));
+    $bad = $m->put('prices', ['cells' => [['brand_id' => 1, 'product_id' => 2, 'unit_cost' => '1'], ['brand_id' => 2, 'product_id' => 2, 'unit_cost' => '1']]]);
+    T::status($bad, 409, 'brand 2 belongs to company 2');
+    T::eq(count(table('prices')), $before, 'and the first cell was not saved either (one transaction)');
 });
 
 // ── BOM templates ──────────────────────────────────────────────────────────
@@ -278,12 +294,16 @@ t('pricelists: a failed copy does not leave a half-filled list', function () {
 
 t('pricelists: prices and assignments', function () {
     $m = Env::as('manager');
+    seedProducts(2, 2);
     $a = $m->post('pricelists', ['name' => 'A'])->json();
     $b = $m->post('pricelists', ['name' => 'B'])->json();
+    Env::clearLog();
     $r = $m->put("pricelists/{$a['id']}/prices", ['cells' => [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '150'], ['brand_id' => 1, 'product_id' => 2, 'unit_cost' => null]]]);
     T::status($r, 200, 'prices');
-    T::eq($r->json(), ['saved' => 1, 'cleared' => 1], 'counts');
+    T::eq($r->json(), ['saved' => 1, 'cleared' => 0], 'counts (nothing to clear yet)');
+    T::eq(lastRpc('save_price_cells')['p_pricelist'], $a['id'], 'the pricelist travels to the function');
     T::status($m->put("pricelists/{$a['id']}/prices", ['cells' => [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => 'x']]]), 400, 'bad price');
+    T::status($m->put('pricelists/9999/prices', ['cells' => [['brand_id' => 1, 'product_id' => 1, 'unit_cost' => '1']]]), 404, 'unknown pricelist');
     T::status($m->put("pricelists/{$a['id']}/assignments", ['customer_ids' => [1, 2]]), 200, 'assign 1 and 2 to A');
     $lists = array_column($m->get('pricelists')->json(), null, 'name');
     T::eq($lists['A']['customer_ids'], [1, 2], 'A has both');
