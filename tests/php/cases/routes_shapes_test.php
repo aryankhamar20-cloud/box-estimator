@@ -57,7 +57,7 @@ t('409 answers carry a machine-readable code the Store acts on', function () {
     $a->company = 2;
     $tab = $a->get('customers');
     T::eq([$tab->status, $tab->json()['code'] ?? null], [409, 'company_changed'], 'a stale tab is code company_changed');
-    $a->company = null;
+    $a->company = 1;
     $m = Env::as('manager');
     $m->post('brands', ['name' => 'Dup']);
     T::eq($m->post('brands', ['name' => 'dup'])->json()['code'] ?? null, 'exists', 'a duplicate is code exists');

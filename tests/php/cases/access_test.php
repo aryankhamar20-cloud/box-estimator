@@ -82,7 +82,7 @@ t('a member of company 2 cannot reach company 1', function () {
     T::eq(count($c->get('companies')->json()['companies']), 1, 'only one company is listed');
     $c->company = 1;
     T::status($c->get('customers'), 409, 'asking for company 1 data is refused (header mismatch)');
-    $c->company = null;
+    $c->company = 2;
     $rows = $c->get('customers')->json();
     T::eq($rows['rows'], [], 'company 2 has no customers; company 1 rows are not visible');
     foreach (Env::dataLog() as $e) {
