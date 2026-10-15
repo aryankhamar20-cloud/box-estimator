@@ -91,8 +91,7 @@ t('role user: priced from the matrix with NO cost in the answer; cost keys, mark
 t('validation: unknown keys (qno, status, totals), bad numbers, unknown product / brand / customer / pricelist, dates, decimals are 400 with fields', async function () {
   var m = await login('manager');
   async function bad(body, key) { var r = await m.req('POST', 'quotes', { quote: body }); eq(r.status, 400, JSON.stringify(body).slice(0, 80) + ' -> ' + r.text); if (key) ok(r.body.fields && Object.keys(r.body.fields).join().indexOf(key) >= 0, 'field ' + key + ': ' + r.text); return r.body; }
-  ok(/Not allowed here: qno/.test((await bad(twoLineQuote({ qno: 'Q-9' }))).error));
-  await bad(twoLineQuote({ status: 'won' })); await bad(twoLineQuote({ payable: 1 }));
+  ok(/Not allowed here: status/.test((await bad(twoLineQuote({ status: 'won' }))).error)); await bad(twoLineQuote({ payable: 1 }));
   await bad(twoLineQuote({ freight: -1 }), 'freight'); await bad(twoLineQuote({ freight: 'abc' }), 'freight'); await bad(twoLineQuote({ other_charges: 1.234 }), 'other_charges');
   await bad(twoLineQuote({ customer_id: 999 }), 'customer_id'); await bad(twoLineQuote({ pricelist_id: 5 }), 'pricelist_id');
   await bad(twoLineQuote({ quote_date: '2026-13-45' }), 'quote_date'); await bad(twoLineQuote({ discount_type: 'half' }), 'discount_type'); await bad(twoLineQuote({ boms: 'x' }), 'boms');
@@ -101,8 +100,33 @@ t('validation: unknown keys (qno, status, totals), bad numbers, unknown product 
   var b3 = twoLineQuote(); b3.boms[0].items[0].qty = 1.2345; await bad(b3, 'qty');
   var b4 = twoLineQuote(); b4.boms[0].qty = 0; await bad(b4, 'qty');
   var b5 = twoLineQuote(); b5.boms[0].items[0].evil = 1; await bad(b5);
+  await bad(twoLineQuote({ boms: [] }), 'boms'); await bad(twoLineQuote({ discount_type: 'percent', discount_value: 101 }), 'discount_value');
+  var b6 = twoLineQuote(); b6.boms[0].qty = 10001; await bad(b6, 'qty'); var b7 = twoLineQuote(); b7.boms[0].items[0].qty = 1000000; await bad(b7, 'qty');
   eq((await m.req('POST', 'quotes', { quote: twoLineQuote(), extra: 1 })).status, 400);
   eq((await m.req('GET', 'quotes')).body.total, 0, 'nothing was saved');
+});
+
+t('hand-typed quote number (db save_quote): manager / admin on CREATE only, 40 chars of letters digits - / _ . #, unique ignoring case, never raises the counter; fixed after the first save; a user is refused', async function () {
+  var m = await login('manager'), u = await login('user');
+  var a = await m.req('POST', 'quotes', { quote: twoLineQuote({ qno: 'MS/2026/77' }) }); eq(a.status, 201, a.text); eq(a.body.quote.qno, 'MS/2026/77'); eq(a.body.quote.qno_manual, true);
+  eq((await m.req('POST', 'quotes', { quote: twoLineQuote({ qno: 'ms/2026/77' }) })).status, 409, 'duplicate ignoring case');
+  eq((await m.req('POST', 'quotes', { quote: twoLineQuote({ qno: 'bad<>' }) })).status, 400);
+  var auto = await createQuote(m); eq(auto.qno, 'Q-0001', 'a typed number does not move the counter'); eq(auto.qno_manual, false);
+  eq((await m.req('POST', 'quotes', { quote: twoLineQuote({ qno: 'Q-9999' }) })).status, 201);
+  eq((await createQuote(m)).qno, 'Q-0002', 'not even a far-ahead typed number raises it');
+  var us = await u.req('POST', 'quotes', { quote: twoLineQuote({ qno: 'U-1' }) }); eq(us.status, 403);
+  var e = await m.req('PUT', 'quotes/' + auto.id, { expected_updated_at: auto.updated_at, quote: twoLineQuote({ qno: 'Q-5000' }) }); eq(e.status, 400); ok(/cannot be changed/.test(e.body.error));
+  eq((await m.req('PUT', 'quotes/' + auto.id, { expected_updated_at: auto.updated_at, quote: twoLineQuote({ qno: 'Q-0001' }) })).status, 200, 'the same number is fine');
+});
+
+t('purchase order from any live quote (db create_po_from_quote): draft, sent, won, lost, invoiced yes; void no; lines grouped by product + brand + frozen unit cost', async function () {
+  var m = await login('manager');
+  var q = await createQuote(m);
+  var r = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {}); eq(r.status, 201, 'a draft quote may get a PO (the screen asks first)');
+  var v = (await m.req('GET', 'quotes/' + q.id)).body; var vv = await toStatus(m, v, 'void', 'x');
+  var q2 = await createQuote(m); var vq = await toStatus(m, q2, 'void', 'no'); eq(vq.status, 'void');
+  eq((await m.req('POST', 'quotes/' + q2.id + '/purchase-order', {})).status, 409);
+  void vv;
 });
 
 t('missing price: the line saves at 0, price_missing true, warning no_price (never blocks); a manager override sets rate_source manual', async function () {
@@ -143,13 +167,16 @@ t('edit rules: stale lock 409 (code stale), role user edits only its own DRAFT, 
   var other = await u.req('PUT', 'quotes/' + theirs.id, { expected_updated_at: theirs.updated_at, quote: twoLineQuote() }); eq(other.status, 403);
   var own = await u.req('PUT', 'quotes/' + mine.id, { expected_updated_at: mine.updated_at, quote: twoLineQuote({ title: 'Changed' }) }); eq(own.status, 200); eq(own.body.quote.title, 'Changed');
   var sent = await toStatus(u, own.body.quote, 'sent');
-  eq((await u.req('PUT', 'quotes/' + mine.id, { expected_updated_at: sent.updated_at, quote: twoLineQuote() })).status, 403, 'user: only drafts');
-  var ms = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: sent.updated_at, quote: twoLineQuote({ title: 'Manager edit of a sent quote' }) }); eq(ms.status, 200, 'a manager may edit a sent quote');
+  var sentEdit = await u.req('PUT', 'quotes/' + mine.id, { expected_updated_at: sent.updated_at, quote: twoLineQuote({ title: 'Own sent' }) }); eq(sentEdit.status, 200, 'db save_quote: a user may still change its own SENT quote (the screens offer drafts only)');
+  var ms = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: sentEdit.body.quote.updated_at, quote: twoLineQuote({ title: 'Manager edit of a sent quote' }) }); eq(ms.status, 200, 'a manager may edit a sent quote');
   var won = await toStatus(m, ms.body.quote, 'won');
-  var e = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: won.updated_at, quote: twoLineQuote() }); eq(e.status, 409); eq(e.body.code, 'not_editable');
-  var inv = await m.req('POST', 'quotes/' + mine.id + '/invoice', { expected_updated_at: won.updated_at }); eq(inv.status, 201);
+  eq((await u.req('PUT', 'quotes/' + mine.id, { expected_updated_at: won.updated_at, quote: twoLineQuote() })).status, 403, 'user: not a won quote');
+  var e = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: won.updated_at, quote: twoLineQuote({ title: 'Manager edits a WON quote' }) }); eq(e.status, 200, 'CEO rule: manager / admin edit a won quote without an invoice');
+  var lost = await toStatus(m, e.body.quote, 'lost', 'price'); eq((await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: lost.updated_at, quote: twoLineQuote() })).status, 200, 'a lost quote too');
+  var won2 = await toStatus(m, (await m.req('GET', 'quotes/' + mine.id)).body, 'won');
+  var inv = await m.req('POST', 'quotes/' + mine.id + '/invoice', { expected_updated_at: won2.updated_at }); eq(inv.status, 201);
   var cur = (await m.req('GET', 'quotes/' + mine.id)).body; eq(cur.status, 'invoiced');
-  var lock = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: cur.updated_at, quote: twoLineQuote() }); eq(lock.status, 409);
+  var lock = await m.req('PUT', 'quotes/' + mine.id, { expected_updated_at: cur.updated_at, quote: twoLineQuote() }); eq(lock.status, 409); eq(lock.body.code, 'locked');
 });
 
 t('status machine: draft->sent (sent_at), sent->won (won_at = today), won->draft refused, lost with a reason, void needs a reason; user may only send its own draft; stale 409', async function () {
@@ -157,12 +184,14 @@ t('status machine: draft->sent (sent_at), sent->won (won_at = today), won->draft
   await clock('2026-11-05');
   var q = await createQuote(m);
   var s = await toStatus(m, q, 'sent'); eq(s.status, 'sent'); ok(s.sent_at);
-  var w = await toStatus(m, s, 'won'); eq(w.status, 'won'); eq(w.won_at, '2026-11-05');
-  var back = await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: w.updated_at, status: 'draft' }); eq(back.status, 409); eq(back.body.code, 'transition');
+  var w = await toStatus(m, s, 'won'); eq(w.status, 'won'); eq(w.won_at.slice(0, 10), '2026-11-05');
+  var back = await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: w.updated_at, status: 'won' }); eq(back.status, 409); eq(back.body.code, 'transition');
+  var dr = await toStatus(m, w, 'draft'); eq(dr.status, 'draft'); eq(dr.won_at, null); eq(dr.sent_at, null, 'draft / sent / won / lost go to any other of the four');
+  w = await toStatus(m, dr, 'won');
   eq((await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: w.updated_at, status: 'invoiced' })).status, 400);
   eq((await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: 'old', status: 'sent' })).status, 409);
   var q2 = await createQuote(m);
-  var lost = await toStatus(m, q2, 'lost', 'Customer chose another vendor'); eq(lost.lost_reason, 'Customer chose another vendor'); eq(lost.lost_at, '2026-11-05');
+  var lost = await toStatus(m, q2, 'lost', 'Customer chose another vendor'); eq(lost.lost_reason, 'Customer chose another vendor'); eq(lost.lost_at.slice(0, 10), '2026-11-05');
   var q3 = await createQuote(m);
   var nv = await m.req('POST', 'quotes/' + q3.id + '/status', { expected_updated_at: q3.updated_at, status: 'void' }); eq(nv.status, 400); ok(nv.body.fields.reason);
   var uq = await createQuote(u);
@@ -180,11 +209,13 @@ t('void + restore cascade (quoteVoidCheck / restoreQuotePlan): an unpaid invoice
   var v = await toStatus(m, cur, 'void', 'Customer cancelled'); eq(v.status, 'void'); eq(v.void_reason, 'Customer cancelled');
   var i2 = (await m.req('GET', 'invoices/' + inv.id)).body; ok(i2.void_at && /Quote Q-0001 voided/.test(i2.void_reason), 'invoice voided with the quote'); eq(i2.status, 'void');
   var p2 = (await m.req('GET', 'purchase-orders/' + po.id)).body; ok(p2.void_at); eq(p2.status, 'void');
-  eq((await m.req('PUT', 'quotes/' + q.id, { expected_updated_at: v.updated_at, quote: twoLineQuote() })).status, 403, 'a void quote cannot be edited');
+  eq((await m.req('PUT', 'quotes/' + q.id, { expected_updated_at: v.updated_at, quote: twoLineQuote() })).status, 409, 'a void quote cannot be edited');
   eq((await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: v.updated_at, status: 'sent' })).status, 409);
-  var r = await m.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: v.updated_at }); eq(r.status, 200, r.text); eq(r.body.status, 'invoiced');
+  eq((await m.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: v.updated_at })).status, 403, 'only an administrator restores');
+  var ad = await login('admin');
+  var r = await ad.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: v.updated_at }); eq(r.status, 200, r.text); eq(r.body.status, 'invoiced');
   eq((await m.req('GET', 'invoices/' + inv.id)).body.void_at, null); eq((await m.req('GET', 'purchase-orders/' + po.id)).body.void_at, null);
-  eq((await m.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: r.body.updated_at })).status, 409, 'not void any more');
+  eq((await ad.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: r.body.updated_at })).status, 409, 'not void any more');
   // a payment blocks voiding the quote
   var pay = await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 100, mode: 'Cash' }); eq(pay.status, 201);
   var blocked = await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: r.body.updated_at, status: 'void', reason: 'x' }); eq(blocked.status, 409); eq(blocked.body.code, 'paid');
@@ -293,13 +324,15 @@ t('payments: over the balance 409, zero / non-number 400, partial then paid, dat
   eq((await pay({ amount: 100, mode: 'Barter' })).status, 400); eq((await pay({ amount: 100, surprise: 1 })).status, 400);
   var p1 = await pay({ amount: 1000, mode: 'UPI', reference: 'UTR123', note: 'advance' }); eq(p1.status, 201);
   eq(p1.body.status, 'partial'); eq(p1.body.paid_amount, 1000); eq(p1.body.balance, 2852); eq(p1.body.payments.length, 1); eq(p1.body.payments[0].reference, 'UTR123');
-  var p2 = await pay({ amount: 2852, mode: 'Bank transfer' }); eq(p2.body.status, 'paid'); eq(p2.body.balance, 0);
+  var p2 = await pay({ amount: 2852, mode: 'Bank Transfer' }); eq(p2.body.status, 'paid'); eq(p2.body.balance, 0);
   eq((await pay({ amount: 1 })).status, 409, 'nothing left to pay');
   eq((await m.req('GET', 'invoices?status=paid')).body.total, 1);
   var pid = p2.body.payments[1].id;
   eq((await m.req('POST', 'payments/' + pid + '/void', {})).status, 400, 'a reason is required');
   var v = await m.req('POST', 'payments/' + pid + '/void', { reason: 'Cheque bounced' }); eq(v.status, 200);
-  eq(v.body.status, 'partial'); eq(v.body.balance, 2852); ok(v.body.payments[1].void_at && v.body.payments[1].void_reason === 'Cheque bounced', 'the payment stays, marked void');
+  eq(v.body.status, 'partial'); eq(v.body.balance, 2852); ok(v.body.payments.length === 3 && v.body.payments[1].reversed === true && v.body.payments[1].void_reason === 'Cheque bounced', 'the payment stays, marked reversed');
+  eq(v.body.payments[2].amount, -2852); eq(v.body.payments[2].reversal_of, pid); eq(v.body.payments[2].note, 'Cheque bounced');
+  eq((await m.req('POST', 'payments/' + v.body.payments[2].id + '/void', { reason: 'undo' })).status, 409, 'a reversal cannot be reversed');
   eq((await m.req('POST', 'payments/' + pid + '/void', { reason: 'again' })).status, 409);
   eq((await m.req('POST', 'payments/9999/void', { reason: 'x' })).status, 404);
   eq((await m.req('PATCH', 'invoices/' + inv.id, { expected_updated_at: v.body.updated_at, due_date: '2026-12-01', note: 'Revised' })).body.due_date, '2026-12-01');
@@ -313,19 +346,21 @@ t('invoice void / restore: refused while live payments exist; void returns the q
   var q = await wonQuote(m), inv = (await m.req('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: q.updated_at })).body;
   var paid = (await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 500 })).body;
   var blocked = await m.req('POST', 'invoices/' + inv.id + '/void', { expected_updated_at: paid.updated_at, reason: 'x' }); eq(blocked.status, 409); eq(blocked.body.code, 'paid');
-  var unpaid = (await m.req('POST', 'payments/' + paid.payments[0].id + '/void', { reason: 'entered twice' })).body;
+  var unpaid = (await m.req('POST', 'payments/' + paid.payments[0].id + '/void', { reason: 'entered twice' })).body; eq(unpaid.paid_amount, 0);
   eq((await m.req('POST', 'invoices/' + inv.id + '/void', { expected_updated_at: unpaid.updated_at })).status, 400, 'reason required');
   var v = await m.req('POST', 'invoices/' + inv.id + '/void', { expected_updated_at: unpaid.updated_at, reason: 'Issued by mistake' }); eq(v.status, 200); eq(v.body.status, 'void');
   eq((await m.req('GET', 'quotes/' + q.id)).body.status, 'won');
   eq((await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 100 })).status, 409, 'void invoice takes no payment');
   eq((await m.req('POST', 'invoices/' + inv.id + '/void', { expected_updated_at: v.body.updated_at, reason: 'again' })).status, 409);
-  var r = await m.req('POST', 'invoices/' + inv.id + '/restore', { expected_updated_at: v.body.updated_at }); eq(r.status, 200, r.text); eq(r.body.status, 'unpaid'); eq(r.body.void_at, null);
+  eq((await m.req('POST', 'invoices/' + inv.id + '/restore', { expected_updated_at: v.body.updated_at })).status, 403, 'only an administrator restores');
+  var ad = await login('admin');
+  var r = await ad.req('POST', 'invoices/' + inv.id + '/restore', { expected_updated_at: v.body.updated_at }); eq(r.status, 200, r.text); eq(r.body.status, 'unpaid'); eq(r.body.void_at, null);
   eq((await m.req('GET', 'quotes/' + q.id)).body.status, 'invoiced');
   // void again, make a NEW invoice for the quote, then restoring the old one must be refused
   var v2 = (await m.req('POST', 'invoices/' + inv.id + '/void', { expected_updated_at: r.body.updated_at, reason: 'again' })).body;
   var cur = (await m.req('GET', 'quotes/' + q.id)).body;
   var inv2 = await m.req('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: cur.updated_at }); eq(inv2.status, 201); eq(inv2.body.invoice_no, 'INV/2026-27/0002');
-  var no = await m.req('POST', 'invoices/' + inv.id + '/restore', { expected_updated_at: v2.updated_at }); eq(no.status, 409); ok(/already live|restore/i.test(no.body.error), no.text);
+  var no = await ad.req('POST', 'invoices/' + inv.id + '/restore', { expected_updated_at: v2.updated_at }); eq(no.status, 409); ok(/already live|restore/i.test(no.body.error), no.text);
 });
 
 t('invoice list: overdue follows the due date and today (the mock clock); the dashboard counts it', async function () {
@@ -335,7 +370,7 @@ t('invoice list: overdue follows the due date and today (the mock clock); the da
   eq((await m.req('GET', 'invoices?overdue=1')).body.total, 0);
   await clock('2026-10-25');
   var od = await m.req('GET', 'invoices?overdue=1'); eq(od.body.total, 1); eq(od.body.rows[0].is_overdue, true);
-  var d = (await m.req('GET', 'dashboard')).body; eq(d.invoices.count, 1); eq(d.invoices.overdue_count, 1); eq(d.invoices.overdue_value, 3852); eq(d.invoices.outstanding, 3852);
+  var d = (await m.req('GET', 'dashboard')).body; eq(d.invoices.count, 1); eq(d.invoices.overdue_count, 1); eq(d.invoices.overdue_amount, 3852); eq(d.invoices.pending_amount, 3852);
   await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 3852, paid_on: '2026-10-25' });
   eq((await m.req('GET', 'invoices?overdue=1')).body.total, 0, 'paid is never overdue');
 });
@@ -347,7 +382,6 @@ t('purchase order: PO/2026-27/0001, the same product + brand of several BOMs is 
     { name: 'Box A', qty: 2, items: [{ product_id: 1, brand_id: 1, qty: 3 }, { product_id: 2, brand_id: 1, qty: 1 }] },
     { name: 'Box B', qty: 5, items: [{ product_id: 1, brand_id: 1, qty: 1 }] }] };
   var q = await createQuote(m, body);
-  eq((await m.req('POST', 'quotes/' + q.id + '/purchase-order', {})).status, 409, 'not won yet');
   var w = await toStatus(m, q, 'won');
   eq((await u.req('POST', 'quotes/' + q.id + '/purchase-order', {})).status, 403); eq((await u.req('GET', 'purchase-orders')).status, 403);
   var r = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {}); eq(r.status, 201, r.text);
@@ -380,7 +414,7 @@ t('purchase order receiving: the lock is the LINE\'s updated_at, more than order
   var v = await m.req('POST', 'purchase-orders/' + po.id + '/void', { expected_updated_at: cur.updated_at, reason: 'Ordered elsewhere' }); eq(v.status, 200); eq(v.body.status, 'void');
   eq((await m.req('PATCH', 'purchase-orders/' + po.id, { expected_updated_at: v.body.updated_at, note: 'x' })).status, 409, 'void is read only');
   var again = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {}); eq(again.status, 201, 'a new PO may be made once the old one is void'); eq(again.body.po_no, 'PO/2026-27/0002');
-  var no = await m.req('POST', 'purchase-orders/' + po.id + '/restore', { expected_updated_at: v.body.updated_at }); eq(no.status, 409, 'another live PO exists');
+  eq((await m.req('POST', 'purchase-orders/' + po.id + '/restore', { expected_updated_at: v.body.updated_at })).status, 404, 'no PO restore route: a voided PO comes back only with its quote');
   var note = await m.req('PATCH', 'purchase-orders/' + again.body.id, { expected_updated_at: again.body.updated_at, note: 'Deliver to site' }); eq(note.status, 200); eq(note.body.note, 'Deliver to site');
   eq((await m.req('PATCH', 'purchase-orders/' + again.body.id, { expected_updated_at: note.body.updated_at, status: 'complete' })).status, 400, 'status cannot be set by hand');
   // receive everything: complete
@@ -419,7 +453,7 @@ t('dashboard: quote figures from sales-utils (by_status, pipeline, won value / m
   await m.req('POST', 'quotes/' + a.id + '/invoice', { expected_updated_at: wq.updated_at });
   var d = (await m.req('GET', 'dashboard')).body.quotes;
   eq(d.total, 3); eq(d.by_status.draft.count, 1); eq(d.by_status.invoiced.count, 1); eq(d.by_status.lost.count, 1); eq(d.open_count, 1); eq(d.pipeline_value, 3852); eq(d.won_count, 1); eq(d.won_value, 3852);
-  eq(d.lost_count, 1); eq(d.win_rate, 50); eq(d.won_by_month[11].value, 3852); eq(d.won_by_month[11].key, '2026-10');
+  eq(d.lost_count, 1); eq(d.win_rate, 50); eq(d.won_by_month[11].value, 3852); eq(d.won_by_month[11].month, '2026-10');
   var dm = (await m.req('GET', 'dashboard')).body; ok(dm.avg_markup_pct > 0, 'avg markup for a manager: ' + dm.avg_markup_pct); ok(dm.invoices && dm.invoices.count === 1);
   var du = (await u.req('GET', 'dashboard')); ok(!('avg_markup_pct' in du.body) && !('invoices' in du.body) && !/cost|markup/i.test(du.text), 'user dashboard: ' + du.text.slice(0, 200)); eq(du.body.quotes.total, 3);
   var act = (await m.req('GET', 'activity')).body; ok(act.total >= 6); eq(act.rows[0].action, 'create_invoice'); ok(act.rows.some(function (r) { return r.action === 'create_quote' && r.entity === 'quote'; }));

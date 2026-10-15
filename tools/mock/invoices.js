@@ -14,13 +14,19 @@ module.exports.register = function register(api) {
 
   api.seedCompany(function (bucket) { bucket.invoices = []; (bucket.counters = bucket.counters || {}).invoice = {}; });
 
-  var MODES = ['Cash', 'Bank transfer', 'UPI', 'Cheque', 'Card', 'Other'];
+  var MODES = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other'];
   function byId(list, id) { return list.filter(function (x) { return String(x.id) === String(id); })[0] || null; }
-  function livePayments(inv) { return inv.payments.filter(function (p) { return !p.void_at; }); }
+  /* a payment is never deleted: "void a payment" adds a REVERSAL line (negative amount, reversal_of = the payment, note = the reason) */
+  function reversalLine(inv, p) { return inv.payments.filter(function (x) { return x.reversal_of !== null && x.reversal_of !== undefined && String(x.reversal_of) === String(p.id); })[0] || null; }
+  function payOut(inv, p) {
+    var r = reversalLine(inv, p);
+    return { id: p.id, paid_on: p.paid_on, amount: p.amount, mode: p.mode, reference: p.reference, note: p.note, reversal_of: p.reversal_of === undefined ? null : p.reversal_of, reversed: !!r,
+      void_at: r ? r.created_at : null, void_reason: r ? r.note : null, created_at: p.created_at, created_by: p.created_by };
+  }
   function invoiceLocal(inv) {
     return { id: inv.id, qid: inv.quote_id, no: inv.invoice_no, amount: inv.amount, void: !!inv.void_at, status: inv.void_at ? 'void' : undefined, dueDate: inv.due_date,
       voidReason: inv.void_reason || '', voidedAt: inv.voided_at || '', voidedWithQuote: inv.voided_with_quote === undefined ? undefined : inv.voided_with_quote,
-      quoteSavedAt: inv.quote_saved_at, totals: inv.totals, payments: livePayments(inv).map(function (p) { return { id: p.id, amount: p.amount, date: p.paid_on, mode: p.mode, note: p.note }; }) };
+      quoteSavedAt: inv.quote_saved_at, totals: inv.totals, payments: inv.payments.map(function (p) { return { id: p.id, amount: p.amount, date: p.paid_on, mode: p.mode, note: p.note, reversalOf: p.reversal_of === null ? undefined : p.reversal_of }; }) };
   }
   function out(inv, withPayments) {
     var l = invoiceLocal(inv);
@@ -29,7 +35,7 @@ module.exports.register = function register(api) {
       is_overdue: SU.isOverdue(l, api.today()), void_at: inv.void_at, void_reason: inv.void_reason, created_at: inv.created_at, created_by: inv.created_by, updated_at: inv.updated_at };
     if (withPayments) {
       o.customer_snapshot = clone(inv.customer_snapshot); o.totals = clone(inv.totals);
-      o.payments = inv.payments.map(function (p) { return clone(p); });
+      o.payments = inv.payments.map(function (p) { return payOut(inv, p); });
     }
     return o;
   }
@@ -66,7 +72,8 @@ module.exports.register = function register(api) {
     api.checkLock(q, b);
     var invs = api.list(c, 'invoices'), set = api.data(c).settings;
     if (SU.liveInvoiceOf({ id: q.id }, allLocals(c))) throw conflict('This quote already has an invoice.', 'has_invoice');
-    if (q.status !== 'won') throw conflict('Only a won quote can be invoiced.', 'not_won');
+    if (q.status !== 'won') throw conflict('Only a won quote can be invoiced (this one is ' + q.status + ').', 'not_won');
+    if (!(q.payable > 0)) throw conflict('The quote total is 0, so there is nothing to invoice.', 'zero');
     var date = b.invoice_date === undefined ? api.today() : dateOf(b.invoice_date, 'invoice_date');
     if (date > api.today()) throw bad('The invoice date cannot be in the future.', field('invoice_date', 'Not in the future.'));
     if (date < q.quote_date) throw bad('The invoice date cannot be before the quote date.', field('invoice_date', 'Not before the quote date.'));
@@ -105,15 +112,16 @@ module.exports.register = function register(api) {
     var amount = typeof b.amount === 'string' && /^\d+(\.\d+)?$/.test(b.amount) ? Number(b.amount) : b.amount;
     if (typeof amount !== 'number' || !isFinite(amount) || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) throw bad('Enter the payment amount (at most 2 decimals).', field('amount', 'Enter an amount.'));
     var chk = SU.checkPayment(invoiceLocal(inv), amount);
-    if (!chk.ok) { if (inv.void_at || chk.balance !== undefined) throw conflict(chk.error + '.', inv.void_at ? 'void' : 'overpay'); throw bad(chk.error + '.', field('amount', chk.error)); }
+    if (inv.void_at) throw conflict('A void invoice cannot take payments.', 'void');
+    if (!chk.ok) { if (chk.balance !== undefined) throw conflict('That is more than the balance due (' + chk.balance + ').', 'overpay'); throw bad('The payment must be an amount above zero with at most 2 decimals.', field('amount', 'Enter an amount above 0.')); }
     var on = b.paid_on === undefined ? api.today() : dateOf(b.paid_on, 'paid_on');
     if (on > api.today()) throw bad('The payment date cannot be in the future.', field('paid_on', 'Not in the future.'));
     if (on < inv.invoice_date) throw bad('The payment date cannot be before the invoice date.', field('paid_on', 'Not before the invoice date.'));
     var mode = b.mode === undefined ? 'Other' : b.mode;
     if (MODES.indexOf(mode) < 0) throw bad('Choose a payment mode: ' + MODES.join(', ') + '.', field('mode', 'Choose a mode.'));
     var now = api.stampNow();
-    inv.payments.push({ id: api.nextId(c, 'payments'), invoice_id: inv.id, paid_on: on, amount: chk.amount, mode: mode, reference: str(b.reference, 'reference', 100, false), note: str(b.note, 'note', 300, false),
-      void_at: null, void_reason: null, created_at: now, created_by: u.id });
+    inv.payments.push({ id: api.nextId(c, 'payments'), invoice_id: inv.id, paid_on: on, amount: chk.amount, mode: mode, reference: str(b.reference, 'reference', 80, false), note: str(b.note, 'note', 300, false),
+      reversal_of: null, created_at: now, created_by: u.id });
     inv.updated_at = now; inv.updated_by = u.id;
     api.audit(c, 'record_payment', 'invoice', inv.id, { amount: chk.amount, mode: mode });
     return { _status: 201, body: out(inv, true) };
@@ -125,11 +133,13 @@ module.exports.register = function register(api) {
     api.list(c, 'invoices').forEach(function (i) { i.payments.forEach(function (x) { if (String(x.id) === p.id) { inv = i; pay = x; } }); });
     if (!pay) throw notFound('No such payment.');
     var reason = str(c.body.reason, 'reason', 300, true);
-    if (inv.void_at) throw conflict('This invoice is void.', 'void');
-    if (pay.void_at) throw conflict('This payment is already void.', 'already_void');
-    pay.void_at = api.stampNow(); pay.void_reason = reason; pay.voided_by = u.id;
+    if (inv.void_at) throw conflict('A void invoice cannot be changed.', 'void');
+    if (pay.reversal_of !== null && pay.reversal_of !== undefined) throw conflict('A reversal cannot be reversed.', 'is_reversal');
+    if (reversalLine(inv, pay)) throw conflict('That payment is already reversed.', 'already_void');
+    var rid = api.nextId(c, 'payments');
+    inv.payments.push({ id: rid, invoice_id: inv.id, paid_on: api.today(), amount: -pay.amount, mode: pay.mode, reference: pay.reference, note: reason, reversal_of: pay.id, created_at: api.stampNow(), created_by: u.id });
     inv.updated_at = api.stampNow(); inv.updated_by = u.id;
-    api.audit(c, 'void_payment', 'invoice', inv.id, { payment_id: pay.id, amount: pay.amount, reason: reason });
+    api.audit(c, 'void_payment', 'invoice', inv.id, { payment_id: pay.id, reversal_id: rid, amount: pay.amount, reason: reason });
     return out(inv, true);
   });
 
@@ -139,7 +149,7 @@ module.exports.register = function register(api) {
     var reason = str(b.reason, 'reason', 300, true);
     api.checkLock(inv, b);
     if (inv.void_at) throw conflict('This invoice is already void.', 'already_void');
-    if (SU.invoicePaid(invoiceLocal(inv)) > 0) throw conflict('Invoice ' + inv.invoice_no + ' has payments: void them first.', 'paid');
+    if (SU.invoicePaid(invoiceLocal(inv)) > 0) throw conflict('This invoice has money received (' + SU.invoicePaid(invoiceLocal(inv)) + '). Reverse the payments first.', 'paid');
     var now = api.stampNow();
     inv.void_at = now; inv.void_reason = reason; inv.voided_at = now; inv.voided_with_quote = null; inv.updated_at = api.stampNow(); inv.updated_by = u.id;
     var q = api.get('findQuote')(c, inv.quote_id);
@@ -148,9 +158,11 @@ module.exports.register = function register(api) {
     return out(inv, true);
   });
   route('POST', 'invoices/{id}/restore', function (c, p) {
-    var u = needMgr(c), inv = mustInv(c, p.id);
+    var u = api.needAdmin(c), inv = mustInv(c, p.id);
     api.checkKeys(c.body, ['expected_updated_at']);
     api.checkLock(inv, c.body);
+    if (!inv.void_at) throw conflict('This invoice is not void.', 'not_void');
+    if (inv.voided_with_quote !== null && inv.voided_with_quote !== undefined) throw conflict('This invoice was voided together with its quote. Restore the quote instead.', 'with_quote');
     var chk = SU.restoreInvoiceCheck(invoiceLocal(inv), qLocal(c, inv), allLocals(c));
     if (!chk.ok) throw conflict(chk.error + '.', chk.changed ? 'quote_changed' : 'restore');
     inv.void_at = null; inv.void_reason = null; inv.voided_at = null; inv.voided_with_quote = null; inv.updated_at = api.stampNow(); inv.updated_by = u.id;

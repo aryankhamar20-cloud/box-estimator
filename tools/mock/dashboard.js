@@ -11,14 +11,18 @@ module.exports.register = function register(api) {
   api.route('GET', 'dashboard', function (c) {
     var u = api.needUser(c), today = api.today(), quotes = api.list(c, 'quotes');
     var st = SU.dashStats(quotes, function (q) { return q.payable; }, function (q) { return { cost: q._c.cost_total, sell: q.subtotal }; });
-    var out = { today: today, quotes: { by_status: st.byStatus, total: st.total, open_count: st.openCount, pipeline_value: st.pipelineValue, won_count: st.wonCount, won_value: st.wonValue,
-      lost_count: st.lostCount, win_rate: st.winRate, won_by_month: SU.monthlyWon(quotes, function (q) { return q.payable; }, today, 12, function (q) { return q.won_at; }) } };
+    /* shape of db dashboard(): by_status holds only the statuses that exist; won_by_month = [{month:'YYYY-MM', value}] (12 months); invoices = {count, pending_amount, received_amount, overdue_count, overdue_amount} */
+    var by = {};
+    SU.QUOTE_STATUSES.forEach(function (s) { if (s !== 'void' && st.byStatus[s].count > 0) by[s] = { count: st.byStatus[s].count, value: api.round2(st.byStatus[s].value) }; });
+    var months = SU.monthlyWon(quotes, function (q) { return q.payable; }, today, 12, function (q) { return q.won_at; }).map(function (m) { return { month: m.key, value: api.round2(m.value) }; });
+    var out = { today: today, quotes: { by_status: by, total: st.total, open_count: st.openCount, pipeline_value: api.round2(st.pipelineValue), won_count: st.wonCount, won_value: api.round2(st.wonValue),
+      lost_count: st.lostCount, win_rate: st.winRate, won_by_month: months } };
     if (api.canCost(u)) {
-      out.avg_markup_pct = st.avgMarkup === null ? null : api.round2(st.avgMarkup);
+      if (st.avgMarkup !== null) out.avg_markup_pct = Math.round(st.avgMarkup * 10) / 10;
       var loc = api.get('invoiceLocal'), live = api.list(c, 'invoices').filter(function (i) { return !i.void_at; }).map(loc);
       var outstanding = 0, paid = 0, od = 0, odv = 0;
       live.forEach(function (i) { paid += SU.invoicePaid(i); outstanding += SU.invoiceBalance(i); if (SU.isOverdue(i, today)) { od++; odv += SU.invoiceBalance(i); } });
-      out.invoices = { count: live.length, paid_value: api.round2(paid), outstanding: api.round2(outstanding), overdue_count: od, overdue_value: api.round2(odv) };
+      out.invoices = { count: live.length, pending_amount: api.round2(outstanding), received_amount: api.round2(paid), overdue_count: od, overdue_amount: api.round2(odv) };
     }
     return out;
   });

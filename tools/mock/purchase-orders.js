@@ -3,7 +3,8 @@
  *   GET purchase-orders (status, q, limit, offset) . GET purchase-orders/{id}
  *   POST quotes/{id}/purchase-order (a won / invoiced quote; PO/2026-27/0001 per FY; the same product + brand of all BOMs is ONE line, qty = line qty x BOM qty)
  *   PATCH purchase-orders/{id} (note) . PATCH purchase-orders/{id}/items/{itemId} (received_qty, vendor, note; the lock is the LINE's updated_at)
- *   POST purchase-orders/{id}/void (refused once goods were received) . POST purchase-orders/{id}/restore . POST purchase-orders/{id}/reviewed
+ *   POST purchase-orders/{id}/void (refused once goods were received) . POST purchase-orders/{id}/reviewed
+ *   (no restore route: like the database, a voided PO comes back only with its quote, POST quotes/{id}/restore)
  * Rules from js/sales-utils.js: purchaseProgress (status pending | partial | complete follows the received quantities), canVoidPurchase, quoteChangedForPO.
  * A quote edit that changes the items sets quote_changed on its live PO (done in the quotes plugin); "reviewed" clears it.
  * Frozen at creation: every line's unit cost, the item signature of the quote. Bucket: purchases. Provides: poLocal(po) = the app's own purchase shape.
@@ -44,18 +45,18 @@ module.exports.register = function register(api) {
     var u = needMgr(c), q = api.get('findQuote')(c, p.id);
     if (!q) throw notFound('No such quote.');
     api.checkKeys(c.body, []);
-    if (q.status !== 'won' && q.status !== 'invoiced') throw conflict('A purchase order can be made from a won or invoiced quote only.', 'not_won');
+    if (q.status === 'void') throw conflict('This quote is void.', 'void');
     var pos = api.list(c, 'purchases');
     if (pos.some(function (x) { return x.quote_id === q.id && !x.void_at; })) throw conflict('This quote already has a purchase order.', 'has_po');
     var map = {}, items = [];
     q.boms.forEach(function (b) {
       b.items.forEach(function (i) {
-        var k = i.product_id + '_' + i.brand_id;
-        if (!map[k]) { map[k] = { id: null, line_no: 0, product_id: i.product_id, brand_id: i.brand_id, product_name: i.product_name, brand_name: i.brand_name, unit: i.unit, qty: 0, unit_cost: i._c.unit_cost, received_qty: 0, vendor: '', note: '' }; items.push(map[k]); }
-        map[k].qty = api.round2(map[k].qty + i.qty * b.qty);
+        var k = i.product_id + '_' + i.brand_id + '_' + i._c.unit_cost;      /* the database groups by product + brand + frozen unit cost */
+        if (!map[k]) { map[k] = { id: null, line_no: 0, product_id: i.product_id, brand_id: i.brand_id, product_name: i.product_name, brand_name: i.brand_name, spec: i.spec || '', size: i.size || '', unit: i.unit, qty: 0, unit_cost: i._c.unit_cost, received_qty: 0, vendor: '', po_note: '', note: '' }; items.push(map[k]); }
+        map[k].qty = Math.round((map[k].qty + i.qty * b.qty) * 1000) / 1000;
       });
     });
-    if (!items.length) throw conflict('The quote has no items.', 'empty');
+    if (!items.length) throw conflict('This quote has no lines, so there is nothing to order.', 'empty');
     var now = api.stampNow(), date = api.today(), fy = SU.financialYear(date), counters = api.data(c).counters.po;
     var seq = Math.max(0, counters[fy] || 0, pos.filter(function (x) { return x.fy === fy; }).reduce(function (m, x) { return Math.max(m, x.seq); }, 0)) + 1;
     counters[fy] = seq;
@@ -81,7 +82,7 @@ module.exports.register = function register(api) {
     var u = needMgr(c), po = mustPo(c, p.id), b = c.body;
     var it = byId(po.items, p.itemId);
     if (!it) throw notFound('No such line.');
-    api.checkKeys(b, ['expected_updated_at', 'received_qty', 'vendor', 'note']);
+    api.checkKeys(b, ['expected_updated_at', 'received_qty', 'vendor', 'po_note', 'note']);
     api.checkLock(it, b);
     if (po.void_at) throw conflict('A void purchase order cannot be changed.', 'void');
     if (b.received_qty !== undefined) {
@@ -90,7 +91,8 @@ module.exports.register = function register(api) {
       if (r > it.qty) throw bad('You cannot receive more than ordered (' + it.qty + ').', field('received_qty', 'At most ' + it.qty + '.'));
       it.received_qty = r;
     }
-    if (b.vendor !== undefined) it.vendor = str(b.vendor, 'vendor', 120, false);
+    if (b.vendor !== undefined) it.vendor = str(b.vendor, 'vendor', 160, false);
+    if (b.po_note !== undefined) it.po_note = str(b.po_note, 'po_note', 300, false);
     if (b.note !== undefined) it.note = str(b.note, 'note', 300, false);
     it.updated_at = api.stampNow(); po.updated_at = api.stampNow(); po.updated_by = u.id;
     return clone(it);
@@ -105,17 +107,6 @@ module.exports.register = function register(api) {
     var now = api.stampNow();
     po.void_at = now; po.void_reason = reason; po.voided_at = now; po.voided_with_quote = null; po.updated_at = api.stampNow(); po.updated_by = u.id;
     api.audit(c, 'void_po', 'purchase_order', po.id, { po_no: po.po_no, reason: reason });
-    return out(po, true);
-  });
-  route('POST', 'purchase-orders/{id}/restore', function (c, p) {
-    var u = needMgr(c), po = mustPo(c, p.id);
-    api.checkKeys(c.body, ['expected_updated_at']);
-    api.checkLock(po, c.body);
-    if (!po.void_at) throw conflict('This purchase order is not void.', 'not_void');
-    var q = api.get('findQuote')(c, po.quote_id);
-    if (!q || q.status === 'void') throw conflict('Restore quote ' + (q ? q.qno : '') + ' first.', 'quote_void');
-    if (api.list(c, 'purchases').some(function (x) { return x.quote_id === po.quote_id && !x.void_at; })) throw conflict('Another live purchase order exists for this quote.', 'has_po');
-    po.void_at = null; po.void_reason = null; po.voided_at = null; po.voided_with_quote = null; po.updated_at = api.stampNow(); po.updated_by = u.id;
     return out(po, true);
   });
   route('POST', 'purchase-orders/{id}/reviewed', function (c, p) {
