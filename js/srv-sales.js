@@ -71,6 +71,7 @@
     if (cost) q.margin = num(cost.default_markup_pct);
     else if (!canCost()) q.margin = 0;
     q.totals = headerTotals(r, cost);
+    if (r.bom_count !== undefined) q.nBoms = num(r.bom_count);
     q.final = q.totals.payable; q.sell = r2(q.totals.subtotal + q.totals.freight + q.totals.other); q.discAmt = q.totals.discount; q.gstAmt = q.totals.gst;
     if (cost) q.cost = num(cost.cost_total);
     return q;
@@ -348,6 +349,19 @@
   };
   /* what the user must fix BEFORE a request: the server refuses these (it never trims or clamps) */
   SS.validate = function (b) {
+    /* the database refuses < > " in these (never trims, never encodes): say so before the request */
+    var angle = [['title', 'Title'], ['customer', 'Customer'], ['project', 'Project'], ['site', 'Site address']];
+    for (var a = 0; a < angle.length; a++) if (/[<>"]/.test(String(b[angle[a][0]] || ''))) return angle[a][1] + ' cannot contain < > or ".';
+    if ((b.boms || []).length > 100) return 'A quote can have at most 100 BOMs.';
+    var lines = 0;
+    for (var z = 0; z < (b.boms || []).length; z++) {
+      var zb = b.boms[z]; lines += (zb.items || []).length;
+      if ((zb.items || []).length > 500) return 'A BOM can have at most 500 rows.';
+      if (/[<>"]/.test(String(zb.name || ''))) return 'The BOM name "' + str(zb.name, 30) + '" cannot contain < > or ".';
+      for (var y = 0; y < (zb.items || []).length; y++) if (/[<>"]/.test(String(zb.items[y].note || ''))) return 'A row note in "' + str(zb.name, 30) + '" cannot contain < > or ".';
+    }
+    if (lines > 2000) return 'A quote can have at most 2000 rows.';
+    if (b.date && (b.date < '2020-01-01' || b.date > new Date(Date.now() + 366 * 86400000).toISOString().slice(0, 10))) return 'The quote date looks wrong.';
     var lim = [['title', 'Title', 200], ['customer', 'Customer', 200], ['project', 'Project', 200], ['site', 'Site address', 200], ['terms', 'Payment terms', 600], ['delivery', 'Delivery', 200], ['validity', 'Validity', 60]];
     for (var i = 0; i < lim.length; i++) if (String(b[lim[i][0]] || '').length > lim[i][2]) return lim[i][1] + ' is too long (at most ' + lim[i][2] + ' characters).';
     if (b.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.date))) return 'Enter a valid quote date.';

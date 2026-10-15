@@ -4202,6 +4202,7 @@ function rStep4() {
    UPDATED rBuild (FIX DISPATCH)
 ═══════════════════════════════════════════════════════════ */
 function rBuild() {
+  if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) SrvSales.schedulePreview();     // a role without cost gets the server's figure for every page of the wizard
   var s=Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1))));   // BLD may come from a restored draft: the step is always a number 1-4
   var all=calcAllBoms();
   var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
@@ -5859,7 +5860,7 @@ function exportQuotesCSV() {
   var rows = [head];
   DB.quotes.forEach(function(q){
     rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[])
-      .concat(SalesUtils.quoteCsvMoney(q, invoiceAmountFor(q))).concat(cost?[q.margin||0]:[]).concat([q.savedAt||'', (q.boms||[]).length, q.voidReason||'']));
+      .concat(SalesUtils.quoteCsvMoney(q, invoiceAmountFor(q))).concat(cost?[q.margin||0]:[]).concat([q.savedAt||'', (q.boms ? q.boms.length : (q.nBoms||0)), q.voidReason||'']));
   });
   downloadCSV('MY_SOLAR_Quotes_'+today()+'.csv', rows);
   toast('Exported '+DB.quotes.length+' quotes');
@@ -6326,7 +6327,7 @@ function addNote() {
   if (!ta || !ta.value.trim() || !_notesQid) return;
   var q = _byId(DB.quotes,_notesQid);
   if (!q) return;
-  if (_serverMode()) { var _nt = ta.value.trim().slice(0, 600); ta.value = ''; SrvSales.addNote(q, _nt); return; }
+  if (_serverMode()) { var _nt = ta.value.trim().slice(0, 2000); ta.value = ''; SrvSales.addNote(q, _nt); return; }
   q.notes = q.notes || [];
   q.notes.unshift({text: ta.value.trim(), ts: new Date().toISOString(), author: _userName()});
   q.updatedAt = _nowIso();

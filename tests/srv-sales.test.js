@@ -571,28 +571,102 @@ t('one number: the screen total, the saved quote, the printed NET PAYABLE (quote
   ok(m.run('rQuotes()').indexOf(money) >= 0, 'quotes list');
 });
 
-t('hostile data: names, titles, notes, reasons and server text are escaped on every screen and print (nothing becomes markup)', async function () {
+t('hostile data: text from the server (names, titles, notes, reasons, terms) is escaped on every screen and print; the database refuses < > " in names / titles, so the screen says so before any request', async function () {
   var evil = '<img src=x onerror=alert(1)>"\'<script>alert(2)</script>';
   var m = await browser('manager');
-  startEstimate(m, { customer: evil, title: evil });
-  m.run('BLD.project = ' + JSON.stringify(evil) + '; BLD.site = ' + JSON.stringify(evil));
+  // 1. the names the database refuses: stopped on the screen, nothing sent
+  startEstimate(m, { customer: evil, title: 'ok' });
+  await sleep(100);
+  var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
+  var n0 = await writes();
+  m.run('saveQuote()'); await sleep(150);
+  ok(m.toasts().some(function (x) { return /Customer cannot contain/.test(x); }), m.toasts().join(' | '));
+  eq(await writes(), n0, 'no request for a name with < > "');
+  // 2. text the database accepts (terms, delivery, validity, notes) and old / migrated data that has angle brackets
+  m.run('BLD.customer = "Plain Customer"; BLD.terms = ' + JSON.stringify(evil) + '; BLD.delivery = ' + JSON.stringify(evil) + '; BLD.validity = "30 Days"');
   await saveBuilder(m);
   var id = m.run('BLD._origId');
+  var st = M.state().data[1].quotes[0];
+  st.customer_name = evil; st.title = evil; st.project = evil; st.site = evil; st.customer_snapshot = { name: evil };      // what a legacy row or a direct API call could hold
+  await m.run('SrvSales.loadAll()');
   m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
   await m.run('SrvSales.addNote(_byId(DB.quotes, ' + id + '), ' + JSON.stringify(evil) + ')');
-  await waitFor(function () { return m.run('_byId(DB.quotes, ' + id + ').notes.length') === 1; }, 'note');
+  await waitFor(function () { return m.run('(_byId(DB.quotes, ' + id + ').notes || []).length') === 1; }, 'note');
   m.run('updQSt(' + id + ', "won")'); await waitFor(function () { return qs(m, id).status === 'won'; }, 'won');
   m.run('createInv(' + id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  M.state().data[1].invoices[0].customer_name = evil; M.state().data[1].invoices[0].title = evil;
   m.run('genPur(' + id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO');
-  var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rInvoices()'), m.run('rPurchase()'), m.run('_quoteViewHtml(_byId(DB.quotes, ' + id + '))'), m.run('rActivityLog()'),
-    m.run('rStep4()'), m.run('shareQuote.toString().length') ? '' : ''];
-  m.run('openQuoteView(' + id + ')'); await sleep(200);
+  M.state().data[1].purchases[0].customer_name = evil; M.state().data[1].purchases[0].title = evil; M.state().data[1].purchases[0].items[0].vendor = evil;
+  await m.run('SrvSales.loadAll()');
+  var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rInvoices()'), m.run('rPurchase()'), m.run('rActivityLog()'), m.run('rStep4()')];
+  m.run('openQuoteView(' + id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'view');
+  pages.push(m.run('document.getElementById("mo-b").innerHTML'));
+  m.run('openInvoice(DB.invoices[0].id)'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'invoice dialog');
+  pages.push(m.run('document.getElementById("mo-b").innerHTML'));
+  m.field('qnotes-body', ''); m.field('qnotes-title', '');
+  pages.push(m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body").innerHTML; })()'));
   m.run('printQuote([0], true, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true})); printInv(DB.invoices[0].id); printPO(DB.purchases[0].id)');
   await waitFor(function () { return m.run('window.__print.length') === 3; }, 'three prints');
-  m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw markup in output ' + i + ': ' + h.slice(Math.max(0, h.indexOf('<img')), 60)); });
-  ok(m.run('window.__print[0]').indexOf('&lt;img') >= 0, 'the text is there, escaped');
-  var notes = m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body") ? document.getElementById("qnotes-body").innerHTML : ""; })()');
-  ok(notes.indexOf('<img src=x') < 0);
+  m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw markup in output ' + i); });
+  ok(m.run('window.__print[0]').indexOf('&lt;img') >= 0 || m.run('window.__print[0]').indexOf('&lt;script') >= 0, 'the text is there, escaped');
+});
+
+t('re-price: a plain save keeps the frozen rates when the matrix moved; "Refresh prices" (admin / manager) makes the next save re-read the matrix, hand-typed rates stay; a user has no Refresh button and no markup / cost in what it sends', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m);
+  var r0 = q.boms[0].items[0].rate, unit0 = q.boms[0].items[0].rate;
+  M.state().data[1].prices[0].unit_cost = 300;                               // matrix: product 1 x brand 1
+  await m.run('Store.bootstrap({ quiet: true })'); await H.shim(m);
+  eq(m.run('DB.prices["1_1"]'), 300);
+  m.run('editQ(' + q.id + ')'); await waitFor(function () { return m.run('BLD._origId') === q.id && m.run('BLD._v') === m.run('_byId(DB.quotes, ' + q.id + ')._v'); }, 'editing');
+  var v0 = m.run('BLD._v');
+  m.run('BLD.title = "Plain edit"'); m.run('saveQuote()');
+  await waitFor(function () { return m.run('BLD._v') !== v0; }, 'plain save');
+  eq(m.run('BLD.boms[0].items[0].rate'), r0, 'frozen: the plain save did not touch the rate');
+  // Refresh prices
+  var v1 = m.run('BLD._v');
+  var hand = m.run('BLD.boms[0].items[1].cr');                               // the template item with a fixed rate (rate_override 900)
+  m.run('applyRefreshPrices(false)');
+  eq(m.run('BLD._reprice'), true); eq(m.run('BLD.boms[0].items[0].rate'), 300);
+  m.run('saveQuote()');
+  await waitFor(function () { return m.run('BLD._v') !== v1; }, 'repriced save');
+  eq(m.run('BLD._reprice'), false, 'the flag is spent');
+  var item0 = M.state().data[1].quotes[0].boms[0].items[0];
+  eq(item0._c.unit_cost, 300, 'the server re-read the matrix'); eq(item0._c.rate_source, 'matrix');
+  var item1 = M.state().data[1].quotes[0].boms[0].items[1];
+  if (hand !== null && hand !== undefined) eq(item1._c.unit_cost, hand, 'the hand-typed / fixed rate stayed');
+  ok(qs(m, q.id).totals.payable > q.totals.payable, 'the total moved with the matrix');
+  // a user: no Refresh button, and what a user sends has no cost keys
+  var u = await browser('user');
+  startEstimate(u); u.run('BLD.step = 2');
+  ok(u.run('rBuild()').indexOf('Refresh prices') < 0, 'no Refresh prices for a user');
+  u.run('BLD.step = 3'); ok(u.run('rBuild()').indexOf('Refresh prices') < 0);
+  await saveBuilder(u);
+  var sent = u.seen.filter(function (s) { return s.method === 'POST' && /\/quotes$/.test(s.url); })[0].body;
+  ok(!/unit_cost_override|markup_pct|default_markup_pct|reprice/.test(sent), 'a user sends no cost or markup: ' + sent.slice(0, 200));
+  void unit0;
+});
+
+t('names with < > " (the database refuses them in title, customer, project, site, BOM name and row notes) are stopped on the screen with a sentence; the length and count limits too', async function () {
+  var m = await browser('manager');
+  startEstimate(m);
+  var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
+  await sleep(100); var n0 = await writes();
+  var cases = [['title', 'BLD.title = "a<b"', /Title cannot contain/], ['project', 'BLD.title = "ok"; BLD.project = "p\\"q"', /Project cannot contain/], ['site', 'BLD.project = ""; BLD.site = "s>t"', /Site address cannot contain/],
+    ['bom', 'BLD.site = ""; BLD.boms[0].name = "x<y"', /BOM name .* cannot contain/], ['note', 'BLD.boms[0].name = "Box"; BLD.boms[0].items[0].note = "n<m"', /row note .* cannot contain/]];
+  for (var i = 0; i < cases.length; i++) {
+    m.toasts().length = 0;
+    m.run(cases[i][1]); m.run('saveQuote()'); await sleep(120);
+    ok(m.toasts().some(function (x) { return cases[i][2].test(x); }), cases[i][0] + ': ' + m.toasts().join(' | '));
+  }
+  eq(await writes(), n0, 'not one write request');
+  m.run('BLD.boms[0].items[0].note = ""; BLD.date = "2001-01-01"'); m.run('saveQuote()'); await sleep(120);
+  ok(m.toasts().some(function (x) { return /quote date looks wrong/i.test(x); }));
+  eq(await writes(), n0);
+  // the server itself says the same when the screen is bypassed
+  m.run('BLD.date = ""; BLD.title = "ok"');
+  var r = await m.run('Store.save("quotes", { title: "a<b", customer_name: "x", boms: [{ name: "B", qty: 1, items: [{ product_id: 1, brand_id: 1, qty: 1 }] }] }).then(function () { return "saved"; }, function (e) { return e.status + " " + e.message; })');
+  ok(/^400 .*cannot contain/.test(r), r);
 });
 
 t('validation before a request: the screen keeps numbers inside what the database accepts (2 decimals, ranges, lengths) and says so; nothing is sent for a value the server would refuse', async function () {
@@ -623,7 +697,7 @@ t('validation before a request: the screen keeps numbers inside what the databas
 t('dashboard and activity come from the server and agree with the lists; a user sees quote figures only and no activity; CSV exports carry the server figures (injection safe)', async function () {
   var m = await browser('manager');
   var ids = [];
-  for (var i = 0; i < 3; i++) ids.push((await savedQuote(m, { customer: i === 2 ? '=HYPERLINK("http://x","y")' : 'Cust ' + i })).id);
+  for (var i = 0; i < 3; i++) ids.push((await savedQuote(m, { customer: i === 2 ? '=1+1' : 'Cust ' + i })).id);
   m.run('updQSt(' + ids[0] + ', "sent")'); await waitFor(function () { return qs(m, ids[0]).status === 'sent'; }, 'sent');
   m.run('updQSt(' + ids[1] + ', "won")'); await waitFor(function () { return qs(m, ids[1]).status === 'won'; }, 'won');
   m.run('createInv(' + ids[1] + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
@@ -647,7 +721,7 @@ t('dashboard and activity come from the server and agree with the lists; a user 
   m.run('exportQuotesCSV(); exportInvoicesCSV()');
   var dl = m.run('__dl');
   eq(dl.length, 2); ok(/Q-0001/.test(dl[0].text) && /Payable/.test(dl[0].text), 'quote CSV'); ok(/INV\/\d{4}-\d{2}\/0001/.test(dl[1].text), 'invoice CSV');
-  ok(dl[0].text.indexOf('"=HYPERLINK') < 0 && /'=HYPERLINK/.test(dl[0].text), 'a formula cell is neutralised: ' + dl[0].text.split('\n').filter(function (l) { return /HYPER/.test(l); })[0]);
+  ok(/'=1\+1/.test(dl[0].text) && !/[,"]=1\+1/.test(dl[0].text), 'a formula cell is neutralised: ' + dl[0].text.split('\n').filter(function (l) { return /1\+1/.test(l); })[0]);
   // a user
   var u = await browser('user');
   var du = u.run('JSON.stringify(SrvSales.dash)');

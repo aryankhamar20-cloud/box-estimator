@@ -86,7 +86,7 @@ module.exports.register = function register(api) {
     var r = { id: q.id, qno: q.qno, revision: q.revision, status: q.status, title: q.title, customer_id: q.customer_id, customer_name: q.customer_name, quote_date: q.quote_date,
       freight: q.freight, discount_amount: q.discount_amount, gst_amount: q.gst_amount, payable: q.payable, won_at: q.won_at, sent_at: q.sent_at, void_at: q.void_at,
       created_by: q.created_by, created_at: q.created_at, updated_at: q.updated_at, project: q.project, site: q.site,
-      saved_at: q.saved_at, prev_status: q.prev_status, qno_manual: !!q.qno_manual, void_reason: q.void_reason, lost_at: q.lost_at, terms: q.terms, delivery: q.delivery, validity: q.validity, note: q.note,
+      bom_count: q.boms.length, saved_at: q.saved_at, prev_status: q.prev_status, qno_manual: !!q.qno_manual, void_reason: q.void_reason, lost_at: q.lost_at, terms: q.terms, delivery: q.delivery, validity: q.validity, note: q.note,
       subtotal: q.subtotal, other_charges: q.other_charges, taxable: q.taxable, grand_total: q.grand_total, round_off: q.round_off, gst_enabled: q.gst_enabled, gst_rate: q.gst_rate,
       discount_type: q.discount_type, discount_value: q.discount_value, discount_base: q.discount_base };
     if (u && api.canCost(u)) r.cost = { cost_total: q._c.cost_total, default_markup_pct: q._c.default_markup_pct };
@@ -138,7 +138,7 @@ module.exports.register = function register(api) {
       var bmk = null;
       if (costRole && bom.markup_pct !== undefined) bmk = bom.markup_pct === null ? null : num(bom.markup_pct, bp + '.markup_pct', { max: 1000 });
       else if (eb) bmk = eb._c.markup_pct;
-      var ob = { id: null, line_no: bi + 1, name: str(bom.name, bp + '.name', 120, false) || ('BOM ' + (bi + 1)), template_id: tpl ? tpl.id : null, template_name: tpl ? tpl.name : null,
+      var ob = { id: null, line_no: bi + 1, name: noAngle(str(bom.name, bp + '.name', 160, false), bp + '.name') || ('BOM ' + (bi + 1)), template_id: tpl ? tpl.id : null, template_name: tpl ? tpl.name : null,
         qty: num(bom.qty === undefined ? 1 : bom.qty, bp + '.qty', { min: 1, max: 10000, dec: 0 }), specs: str(bom.specs, bp + '.specs', 500, false), unit_sell: 0, amount: 0, items: [], _c: { markup_pct: bmk } };
       var cb = { name: ob.name, qty: ob.qty, markup: bmk === null ? undefined : bmk, items: [] };
       bom.items.forEach(function (it, ii) {
@@ -168,7 +168,7 @@ module.exports.register = function register(api) {
         else if (!(cst.unit_cost > 0)) warnings.push({ bom: bi + 1, line: ii + 1, code: 'zero_price', text: 'The price for ' + brand.name + ' x ' + prod.name + ' is 0.' });
         var unit = byId(api.list(c, 'units'), prod.unit_id);
         ob.items.push({ id: null, line_no: ii + 1, product_id: prod.id, brand_id: brand.id, product_name: prod.name, brand_name: brand.name, spec: prod.spec || '', size: prod.size || '',
-          unit: unit ? unit.name : '', qty: qty, unit_sell: 0, amount: 0, price_missing: priceMissing, note: str(it.note, ip + '.note', 300, false), _c: cst });
+          unit: unit ? unit.name : '', qty: qty, unit_sell: 0, amount: 0, price_missing: priceMissing, note: noAngle(str(it.note, ip + '.note', 300, false), ip + '.note'), _c: cst });
         cb.items.push({ qty: qty, rate: cst.unit_cost, markup: cst.markup_pct === null ? undefined : cst.markup_pct });
       });
       outBoms.push(ob); calc.push(cb);
@@ -197,9 +197,9 @@ module.exports.register = function register(api) {
     if (customer) snap = { name: customer.name, gstin: customer.gstin || '', address: [customer.address, customer.city, customer.state].filter(Boolean).join(', ') };
     else if (existing && existing.customer_id === null && body.customer_id === undefined) snap = existing.customer_snapshot;
     var out = {
-      title: body.title === undefined && existing ? existing.title : str(body.title, 'title', 200, false),
+      title: noAngle(body.title === undefined && existing ? existing.title : str(body.title, 'title', 200, false), 'title'),
       customer_id: customer ? customer.id : null,
-      customer_name: customer ? customer.name : (body.customer_name === undefined && existing ? existing.customer_name : str(body.customer_name, 'customer_name', 200, false)),
+      customer_name: customer ? customer.name : noAngle(body.customer_name === undefined && existing ? existing.customer_name : str(body.customer_name, 'customer_name', 200, false), 'customer_name'),
       customer_snapshot: snap || { name: body.customer_name === undefined ? '' : str(body.customer_name, 'customer_name', 200, false), gstin: '', address: '' },
       project: textOr(body, 'project', existing, 200), site: textOr(body, 'site', existing, 200), quote_date: dateOf(body.quote_date === undefined && existing ? existing.quote_date : body.quote_date, 'quote_date', api.today()),
       terms: textOr(body, 'terms', existing, 2000), delivery: textOr(body, 'delivery', existing, 500), validity: textOr(body, 'validity', existing, 100), note: textOr(body, 'note', existing, 2000),
@@ -209,7 +209,12 @@ module.exports.register = function register(api) {
     };
     return { quote: out, warnings: warnings };
   }
-  function textOr(body, key, existing, max) { return body[key] === undefined && existing ? existing[key] : str(body[key], key, max, false); }
+  /* db _req_text(p_no_angle): title, project, site, customer name, BOM name and line note refuse < > " */
+  function noAngle(v, name) { if (/[<>"]/.test(v)) throw bad(name + ' cannot contain < > or ".', field(name, 'No < > or ".')); return v; }
+  function textOr(body, key, existing, max) {
+    var v = body[key] === undefined && existing ? existing[key] : str(body[key], key, max, false);
+    return (key === 'project' || key === 'site') ? noAngle(v, key) : v;
+  }
   function issueIds(c, q) {
     q.boms.forEach(function (b) { b.id = api.nextId(c, 'quote_boms'); b.items.forEach(function (i) { i.id = api.nextId(c, 'quote_items'); }); });
   }
