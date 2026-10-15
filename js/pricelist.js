@@ -181,6 +181,12 @@ function plBlur(el) { var v = DB.prices[SU.priceKey(el.dataset.b, el.dataset.p)]
 function plCellChange(el) { if (!_need('edit_masters')) return;
   var key = SU.priceKey(el.dataset.b, el.dataset.p), v = SU.parsePrice(el.value), old = DB.prices[key];
   if (v !== null && v !== 0 && (isNaN(v) || v < 0 || v > 1e9)) { toast('Enter a valid price.', 'warning'); el.value = old !== undefined ? old : ''; return; }
+  if (_srv()) {                                       // the server first; the cell shows the old price again when it refuses
+    MastersSrv.savePrices([{ bid: el.dataset.b, pid: el.dataset.p, v: (v === null || v === 0) ? null : Math.round(v * 100) / 100 }], 'the price').then(function () {
+      el.value = DB.prices[key] !== undefined ? (document.activeElement === el ? DB.prices[key] : _numIN(DB.prices[key])) : '';
+    });
+    return;
+  }
   var sv = _savePrice(key);
   commit(function () { if (v === null || v === 0) delete DB.prices[key]; else DB.prices[key] = Math.round(v * 100) / 100; }, function () { _restorePrice(sv); }, 'the price');
   el.value = DB.prices[key] !== undefined ? (document.activeElement === el ? DB.prices[key] : _numIN(DB.prices[key])) : '';        // a refused save shows the old price again
@@ -195,6 +201,11 @@ function plBulkSetPrice() { if (!_need('edit_masters')) return;
     if (v === null) { toast('No price entered - nothing changed.', 'info'); return; }
     if (isNaN(v) || v <= 0) { toast('Enter a price greater than 0 (use Clear prices to remove prices).', 'warning'); return; }
     function apply() {
+      if (_srv()) {
+        var ops = []; sel.forEach(function (p) { targets.forEach(function (b) { ops.push({ bid: b.id, pid: p.id, v: Math.round(v * 100) / 100 }); }); });
+        MastersSrv.savePrices(ops, 'the prices').then(function (ok2) { if (ok2) { plRefresh(); toast('Price set for ' + sel.length + ' product(s)'); } });
+        return;
+      }
       var keys = []; sel.forEach(function (p) { targets.forEach(function (b) { keys.push(SU.priceKey(b.id, p.id)); }); });
       if (commit(function () { keys.forEach(function (k) { DB.prices[k] = Math.round(v * 100) / 100; }); }, _priceSnap(keys), 'the prices')) { plRefresh(); toast('Price set for ' + sel.length + ' product(s)'); }
     }
@@ -208,6 +219,11 @@ function plBulkClearPrices() { if (!_need('edit_masters')) return;
   var n = 0; sel.forEach(function (p) { targets.forEach(function (b) { if (DB.prices[SU.priceKey(b.id, p.id)] !== undefined) n++; }); });
   if (!n) { toast('The selected products have no prices to clear.', 'info'); return; }
   _askDel('Clear ' + n + ' price(s) of ' + sel.length + ' selected product(s)' + (brand ? ' for ' + gB(brand).n : ' for all active brands') + '?', 'Clear ' + n + ' price' + (n > 1 ? 's' : ''), function () {
+    if (_srv()) {
+      var cops = []; sel.forEach(function (p) { targets.forEach(function (b) { if (DB.prices[SU.priceKey(b.id, p.id)] !== undefined) cops.push({ bid: b.id, pid: p.id, v: null }); }); });
+      MastersSrv.savePrices(cops, 'the cleared prices').then(function (ok2) { if (ok2) { _plSel = new Set(); plRefresh(); toast(n + ' price(s) cleared'); } });
+      return;
+    }
     var keys = []; sel.forEach(function (p) { targets.forEach(function (b) { keys.push(SU.priceKey(b.id, p.id)); }); });
     if (commit(function () { keys.forEach(function (k) { delete DB.prices[k]; }); }, _priceSnap(keys), 'the prices')) { _plSel = new Set(); plRefresh(); toast(n + ' price(s) cleared'); }
   }, 'Clear prices');
@@ -240,6 +256,12 @@ function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
         else upd[el.dataset.b] = v;
       });
       if (bad.length) { toast('Not a valid price: ' + bad.join(', '), 4000, 'warning'); return; }
+      if (_srv()) {
+        MastersSrv.savePrices(Object.keys(upd).map(function (bid) { return { bid: bid, pid: pid, v: (upd[bid] === null || upd[bid] === 0) ? null : Math.round(upd[bid] * 100) / 100 }; }), 'the prices').then(function (ok2) {
+          if (ok2) { closeMo(); toast('Prices updated for ' + p.n); go(PAGE === 'price' ? 'price' : 'pricelist'); }
+        });
+        return;
+      }
       var ekeys = Object.keys(upd).map(function (bid) { return SU.priceKey(bid, pid); });
       if (!commit(function () { Object.keys(upd).forEach(function (bid) { var k = SU.priceKey(bid, pid); if (upd[bid] === null || upd[bid] === 0) delete DB.prices[k]; else DB.prices[k] = Math.round(upd[bid] * 100) / 100; }); }, _priceSnap(ekeys), 'the prices')) return;
       closeMo(); toast('Prices updated for ' + p.n); go(PAGE === 'price' ? 'price' : 'pricelist');
@@ -273,6 +295,16 @@ function openAddProductMo(existingId) { if (!_need('edit_masters')) return;
       var catKnown = _catsAll().filter(function (c) { return String(c).toLowerCase() === cat.toLowerCase(); })[0];     // "ac protection" is the existing "AC Protection"
       var newCat = !catKnown; if (catKnown) cat = catKnown;
       var spec = document.getElementById('np-spec').value.trim(), size = document.getElementById('np-size').value.trim(), unit = document.getElementById('np-unit').value;
+      if (_srv()) {                                   // product first, then its prices (two calls: the message says which one failed)
+        MastersSrv.saveProduct(p, { n: name, cat: cat, spec: spec, size: size, unit: unit }, prices).then(function (r) {
+          if (r.ok || r.savedProduct) {
+            closeMo();
+            toast(r.ok ? (existingId ? 'Updated: ' : 'Added: ') + name : (existingId ? 'Updated' : 'Added') + ' ' + name + ', but its prices were NOT saved.', r.ok ? 'success' : 'warning');
+            go(PAGE === 'masters' ? 'masters' : 'pricelist');
+          }
+        });
+        return;
+      }
       var taken = {}; DB.products.forEach(function (x) { taken[x.id] = 1; });
       var prod = p || { id: SU.genId('p', taken), n: name, cat: cat, spec: spec, size: size, unit: unit, on: 1 };
       var sv = p ? _saveFields(p, ['n', 'cat', 'spec', 'size', 'unit']) : null, pcBefore = DB.product_cats.slice();
@@ -314,6 +346,12 @@ function savePricelistTpl() { if (!_need('edit_masters')) return;
       if (!Object.keys(DB.prices).length) { toast('There are no prices to save. Add prices to the Price Matrix first.', 5000, 'warning'); return; }
       var dateErr = _plDateError(document.getElementById('spl-from').value, document.getElementById('spl-to').value);
       if (dateErr) { toast(dateErr, 5000, 'warning'); return; }
+      if (_srv()) {                                   // the SERVER copies its own price matrix into the new list
+        MastersSrv.savePricelist({ name: name, type: document.getElementById('spl-type').value, validFrom: document.getElementById('spl-from').value, validTo: document.getElementById('spl-to').value, notes: document.getElementById('spl-notes').value.trim() }).then(function (npl) {
+          if (npl) { closeMo(); toast('Saved: ' + npl.name + ' (' + npl.priceCount + ' prices)'); go('pricelist'); }
+        });
+        return;
+      }
       var taken = {}; DB.pricelists.forEach(function (x) { taken[x.id] = 1; });
       var pl = { id: SU.genId('pl', taken), name: name, type: document.getElementById('spl-type').value, cat: '', brand: '', validFrom: document.getElementById('spl-from').value, validTo: document.getElementById('spl-to').value, notes: document.getElementById('spl-notes').value.trim(), created: today(), prices: JSON.parse(JSON.stringify(DB.prices)), status: 'active' };
       pl.priceCount = Object.keys(pl.prices).length;
@@ -323,6 +361,7 @@ function savePricelistTpl() { if (!_need('edit_masters')) return;
 }
 function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
+  if (_srv() && !MastersSrv.plReady(plId)) { MastersSrv.plWith(plId, function () { openPricelistTpl(plId); }); return; }     // the prices of one list are read when it is opened
   var id = Safe.esc(pl.id), sc = pl.status === 'active' ? 'tT' : pl.status === 'expired' ? 'tR' : 'tA';
   openDlg('Pricelist: ' + pl.name,
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px"><div class="card p4" style="text-align:center"><div style="font-size:20px;font-weight:800;color:var(--A)">' + Object.keys(pl.prices || {}).length + '</div><div class="tx-xs tx-m">Prices</div></div>' +
@@ -343,6 +382,15 @@ function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
 function deletePricelistTpl(plId) { if (!_need('delete_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
   _askDel('Delete pricelist ' + SU.qt(pl.name) + '?', 'Delete pricelist', function () {
+    if (_srv()) {
+      MastersSrv.deletePricelist(pl).then(function (r) {
+        if (r.ok) { closeMo(); go('pricelist'); return; }
+        if (r.inUse) askConfirm(r.message + ' Deactivate it now?', { title: 'Pricelist is in use', okLabel: 'Deactivate' }, function () {
+          MastersSrv.editPricelist(pl, { name: pl.name, type: pl.type, validFrom: pl.validFrom, validTo: pl.validTo, notes: pl.notes, archived: true }).then(function (ok) { if (ok) { closeMo(); go('pricelist'); toast('Deactivated: ' + pl.name); } });
+        });
+      });
+      return;
+    }
     var before = DB.pricelists;
     if (!commit(function () { DB.pricelists = DB.pricelists.filter(function (p) { return !_same(p.id, plId); }); }, function () { DB.pricelists = before; }, 'the deletion')) return;
     closeMo(); go('pricelist');
@@ -363,6 +411,12 @@ function editPricelistTpl(plId) { if (!_need('edit_masters')) return;
       if (SU.nameExists(DB.pricelists, n, pl.id, 'name')) { toast('Another pricelist already uses that name.', 'warning'); return; }
       var dateErr = _plDateError(document.getElementById('epl-from').value, document.getElementById('epl-to').value);
       if (dateErr) { toast(dateErr, 5000, 'warning'); return; }
+      if (_srv()) {                                   // "archived" is the server's is_active=false; "expired" follows the dates
+        MastersSrv.editPricelist(pl, { name: n, type: document.getElementById('epl-type').value, validFrom: document.getElementById('epl-from').value, validTo: document.getElementById('epl-to').value, notes: document.getElementById('epl-notes').value.trim(), archived: document.getElementById('epl-status').value === 'archived' }).then(function (ok) {
+          if (ok) { closeMo(); toast('Updated: ' + pl.name); go('pricelist'); }
+        });
+        return;
+      }
       var sv = _saveFields(pl, ['name', 'type', 'status', 'validFrom', 'validTo', 'notes']);
       if (!commit(function () {
         pl.name = n; pl.type = document.getElementById('epl-type').value; pl.status = document.getElementById('epl-status').value;
@@ -373,6 +427,7 @@ function editPricelistTpl(plId) { if (!_need('edit_masters')) return;
 }
 function loadPricelistTpl(plId) { if (!_need('edit_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
+  if (_srv() && !MastersSrv.plReady(plId)) { MastersSrv.plWith(plId, function () { loadPricelistTpl(plId); }); return; }
   var bids = DB.brands.map(function (b) { return b.id; }), pids = DB.products.map(function (p) { return p.id; });
   var over = 0, add = 0, skipped = 0, apply = {};
   Object.keys(pl.prices || {}).forEach(function (k) {
@@ -388,6 +443,17 @@ function loadPricelistTpl(plId) { if (!_need('edit_masters')) return;
     function () {
       var w = window._plApply; if (!w) return;
       var snapName = 'Backup before applying ' + SU.quote(pl.name) + ' ' + today() + ' ' + new Date().toTimeString().slice(0, 5);
+      if (_srv()) {                                   // the server saves an archived copy of the CURRENT matrix first, then the prices are written (<= 1000 cells per request)
+        window._plApply = null;
+        MastersSrv.applyPricelist(pl, w.apply, snapName).then(function (x) {
+          if (!x) return;
+          closeMo();
+          if (x.r.ok) toast('Pricelist applied (' + (over + add) + ' prices). Backup saved as ' + SU.qt(snapName) + '.', 6000, 'success');
+          else { MastersSrv.fail(x.r.error); toast('Only ' + x.r.applied + ' of ' + x.r.total + ' prices were applied before the error. The backup ' + SU.qt(snapName) + ' holds the previous prices.', 9000, 'warning'); }
+          go('pricelist');
+        });
+        return;
+      }
       var taken = {}; DB.pricelists.forEach(function (x) { taken[x.id] = 1; });
       var backupRec = { id: SU.genId('pl', taken), name: snapName, type: 'Standard', cat: '', brand: '', validFrom: '', validTo: '', notes: 'Automatic backup', created: today(), prices: JSON.parse(JSON.stringify(DB.prices)), status: 'archived', priceCount: Object.keys(DB.prices).length };
       var akeys = Object.keys(w.apply), plBefore = DB.pricelists.slice(), undoP = _priceSnap(akeys);
@@ -399,6 +465,7 @@ function loadPricelistTpl(plId) { if (!_need('edit_masters')) return;
 }
 function exportTplCSV(plId) { if (!_need('edit_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); }); if (!pl) return;
+  if (_srv() && !MastersSrv.plReady(plId)) { MastersSrv.plWith(plId, function () { exportTplCSV(plId); }); return; }
   var bids = DB.brands.map(function (b) { return b.id; }), pids = DB.products.map(function (p) { return p.id; });
   var rows = [['Brand', 'Product', 'Category', 'Unit', 'Price (₹)']];
   Object.keys(pl.prices || {}).forEach(function (k) {
@@ -421,7 +488,11 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
       DB.pricelists.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '"' + (sourcePl && _same(sourcePl.id, pl.id) ? ' selected' : '') + '>' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Discount %</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-disc" value="0"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Category</span><div class="mo-field-val"><select id="cpl-cat"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div></div>',
-    function () {
+    function cplGo() {
+      if (_srv()) {                                   // a base pricelist's prices are read from the server first
+        var bsel = document.getElementById('cpl-pl').value;
+        if (bsel && !MastersSrv.plReady(bsel)) { MastersSrv.plWith(bsel, cplGo); return; }
+      }
       var custSel = document.getElementById('cpl-cust').value, custName = '';
       if (custSel === '__new__') custName = document.getElementById('cpl-name').value.trim();
       else { var c = DB.customers.find(function (cu) { return _same(cu.id, custSel); }); custName = c ? c.name : ''; }

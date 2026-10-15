@@ -728,14 +728,14 @@ t('pricelist tab: assignment reads DB.pricelists[].assignedTo; with pricelists s
     E.field('c-pl-assign', 'pl2'); E.run('custAssignPl()');
     return waitFor(function () { return E.seen.some(function (s) { return s.method === 'PUT' && /pricelists\/pl2\/assignments$/.test(s.url); }); }, 'PUT sent');
   }).then(function () { return sleep(60); }).then(function () {
-    eq(E.run('DB.pricelists[1].assignedTo'), undefined, 'not applied when the server refused'); ok(E.toasts().some(function (m) { return /No such route|Not found|Method not allowed/i.test(m); }), E.toasts().join('|'));
+    eq(E.run('DB.pricelists[1].assignedTo'), undefined, 'not applied when the server refused'); ok(E.toasts().some(function (m) { return /No such route|Not found|Method not allowed|does not exist/i.test(m); }), E.toasts().join('|'));
   });
 });
 t('local mode is unchanged: ids are local strings, add / edit / archive / delete / documents go through persistDB and the blob, no request is made', function () {
   var E = makeEnv(); E.run('Store.reset(); Store.init({ mode: "local" });');
   // local login (the PIN prototype) is not needed: put a signed-in admin in place
   E.run('COMPANIES = [{ id: "c1", name: "Local Co" }]; CURRENT_COMPANY_ID = "c1"; CURRENT_USER = { id: "u1", name: "Local Admin", role: "admin", companyIds: ["c1"] }; restoreDB();');
-  eq(E.run('Store.usesServer("customers")'), false); eq(E.run('_srv()'), false);
+  eq(E.run('Store.usesServer("customers")'), false); eq(E.run('_srvCust()'), false);
   openNew(E); E.field('c-name', 'Local Customer'); E.field('c-city', 'Surat'); E.run('moOk()');
   eq(E.run('DB.customers.length'), 1); var c = E.run('JSON.parse(JSON.stringify(DB.customers[0]))');
   ok(c.id !== undefined && c.name === 'Local Customer' && !c._v && !c.createdBy, JSON.stringify(c)); ok(/Local Customer/.test(Object.keys(E.store).map(function (k) { return E.store[k]; }).join('|')), 'in the local blob: ' + Object.keys(E.store));
