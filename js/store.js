@@ -100,7 +100,12 @@
   S.boot = null;
 
   function now() { return Date.now(); }
-  function fn(name) { return env[name] || (root && typeof root[name] === 'function' ? root[name].bind(root) : null); }
+  var G = typeof globalThis !== 'undefined' ? globalThis : root;
+  function fn(name) {
+    if (env[name]) return env[name];
+    if (root && typeof root[name] === 'function') return root[name].bind(root);
+    return G && typeof G[name] === 'function' ? G[name].bind(G) : null;
+  }
   function later(f, ms) { var st = fn('setTimeout'); return st ? st(f, ms) : null; }
   function clearLater(t) { var ct = fn('clearTimeout'); if (ct && t !== null) ct(t); }
   function sleep(ms) { return new Promise(function (res) { if (!ms) return res(); later(res, ms); }); }
@@ -684,7 +689,7 @@
     });
   };
   S.changePassword = function (current, next) {
-    return request('POST', 'auth/change-password', { body: { current_password: current, new_password: next }, noCompany: true, quiet: true }).then(function (r) { return r.data; });
+    return request('POST', 'auth/change-password', { body: { current_password: current, new_password: next }, noCompany: true, noAuthEvent: true, quiet: true })   /* a 401 here = wrong current password, not an expired session */.then(function (r) { return r.data; });
   };
   S.clearSession = function () { S.session = null; S.boot = null; };
   S.can = function (perm) { return !!(S.session && S.session.permissions.indexOf(perm) >= 0); };
@@ -745,6 +750,12 @@
     });
     return function () { offBusy(); offErr(); };
   };
+
+  /* a bad entity name or a local-driver error is a rejected promise, never a thrown exception */
+  ['list', 'get', 'save', 'remove', 'action', 'preview'].forEach(function (name) {
+    var inner = S[name];
+    S[name] = function () { try { return inner.apply(S, arguments); } catch (e) { return Promise.reject(e); } };
+  });
 
   S.ApiError = ApiError; S.StaleError = StaleError; S.NetworkError = NetworkError; S.TimeoutError = TimeoutError; S.SupersededError = SupersededError; S.LocalError = LocalError;
   S.derivePermissions = derivePermissions;
