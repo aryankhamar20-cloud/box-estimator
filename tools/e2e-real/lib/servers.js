@@ -31,7 +31,7 @@ function waitFor(port, ms) {
 }
 
 /**
- * @param {{php:string, apiDir:string, configPath:string, tmp:string}} o
+ * @param {{php:string, apiDir:string, configPath:string, tmp:string, env:(object|undefined)}} o  (env: extra variables, e.g. SESSION_IDLE_MINUTES)
  * @returns {Promise<{base:string, port:number, pid:number, stop:function}>}
  */
 async function startApi(o) {
@@ -40,7 +40,7 @@ async function startApi(o) {
   var args = ['-S', '127.0.0.1:' + port, '-t', o.apiDir,
     '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + path.join(o.tmp, 'api-error.log'),
     '-d', 'session.save_path=' + path.join(o.tmp, 'sessions'), '-d', 'upload_max_filesize=6M', '-d', 'post_max_size=7M', '-d', 'memory_limit=256M'];
-  var env = Object.assign({}, process.env, { ESTIMATOR_CONFIG: o.configPath });
+  var env = Object.assign({}, process.env, o.env || {}, { ESTIMATOR_CONFIG: o.configPath });
   var child = cp.spawn(o.php, args, { env: env, stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true });
   var dead = null;
   child.on('exit', function (code) { dead = 'exited with ' + code; });

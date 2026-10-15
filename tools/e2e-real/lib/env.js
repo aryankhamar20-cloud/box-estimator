@@ -70,6 +70,14 @@ function createEnv(o) {
     }
     ctx.base = ctx.bases[0];
   };
+  /** An extra API server with extra environment variables (they override the config file, as in api/lib/Config.php). Stopped with ctx.stop(). */
+  ctx.extraApi = async function (extraEnv) {
+    if (o.apiUrl) throw new Error('an extra API server cannot be started when --api-url is used');
+    var p = await servers.startApi({ php: o.php, apiDir: o.apiDir, configPath: o.configPath, tmp: ctx.tmp, env: extraEnv });
+    ctx.procs.push(p);
+    o.log('  extra php API: ' + p.base + ' (pid ' + p.pid + ', ' + Object.keys(extraEnv).join(',') + ')');
+    return p.base;
+  };
   ctx.stop = function () {
     ctx.procs.forEach(function (p) { p.stop(); });
     servers.rmTmp(ctx.tmp);
