@@ -60,7 +60,7 @@ module.exports = {
     s.ok(Array.isArray(p.permissions) && p.permissions.indexOf('manage_users') >= 0, 'admin permissions include manage_users');
     s.match(p.csrf_token, /^[0-9a-f]{32,}$/i, 'a CSRF token comes with the sign-in');
     s.ok(Number.isInteger(p.active_company_id), 'the sign-in names an active company');
-    s.eq(Object.keys(p).filter(function (k) { return /token|secret|key|password/i.test(k) && k !== 'csrf_token'; }), [], 'no key/token/password field in the profile');
+    s.eq(Object.keys(p).filter(function (k) { return /token|secret|key|password/i.test(k) && k !== 'csrf_token' && k !== 'must_change_password'; }), [], 'no key/token/password field in the profile');
     var cookieLine = login.cookies.filter(function (x) { return x.indexOf('estimator_session=') === 0; })[0] || '';
     s.ok(cookieLine !== '', 'the session cookie estimator_session is set');
     var fl = flags(cookieLine);

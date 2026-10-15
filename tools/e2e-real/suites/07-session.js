@@ -41,8 +41,46 @@ module.exports = {
     s.status(await again.login(ctx.actors.user1.email, ctx.actors.user1.password), 200, 'signing in again works'); ctx.logins++;
 
     s.stepName('must change password');
-    if (apiHas(ctx.apiDir, 'must_change')) {
-      s.note('the API contains a must-change-password gate ("must_change"), but this suite has no checks for it yet: extend tools/e2e-real/suites/07-session.js once its contract is final');
-    } else s.skip('must-change-password is not in this API build (no "must_change" in api/); add checks when the hardening track merges it');
+    if (!apiHas(ctx.apiDir, 'must_change')) { s.skip('must-change-password is not in this API build (no "must_change" in api/)'); return; }
+    var admin = await ctx.session('admin1'), A = ctx.companies.A;
+    var tmp = ctx.addActor('temp', 'user', 'A');
+    var mk = await admin.post('users', { email: tmp.email, full_name: ctx.run + ' temp', role: 'user', password: tmp.password, companies: [A.id] });
+    s.status(mk, 201, 'an administrator creates a login with a temporary password');
+    s.eq(mk.json && mk.json.must_change_password, true, 'the new login is flagged must_change_password');
+    var c = ctx.client('temp', 'user');
+    var li = await c.login(tmp.email, tmp.password); ctx.logins++;
+    s.status(li, 200, 'the person can sign in with the temporary password');
+    s.eq(li.json && li.json.must_change_password, true, 'the sign-in says the password must be changed');
+    for (var r of [['GET', 'quotes'], ['GET', 'bootstrap'], ['GET', 'dashboard'], ['GET', 'customers'], ['POST', 'units'], ['POST', 'quotes'], ['PUT', 'drafts/new'], ['POST', 'companies/switch']]) {
+      var gr = await c.request(r[0], r[1], r[0] === 'GET' ? {} : { json: r[1] === 'companies/switch' ? { company_id: A.id } : {} });
+      s.status(gr, 403, 'while the password is temporary ' + r[0] + ' ' + r[1] + ' is refused');
+      s.eq(gr.code(), 'must_change_password', r[0] + ' ' + r[1] + ' answers code must_change_password');
+    }
+    s.status(await c.get('auth/me'), 200, 'auth/me is still allowed');
+    s.eq((await c.get('auth/me')).json.must_change_password, true, 'and still says so');
+    s.status(await c.post('auth/change-password', { current_password: 'wrong-' + ctx.run, new_password: 'Another-pass-1' }), 401, 'a wrong current password does not lift the lock');
+    s.status(await c.post('auth/change-password', { current_password: tmp.password, new_password: 'short' }), 400, 'a short new password does not lift the lock');
+    s.status(await c.get('quotes'), 403, 'still locked');
+    var np = 'Z' + ctx.run.replace('e2e-', '') + '-new-pass-7';
+    require('../lib/out').hide(np); ctx.secretStrings.push(np);
+    var ch = await c.post('auth/change-password', { current_password: tmp.password, new_password: np });
+    s.status(ch, 200, 'choosing a new password');
+    s.ok(!ch.json || ch.json.must_change_password !== true, 'the lock is lifted in the answer');
+    c.csrf = ch.json && ch.json.csrf_token; tmp.password = np;
+    s.status(await c.get('quotes'), 200, 'everything works afterwards');
+    s.eq((await c.get('auth/me')).json.must_change_password, false, 'auth/me says the lock is gone');
+    var c2 = ctx.client('temp2', 'user');
+    var l2 = await c2.login(tmp.email, np); ctx.logins++;
+    s.status(l2, 200, 'a fresh sign-in with the new password'); s.ok(l2.json.must_change_password !== true, 'is not locked');
+    // an administrator resets the password: the person is locked again at the next sign-in
+    var tmpPw = 'T' + ctx.run.replace('e2e-', '') + '-temp-pass-3';
+    require('../lib/out').hide(tmpPw); ctx.secretStrings.push(tmpPw);
+    s.status(await admin.post('users/' + mk.json.id + '/reset-password', { password: tmpPw }), 200, 'an administrator resets the password');
+    var c3 = ctx.client('temp3', 'user');
+    var l3 = await c3.login(tmp.email, tmpPw); ctx.logins++;
+    s.status(l3, 200, 'sign-in with the reset password'); s.eq(l3.json && l3.json.must_change_password, true, 'locked again');
+    s.status(await c3.get('quotes'), 403, 'locked again: quotes refused');
+    s.eq((await admin.get('users')).json.filter(function (u) { return u.id === mk.json.id; })[0].must_change_password, true, 'the user list shows the flag');
+    s.status(await admin.post('users/' + ctx.actors.manager1.id + '/reset-password', { password: 'x' }), 400, 'a reset with a short password is refused');
   }
 };

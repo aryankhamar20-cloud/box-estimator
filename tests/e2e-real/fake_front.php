@@ -128,8 +128,8 @@ switch ($fn) {
         $profs = array_values(array_filter($profiles, static fn ($p) => $email_like((string) $p['email'], $prefix)));
         $uids = array_values(array_unique(array_merge(array_map(static fn ($u) => $u['id'], $authUsers), array_map(static fn ($p) => $p['user_id'], $profs))));
         $outside = array_filter($s['tables']['audit_log'] ?? [], static fn ($a) => in_array($a['actor'] ?? null, $uids, true) && ($a['company_id'] ?? null) !== null && !in_array($a['company_id'], $testIds, true));
-        $foreign = count(array_filter($outside, static fn ($a) => ($a['entity'] ?? '') !== 'session'));
-        $sessions = count(array_filter($outside, static fn ($a) => ($a['entity'] ?? '') === 'session'));
+        $foreign = count(array_filter($outside, static fn ($a) => !in_array($a['entity'] ?? '', ['session', 'auth'], true)));
+        $sessions = count(array_filter($outside, static fn ($a) => in_array($a['entity'] ?? '', ['session', 'auth'], true)));
         if ($fn === 'e2e_inventory') {
             reply(200, [
                 'companies' => array_map(static fn ($c) => ['id' => $c['id'], 'name' => $c['name'], 'is_test' => !empty($c['is_test']), 'is_active' => $c['is_active']], $mine),

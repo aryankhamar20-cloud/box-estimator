@@ -167,6 +167,15 @@ function createEnv(o) {
     var res = await c.login(a.email, a.password);
     ctx.logins++;
     if (res.status !== 200) throw new Error('sign-in of ' + name + ' failed: ' + res.brief());
+    // a login that an administrator created has a temporary password: the API refuses everything but the password routes until it is replaced
+    if (c.profile && c.profile.must_change_password === true) {
+      await ctx.slot(); await ctx.slot();                // the change signs in twice at Supabase (check the old password, open the new session)
+      var np = randomPassword(); out.hide(np); ctx.secretStrings.push(np);
+      var chg = await c.post('auth/change-password', { current_password: a.password, new_password: np });
+      if (chg.status !== 200 || (chg.json && chg.json.must_change_password === true)) throw new Error('the first password change of ' + name + ' failed: ' + chg.brief());
+      a.password = np;
+      c.csrf = chg.json.csrf_token; out.hide(chg.json.csrf_token);
+    }
     if (a.home && ctx.companies[a.home] && c.company !== ctx.companies[a.home].id) {
       var sw = await c.post('companies/switch', { company_id: ctx.companies[a.home].id });
       if (sw.status !== 200) throw new Error('could not open the test company ' + a.home + ' for ' + name + ': ' + sw.brief());
@@ -203,7 +212,13 @@ function createEnv(o) {
     a1.id = au.id;
     await sup.makeAdmin(au.id, a1.email, ctx.companies.A.id);
     var admin = await ctx.session('admin1');
-    var specs = [['manager1', 'manager', [ctx.companies.A.id]], ['user1', 'user', [ctx.companies.A.id]], ['admin2', 'admin', [ctx.companies.B.id]]];
+    // admin2 is made like admin1 (Auth admin API + the support function): an administrator created through POST users would carry a temporary
+    // password, and its forced first password change would be audited under the first (possibly real) company, because an administrator's
+    // session starts there
+    var a2 = ctx.actors.admin2;
+    a2.id = (await sup.authCreate(a2.email, a2.password)).id;
+    await sup.makeAdmin(a2.id, a2.email, ctx.companies.B.id);
+    var specs = [['manager1', 'manager', [ctx.companies.A.id]], ['user1', 'user', [ctx.companies.A.id]]];
     for (var sp of specs) {
       var actor = ctx.actors[sp[0]];
       var r = await admin.post('users', { email: actor.email, full_name: run + ' ' + sp[0], role: sp[1], password: actor.password, companies: sp[2] });
