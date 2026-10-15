@@ -1468,7 +1468,7 @@ function _warnUnpriced(bom, bid) {
   var items = (bom && bom.items) || [], n = items.filter(function(i){ return !(effRate(i) > 0); }).length;
   if (!n) return 0;
   var b = bid ? gB(bid) : null;
-  toast(n + ' of ' + items.length + ' row' + (items.length !== 1 ? 's have' : ' has') + ' no price' + (b ? ' for ' + b.n : '') + ' and quote' + (n !== 1 ? '' : 's') + ' at ₹0: set the rates or pick another brand', 6000, 'warning');
+  toast(n + ' of ' + items.length + ' row' + (items.length !== 1 ? 's' : '') + ' ' + (n === 1 ? 'has' : 'have') + ' no price' + (b ? ' for ' + b.n : '') + ' and will quote at ₹0: set the rates or pick another brand', 6000, 'warning');
   return n;
 }
 
@@ -4791,7 +4791,7 @@ function gSearchSetFilter(f) {
 
 // ── SEARCH ENGINE ──────────────────────────────────────────────
 function gSearch(q, filter) {
-  if (!_gsAllowed(filter)) filter = 'all';
+  if (!_gsAllowed(filter)) return [];            // a chip the role does not have returns nothing, even when forced
   var lq = q.toLowerCase();
   var results = [];
 
