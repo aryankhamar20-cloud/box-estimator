@@ -92,11 +92,17 @@ begin
                              from estimator.profiles p where lower(p.email) like estimator._e2e_email_like(p_prefix)), '[]'::jsonb),
     'auth_users', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email) order by u.created_at, u.id)
                               from auth.users u where lower(u.email) like estimator._e2e_email_like(p_prefix)), '[]'::jsonb),
-    -- audit rows these fake logins wrote in a company that is not a flagged test company: must be 0 (the sandbox tripwire)
+    -- business rows these fake logins wrote in a company that is not a flagged test company: must be 0 (the sandbox tripwire)
     'foreign_audit_rows', (select count(*) from estimator.audit_log a
                             where a.actor in (select u.id from auth.users u where lower(u.email) like estimator._e2e_email_like(p_prefix))
-                              and a.company_id is not null
-                              and a.company_id not in (select c.id from estimator.companies c where c.is_test and c.name like p_prefix || '%')));
+                              and a.company_id is not null and a.entity <> 'session'
+                              and a.company_id not in (select c.id from estimator.companies c where c.is_test and c.name like p_prefix || '%')),
+    -- sign-in / sign-out events of the fake ADMINISTRATORS: an administrator opens every company and the API starts the session in
+    -- the first one, so the sign-in is recorded under that (possibly real) company. Append-only, harmless; counted for the report.
+    'foreign_session_events', (select count(*) from estimator.audit_log a
+                                where a.actor in (select u.id from auth.users u where lower(u.email) like estimator._e2e_email_like(p_prefix))
+                                  and a.company_id is not null and a.entity = 'session'
+                                  and a.company_id not in (select c.id from estimator.companies c where c.is_test and c.name like p_prefix || '%')));
 end $$;
 
 -- ── 4. remove it all (data of the test companies, their fake profiles, their audit rows) ──
@@ -166,7 +172,7 @@ begin
   -- only e2e-... @e2e.invalid names and are left in place on purpose. Rows an e2e login wrote in a company that is NOT a removed
   -- test company would be evidence that the harness left its sandbox: they are counted here, and the harness fails on a count > 0.
   select count(*) into v_foreign from estimator.audit_log a
-   where a.actor = any (v_users) and a.company_id is not null and a.company_id <> all (v_companies);
+   where a.actor = any (v_users) and a.company_id is not null and a.entity <> 'session' and a.company_id <> all (v_companies);
 
   return jsonb_build_object('companies_removed', v_comp, 'profiles_removed', v_profiles,
                             'login_ids', to_jsonb(v_users), 'unflagged_lookalikes', v_unflagged, 'foreign_audit_rows', v_foreign);
