@@ -438,7 +438,7 @@
   };
 
   /* ---- live totals for a role without cost ---- */
-  var pvTimer = null, pvWarned = '';
+  var pvTimer = null, pvSeq = 0, pvWarned = '';
   function pvSig(body) { return JSON.stringify(body) + '|' + (BLD._origId === undefined ? '' : BLD._origId); }
   /* the server's figure for the builder as it is now, or null while it is on its way */
   SS.previewTotals = function () {
@@ -451,8 +451,9 @@
     var body = SS.quoteBody(BLD, true), sig = pvSig(body);
     if (SS.pv && SS.pv.sig === sig) return;
     clearTimeout(pvTimer);
-    var snap = { discType: BLD.discType, discount: BLD.discount, gst: BLD.gst };
+    var snap = { discType: BLD.discType, discount: BLD.discount, gst: BLD.gst }, mine = ++pvSeq;
     pvTimer = setTimeout(function () {
+      if (mine !== pvSeq) return;                         /* a newer keystroke owns the request */
       var qid = BLD._origId;
       Store.preview(body, { quoteId: qid === undefined || qid === null ? undefined : qid, quiet: true }).then(function (res) {
         if (!BLD || !BLD.boms) return;
@@ -466,7 +467,7 @@
       });
     }, 250);
   };
-  SS.resetPreview = function () { clearTimeout(pvTimer); SS.pv = null; SS.pvT = null; pvWarned = ''; };
+  SS.resetPreview = function () { clearTimeout(pvTimer); pvSeq++; SS.pv = null; SS.pvT = null; pvWarned = ''; };
   /* the sell rate a role without cost sees for a brand x product (from the server's sell-prices) */
   SS.sellRate = function (bid, pid) { return SS.sell && Object.prototype.hasOwnProperty.call(SS.sell, bid + '_' + pid) ? SS.sell[bid + '_' + pid] : undefined; };
 

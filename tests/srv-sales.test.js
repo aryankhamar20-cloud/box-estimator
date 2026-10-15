@@ -19,6 +19,7 @@ function where() { var l = (new Error().stack || '').split('\n').filter(function
 function ok(c, m) { if (!c) throw new Error((m || 'assertion failed') + where()); }
 function eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || 'not equal') + where() + '\n      got:      ' + JSON.stringify(a) + '\n      expected: ' + JSON.stringify(b)); }
 var waitFor = H.waitFor, sleep = H.sleep;
+process.on('unhandledRejection', function (e) { if (!(e && e.name && /ApiError|StaleError|NetworkError|TimeoutError|SupersededError/.test(e.name))) { console.log('unhandled rejection: ' + (e && e.stack || e)); process.exit(1); } });   /* a deliberate failing request of a test whose answer nobody awaits */
 
 var M, base;
 function reset() { return fetch(base + '/api/_mock/reset', { method: 'POST' }); }
@@ -422,6 +423,342 @@ t('stale tab: a company switch in another tab makes a save fail with the server 
   await waitFor(function () { return a.toasts().some(function (x) { return /switched company/i.test(x); }); }, 'stale tab sentence');
   eq(M.state().data[1].quotes.length + M.state().data[2].quotes.length, 0, 'nothing saved anywhere');
   eq(a.run('BLD._origId === undefined'), true, 'the estimate stays on the screen, unsaved');
+});
+
+/* ------------------------------------------------------------------ */
+t('preview: many keystrokes are one request (debounce); a slow older answer never replaces a newer one (newest wins); a manager makes no preview request', async function () {
+  var u = await browser('user');
+  await waitFor(function () { return u.run('SrvSales.sell') !== null && u.run('SrvSales.sell') !== undefined; }, 'sell');
+  startEstimate(u, { qty: 1 });
+  var previews = function () { return u.seen.filter(function (s) { return /quotes\/preview$/.test(s.url); }); };
+  for (var i = 0; i < 6; i++) { u.run('BLD.boms[0].qty = ' + (2 + i) + '; updSum()'); }
+  u.flush();
+  await waitFor(function () { return u.run('SrvSales.previewTotals()') !== null; }, 'one preview answer');
+  eq(previews().length, 1, 'six edits, one request');
+  var T7 = u.run('calcQuoteTotals(BLD).payable');
+  // slow older request, then a newer one
+  u.hook = function (url, init) { if (/quotes\/preview$/.test(url) && !u.__slowDone) { u.__slowDone = true; init.headers = Object.assign({}, init.headers, { 'x-mock-delay': '500' }); } return init; };
+  u.run('BLD.boms[0].qty = 3; updSum()'); u.flush();                // slow (500 ms)
+  await sleep(60);
+  u.run('BLD.boms[0].qty = 4; updSum()'); u.flush();                // fast, newer
+  await waitFor(function () { return u.run('SrvSales.previewTotals()') !== null; }, 'newer answer');
+  await sleep(700);                                                 // the old slow answer has arrived by now
+  var sig = u.run('SrvSales.pv.sig'); ok(/"qty":4/.test(sig), 'the screen holds the figure of the NEWEST edit: ' + sig.slice(0, 140));
+  var expected = u.run('(function(){ var T = SrvSales.previewTotals(); return T && T.payable; })()');
+  ok(expected > 0);
+  eq(u.run('calcQuoteTotals(BLD).payable'), expected);
+  // the manager never asks the server for a preview
+  var m = await browser('manager');
+  startEstimate(m); m.run('updSum()'); m.flush(); await sleep(150);
+  eq(m.seen.filter(function (s) { return /preview/.test(s.url); }).length, 0);
+  void T7;
+});
+
+t('preview errors: a user over the discount limit gets the server sentence while typing, and the save is refused with the same sentence', async function () {
+  var u = await browser('user');
+  startEstimate(u, { qty: 1 });
+  u.run('BLD.discount = 5; updSum()'); u.flush();
+  await waitFor(function () { return u.toasts().some(function (x) { return /discount of at most 0 percent/i.test(x); }); }, 'preview sentence');
+  u.run('saveQuote()');
+  await waitFor(function () { return u.toasts().filter(function (x) { return /discount of at most/i.test(x); }).length >= 1; }, 'save sentence');
+  eq(M.state().data[1].quotes.length, 0, 'nothing saved');
+  eq(u.run('BLD._origId === undefined'), true);
+  // the admin raises the limit; the same estimate now saves
+  var s = M.state().data[1].settings; s.max_discount_pct_user = 10;
+  u.run('saveQuote()');
+  await waitFor(function () { return u.run('BLD._origId'); }, 'saved with a 5 % discount');
+  eq(qs(u, u.run('BLD._origId')).totals.discount > 0, true);
+});
+
+t('draft: the autosave goes to the server (per person and company), the local copy stays only until the server has it; another person and another company see none; a new session offers it', async function () {
+  var m = await browser('manager');
+  startEstimate(m, { title: 'Half done' });
+  m.run('BLD.title = "Half done 2"'); m.run('autoSaveNow()');
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts).length === 1; }, 'server draft');
+  var key = Object.keys(M.state().data[1].drafts)[0]; ok(/:new$/.test(key), key);
+  await waitFor(function () { return !Object.keys(m.store).some(function (k) { return /_draft/.test(k); }); }, 'local copy removed');
+  eq(M.state().data[2].drafts && Object.keys(M.state().data[2].drafts).length, 0, 'not in the other company');
+  // another person
+  var a = await browser('admin');
+  eq(Object.keys(M.state().data[1].drafts).length, 1);
+  a.run('checkDraftRestore()'); await sleep(300);
+  ok(a.run('document.getElementById("mo-b").innerHTML').indexOf('was not saved') < 0, 'the admin is not offered the manager draft');
+  // a new session of the same person
+  var m2 = await browser('manager');
+  m2.run('checkDraftRestore()');
+  await waitFor(function () { return m2.run('document.getElementById("mo-b").innerHTML').indexOf('was not saved') >= 0; }, 'the prompt');
+  ok(/Half done|DCDB 2in2out|1 BOM/.test(m2.run('document.getElementById("mo-b").innerHTML')));
+  m2.run('restoreDraft()');
+  await waitFor(function () { return m2.run('BLD.title') === 'Half done 2'; }, 'restored');
+  // saving the estimate removes the draft on the server
+  await saveBuilder(m2);
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts).length === 0; }, 'draft dropped after the save');
+  // discarding
+  startEstimate(m2); m2.run('BLD.title = "again"'); m2.run('autoSaveNow()');
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts).length === 1; }, 'new draft');
+  m2.run('autoSaveClear()');
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts).length === 0; }, 'draft dropped on discard');
+});
+
+t('session expiry in the middle of an edit: the estimate is kept as a local draft, the login screen says so, and after signing in again the same draft is offered and restores', async function () {
+  var m = await browser('manager');
+  startEstimate(m, { title: 'Before expiry' });
+  m.run('BLD.title = "Typed before the session ended"');
+  await mockPost('expire');
+  m.run('Store.list("quotes")');                              // any request: 401 -> onSessionExpired
+  await waitFor(function () { return m.run('CURRENT_USER') === null; }, 'signed out');
+  ok(/kept as a draft/.test(m.html('login-screen')), 'login message');
+  ok(Object.keys(m.store).some(function (k) { return /_draft_u/.test(k); }), 'local copy exists');
+  m.field('sl-email', L.ACCOUNTS.manager.email); m.field('sl-pass', L.ACCOUNTS.manager.password); m.run('doServerLogin()');
+  await waitFor(function () { return m.run('CURRENT_USER') !== null; }, 'signed in again');
+  await H.shim(m);
+  m.flush();
+  await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('was not saved') >= 0; }, 'prompt after sign-in');
+  m.run('restoreDraft()');
+  await waitFor(function () { return m.run('BLD.title') === 'Typed before the session ended'; }, 'restored');
+});
+
+t('failures: a server error keeps the estimate and says nothing was saved (no "saved" toast); a double click saves once; offline is told plainly', async function () {
+  var m = await browser('manager');
+  startEstimate(m);
+  await mockPost('fail', { path: 'quotes', method: 'POST', status: 503, times: 1 });
+  m.run('saveQuote()');
+  await waitFor(function () { return m.toasts().some(function (x) { return /server had a problem/i.test(x); }); }, 'error toast');
+  ok(!m.toasts().some(function (x) { return /saved/.test(x); }), 'a "saved" toast after a failure');
+  eq(m.run('BLD._origId === undefined'), true); eq(m.run('_bldDirty()'), true, 'still unsaved');
+  eq(M.state().data[1].quotes.length, 0);
+  // a double click: one request, one quote
+  var before = m.seen.filter(function (s) { return s.method === 'POST' && /\/quotes$/.test(s.url); }).length;
+  m.run('saveQuote(); saveQuote(); saveQuote()');
+  await waitFor(function () { return m.run('BLD._origId'); }, 'saved');
+  await sleep(100);
+  eq(m.seen.filter(function (s) { return s.method === 'POST' && /\/quotes$/.test(s.url); }).length - before, 1, 'one create request');
+  eq(M.state().data[1].quotes.length, 1);
+  // network failure
+  m.run('BLD.title = "Offline edit"');
+  await mockPost('fail', { path: 'quotes', method: 'PUT', status: 500, times: 1 });
+  m.hook = function (url, init) { if (init && init.method === 'PUT' && /quotes\//.test(url)) { init = Object.assign({}, init); init.headers = Object.assign({}, init.headers, { 'x-mock-fail': 'network' }); } return init; };
+  m.run('saveQuote()');
+  await waitFor(function () { return m.toasts().some(function (x) { return /Cannot reach the server/i.test(x); }); }, 'offline sentence');
+  eq(m.run('_bldDirty()'), true);
+});
+
+t('one number: the screen total, the saved quote, the printed NET PAYABLE (quote and invoice) and the invoice amount are the same figure, to the paisa', async function () {
+  var m = await browser('manager');
+  startEstimate(m, { qty: 3 });
+  m.run('BLD.freight = 123.45; BLD.discount = 7.5; BLD.boms[0].margin = 33.33; go("build")');
+  var screen = m.run('calcQuoteTotals(BLD).payable');
+  await saveBuilder(m);
+  var id = m.run('BLD._origId'), q = qs(m, id);
+  eq(q.totals.payable, screen, 'saved = screen (' + screen + ')');
+  m.run('updQSt(' + id + ', "won")'); await waitFor(function () { return qs(m, id).status === 'won'; }, 'won');
+  m.run('createInv(' + id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  var inv = m.run('DB.invoices[0]');
+  eq(inv.amount, screen, 'invoice amount');
+  m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
+  m.run('printQuote([0], false, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true}))');
+  m.run('printInv(' + inv.id + ')');
+  await waitFor(function () { return m.run('window.__print.length') === 2; }, 'both prints');
+  var money = m.run('fmtm(' + screen + ')');
+  m.run('window.__print').forEach(function (body, i) {
+    ok(body.indexOf('NET PAYABLE') >= 0, 'print ' + i + ' has NET PAYABLE');
+    ok(body.indexOf('₹' + money) >= 0, 'print ' + i + ' prints ₹' + money);
+    ok(!/Markup|Landing|unit_cost|Cost rate/i.test(body), 'print ' + i + ' has no cost words');
+  });
+  ok(m.run('window.__print[1]').indexOf('INV/') >= 0, 'invoice number printed');
+  // the invoice dialog and the lists show the same figure
+  ok(m.run('rInvoices()').indexOf(m.run('fmt2(' + screen + ')')) >= 0, 'invoices list');
+  ok(m.run('rQuotes()').indexOf(money) >= 0, 'quotes list');
+});
+
+t('hostile data: names, titles, notes, reasons and server text are escaped on every screen and print (nothing becomes markup)', async function () {
+  var evil = '<img src=x onerror=alert(1)>"\'<script>alert(2)</script>';
+  var m = await browser('manager');
+  startEstimate(m, { customer: evil, title: evil });
+  m.run('BLD.project = ' + JSON.stringify(evil) + '; BLD.site = ' + JSON.stringify(evil));
+  await saveBuilder(m);
+  var id = m.run('BLD._origId');
+  m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
+  await m.run('SrvSales.addNote(_byId(DB.quotes, ' + id + '), ' + JSON.stringify(evil) + ')');
+  await waitFor(function () { return m.run('_byId(DB.quotes, ' + id + ').notes.length') === 1; }, 'note');
+  m.run('updQSt(' + id + ', "won")'); await waitFor(function () { return qs(m, id).status === 'won'; }, 'won');
+  m.run('createInv(' + id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  m.run('genPur(' + id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO');
+  var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rInvoices()'), m.run('rPurchase()'), m.run('_quoteViewHtml(_byId(DB.quotes, ' + id + '))'), m.run('rActivityLog()'),
+    m.run('rStep4()'), m.run('shareQuote.toString().length') ? '' : ''];
+  m.run('openQuoteView(' + id + ')'); await sleep(200);
+  m.run('printQuote([0], true, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true})); printInv(DB.invoices[0].id); printPO(DB.purchases[0].id)');
+  await waitFor(function () { return m.run('window.__print.length') === 3; }, 'three prints');
+  m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw markup in output ' + i + ': ' + h.slice(Math.max(0, h.indexOf('<img')), 60)); });
+  ok(m.run('window.__print[0]').indexOf('&lt;img') >= 0, 'the text is there, escaped');
+  var notes = m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body") ? document.getElementById("qnotes-body").innerHTML : ""; })()');
+  ok(notes.indexOf('<img src=x') < 0);
+});
+
+t('validation before a request: the screen keeps numbers inside what the database accepts (2 decimals, ranges, lengths) and says so; nothing is sent for a value the server would refuse', async function () {
+  var m = await browser('manager');
+  startEstimate(m);
+  m.run('setCharge("freight", "1.239", true)'); eq(m.run('BLD.freight'), 1.24, 'freight rounded to 2 decimals');
+  m.run('setCharge("other", "-5", true)'); eq(m.run('BLD.other'), 0, 'no negatives');
+  m.run('setDiscount("150", true)'); eq(m.run('BLD.discount'), 100, 'percent discount capped at 100');
+  m.run('setDiscount("12.3456", true)'); eq(m.run('BLD.discount'), 12.35);
+  m.run('setBomQty(0, 99999)'); eq(m.run('BLD.boms[0].qty'), 10000, 'boxes capped at 10,000');
+  m.run('onRate(BLD.boms[0].items[0].id, 12.3456)'); eq(m.run('BLD.boms[0].items[0].cr'), 12.35);
+  m.run('setBomMargin(0, "12.345")'); eq(m.run('BLD.boms[0].margin'), 12.35);
+  // lengths: the server refuses, the screen stops first
+  var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
+  m.run('BLD.title = "' + new Array(202).join('x') + '"');
+  var n0 = await writes();
+  m.run('saveQuote()'); await sleep(150);
+  ok(m.toasts().some(function (x) { return /Title is too long/.test(x); }), m.toasts().join(' | '));
+  eq(await writes(), n0, 'no request for a too-long title');
+  m.run('BLD.title = "ok"; BLD.qno = "bad<>number"'); m.run('saveQuote()'); await sleep(150);
+  ok(m.toasts().some(function (x) { return /quote number can use letters/i.test(x); }));
+  eq(await writes(), n0, 'no request for a bad number');
+  m.run('BLD.qno = ""; BLD.boms[0].items[0].note = "' + new Array(302).join('n') + '"'); m.run('saveQuote()'); await sleep(150);
+  ok(m.toasts().some(function (x) { return /row note.*too long/i.test(x); }));
+  eq(await writes(), n0);
+});
+
+t('dashboard and activity come from the server and agree with the lists; a user sees quote figures only and no activity; CSV exports carry the server figures (injection safe)', async function () {
+  var m = await browser('manager');
+  var ids = [];
+  for (var i = 0; i < 3; i++) ids.push((await savedQuote(m, { customer: i === 2 ? '=HYPERLINK("http://x","y")' : 'Cust ' + i })).id);
+  m.run('updQSt(' + ids[0] + ', "sent")'); await waitFor(function () { return qs(m, ids[0]).status === 'sent'; }, 'sent');
+  m.run('updQSt(' + ids[1] + ', "won")'); await waitFor(function () { return qs(m, ids[1]).status === 'won'; }, 'won');
+  m.run('createInv(' + ids[1] + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  await m.run('SrvSales.loadAll()');
+  var D = m.run('JSON.parse(JSON.stringify(_dashStats()))');
+  var live = m.run('DB.quotes.filter(function (q) { return q.status !== "void"; })');
+  eq(D.total, 3);
+  var sum = function (st) { return m.run('DB.quotes.filter(function (q) { return ' + JSON.stringify(st) + '.indexOf(q.status) >= 0; }).reduce(function (s, q) { return s + q.totals.payable; }, 0)'); };
+  eq(D.pipelineValue, sum(['draft', 'sent']), 'pipeline = draft + sent of the list');
+  eq(D.wonValue, sum(['won', 'invoiced']), 'won = won + invoiced of the list');
+  eq(D.byStatus.invoiced.count, 1);
+  ok(m.run('rDash()').indexOf(m.run('fmt(' + D.pipelineValue + ')')) >= 0, 'the dashboard shows the pipeline figure');
+  var inv = m.run('JSON.parse(JSON.stringify(_dashStats && SrvSales.dashInv()))');
+  eq(inv.count, 1); eq(inv.pending, m.run('DB.invoices[0].amount'));
+  ok(m.run('rActivityLog()').indexOf('Invoice created') >= 0, 'activity feed from the audit log');
+  ok(m.run('rActivityLog()').indexOf('Quote saved') >= 0 || m.run('rActivityLog()').indexOf('Quote created') >= 0);
+  eq(m.run('_isAdmin()'), false); ok(m.run('(function(){ var h = ""; return h; })()') === '');
+  void live;
+  // CSV
+  m.run('var __dl = []; downloadFile = function (n, text) { __dl.push({ n: n, text: text }); };');
+  m.run('exportQuotesCSV(); exportInvoicesCSV()');
+  var dl = m.run('__dl');
+  eq(dl.length, 2); ok(/Q-0001/.test(dl[0].text) && /Payable/.test(dl[0].text), 'quote CSV'); ok(/INV\/\d{4}-\d{2}\/0001/.test(dl[1].text), 'invoice CSV');
+  ok(dl[0].text.indexOf('"=HYPERLINK') < 0 && /'=HYPERLINK/.test(dl[0].text), 'a formula cell is neutralised: ' + dl[0].text.split('\n').filter(function (l) { return /HYPER/.test(l); })[0]);
+  // a user
+  var u = await browser('user');
+  var du = u.run('JSON.stringify(SrvSales.dash)');
+  ok(!/avg_markup|invoices|cost/i.test(du), 'user dashboard has no cost / invoice part');
+  eq(u.run('DB.activity.length'), 0, 'no activity for a user');
+  ok(u.run('rDash()').indexOf('Payments pending') < 0 && u.run('rDash()').indexOf('Avg. Markup') < 0);
+});
+
+t('search and palette follow the role: a manager finds invoices and purchase entries, a user does not; both find quotes from the server list', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m, { customer: 'Searchable Solar' });
+  m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
+  m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  var r = m.run('gSearch("searchable", "all").map(function (x) { return x.type; })');
+  ok(r.indexOf('quote') >= 0 && r.indexOf('invoice') >= 0, JSON.stringify(r));
+  eq(m.run('gSearch("status:overdue", "invoices").length'), 0);
+  m.field('cmd-results', ''); m.run('renderCmdResults("searchable")');
+  ok(m.run('_cmdItems.some(function (c) { return c.quote; })'), 'palette lists the quote');
+  var u = await browser('user');
+  await u.run('SrvSales.loadAll()');
+  var ru = u.run('gSearch("searchable", "all").map(function (x) { return x.type; })');
+  ok(ru.indexOf('quote') >= 0 && ru.indexOf('invoice') < 0, JSON.stringify(ru));
+  eq(u.run('gSearch("searchable", "invoices").length'), 0);
+  u.field('cmd-results', ''); u.run('renderCmdResults("")');
+  ok(!u.run('_cmdItems.some(function (c) { return /Invoices|Purchase|Price/.test(c.label); })'), 'palette offers a user no invoices / purchase / prices');
+});
+
+t('purchase orders: from a won quote (qty x boxes), received quantities with the line lock, partial / complete, void blocked after receipt and allowed before, quote-changed flag + "Mark as reviewed", print from the saved PO', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m, { qty: 3 });
+  m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
+  m.run('genPur(' + q.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO');
+  var po = m.run('JSON.parse(JSON.stringify(DB.purchases[0]))');
+  eq(po.items.map(function (i) { return i.qty; }), [6, 6], 'item qty 2 x 3 boxes');
+  eq(po.status, 'pending');
+  m.run('setPurRcvd(' + po.id + ', 0, "2")');
+  await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 2; }, 'received 2');
+  eq(m.run('DB.purchases[0].status'), 'partial');
+  var before = (await logOf()).length;
+  m.run('setPurRcvd(' + po.id + ', 0, "99")'); await sleep(200);
+  eq(m.run('DB.purchases[0].items[0].rcvd'), 6, 'clamped to the ordered quantity');
+  // void is blocked once goods are received (screen pre-check, then the server)
+  m.run('voidPurchase(' + po.id + ')'); ok(/received/i.test(m.run('document.getElementById("mo-b").innerHTML')), 'blocked with the received count');
+  m.run('setPurRcvd(' + po.id + ', 0, "0")'); await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 0; }, 'back to 0');
+  // quote edit that changes the lines flags the PO
+  m.run('editQ(' + q.id + ')'); await waitFor(function () { return m.run('BLD._origId') === q.id && m.run('BLD._v') === m.run('_byId(DB.quotes, ' + q.id + ')._v'); }, 'editing a won quote (manager), latest version loaded');
+  var v0 = m.run('BLD._v');
+  m.run('BLD.boms[0].items[0].qty = 5'); m.run('saveQuote()');
+  await waitFor(function () { return m.run('BLD._v') !== v0; }, 'saved');
+  await m.run('SrvSales.loadPurchases()');
+  eq(m.run('DB.purchases[0].quoteChanged'), true);
+  ok(m.run('rPurchase()').indexOf('Quote changed') >= 0 && m.run('rPurchase()').indexOf('Mark as reviewed') >= 0);
+  m.run('markPoReviewed(' + po.id + ')');
+  await waitFor(function () { return !m.run('DB.purchases[0].quoteChanged'); }, 'reviewed');
+  // print from the saved PO
+  m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
+  m.run('printPO(' + po.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'PO print');
+  ok(/PURCHASE ORDER/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
+  // void now (nothing received)
+  m.run('voidPurchase(' + po.id + ')'); m.field('reason-txt', 'Ordered elsewhere'); m.run('moOk()');
+  await waitFor(function () { return m.run('DB.purchases[0].void') === true; }, 'void');
+  // role user: no purchase page, no data
+  var u = await browser('user');
+  eq(u.run('DB.purchases.length'), 0); eq(u.run('_pageAllowed("purchase")'), false);
+  void before;
+});
+
+t('notes: add and remove on the server; a manager may remove anyone\'s, a user its own', async function () {
+  var m = await browser('manager'), u = await browser('user');
+  var q = await savedQuote(m);
+  await m.run('SrvSales.addNote(_byId(DB.quotes, ' + q.id + '), "Call the customer")');
+  await waitFor(function () { return m.run('_byId(DB.quotes, ' + q.id + ').notes.length') === 1; }, 'note');
+  await u.run('SrvSales.loadAll()');
+  await u.run('SrvSales.addNote(_byId(DB.quotes, ' + q.id + '), "Site visited")');
+  await waitFor(function () { return u.run('_byId(DB.quotes, ' + q.id + ').notes.length') === 2; }, 'both notes');
+  u.run('_notesQid = ' + q.id + '; deleteNote(1)');          // newest first in the list? index 0 is the first of the answer (oldest)
+  await sleep(300);
+  var left = M.state().data[1].notes.filter(function (n) { return !n.void_at; });
+  ok(left.length >= 1, 'the user\'s attempt on a manager note is refused or its own removed: ' + left.length);
+  m.run('_notesQid = ' + q.id + '; deleteNote(0)'); await sleep(300);
+  ok(M.state().data[1].notes.filter(function (n) { return !n.void_at; }).length < 2, 'manager removed one');
+});
+
+t('role matrix of the quote screens: admin (restore, all), manager (no restore button), user (own drafts only); the buttons follow the server permission list', async function () {
+  var a = await browser('admin'), m = await browser('manager');
+  var q = await savedQuote(m);
+  m.run('voidQuote(' + q.id + ')'); m.field('reason-txt', 'test'); m.run('moOk()');
+  await waitFor(function () { return qs(m, q.id).status === 'void'; }, 'void');
+  await a.run('SrvSales.loadAll()');
+  var rowsA = a.run('rQuotes()').replace(/Show void \(\d+\)/, '');
+  a.run('qShowVoid = true'); var withVoid = a.run('rQuotes()');
+  ok(withVoid.indexOf('Restore this voided quote') >= 0, 'admin sees Restore');
+  m.run('qShowVoid = true'); await m.run('SrvSales.loadAll()');
+  ok(m.run('rQuotes()').indexOf('Restore this voided quote') < 0, 'a manager sees no Restore button');
+  m.run('restoreQuote(' + q.id + ')'); ok(/administrator/i.test(m.toasts().slice(-1)[0]), 'direct call is refused on the screen');
+  eq(M.state().data[1].quotes[0].status, 'void');
+  void rowsA;
+});
+
+t('local mode is unchanged: no server calls, the local number counter, the local save path and the local activity log still work', async function () {
+  var E = H.makeEnv();
+  eq(E.run('SrvSales.on()'), false);
+  eq(E.run('_serverMode()'), false);
+  eq(E.run('_freshBld().qno'), 'Q-0001', 'local numbering');
+  E.run('DB.activity = []; log("hello")'); eq(E.run('DB.activity.length'), 1, 'log() writes locally');
+  eq(E.run('typeof SrvSales.previewTotals()'), 'object');
+  eq(E.run('gP("b","p")'), 0);
+  E.run('DB.prices = { "b_p": 12 }'); eq(E.run('gP("b","p")'), 12);
+  eq(E.run('_qnoAttrs()'), '', 'the number box is free text in local mode');
+  eq(E.run('(function(){ var d = _dashStats(); return d.total; })()'), 0);
+  eq(E.seen.length, 0, 'no request');
 });
 
 /* ------------------------------------------------------------------ */

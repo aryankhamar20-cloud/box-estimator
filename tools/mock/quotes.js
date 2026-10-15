@@ -184,7 +184,7 @@ module.exports.register = function register(api) {
     var freight = num(body.freight === undefined && existing ? existing.freight : body.freight, 'freight', { max: 100000000 });
     var other = num(body.other_charges === undefined && existing ? existing.other_charges : body.other_charges, 'other_charges', { max: 100000000 });
     var T = TT.computeTotals(calc, { defaultMarkup: defMk, freight: freight, other: other, discount: discVal, discountType: discType, discountBase: discBase, gst: gstOn, gstRate: gstRate });
-    if (!costRole && T.discountPct > (+set.max_discount_pct_user || 0) + 1e-9) throw forbidden('That discount is above the limit for your role (' + (+set.max_discount_pct_user || 0) + '%). Ask an admin or manager.');
+    if (!costRole && T.discountPct > (+set.max_discount_pct_user || 0) + 1e-9) throw forbidden('You can give a discount of at most ' + (+set.max_discount_pct_user || 0) + ' percent. Ask a manager for more.');
 
     var ctot = 0;
     outBoms.forEach(function (ob, bi) {

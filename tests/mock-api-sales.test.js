@@ -80,7 +80,7 @@ t('role user: priced from the matrix with NO cost in the answer; cost keys, mark
   var bad3 = twoLineQuote(); bad3.boms[0].items[0].unit_cost_override = 1; eq((await u.req('POST', 'quotes', { quote: bad3 })).status, 403);
   eq((await u.req('PUT', 'quotes/' + q.id, { expected_updated_at: q.updated_at, quote: twoLineQuote(), reprice: true })).status, 403);
   var d = await u.req('POST', 'quotes', { quote: twoLineQuote({ discount_type: 'percent', discount_value: 5 }) });
-  eq(d.status, 403); ok(/limit/.test(d.body.error));
+  eq(d.status, 403); ok(/discount of at most 0 percent/.test(d.body.error));
   var s = (await a.req('GET', 'settings')).body;
   eq((await a.req('PATCH', 'settings', { expected_updated_at: s.updated_at, max_discount_pct_user: 10 })).status, 200);
   var ok1 = await u.req('POST', 'quotes', { quote: twoLineQuote({ discount_type: 'percent', discount_value: 5 }) });
