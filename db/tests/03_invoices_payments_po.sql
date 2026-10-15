@@ -537,6 +537,38 @@ begin
   perform estimator_test.as_owner();
 end $$;
 
+-- ── 3.9 the audit detail of invoice, payment, PO and restore actions carries the human numbers and the customer ──
+do $$
+declare c1 bigint := estimator_test.g('c1'); q jsonb; inv jsonb; po jsonb; r jsonb; v_n text; v_no text; pay bigint; today date := estimator.today_ist();
+begin
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  q := estimator.save_quote(c1, null, null, estimator_test.qin(estimator_test.g('c1_p1'), estimator_test.g('c1_b1'), 3, '{"customer_name":"Audit Buyer"}'))->'quote';
+  q := estimator.set_quote_status(c1, (q->>'id')::bigint, (q->>'updated_at')::timestamptz, 'won');
+  inv := estimator.create_invoice_from_quote(c1, (q->>'id')::bigint, (q->>'updated_at')::timestamptz);
+  r := estimator.record_payment(c1, (inv->>'id')::bigint, today, 50, 'Cash');
+  pay := (r->'payments'->0->>'id')::bigint;
+  r := estimator.void_payment(c1, pay, 'wrong');
+  r := estimator.void_invoice(c1, (inv->>'id')::bigint, (r->>'updated_at')::timestamptz, 'test');
+  perform estimator_test.as_user(estimator_test.u('admin'));
+  r := estimator.restore_invoice(c1, (inv->>'id')::bigint, (select updated_at from estimator.invoices where id = (inv->>'id')::bigint));
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  po := estimator.create_po_from_quote(c1, (q->>'id')::bigint);
+  po := estimator.po_mark_reviewed(c1, (po->>'id')::bigint, (po->>'updated_at')::timestamptz);
+  po := estimator.void_purchase_order(c1, (po->>'id')::bigint, (po->>'updated_at')::timestamptz, 'test');
+  perform estimator_test.as_owner();
+  v_n := q->>'qno'; v_no := inv->>'invoice_no';
+  perform estimator_test.eq((select count(*) from estimator.audit_log where entity = 'invoice' and entity_id = inv->>'id'
+      and action in ('create_invoice', 'record_payment', 'void_payment', 'void_invoice', 'restore_invoice')), 5::bigint, 'five invoice events');
+  perform estimator_test.ok(not exists (select 1 from estimator.audit_log where entity = 'invoice' and entity_id = inv->>'id'
+      and action in ('create_invoice', 'record_payment', 'void_payment', 'void_invoice', 'restore_invoice')
+      and not coalesce(detail->>'invoice_no' = v_no and detail->>'qno' = v_n and detail->>'customer' = 'Audit Buyer', false)), 'every invoice / payment / restore event carries invoice_no, qno and the customer');
+  perform estimator_test.eq((select count(*) from estimator.audit_log where entity = 'purchase_order' and entity_id = po->>'id' and action in ('create_po', 'po_reviewed', 'void_po')), 3::bigint, 'three PO events');
+  perform estimator_test.ok(not exists (select 1 from estimator.audit_log where entity = 'purchase_order' and entity_id = po->>'id' and action in ('create_po', 'po_reviewed', 'void_po')
+      and not coalesce(detail->>'po_no' = po->>'po_no' and detail->>'qno' = v_n and detail->>'customer' = 'Audit Buyer', false)), 'every PO event carries po_no, qno and the customer');
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where entity = 'invoices' and entity_id = inv->>'id' and action = 'update'
+      and detail->'_ref'->>'invoice_no' = v_no and detail->'_ref'->>'customer' = 'Audit Buyer'), 'the row diff of the invoice carries _ref (invoice_no, customer)');
+end $$;
+
 -- ── end: undo everything ────────────────────────────────────────────────────
 select estimator_test.as_owner();
 rollback;

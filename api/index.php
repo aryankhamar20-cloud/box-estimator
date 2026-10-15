@@ -26,7 +26,8 @@ ini_set('html_errors', '0');
 error_reporting(E_ALL);
 
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: no-store');
+header('Cache-Control: no-store');       // every API answer: prices, costs and customer data are never cached by a browser or a proxy
+header('Pragma: no-cache');
 header('Referrer-Policy: no-referrer');
 
 if (Http::method() === 'OPTIONS') {
@@ -39,6 +40,11 @@ Http::requireSameOrigin();
 if (!Config::isConfigured()) {
     Http::fail(503, 'This server is not connected to its database yet. An administrator must complete setup.');
 }
+
+// The session is read, and its two clocks (idle, absolute) are checked, on EVERY request that carries a cookie,
+// before any route runs: a route cannot forget it. A session found over is destroyed here and the caller gets
+// Session::ENDED as a 401 (see PermissionDenied below).
+Session::start();
 
 $router = new Router();
 
@@ -70,12 +76,20 @@ try {
             }
         }
     }
+    // A temporary or reset password must be replaced before anything else works: every route but these answers 403
+    // {code: must_change_password}. Central, like the CSRF check, so no route can forget it. auth/login is listed because
+    // it needs no session (a fresh sign-in starts its own, and is gated again if that login is flagged too).
+    if (Session::user() !== null && Session::mustChangePassword()
+        && !in_array(Http::path(), ['auth/change-password', 'auth/me', 'auth/logout', 'auth/login'], true)) {
+        Http::failCode(403, 'Choose a new password before you continue.', 'must_change_password');
+    }
     $router->dispatch(Http::method(), Http::path());
 } catch (AuthExpired $e) {
     Session::destroy();
     Http::fail(401, $e->getMessage());
 } catch (PermissionDenied $e) {
-    Http::fail(Session::user() === null ? 401 : 403, $e->getMessage());
+    $signedOut = Session::user() === null;
+    Http::fail($signedOut ? 401 : 403, $signedOut && Session::ended() ? Session::ENDED : $e->getMessage());
 } catch (NotFoundError $e) {
     Http::fail(404, $e->getMessage());
 } catch (ConflictError $e) {

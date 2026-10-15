@@ -38,8 +38,10 @@ final class Config
         'APP_ENV',               // 'production' (default) or 'development'
         'ALLOWED_ORIGINS',       // optional, comma list of extra host names accepted as Origin/Referer of a write (behind a proxy)
         'PAGE_SIZE',             // rows per request when a long list is fetched page by page (default 1000 = Supabase's usual cap)
+        'USE_V_PRICELISTS',      // '1': pricelist headers come from estimator.v_pricelists (price_count NULL for a user); off = embedded count fallback
         'USE_V_CUSTOMERS',       // '1' once estimator.v_customers exists (customers + quote_count, doc_count): lists and gets read from it
-        'SESSION_IDLE_MINUTES',  // optional: sign a person out after this many minutes without a request (1..1440)
+        'SESSION_IDLE_MINUTES',  // optional: sign a person out after this many minutes without a request (1..1440, default 120)
+        'SESSION_MAX_HOURS',     // optional: a session ends this many hours after sign-in, however busy (1..72, default 12)
     ];
 
     public static function load(): void
@@ -130,11 +132,18 @@ final class Config
         return $v !== null && preg_match('/^[1-9]\d{2,4}\z/', $v) === 1 && (int) $v <= 10000 ? (int) $v : 1000;
     }
 
-    /** Idle sign-out in minutes, or 0 for none. */
+    /** Idle sign-out in minutes: 1..1440, default 120 (PHASE3_BACKLOG: session lifetime). There is no "off". */
     public static function idleMinutes(): int
     {
         $v = self::get('SESSION_IDLE_MINUTES');
-        return $v !== null && preg_match('/^[1-9]\d{0,3}\z/', $v) === 1 && (int) $v <= 1440 ? (int) $v : 0;
+        return $v !== null && preg_match('/^[1-9]\d{0,3}\z/', $v) === 1 && (int) $v <= 1440 ? (int) $v : 120;
+    }
+
+    /** Absolute session lifetime in hours: 1..72, default 12. Counted from sign-in (or the last password change), never extended by use. */
+    public static function absoluteHours(): int
+    {
+        $v = self::get('SESSION_MAX_HOURS');
+        return $v !== null && preg_match('/^[1-9]\d?\z/', $v) === 1 && (int) $v <= 72 ? (int) $v : 12;
     }
 
     /** @return array<int,string> lower-case host names */

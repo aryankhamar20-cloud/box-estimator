@@ -54,7 +54,7 @@ final class Routes
             ['PATCH', 'purchase-orders/{id}', 'mgr', true, true, true], ['PATCH', 'purchase-orders/{id}/items/{id}', 'mgr', true, true, true],
             ['POST', 'purchase-orders/{id}/void', 'mgr', true, true, true], ['POST', 'purchase-orders/{id}/reviewed', 'mgr', true, true, true],
             ['GET', 'dashboard', 'any', true, false, false], ['GET', 'activity', 'any', true, false, false],
-            ['GET', 'export/{entity}', 'mgr', false, false, false], ['POST', 'import/preview', 'adm', true, true, false], ['POST', 'import/commit', 'adm', true, true, true],
+            ['GET', 'export/{entity}', 'mgr', true, false, false], ['GET', 'export/company', 'adm', true, false, false], ['GET', 'export/files', 'adm', true, false, false], ['POST', 'import/preview', 'adm', true, true, false], ['POST', 'import/commit', 'adm', true, true, true],
         );
         return $r;
     }

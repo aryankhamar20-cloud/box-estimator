@@ -150,6 +150,15 @@ final class Http
         exit;
     }
 
+    /** An error with a machine-readable code next to the sentence: {error, code}. The browser branches on the code, shows the sentence. */
+    public static function failCode(int $status, string $message, string $code): never
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => $message, 'code' => $code], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    }
+
     /** Ends the request with an error the browser can display to the user. */
     public static function fail(int $status, string $message): never
     {

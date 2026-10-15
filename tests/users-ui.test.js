@@ -184,8 +184,8 @@ t('API: users and company management are admin only (manager, user and anonymous
     eq(userRow('user@mock.test').role, 'user'); eq(MOCK.state().companies.length, 2);
     return api('admin');
   }).then(function (a) { return a.req('GET', 'users'); }).then(function (r) {
-    eq(r.status, 200); ok(!/password/i.test(r.text), 'password in the list');
-    eq(Object.keys(r.body[0]).sort(), ['companies', 'created_at', 'email', 'full_name', 'id', 'is_active', 'role'], 'the real list has no last_sign_in_at');
+    eq(r.status, 200); ok(!/password/i.test(r.text.replace(/must_change_password/g, "")), 'password in the list');
+    eq(Object.keys(r.body[0]).sort(), ['companies', 'created_at', 'email', 'full_name', 'id', 'is_active', 'must_change_password', 'role'], 'the real list has no last_sign_in_at (it does say who has not chosen their own password yet)');
   });
 });
 t('API: sign-in rules - X-Requested-With needed, JSON only (415), email shape, throttle counts attempts and a success clears it, 429 text and Retry-After, shared profile shape', function () {
@@ -206,7 +206,7 @@ t('API: sign-in rules - X-Requested-With needed, JSON only (415), email shape, t
     eq(r.status, 400); eq(r.body.error, 'Enter your password');
     return c.login('user');
   }).then(function (r) {
-    eq(r.status, 200); eq(Object.keys(r.body).sort(), ['active_company_id', 'can_see_cost', 'csrf_token', 'email', 'full_name', 'id', 'name', 'permissions', 'role']);
+    eq(r.status, 200); eq(Object.keys(r.body).sort(), ['active_company_id', 'can_see_cost', 'csrf_token', 'email', 'full_name', 'id', 'must_change_password', 'name', 'permissions', 'role']);
     eq(r.body.permissions, ['view', 'quote']); eq(r.body.name, 'Uma User');
     var bad = function () { return c.req('POST', 'auth/login', { email: 'manager@mock.test', password: 'wrong-wrong-1' }, { noCompany: true }); };
     return bad().then(bad).then(bad).then(bad);                                     // 4 failures
@@ -244,7 +244,7 @@ t('API: create user - validation (fields), hostile names refused, any email that
     eq(MOCK.state().users.length, 4, 'nothing created by a refused call');
     return a.req('POST', 'users', { email: 'N1@Mock.test', role: 'manager', companies: [1, 2], password: 'abcdefgh1', full_name: 'New One' });
   }).then(function (r) {
-    eq(r.status, 201); eq(r.body.email, 'n1@mock.test', 'email is lower-cased'); ok(!/password/i.test(r.text)); eq(r.body.companies, [1, 2]);
+    eq(r.status, 201); eq(r.body.email, 'n1@mock.test', 'email is lower-cased'); ok(!/password/i.test(r.text.replace(/must_change_password/g, ""))); eq(r.body.companies, [1, 2]);
     return a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'abcdefgh1' });
   }).then(function (r) {
     eq(r.status, 409); eq(r.body.code, 'exists_in_auth', 'Auth knows the person already');

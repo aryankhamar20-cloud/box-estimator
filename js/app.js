@@ -501,7 +501,7 @@ function _updateHeaderCompany() { _updateHeaderUser(); }
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
-  ['users','companies','settings','purchase','invoices','price','masters','pricelist'].forEach(function(pg){
+  ['users','companies','settings','purchase','invoices','price','masters','pricelist','profile'].forEach(function(pg){
     var ok = _pageAllowed(pg);
     document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o-app[data-app="'+pg+'"], .o-menu-item[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
@@ -905,6 +905,7 @@ function _pageAllowed(pg) {
     if (SalesUtils.ADMIN_PAGES.hasOwnProperty(pg)) return _userCan('manage_users');
     if (SalesUtils.STAFF_PAGES.hasOwnProperty(pg)) return _userCan('sales_admin');
     if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
+    if (pg === 'profile') return _userCan('edit_profile');       // Company Profile: the server grants edit_profile to admins only (a user and a manager never see it)
     return true;
   }
   if (!SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg)) return false;
@@ -1750,7 +1751,7 @@ function rQuotes() {
     if (canAdmin && q.status==='won') al.push({i:'invoice',l:'Create invoice',f:'createInv',c:'bB'});
     if (q.status==='invoiced' && _pageAllowed('invoices')) al.push({i:'invoice',l:'View invoice',f:'viewQuoteInvoice',c:'bB'});
     if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'bR'});
-    if (!canAdmin && _canDeleteDraft(q) && !_serverMode()) al.push({i:'void',l:'Delete my draft',f:'hardDeleteDraft',c:'bR'});   // server mode: numbers stay gapless, a draft is voided by a manager
+    if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'bR'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
     return '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
@@ -1857,7 +1858,9 @@ function _infoDialog(title, html) {
 function _quoteInvoices(q) { return (DB.invoices||[]).filter(function(i){ return _eqId(i.qid, q.id); }); }
 
 function voidQuote(id) {
-  if (!_needSalesAdmin()) return;
+  var _q0 = _byId(DB.quotes, id);
+  /* server mode: a user may void its OWN draft (database: set_quote_status, with a reason, refused when a purchase order exists) */
+  if (!(_serverMode() && _q0 && !_canSalesAdmin() && _canDeleteDraft(_q0)) && !_needSalesAdmin()) return;
   var q = _byId(DB.quotes, id);
   if (!q || q.status === 'void') return;
   var chk = _serverMode() ? SrvSales.voidPlan(q) : SalesUtils.quoteVoidCheck(q, DB.invoices, DB.purchases);      // rules are in js/sales-utils.js (tested); server mode: the database decides (409 with the reason)
@@ -1884,7 +1887,7 @@ function voidQuote(id) {
     (invs.length ? '<br>Its unpaid invoice <b>' + Safe.raw(invs.map(function(i){return esc(i.no);}).join(', ')) + '</b> will be voided too.' : '') +
     (purs.length ? '<br>' + purs.length + ' purchase list' + (purs.length>1?'s':'') + ' will be voided too.' : '');
   _reasonDialog({
-    title: 'Void quote', intro: intro, okLabel: 'Void quote',
+    title: _canSalesAdmin() ? 'Void quote' : 'Void my draft', intro: intro, okLabel: _canSalesAdmin() ? 'Void quote' : 'Void my draft',
     extra: canDelete ? '<button class="sm bR" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft that was never invoiced: remove it completely">Delete permanently</button>' : '',
     onOk: function(reason) { _doVoidQuote(q, reason); }
   });

@@ -1,6 +1,6 @@
 # Backup of Box Estimator - what must change in MySolar 360's backup (PROPOSAL, nothing edited)
 
-Status: proposal by the SQL track. The 360 repository and server are **not touched**; applying this needs the owner's OK (Plan Phase 3, safety rule 6) and belongs to step S13 (export + backup + restore rehearsal). Read from `scripts/backup_dump.sh` of the 360 repo (read-only).
+Status: proposal by the SQL track; refined and extended (file copy script, retention, rehearsal) in docs/PHASE3_BACKUP_RESTORE.md and tools/restore-rehearsal.md (S13). The 360 repository and server are **not touched**; applying this needs the owner's OK (Plan Phase 3, safety rule 6) and belongs to step S13 (export + backup + restore rehearsal). Read from `scripts/backup_dump.sh` of the 360 repo (read-only).
 
 ## The gap
 `scripts/backup_dump.sh` runs `pg_dump --schema=public` plus the data of `auth.users` / `auth.identities`. It therefore does **not** contain

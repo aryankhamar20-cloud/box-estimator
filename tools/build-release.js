@@ -3,11 +3,14 @@
  * Box Estimator - release builder (no dependencies, Node 14+).     DRAFT
  *
  *   node tools/build-release.js [--out dist] [--src .] [--release-id ID]
- *                               [--allow-dev-hook] [--quiet]
+ *                               [--allow-dev-hook] [--no-api] [--quiet]
  *
  * Builds the folder that is uploaded to the server from the repository:
  *   - copies ONLY a whitelist: index.html, css/, js/, (icons/ img/ images/ fonts/
- *     assets/), api/ (*.php, Phase 3) and a few root files (favicon, robots)
+ *     assets/), api/ (*.php: the PHP API, required; api/tests and any estimator-config*.php never) and a few root files (favicon, robots)
+ *   - writes the release's config.js:  window.ESTIMATOR_API = '/api';   (the page talks to its own /api, same origin)
+ *   - refuses an api/ file that can be executed directly (no ESTIMATOR_APP guard) and a release without api/index.php (--no-api for the self-test)
+ *   - estimator-config.php.example is documentation for the owner and stays OUT of the release (it lives next to the config on the server, not in the web root)
  *   - leaves out js/dev-seed.js, *.test.js, source maps, hidden files, and
  *     everything else (tests/ tools/ docs/ reference/ deploy/ AUDIT.md ...)
  *   - removes the <script src="js/dev-seed.js"> tag from the copied index.html
@@ -42,6 +45,9 @@ var cp = require('child_process');
 var INCLUDE_DIRS = ['css', 'js', 'icons', 'img', 'images', 'fonts', 'assets', 'api'];
 var INCLUDE_ROOT_FILES = ['index.html', 'config.js', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
 var REQUIRED_FILES = ['index.html'];
+var REQUIRED_API_FILES = ['api/index.php'];
+/* config.js of a release: the dev copy in the repository only explains itself in a comment */
+var RELEASE_CONFIG_JS = "/* Box Estimator runtime configuration. Written by tools/build-release.js for a release: the page talks to its own /api\n * (same origin, HttpOnly session cookie). No keys, passwords or user data belong in this file: it is public. */\nwindow.ESTIMATOR_API = '/api';\n";
 var ALLOWED_EXT = ['.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.txt', '.webmanifest'];
 var ALLOWED_EXT_API = ['.php'];                       /* only below api/ */
 var EXCLUDE_NAME = /^(dev-seed\.js|dev-hooks\.js|.*\.(test|spec)\.js|.*\.map|.*\.bak|.*\.orig|.*\.swp|.*\.md|thumbs\.db)$/i;
@@ -69,7 +75,7 @@ var HOOK_WINDOW = 14;      /* a localhost line within this many lines of a dev t
 /* Small helpers                                                        */
 /* ------------------------------------------------------------------ */
 function parseArgs(argv) {
-  var a = { out: 'dist', src: '.', releaseId: '', allowDevHook: false, quiet: false };
+  var a = { out: 'dist', src: '.', releaseId: '', allowDevHook: false, quiet: false, requireApi: true };
   for (var i = 2; i < argv.length; i++) {
     var k = argv[i];
     if (k === '--out') a.out = argv[++i];
@@ -77,6 +83,7 @@ function parseArgs(argv) {
     else if (k === '--release-id') a.releaseId = argv[++i];
     else if (k === '--allow-dev-hook') a.allowDevHook = true;
     else if (k === '--quiet') a.quiet = true;
+    else if (k === '--no-api') a.requireApi = false;
     else if (k === '-h' || k === '--help') { a.help = true; }
     else { console.error('Unknown option: ' + k); process.exit(2); }
   }
@@ -159,11 +166,18 @@ function build(opts) {
     if (INCLUDE_DIRS.indexOf(top) >= 0 || INCLUDE_ROOT_FILES.indexOf(s) >= 0) err('Symbolic link inside a release folder is not allowed: ' + s);
   });
   REQUIRED_FILES.forEach(function (f) { if (chosen.indexOf(f) < 0) err('Required file missing: ' + f); });
+  if (opts.requireApi !== false) REQUIRED_API_FILES.forEach(function (f) { if (chosen.indexOf(f) < 0) err('Required file missing: ' + f + ' (the release needs the PHP API; --no-api only for the self-test)'); });
   if (errors.length) return { ok: false, errors: errors, warnings: warnings };
 
   /* ---- 2. read, transform index.html, scan ---- */
   var data = {};            /* rel -> Buffer to write */
   chosen.forEach(function (rel) { data[rel] = fs.readFileSync(path.join(SRC, rel)); });
+  /* every api/ file but the front controller must refuse to run when reached directly (the guard line of each file) */
+  chosen.forEach(function (rel) {
+    if (rel.indexOf('api/') !== 0 || rel === 'api/index.php' || path.extname(rel).toLowerCase() !== '.php') return;
+    if (!/defined\(\s*['"]ESTIMATOR_APP['"]\s*\)/.test(data[rel].toString('utf8'))) err(rel + ': no ESTIMATOR_APP guard, so it could be run directly by its URL');
+  });
+  if (errors.length) return { ok: false, errors: errors, warnings: warnings };
 
   var removedSeedTag = false;
   var html = data['index.html'].toString('utf8');
@@ -220,9 +234,12 @@ function build(opts) {
     if (opts.allowDevHook) warn(msg + ' -- allowed only because of --allow-dev-hook. Delete the hook (the _applyDevSeed code in js/app.js) before the real deploy.');
     else err(msg + '. Delete the hook from the code (js/dev-seed.js itself is never shipped).');
   }
-  if (evalCount) warn('eval( appears ' + evalCount + ' time(s) in the JavaScript (AUDIT S3). The interim CSP then needs unsafe-eval.');
+  if (evalCount) warn('eval( appears ' + evalCount + ' time(s) in the JavaScript (AUDIT S3). The CSP (deploy/nginx/snippets) has no unsafe-eval, so that code would be blocked.');
   if (debuggerCount) warn('"debugger" statement found ' + debuggerCount + ' time(s).');
   if (errors.length) return { ok: false, errors: errors, warnings: warnings };
+
+  /* the release's own config.js (after the scan above, which still looks at the file in the repository) */
+  if (data['config.js']) data['config.js'] = Buffer.from(RELEASE_CONFIG_JS, 'utf8');
 
   /* ---- 3. stamp versions (hash of the final bytes of each referenced file) ---- */
   var hashOf = function (rel) { return sha256(data[rel]).slice(0, 10); };

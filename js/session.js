@@ -5,6 +5,8 @@
  *   - real login: email + password (show/hide, caps-lock hint, inline errors, "Forgot password" text link)
  *   - after login: bootstrap -> company (last used if allowed) -> js/app.js _completeLogin -> home menu
  *   - session expiry (401 anywhere): unsaved estimate is kept as a draft, back to the login screen with the reason
+ *   - temporary / reset password: a blocking "Choose a new password" dialog (cannot be dismissed, no navigation, only Sign out) at sign-in and
+ *     whenever any call answers 403 {code: must_change_password}
  *   - Sign out, Change password (user menu), company switch through the server
  *   - Users page (list, add / link an existing login, edit role + companies, reset password, deactivate / reactivate) and Companies page
  *     (list, add, rename, archive, restore, switch): admin only, the server enforces every rule and its sentences are shown as they come
@@ -53,6 +55,7 @@
     if (wired) return; wired = true;
     if (typeof Store.installUI === 'function') Store.installUI({ toast: toast });        /* progress bar + error toasts for every server call */
     Store.on('unauth', function () { onSessionExpired(); });
+    Store.on('mustchange', function () { showMustChange(null); });                    /* any call answered 403 must_change_password */
     Store.on('error', function (e) { if (e && e.kind === 'company') staleCompanyTab(e); });      /* 409: the company was switched in another tab */
   }
 
@@ -71,9 +74,11 @@
     showBootScreen('Loading Box Estimator', 'Checking your session...', false);
     return Store.me().then(function (p) {
       if (!p) { starting = false; showServerLogin(''); return null; }
-      return Store.bootstrap({ quiet: true }).then(enterServerSession).then(function () { starting = false; hideBootScreen(); });
+      var must = Store.session && Store.session.mustChange ? askNewPassword() : Promise.resolve();      /* a temporary password: choose a new one before anything loads */
+      return must.then(function () { return Store.bootstrap({ quiet: true }); }).then(enterServerSession).then(function () { starting = false; hideBootScreen(); });
     }).catch(function (e) {
       starting = false;
+      if (e && (e.cancelled || e.kind === 'mustchange')) return;                       /* signed out from the dialog / the dialog is open and carries on by itself */
       if (e && e.status === 401) { showServerLogin(''); return; }
       showBootScreen('Cannot reach the server', (e && e.kind === 'timeout') ? 'The server took too long to answer.' : (e && e.kind === 'network' ? 'Check your internet connection, then try again.' : Store.messageFor(e)), true);
     });
@@ -174,6 +179,8 @@
       if (btn) btn.textContent = 'Signing in...';
       return Store.login(email, pw).then(function () {
         var pf = $('sl-pass'); if (pf) pf.value = '';                   /* the password is not kept in the page */
+        return Store.session && Store.session.mustChange ? askNewPassword() : null;     /* the sign-in worked with a temporary password: the dialog comes first */
+      }).then(function () {
         return Store.bootstrap({ quiet: true });
       }).then(enterServerSession).then(function () {
         var ls = $('login-screen'); if (ls) ls.style.display = 'none';
@@ -182,6 +189,7 @@
     }).catch(function (e) {
       var pf = $('sl-pass'); if (pf) pf.value = '';
       if (btn) btn.textContent = 'Sign in';
+      if (e && (e.cancelled || e.kind === 'mustchange')) return;      /* signed out from the "new password" dialog, or the dialog is open */
       var text = (e && e.status === 401 && e.message) ? e.message : (e && e.noCompany ? e.message : Store.messageFor(e));
       if (e && e.status === 429) text = Store.messageFor(e);
       slErr(text);
@@ -199,8 +207,139 @@
     _draftChecked = false;
     try { _closeOverlays(); } catch (e) { /* ignore */ }
     CURRENT_USER = null;
-    showServerLogin('Your session ended. Sign in again to continue.' + (kept ? ' Your unsaved estimate was kept as a draft.' : ''), 'warn');
+    closeMustChange(true);
+    showServerLogin(Store.SESSION_ENDED + (kept ? ' Your unsaved estimate was kept as a draft.' : ''), 'warn');
   }
+  /* ── must change password: the blocking "Choose a new password" dialog ───────────────────────────────
+     Shown when the sign-in answered must_change_password (the admin typed or reset the password) and whenever any call is answered 403
+     {code: must_change_password}. It covers the whole page, is not a closable dialog (no X, no Escape, no click-away), keeps the keyboard inside
+     (the app behind it is inert) and offers exactly two things: set the new password, or sign out. The page behind it does nothing until the
+     server has accepted the new password (the server enforces the same rule on every route: this screen is the explanation, not the lock). */
+  var mcpOpen = false, mcpDone = null, mcpCancel = null;
+  function askNewPassword() {
+    return new Promise(function (resolve, reject) { showMustChange(resolve, function () { var c = new Error('Signed out.'); c.cancelled = true; reject(c); }); });
+  }
+  function mcpKeys(ev) {
+    var box = $('mcp-screen');
+    if (!mcpOpen || !box) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); return; }              /* nothing closes it */
+    var t = ev.target;
+    var inside = !!(t && typeof box.contains === 'function' && box.contains(t));
+    if (!inside) {                                                                                /* shortcuts of the page behind (command palette, new quote ...) are dead */
+      ev.stopPropagation();
+      if (ev.key === 'Tab') { ev.preventDefault(); var f = $('mcp-cur'); if (f && f.focus) f.focus(); }
+      else if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.length > 1) ev.preventDefault();
+    }
+  }
+  function showMustChange(done, cancel) {
+    if (!serverMode()) return;
+    if (done) mcpDone = done;
+    if (cancel) mcpCancel = cancel;
+    if (mcpOpen) return;
+    mcpOpen = true;
+    var ov = $('mcp-screen');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'mcp-screen';
+      ov.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--o-bg);z-index:10000;overflow:auto;';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.setAttribute('aria-labelledby', 'mcp-title');
+      document.body.appendChild(ov);
+    }
+    ov.style.display = 'flex';
+    var mark = Safe.raw(window.O_SOLAR_MARK || '');
+    ov.innerHTML = Safe.html`<div class="o-login">
+      <div class="o-login-logo"><span class="o-login-mark">${mark}</span>
+        <div class="o-login-word">MY SOLAR</div><div class="o-login-sub">Box Estimator 360</div></div>
+      <h1 id="mcp-title" class="sl-title">Choose a new password</h1>
+      <div class="sl-msg warn" role="status">Your password was set by an administrator. Choose your own before you continue. This is the same password you use for MySolar 360.</div>
+      <form id="mcp-form" class="sl-form" onsubmit="return doMustChange(event)" novalidate>
+        <label class="o-login-lbl" for="mcp-cur">Temporary password</label>
+        <input id="mcp-cur" name="current" class="finp" type="password" autocomplete="current-password" maxlength="200" required>
+        <label class="o-login-lbl sl-gap" for="mcp-new">New password</label>
+        <input id="mcp-new" name="new" class="finp" type="password" autocomplete="new-password" maxlength="72" placeholder="At least 8 characters" aria-describedby="mcp-err" required>
+        <label class="o-login-lbl sl-gap" for="mcp-new2">Repeat new password</label>
+        <input id="mcp-new2" name="new2" class="finp" type="password" autocomplete="new-password" maxlength="72" aria-describedby="mcp-err" required>
+        <div id="mcp-err" class="sl-err" role="alert" hidden></div>
+        <button type="submit" id="mcp-submit" class="bA sl-go">Save new password</button>
+        <div class="sl-foot"><a href="#" id="mcp-out" class="sl-link" onclick="return mcpSignOut(event)">Sign out</a></div>
+      </form>
+    </div>`;
+    var app = $('app'); if (app) { app.setAttribute('inert', ''); app.setAttribute('aria-hidden', 'true'); }
+    var ls = $('login-screen'); if (ls) { ls.setAttribute('inert', ''); ls.setAttribute('aria-hidden', 'true'); }
+    try { document.addEventListener('keydown', mcpKeys, true); } catch (e) { /* ignore */ }
+    setTimeout(function () { var f = $('mcp-cur'); if (f && f.focus) f.focus(); }, 30);
+  }
+  /* quiet: the dialog goes away because the person signed out or the session ended (the waiting sign-in is cancelled); otherwise the password was accepted */
+  function closeMustChange(quiet) {
+    if (!mcpOpen) return;
+    mcpOpen = false;
+    ['mcp-cur', 'mcp-new', 'mcp-new2'].forEach(function (id) { var f = $(id); if (f) f.value = ''; });   /* nothing of a password stays in the page */
+    var ov = $('mcp-screen'); if (ov) { ov.style.display = 'none'; ov.innerHTML = Safe.html``; }
+    var app = $('app'); if (app) { app.removeAttribute('inert'); app.removeAttribute('aria-hidden'); }
+    var ls = $('login-screen'); if (ls) { ls.removeAttribute('inert'); ls.removeAttribute('aria-hidden'); }
+    try { document.removeEventListener('keydown', mcpKeys, true); } catch (e) { /* ignore */ }
+    if (quiet) { mcpDone = null; if (mcpCancel) { var c = mcpCancel; mcpCancel = null; c(); } }
+  }
+  function mcpErr(text) {
+    var er = $('mcp-err'); if (!er) return;
+    er.textContent = text || '';
+    if (text) er.removeAttribute('hidden'); else er.setAttribute('hidden', '');
+  }
+  function doMustChange(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var cur = ($('mcp-cur') || {}).value || '', nw = ($('mcp-new') || {}).value || '', nw2 = ($('mcp-new2') || {}).value || '';
+    mcpErr('');
+    if (!cur) { mcpErr('Enter the temporary password you were given.'); var a = $('mcp-cur'); if (a && a.focus) a.focus(); return false; }
+    if (nw.length < 8) { mcpErr('The new password must be at least 8 characters.'); var b = $('mcp-new'); if (b && b.focus) b.focus(); return false; }
+    if (nw.length > 72) { mcpErr('The new password can be at most 72 characters.'); return false; }
+    if (nw !== nw2) { mcpErr('The two new passwords do not match.'); var c = $('mcp-new2'); if (c && c.focus) c.focus(); return false; }
+    if (nw === cur) { mcpErr('Choose a different password from the temporary one.'); return false; }
+    var btn = $('mcp-submit');
+    Store.guard(btn || 'mcp-submit', function () {
+      if (btn) btn.textContent = 'Saving...';
+      return Store.changePassword(cur, nw).then(function () {
+        ['mcp-cur', 'mcp-new', 'mcp-new2'].forEach(function (id) { var f = $(id); if (f) f.value = ''; });
+        if (btn) btn.textContent = 'Save new password';
+        if (Store.session && Store.session.mustChange) {                       /* the password changed but the server could not lift the lock */
+          mcpErr('Your password was changed, but your account could not be unlocked just now. Try again, or ask your administrator.');
+          return;
+        }
+        var after = mcpDone;
+        mcpDone = null; mcpCancel = null;
+        closeMustChange(false);
+        toast('Password changed.', 'success');
+        if (after) after();
+        else if (CURRENT_USER) refreshPermissions();                                    /* the lock came up in the middle of the session: carry on */
+        else serverBoot();
+      });
+    }).catch(function (e) {
+      if (btn) btn.textContent = 'Save new password';
+      ['mcp-cur', 'mcp-new', 'mcp-new2'].forEach(function (id) { var f = $(id); if (f) f.value = ''; });
+      if (e && e.status === 401) {
+        /* wrong temporary password, or the session ended: ask the server which */
+        Store.me().then(function (p) {
+          if (!p) { Store.clearSession(); closeMustChange(true); showServerLogin(Store.SESSION_ENDED, 'warn'); }
+          else mcpErr('The temporary password is not correct.');
+        }, function () { mcpErr(Store.messageFor(e)); });
+        return;
+      }
+      mcpErr((e && e.fields && e.fields.new_password) || Store.messageFor(e));
+    });
+    return false;
+  }
+  function mcpSignOut(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var done = function () {
+      closeMustChange(true);
+      CURRENT_USER = null;
+      showServerLogin('');
+    };
+    try { Store.logout().then(done, done); } catch (e) { done(); }                       /* the session is cleared locally either way */
+    return false;
+  }
+
   function serverSignOut() {
     try { Store.logout(); } catch (e) { /* the session is cleared locally either way */ }
   }
@@ -648,6 +787,7 @@
   window.slCaps = slCaps; window.slTogglePw = slTogglePw; window.slForgot = slForgot;
   window.onSessionExpired = onSessionExpired; window.serverSignOut = serverSignOut;
   window.openChangePassword = openChangePassword; window.saveChangePassword = saveChangePassword;
+  window.doMustChange = doMustChange; window.mcpSignOut = mcpSignOut; window.showMustChange = showMustChange; window.closeMustChange = closeMustChange;
   window.serverSwitchCompany = serverSwitchCompany; window.serverUsersPage = serverUsersPage;
   window.serverAddUser = serverAddUser; window.serverEditUser = serverEditUser; window.srvAddUserSave = srvAddUserSave; window.srvEditUserSave = srvEditUserSave; window.srvSetActive = srvSetActive;
   window.srvResetPassword = srvResetPassword; window.srvResetSave = srvResetSave; window.srvGenPw = srvGenPw; window.srvCopySecret = srvCopySecret; window.srvRoleChanged = srvRoleChanged; window.srvReloadUsers = srvReloadUsers;

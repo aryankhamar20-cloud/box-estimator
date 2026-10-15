@@ -21,7 +21,7 @@ var MUTATIONS = [
   { name: 'void rules: payments no longer block the void of a quote', file: 'tools/mock/quotes.js',
     from: "if (chk.reason === 'paid') throw conflict(", to: "if (false) throw conflict(", tests: ['srv-sales', 'mock-api-sales'] },
   { name: 'number allocation: the server hands out the same number again', file: 'tools/mock/quotes.js',
-    from: "      var n = SU.nextQuoteNo(counters.quoteBy[SU.prefixKey(set.quote_prefix)], flat, set.quote_prefix);\n      no = n.no;", to: "      no = 'Q-0001';", tests: ['srv-sales', 'mock-api-sales'] },
+    from: "        counters[key] = (counters[key] || 0) + 1;", to: "        counters[key] = 1;", tests: ['srv-sales', 'mock-api-sales'] },
   { name: 'number allocation: the browser sends its own number for every new quote', file: 'js/srv-sales.js',
     from: "    var typed = SS.typedNo(); if (typed) body.qno = typed;", to: "    var typed = SS.typedNo() || 'Q-9999'; body.qno = typed;", tests: ['srv-sales'] }
 ];

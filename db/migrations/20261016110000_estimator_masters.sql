@@ -219,6 +219,16 @@ create table if not exists estimator.pricelist_assignments (
 );
 create index if not exists est_pricelist_assign_list_idx on estimator.pricelist_assignments (company_id, pricelist_id);
 
+-- v_pricelists: the pricelists list with the number of prices in each. price_count is NULL for role user
+-- (a count of cost prices is cost information, and the user cannot read the cost rows anyway). security_invoker:
+-- the same RLS as the table; SELECT only. pricelists.* already contains created_at.
+create or replace view estimator.v_pricelists with (security_invoker = on) as
+select p.*,
+       case when estimator.can_see_cost()
+            then (select count(*) from estimator.pricelist_prices pp where pp.pricelist_id = p.id and pp.company_id = p.company_id)::integer
+       end as price_count
+  from estimator.pricelists p;
+
 -- ── RLS, stamps, audit ──────────────────────────────────────────────────────
 -- Read: every active member of the company. Write: manager/admin of an active company.
 -- Cost-side tables: read AND write only for can_see_cost().
@@ -248,6 +258,8 @@ grant select, insert, update, delete on
   estimator.pricelists, estimator.pricelist_prices, estimator.pricelist_assignments
   to authenticated;
 -- (company_id, created_*, updated_* are owned by the stamp trigger: a client value is overwritten or refused.)
+
+grant select on estimator.v_pricelists to authenticated;
 
 -- ── Sell prices for role `user` (and everyone) ──────────────────────────────
 -- sell = round(cost x (100 + default markup) / 100, 2); a pricelist price wins
