@@ -24,6 +24,8 @@
  *   api.checkKeys(body, allowed) api.str(v,name,max,required) api.field(name,msg) api.bad(msg,fields) api.forbidden api.notFound api.conflict(msg,code)
  *   api.stampNow() api.uuid() api.today() api.round2() api.clone() api.isObj()      ids / times / dates (api.today() follows POST /api/_mock/clock)
  *   api.audit(c, action, entity, entityId, detail)                      one row in the activity log (GET activity reads it)
+ *   multipart/form-data (documents, logo): c.body = the text fields, c.file = { field, filename, type, data: Buffer } | null, c.multipart = true; body cap 8 MB (JSON stays 1 MB)
+ *   a handler may answer bytes:  return { _raw: { status: 200, headers: {'Content-Type': ...}, body: Buffer } }
  *   api.lib = { SalesUtils, Totals }      js/sales-utils.js and js/totals.js: the mock reuses the app's own rules, nothing is re-implemented
  *
  * TEST ACCOUNTS (fake values for this mock only; they mean nothing anywhere else):
@@ -80,6 +82,28 @@ function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
 function field(name, msg) { var o = {}; o[name] = msg; return o; }
+
+/* multipart/form-data -> { fields: {name: text}, file: {field, filename, type, data: Buffer} | null }  (null = malformed). One file at most. */
+function parseMultipart(buf, ctype) {
+  var m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(ctype); if (!m) return null;
+  var CRLF = Buffer.from('\r\n'), delim = Buffer.from('--' + (m[1] || m[2]).trim()), out = { fields: {}, file: null }, pos = buf.indexOf(delim);
+  if (pos !== 0) return null;
+  for (;;) {
+    pos += delim.length;
+    if (buf.slice(pos, pos + 2).toString() === '--') return out;
+    if (buf.slice(pos, pos + 2).toString() !== '\r\n') return null;
+    pos += 2;
+    var hEnd = buf.indexOf('\r\n\r\n', pos); if (hEnd < 0) return null;
+    var head = buf.slice(pos, hEnd).toString('utf8'), next = buf.indexOf(Buffer.concat([CRLF, delim]), hEnd + 4);
+    if (next < 0) return null;
+    var data = buf.slice(hEnd + 4, next);
+    var nm = /name="([^"]*)"/i.exec(head), fn = /filename="([^"]*)"/i.exec(head), ty = /content-type:\s*([^\r\n;]+)/i.exec(head);
+    if (!nm) return null;
+    if (fn) { if (out.file) return null; out.file = { field: nm[1], filename: fn[1], type: ty ? ty[1].trim().toLowerCase() : '', data: data }; }
+    else out.fields[nm[1]] = data.toString('utf8');
+    pos = next + 2;
+  }
+}
 
 function createServer(opts) {
   opts = opts || {};
@@ -234,11 +258,13 @@ function createServer(opts) {
   function handleApi(req, res, urlObj) {
     var p = urlObj.pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
     var chunks = [], size = 0, aborted = false;
-    req.on('data', function (d) { size += d.length; if (size > 1048576) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
+    var multi = /^multipart\/form-data/i.test(String(req.headers['content-type'] || '')), cap = multi ? 8 * 1048576 : 1048576;
+    req.on('data', function (d) { size += d.length; if (size > cap) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
     req.on('end', function () {
       if (aborted) return;
-      var raw = Buffer.concat(chunks).toString('utf8'), body, parseErr = false;
-      if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
+      var buf = Buffer.concat(chunks), raw = multi ? '' : buf.toString('utf8'), body, parseErr = false, mp = null;
+      if (multi) { mp = parseMultipart(buf, String(req.headers['content-type'])); if (!mp) parseErr = true; else body = mp.fields; }
+      else if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
       var method = req.method.toUpperCase();
       if (p.indexOf('_mock/') === 0) return control(req, urlObj, p, body || {}, res);
       var delay = parseInt(urlObj.query.delay || req.headers['x-mock-delay'] || '0', 10) || 0;
@@ -255,7 +281,7 @@ function createServer(opts) {
             var code = parseInt(fs0, 10); finish(code);
             return send(res, code, code === 422 ? { error: 'Please correct the highlighted fields.', fields: { name: 'Mock failure.' } } : { error: code >= 500 ? 'The server had a problem.' : 'Mock failure.' });
           }
-          if (parseErr) throw bad('Send valid JSON.');
+          if (parseErr) throw bad(multi ? 'Send a valid form upload.' : 'Send valid JSON.');
           if (method !== 'GET' && method !== 'HEAD') {
             if (raw && !/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw bad('Send JSON.');
             var origin = req.headers.origin;
@@ -273,7 +299,7 @@ function createServer(opts) {
             var any = routes.some(function (r2) { return r2.re.test(p); });
             throw new HttpErr(any ? 405 : 404, any ? 'Method not allowed.' : 'No such route.');
           }
-          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, sess: sessionOf(req), user: null };
+          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, file: mp ? mp.file : null, multipart: !!mp, sess: sessionOf(req), user: null };
           c.user = c.sess ? userOf(c.sess) : null;
           if (p !== 'auth/login') {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
@@ -284,6 +310,11 @@ function createServer(opts) {
             }
           }
           var result = found.handler(c, params, res2);
+          if (result && result._raw) {
+            finish(result._raw.status || 200);
+            var rh = Object.assign({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, result._raw.headers || {});
+            res.writeHead(result._raw.status || 200, rh); return res.end(result._raw.body);
+          }
           if (result && result._status) { out.status = result._status; out.body = result.body === undefined ? null : result.body; } else out.body = result;
           if (res2.cookie) out.headers = { 'Set-Cookie': res2.cookie };
           finish(out.status);
