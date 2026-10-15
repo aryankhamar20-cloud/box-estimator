@@ -1303,13 +1303,13 @@ function rBreak(rows) {
   rows.forEach(r => { const p=gPr(r.pid); const c=p?p.cat:'Other'; cats[c]=(cats[c]||0)+r.tot; });
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
   if (!tot) return '';
-  const cols = ['#c8700a','#0b6960','#1848a0','#6b21a8','#0e7490','#b31818'];
-  return `<div class="dv"></div><div class="tx-xs fw7 tx-m mb2">COST BREAKDOWN</div>
+  // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so dark mode follows
+  return `<div class="dv"></div><div class="tx-xs fw6 tx-m mb2">COST BREAKDOWN</div>
   ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>`<div class="br-r">
-    <div style="width:7px;height:7px;border-radius:50%;background:${Safe.css(cols[i%cols.length])};flex-shrink:0"></div>
-    <div class="f1 tx-xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c)}</div>
-    <div class="br-bar"><div class="br-fill" style="width:${(v/tot*100).toFixed(0)}%;background:${Safe.css(cols[i%cols.length])}"></div></div>
-    <div class="mono" style="font-size:11px;min-width:58px;text-align:right">₹${fmt(v)}</div>
+    <span class="br-dot chbg-${i%6}"></span>
+    <div class="f1 tx-xs truncate">${esc(c)}</div>
+    <div class="br-bar"><div class="br-fill chbg-${i%6}" style="width:${(v/tot*100).toFixed(0)}%"></div></div>
+    <div class="mono tx-xs tx-r br-amt">\u20b9${fmt(v)}</div>
   </div>`).join('')}`;
 }
 
@@ -2989,14 +2989,14 @@ function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
     var cost=bomCostOf(b);
     var isAct=i===BLD.activeBom;
-    return '<div style="display:flex;align-items:center">'+
-      '<div onclick="switchBOM('+i+')" style="padding:8px 14px 7px;cursor:pointer;font-size:12.5px;font-weight:'+(isAct?'700':'500')+';color:'+(isAct?'var(--A)':'var(--t2)')+';border-bottom:'+(isAct?'2.5px solid var(--A)':'2.5px solid transparent')+';white-space:nowrap;display:flex;align-items:center;gap:5px">'+
-        esc(b.name)+(_userCan('view_cost')?'<span style="font-size:10.5px;opacity:.6;font-family:monospace">\u20b9'+fmt(cost)+'</span>':'')+
-      '</div>'+
-      (BLD.boms.length>1?'<button onclick="removeBOM('+i+')" style="border:none;background:none;cursor:pointer;color:var(--R);font-size:12px;padding:3px 4px;opacity:.5" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.5">\u00d7</button>':'')+
+    return '<div class="bom-tab'+(isAct?' on':'')+'">'+
+      '<button type="button" class="bom-tab-btn"'+(isAct?' aria-current="true"':'')+' onclick="switchBOM('+i+')">'+
+        esc(b.name)+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmt(cost)+'</span>':'')+
+      '</button>'+
+      (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">\u00d7</button>':'')+
     '</div>';
   }).join('')+
-  '<button onclick="addBOM()" style="border:none;background:none;cursor:pointer;color:var(--A);font-size:13px;padding:8px 12px;font-weight:700;white-space:nowrap">+ Add BOM</button>';
+  '<button type="button" class="bom-tab-add" onclick="addBOM()">+ Add BOM</button>';
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -3006,10 +3006,10 @@ function bomTabsHtml(){
 function bomCostBreakdown(bomOrTmpl, marginPct) {
   // Works for both DB.boms template and BLD.boms[i] entry. INTERNAL view: shows cost and markup.
   // Numbers come from computeTotals (one box), the same function as every other screen.
-  if (!_userCan('view_cost')) return '<div style="text-align:center;padding:20px;color:var(--t3)">Cost details are visible to admin and manager only.</div>';
+  if (!_userCan('view_cost')) return '<div class="tx-c tx-m p4">Cost details are visible to admin and manager only.</div>';
   var items = bomOrTmpl.items || [];
   var mk = (marginPct !== undefined && marginPct !== null) ? marginPct : BLD.margin;
-  if (items.length === 0) return '<div style="text-align:center;padding:20px;color:var(--t3)">No components</div>';
+  if (items.length === 0) return '<div class="tx-c tx-m p4">No components</div>';
   var isTmpl = !!bomOrTmpl.cat && !bomOrTmpl.name;   // template items carry an optional `rate` override only
   var T = computeTotals([{ qty: 1, items: items.map(function (it) {
     return { qty: it.qty, rate: isTmpl ? tmplRate(it) : effRate(it), markup: numOr(it.mr, undefined) };
@@ -3018,44 +3018,44 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
 
   var rows = items.map(function(it, i) {
     var p = gPr(it.pid), b = gB(it.bid), li = L.items[i];
-    return '<tr style="border-bottom:1px solid var(--bdr)">' +
-      '<td style="padding:7px 10px;color:var(--t3);font-size:11px;text-align:center">'+(i+1)+'</td>'+
-      '<td style="padding:7px 10px">' +
-        '<div style="font-weight:600;font-size:12.5px;color:var(--t0)">'+(p?esc(p.n):esc(it.pid))+'</div>'+
-        (p&&p.spec?'<div style="font-size:10px;color:var(--t3);margin-top:1px">'+esc(p.spec)+'</div>':'')+
+    return '<tr>' +
+      '<td class="tx-c tx-m tx-xs">'+(i+1)+'</td>'+
+      '<td>' +
+        '<div class="fw6">'+(p?esc(p.n):esc(it.pid))+'</div>'+
+        (p&&p.spec?'<div class="tx-xs tx-m">'+esc(p.spec)+'</div>':'')+
       '</td>'+
-      '<td style="padding:7px 10px;font-size:12px;color:var(--t2)">'+(b?esc(b.n):esc(it.bid))+'</td>'+
-      '<td style="padding:7px 10px;text-align:center;font-weight:600">'+esc(String(it.qty))+'</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;color:var(--t2)">₹'+fmtm(li.unitCost)+'</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:600;color:var(--t0)">₹'+fmtm(li.cost)+'</td>'+
-      '<td style="padding:7px 10px;text-align:center;font-size:12px;color:var(--A)">'+Safe.num(li.markup,0)+'%</td>'+
-      '<td style="padding:7px 10px;text-align:right;font-family:monospace;font-size:12.5px;font-weight:700;color:var(--T)">₹'+fmtm(li.amount)+'</td>'+
+      '<td class="tx-sm tx-m">'+(b?esc(b.n):esc(it.bid))+'</td>'+
+      '<td class="tx-c fw6">'+esc(String(it.qty))+'</td>'+
+      '<td class="mono tx-r tx-m">\u20b9'+fmtm(li.unitCost)+'</td>'+
+      '<td class="mono tx-r fw6">\u20b9'+fmtm(li.cost)+'</td>'+
+      '<td class="tx-c tA">'+Safe.num(li.markup,0)+'%</td>'+
+      '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(li.amount)+'</td>'+
     '</tr>';
   }).join('');
 
   var totalCost = L.unitCost, totalSell = L.unitSell;
   var mkPct = totalCost > 0 ? Math.round((totalSell - totalCost) / totalCost * 1000) / 10 : 0;
 
-  return '<div style="overflow-x:auto">'+
-    '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
-      '<thead><tr style="background:var(--s2);border-bottom:2px solid var(--bdr)">'+
-        '<th style="padding:7px 10px;text-align:center;width:28px;font-size:10px;font-weight:700;color:var(--t2)">#</th>'+
-        '<th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--t2)">Component</th>'+
-        '<th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--t2);width:90px">Brand</th>'+
-        '<th style="padding:7px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--t2);width:40px">Qty</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:80px">Cost rate ₹</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--t2);width:90px">Cost ₹</th>'+
-        '<th style="padding:7px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--A);width:55px">Markup%</th>'+
-        '<th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;color:var(--T);width:90px">Sell ₹</th>'+
+  return '<div class="tbl-x">'+
+    '<table class="dlg-tbl">'+
+      '<thead><tr>'+
+        '<th class="tx-c w28">#</th>'+
+        '<th>Component</th>'+
+        '<th class="w90">Brand</th>'+
+        '<th class="tx-c w40">Qty</th>'+
+        '<th class="tx-r w80">Cost rate \u20b9</th>'+
+        '<th class="tx-r w90">Cost \u20b9</th>'+
+        '<th class="tx-c w55 tA">Markup%</th>'+
+        '<th class="tx-r w90 tT">Sell \u20b9</th>'+
       '</tr></thead>'+
       '<tbody>'+rows+'</tbody>'+
       '<tfoot>'+
-        '<tr style="background:var(--s2);border-top:2px solid var(--bdr)">'+
-          '<td colspan="4" style="padding:8px 10px;font-weight:800;color:var(--t0)">TOTAL (1 box)</td>'+
-          '<td style="padding:8px 10px;text-align:right;font-size:10px;color:var(--t3)">'+items.length+' items</td>'+
-          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:13px;font-weight:700;color:var(--t0)">₹'+fmtm(totalCost)+'</td>'+
-          '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:var(--A)">'+mkPct+'%</td>'+
-          '<td style="padding:8px 10px;text-align:right;font-family:monospace;font-size:14px;font-weight:800;color:var(--T)">₹'+fmtm(totalSell)+'</td>'+
+        '<tr class="dlg-tot">'+
+          '<td colspan="4">TOTAL (1 box)</td>'+
+          '<td class="tx-r tx-xs tx-m">'+items.length+' items</td>'+
+          '<td class="mono tx-r">\u20b9'+fmtm(totalCost)+'</td>'+
+          '<td class="tx-c tA">'+mkPct+'%</td>'+
+          '<td class="mono tx-r tT">\u20b9'+fmtm(totalSell)+'</td>'+
         '</tr>'+
       '</tfoot>'+
     '</table>'+
@@ -3064,10 +3064,10 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
 
 function showBomBreakdown(tmplId) {
   var t = gBom(tmplId); if (!t) return;
-  if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
+  if (!_userCan('view_cost')) { toast('Cost details are visible to admin and manager only', 'warning'); return; }
   openMo(
-    '📊 Cost Breakdown — '+t.n,   // dialog title is set with textContent: no esc() here
-    '<div style="font-size:12px;color:var(--t2);margin-bottom:10px">'+esc(t.specs)+'</div>'+
+    'Cost Breakdown \u2014 '+t.n,   // dialog title is set with textContent: no esc() here
+    '<div class="tx-sm tx-m mb3">'+esc(t.specs)+'</div>'+
     bomCostBreakdown(t, BLD.margin),
     null
   );
@@ -3076,10 +3076,10 @@ function showBomBreakdown(tmplId) {
 
 function showBomBreakdownForQuote(bomIdx) {
   var bom = BLD.boms[bomIdx]; if (!bom) return;
-  if (!_userCan('view_cost')) { toast('⚠ Cost details are visible to admin and manager only'); return; }
+  if (!_userCan('view_cost')) { toast('Cost details are visible to admin and manager only', 'warning'); return; }
   var mgn = (bom.margin!==null&&bom.margin!==undefined) ? bom.margin : BLD.margin;
   openMo(
-    '📊 Cost Breakdown — '+bom.name,   // dialog title is set with textContent: no esc() here
+    'Cost Breakdown \u2014 '+bom.name,   // dialog title is set with textContent: no esc() here
     bomCostBreakdown(bom, mgn),
     null
   );
@@ -3198,29 +3198,29 @@ function s1Preview(tmplId){
   var cost=tmplCost(t);
   var rows=t.items.map(function(it,idx){
     var p=gPr(it.pid),b=gB(it.bid),r=tmplRate(it);
-    return '<tr style="border-bottom:1px solid var(--bdr)">'+
-      '<td style="padding:5px 8px;color:var(--t3);font-size:11px">'+(idx+1)+'</td>'+
-      '<td style="padding:5px 8px;font-weight:600;font-size:12.5px">'+(p?esc(p.n):esc(it.pid))+'</td>'+
-      '<td style="padding:5px 8px;font-size:11px;color:var(--t2)">'+(p?esc(p.spec):'')+'</td>'+
-      '<td style="padding:5px 8px;font-size:12px">'+(b?esc(b.n):esc(it.bid))+'</td>'+
-      '<td style="padding:5px 8px;text-align:center">'+esc(String(it.qty))+'</td>'+
-      (vc?'<td style="padding:5px 8px;text-align:right;font-family:monospace'+(r===0?';color:var(--R)':'')+'">'+(r===0?'\u2014':'\u20b9'+fmtm(r))+'</td>'+
-      '<td style="padding:5px 8px;text-align:right;font-family:monospace;font-weight:600">\u20b9'+fmtm(round2(it.qty*r))+'</td>':'')+
+    return '<tr>'+
+      '<td class="tx-m tx-xs">'+(idx+1)+'</td>'+
+      '<td class="fw6">'+(p?esc(p.n):esc(it.pid))+'</td>'+
+      '<td class="tx-xs tx-m">'+(p?esc(p.spec):'')+'</td>'+
+      '<td class="tx-sm">'+(b?esc(b.n):esc(it.bid))+'</td>'+
+      '<td class="tx-c">'+esc(String(it.qty))+'</td>'+
+      (vc?'<td class="mono tx-r'+(r===0?' tR':'')+'">'+(r===0?'\u2014':'\u20b9'+fmtm(r))+'</td>'+
+      '<td class="mono tx-r fw6">\u20b9'+fmtm(round2(it.qty*r))+'</td>':'')+
     '</tr>';
   }).join('');
   openMo(t.n+' \u2014 Preview',   // title is set with textContent: no esc() here
-    '<div style="color:var(--t2);font-size:12px;margin-bottom:10px">'+esc(t.specs)+'</div>'+
-    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
-    '<thead style="background:var(--s2)"><tr>'+
-      '<th style="padding:5px 8px">#</th><th style="padding:5px 8px">Component</th>'+
-      '<th style="padding:5px 8px">Spec</th><th style="padding:5px 8px">Brand</th>'+
-      '<th style="padding:5px 8px;text-align:center">Qty</th>'+
-      (vc?'<th style="padding:5px 8px;text-align:right">Cost rate</th>'+
-      '<th style="padding:5px 8px;text-align:right">Total</th>':'')+
+    '<div class="tx-m tx-sm mb3">'+esc(t.specs)+'</div>'+
+    '<div class="tbl-x"><table class="dlg-tbl">'+
+    '<thead><tr>'+
+      '<th>#</th><th>Component</th>'+
+      '<th>Spec</th><th>Brand</th>'+
+      '<th class="tx-c">Qty</th>'+
+      (vc?'<th class="tx-r">Cost rate</th>'+
+      '<th class="tx-r">Total</th>':'')+
     '</tr></thead><tbody>'+rows+'</tbody>'+
-    (vc?'<tfoot><tr style="background:var(--Alt)">'+
-      '<td colspan="6" style="padding:7px 8px;text-align:right;font-weight:700;color:var(--Adk)">Total Landing</td>'+
-      '<td style="padding:7px 8px;text-align:right;font-family:monospace;font-weight:700;color:var(--A)">\u20b9'+fmtm(cost)+'</td>'+
+    (vc?'<tfoot><tr class="dlg-tot">'+
+      '<td colspan="6" class="tx-r">Total Landing</td>'+
+      '<td class="mono tx-r">\u20b9'+fmtm(cost)+'</td>'+
     '</tr></tfoot>':'')+'</table></div>',
     null);
 }
@@ -3231,13 +3231,13 @@ function s1Preview(tmplId){
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
   if(!BLD.boms||!BLD.boms.length){
-    return '<div class="card p4" style="text-align:center;padding:40px 24px">'+
-      '<div style="margin-bottom:12px">' + icon('doc', 'w-8 h-8 text-muted') + '</div>'+
-      '<div style="font-size:16px;font-weight:700;color:var(--t0);margin-bottom:8px">No BOMs in this quote yet</div>'+
-      '<div style="font-size:13px;color:var(--t2);margin-bottom:20px;line-height:1.6">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
-      '<div class="flex g2" style="justify-content:center">'+
-        '<button onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
-        '<button onclick="addBOM()" class="bA" style="padding:8px 14px;font-size:13px;font-weight:700">+ Add Custom BOM</button>'+
+    return '<div class="empty card">'+
+      '<div class="empty-ico">'+svgIcon('doc',32)+'</div>'+
+      '<div class="empty-title">No BOMs in this quote yet</div>'+
+      '<div class="empty-sub">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
+      '<div class="flex g2 jc mt3">'+
+        '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
+        '<button type="button" onclick="addBOM()" class="bA">+ Add Custom BOM</button>'+
       '</div>'+
     '</div>';
   }
@@ -3269,112 +3269,110 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
-      '<td style="color:var(--t3);font-size:11px;text-align:center">'+(i+1)+'</td>'+
-      '<td><select style="min-width:155px;font-size:12.5px;font-weight:600" onchange="onProd(this,'+Safe.num(r.id,0)+')">'+prodOpts2+'</select>'+
-        '<div style="font-size:9.5px;color:var(--t3);padding:1px 4px">'+(prod?esc(prod.spec):'')+'</div></td>'+
+      '<td class="bom-row-no">'+(i+1)+'</td>'+
+      '<td><select class="bom-sel-prod" onchange="onProd(this,'+Safe.num(r.id,0)+')">'+prodOpts2+'</select>'+
+        '<div class="bom-spec">'+(prod?esc(prod.spec):'')+'</div></td>'+
       '<td><select id="bbr'+Safe.num(r.id,0)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
-      '<td><input type="number" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+Safe.num(r.qty,0)+'" style="width:60px;text-align:center" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
-      (_userCan('view_cost')?'<td style="text-align:right"><div class="flex ic g1" style="justify-content:flex-end">'+
-        '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="'+(isC?'cr':'')+'" style="width:72px;text-align:right;font-size:12.5px" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
+      '<td><input type="number" class="bom-qty-in" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+Safe.num(r.qty,0)+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
+      (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
+        '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
         (isC?'<span class="rate-reset" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix">&#x21BA;</span>':'')+
       '</div></td>':'')+
-      '<td class="mono tx-r" id="bsell'+Safe.num(r.id,0)+'" style="min-width:60px;text-align:right;font-size:12px;color:var(--T)">\u20b9'+fmtm(rowSell)+'</td>'+
-      '<td><input value="'+esc(r.note||'')+'" placeholder="Note" style="font-size:11.5px;min-width:70px" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
-      '<td><button class="xs bR" onclick="delRow('+Safe.num(r.id,0)+')">\u00d7</button></td>'+
+      '<td class="mono tx-r tT bom-sell" id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(rowSell)+'</td>'+
+      '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><button type="button" class="xs bR" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')">\u00d7</button></td>'+
     '</tr>';
   }).join('');
 
   var allSumHtml=BLD.boms.length>1?
-    '<div class="card p4 mt3" style="background:var(--s2)">'+
+    '<div class="card p4 mt3 card-tint">'+
       '<div class="lbl mb2">All BOMs Combined</div>'+
-      '<table style="width:100%;font-size:12.5px;border-collapse:collapse">'+
-        '<thead><tr style="border-bottom:2px solid var(--bdr)">'+
-          '<th style="padding:4px 0;text-align:left;font-weight:700;color:var(--t2)">BOM</th>'+
-          '<th style="padding:4px 0;text-align:right;font-weight:700;color:var(--t2)">Items</th>'+
-          '<th style="padding:4px 0;text-align:right;font-weight:700;color:var(--t2)">Qty</th>'+
-          (_userCan('view_cost')?'<th style="padding:4px 0;text-align:right;font-weight:700;color:var(--t2)">Markup</th>'+
-          '<th style="padding:4px 0;text-align:right;font-weight:700;color:var(--t2)">Cost</th>':'')+
-          '<th style="padding:4px 0;text-align:right;font-weight:700;color:var(--t2)">Sell</th>'+
+      '<table class="mini-tbl">'+
+        '<thead><tr>'+
+          '<th>BOM</th><th class="tx-r">Items</th><th class="tx-r">Qty</th>'+
+          (_userCan('view_cost')?'<th class="tx-r">Markup</th><th class="tx-r">Cost</th>':'')+
+          '<th class="tx-r">Sell</th>'+
         '</tr></thead><tbody>'+
         all.bomSummaries.map(function(bs,i){
           var bmg=(bs.bom.margin!==null&&bs.bom.margin!==undefined)?bs.bom.margin:BLD.margin;
           var isAct=i===BLD.activeBom;
-          return '<tr style="border-bottom:1px solid var(--bdr);'+(isAct?'background:var(--Alt)':'')+'" onclick="switchBOM('+i+')" style="cursor:pointer">'+
-            '<td style="padding:4px 0;font-weight:'+(isAct?'700':'500')+';cursor:pointer">'+
-            '\u25b6 '+esc(bs.bom.name)+' <button onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" style="border:none;background:none;cursor:pointer;color:var(--B);font-size:10.5px;padding:1px 4px;font-family:inherit;font-weight:700">[\ud83d\udcca]</button>'+
+          return '<tr class="mini-row'+(isAct?' on':'')+'" tabindex="0" role="link" onclick="switchBOM('+i+')">'+
+            '<td class="'+(isAct?'fw6':'')+'">'+
+            esc(bs.bom.name)+' <button type="button" class="link-btn" aria-label="Cost breakdown" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()">'+svgIcon('chart',14)+'</button>'+
             '</td>'+
-            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+Safe.num(bs.bom.items.length,0)+'</td>'+
-            '<td style="padding:4px 0;text-align:right;color:var(--t2)">'+Safe.num(bs.bomQty,1)+'</td>'+
-            (_userCan('view_cost')?'<td style="padding:4px 0;text-align:right;color:var(--A)">'+Safe.num(bmg,0)+'%</td>'+
-            '<td style="padding:4px 0;text-align:right;font-family:monospace;color:var(--t2)">\u20b9'+fmtm(bs.cost)+'</td>':'')+
-            '<td style="padding:4px 0;text-align:right;font-family:monospace;font-weight:700;color:var(--T)">\u20b9'+fmtm(bs.sell)+'</td>'+
+            '<td class="tx-r tx-m">'+Safe.num(bs.bom.items.length,0)+'</td>'+
+            '<td class="tx-r tx-m">'+Safe.num(bs.bomQty,1)+'</td>'+
+            (_userCan('view_cost')?'<td class="tx-r tA">'+Safe.num(bmg,0)+'%</td>'+
+            '<td class="mono tx-r tx-m">\u20b9'+fmtm(bs.cost)+'</td>':'')+
+            '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(bs.sell)+'</td>'+
           '</tr>';
         }).join('')+
-        '<tr style="border-top:2px solid var(--bdr)">'+
-          '<td colspan="'+(_userCan('view_cost')?4:3)+'" style="padding:5px 0;font-weight:700">Combined Total</td>'+
-          (_userCan('view_cost')?'<td style="padding:5px 0;text-align:right;font-family:monospace;font-weight:700">\u20b9'+fmtm(all.totalCost)+'</td>':'')+
-          '<td style="padding:5px 0;text-align:right;font-family:monospace;font-weight:700;color:var(--T)">\u20b9'+fmtm(all.totalSell)+'</td>'+
+        '<tr class="mini-tot">'+
+          '<td colspan="'+(_userCan('view_cost')?4:3)+'">Combined Total</td>'+
+          (_userCan('view_cost')?'<td class="mono tx-r">\u20b9'+fmtm(all.totalCost)+'</td>':'')+
+          '<td class="mono tx-r tT">\u20b9'+fmtm(all.totalSell)+'</td>'+
         '</tr>'+
       '</tbody></table></div>':
     '';
 
-  return '<div class="bld-grid-2col" style="display:grid;grid-template-columns:1fr 295px;gap:16px;align-items:start">'+
+  var canTpl=_userCan('edit_masters');   // saving a template changes the masters: admin and manager only
+  return '<div class="bld-grid-2col">'+
     '<div>'+
       '<div class="card p4 mb3">'+
         '<div class="lbl mb2">Quotation Details</div>'+
-        '<div class="gr3 bld-hdr-grid" style="gap:8px;margin-bottom:8px">'+
+        '<div class="gr3 g2 mb2 bld-hdr-grid">'+
           '<div><span class="lbl">Quote No.</span><input id="b-qno" value="'+esc(BLD.qno)+'" oninput="BLD.qno=this.value"></div>'+
           '<div><span class="lbl">Date</span><input type="date" id="b-dt" value="'+esc(BLD.date)+'" oninput="BLD.date=this.value"></div>'+
           '<div><span class="lbl">Title</span><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
-        '<div class="gr2" style="gap:8px">'+
+        '<div class="gr2 g2">'+
           '<div><span class="lbl">Customer</span><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
           '<div><span class="lbl">Project / Site</span><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
-      '<div class="card" style="overflow:hidden">'+
-        '<div style="display:flex;align-items:center;border-bottom:1.5px solid var(--bdr);overflow-x:auto;background:var(--s1)">'+
+      '<div class="card">'+
+        '<div class="bom-tabs">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input value="'+esc(bom.name)+'" style="border:none;background:transparent;font-weight:700;font-size:13px;color:var(--t0);outline:none;min-width:80px;max-width:160px" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m" style="white-space:nowrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl" style="margin:0;white-space:nowrap">QTY</span>'+'<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+'<button onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" style="width:36px;text-align:center;font-size:12.5px;font-weight:700;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:2px 0" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)" style="border:none;background:var(--s1);cursor:pointer;padding:2px 8px;font-size:14px;line-height:1;color:var(--t1);font-weight:700">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl" style="margin:0;white-space:nowrap">&#8226; BOM MARKUP%</span>'+'<input type="number" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" style="width:52px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" style="font-size:12px;max-width:120px;padding:3px 8px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--s0)"><option value="">Batch Brand&hellip;</option>'+ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button class="sm" onclick="batchBrand()">Apply</button>'+'<button class="sm" onclick="addRow()">+ Row</button>'+'<button class="sm bR" onclick="clearBom()">Clear</button>'+'<button class="sm" onclick="saveBomAsTemplate()" title="Save as template">&#128190; Tmpl</button>'+'<button class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">&#8635; Refresh prices</button>'+(_userCan('view_cost')?'<button class="sm bB" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">&#128202; Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
-          '<div style="overflow-x:auto"><table class="bom-t" id="bom-table">'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>'+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+          '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
-              '<th style="width:22px">#</th><th style="min-width:155px">Product</th>'+
-              '<th style="min-width:100px">Brand</th><th style="width:55px;text-align:center">Qty</th>'+
-              (_userCan('view_cost')?'<th style="width:90px;text-align:right">Cost rate \u20b9</th>':'')+
-              '<th style="width:85px;text-align:right">Sell \u20b9</th>'+
-              '<th style="min-width:80px">Note</th><th style="width:28px"></th>'+
+              '<th class="w22">#</th><th class="mw155">Product</th>'+
+              '<th class="mw100">Brand</th><th class="w55 tx-c">Qty</th>'+
+              (_userCan('view_cost')?'<th class="w90 tx-r">Cost rate \u20b9</th>':'')+
+              '<th class="w85 tx-r">Sell \u20b9</th>'+
+              '<th class="mw80">Note</th><th class="w28"></th>'+
             '</tr></thead>'+
             '<tbody id="bom-tb">'+rowsHtml+'</tbody>'+
           '</table></div>'+
-          '<button class="add-row-btn" onclick="addRow()">\uff0b Add Row</button>'
+          '<button type="button" class="add-row-btn" onclick="addRow()">\uff0b Add Row</button>'
         :
-          '<div class="empty" style="padding:24px">'+
-            '<div class="empty-ico">\ud83d\udccb</div>'+
-            '<div class="fw6">Empty BOM</div>'+
-            '<div class="tx-sm mt2">Add rows manually or go back to Step 1 to load a template</div>'+
-            '<button class="sm mt3" onclick="addRow()">+ Add Row</button>'+
+          '<div class="empty">'+
+            '<div class="empty-ico">'+svgIcon('doc',32)+'</div>'+
+            '<div class="empty-title">Empty BOM</div>'+
+            '<div class="empty-sub">Add rows manually or go back to Step 1 to load a template</div>'+
+            '<button type="button" class="sm mt3" onclick="addRow()">+ Add Row</button>'+
           '</div>'
         )+
       '</div>'+
       allSumHtml+
     '</div>'+
     '<div class="sum">'+
-      '<div class="fw7 tx-sm mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
-      (BLD.boms.length>1?'<div style="font-size:11.5px;color:var(--B);padding:5px 8px;background:var(--Blt);border-radius:var(--r);margin-bottom:4px">'+BLD.boms.length+' BOMs combined</div>':'')+
+      '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
+      (BLD.boms.length>1?'<div class="notice mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
-      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" style="cursor:pointer" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
-      '<div class="sum-total"><span class="fw7">NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
-      '<div class="tx-xs tx-m" style="margin-top:4px">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
+      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
+      '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
+      '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
       '<div class="mg-row"><input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
       rBreak(_allRows)+
-    '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
-      '<button class="sm bG" onclick="BLD.step=1;go(\'build\')">← Back</button>'+
-      '<div style="flex:1"></div>'+
-      '<button class="sm bT" onclick="saveBomAsTemplate()"> Save Template</button>'+
-      '<button class="bA sm" onclick="stepNext(2)">Pricing & Terms </button>'+
+    '<div class="step-foot">'+
+      '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
+      (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
+      '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
     '</div>'+
     '</div>'+
   '</div>';
@@ -3403,151 +3401,144 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     var bom = bs.bom;
     var bmg = (bom.margin !== null && bom.margin !== undefined) ? bom.margin : BLD.margin;
     var isActive = i === BLD.activeBom;
-    return '<tr style="border-bottom:1px solid var(--bdr);cursor:pointer;'+(isActive?'background:var(--Alt)':'')+'" onclick="switchBOM('+i+')">'+
-      '<td style="padding:9px 12px;font-weight:700;font-size:13px;color:var(--o-text)">'+
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
-        '▶ '+esc(bom.name)+(isActive?'<span class="tag tA" style="font-size:9.5px">Active</span>':'')+
-        (vc?'<button onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" style="border:none;background:var(--Blt);color:var(--B);cursor:pointer;font-size:10.5px;padding:2px 7px;border-radius:10px;font-family:inherit;font-weight:700" title="Cost breakdown">📊 Breakdown</button>':'')+
+    return '<tr class="bom-pick'+(isActive?' on':'')+'" tabindex="0" role="link" onclick="switchBOM('+i+')">'+
+      '<td>'+
+        '<div class="flex ic g2 wrap">'+
+        '<span class="fw6">'+esc(bom.name)+'</span>'+(isActive?'<span class="tag tA">Active</span>':'')+
+        (vc?'<button type="button" class="xs" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+
         '</div>'+
       '</td>'+
-      '<td style="padding:9px 12px;text-align:center;font-weight:600;color:var(--t2)">'+Safe.num(bom.items.length,0)+'</td>'+
-      '<td style="padding:8px 10px;text-align:center">'+
-        '<div style="display:inline-flex;align-items:center;border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden">'+
-        '<button onclick="setBomQty('+i+',Math.max(1,(BLD.boms['+i+'].qty||1)-1));event.stopPropagation()" style="border:none;background:var(--s2);cursor:pointer;padding:3px 7px;font-size:13px;line-height:1;font-weight:700;color:var(--t1)">−</button>'+
-        '<input type="number" id="s3-bom-qty-'+i+'" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" step="1" style="width:42px;text-align:center;border:none;border-left:1.5px solid var(--bdr);border-right:1.5px solid var(--bdr);padding:3px 0;background:var(--sf);font-family:var(--ft);font-size:13px;font-weight:700" onchange="setBomQty('+i+',this.value);event.stopPropagation()" oninput="setBomQty('+i+',this.value,true);event.stopPropagation()" onclick="event.stopPropagation()">'+
-        '<button onclick="setBomQty('+i+',(BLD.boms['+i+'].qty||1)+1);event.stopPropagation()" style="border:none;background:var(--s2);cursor:pointer;padding:3px 7px;font-size:13px;line-height:1;font-weight:700;color:var(--t1)">+</button>'+
+      '<td class="tx-c tx-m">'+Safe.num(bom.items.length,0)+'</td>'+
+      '<td class="tx-c">'+
+        '<div class="stepper">'+
+        '<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty('+i+',Math.max(1,(BLD.boms['+i+'].qty||1)-1));event.stopPropagation()">\u2212</button>'+
+        '<input type="number" id="s3-bom-qty-'+i+'" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" step="1" aria-label="BOM quantity" onchange="setBomQty('+i+',this.value);event.stopPropagation()" oninput="setBomQty('+i+',this.value,true);event.stopPropagation()" onclick="event.stopPropagation()">'+
+        '<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty('+i+',(BLD.boms['+i+'].qty||1)+1);event.stopPropagation()">+</button>'+
         '</div>'+
       '</td>'+
       (vc?
-      '<td style="padding:9px 12px;text-align:center">'+
-        '<div style="display:flex;align-items:center;justify-content:center;gap:4px">'+
-          '<input type="number" value="'+Safe.num(bmg,0)+'" min="0" max="100" '+
-            'style="width:56px;text-align:center;padding:4px 6px;background:var(--Alt);font-family:var(--ft);font-size:13px;font-weight:700;border:1.5px solid var(--A);border-radius:var(--r);color:var(--Adk)" '+
-            'title="BOM markup % on cost" '+
+      '<td class="tx-c">'+
+        '<div class="flex ic jc g1">'+
+          '<input type="number" class="mk-in" value="'+Safe.num(bmg,0)+'" min="0" max="100" '+
+            'title="BOM markup % on cost" aria-label="BOM markup percent" '+
             'onchange="setBomMargin('+i+',this.value)" '+
             'onclick="event.stopPropagation()">'+
-          '<span style="font-size:12px;font-weight:700;color:var(--A)">%</span>'+
+          '<span class="tA fw6">%</span>'+
         '</div>'+
       '</td>'+
-      '<td style="padding:9px 12px;text-align:right;font-family:var(--mn,monospace);font-size:13px;color:var(--t2)" id="s3-bom-ucost-'+i+'">₹'+fmtm(bs.unitCost)+'</td>':'')+
-      '<td style="padding:9px 12px;text-align:right;font-family:var(--mn,monospace);font-size:13px;color:var(--t1)" id="s3-bom-usell-'+i+'">₹'+fmtm(bs.unitSell)+'</td>'+
-      '<td style="padding:9px 12px;text-align:right;font-family:var(--mn,monospace);font-size:14px;font-weight:700;color:var(--T)" id="s3-bom-sell-'+i+'">₹'+fmtm(bs.sell)+'</td>'+
+      '<td class="mono tx-r tx-m" id="s3-bom-ucost-'+i+'">\u20b9'+fmtm(bs.unitCost)+'</td>':'')+
+      '<td class="mono tx-r" id="s3-bom-usell-'+i+'">\u20b9'+fmtm(bs.unitSell)+'</td>'+
+      '<td class="mono tx-r fw6 tT" id="s3-bom-sell-'+i+'">\u20b9'+fmtm(bs.sell)+'</td>'+
     '</tr>';
   }).join('');
 
-  /* charge rows live in their OWN tbody and are never re-rendered: only their text / visibility changes */
-  function chargeRow(id, label, bg, color, on, val) {
-    return '<tr id="'+esc(id)+'" style="border-bottom:1px solid var(--bdr);background:'+Safe.css(bg)+(on?'':';display:none')+'">'+
-      '<td colspan="'+(ncols-1)+'" style="padding:8px 14px;color:'+Safe.css(color)+';font-weight:700" id="'+esc(id)+'-l">'+esc(label)+'</td>'+
-      '<td style="padding:8px 12px;text-align:right;font-family:var(--mn,monospace);font-size:13px;font-weight:700;color:'+Safe.css(color)+'" id="'+esc(id)+'-v">'+esc(val)+'</td>'+
+  /* charge rows live in their OWN tbody and are never re-rendered: only their text / visibility changes (updSum toggles hidden) */
+  function chargeRow(id, label, cls, on, val) {
+    return '<tr id="'+esc(id)+'" class="chg-row '+Safe.attr(cls)+'"'+(on?'':' hidden')+'>'+
+      '<td colspan="'+(ncols-1)+'" id="'+esc(id)+'-l">'+esc(label)+'</td>'+
+      '<td class="mono tx-r" id="'+esc(id)+'-v">'+esc(val)+'</td>'+
     '</tr>';
   }
 
   var chargesCard =
-      '<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px">'+
-        '<div class="mo-section-hdr" style="padding:10px 16px 9px;border-bottom:1.5px solid var(--bd2)">'+
-          '<span class="mo-section-ico">&#x1F4B0;</span>'+
-          '<span class="mo-section-title">Charges &amp; Tax</span>'+
-        '</div>'+
-        '<div style="padding:12px 16px 14px">'+
-          '<div class="gr2" style="gap:10px;margin-bottom:10px">'+
+      '<div class="card">'+
+        '<div class="card-hdr"><div class="card-hdr-title">Charges &amp; Tax</div></div>'+
+        '<div class="card-body">'+
+          '<div class="gr2 g3 mb3">'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Freight ₹</span>'+
+              '<span class="lbl">Freight \u20b9</span>'+
               '<input type="number" id="s3-fr" class="finp" value="'+Safe.num(T.freight,0)+'" min="0" step="0.01" onchange="setCharge(\'freight\',this.value,true)" oninput="setCharge(\'freight\',this.value)">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Other Charges ₹</span>'+
+              '<span class="lbl">Other Charges \u20b9</span>'+
               '<input type="number" id="s3-oth" class="finp" value="'+Safe.num(T.other,0)+'" min="0" step="0.01" onchange="setCharge(\'other\',this.value,true)" oninput="setCharge(\'other\',this.value)">'+
             '</div>'+
           '</div>'+
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">'+
-            '<span class="lbl" style="min-width:90px">Discount</span>'+
-            '<input type="number" id="s3-discount" value="'+Safe.num(numOr(BLD.discount,0),0)+'" min="0" step="0.01" style="width:90px;text-align:right;padding:6px 10px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);font-size:13px;font-family:var(--ft);background:var(--sf)" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
-            '<select id="s3-disc-type" style="padding:6px 8px" onchange="setDiscType(this.value)">'+
+          '<div class="flex ic g3 mb3 wrap">'+
+            '<span class="lbl lbl-inline">Discount</span>'+
+            '<input type="number" class="finp disc-in tx-r" id="s3-discount" value="'+Safe.num(numOr(BLD.discount,0),0)+'" min="0" step="0.01" aria-label="Discount" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
+            '<select id="s3-disc-type" class="finp disc-type" aria-label="Discount type" onchange="setDiscType(this.value)">'+
               '<option value="percent"'+(BLD.discType==='amount'?'':' selected')+'>% of BOM subtotal</option>'+
-              '<option value="amount"'+(BLD.discType==='amount'?' selected':'')+'>₹ amount</option>'+
+              '<option value="amount"'+(BLD.discType==='amount'?' selected':'')+'>\u20b9 amount</option>'+
             '</select>'+
-            '<span id="s3-disc" style="margin-left:auto;font-family:monospace;font-weight:700;color:var(--R)">—</span>'+
+            '<span id="s3-disc" class="mono fw6 tR mh-auto">\u2014</span>'+
           '</div>'+
-          '<div style="padding:9px 12px;background:var(--Alt);border-radius:var(--ui-r2)">'+
-            '<div style="display:flex;align-items:center;gap:8px">'+
-              '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)" style="accent-color:var(--A);width:16px;height:16px">'+
-              '<label for="s3-gst" id="s3-gst-lbl" style="cursor:pointer;font-size:13px;font-weight:600">'+esc(gstLabel())+'</label>'+
-              '<span class="mono" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--A)" id="sg">'+(BLD.gst?'₹'+fmtm(T.gst):'not added')+'</span>'+
+          '<div class="gst-box">'+
+            '<div class="flex ic g2">'+
+              '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)">'+
+              '<label for="s3-gst" id="s3-gst-lbl">'+esc(gstLabel())+'</label>'+
+              '<span class="mono fw6 tA mh-auto" id="sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
-            '<div class="tx-xs tx-m" style="margin-top:4px" id="s3-gst-note">'+(BLD.gst?'GST is calculated once on the taxable amount (BOMs + freight + other − discount).':'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.')+' Rate comes from Company Profile.</div>'+
+            '<div class="tx-xs tx-m mt1" id="s3-gst-note">'+(BLD.gst?'GST is calculated once on the taxable amount (BOMs + freight + other \u2212 discount).':'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.')+' Rate comes from Company Profile.</div>'+
           '</div>'+
         '</div>'+
       '</div>';
 
   var customerCard =
-      '<div class="card" style="padding:0;overflow:hidden">'+
-        '<div class="mo-section-hdr" style="padding:10px 16px 9px;border-bottom:1.5px solid var(--bd2)">'+
-          '<span class="mo-section-ico">&#x1F464;</span>'+
-          '<span class="mo-section-title">Customer &amp; Terms</span>'+
-        '</div>'+
-        '<div style="padding:12px 16px 14px">'+
-          '<div class="gr2" style="gap:10px;margin-bottom:10px">'+
+      '<div class="card">'+
+        '<div class="card-hdr"><div class="card-hdr-title">Customer &amp; Terms</div></div>'+
+        '<div class="card-body">'+
+          '<div class="gr2 g3 mb3">'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Customer</span>'+
+              '<span class="lbl">Customer</span>'+
               '<input id="s3-cust" class="finp" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Project / Site</span>'+
+              '<span class="lbl">Project / Site</span>'+
               '<input id="s3-proj" class="finp" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value">'+
             '</div>'+
           '</div>'+
-          '<div style="margin-bottom:10px">'+
-            '<span class="lbl" style="display:block;margin-bottom:4px">Site Address</span>'+
+          '<div class="mb3">'+
+            '<span class="lbl">Site Address</span>'+
             '<input id="s3-site" class="finp" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
           '</div>'+
-          '<div class="gr3" style="gap:10px">'+
+          '<div class="gr3 g3">'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Payment Terms</span>'+
+              '<span class="lbl">Payment Terms</span>'+
               '<input id="s3-terms" class="finp" value="'+esc(BLD.terms)+'" oninput="BLD.terms=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Delivery</span>'+
+              '<span class="lbl">Delivery</span>'+
               '<input id="s3-del" class="finp" value="'+esc(BLD.delivery)+'" oninput="BLD.delivery=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Validity</span>'+
+              '<span class="lbl">Validity</span>'+
               '<input id="s3-val" class="finp" value="'+esc(BLD.validity)+'" oninput="BLD.validity=this.value">'+
             '</div>'+
           '</div>'+
         '</div>'+
       '</div>';
 
-  function sumRow(id, label, color, on, val) {
-    return '<div id="'+esc(id)+'" style="display:'+(on?'flex':'none')+';justify-content:space-between;font-size:12.5px;'+(color?'color:'+Safe.css(color):'')+'"><span style="color:var(--t2)" id="'+esc(id)+'-l">'+esc(label)+'</span><span class="mono fw6" id="'+esc(id)+'-v">'+esc(val)+'</span></div>';
+  function sumRow(id, label, cls, on, val) {
+    return '<div id="'+esc(id)+'" class="sum-line'+(cls?' '+Safe.attr(cls):'')+'"'+(on?'':' hidden')+'><span class="tx-m" id="'+esc(id)+'-l">'+esc(label)+'</span><span class="mono fw6" id="'+esc(id)+'-v">'+esc(val)+'</span></div>';
   }
 
-  return '<div class="bld-grid-2col s3-grid" style="display:grid;grid-template-columns:1fr 280px;gap:16px;align-items:start">'+
+  return '<div class="bld-grid-2col s3-grid">'+
 
     /* ── LEFT COLUMN ── */
-    '<div style="display:flex;flex-direction:column;gap:14px">'+
+    '<div class="flex col g4">'+
 
-      '<div class="card" style="overflow:hidden;background:var(--Alt);border-color:var(--Amd)">'+
-        '<div style="padding:11px 14px;font-size:10.5px;font-weight:800;color:var(--Adk);text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid var(--Amd)">All BOMs Combined</div>'+
-        '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
-          '<thead><tr style="background:var(--s2)">'+
-            '<th style="padding:8px 14px;text-align:left;font-size:11px;font-weight:700;color:var(--t2)">BOM</th>'+
-            '<th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:700;color:var(--t2);width:60px">Items</th>'+
-            '<th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:700;color:var(--t2);width:100px">BOM Qty</th>'+
-            (vc?'<th style="padding:8px 12px;text-align:center;font-size:11px;font-weight:700;color:var(--t2);width:90px">Markup %</th>'+
-            '<th style="padding:8px 12px;text-align:right;font-size:11px;font-weight:700;color:var(--t2);width:100px">Unit Cost</th>':'')+
-            '<th style="padding:8px 12px;text-align:right;font-size:11px;font-weight:700;color:var(--t2);width:100px">Unit Sell</th>'+
-            '<th style="padding:8px 12px;text-align:right;font-size:11px;font-weight:700;color:var(--t2);width:110px">Total Sell</th>'+
+      '<div class="card">'+
+        '<div class="card-hdr"><div class="card-hdr-title">All BOMs Combined</div></div>'+
+        '<div class="tbl-x"><table class="s3-tbl">'+
+          '<thead><tr>'+
+            '<th>BOM</th>'+
+            '<th class="tx-c w60">Items</th>'+
+            '<th class="tx-c w100">BOM Qty</th>'+
+            (vc?'<th class="tx-c w90">Markup %</th>'+
+            '<th class="tx-r w100">Unit Cost</th>':'')+
+            '<th class="tx-r w100">Unit Sell</th>'+
+            '<th class="tx-r w110">Total Sell</th>'+
           '</tr></thead>'+
           '<tbody id="s3-bom-rows">'+bomRows+'</tbody>'+
           '<tbody id="s3-charge-rows">'+
-            chargeRow('s3r-fr','Freight Charges','var(--s2)','var(--t2)',T.freight>0,'\u20b9'+fmtm(T.freight))+
-            chargeRow('s3r-oth','Other Charges','var(--s2)','var(--t2)',T.other>0,'\u20b9'+fmtm(T.other))+
-            chargeRow('s3r-disc','Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of BOM subtotal)':' (amount)'),'var(--Rlt)','var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
+            chargeRow('s3r-fr','Freight Charges','',T.freight>0,'\u20b9'+fmtm(T.freight))+
+            chargeRow('s3r-oth','Other Charges','',T.other>0,'\u20b9'+fmtm(T.other))+
+            chargeRow('s3r-disc','Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of BOM subtotal)':' (amount)'),'chg-neg',T.discount>0,'\u2212\u20b9'+fmtm(T.discount))+
           '</tbody>'+
-          '<tfoot><tr style="background:var(--s3);border-top:2px solid var(--Amd)">'+
-            '<td colspan="'+(ncols-1)+'" style="padding:10px 14px;font-weight:800;font-size:13px;color:var(--Adk)">BOM Subtotal (before freight, other, discount, GST)</td>'+
-            '<td style="padding:9px 12px;text-align:right;font-family:var(--mn,monospace);font-size:15px;font-weight:800;color:var(--T)" id="s3-sell-total">₹'+fmtm(T.subtotal)+'</td>'+
+          '<tfoot><tr class="s3-foot">'+
+            '<td colspan="'+(ncols-1)+'">BOM Subtotal (before freight, other, discount, GST)</td>'+
+            '<td class="mono tx-r tT" id="s3-sell-total">\u20b9'+fmtm(T.subtotal)+'</td>'+
           '</tr></tfoot>'+
         '</table></div>'+
       '</div>'+
@@ -3558,43 +3549,42 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     '</div>'+
 
     /* ── RIGHT: LIVE TOTAL PANEL ── */
-    '<div style="position:sticky;top:0">'+
-      '<div class="card p4" style="background:var(--s2)">'+
-        '<div class="fw7 tx-sm mb3" style="font-size:13.5px">Quote Summary</div>'+
+    '<div class="s3-side">'+
+      '<div class="card card-tint p4">'+
+        '<div class="card-hdr-title mb3">Quote Summary</div>'+
 
         (vc?
-        '<div style="margin-bottom:14px">'+
+        '<div class="mb4">'+
           '<div class="lbl mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" style="flex:1;accent-color:var(--A)" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
-            '<div style="font-size:14px;font-weight:800;color:var(--A);min-width:40px;text-align:right" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
+            '<input type="range" id="mg-rng" class="grow" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
+            '<div class="mg-val tA" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
           '</div>'+
-          '<div style="font-size:11px;color:var(--t3);margin-top:3px">Applies to BOMs with no markup of their own</div>'+
+          '<div class="tx-xs tx-m mt1">Applies to BOMs with no markup of their own</div>'+
         '</div>':'')+
 
-        '<div style="display:flex;flex-direction:column;gap:7px;padding:12px;background:var(--s0);border-radius:var(--r2);border:1.5px solid var(--bdr)">'+
-          (vc?'<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)">Total Landing (cost)</span><span class="mono fw6" id="sc">₹'+fmtm(T.cost)+'</span></div>'+
-          '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)">Markup earned</span><span class="mono fw6 tx-A" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
-          '<div style="border-top:1px solid var(--bdr)"></div>':'')+
-          '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)">BOM subtotal</span><span class="mono fw6" id="s3-sub">₹'+fmtm(T.subtotal)+'</span></div>'+
+        '<div class="s3-panel">'+
+          (vc?'<div class="sum-line"><span class="tx-m">Total Landing (cost)</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
+          '<div class="sum-line"><span class="tx-m">Markup earned</span><span class="mono fw6 tA" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
+          '<div class="sum-sep"></div>':'')+
+          '<div class="sum-line"><span class="tx-m">BOM subtotal</span><span class="mono fw6" id="s3-sub">\u20b9'+fmtm(T.subtotal)+'</span></div>'+
           sumRow('s3p-fr','+ Freight','',T.freight>0,'\u20b9'+fmtm(T.freight))+
           sumRow('s3p-oth','+ Other charges','',T.other>0,'\u20b9'+fmtm(T.other))+
-          sumRow('s3p-disc','− Discount','var(--R)',T.discount>0,'−\u20b9'+fmtm(T.discount))+
-          '<div style="border-top:1px solid var(--bdr);padding-top:7px;display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600;color:var(--T)">Selling (ex-GST)</span><span class="mono fw7 tx-T" id="s3-sell" style="font-size:14px">₹'+fmtm(T.taxable)+'</span></div>'+
-          '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--t2)" id="sg2-l">'+(BLD.gst?'+ GST @ '+Safe.num(T.gstRate,0)+'%':'GST: not added')+'</span><span class="mono" id="sg2">'+(BLD.gst?'₹'+fmtm(T.gst):'—')+'</span></div>'+
-          sumRow('s3p-ro','Round off','',T.roundOff!==0,(T.roundOff>0?'+':'−')+'\u20b9'+fmtm(Math.abs(T.roundOff)))+
+          sumRow('s3p-disc','\u2212 Discount','tR',T.discount>0,'\u2212\u20b9'+fmtm(T.discount))+
+          '<div class="sum-line sum-line-top"><span class="fw6 tT">Selling (ex-GST)</span><span class="mono fw6 tT" id="s3-sell">\u20b9'+fmtm(T.taxable)+'</span></div>'+
+          '<div class="sum-line"><span class="tx-m" id="sg2-l">'+(BLD.gst?'+ GST @ '+Safe.num(T.gstRate,0)+'%':'GST: not added')+'</span><span class="mono" id="sg2">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'\u2014')+'</span></div>'+
+          sumRow('s3p-ro','Round off','',T.roundOff!==0,(T.roundOff>0?'+':'\u2212')+'\u20b9'+fmtm(Math.abs(T.roundOff)))+
         '</div>'+
 
-        '<div style="margin-top:12px;padding:13px 14px;background:var(--A);border-radius:var(--r2);display:flex;justify-content:space-between;align-items:center">'+
-          '<span style="color:var(--s0);font-weight:800;font-size:13px;letter-spacing:.04em">NET PAYABLE</span>'+
-          '<span class="mono" style="color:var(--s0);font-size:20px;font-weight:900" id="sf">₹'+fmtm(T.payable)+'</span>'+
+        '<div class="net-pay">'+
+          '<span>NET PAYABLE</span>'+
+          '<span class="mono net-pay-v" id="sf">\u20b9'+fmtm(T.payable)+'</span>'+
         '</div>'+
-        '<div style="margin-top:10px"><button class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">&#8635; Refresh prices</button></div>'+
-        '<div style="display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
-          '<button class="sm bG" onclick="BLD.step=2;go(\'build\')">← Configure BOM</button>'+
-          '<div style="flex:1"></div>'+
-          '<button class="bT sm" onclick="saveQuote()"> Save Quote</button>'+
-          '<button class="bA sm" onclick="stepNext(3)">Review </button>'+
+        '<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>'+
+        '<div class="step-foot">'+
+          '<button type="button" class="sm" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
+          '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
+          '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
         '</div>'+
       '</div>'+
     '</div>'+
@@ -3647,91 +3637,90 @@ function rStep4() {
     if (!(bs.bom.items || []).length) return '';
     var multi = bs.bomQty > 1;
     var header =
-      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;margin-top:'+(bi?'16px':'0')+'px;flex-wrap:wrap;gap:6px">'+
-        '<div style="font-size:13px;font-weight:700;color:var(--t0)">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="tag tA" style="font-size:10px">× '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
-        '<div style="font-size:11.5px;font-family:monospace;color:var(--t2)">'+Safe.num(bs.bom.items.length,0)+' items'+
-          (vc?' · Cost ₹'+fmtm(bs.cost):'')+
-          ' · '+(multi?'₹'+fmtm(bs.unitSell)+' × '+Safe.num(bs.bomQty,1)+' = ':'')+'<b style="color:var(--T)">₹'+fmtm(bs.sell)+'</b></div>'+
+      '<div class="s4-bom-hdr'+(bi?' mt4':'')+'">'+
+        '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="tag tA">\u00d7 '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
+        '<div class="mono tx-sm tx-m">'+Safe.num(bs.bom.items.length,0)+' items'+
+          (vc?' \u00b7 Cost \u20b9'+fmtm(bs.cost):'')+
+          ' \u00b7 '+(multi?'\u20b9'+fmtm(bs.unitSell)+' \u00d7 '+Safe.num(bs.bomQty,1)+' = ':'')+'<b class="tT">\u20b9'+fmtm(bs.sell)+'</b></div>'+
       '</div>';
     var rows = bs.rows.map(function(r, i){
       var p = gPr(r.pid), b = gB(r.bid);
-      return '<tr style="border-bottom:1px solid var(--bdr)">'+
-        '<td style="padding:5px 8px;color:var(--t3);font-size:11px">'+(i+1)+'</td>'+
-        '<td style="padding:5px 8px"><div style="font-weight:600;font-size:13px">'+(p?esc(p.n):esc(r.pid))+'</div>'+
-          '<div style="font-size:10px;color:var(--t3)">'+(p?esc(p.spec):'')+'</div></td>'+
-        '<td style="padding:5px 8px;color:var(--t2);font-size:12px">'+(b?esc(b.n):esc(r.bid))+'</td>'+
-        '<td style="padding:7px 10px;text-align:center;font-weight:600">'+esc(String(r.qty))+'</td>'+
-        (vc?'<td style="padding:5px 8px;text-align:right;font-family:monospace">₹'+fmtm(r.rate)+'</td>':'')+
-        '<td style="padding:5px 8px;text-align:right;font-family:monospace">₹'+fmtm(r.unitSell)+'</td>'+
-        '<td style="padding:5px 8px;text-align:right;font-family:monospace;font-weight:700;color:var(--T)">₹'+fmtm(r.sell)+'</td>'+
+      return '<tr>'+
+        '<td class="tx-m tx-xs">'+(i+1)+'</td>'+
+        '<td><div class="fw6">'+(p?esc(p.n):esc(r.pid))+'</div>'+
+          '<div class="tx-xs tx-m">'+(p?esc(p.spec):'')+'</div></td>'+
+        '<td class="tx-m tx-sm">'+(b?esc(b.n):esc(r.bid))+'</td>'+
+        '<td class="tx-c fw6">'+esc(String(r.qty))+'</td>'+
+        (vc?'<td class="mono tx-r">\u20b9'+fmtm(r.rate)+'</td>':'')+
+        '<td class="mono tx-r">\u20b9'+fmtm(r.unitSell)+'</td>'+
+        '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(r.sell)+'</td>'+
       '</tr>';
     }).join('');
     return header+
-      '<div style="border:1.5px solid var(--bdr);border-radius:var(--r2);overflow:hidden;margin-bottom:8px">'+
-        '<table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
-          '<thead style="background:var(--s2)"><tr>'+
-            '<th style="padding:5px 8px;width:22px">#</th>'+
-            '<th style="padding:5px 8px">Component</th>'+
-            '<th style="padding:5px 8px;width:80px">Brand</th>'+
-            '<th style="padding:5px 8px;width:50px;text-align:center">Qty</th>'+
-            (vc?'<th style="padding:5px 8px;width:85px;text-align:right">Cost rate ₹</th>':'')+
-            '<th style="padding:5px 8px;width:85px;text-align:right">Sell rate ₹</th>'+
-            '<th style="padding:5px 8px;width:95px;text-align:right">Amount ₹</th>'+
+      '<div class="rt-wrap mb2">'+
+        '<table class="s4-tbl">'+
+          '<thead><tr>'+
+            '<th class="w22">#</th>'+
+            '<th>Component</th>'+
+            '<th class="w80">Brand</th>'+
+            '<th class="w55 tx-c">Qty</th>'+
+            (vc?'<th class="w90 tx-r">Cost rate \u20b9</th>':'')+
+            '<th class="w90 tx-r">Sell rate \u20b9</th>'+
+            '<th class="w100 tx-r">Amount \u20b9</th>'+
           '</tr></thead>'+
           '<tbody>'+rows+'</tbody>'+
         '</table>'+
       '</div>';
   }).join('');
 
-  // label / val are MARKUP built right here (our words, numbers, esc()'d names, a <b>); style is a keyword, never CSS text from outside
-  function s4Line(label, val, style) {
-    return '<tr'+(style==='top'?' style="border-top:1px solid var(--bdr)"':style==='disc'?' style="background:var(--Rlt);color:var(--R)"':'')+'><td style="padding:3px 0;color:var(--t2)">'+Safe.raw(label)+'</td><td class="mono tx-r">'+Safe.raw(val)+'</td></tr>';
+  // label / val are MARKUP built right here (our words, numbers, esc()'d names, a <b>); cls is a fixed keyword, never text from outside
+  function s4Line(label, val, cls) {
+    return '<tr'+(cls==='top'?' class="s4-top"':cls==='disc'?' class="s4-disc"':'')+'><td>'+Safe.raw(label)+'</td><td class="mono tx-r">'+Safe.raw(val)+'</td></tr>';
   }
   var multiBom = all.bomSummaries.length > 1;
   var totalsTable =
-    '<table style="width:100%;font-size:13px">'+
+    '<table class="s4-totals">'+
       Safe.raw(multiBom ? all.bomSummaries.map(function(bs, bi){   // each row: s4Line(markup built from esc()'d names and numbers)
-        return s4Line((bi+1)+'. '+esc(bs.bom.name)+(bs.bomQty>1?' × '+Safe.num(bs.bomQty,1):''), '₹'+fmtm(bs.sell));
+        return s4Line((bi+1)+'. '+esc(bs.bom.name)+(bs.bomQty>1?' \u00d7 '+Safe.num(bs.bomQty,1):''), '\u20b9'+fmtm(bs.sell));
       }).join('') : '')+
-      s4Line('BOM subtotal', '₹'+fmtm(T.subtotal), multiBom?'top':'')+
-      (T.freight?s4Line('+ Freight','₹'+fmtm(T.freight)):'')+
-      (T.other?s4Line('+ Other charges','₹'+fmtm(T.other)):'')+
-      (T.discount>0?s4Line('− Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'%)':''),'−₹'+fmtm(T.discount),'disc'):'')+
-      s4Line('<b>Selling (ex-GST)</b>', '<b>₹'+fmtm(T.taxable)+'</b>', 'top')+
-      (T.gstEnabled?s4Line('+ GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst)):s4Line('GST','not added (prices are ex-GST)'))+
-      (T.roundOff?s4Line('Round off',(T.roundOff>0?'+':'−')+'₹'+fmtm(Math.abs(T.roundOff))):'')+
-      '<tr style="background:var(--Alt)"><td style="padding:5px 8px;font-weight:700;font-size:14px;color:var(--Adk)">NET PAYABLE</td><td class="mono fw7" style="padding:5px 8px;text-align:right;font-size:17px;color:var(--A)">₹'+fmtm(T.payable)+'</td></tr>'+
+      s4Line('BOM subtotal', '\u20b9'+fmtm(T.subtotal), multiBom?'top':'')+
+      (T.freight?s4Line('+ Freight','\u20b9'+fmtm(T.freight)):'')+
+      (T.other?s4Line('+ Other charges','\u20b9'+fmtm(T.other)):'')+
+      (T.discount>0?s4Line('\u2212 Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'%)':''),'\u2212\u20b9'+fmtm(T.discount),'disc'):'')+
+      s4Line('<b>Selling (ex-GST)</b>', '<b>\u20b9'+fmtm(T.taxable)+'</b>', 'top')+
+      (T.gstEnabled?s4Line('+ GST @ '+Safe.num(T.gstRate,0)+'%','\u20b9'+fmtm(T.gst)):s4Line('GST','not added (prices are ex-GST)'))+
+      (T.roundOff?s4Line('Round off',(T.roundOff>0?'+':'\u2212')+'\u20b9'+fmtm(Math.abs(T.roundOff))):'')+
+      '<tr class="s4-net"><td>NET PAYABLE</td><td class="mono tx-r">\u20b9'+fmtm(T.payable)+'</td></tr>'+
     '</table>';
 
-  return '<div class="card" style="overflow:hidden;margin-bottom:14px">'+
-    '<div class="s4-header" style="background:var(--t0);padding:16px 22px;color:#fff">'+
-      '<div class="flex ic jb">'+
-        '<div><div style="font-size:20px;font-weight:800;color:var(--Amd)">☀ '+esc(CO.name)+'</div>'+
-          '<div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">'+esc(CO.tagline)+' · '+esc((CO.address||'').split(',')[0])+'</div></div>'+
-        '<div style="text-align:right">'+
-          '<div style="font-size:15px;font-weight:700;letter-spacing:.08em">QUOTATION</div>'+
-          '<div class="mono" style="color:var(--Amd);font-size:13px;margin-top:3px">'+esc(BLD.qno)+'</div>'+
-          '<div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px">'+esc(BLD.date)+'</div>'+
+  return '<div class="card s4-card">'+
+    '<div class="s4-header">'+
+      '<div class="flex ic jb wrap g3">'+
+        '<div><div class="s4-co">'+esc(CO.name)+'</div>'+
+          '<div class="tx-sm tx-m">'+esc(CO.tagline)+' \u00b7 '+esc((CO.address||'').split(',')[0])+'</div></div>'+
+        '<div class="tx-r">'+
+          '<div class="s4-doc">QUOTATION</div>'+
+          '<div class="mono tA">'+esc(BLD.qno)+'</div>'+
+          '<div class="tx-sm tx-m">'+esc(BLD.date)+'</div>'+
         '</div>'+
       '</div>'+
-      '<div class="flex g4 mt3 fw">'+
+      '<div class="flex g4 mt3 wrap">'+
         [['Customer',BLD.customer],['Project',BLD.project],['Product',BLD.title],['Validity',BLD.validity]].map(function(kv){
-          return '<div><div style="font-size:9.5px;color:rgba(255,255,255,.35);font-weight:700;text-transform:uppercase;letter-spacing:.05em">'+esc(kv[0])+'</div><div style="font-size:13px;font-weight:600">'+esc(kv[1]||'—')+'</div></div>';
+          return '<div><div class="kv-l">'+esc(kv[0])+'</div><div class="fw6">'+esc(kv[1]||'\u2014')+'</div></div>';
         }).join('')+
       '</div>'+
     '</div>'+
-    '<div style="padding:14px 22px">'+bomTables+'</div>'+
-    '<div style="padding:0 22px 14px">'+
+    '<div class="card-body">'+bomTables+'</div>'+
+    '<div class="card-body s4-foot-body">'+
       totalsTable+
-      '<div style="font-size:11.5px;color:var(--t2);margin-top:8px;line-height:1.7">'+
-        '<b>Payment:</b> '+esc(BLD.terms)+'  |  <b>Delivery:</b> '+esc(BLD.delivery)+'  |  <b>Validity:</b> '+esc(BLD.validity)+
+      '<div class="tx-sm tx-m mt2">'+
+        '<b>Payment:</b> '+esc(BLD.terms)+'  |  <b>Delivery:</b> '+esc(BLD.delivery)+'  |  <b>Validity:</b> '+esc(BLD.validity)+
       '</div>'+
     '</div>'+
-    '<div style="display:flex;gap:12px;margin:0 22px 14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
-      '<button class="sm bG" onclick="BLD.step=3;go(\'build\')">← Pricing & Terms</button>'+
-      '<div style="flex:1"></div>'+
-      '<button class="bA sm" onclick="saveQuote()"> Save</button>'+
-      '<button class="sm no-print" onclick="printWithBOMSelector()"> Print Quotation</button>'+
+    '<div class="step-foot step-foot-card">'+
+      '<button type="button" class="sm" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing &amp; Terms</button>'+
+      '<button type="button" class="sm no-print" onclick="printWithBOMSelector()">'+svgIcon('print')+'Print Quotation</button>'+
+      '<button type="button" class="bA sm" onclick="saveQuote()">'+svgIcon('save')+'Save</button>'+
     '</div>'+
   '</div>';
 }
@@ -3786,7 +3775,7 @@ function updSum() {
   var T = all.totals;
   var R = function (n) { return '₹' + fmtm(n); };
   function setT(id, txt) { var e = document.getElementById(id); if (e && e.textContent !== txt) e.textContent = txt; }
-  function show(id, on, disp) { var e = document.getElementById(id); if (e) e.style.display = on ? (disp || '') : 'none'; }
+  function show(id, on) { var e = document.getElementById(id); if (e) e.hidden = !on; }
 
   /* Step 2 sidebar */
   setT('sc', R(T.cost));
@@ -3814,18 +3803,18 @@ function updSum() {
   setT('sg', T.gstEnabled ? R(T.gst) : 'not added');
   setT('s3-gst-note', (T.gstEnabled ? 'GST is calculated once on the taxable amount (BOMs + freight + other − discount).' : 'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.') + ' Rate comes from Company Profile.');
   var di = document.getElementById('s3-discount');
-  if (di) { var dOn = T.discount > 0; di.style.borderColor = dOn ? 'var(--R)' : ''; di.style.color = dOn ? 'var(--R)' : ''; di.style.fontWeight = dOn ? '700' : ''; }
+  if (di) di.classList.toggle('disc-on', T.discount > 0);
 
   /* Step 3 summary panel */
   setT('s3-blended', R(round2(T.subtotal - T.cost)) + (T.cost > 0 ? ' (' + (Math.round((T.subtotal - T.cost) / T.cost * 1000) / 10) + '%)' : ''));
   setT('s3-sub', R(T.subtotal));
-  show('s3p-fr', T.freight > 0, 'flex'); setT('s3p-fr-v', R(T.freight));
-  show('s3p-oth', T.other > 0, 'flex'); setT('s3p-oth-v', R(T.other));
-  show('s3p-disc', T.discount > 0, 'flex'); setT('s3p-disc-v', '−' + R(T.discount));
+  show('s3p-fr', T.freight > 0); setT('s3p-fr-v', R(T.freight));
+  show('s3p-oth', T.other > 0); setT('s3p-oth-v', R(T.other));
+  show('s3p-disc', T.discount > 0); setT('s3p-disc-v', '−' + R(T.discount));
   setT('s3-sell', R(T.taxable));
   setT('sg2-l', T.gstEnabled ? '+ GST @ ' + T.gstRate + '%' : 'GST: not added');
   setT('sg2', T.gstEnabled ? R(T.gst) : '—');
-  show('s3p-ro', T.roundOff !== 0, 'flex');
+  show('s3p-ro', T.roundOff !== 0);
   setT('s3p-ro-v', (T.roundOff > 0 ? '+' : '−') + R(Math.abs(T.roundOff)));
 
   /* markup controls */
@@ -4167,7 +4156,7 @@ function detailHtml(boms, T, title){
 function printWithBOMSelector(view) {
   view = view || quoteView(BLD);
   var n = view.boms.length;
-  if (n === 0) { toast('⚠ No BOM data to print'); return; }
+  if (n === 0) { toast('No BOM data to print', 'warning'); return; }
   var zr = zeroRateItems(view.boms);
   if (zr.length && !confirm('These items have a rate of ₹0 and will print as ₹0:\n\n' + zr.slice(0, 12).join('\n') + (zr.length > 12 ? '\n… and ' + (zr.length - 12) + ' more' : '') + '\n\nContinue to print?')) return;
   _printCtx = view;
@@ -4176,49 +4165,45 @@ function printWithBOMSelector(view) {
   var bomRows = view.boms.map(function(b, i) {
     var L = T.lines[i];
     var qtyTxt  = L.qty > 1 ? ' \xd7' + Safe.num(L.qty, 1) : '';
-    return '<label style="display:flex;align-items:center;gap:10px;padding:10px 14px;' +
-      'background:var(--s1);border:1.5px solid var(--bdr);border-radius:8px;cursor:pointer;transition:.12s"' +
-      ' onmouseover="this.style.background=\'var(--Alt)\';this.style.borderColor=\'var(--A)\'"' +
-      ' onmouseout="this.style.background=\'var(--s1)\';this.style.borderColor=\'var(--bdr)\'">' +
-      '<input type="checkbox" id="psel-' + i + '" checked' +
-      ' style="width:15px;height:15px;accent-color:var(--A);cursor:pointer;flex-shrink:0">' +
-      '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:700;font-size:13px;color:var(--t0)">' + esc(b.name) + esc(qtyTxt) + '</div>' +
-        '<div style="font-size:11.5px;color:var(--t2);margin-top:1px">' + (b.items||[]).length + ' components' +
+    return '<label class="opt-card">' +
+      '<input type="checkbox" id="psel-' + i + '" checked>' +
+      '<div class="grow">' +
+        '<div class="fw6">' + esc(b.name) + esc(qtyTxt) + '</div>' +
+        '<div class="tx-sm tx-m">' + (b.items||[]).length + ' components' +
           (b.specs ? ' \xb7 ' + esc(b.specs) : '') + '</div>' +
       '</div>' +
-      '<span style="font-family:monospace;font-weight:800;font-size:13px;color:var(--T);flex-shrink:0">₹' + fmtm(L.amount) + '</span>' +
+      '<span class="mono fw6 tT shrink">\u20b9' + fmtm(L.amount) + '</span>' +
     '</label>';
   }).join('');
 
   var body =
-    '<div style="margin-bottom:18px">' +
-      '<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);margin-bottom:8px">Step 1 — Select BOMs to Include</div>' +
-      '<div style="display:flex;flex-direction:column;gap:7px">' + bomRows + '</div>' +
-      '<div style="display:flex;gap:8px;margin-top:8px">' +
-        '<button class="sm bG" onclick="pSelAll(true)">✓ All</button>' +
-        '<button class="sm bG" onclick="pSelAll(false)">None</button>' +
+    '<div class="mb4">' +
+      '<div class="dlg-step">Step 1 \u2014 Select BOMs to Include</div>' +
+      '<div class="flex col g2">' + bomRows + '</div>' +
+      '<div class="flex g2 mt2">' +
+        '<button type="button" class="sm" onclick="pSelAll(true)">Select all</button>' +
+        '<button type="button" class="sm" onclick="pSelAll(false)">None</button>' +
       '</div>' +
-      '<div class="tx-xs tx-m" style="margin-top:8px">Printing the saved quote ' + esc(view.qno) + ' — NET PAYABLE ₹' + fmtm(T.payable) + ' when every BOM is selected.</div>' +
+      '<div class="tx-xs tx-m mt2">Printing the saved quote ' + esc(view.qno) + ' \u2014 NET PAYABLE \u20b9' + fmtm(T.payable) + ' when every BOM is selected.</div>' +
     '</div>' +
-    '<div style="height:1px;background:var(--bdr);margin-bottom:16px"></div>' +
+    '<div class="dv"></div>' +
     '<div>' +
-      '<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);margin-bottom:10px">Step 2 — Print Content</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px">' +
-        '<label style="display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--Alt);border:2px solid var(--A);border-radius:9px;cursor:pointer">' +
-          '<input type="radio" name="pmode" value="summary" checked style="width:16px;height:16px;accent-color:var(--A);margin-top:1px;flex-shrink:0">' +
+      '<div class="dlg-step">Step 2 \u2014 Print Content</div>' +
+      '<div class="flex col g2">' +
+        '<label class="opt-card">' +
+          '<input type="radio" name="pmode" value="summary" checked>' +
           '<div>' +
-            '<div style="font-weight:800;font-size:13px;color:var(--t0)">Summary Only (Recommended)</div>' +
-            '<div style="font-size:12px;color:var(--t2);margin-top:3px;line-height:1.5">' +
+            '<div class="fw6">Summary Only (Recommended)</div>' +
+            '<div class="tx-sm tx-m">' +
               'Quotation with BOM name, qty, unit rate and amount, then freight, discount, GST, round-off and NET PAYABLE.' +
             '</div>' +
           '</div>' +
         '</label>' +
-        '<label style="display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--s1);border:1.5px solid var(--bdr);border-radius:9px;cursor:pointer">' +
-          '<input type="radio" name="pmode" value="detail" style="width:16px;height:16px;accent-color:var(--A);margin-top:1px;flex-shrink:0">' +
+        '<label class="opt-card">' +
+          '<input type="radio" name="pmode" value="detail">' +
           '<div>' +
-            '<div style="font-weight:800;font-size:13px;color:var(--t0)">Summary + BOM Component Detail</div>' +
-            '<div style="font-size:12px;color:var(--t2);margin-top:3px;line-height:1.5">' +
+            '<div class="fw6">Summary + BOM Component Detail</div>' +
+            '<div class="tx-sm tx-m">' +
               'Also lists every component with brand, qty and selling rate. Cost price and markup are never printed.' +
             '</div>' +
           '</div>' +
@@ -4226,7 +4211,7 @@ function printWithBOMSelector(view) {
       '</div>' +
     '</div>';
 
-  openMo('🖼 Print Quotation Options', body, null);
+  openMo('Print Quotation Options', body, null);
 
   setTimeout(function() {
     var mb = document.querySelector('.mo-bx');
@@ -4234,18 +4219,9 @@ function printWithBOMSelector(view) {
     var mf = document.getElementById('mo-f');
     if (mf) mf.innerHTML =
       '<button class="sm" onclick="closeMo()">Cancel</button>' +
-      '<button class="bA" style="gap:7px" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
-        ' Print / Save PDF' +
+      '<button class="bA" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
+        svgIcon('print') + 'Print / Save PDF' +
       '</button>';
-    var radios = document.querySelectorAll('[name="pmode"]');
-    radios.forEach(function(r) {
-      r.addEventListener('change', function() {
-        radios.forEach(function(r2) {
-          r2.closest('label').style.borderColor = r2.checked ? 'var(--A)' : 'var(--bdr)';
-          r2.closest('label').style.background   = r2.checked ? 'var(--Alt)' : 'var(--s1)';
-        });
-      });
-    });
   }, 30);
 }
 
@@ -4967,7 +4943,7 @@ document.addEventListener('click', function(e) {
 
 /* ── How to Use Guide ─────────────────────────────────────── */
 function showHowTo() {
-  var html = '<div style="max-height:62vh;overflow-y:auto;padding-right:4px"><div style="display:flex;flex-direction:column;gap:13px">' +
+  var html = '<div class="dlg-scroll"><div class="flex col g3">' +
   htSection('1','','First-Time Setup',
     'Go to <b>Company Setup</b> in the sidebar. Fill in your company name, address, GSTIN, bank details, and upload your logo. This information prints on every quotation.',
     [['Company Name','Appears on all print headers'],['GSTIN','Printed on proforma invoice'],
@@ -4985,7 +4961,7 @@ function showHowTo() {
   ) +
   htSection('4','','Build Custom BOM Templates',
     'In <b>All Masters \u2192 BOM Templates</b>, create reusable box templates with custom rates.',
-    [['Create','+ Build New Template button'],['Edit','\u270F Edit button on any template'],
+    [['Create','+ Build New Template button'],['Edit','Edit button on any template'],
      ['Clone','Duplicate to start a variation'],['Load','Use in Step 1 immediately']]
   ) +
   htSection('5','','Track Quotations',
@@ -4994,27 +4970,26 @@ function showHowTo() {
      ['Won / Lost','Mark outcome'],['Invoice','Generate from won quote']]
   ) +
   '</div></div>';
-  openMo(' How to Use — MY SOLAR Box Estimator', html, null);
+  openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
   setTimeout(function(){
     var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='580px';
-    var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="sm bA" onclick="closeMo()">Got it </button>';
+    var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
   },30);
 }
 
 function htSection(num, ico, title, desc, rows) {
-  return '<div style="background:var(--s1);border:1.5px solid var(--bdr);border-radius:10px;overflow:hidden">' +
-    '<div style="background:linear-gradient(135deg,var(--A),var(--Adk));padding:11px 16px;display:flex;align-items:center;gap:10px">' +
-      '<span style="background:rgba(255,255,255,.2);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--s0);flex-shrink:0">' + esc(num) + '</span>' +
-      '<span style="font-size:14px">' + esc(ico) + '</span>' +
-      '<span style="font-weight:800;font-size:14px;color:var(--s0)">' + esc(title) + '</span>' +
+  return '<div class="card ht-sec">' +
+    '<div class="card-hdr">' +
+      '<span class="ht-num">' + esc(num) + '</span>' +
+      '<span class="card-hdr-title grow">' + esc(title) + '</span>' +
     '</div>' +
-    '<div style="padding:12px 16px">' +
-      '<p style="font-size:13px;color:var(--t0);margin-bottom:10px;line-height:1.65">' + Safe.raw(desc) + '</p>' +   /* desc: constant help text that may contain <b> (callers pass literals only) */
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+    '<div class="card-body">' +
+      '<p class="ht-desc">' + Safe.raw(desc) + '</p>' +   /* desc: constant help text that may contain <b> (callers pass literals only) */
+      '<div class="gr2 g2">' +
         rows.map(function(r){
-          return '<div style="display:flex;align-items:flex-start;gap:6px;font-size:12px">' +
-            '<span style="color:var(--A);font-weight:800;min-width:64px;flex-shrink:0">' + esc(r[0]) + '</span>' +
-            '<span style="color:var(--t2)">' + esc(r[1]) + '</span></div>';
+          return '<div class="ht-row">' +
+            '<span class="ht-k">' + esc(r[0]) + '</span>' +
+            '<span class="tx-m">' + esc(r[1]) + '</span></div>';
         }).join('') +
       '</div>' +
     '</div>' +
@@ -5035,12 +5010,12 @@ function showKeyboardShortcuts() {
     ['D', 'Go to dashboard'],
     ['Q', 'Go to quotes'],
   ];
-  openMo('\u2328\uFE0F Keyboard Shortcuts',
-    '<div style="display:flex;flex-direction:column;gap:7px">' +
+  openMo('Keyboard Shortcuts',
+    '<div class="flex col g2">' +
     shortcuts.map(function(s){
-      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:var(--s1);border-radius:var(--r2)">' +
-        '<span style="font-size:13px;color:var(--t1)">' + esc(s[1]) + '</span>' +
-        '<kbd style="background:var(--s0);border:1.5px solid var(--bdr);border-radius:5px;padding:4px 11px;font-size:12px;font-family:monospace;font-weight:800;color:var(--t0);box-shadow:0 2px 0 var(--bdr2)">' + esc(s[0]) + '</kbd>' +
+      return '<div class="kbd-row">' +
+        '<span>' + esc(s[1]) + '</span>' +
+        '<kbd class="o-dd-kbd">' + esc(s[0]) + '</kbd>' +
       '</div>';
     }).join('') +
     '</div>',
@@ -5053,22 +5028,21 @@ function showKeyboardShortcuts() {
 
 /* ── Quick Reference ─────────────────────────────────────────── */
 function showQuickRef() {
-  openMo('\u26A1 Quick Reference',
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;max-height:60vh;overflow-y:auto">' +
+  openMo('Quick Reference',
+    '<div class="gr2 g3 dlg-scroll">' +
     [
-      [' Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
-      [' Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty × Rate (+ markup) = total','Print proforma invoice']],
-      [' Price Matrix', ['Product × Brand rates','Live filter','Auto-saves to browser','Priced brands ✓ shown']],
-      [' Quotes',       ['Draft\u2192Won\u2192Invoice','Text + status filter','Print proforma','Generate purchase list']],
-      [' Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
-      [' Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Saved to browser']],
+      ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
+      ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ markup) = total','Print proforma invoice']],
+      ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Auto-saves to browser','Priced brands \u2713 shown']],
+      ['Quotes',       ['Draft\u2192Won\u2192Invoice','Text + status filter','Print proforma','Generate purchase list']],
+      ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
+      ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Saved to browser']],
     ].map(function(s){
-      return '<div style="background:var(--s1);border:1.5px solid var(--bdr);border-radius:9px;padding:12px 14px">' +
-        '<div style="font-size:13px;font-weight:900;color:var(--t0);margin-bottom:8px">' + esc(s[0]) + '</div>' +
-        '<ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px">' +
+      return '<div class="card p3">' +
+        '<div class="fw6 mb2">' + esc(s[0]) + '</div>' +
+        '<ul class="ref-list">' +
         s[1].map(function(item){
-          return '<li style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)">' +
-            '<span style="color:var(--A);font-size:8px">\u25C6</span>' + esc(item) + '</li>';
+          return '<li>' + esc(item) + '</li>';
         }).join('') + '</ul></div>';
     }).join('') +
     '</div>',
@@ -5270,10 +5244,10 @@ function expiryBadge(q) {
   if (_quoteIsClosed(q)) return '';
   var d = quoteExpireDays(q);
   if (d === null) return '';
-  if (d < 0)  return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expired</span>';
-  if (d === 0) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires today</span>';
-  if (d <= 3) return '<span class="tag" style="background:var(--Rlt);color:var(--R);font-size:9.5px">Expires in '+Safe.num(d,0)+'d</span>';
-  if (d <= 7) return '<span class="tag" style="background:var(--Alt);color:var(--Adk);font-size:9.5px">'+Safe.num(d,0)+'d left</span>';
+  if (d < 0)  return '<span class="tag tR">Expired</span>';
+  if (d === 0) return '<span class="tag tR">Expires today</span>';
+  if (d <= 3) return '<span class="tag tR">Expires in '+Safe.num(d,0)+'d</span>';
+  if (d <= 7) return '<span class="tag tA">'+Safe.num(d,0)+'d left</span>';
   return '';
 }
 
@@ -5303,18 +5277,17 @@ function shareQuote(qid) {
     'For queries, call: ' + (CO.phone||'') + '\n' +
     (CO.email ? 'Email: ' + CO.email : '');
 
-  openMo('\ud83d\udcf1 Share Quote ' + q.qno,
-    '<div style="display:flex;flex-direction:column;gap:10px">' +
-    '<textarea id="share-msg" rows="12" style="width:100%;font-family:inherit;font-size:12.5px;'+
-      'border:1.5px solid var(--bdr);border-radius:var(--r);padding:10px;resize:vertical;background:var(--s1)">'+
+  openMo('Share Quote ' + q.qno,
+    '<div class="flex col g3">' +
+    '<textarea id="share-msg" class="finp share-msg" rows="12">'+
       esc(msg) + '</textarea>' +
-    '<div style="display:flex;gap:8px">' +
-      '<button class="sm bT" onclick="shareViaWhatsApp()" style="gap:6px;flex:1">'+
-        '<span style="font-size:16px">\ud83d\udcac</span> WhatsApp</button>' +
-      '<button class="sm bA" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)" style="gap:6px;flex:1">'+
-        '<span style="font-size:16px">\ud83d\udce7</span> Email</button>' +
-      '<button class="sm" onclick="copyShareMsg()" style="gap:6px;flex:1">'+
-        '\ud83d\udccb Copy</button>' +
+    '<div class="flex g2">' +
+      '<button type="button" class="sm grow" onclick="shareViaWhatsApp()">'+
+        svgIcon('chat') + 'WhatsApp</button>' +
+      '<button type="button" class="bA sm grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)">'+
+        svgIcon('mail') + 'Email</button>' +
+      '<button type="button" class="sm grow" onclick="copyShareMsg()">'+
+        svgIcon('clone') + 'Copy</button>' +
     '</div>' +
     '</div>',
     null
@@ -5343,10 +5316,10 @@ function copyShareMsg() {
   msg.select();
   try {
     document.execCommand('copy');
-    toast('\u2713 Message copied to clipboard');
+    toast('Message copied to clipboard');
   } catch(e) {
     navigator.clipboard && navigator.clipboard.writeText(msg.value).then(function(){
-      toast('\u2713 Copied!');
+      toast('Copied');
     });
   }
 }
@@ -5355,38 +5328,37 @@ function copyShareMsg() {
 function rExpiryAlerts() {
   var exp = getExpiringQuotes();
   if (!exp.length) return '';
-  return '<div class="card p4" style="border-left:4px solid var(--R);background:var(--Rlt);margin-bottom:14px">' +
-    '<div class="flex ic g2 mb2"><span style="color:var(--R);display:inline-flex">'+svgIcon('alert',18)+'</span>'+
-    '<span class="fw7" style="color:var(--R)">' + exp.length + ' Quote' + (exp.length>1?'s':'')+
+  return '<div class="notice err mb4" role="status">' +
+    '<div class="flex ic g2 mb2 tR">'+svgIcon('alert',18)+
+    '<span class="fw6">' + exp.length + ' Quote' + (exp.length>1?'s':'')+
     ' expiring soon</span></div>' +
-    '<div style="display:flex;flex-direction:column;gap:4px">' +
+    '<div class="flex col g1">' +
     exp.slice(0,5).map(function(q){
       var d = quoteExpireDays(q);
-      return '<div class="flex ic jb" style="font-size:12.5px">'+
-        '<span class="fw6">'+esc(q.qno)+' — '+esc(q.customer||'—')+'</span>'+
-        '<span style="color:var(--R);font-weight:700">'+(d===0?'Expires today':Safe.num(d,0)+'d left')+'</span>'+
+      return '<div class="flex ic jb tx-sm">'+
+        '<span class="fw6">'+esc(q.qno)+' \u2014 '+esc(q.customer||'\u2014')+'</span>'+
+        '<span class="tR fw6">'+(d===0?'Expires today':Safe.num(d,0)+'d left')+'</span>'+
       '</div>';
     }).join('') +
-    (exp.length>5?'<div class="tx-xs tx-m">…and '+(exp.length-5)+' more</div>':'')+
+    (exp.length>5?'<div class="tx-xs tx-m">\u2026and '+(exp.length-5)+' more</div>':'')+
     '</div></div>';
 }
 
 /* ── 8. ACTIVITY LOG (enhanced) ──────────────────────────── */
 function rActivityLog() {
-  if (!DB.activity.length) return '<div class="tx-sm tx-m" style="text-align:center;padding:20px">No activity yet</div>';
-  return '<div style="display:flex;flex-direction:column;gap:0">' +
+  if (!DB.activity.length) return '<div class="tx-sm tx-m tx-c p4">No activity yet</div>';
+  return '<div class="flex col">' +
     DB.activity.slice(0,30).map(function(a, i) {
       var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
-      var dotColor = am.includes('saved')||am.includes('Quote') ? 'var(--A)' :
-          am.includes('Invoice') ? 'var(--B)' :
-          am.includes('Purchase') ? 'var(--T)' :
-          (am.includes('Markup')||am.includes('Margin')) ? 'var(--P)' : 'var(--t3)';
-      return '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;'+
-        (i<DB.activity.length-1?'border-bottom:1px solid var(--bdr)':'')+'">' +
-        '<span style="width:8px;height:8px;border-radius:50%;background:'+dotColor+';flex-shrink:0;margin-top:5px"></span>'+
-        '<div style="flex:1;min-width:0">'+
-          '<div style="font-size:12.5px;font-weight:600;color:var(--t0)">'+esc(am)+'</div>'+
-          '<div style="font-size:11px;color:var(--t3)">'+esc(a && a.ts || '')+'</div>'+
+      var dotCls = am.includes('saved')||am.includes('Quote') ? 'dot-a' :
+          am.includes('Invoice') ? 'dot-b' :
+          am.includes('Purchase') ? 'dot-t' :
+          (am.includes('Markup')||am.includes('Margin')) ? 'dot-p' : 'dot-n';
+      return '<div class="act-item">' +
+        '<span class="act-dot '+dotCls+'"></span>'+
+        '<div class="grow">'+
+          '<div class="act-msg fw6">'+esc(am)+'</div>'+
+          '<div class="tx-xs tx-m">'+esc(a && a.ts || '')+'</div>'+
         '</div></div>';
     }).join('') +
     '</div>';
@@ -5628,14 +5600,14 @@ function renderNotes(q) {
   if (title) title.textContent = q.qno + ' — Notes';
   var notes = q.notes || [];
   if (!notes.length) {
-    body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--t3);font-size:12.5px">No notes yet.<br>Add the first note below.</div>';
+    body.innerHTML = '<div class="tx-sm tx-m tx-c p4">No notes yet.<br>Add the first note below.</div>';
     return;
   }
   body.innerHTML = notes.map(function(n, i) {
-    return '<div class="note-item" style="position:relative">' +
-      '<div style="padding-right:22px">' + esc(n.text) + '</div>' +
+    return '<div class="note-item">' +
+      '<div class="note-txt">' + esc(n.text) + '</div>' +
       '<div class="note-ts">' + esc(n.author||'You') + ' · ' + new Date(n.ts).toLocaleString('en-IN', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) + '</div>' +
-      '<button onclick="deleteNote('+i+')" title="Delete" style="position:absolute;top:6px;right:6px;background:none;border:none;cursor:pointer;color:var(--t3);font-size:14px;line-height:1;padding:2px">×</button>' +
+      '<button type="button" class="note-del" onclick="deleteNote('+i+')" title="Delete note" aria-label="Delete note">\u00d7</button>' +
     '</div>';
   }).join('');
 }
@@ -5666,8 +5638,8 @@ function addNote() {
    MARGIN OPTIMIZER
 ═══════════════════════════════════════════════════════ */
 function showMarginOptimizer() {
-  if (!_userCan('view_cost')) { toast('\u26a0 Markup is set by admin or manager'); return; }
-  if (!BLD || !BLD.boms || !BLD.boms.length) { toast(' No BOM loaded'); return; }
+  if (!_userCan('view_cost')) { toast('Markup is set by admin or manager', 'warning'); return; }
+  if (!BLD || !BLD.boms || !BLD.boms.length) { toast('No BOM loaded'); return; }
   var all = calcAllBoms() || {totalCost:0, totalSell:0};
   var cost = all.totalCost || 1;
   var presets = [15, 20, 25, 30, 35, 40];
@@ -5676,38 +5648,36 @@ function showMarginOptimizer() {
   function calcMargin(s) { return Math.round((s-cost)/cost*100*10)/10; }
 
   var body =
-    '<div style="margin-bottom:16px">' +
-      '<div style="font-size:12px;color:var(--t2);margin-bottom:4px">Cost Base: <span class="amt" style="font-weight:700;color:var(--t0)">₹'+fmt(cost)+'</span></div>' +
-      '<div style="font-size:12px;color:var(--t2)">Current Markup: <span class="amt" style="font-weight:700;color:var(--A)" id="mo-cur-m">'+Safe.num(BLD.margin,0)+'%</span>  ₹<span class="amt" id="mo-cur-s">'+fmt(calcSell(BLD.margin))+'</span></div>' +
+    '<div class="mb4">' +
+      '<div class="tx-sm tx-m mb1">Cost Base: <span class="amt fw6 tx-body">\u20b9'+fmt(cost)+'</span></div>' +
+      '<div class="tx-sm tx-m">Current Markup: <span class="amt fw6 tA" id="mo-cur-m">'+Safe.num(BLD.margin,0)+'%</span>  \u20b9<span class="amt" id="mo-cur-s">'+fmt(calcSell(BLD.margin))+'</span></div>' +
     '</div>' +
-    '<div style="margin-bottom:16px">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
-        '<label class="lbl">Target Markup % (on cost)</label>' +
+    '<div class="mb4">' +
+      '<div class="flex ic jb mb2">' +
+        '<label class="lbl mb0" for="mo-slider">Target Markup % (on cost)</label>' +
         '<span class="amt m-badge good" id="mo-pct">'+Safe.num(BLD.margin,0)+'%</span>' +
       '</div>' +
-      '<input type="range" min="5" max="60" step="0.5" value="'+Safe.num(BLD.margin,0)+'" id="mo-slider" style="width:100%;accent-color:var(--A)" oninput="updateMO(this.value)">' +
-      '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:2px"><span>5%</span><span>60%</span></div>' +
+      '<input type="range" class="w-full" min="5" max="60" step="0.5" value="'+Safe.num(BLD.margin,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
+      '<div class="flex jb tx-xs tx-m mt1"><span>5%</span><span>60%</span></div>' +
     '</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">' +
+    '<div class="flex g2 wrap mb4">' +
     presets.map(function(p) {
-      return '<button class="sm" onclick="document.getElementById(\'mo-slider\').value='+Safe.num(p,0)+';updateMO('+Safe.num(p,0)+')" style="flex:1">'+Safe.num(p,0)+'%</button>';
+      return '<button type="button" class="sm grow" onclick="document.getElementById(\'mo-slider\').value='+Safe.num(p,0)+';updateMO('+Safe.num(p,0)+')">'+Safe.num(p,0)+'%</button>';
     }).join('') +
     '</div>' +
-    '<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:var(--r2);padding:12px">' +
-      '<div style="display:flex;justify-content:space-between;margin-bottom:6px">' +
-        '<span class="tx-sm" style="color:var(--t2)">Sell Price</span>' +
-        '<span class="amt fw7" id="mo-sell-v" style="color:var(--T)">₹'+fmt(calcSell(BLD.margin))+'</span>' +
+    '<div class="card-tint box-p3">' +
+      '<div class="flex jb mb2">' +
+        '<span class="tx-sm tx-m">Sell Price</span>' +
+        '<span class="amt fw6 tT" id="mo-sell-v">\u20b9'+fmt(calcSell(BLD.margin))+'</span>' +
       '</div>' +
-      '<div style="display:flex;justify-content:space-between;margin-bottom:6px">' +
-        '<span class="tx-sm" style="color:var(--t2)">Gross Profit</span>' +
-        '<span class="amt fw7" id="mo-profit" style="color:var(--G)">₹'+fmt(calcSell(BLD.margin)-cost)+'</span>' +
+      '<div class="flex jb mb2">' +
+        '<span class="tx-sm tx-m">Gross Profit</span>' +
+        '<span class="amt fw6 tT" id="mo-profit">\u20b9'+fmt(calcSell(BLD.margin)-cost)+'</span>' +
       '</div>' +
-      '<div style="height:6px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:8px">' +
-        '<div id="mo-bar" style="height:100%;background:linear-gradient(90deg,var(--A),var(--G));border-radius:3px;width:'+Safe.num(Math.min(BLD.margin/60*100,100),0)+'%;transition:width .2s"></div>' +
-      '</div>' +
+      '<div class="prog mt2"><div id="mo-bar" class="prog-fill pf-a" style="width:'+Safe.num(Math.min(BLD.margin/60*100,100),0)+'%"></div></div>' +
     '</div>';
 
-  openMo(' Markup Optimizer', body, function() {
+  openMo('Markup Optimizer', body, function() {
     var sl = document.getElementById('mo-slider');
     if (sl) {
       bldSnap('Set markup via optimizer');
@@ -5718,7 +5688,7 @@ function showMarginOptimizer() {
       if (rng) { rng.value = BLD.margin; var mgv = document.getElementById('mg-val'); if(mgv) mgv.textContent = BLD.margin+'%'; }
       var rng3 = document.getElementById('mg-rng'); // step 3 same id
       log('Markup set to ' + BLD.margin + '%');
-      toast(' Markup set to ' + BLD.margin + '% · Save to keep');
+      toast('Markup set to ' + BLD.margin + '% \u00b7 Save to keep');
     }
   });
   setTimeout(function(){
