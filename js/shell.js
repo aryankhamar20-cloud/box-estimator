@@ -412,7 +412,7 @@
         '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
         '<div class="dd-sep" role="separator"></div>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' +
+        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
         '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
         '<div class="dd-sep" role="separator"></div>' +

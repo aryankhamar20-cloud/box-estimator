@@ -152,12 +152,17 @@ function resetPageState() {
   if (typeof purSearch!=='undefined') { purSearch=''; purFilter='all'; purShowVoid=false; }
   if (typeof invSearch!=='undefined') { invSearch=''; invFilter='all'; invShowVoid=false; }
 }
+/* A dialog, the notes panel or a search overlay belongs to the company / user that opened it: close them before either changes. */
+function _closeOverlays() {
+  ['closeMo','closeNotes','closeCmdPal','closeOdooSearch'].forEach(function(fn){ try { if (typeof window[fn]==='function') window[fn](); } catch(e){} });
+}
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
   var target = COMPANIES.find(function(c){return c.id===cid;});
   if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
   if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
+  _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
@@ -178,7 +183,17 @@ function loadCoFromCompany(cid) {
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
   var res = readJSONKey(_ckey('co'));
   if (res.ok && res.value && typeof res.value==='object') {
-    Object.keys(res.value).forEach(function(k){ if (SU.DANGEROUS_KEYS[k] || k==='logoData' || CO_REMOVED_KEYS.indexOf(k)>=0) return; CO[k]=res.value[k]; });
+    var _stale = false;
+    Object.keys(res.value).forEach(function(k){
+      if (CO_REMOVED_KEYS.indexOf(k)>=0) { _stale = true; return; }
+      if (SU.DANGEROUS_KEYS[k] || k==='logoData') return;
+      CO[k]=res.value[k];
+    });
+    /* migrate: the stored profile loses the settings that were removed (once; the rest of the blob is written back unchanged) */
+    if (_stale && cid===CURRENT_COMPANY_ID && !Array.isArray(res.value)) {
+      CO_REMOVED_KEYS.forEach(function(k){ delete res.value[k]; });
+      lsWrite(_ckey('co'), JSON.stringify(res.value), 'the company profile');
+    }
   }
   /* the company list (COMPANIES) is the single source of truth for these fields: a stale copy in the profile blob never wins */
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
@@ -261,7 +276,7 @@ function _userCan(action) {
   if(action==='view_cost') return role==='admin'||role==='manager';
   if(role==='admin') return true;
   /* manager: edits masters (edit_masters) and customers, sees cost; only the admin deletes masters / customers (delete_masters), manages users and companies */
-  if(role==='manager') return action!=='manage_users'&&action!=='delete_company'&&action!=='delete_masters';
+  if(role==='manager') return action!=='manage_users'&&action!=='delete_company'&&action!=='delete_masters'&&action!=='edit_profile';   // edit_profile = the Company Profile page: admin only
   /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
@@ -269,7 +284,7 @@ function userLogout() {
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
   _resetBuilder();
   _draftChecked = false;
-  closeMo();
+  _closeOverlays();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
   var app=document.getElementById('app'); if(app) app.style.display='none';
@@ -509,9 +524,11 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function openAddUser(){_openUserModal(null);}
-function openEditUser(uid){var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
+function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
+function openAddUser(){ if(!_needAdmin()) return; _openUserModal(null);}
+function openEditUser(uid){ if(!_needAdmin()) return; var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
+  if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
   var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
@@ -527,6 +544,7 @@ function _openUserModal(u) {
     +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
     function(){
+      if(!_needAdmin()) return;                  // the role may have changed while the dialog was open
       var name=(document.getElementById('u-name')||{}).value||''; if(!name.trim()){toast('Name required','warning');return;}
       var roleRaw=(document.getElementById('u-role')||{}).value;
       if(roleRaw!=='admin' && roleRaw!=='manager' && roleRaw!=='user'){ toast('Choose a role: Admin, Manager or User.','warning'); return; }
@@ -552,6 +570,7 @@ function _openUserModal(u) {
 
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
+  if(!_needAdmin('Only an admin can delete users.')) return;
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
@@ -2525,6 +2544,7 @@ function _logoImg(kind) {
       : 'max-height:65px;max-width:150px;object-fit:contain')+'" alt="'+esc(CO.name||'Company Logo')+'">';
 }
 function rProfile() {
+  if(!_userCan('edit_profile')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div><div class="empty-sub">Only an administrator can change the company profile.</div></div>';
   var logoPreview = _logoImg('profile')
     || '<div style="width:200px;height:80px;border:2px dashed var(--bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:12px;flex-direction:column;gap:4px"><span style="font-size:24px"></span><span>No logo uploaded</span></div>';
 
@@ -2753,6 +2773,7 @@ function syncCOFromForm() {
 }
 
 function saveCoProfile(){
+  if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
   if(!String(CO.name||'').trim()){toast('Company name is required.','warning');return;}
@@ -2805,6 +2826,7 @@ function coHeaderPreview() {
 }
 
 function uploadLogo(input) {
+  if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   var file = input.files[0];
   if (!file) return;
   if (!/^image\//i.test(file.type || '')) { toast('Please choose an image file (PNG, JPG or WEBP).', 'warning'); return; }

@@ -250,6 +250,90 @@ t('admin: add company through the dialog, then archive and restore', function ()
 });
 
 /* ====================================================================== */
+/* QA 2: role escalation by direct calls (Q2-H1, H3, M2, M5)               */
+/* ====================================================================== */
+t('Q2-H3: user management is admin-only inside deleteUser / openAddUser / openEditUser / the save handler; a manager cannot make anybody admin', function () {
+  ['um', 'uu'].forEach(function (who) {
+    var E = fresh();
+    E.run('go = function () {}; _saveUsers = function () { return true; }; confirm = function () { return true; };');
+    asUser(E, who);
+    var n = E.run('USERS.length');
+    E.run('deleteUser("un")'); eq(E.run('USERS.length'), n, who + ': deleted a user');
+    E.run('deleteUser("ua")'); eq(E.run('USERS.length'), n, who + ': deleted the admin');
+    E.run('openAddUser()'); eq(E.run('_moOk'), null, who + ': openAddUser opened the dialog');
+    E.run('openEditUser("um")'); eq(E.run('_moOk'), null, who + ': openEditUser opened the dialog');
+    E.run('_openUserModal(null)'); eq(E.run('_moOk'), null, who + ': _openUserModal opened the dialog');
+    E.run('_openUserModal(USERS.find(function(u){return u.id==="' + who + '";}))'); eq(E.run('_moOk'), null, who + ': edit self opened');
+    eq(E.run('USERS.find(function(u){return u.id==="' + who + '";}).role'), who === 'um' ? 'manager' : 'user', who + ': role changed');
+    ok(toasts(E).length >= 6, who + ': no explanation');
+  });
+  // a dialog opened by the admin and saved after the role dropped: refused
+  var E = fresh();
+  E.run('go = function () {}; _saveUsers = function () { return true; };');
+  asUser(E, 'ua'); E.run('openEditUser("um")');
+  E.field('u-name', 'Manager'); E.field('u-role', 'admin'); E.field('u-pin', ''); E.field('u-color', '#c8700a'); E.tick(['c1']);
+  asUser(E, 'um'); E.run('moOk()');
+  eq(E.run('USERS.find(function(u){return u.id==="um";}).role'), 'manager', 'manager promoted himself through a stale dialog');
+});
+t('Q2-H1: Company Profile page and saveCoProfile are admin-only (edit_profile)', function () {
+  var E = fresh();
+  E.run('refreshProfileStatus=function(){}; coHeaderPreview=function(){return "";}; PAGE="profile";');
+  asUser(E, 'ua'); eq(E.run('_userCan("edit_profile")'), true); ok(E.run('rProfile()').indexOf('co-name') >= 0, 'admin: profile form missing');
+  ['um', 'uu'].forEach(function (who) {
+    asUser(E, who);
+    eq(E.run('_userCan("edit_profile")'), false, who);
+    var h = E.run('rProfile()'); ok(h.indexOf('co-name') < 0 && h.indexOf('co-mgnd') < 0 && h.indexOf('co-upi') < 0 && /Admin access required/.test(h), who + ': profile form rendered');
+    E.run('CO.name="Hacked"; CO.marginDefault=99; CO.upi="evil@upi"; saveCoProfile();');
+    ok(!E.store['ms_c' + E.run('CURRENT_COMPANY_ID') + '_co'], who + ': profile persisted');
+    eq(E.run('COMPANIES[0].name'), 'Alpha Solar', who + ': company list changed');
+    ok(toasts(E).some(function (m) { return /Only an admin/.test(m); }), who + ': no explanation');
+    E.run('CO.name="Alpha Solar"');
+  });
+});
+t('Q2-M5: switching company and logging out close dialogs, notes and overlays', function () {
+  var E = fresh();
+  E.run('go = function () {}; persistDB = function () { return true; }; restoreDB = function () {}; persistCO = function () { return true; };' +
+        'var __closed = []; closeMo = function () { __closed.push("mo"); }; closeNotes = function () { __closed.push("notes"); }; closeCmdPal = function () { __closed.push("pal"); }; closeOdooSearch = function () { __closed.push("search"); };');
+  asUser(E, 'um'); E.run('switchCompany("c2")');
+  eq(E.run('__closed.slice().sort()'), ['mo', 'notes', 'pal', 'search'], 'switch');
+  E.run('__closed.length=0; showLoginScreen = function () {}; userLogout()');
+  eq(E.run('__closed.slice().sort()'), ['mo', 'notes', 'pal', 'search'], 'logout');
+  // a refused switch leaves the dialog alone
+  asUser(E, 'um'); E.run('__closed.length=0; switchCompany("c4")'); eq(E.run('__closed.length'), 0);
+});
+t('Q2-M2: a company created or edited while it is NOT the open one keeps prefix, website and every field when it is opened', function () {
+  var E = fresh();
+  E.run('go = function () {}; persistDB = function () { return true; }; restoreDB = function () {}; persistCO = function () { return true; };');
+  asUser(E, 'ua');
+  E.run('openAddCompany()');
+  var v = { name: 'Fresh Co', tagline: 'tg', address: 'A', phone: 'P', email: 'e@x.in', gstin: '24AAAAA0000A1Z5', web: 'fresh.in', qpfx: 'FC' };
+  Object.keys(v).forEach(function (k) { E.field('cof-' + k, v[k]); });
+  E.run('moOk()');
+  var id = E.run('COMPANIES[COMPANIES.length-1].id');
+  E.run('switchCompany("' + id + '")');
+  eq(E.run('[CO.name,CO.tagline,CO.address,CO.phone,CO.email,CO.gstin,CO.website,CO.quotePrefx]'), [v.name, v.tagline, v.address, v.phone, v.email, v.gstin, v.web, v.qpfx], 'new company');
+  // edit c2 while the new company is the open one, then open c2
+  E.run('openEditCompany("c2")'); E.field('cof-name', 'Beta Renamed'); E.field('cof-web', 'beta.in'); E.field('cof-qpfx', 'BP');
+  ['tagline', 'address', 'phone', 'email', 'gstin'].forEach(function (k) { E.field('cof-' + k, k + '-b'); });
+  E.run('moOk()');
+  eq(E.run('CO.name'), v.name, 'editing another company changed the open one');
+  E.run('switchCompany("c2")');
+  eq(E.run('[CO.name,CO.website,CO.quotePrefx,CO.tagline,CO.gstin]'), ['Beta Renamed', 'beta.in', 'BP', 'tagline-b', 'gstin-b']);
+  // and back: nothing of c2 leaks
+  E.run('switchCompany("c1")'); eq(E.run('[CO.name,CO.website,CO.quotePrefx]'), ['Alpha Solar', '', 'Q']);
+});
+t('Q2-L11: showGST / roundTotals are dropped from the stored profile on load (the rest is kept)', function () {
+  var E = fresh();
+  asUser(E, 'ua');
+  var key = 'ms_c' + E.run('CURRENT_COMPANY_ID') + '_co';
+  E.store[key] = JSON.stringify({ showGST: false, roundTotals: true, uiShape: 'sharp', density: 'compact', gstRate: 7, bank: 'B1' });
+  E.run('loadCoFromCompany(CURRENT_COMPANY_ID)');
+  var b = JSON.parse(E.store[key]);
+  ['showGST', 'roundTotals', 'uiShape', 'density'].forEach(function (k) { ok(!(k in b), k + ' still stored'); });
+  eq([b.gstRate, b.bank], [7, 'B1']);
+});
+
+/* ====================================================================== */
 /* M1: company edit survives a reload                                      */
 /* ====================================================================== */
 t('M1: editing the current company persists name, tagline, address, phone, email, gstin, website and prefix across a reload', function () {
