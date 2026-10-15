@@ -518,8 +518,7 @@ t('removed settings are not stored, not loaded and the stale preference keys are
   // old preference keys are removed on start
   E.store.ms_uishape = 'sharp'; E.store.ms_bstyle = 'glass'; E.store.ms_anim = 'off'; E.store.ms_font = 'mono'; E.store.ms_density = 'compact'; E.store.ms_sidebar = 'show';
   E.run('loadUIPrefs()');
-  ['ms_uishape', 'ms_bstyle', 'ms_anim', 'ms_font', 'ms_density'].forEach(function (k) { ok(!(k in E.store), k + ' still stored'); });
-  eq(E.store.ms_sidebar, 'show', 'sidebar preference must stay');
+  ['ms_uishape', 'ms_bstyle', 'ms_anim', 'ms_font', 'ms_density', 'ms_sidebar'].forEach(function (k) { ok(!(k in E.store), k + ' still stored'); });   // ms_sidebar: the Sidebar Mode setting was dead and is gone
   var src = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
   ['ms_uishape\'', 'applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyFontFamily', 'applyDensity', 'co-show-gst', 'co-round\''].forEach(function (x) {
     var i = src.indexOf(x); ok(i < 0 || /removeItem|forEach\(function\(k\)/.test(src.slice(i - 120, i + 120)), x + ' still used in app.js');

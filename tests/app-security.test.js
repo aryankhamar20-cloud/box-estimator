@@ -544,7 +544,8 @@ t('settings: "Show GST on Quotes", "Round Totals" and the UI Design System contr
     ok(h.indexOf(x) < 0, 'settings still contains ' + x);
   });
   ok(/id="co-gst-rate"[^>]*value="0"/.test(h), 'GST rate 0 is not shown as 0');
-  ok(h.indexOf('GST Rate %') >= 0 && h.indexOf('Sidebar Mode') >= 0, 'kept rows missing');
+  ok(h.indexOf('GST rate %') >= 0 && h.indexOf('Date format') >= 0, 'kept rows missing');
+  ok(h.indexOf('Sidebar Mode') < 0 && h.indexOf('applySidebarMode') < 0, 'the dead Sidebar Mode row is back');
   ['applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyDensity', 'applyFontFamily'].forEach(function (f) { eq(run('typeof ' + f), 'undefined', f + ' still defined'); });
   run('CO.gstRate=18;');
 });

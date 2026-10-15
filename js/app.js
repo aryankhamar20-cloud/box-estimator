@@ -426,6 +426,7 @@ function _renderLoginUsers() {
 }
 function selectLoginUser(uid) {
   _loginSelectedUser=USERS.find(function(u){return u.id===uid;})||null; if(!_loginSelectedUser) return;
+  document.querySelectorAll('.lu-card').forEach(function(c){ var on=c.dataset.uid===uid; c.classList.toggle('sel',on); c.setAttribute('aria-pressed',String(on)); });   // selected account highlight
   if(!_loginSelectedUser.pin){_completeLogin(_loginSelectedUser);return;}
   var ps=document.getElementById('login-pin-section'); var pn=document.getElementById('login-pin-name');
   var pi=document.getElementById('login-pin'); var er=document.getElementById('login-err');
@@ -1315,6 +1316,10 @@ function rDash() {
   var invLive = _liveInvoices();
   var invTotal = invLive.reduce(function(s,i){return s+(+i.amount||0);},0);
   var pendingAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
+  var receivedAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoicePaid(i);},0);
+  var overdueList = invLive.filter(function(i){ return _invView(i).overdue; });
+  var overdueAmt = overdueList.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
+  var showPay = _pageAllowed('invoices');      // admin / manager: the money KPIs come from the invoices
   var ab   = aB();
   var filled = Object.keys(DB.prices).length;
   var poss   = DB.products.length * ab.length;
@@ -1323,7 +1328,7 @@ function rDash() {
   var pipe = [
     {k:'draft',    l:'Draft',    c:St.draft.count,    v:St.draft.value,    cls:'tx-m'},
     {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     cls:'tB'},
-    {k:'won',      l:'Won',      c:St.won.count,      v:St.won.value,      cls:'tT'},
+    {k:'won',      l:'Won (not yet invoiced)', c:St.won.count,      v:St.won.value,      cls:'tT'},
     {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     cls:'tR'},
     {k:'invoiced', l:'Invoiced', c:invLive.length,    v:invTotal,          cls:'tP'}
   ];
@@ -1344,14 +1349,14 @@ function rDash() {
       </div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="Draft and sent quotes">
-      <div class="kpi-l">Pipeline Value</div>
+      <div class="kpi-l">Pipeline value (draft + sent)</div>
       <div class="kpi-v tT">₹${fmt(D.pipelineValue)}</div>
       <div class="kpi-s">
-        <span class="stat-chip">${Safe.num(D.openCount,0)} open (draft + sent)</span>
+        <span class="stat-chip">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
       </div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
-      <div class="kpi-l">Won Revenue</div>
+      <div class="kpi-l">Won revenue (incl. invoiced, incl. GST)</div>
       <div class="kpi-v tT">₹${fmt(D.wonValue)}</div>
       <div class="kpi-s">
         <span class="stat-chip up">${Safe.num(D.wonCount,0)} order${D.wonCount!==1?'s':''}</span>
@@ -1363,18 +1368,31 @@ function rDash() {
       <div class="kpi-l">Avg. Markup</div>
       <div class="kpi-v lg">${avgM===null?'—':fd(avgM,1)+'%'}</div>
       <div class="prog mt3"><div class="prog-fill pf-ok" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div>
-    </div>` : (_pageAllowed('invoices') ? `
-    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Unpaid balance on invoices">
-      <div class="kpi-l">Payments Pending</div>
-      <div class="kpi-v lg or">₹${fmt(pendingAmt)}</div>
-      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
     </div>` : `
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
-      <div class="kpi-l">Waiting for Answer</div>
+      <div class="kpi-l">Waiting for answer</div>
       <div class="kpi-v lg">${St.sent.count}</div>
       <div class="kpi-s"><span class="stat-chip">sent quotes</span></div>
-    </div>`)}
+    </div>`}
   </div>
+  ${showPay ? `
+  <div class="gr4 kpi-grid kpi-grid-3" id="pay-kpis">
+    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="All live invoices">
+      <div class="kpi-l">Invoiced (live invoices)</div>
+      <div class="kpi-v lg">₹${fmt(invTotal)}</div>
+      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
+    </div>
+    <div class="kpi" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
+      <div class="kpi-l">Payments pending</div>
+      <div class="kpi-v lg or" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
+    </div>
+    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
+      <div class="kpi-l">Payments received</div>
+      <div class="kpi-v lg tT" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
+    </div>
+  </div>` : ''}
 
   <!-- PIPELINE (compact, full width) -->
   <div class="card mb4">
@@ -1445,7 +1463,7 @@ function rDash() {
           <th scope="col" class="w110">Status</th>
         </tr></thead>
         <tbody class="hov">
-          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="editQ(this.dataset.id)" data-id="'+esc(q.id)+'">'+
+          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
             '<td><span class="mono fw6 tx-A">'+esc(q.qno)+'</span></td>'+
             '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
             '<td class="mono tx-r fw6">₹'+fmt(invoiceAmountFor(q))+'</td>'+
@@ -2509,7 +2527,7 @@ function printInv(id) {
       '<div class="doc-block">' +
         '<div class="doc-ttl">INVOICE</div>' +
         '<div class="doc-no">' + esc(inv.no) + '</div>' +
-        '<div class="doc-meta">Date: ' + esc(inv.date) + '</div>' +
+        '<div class="doc-meta">Date: ' + esc(fmtDate(inv.date)||'') + '</div>' +
         '<div class="doc-meta">Against: ' + esc(inv.qno) + '</div>' +
       '</div>' +
     '</div>' +
@@ -2644,7 +2662,6 @@ var CO = {
   upi: '',
   city: '',
   marginDefault: 20,
-  sidebarMode:'show',      // show | hide | auto
   // App settings
   gstRate:       18,
   dateFormat:    'DD/MM/YYYY',   // DD/MM/YYYY | MM/DD/YYYY | YYYY-MM-DD
@@ -2691,67 +2708,38 @@ function _rAppSettings() {
       '<div class="appl-row-r">'+Safe.raw(ctrl)+'</div>' +
     '</div>';
   }
-  return '' +
-    /* ── Layout ── */
-    '<span class="appl-group" style="margin-top:0"> Layout</span>'+
-    '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Sidebar</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Sidebar Mode</div>'+
-          '<div class="appl-row-d">Show, hide or auto-hide the sidebar</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-sidebar-seg">'+
-            [['show','Show'],['hide','Hide'],['auto','Auto']].map(function(s){
-              return '<button class="appl-seg-btn'+(CO.sidebarMode===s[0]?' on':'')+'" onclick="applySidebarMode(\''+Safe.js(s[0])+'\');document.querySelectorAll(\'#ui-sidebar-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+esc(s[1])+'</button>';
-            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>'+
-    /* ── App Behaviour ── */
-    '<span class="appl-group" style="margin-top:24px"> App Behaviour</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
-      _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
+  // one card per group: header (title + hint), rows below. Settings are saved as you change them, so this page has no Save button.
+  return '<div class="settings-wrap">' +
+    settingsCard('App behaviour', 'Controls and workflow preferences',
+      _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...)',
         _stgl('co-confirm-del', CO.confirmDelete!==false)) +
-      _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
-    '</div>' +
-    /* ── Quote Defaults ── */
-    '<span class="appl-group" style="margin-top:20px"> Quote Defaults</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Applied to every new estimate</div>' +
-      _srow('GST Rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
-        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" oninput="syncCOFromForm()"> %') +
-      _srow('Default Discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
-    '</div>' +
-    /* ── Display ── */
-    '<span class="appl-group" style="margin-top:20px"> Display & Formatting</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">How data is displayed throughout the app</div>' +
-      _srow('Date Format', 'Format used on quotes, invoices and exports',
+      _srow('Auto-save interval', 'How often to auto-save your draft estimate (seconds)',
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
+    settingsCard('Quote defaults', 'Applied to every new estimate',
+      _srow('GST rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
+        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" aria-label="GST rate in percent" oninput="syncCOFromForm()"> %') +
+      _srow('Default discount %', 'Pre-fill discount percentage on all new quotes',
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" aria-label="Default discount in percent" oninput="syncCOFromForm()"> %')) +
+    settingsCard('Display and formatting', 'How data is displayed throughout the app',
+      _srow('Date format', 'Format used on screens, quotes, invoices and prints (exports keep the ISO date)',
         _ssel('co-date-fmt', CO.dateFormat||'DD/MM/YYYY', [
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
         ])) +
-      _srow('Toast Duration', 'How long notification messages stay visible (ms)',
+      _srow('Toast duration', 'How long notification messages stay visible',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ])) +
-    '</div>' +
-    /* ── Export ── */
-    '<span class="appl-group" style="margin-top:20px"> Export Settings</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">CSV and report export preferences</div>' +
-      _srow('CSV Separator', 'Character used to separate values in CSV exports',
+        ]))) +
+    settingsCard('Export', 'CSV and report export preferences',
+      _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
-        ])) +
-    '</div>' +
-    rDataSettings();   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
+        ]))) +
+    rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
+  '</div>';
 }
+
 
 /* The company logo <img>. CO.logoData is stored data: only a png / jpeg / webp base64 data URL is ever put in src
    (SafeUI.logoSrc refuses svg and every other scheme), the alt text is escaped. kind picks one of our own styles. */
@@ -2887,7 +2875,6 @@ function rProfile() {
 
       '</div>'+
     '</div>'+
-    _rAppSettings()+
   '</div>';
 }
 
@@ -3727,8 +3714,10 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       rBreak(_allRows)+
     '<div class="step-foot">'+
       '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
-      (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
-      '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+      '<span class="step-foot-grp">'+
+        (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
+        '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+      '</span>'+
     '</div>'+
     '</div>'+
   '</div>';
@@ -3964,8 +3953,10 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>'+
         '<div class="step-foot">'+
           '<button type="button" class="sm" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
-          '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
-          '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
+          '<span class="step-foot-grp">'+
+            '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
+            '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
+          '</span>'+
         '</div>'+
       '</div>'+
     '</div>'+
@@ -4363,6 +4354,111 @@ function newQuote(force, onDone){
   var started = false;
   _confirmDiscardBld('start a new estimate', function(){ started = fresh(); });
   return started;
+}
+
+/* openQuote: what a click on a quote does (Quotes row, dashboard row, search result, command palette).
+   A quote that can be edited opens in the builder; a void, locked (live invoice) or not-yours quote opens the read-only view. */
+function openQuote(id) {
+  var q = _byId(DB.quotes, id); if (!q) return;
+  if (q.status === 'void' || SalesUtils.quoteLock(q, DB.invoices).locked || !_canEditQuote(q)) { openQuoteView(id); return; }
+  editQ(id);
+}
+
+/* Read-only quote view (CEO decision). Numbers come from the saved snapshot (quote.totals), never from today's prices.
+   Cost and markup appear only for roles with view_cost. Named openQuoteView because quoteView() is the print-view builder. */
+function _quoteViewHtml(q) {
+  var viewCost = _canViewCost();
+  var qv = quoteView(q, {useStored:true}), T = qv.totals;
+  var isVoid = q.status === 'void';
+  var lock = SalesUtils.quoteLock(q, DB.invoices);
+  var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built here (esc() on every value)
+  var h = '<div class="flex ic g3 wrap mb3"><span class="mono inv-no">'+esc(q.qno)+'</span>'+stBadge('quote', q.status)+Safe.raw(isVoid?'':expiryBadge(q))+'</div>';
+  if (isVoid) {
+    h += '<div class="card p3 mb3"><div class="fw6">Void</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
+      (q.voidedBy||q.voidedAt?' &middot; '+esc(q.voidedBy||'')+(q.voidedAt?' '+esc(fmtDate(String(q.voidedAt).slice(0,10))):''):'')+'</div></div>';
+  } else if (lock.locked) {
+    h += '<div class="card p3 mb3 tx-sm">'+esc(lock.message)+'</div>';
+  } else if (!_canEditQuote(q)) {
+    h += '<div class="card p3 mb3 tx-sm">'+esc(q.status !== 'draft' ? 'Your role can edit draft quotes only.' : 'You can edit only the draft quotes you created.')+'</div>';
+  }
+  h += '<div class="auto-grid auto-grid-160 mb4">'+
+    kv('Customer', esc(q.customer||'—'))+
+    kv('Project', esc(q.project||'—'))+
+    kv('Title', esc(q.title||'—'))+
+    kv('Date', esc(fmtDate(q.date)||'—'))+
+    kv('Validity', esc(q.validity||'—'))+
+    (q.site ? kv('Site', esc(q.site)) : '')+
+  '</div>';
+  // BOM summary: sell amounts only; markup per BOM for view_cost roles
+  var rows = qv.boms.map(function(b, i) {
+    var L = T.lines && T.lines[i]; if (!L) return '';
+    return '<tr><td class="td-c tx-m tx-xs">'+(i+1)+'</td>'+
+      '<td><div class="fw6">'+esc(b.name)+'</div>'+(b.specs?'<div class="tx-xs tx-m">'+esc(b.specs)+'</div>':'')+'<div class="tx-xs tx-m">'+Safe.num((b.items||[]).length,0)+' components</div></td>'+
+      '<td class="td-c mono">'+Safe.num(L.qty,1)+'</td>'+
+      '<td class="td-num">₹'+fmtm(L.unitSell)+'</td>'+
+      '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
+      (viewCost?'<td class="td-num tA">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
+  }).join('');
+  h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
+    '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Markup</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  // totals chain from the snapshot
+  var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
+  var tot = tr('Subtotal', '₹'+fmtm(T.subtotal));
+  if (T.freight > 0) tot += tr('Freight', '₹'+fmtm(T.freight));
+  if (T.other > 0) tot += tr('Other charges', '₹'+fmtm(T.other));
+  if (T.discount > 0) tot += tr('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'%)':''), '− ₹'+fmtm(T.discount));
+  tot += tr(T.gstEnabled ? 'Taxable amount' : 'Total (excl. GST)', '₹'+fmtm(T.taxable));
+  if (T.gstEnabled) tot += tr('GST @ '+Safe.num(T.gstRate,0)+'%', '₹'+fmtm(T.gst));
+  if (T.roundOff !== 0) tot += tr('Round off', (T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
+  tot += tr('Payable', '₹'+fmtm(T.payable), 'dlg-tot');
+  h += '<div class="tbl-scroll mb4"><table class="mod-table dlg-tbl"><tbody>'+tot+'</tbody></table></div>';
+  // linked invoices / purchase lists (only for roles that may open those pages)
+  if (_pageAllowed('invoices')) {
+    var invs = _quoteInvoices(q);
+    h += '<div class="fw6 mb2">Invoices</div>';
+    h += invs.length ? '<div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col">Invoice</th><th scope="col">Status</th><th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Balance</th><th scope="col"></th></tr></thead><tbody>'+
+      invs.map(function(inv){
+        var v = _invView(inv);
+        return '<tr><td class="mono">'+esc(inv.no)+'</td><td>'+Safe.raw(inv.void?stBadge('invoice','void'):_invBadges(v))+'</td><td class="td-num">₹'+fmt2(inv.amount)+'</td><td class="td-num">'+(inv.void?'—':'₹'+fmt2(v.balance))+'</td>'+
+          '<td class="td-c"><button type="button" class="xs" data-id="'+esc(inv.id)+'" onclick="openInvoice(this.dataset.id)">Open</button></td></tr>';
+      }).join('')+'</tbody></table></div>' : '<div class="tx-sm tx-m mb4">No invoice.</div>';
+  }
+  if (_pageAllowed('purchase')) {
+    var pos = (DB.purchases||[]).filter(function(p){ return _eqId(p.qid, q.id); });
+    h += '<div class="fw6 mb2">Purchase lists</div>';
+    h += pos.length ? '<div class="mb4">'+pos.map(function(p){
+      var prog = SalesUtils.purchaseProgress(p);
+      return '<div class="flex ic g2 wrap mb1"><span class="tag">'+Safe.num((p.items||[]).length,0)+' items</span>'+
+        '<span class="badge '+(p.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
+        '<span class="tx-sm tx-m">'+esc(fmtDate(p.date)||'')+'</span></div>';
+    }).join('')+'<button type="button" class="xs mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open purchase lists</button></div>' : '<div class="tx-sm tx-m mb4">No purchase list.</div>';
+  }
+  // notes
+  var notes = q.notes || [];
+  if (q.note || notes.length) {
+    h += '<div class="fw6 mb2">Notes</div>'+(q.note?'<div class="tx-sm mb2">'+esc(q.note)+'</div>':'')+
+      notes.map(function(n){ return '<div class="note-item"><div class="note-txt">'+esc(n.text)+'</div><div class="note-ts">'+esc(n.author||'')+' · '+esc(fmtDateTime(n.ts))+'</div></div>'; }).join('');
+  }
+  return h;
+}
+function viewQuotePurchase(qid) {
+  var q = _byId(DB.quotes, qid); if (!q || !_needPage('purchase')) return;
+  purSearch = q.qno; purFilter = 'all'; purShowVoid = true;
+  closeMo(); go('purchase');
+}
+function openQuoteView(id) {
+  var q = _byId(DB.quotes, id); if (!q) return;
+  var isVoid = q.status === 'void', canAdmin = _canSalesAdmin();
+  var locked = SalesUtils.quoteLock(q, DB.invoices).locked;
+  var qid = esc(q.id);
+  openMo('Quote ' + q.qno, _quoteViewHtml(q), null);
+  _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
+    '<button class="sm" data-id="'+qid+'" onclick="printQ(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
+    '<button class="sm" data-id="'+qid+'" onclick="closeMo();cloneQuote(this.dataset.id)">'+svgIcon('clone',13)+' Clone</button>'+
+    ((!isVoid && !locked && _canEditQuote(q)) ? '<button class="sm" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : '')+
+    ((isVoid && _isAdmin()) ? '<button class="sm bG" data-id="'+qid+'" onclick="restoreQuote(this.dataset.id)">'+svgIcon('restore',13)+' Restore</button>' : '')+
+    ((canAdmin && !isVoid) ? '<button class="sm bR" data-id="'+qid+'" onclick="voidQuote(this.dataset.id)">'+svgIcon('void',13)+' Void quote</button>' : ''));
+  setTimeout(function(){ setMoSize('lg'); }, 30);
 }
 
 /* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
@@ -4822,7 +4918,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<div class="doc-block">' +
         '<div class="doc-ttl">QUOTATION</div>' +
         '<div class="doc-no">' + esc(view.qno) + '</div>' +
-        '<div class="doc-meta">Date: ' + esc(view.date) + '</div>' +
+        '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
         '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' +
         (partialNote ? '<div class="doc-meta" style="font-weight:700;color:#7a4a20">' + esc(partialNote) + '</div>' : '') +
       '</div>' +
@@ -4831,7 +4927,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<div class="mc"><div class="mc-lbl">Customer / Firm</div><div class="mc-val">' + esc(view.customer || '—') + '</div></div>' +
       '<div class="mc"><div class="mc-lbl">Project Name</div><div class="mc-val">' + esc(view.project || '—') + '</div></div>' +
       '<div class="mc"><div class="mc-lbl">Site / Location</div><div class="mc-val">' + esc(view.site || '—') + '</div></div>' +
-      '<div class="mc"><div class="mc-lbl">Reference No.</div><div class="mc-val">' + esc(view.qno) + ' &nbsp;&middot;&nbsp; ' + esc(view.date) + '</div></div>' +
+      '<div class="mc"><div class="mc-lbl">Reference No.</div><div class="mc-val">' + esc(view.qno) + ' &nbsp;&middot;&nbsp; ' + esc(fmtDate(view.date)||'') + '</div></div>' +
     '</div>' +
     detailSection +
     '<div class="sec-hdr"' + (includeBOMDetail ? '' : ' style="margin-top:0"') + '>Price Summary &nbsp;/&nbsp; Quotation</div>' +
@@ -5015,7 +5111,7 @@ function gSearch(q, filter) {
           sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(invoiceAmountFor(q)),
           tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
           icon: 'doc',
-          action: function(id){ return function(){ var qq = _byId(DB.quotes,id); if (qq && qq.status==='void') { go('quotes'); toast('That quote is void', 'warning'); } else editQ(id); }; }(q.id)
+          action: function(id){ return function(){ openQuote(id); }; }(q.id)
         });
       }
     });
@@ -5253,26 +5349,10 @@ function _normaliseSalesData() {
 }
 
 // Safe init — works whether DOM is ready or not
-function applySidebarMode(mode) {
-  var side = document.getElementById('side');
-  var lay  = document.querySelector('.lay');
-  CO.sidebarMode = mode;
-  if (!side) { try{localStorage.setItem('ms_sidebar',mode);}catch(e){} return; }
-  if (mode==='hide') {
-    side.style.display='none';
-  } else if (mode==='auto') {
-    var mobile = window.innerWidth < 768;
-    side.style.display = mobile ? 'none' : '';
-  } else {
-    side.style.display='';
-  }
-  try{localStorage.setItem('ms_sidebar',mode);}catch(e){}
-}
 function loadUIPrefs() {
   try {
-    var sb = localStorage.getItem('ms_sidebar');   if (sb) applySidebarMode(sb);
     /* the removed "UI Design System" preferences: forget what an older version stored */
-    ['ms_uishape','ms_bstyle','ms_anim','ms_font','ms_density'].forEach(function(k){ localStorage.removeItem(k); });
+    ['ms_sidebar','ms_uishape','ms_bstyle','ms_anim','ms_font','ms_density'].forEach(function(k){ localStorage.removeItem(k); });
     var de = document.documentElement; ['shape','bstyle','anim','density'].forEach(function(k){ if (de.dataset) delete de.dataset[k]; });
   } catch(e) {}
 }
@@ -5904,7 +5984,7 @@ function renderCmdResults(q) {
     }).slice(0, 4).map(function(qo) {
       var qid = qo.id;
       return {ico:'', quote:true, label: qo.qno + ' — ' + (qo.customer||'No customer'),
-              sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', run: function(){ editQ(qid); }};
+              sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', run: function(){ openQuote(qid); }};
     });
     matched = matched.concat(qMatches);
   }

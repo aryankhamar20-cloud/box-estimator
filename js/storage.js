@@ -744,6 +744,12 @@ function _applyMastersCsv() {
   go(PAGE);
 }
 
+/* A settings card: rows is markup built by the callers (_srow / storage.js), title and hint are plain text. */
+function settingsCard(title, hint, rows) {
+  return '<div class="card mb4"><div class="card-hdr"><div><div class="card-hdr-title">'+esc(title)+'</div>'+(hint?'<div class="card-hdr-sub">'+esc(hint)+'</div>':'')+'</div></div>'+
+    '<div class="appl-rows">'+Safe.raw(rows)+'</div></div>';
+}
+
 /* Settings > Data panel */
 function _adminOnly() { if (typeof _userCan === 'function' && !_userCan('manage_users')) { toast('Only an administrator can do this.', 'warning'); return false; } return true; }
 function rDataSettings() {
@@ -751,31 +757,30 @@ function rDataSettings() {
   var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
   var used = storageUsage();
   var side = listStoredSideCopies();
-  return '<span class="appl-group" style="margin-top:20px">Data &amp; Backup</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)</div>' +
+  var quota = 5 * 1048576, pct = Math.min(100, Math.round(used / quota * 100)), warn = pct >= 70;
+  var usage = '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Browser storage used</div>' +
+      '<div class="appl-row-d">About 5 MB is available in this browser. Large customer documents use most of it. Export a backup before it gets full.</div>' +
+      '<div class="prog mt1" role="progressbar" aria-label="Browser storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="prog-fill ' + (pct >= 90 ? 'pf-low' : warn ? 'pf-a' : 'pf-ok') + '" style="width:' + pct + '%"></div></div>' +
+      (warn ? '<div class="notice warn mt2" id="storage-warn">Browser storage is ' + pct + '% full. Export a backup and remove large customer documents.</div>' : '') + '</div>' +
+    '<div class="appl-row-r"><span class="tag ' + (warn ? 'tR' : 'tA') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
+  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
-        '<div class="appl-row-r"><button class="sm bA" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
+        '<div class="appl-row-r"><button class="sm" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +
         '<div class="appl-row-r"><button class="sm" onclick="importDataJSON()">Import backup</button></div></div>' +
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Browser storage used</div><div class="appl-row-d">About 5 MB is available in this browser. Large customer documents use most of it.</div></div>' +
-        '<div class="appl-row-r"><span class="tag ' + (used > 4 * 1048576 ? 'tR' : 'tA') + '">' + (used / 1048576).toFixed(2) + ' MB</span></div></div>' +
-    '</div>' +
-    '<span class="appl-group" style="margin-top:20px">Masters CSV (brands, products, prices, BOM templates)</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.</div>' +
+      usage) +
+    settingsCard('Masters CSV', 'Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.',
       kinds.map(function (k) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
           '<button class="xs" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
           '<button class="xs" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
-          '<button class="xs bA" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
-      }).join('') +
-    '</div>' +
-    (side.length ? '<span class="appl-group" style="margin-top:20px">Safety copies in this browser</span><div class="appl-section">' +
+          '<button class="xs" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+      }).join('')) +
+    (side.length ? settingsCard('Safety copies in this browser', 'Kept automatically before an import; delete them when you no longer need them.',
       side.map(function (s) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" style="font-size:12px;word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
           '<div class="appl-row-r"><button class="xs" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
-      }).join('') + '</div>' : '');
+      }).join('')) : '');
 }
 function downloadSideCopy(key) {
   if (!_adminOnly()) return;

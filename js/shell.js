@@ -1,8 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
    ODOO SHELL: home menu, navbar menus, systray dropdowns, breadcrumbs, notifications,
    overlays (dialog, command palette, search, notes) with keyboard + focus handling.
-   Loaded after the Box Estimator engine (js/app.js); wraps a few of its globals safely.
-   Does not edit js/app.js: markup the engine builds as <div> rows is converted here or in CSS.
+   Loaded after the Box Estimator engine (js/app.js); wraps a few of its globals safely (behaviour only:
+   the engine emits the final button markup itself, nothing is converted here any more).
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -452,14 +452,7 @@
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };
 
-  /* ── LOGIN: selected account highlight; open home menu after login (the cards are real buttons from js/app.js) ── */
-  var _slu = window.selectLoginUser;
-  if (typeof _slu === 'function') {
-    window.selectLoginUser = function (uid) {
-      arr(document.querySelectorAll('.lu-card')).forEach(function (c) { var on = c.dataset.uid === uid; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on)); });
-      return _slu.apply(this, arguments);
-    };
-  }
+  /* ── LOGIN: open the home menu after login (the cards and their selected highlight come from js/app.js) ── */
   var _cl = window._completeLogin;
   if (typeof _cl === 'function') {
     window._completeLogin = function () {
@@ -549,12 +542,12 @@
     t.click();
   });
 
-  /* ── QUOTES LIST: a row opens the quote through editQ (its void / locked / role rules), unless the click was on a control inside the row ── */
+  /* ── QUOTES LIST: a row opens the quote through openQuote (builder, or the read-only view when void / locked / not yours), unless the click was on a control inside the row ── */
   function rowOpen(e) {
     var t = e.target; if (!t || !t.closest) return false;
     var tr = t.closest('tr[data-qid]'); if (!tr) return false;
     if (t.closest('button, a, select, input, textarea, summary, details, label')) return false;
-    if (typeof editQ === 'function') editQ(tr.dataset.qid);
+    if (typeof openQuote === 'function') openQuote(tr.dataset.qid);
     return true;
   }
   document.addEventListener('click', function (e) { rowOpen(e); });
