@@ -138,3 +138,7 @@ tr.cust-arch td { color: var(--o-text3); }
   .mod-wrap .kpi-row-4 { grid-template-columns: 1fr 1fr; gap: 8px; }
   .list-toolbar .filter-col > select { flex: 1 1 140px; }
 }
+
+/* the visually hidden header text (.sr-only is absolutely positioned) must stay inside its scrolling table, not stretch the page */
+.m-brands th, .m-prods th, .m-boms th, .pl-list th, .pl-pivot th, .cust-table th, .bom-sub th, #bb-table-wrap th, table.bom-sub { position: relative; }
+.pm-table .pm-prodh, .pm-table .pm-prodc, .pl-pivot th.pl-pvh, .pl-pivot th.pl-pvn { position: sticky; }
