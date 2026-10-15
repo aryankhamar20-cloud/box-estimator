@@ -103,3 +103,10 @@ PROCESS NOTE: QA 4 ran one script without a tabId in another agent's tab (8806),
 | Q4-24 | LOW | Dashboard pipeline has 140px empty space; customer dialog placeholders look like real data ("Rajesh Patel", "+91 98765 43210") | compact; neutral placeholders ("Customer name", "+91") |
 | Q4-25 | LOW | `theme-color` meta follows prefers-color-scheme, not the in-app toggle | update meta on toggle |
 | Q4-26 | note | 300 quotes = ~1.4 MB of 5 MB localStorage; ~1,000-quote ceiling with full BOM copies per quote | Phase 3 database removes the limit; show storage usage in Settings > Data and warn at 70% |
+
+## Fix-A report (merged a5b410a): CEO decisions on its open questions
+- Average markup basis: (subtotal - discount - cost) / cost (EXCLUDE freight/other/GST). Fix-A used taxable: correct in a follow-up (`quoteMarkupBasis`, small).
+- Old draft keys without user suffix: delete on load (Fix-B glue, message sent).
+- Activity log cap 1000 + `at`/`by` schema: Fix-B (message sent).
+- Discount type switch converts the amount: accepted. Products/Brands/Prices gating in search: accepted. `CO.toastDuration` default handling: accepted.
+- PO "Quote changed" flag: add an "Mark as reviewed" action (clears `po.quoteChanged`): follow-up in UI round 2b (rPurchase).
