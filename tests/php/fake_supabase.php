@@ -547,8 +547,8 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             $s['tables']['bom_template_items'] = array_values(array_filter($s['tables']['bom_template_items'] ?? [], static fn ($i) => $i['template_id'] !== $row['id']));
             foreach ($a['p_items'] as $n => $it) {
-                $item = insert_row($s, 'bom_template_items', ['company_id' => (int) $a['p_company'], 'template_id' => $row['id'], 'line_no' => $n + 1, 'product_id' => $it['product_id'], 'brand_id' => $it['brand_id'], 'qty' => $it['qty']], $who);
-                if ($it['rate_override'] !== null) { insert_row($s, 'bom_template_item_costs', ['company_id' => (int) $a['p_company'], 'item_id' => $item['id'], 'rate_override' => $it['rate_override']], $who); }
+                $item = insert_row($s, 'bom_template_items', ['company_id' => (int) $a['p_company'], 'template_id' => $row['id'], 'line_no' => $n + 1, 'product_id' => $it['product_id'], 'brand_id' => $it['brand_id'], 'qty' => $it['qty'], 'note' => $it['note'] ?? ''], $who);
+                if ($it['rate_override'] !== null || ($it['markup_pct'] ?? null) !== null) { insert_row($s, 'bom_template_item_costs', ['company_id' => (int) $a['p_company'], 'item_id' => $item['id'], 'rate_override' => $it['rate_override'], 'fixed_rate' => $it['fixed_rate'] ?? false, 'markup_pct' => $it['markup_pct'] ?? null], $who); }
             }
             return ['id' => $row['id'], 'updated_at' => $row['updated_at']];
         case 'compute_quote': case 'save_quote':
@@ -611,6 +611,31 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 return $inv;
             }
             throw pt(404, 'PT404', 'No such quote.');
+        case 'restore_quote':
+            need_member($who, (int) $a['p_company']);
+            if ($who['role'] !== 'admin') { throw pt(403, 'PT403', 'Only an administrator can restore a voided quote.'); }
+            foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
+                if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
+                if (stale((string) $q['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this quote. Reload it and try again.'); }
+                if ($q['status'] !== 'void') { throw pt(409, 'PT409', 'This quote is not void.'); }
+                $s['tables']['quotes'][$i]['status'] = $q['prev_status'] ?? 'draft'; $s['tables']['quotes'][$i]['updated_at'] = stamp($s);
+                return quote_json($s, $s['tables']['quotes'][$i], $who);
+            }
+            throw pt(404, 'PT404', 'That quote no longer exists.');
+        case 'restore_invoice': case 'po_mark_reviewed':
+            need_member($who, (int) $a['p_company']);
+            $isInv = $fn === 'restore_invoice';
+            if ($isInv ? $who['role'] !== 'admin' : !can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to do that.'); }
+            $tbl = $isInv ? 'invoices' : 'purchase_orders';
+            foreach ($s['tables'][$tbl] ?? [] as $i => $r) {
+                if ($r['id'] !== (int) $a['p_id'] || $r['company_id'] !== (int) $a['p_company']) { continue; }
+                if (stale((string) $r['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this record. Reload it and try again.'); }
+                if ($isInv) { if (!isset($r['void_at'])) { throw pt(409, 'PT409', 'This invoice is not void.'); } unset($s['tables'][$tbl][$i]['void_at']); }
+                else { $s['tables'][$tbl][$i]['quote_changed'] = false; }
+                $s['tables'][$tbl][$i]['updated_at'] = stamp($s);
+                return $s['tables'][$tbl][$i];
+            }
+            throw pt(404, 'PT404', 'That record no longer exists.');
         case 'get_invoice': case 'update_invoice': case 'record_payment': case 'void_invoice':
             need_member($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to see invoices.'); }

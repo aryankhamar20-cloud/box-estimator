@@ -80,6 +80,23 @@ final class T
 
 function t(string $name, callable $fn): void { T::run($name, $fn); }
 
+const COST_WORDS = ['cost', 'costs', 'cost_total', 'unit_cost', 'unit_cost_override', 'rate_override', 'rate_source', 'markup_pct', 'markup_applied', 'default_markup_pct',
+                    'avg_markup_pct', 'cost_updated_at', 'margin', 'margin_pct'];
+
+/** Every object key in a decoded JSON answer, any depth. */
+function allKeys(mixed $v, array &$out = []): array
+{
+    if (is_array($v)) {
+        foreach ($v as $k => $x) { if (is_string($k)) { $out[$k] = true; } allKeys($x, $out); }
+    }
+    return array_keys($out);
+}
+
+function costKeysIn(string $raw): array
+{
+    return array_values(array_intersect(allKeys(json_decode($raw, true)), COST_WORDS));
+}
+
 /** The last rpc call the API made to the fake, by function name: its JSON body. */
 function lastRpc(string $fn): ?array
 {

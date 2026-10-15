@@ -47,8 +47,12 @@ return function (Router $r): void {
     $shape = static function (array $q) use ($costKey): array {
         V::only($q, ['title', 'customer_id', 'customer_name', 'project', 'site', 'quote_date', 'terms', 'delivery', 'validity', 'note',
                      'pricelist_id', 'freight', 'other_charges', 'discount_type', 'discount_value', 'discount_base', 'gst_enabled',
-                     'default_markup_pct', 'boms']);
+                     'default_markup_pct', 'qno', 'boms']);
         $out = [];
+        if (array_key_exists('qno', $q) && $q['qno'] !== null && $q['qno'] !== '') {
+            Guard::requireManage();      // a number typed by hand is for managers and admins; the database allows it on create only
+            $out['qno'] = V::in('qno', fn () => V::name($q['qno'], 'Quote number', 40));
+        }
         foreach (['title' => 200, 'customer_name' => 200, 'project' => 200, 'site' => 200] as $k => $max) {
             if (array_key_exists($k, $q)) { $out[$k] = V::name($q[$k], $k, $max, false); }
         }
@@ -117,7 +121,7 @@ return function (Router $r): void {
             $like = V::like((string) Http::query('q'));
             $f['or'] = "(qno.ilike.\"$like\",customer_name.ilike.\"$like\",title.ilike.\"$like\",project.ilike.\"$like\")";
         }
-        $sort = V::enum(Http::query('sort') ?? 'quote_date', ['quote_date', 'qno', 'payable', 'customer_name', 'status', 'updated_at'], 'Sort');
+        $sort = V::enum(Http::query('sort') ?? 'quote_date', ['quote_date', 'qno', 'payable', 'customer_name', 'status', 'updated_at', 'created_at'], 'Sort');
         $dir  = V::enum(Http::query('dir') ?? 'desc', ['asc', 'desc'], 'Direction');
         $f['order'] = $sort . '.' . $dir . ',id.' . $dir;
         Http::json(Supabase::selectPage('quotes', $f, Session::token()));
@@ -193,6 +197,16 @@ return function (Router $r): void {
             'p_company' => $company, 'p_quote_id' => $id, 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
             'p_status' => $status, 'p_reason' => $reason,
         ], Session::token()));
+    });
+
+    // ── POST quotes/{id}/restore {expected_updated_at} ─ admin: a void quote (with the invoice and POs that went void with it) comes back. audit: fn ──
+    $r->post('quotes/{id}/restore', function (array $params): void {
+        Guard::requireAdmin();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Quote');
+        $body = Http::body();
+        V::only($body, ['expected_updated_at']);
+        Http::json(Supabase::rpcJson('restore_quote', ['p_company' => $company, 'p_quote_id' => $id, 'p_expected' => V::stamp($body['expected_updated_at'] ?? null)], Session::token()));
     });
 
     // ── Notes: internal comments on a quote (append-only; delete = void) ───────

@@ -67,7 +67,7 @@ PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 
 
 Cookie: `estimator_session`, HttpOnly, SameSite=Lax, Secure (unless APP_ENV=development on plain http), host-only, id regenerated at sign-in. Sign-in throttle 5 per email / 20 per IP / 15 min through the service-key rpc functions (fails open and logs `[estimator][throttle-unavailable]`); `auth/change-password` uses the same counter. `REMOTE_ADDR` only, never `X-Forwarded-For`.
 
-## 5. Routes as implemented (91, all of the contract)
+## 5. Routes as implemented (94: the contract's 91 + 3 that the final SQL and the mock added)
 
 Role: any = any active member of the active company, mgr = admin or manager, adm = admin. "scope" = needs the session's active company (403 if the login has none; 409 for a stale `X-Estimator-Company`; writes also 403 in an archived company). Common errors not repeated: 400 bad input / unknown key, 401, 403, 409 stale `expected_updated_at`.
 
@@ -94,10 +94,12 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 | pricelists: GET, GET {id}, POST, PATCH {id}, PUT {id}/prices, PUT {id}/assignments, DELETE {id} | any, any, mgr x5 | prices of a list only for cost roles; assignments = one rpc `set_pricelist_customers`; 409 when a quote used the list |
 | customers: GET (paged `{rows,total}`), GET {id}, POST, PATCH {id} | any (a user edits only own) | 409 GSTIN exists; user `is_active` = 403 |
 | customers/{id}/documents: GET, POST (multipart), GET {docId}/file, DELETE {docId} | any, any, any, mgr | file types by magic bytes; stream with `nosniff`, CSP sandbox, PDFs as attachment; DELETE voids |
-| quotes: GET, GET {id}, POST preview, POST, PUT {id}, POST {id}/status | any | money only by the database; user sending markup/cost = 403; void needs a reason |
+| quotes: GET, GET {id}, POST preview, POST, PUT {id}, POST {id}/status | any | money only by the database; user sending markup/cost = 403; void needs a reason; `qno` (hand-typed number) manager/admin only, create |
+| POST quotes/{id}/restore | adm | rpc `restore_quote`: a void quote (and the invoice / POs that went void with it) comes back |
 | quotes/{id}/notes: GET, POST, DELETE {noteId}; drafts/{key}: GET, PUT, DELETE | any | drafts private to the user; PUT accepts and ignores `expected_updated_at` |
 | invoices: GET, GET {id}, POST quotes/{id}/invoice, PATCH {id}, POST {id}/payments, POST payments/{id}/void, POST {id}/void | mgr | 201 for create invoice and payment |
-| purchase-orders: GET, GET {id}, POST quotes/{id}/purchase-order, PATCH {id}, PATCH {id}/items/{itemId}, POST {id}/void | mgr | line lock = the line's own `updated_at` |
+| POST invoices/{id}/restore | adm | rpc `restore_invoice` |
+| purchase-orders: GET, GET {id}, POST quotes/{id}/purchase-order, PATCH {id}, PATCH {id}/items/{itemId}, POST {id}/void, POST {id}/reviewed | mgr | line lock = the line's own `updated_at`; PO status `ordered`/`pending` by hand, `partial`/`complete` follow the received quantities (database); line fields `received_qty vendor po_note note`; `reviewed` = rpc `po_mark_reviewed` |
 | GET dashboard / GET activity | any | dashboard: quote figures only for a user; activity: user gets `{rows:[],total:0}` without a database call |
 | GET export/{entity}, POST import/preview, POST import/commit | mgr / adm / adm | 501 skeletons (Phase 5), checks already in place |
 
@@ -110,6 +112,7 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 
 ## 7. Deviations from docs/phase3/API_CONTRACT.md
 
+0. **SQL is authoritative** (db/README.md, merged from p3-sql): edit rules, void cascade, restore functions, hand-typed quote number and the PO statuses follow the SQL; the API only checks shapes and maps `PT400/403/404/409`, `23503`, `23505`, `23514`, `42501`.
 1. **CSRF / XRW / content type** added (section 4); sign-in answers 415 for a non-JSON body.
 2. **Answer shapes** of sign-in, me, bootstrap and the company list carry the extra fields of section 6 (the contract's bootstrap listed `profile` and `companies` only). Sign-in additionally needs `X-Requested-With`.
 3. **JSON body limit 1 MB for every JSON route** (413). The contract's import limit of 2 MB cannot be met until that route is built (Phase 5 may raise it for `import/*`).
@@ -125,9 +128,9 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 ## 8. What the API needs from the database (checked against `C:\My solar\Box Estimator-wt\p3-sql\db\migrations`, all present with the same names and argument names)
 
 Functions (all through PostgREST rpc with the user's token unless noted): `login_throttle_begin(p_email,p_ip)`, `login_throttle_clear(p_email)` (**service key**); `set_user_companies(p_user,p_ids)`; `create_company(p_name)`; `sell_prices(p_company,p_pricelist)` (GET, paged with `order/limit/offset`); `delete_master(p_company,p_kind,p_id)` with kinds `unit category bom_group brand product`; `save_bom_template(p_company,p_id,p_expected,p_header,p_items)`; `save_price_cells(p_company,p_pricelist,p_cells)`; `set_pricelist_customers(p_company,p_pricelist,p_customer_ids)`; `compute_quote(p_company,p_quote_id,p_input,p_reprice)`; `save_quote(p_company,p_quote_id,p_expected,p_input,p_reprice)`; `get_quote(p_company,p_id)`; `set_quote_status(p_company,p_quote_id,p_expected,p_status,p_reason)`; `create_invoice_from_quote(p_company,p_quote_id,p_expected_quote,p_invoice_date,p_due_date,p_note)`; `update_invoice(p_company,p_id,p_expected,p_due_date,p_note)`; `record_payment(p_company,p_invoice_id,p_paid_on,p_amount,p_mode,p_reference,p_note)`; `void_payment(p_company,p_payment_id,p_reason)`; `void_invoice(p_company,p_id,p_expected,p_reason)`; `get_invoice(p_company,p_id)`; `create_po_from_quote(p_company,p_quote_id)`; `void_purchase_order(p_company,p_id,p_expected,p_reason)`; `get_purchase_order(p_company,p_id)`; `dashboard(p_company)`.
-Not called: `master_usage`, `people`, `admin_set_counter`, and the SQL track's newer `restore_quote`, `restore_invoice`, `po_mark_reviewed` (no route in the contract: ask the CEO if routes are wanted).
+Also called: `restore_quote(p_company,p_quote_id,p_expected)`, `restore_invoice(p_company,p_id,p_expected)`, `po_mark_reviewed(p_company,p_id,p_expected)`. Not called: `master_usage`, `people`, `admin_set_counter` (no route in the contract or the mock).
 
-Tables read or written with the user's token (columns as in the route files): `profiles(user_id,email,full_name,role,is_active,created_at,created_by)`, `companies(id,name,is_active)`, `user_companies(user_id,company_id)`, `company_settings(...)`, `company_cost_settings(default_markup_pct,updated_at)`, `units`, `product_categories`, `bom_groups`, `brands`, `products`, `prices`, `bom_templates`, `bom_template_items`, `bom_template_item_costs(item_id,rate_override)`, `pricelists`, `pricelist_prices`, `pricelist_assignments`, `customers`, `customer_documents(... sha256, void_at, void_reason)`, `quote_notes`, `quote_drafts(company_id,user_id,draft_key,payload)` (upsert on `company_id,user_id,draft_key`), `quotes` (list columns, and `pricelist_id` for the delete check), `v_invoices`, `purchase_orders`, `po_items(... updated_at)`, `audit_log` (insert with `return=minimal`; also read by `activity`). The service key writes `audit_log` rows with `source='auth'` and `company_id` null.
+Tables read or written with the user's token (columns as in the route files): `profiles(user_id,email,full_name,role,is_active,created_at,created_by)`, `companies(id,name,is_active)`, `user_companies(user_id,company_id)`, `company_settings(...)`, `company_cost_settings(default_markup_pct,updated_at)`, `units`, `product_categories`, `bom_groups`, `brands`, `products`, `prices`, `bom_templates`, `bom_template_items`, `bom_template_item_costs(item_id,rate_override)`, `pricelists`, `pricelist_prices`, `pricelist_assignments`, `customers`, `customer_documents(... sha256, void_at, void_reason)`, `quote_notes`, `quote_drafts(company_id,user_id,draft_key,payload)` (upsert on `company_id,user_id,draft_key`), `quotes` (list columns, and `pricelist_id` for the delete check), `v_invoices`, `purchase_orders`, `po_items(... po_note, updated_at)`, `audit_log` (insert with `return=minimal`; also read by `activity`). The service key writes `audit_log` rows with `source='auth'` and `company_id` null.
 Every table with a row lock needs `updated_at` that the client can send back verbatim (`updateLocked` filters `updated_at=eq.<stamp>`).
 Storage: private bucket `estimator-files`; paths `<company>/logo/<uuid>.<ext>` and `<company>/customers/<customerId>/<uuid>.<ext>`; the user's token uploads (`POST object/estimator-files/...`, `x-upsert: false`), downloads (`GET object/authenticated/...`) and deletes.
 
@@ -137,3 +140,17 @@ Storage: private bucket `estimator-files`; paths `<company>/logo/<uuid>.<ext>` a
 * Writes that touch two tables in the API (settings + default markup; user profile + memberships) are not one transaction. Order is chosen so a stale stamp stops before anything changes; a failed membership step removes a login the request just created.
 * Audit rows are written after the response (`fastcgi_finish_request`); a PHP process killed in that window loses them (logged otherwise, `[estimator][audit-failed]` with the whole row).
 * The fake Supabase proves what the API *sends* and how it reacts; the SQL behind it is tested by the SQL track. First run against the real schema: a smoke test per route by the CEO, with a test company only.
+
+## 10. Mismatches between db/README.md (and the SQL) and the mock (tools/mock/*.js), for the CEO
+
+1. **Restore rights**: SQL and README: `restore_quote` and `restore_invoice` are admin only; the mock lets a manager restore (`needMgr`). The API follows the SQL (403 for a manager).
+2. **Restore a purchase order**: the mock has `POST purchase-orders/{id}/restore`; the SQL has no such function (a void PO comes back only with `restore_quote`). The API has no such route.
+3. **Hand-typed quote number**: the SQL takes `qno` in the quote (manager/admin, create); the mock's `QUOTE_KEYS` has no `qno` and always numbers by itself. The API forwards `qno` (user: 403).
+4. **PO statuses**: SQL `pending / ordered / partial / complete` (+ void by `void_at`), `ordered` set by hand; the mock filters `pending / partial / complete / void` and refuses any hand-set status. The API accepts `ordered`/`pending` on PATCH and all five in the list filter.
+5. **PO line note**: SQL has `po_items.po_note` (the prototype's poNote) next to `note`; the mock's line PATCH knows only `received_qty vendor note`.
+6. **BOM template lines**: SQL `save_bom_template` items carry `note, rate_override, fixed_rate, markup_pct`; the mock templates have `rate_override` only. All three are cost-side (hidden from role user).
+7. **Machine codes on 409**: the mock invents many (`not_editable locked invoiced transition paid received has_invoice not_won overpay void already_void restore quote_changed has_po quote_void not_void not_changed`); the SQL raises plain sentences with `PT409` only. The API passes the sentence and adds only the codes it can know (`stale company_changed exists in_use exists_in_auth last_admin last_company`). The Store acts on `stale` and `company_changed` only.
+8. **Void payment**: README says `void_payment` "adds a reversal line"; the mock marks the payment void in place. The answer shape of `payments[]` after a void may differ (the API returns whatever `void_payment` returns).
+9. **Quote JSON**: `get_quote` returns `qno_manual` and `prev_status`; the mock deletes `prev_status` from its answers.
+10. **Limits**: mock accepts 50 BOMs x 300 lines; the API checks 100 x 500 and the SQL has the last word.
+11. The mock accepts `PUT drafts` and `PATCH companies` with `expected_updated_at`; the API accepts it on drafts (ignored), not on companies (the Store never sends it).

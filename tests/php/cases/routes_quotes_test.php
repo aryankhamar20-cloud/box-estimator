@@ -28,7 +28,7 @@ t('quotes: the API only checks the shape; the database numbers, prices and total
     T::eq($sent['p_input']['discount_value'], '5', 'percent');
     T::eq($sent['p_input']['boms'][0]['items'][0], ['product_id' => 1, 'brand_id' => 1, 'qty' => '4', 'note' => ''], 'line shaped, quantities as strings');
     T::eq($sent['p_input']['boms'][0]['qty'], 2, 'BOM quantity is an integer');
-    foreach (['payable', 'subtotal', 'grand_total', 'gst_amount', 'qno', 'status', 'revision', 'created_by', 'updated_at', 'cost', 'id', 'sent_at', 'round_off', 'totals_version', 'customer_snapshot'] as $derived) {
+    foreach (['payable', 'subtotal', 'grand_total', 'gst_amount', 'status', 'revision', 'created_by', 'updated_at', 'cost', 'id', 'sent_at', 'round_off', 'totals_version', 'customer_snapshot'] as $derived) {
         T::status($u->post('quotes', ['quote' => Env::quoteBody([$derived => 1])]), 400, "a client-sent $derived is refused, not ignored");
     }
     T::eq(rpcCalls('save_quote'), 1, 'only the good one reached the database function');
@@ -311,17 +311,17 @@ t('purchase orders: create from a won quote, edit status/lines with locks, void'
     T::status($m->get("purchase-orders/{$p['id']}"), 200, 'get');
     T::status($m->get('purchase-orders/9999'), 404, 'unknown');
     T::eq($m->get('purchase-orders')->json()['total'], 1, 'list');
-    foreach (['status=pending', 'status=ordered', 'q=PO'] as $f) { T::status($m->get("purchase-orders?$f"), 200, $f); }
-    T::status($m->get('purchase-orders?status=void'), 400, 'status enum');
+    foreach (['status=pending', 'status=ordered', 'status=partial', 'status=complete', 'status=void', 'q=PO'] as $f) { T::status($m->get("purchase-orders?$f"), 200, $f); }
+    T::status($m->get('purchase-orders?status=received'), 400, 'status enum (the database knows pending / ordered / partial / complete)');
     $ok = $m->patch("purchase-orders/{$p['id']}", ['expected_updated_at' => $p['updated_at'], 'status' => 'ordered', 'note' => 'Placed']);
     T::status($ok, 200, 'status and note');
-    T::status($m->patch("purchase-orders/{$p['id']}", ['expected_updated_at' => $p['updated_at'], 'status' => 'received']), 409, 'stale');
-    foreach ([['status' => 'shipped'], ['note' => str_repeat('n', 601)], [], ['qno' => 'Q-1'], ['unit_cost' => 5]] as $bad) {
+    T::status($m->patch("purchase-orders/{$p['id']}", ['expected_updated_at' => $p['updated_at'], 'status' => 'pending']), 409, 'stale');
+    foreach ([['status' => 'shipped'], ['status' => 'complete'], ['note' => str_repeat('n', 601)], [], ['qno' => 'Q-1'], ['unit_cost' => 5]] as $bad) {
         T::status($m->patch("purchase-orders/{$p['id']}", ['expected_updated_at' => $ok->json()['updated_at']] + $bad), 400, 'po ' . json_encode(array_keys($bad)));
     }
     $item = $m->patch("purchase-orders/{$p['id']}/items/1", ['expected_updated_at' => '2026-10-01T00:00:00.000000+00:00', 'received_qty' => '2.5', 'vendor' => 'Havells', 'note' => 'half']);
     T::ok(in_array($item->status, [200, 404], true), 'line update reaches the table (the fake has no PO lines: ' . $item->status . ')');
-    foreach ([['received_qty' => '-1'], ['received_qty' => '1.2345'], ['vendor' => '<b>'], ['unit_cost' => 5], []] as $bad) {
+    foreach ([['received_qty' => '-1'], ['received_qty' => '1.2345'], ['vendor' => '<b>'], ['po_note' => str_repeat('p', 301)], ['unit_cost' => 5], []] as $bad) {
         T::status($m->patch("purchase-orders/{$p['id']}/items/1", ['expected_updated_at' => '2026-10-01T00:00:00.000000+00:00'] + $bad), 400, 'line ' . json_encode(array_keys($bad)));
     }
     T::status($m->post("purchase-orders/{$p['id']}/void", ['expected_updated_at' => $ok->json()['updated_at']]), 400, 'void needs a reason');

@@ -32,7 +32,7 @@ final class Guard
     private const COST_KEYS = [
         'cost', 'costs', 'cost_total', 'unit_cost', 'unit_cost_override', 'rate_override', 'rate_source',
         'markup_pct', 'markup_applied', 'default_markup_pct', 'avg_markup_pct', 'cost_updated_at',
-        'cost_expected_updated_at', 'margin', 'margin_pct', 'prices',
+        'cost_expected_updated_at', 'margin', 'margin_pct', 'prices', 'fixed_rate',
     ];
 
     public static function role(): string

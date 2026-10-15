@@ -22,11 +22,11 @@ function loopRoutes(): array
     return array_values(array_filter(Routes::all(), static fn (array $r): bool => !in_array($r[0] . ' ' . $r[1], ['POST auth/login', 'POST auth/logout'], true)));
 }
 
-t('the router and the contract table list the same 91 routes', function () {
+t('the router and the contract table list the same 94 routes', function () {
     $registered = Routes::registered(Env::$apiDir);
-    T::eq(count(Routes::all()), 91, 'the table has 91 routes (docs/phase3/API_CONTRACT.md)');
+    T::eq(count(Routes::all()), 94, 'the table has 94 routes (the contract\'s 91 + restore quote, restore invoice, PO reviewed from the mock)');
     T::eq($registered, Routes::expected(), 'registered routes equal the contract table');
-    T::eq(count($registered), 91, '91 routes registered');
+    T::eq(count($registered), 94, '94 routes registered');
 });
 
 t('every route answers 401 without a session and touches no data', function () {

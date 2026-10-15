@@ -200,7 +200,7 @@ t('prices: 250 cells are one call, and a cell of another company\'s brand is ref
 function templateBody(array $over = []): array
 {
     return $over + ['name' => 'DCDB 2in2out', 'group_id' => null, 'specs' => '16A', 'tags' => ['dc', 'box'], 'is_active' => true,
-        'items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 4, 'rate_override' => '170'], ['product_id' => 1, 'brand_id' => 1, 'qty' => '2.5']]];
+        'items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 4, 'note' => 'main', 'rate_override' => '170', 'fixed_rate' => true, 'markup_pct' => '12.5'], ['product_id' => 1, 'brand_id' => 1, 'qty' => '2.5']]];
 }
 
 t('templates: create, list with cost only for cost roles, replace with the lock, delete', function () {
@@ -211,8 +211,8 @@ t('templates: create, list with cost only for cost roles, replace with the lock,
     T::eq(array_keys($c->json()), ['id', 'updated_at'], 'answer');
     $sent = array_values(array_filter(Env::dataLog(), static fn ($e) => str_contains($e['p'], 'save_bom_template')))[0]['body'];
     T::eq($sent['p_company'], 1, 'company from the session');
-    T::eq($sent['p_items'][0], ['product_id' => 1, 'brand_id' => 1, 'qty' => '4', 'rate_override' => '170'], 'items shaped and typed');
-    T::eq($sent['p_items'][1]['rate_override'], null, 'no override');
+    T::eq($sent['p_items'][0], ['product_id' => 1, 'brand_id' => 1, 'qty' => '4', 'note' => 'main', 'rate_override' => '170', 'fixed_rate' => true, 'markup_pct' => '12.5'], 'items shaped and typed (note, rate_override, fixed_rate, markup_pct)');
+    T::eq([$sent['p_items'][1]['rate_override'], $sent['p_items'][1]['fixed_rate'], $sent['p_items'][1]['markup_pct']], [null, false, null], 'no override');
     $list = $m->get('bom-templates')->json();
     T::eq(count($list), 1, 'listed');
     T::eq(count($list[0]['items']), 2, 'with lines');
@@ -240,7 +240,8 @@ t('templates: validation and roles', function () {
     foreach ([templateBody(['name' => '']), templateBody(['tags' => 'dc']), templateBody(['tags' => array_fill(0, 21, 't')]), templateBody(['items' => 'x']), templateBody(['items' => []] + ['name' => 'N'])
               , templateBody(['items' => [['product_id' => 1, 'brand_id' => 1]]]), templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => '1.2345']]]),
               templateBody(['items' => [['product_id' => 0, 'brand_id' => 1, 'qty' => 1]]]), templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'unit_cost' => 5]]]),
-              templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'rate_override' => '1.234']]]), templateBody(['group_id' => 'x']), templateBody(['is_active' => 1]),
+              templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'rate_override' => '1.234']]]), templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'fixed_rate' => true]]]),
+              templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'fixed_rate' => 'yes', 'rate_override' => '5']]]), templateBody(['items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 1, 'markup_pct' => '1001']]]), templateBody(['group_id' => 'x']), templateBody(['is_active' => 1]),
               templateBody(['expected_updated_at' => '2026-10-01T00:00:00.000000+00:00'])] as $i => $bad) {
         $r = $m->post('bom-templates', $bad);
         T::ok($r->status === 400 || ($i === 4 && $r->status === 201), "template body #$i: HTTP {$r->status} {$r->raw}");

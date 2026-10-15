@@ -26,7 +26,7 @@ return function (Router $r): void {
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . $company, 'limit' => (string) $limit, 'offset' => (string) $offset,
-              'select' => 'id,quote_id,qno,invoice_no,fy,invoice_date,due_date,customer_id,customer_name,title,amount,paid_amount,balance,status,is_overdue,void_at,updated_at',
+              'select' => 'id,quote_id,qno,invoice_no,fy,invoice_date,due_date,customer_id,customer_name,title,amount,paid_amount,balance,status,is_overdue,void_at,void_reason,voided_with_quote,updated_at',
               'order' => 'invoice_date.desc,id.desc'];
         if (Http::query('status') !== null) { $f['status'] = 'eq.' . V::enum(Http::query('status'), $statuses, 'Status'); }
         if (Http::query('overdue') === '1') { $f['is_overdue'] = 'is.true'; }
@@ -88,6 +88,17 @@ return function (Router $r): void {
             'p_mode' => V::enum($body['mode'] ?? 'Other', ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other'], 'Mode'),
             'p_reference' => V::name($body['reference'] ?? '', 'Reference', 80, false), 'p_note' => V::text($body['note'] ?? '', 'Note', 300),
         ], Session::token()), 201);
+    });
+
+    // ── POST invoices/{id}/restore {expected_updated_at} ─ admin: a void invoice comes back (the quote must be won). audit: fn ──
+    $r->post('invoices/{id}/restore', function (array $params): void {
+        Guard::requireAdmin();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        V::only($body, ['expected_updated_at']);
+        Http::json(Supabase::rpcJson('restore_invoice', [
+            'p_company' => $company, 'p_id' => V::pathId($params, 'id', 'Invoice'), 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
+        ], Session::token()));
     });
 
     // ── POST payments/{id}/void {reason} ─ the invoice comes back with the payment marked void ──

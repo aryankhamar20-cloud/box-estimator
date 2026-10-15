@@ -62,14 +62,14 @@ return function (Router $r): void {
             'brands'     => ['brands', $byCompany + ['select' => 'id,code,name,category,note,is_active,sort_order,updated_at', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'products'   => ['products', $byCompany + ['select' => 'id,code,name,category_id,spec,size,unit_id,is_active,sort_order,updated_at', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'templates'  => ['bom_templates', $byCompany + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at', 'order' => 'name.asc,id.asc']],
-            'template_items' => ['bom_template_items', $byCompany + ['select' => 'id,template_id,line_no,product_id,brand_id,qty', 'order' => 'template_id.asc,line_no.asc,id.asc']],
+            'template_items' => ['bom_template_items', $byCompany + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note', 'order' => 'template_id.asc,line_no.asc,id.asc']],
             'pricelists' => ['pricelists', $byCompany + ['select' => 'id,name,kind,category_id,brand_id,valid_from,valid_to,notes,is_active,updated_at', 'order' => 'name.asc,id.asc']],
             'assignments' => ['pricelist_assignments', $byCompany + ['select' => 'pricelist_id,customer_id', 'order' => 'pricelist_id.asc,customer_id.asc']],
         ];
         if ($cost) {
             $reads['prices']        = ['prices', $byCompany + ['select' => 'brand_id,product_id,unit_cost,updated_at', 'order' => 'product_id.asc,brand_id.asc']];
             $reads['cost_settings'] = ['company_cost_settings', $byCompany + ['select' => 'default_markup_pct,updated_at']];
-            $reads['item_costs']    = ['bom_template_item_costs', $byCompany + ['select' => 'item_id,rate_override', 'order' => 'item_id.asc']];
+            $reads['item_costs']    = ['bom_template_item_costs', $byCompany + ['select' => 'item_id,rate_override,fixed_rate,markup_pct', 'order' => 'item_id.asc']];
         } else {
             // GET on a STABLE definer function: sell rate per brand x product, no cost (E7)
             $reads['sell_prices']   = ['rpc/sell_prices', ['p_company' => $c, 'order' => 'brand_id.asc,product_id.asc']];
@@ -103,12 +103,12 @@ return function (Router $r): void {
             $out['default_markup_pct'] = $more['cost_settings'][0]['default_markup_pct'] ?? null;
             $overrides = [];
             foreach ($more['item_costs'] as $ic) {
-                $overrides[(int) $ic['item_id']] = $ic['rate_override'];
+                $overrides[(int) $ic['item_id']] = ['rate_override' => $ic['rate_override'], 'fixed_rate' => $ic['fixed_rate'] ?? false, 'markup_pct' => $ic['markup_pct'] ?? null];
             }
             foreach ($out['bom_templates'] as &$t) {
                 foreach ($t['items'] as &$it) {
                     if (isset($overrides[(int) $it['id']])) {
-                        $it['rate_override'] = $overrides[(int) $it['id']];
+                        $it += $overrides[(int) $it['id']];
                     }
                 }
                 unset($it);
