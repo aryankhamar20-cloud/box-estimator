@@ -699,7 +699,24 @@ var _SVG_PATHS = {
   chart:    '<path d="M3 17h14M6 17V9M10 17V4M14 17v-6"/>',
   alert:    '<path d="M10 2.5L1.5 17h17z"/><path d="M10 8v4M10 14.2v.4"/>',
   customer: '<circle cx="10" cy="6.5" r="3.2"/><path d="M3.5 17c0-3.4 2.9-6 6.5-6s6.5 2.6 6.5 6"/>',
-  box:      '<path d="M10 2l8 4v8l-8 4-8-4V6z"/><path d="M10 2v16M2 6l8 4 8-4"/>'
+  box:      '<path d="M10 2l8 4v8l-8 4-8-4V6z"/><path d="M10 2v16M2 6l8 4 8-4"/>',
+  tag:      '<path d="M3 3h6l8 8-6 6-8-8z"/><circle cx="6.5" cy="6.5" r="1"/>',
+  rupee:    '<path d="M6 4h8M6 8h8M6 8c5 0 6 4 0 4l6 5"/>',
+  chat:     '<path d="M3 4h14v10H8l-4 3v-3H3z"/>',
+  mail:     '<rect x="2" y="4" width="16" height="12" rx="1"/><path d="M2 5l8 6 8-6"/>',
+  gear:     '<circle cx="10" cy="10" r="2.5"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1"/>',
+  bolt:     '<path d="M11 2L4 11h6l-1 7 7-9h-6z"/>',
+  arrowl:   '<path d="M16 10H4M9 5l-5 5 5 5"/>',
+  clock:    '<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2.5"/>',
+  help:     '<circle cx="10" cy="10" r="7.5"/><path d="M7.7 7.7a2.4 2.4 0 014.6 1c0 1.6-2.3 1.9-2.3 3.3M10 14.8v.4"/>',
+  plus:     '<path d="M10 3v14M3 10h14"/>',
+  download: '<path d="M10 3v10M6 9l4 4 4-4M3 17h14"/>',
+  upload:   '<path d="M10 13V3M6 7l4-4 4 4M3 17h14"/>',
+  activity: '<path d="M1 10h3l2-7 3 14 3-10 2 3h5"/>',
+  save:     '<path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/>',
+  template: '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9"/>',
+  list:     '<path d="M4 5h12M4 10h12M4 15h7"/>',
+  product:  '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 7v6M7 10h6"/>'
 };
 function svgIcon(name, size) {
   var s = Safe.num(size, 16);
@@ -804,23 +821,21 @@ let BLD = {};
 function openTmplPicker(){
   function _mk(fl){
     var cats=[];fl.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
-    if(!fl.length)return '<div style="color:var(--t2);padding:10px">No templates match.</div>';
+    if(!fl.length)return '<div class="tx-m p3">No templates match.</div>';
     return cats.map(function(cat){
       var cb=fl.filter(function(b){return b.cat===cat;});
-      return '<div style="margin-bottom:14px">'+
-        '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--t3);margin-bottom:6px">'+esc(cat)+' ('+cb.length+')</div>'+
-        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px">'+
+      return '<div class="mb4">'+
+        '<div class="tp-cat">'+esc(cat)+' ('+cb.length+')</div>'+
+        '<div class="tp-grid">'+
         cb.map(function(t){
           var cost=tmplCost(t);
           var mp=t.items.filter(function(i){return !tmplRate(i);}).length;
-          return '<div onclick="'+Safe.call('_tpPick',t.id)+'" style="padding:10px 12px;border:1.5px solid var(--bdr);border-radius:var(--r2);cursor:pointer;background:var(--s0)" '+
-            'onmouseover="this.style.borderColor=\'var(--A)\';this.style.background=\'var(--Alt)\'" '+
-            'onmouseout="this.style.borderColor=\'var(--bdr)\';this.style.background=\'var(--s0)\'">'+
-            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--t3);margin-bottom:2px">'+esc(t.cat)+'</div>'+
-            '<div style="font-size:13px;font-weight:700;color:var(--t0);line-height:1.3;margin-bottom:3px">'+esc(t.n)+'</div>'+
-            '<div style="font-size:11px;color:var(--t2);margin-bottom:5px">'+esc(t.specs||'')+'</div>'+
-            '<div style="font-size:12px;font-weight:700;color:var(--Adk)">'+(_userCan('view_cost')?'₹'+fmt(cost):'')+(mp?' <span style="font-size:10px;color:var(--R)">('+mp+' unpriced)</span>':'')+'</div>'+
-          '</div>';
+          return '<button type="button" class="tp-card" onclick="'+Safe.call('_tpPick',t.id)+'">'+
+            '<span class="tp-card-cat">'+esc(t.cat)+'</span>'+
+            '<span class="tp-card-name">'+esc(t.n)+'</span>'+
+            '<span class="tp-card-spec">'+esc(t.specs||'')+'</span>'+
+            '<span class="tp-card-cost">'+(_userCan('view_cost')?'₹'+fmt(cost):'')+(mp?' <span class="tR tx-xs">('+mp+' unpriced)</span>':'')+'</span>'+
+          '</button>';
         }).join('')+'</div></div>';
     }).join('');
   }
@@ -843,12 +858,11 @@ function openTmplPicker(){
     return _mk(fl);
   };
   openMo('Select Template — New Quote',
-    '<div style="margin-bottom:10px">'+
-      '<input id="tp-q" placeholder="Search templates…" '+
-        'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" '+
-        'style="width:100%;padding:8px 12px;border:1.5px solid var(--bdr);border-radius:var(--r2);font-size:13px;font-family:inherit;background:var(--s0);color:var(--t0)" autocomplete="off">'+
+    '<div class="mb3">'+
+      '<input id="tp-q" type="search" class="finp" placeholder="Search templates…" aria-label="Search templates" '+
+        'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" autocomplete="off">'+
     '</div>'+
-    '<div id="tp-bd" style="max-height:440px;overflow-y:auto">'+_mk(DB.boms)+'</div>',
+    '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms)+'</div>',
   null);
   setTimeout(function(){
     var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='740px';
@@ -925,16 +939,18 @@ function go(pg) {
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
 
+  // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
+  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+cls+'"'+(id?' id="'+id+'"':'')+(click?' onclick="'+click+'"':'')+'>'+svgIcon(icon)+label+'</button>'; };
   const acts = {
-    dash:     `<button class="bA" onclick="newQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>New Estimate</button><button class="sm" onclick="exportQuotesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>CSV</button><button class="sm" onclick="showActivityLog()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 10h3l2-7 3 14 3-10 2 3h5"/></svg></span>Activity</button><button class="sm bT" onclick="exportAllDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3a7 7 0 1 1-6 0M10 1v8"/></svg></span>Backup</button><button class="sm" onclick="importDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 10a8 8 0 0 1 13.7-5.7L18 7M18 10a8 8 0 0 1-13.7 5.7L2 13M2 7h4M14 13h4"/></svg></span>Restore</button>`,
-    build:    `<button class="bA sm no-print" onclick="saveQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/></svg></span>Save</button><button class="sm no-print" onclick="showMarginOptimizer()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="2.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"/></svg></span>Optimize</button><button class="sm no-print" onclick="printWithBOMSelector()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/></svg></span>Print</button>`,
-    quotes:   `<button class="bA sm" onclick="newQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>New Quote</button><button class="sm bG" onclick="openTmplPicker()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9"/></svg></span>Template</button><button class="sm" onclick="exportQuotesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
-    purchase: `<button class="sm" onclick="exportPurchaseCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
-    invoices: `<button class="sm" onclick="exportInvoicesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
-    price:    `<button class="bA sm" onclick="addPriceMo()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>Add Price</button><button class="sm" onclick="exportPriceCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
-    pricelist:`<button class="bA sm" onclick="printPricelist()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/></svg></span>Print</button><button class="sm bG" onclick="exportPricelistCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>CSV</button><button class="sm" onclick="openAddProductMo(null)"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 7v6M7 10h6"/></svg></span>Add Product</button><button class="sm bT" onclick="openCustomerPricelist()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h12M4 10h12M4 15h7"/></svg></span>Customer</button>`,
-    masters:  `<button class="bA sm" id="m-addbtn"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>Add</button>`,
-    customers:`<button class="bA sm" onclick="openAddCustomer()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>Add Customer</button><button class="sm" onclick="exportCustomersCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>Export CSV</button>`,
+    dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','exportQuotesCSV()','download','CSV')+_tb('sm','showActivityLog()','activity','Activity')+_tb('sm','exportAllDataJSON()','download','Backup')+_tb('sm','importDataJSON()','upload','Restore'),
+    build:    _tb('sm no-print','saveQuote()','save','Save')+_tb('sm no-print','showMarginOptimizer()','gear','Optimize')+_tb('sm no-print','printWithBOMSelector()','print','Print'),
+    quotes:   _tb('bA sm','newQuote()','plus','New Quote')+_tb('sm','openTmplPicker()','template','Template')+_tb('sm','exportQuotesCSV()','download','Export CSV'),
+    purchase: _tb('sm','exportPurchaseCSV()','download','Export CSV'),
+    invoices: _tb('sm','exportInvoicesCSV()','download','Export CSV'),
+    price:    _tb('bA sm','addPriceMo()','plus','Add Price')+_tb('sm','exportPriceCSV()','download','Export CSV'),
+    pricelist:_tb('bA sm','printPricelist()','print','Print')+_tb('sm','exportPricelistCSV()','download','CSV')+_tb('sm','openAddProductMo(null)','product','Add Product')+_tb('sm','openCustomerPricelist()','list','Customer'),
+    masters:  _tb('bA sm','','plus','Add','m-addbtn'),
+    customers:_tb('bA sm','openAddCustomer()','plus','Add Customer')+_tb('sm','exportCustomersCSV()','download','Export CSV'),
   };
     var _ta = document.getElementById('tbar-acts');
   if (_ta) { _ta.innerHTML = Safe.raw(Object.prototype.hasOwnProperty.call(acts, pg) ? acts[pg] : ''); }   // constant toolbar buttons defined above
@@ -1162,8 +1178,8 @@ function rDash() {
         <div class="gr2 g2">
           <button class="sm btn-block" onclick="newQuote()">${svgIcon('doc')}Empty BOM</button>
           <button class="sm btn-block" onclick="go('quotes')">${svgIcon('invoice')}All Quotes</button>
-          <button class="sm btn-block" onclick="go('price')">${svgIcon('chart')}Prices</button>
-          <button class="sm btn-block" onclick="go('masters')">${svgIcon('box')}Masters</button>
+          ${_userCan('edit_masters') ? `<button class="sm btn-block" onclick="go('price')">${svgIcon('chart')}Prices</button>
+          <button class="sm btn-block" onclick="go('masters')">${svgIcon('box')}Masters</button>` : ''}
         </div>
       </div>
     </div>
@@ -1175,7 +1191,7 @@ function rDash() {
     <div class="card p4">
       <div class="sh mb3">
         <h3>Price Coverage</h3>
-        <button class="sm mh-auto" onclick="go('price')">Open</button>
+        ${_userCan('edit_masters') ? `<button class="sm mh-auto" onclick="go('price')">Open</button>` : ''}
       </div>
       ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
@@ -1631,10 +1647,10 @@ function rPurchase() {
   var voidCount = DB.purchases.filter(function(p){return p.void;}).length;
 
   if (!DB.purchases.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('cart',34)+'</div>'+
+    '<div class="empty-ico">'+svgIcon('cart',32)+'</div>'+
     '<div class="empty-title">No purchase lists</div>'+
     '<div class="empty-sub">Go to Quotes and click the cart icon on any quote to auto-generate a purchase list.</div>'+
-    '<button class="sm bT mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
+    '<button class="sm mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   var afs = [];
   if (_ps) afs.push({label:'Search: '+_ps, remove:"purSearch='';go('purchase')"});
@@ -1689,54 +1705,54 @@ function rPurchase() {
     var stCls = pur.void?'badge-neu':pct===100?'badge-ok':pct===0?'badge-neu':'badge-info';
     var stTxt = pur.void?'Void':pct===100?'Complete':pct===0?'Pending':'In Progress ('+pct+'%)';
     var pid = esc(pur.id);
-    return '<div class="card mb3"'+(pur.void?' style="opacity:.65"':'')+'>'+
+    return '<div class="card mb3'+(pur.void?' row-void':'')+'">'+
       '<div class="pur-card-hdr">'+
-        '<div style="flex:1;min-width:0">'+
+        '<div class="f1">'+
           '<div class="flex ic g2 mb1">'+
-            '<span class="mono fw8 tA" style="font-size:14px">'+esc(pur.qno)+'</span>'+
+            '<span class="mono fw6 tA">'+esc(pur.qno)+'</span>'+
             '<span class="tag">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+
           '</div>'+
           '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(pur.date||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
-            '<div class="pur-prog-bar"><div class="pur-prog-fill" style="width:'+pct+'%;background:'+(pct===100?'var(--ok)':'var(--A)')+'"></div></div>'+
-            '<span style="font-size:11px;font-weight:700;color:'+(pct===100?'var(--ok)':pct===0?'var(--o-text3)':'var(--A)')+'">'+rcvd+'/'+items.length+' received</span>'+
-            (viewCost?'<span class="mono fw7 tT" style="margin-left:auto">₹'+fmtm(tc)+'</span>':'')+
+            '<div class="pur-prog-bar"><div class="pur-prog-fill '+(pct===100?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
+            '<span class="tx-xs fw6 '+(pct===100?'tT':pct===0?'tx-m':'tA')+'">'+rcvd+'/'+items.length+' received</span>'+
+            (viewCost?'<span class="mono fw6 tT mh-auto">₹'+fmtm(tc)+'</span>':'')+
           '</div>'+
         '</div>'+
-        '<div class="act-btns" style="flex-shrink:0">'+
-          (viewCost?'<button class="sm bT" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print',13)+' Print PO</button>':'')+
+        '<div class="act-btns shrink">'+
+          (viewCost?'<button class="sm" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'bR'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll">'+
-      '<table class="mod-table" style="font-size:12.5px">'+
+      '<table class="mod-table">'+
         '<thead><tr><th>#</th><th>Item</th><th>Make / Brand</th><th>Spec</th><th class="td-c">Qty</th>'+(viewCost?'<th class="td-num">Rate</th><th class="td-num">Total</th>':'')+'<th class="td-c">Rcvd</th><th class="td-c">Update</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
           var rate = +(it.pRate||it.rate)||0;
-          return '<tr style="'+(done?'opacity:.6':'')+'">'+
+          return '<tr'+(done?' class="row-done"':'')+'>'+
             '<td class="td-c tx-m tx-xs">'+(ii+1)+'</td>'+
             '<td><div class="fw6">'+esc(_purItemName(it))+'</div></td>'+
             '<td class="tx-sm">'+esc(_purItemBrand(it))+'</td>'+
             '<td class="tx-xs tx-m">'+esc(_purItemSpec(it)||'—')+'</td>'+
-            '<td class="td-c mono fw7">'+esc(it.qty)+'</td>'+
+            '<td class="td-c mono fw6">'+esc(it.qty)+'</td>'+
             (viewCost?'<td class="td-num tx-sm">₹'+fmtm(rate)+'</td>'+
-            '<td class="td-num fw7">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
+            '<td class="td-num fw6">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
             '<td class="td-c"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
-              '<input type="number" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" style="width:52px;text-align:center;padding:3px 4px;border:1px solid var(--o-border);border-radius:3px;font-size:12px" '+
+              '<input type="number" class="finp rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
               'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
             '</td>'+
           '</tr>';
         }).join('')+
-        (viewCost?'<tr style="background:var(--o-surface2)"><td colspan="6" style="text-align:right;padding:8px 12px;font-weight:700;font-size:12.5px;color:var(--o-text3)">Total</td>'+
-          '<td class="td-num fw8 tA">₹'+fmtm(tc)+'</td><td colspan="2"></td></tr>':'')+
+        (viewCost?'<tr class="tot-row"><td colspan="6" class="tx-r">Total</td>'+
+          '<td class="td-num fw6 tA">₹'+fmtm(tc)+'</td><td colspan="2"></td></tr>':'')+
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('') : '<div class="empty card p4"><div class="fw6">No matching purchase lists</div>'+
+  }).join('') : '<div class="empty card"><div class="empty-title">No matching purchase lists</div>'+
     '<button class="sm mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   return '<div class="mod-wrap">'+toolbar+cards+'</div>';
@@ -1869,10 +1885,10 @@ function rInvoices() {
   var views = {}; DB.invoices.forEach(function(i){ views[i.id] = _invView(i); });
 
   if (!DB.invoices.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('invoice',34)+'</div>'+
+    '<div class="empty-ico">'+svgIcon('invoice',32)+'</div>'+
     '<div class="empty-title">No invoices yet</div>'+
     '<div class="empty-sub">Mark a quote as Won, then generate an invoice from Quotes.</div>'+
-    '<button class="sm bT mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
+    '<button class="sm mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   // Pending = sum of balances, Received = sum of payments (void invoices are left out)
   var pending  = live.reduce(function(s,i){return s+views[i.id].balance;},0);
@@ -1883,8 +1899,8 @@ function rInvoices() {
 
   var kpiRow = '<div class="kpi-row-4">'+
     '<div class="kpi"><div class="kpi-l">Total Invoices</div><div class="kpi-v">'+live.length+'</div><div class="kpi-s"><span class="stat-chip up">'+paidCount+' paid</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v" style="color:var(--warn)">₹'+fmt2(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v" style="color:var(--ok)">₹'+fmt2(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v or">₹'+fmt2(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
+    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v tT">₹'+fmt2(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
     '<div class="kpi"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdueL.length?'tR':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="kpi-s"><span class="stat-chip down">₹'+fmt2(overdueAmt)+'</span></div>':'')+'</div>'+
   '</div>';
 
@@ -1939,32 +1955,32 @@ function rInvoices() {
 
   var tableRows = invList.length ? invList.map(function(inv){
     var v = views[inv.id], id = esc(inv.id);
-    return '<tr onclick="openInvoice(this.dataset.id)" data-id="'+id+'" style="cursor:pointer'+(inv.void?';opacity:.6':'')+'">'+
-      '<td><span class="mono fw7 tx-A"'+(inv.void?' style="text-decoration:line-through"':'')+'>'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(inv.date||'')+'</div></td>'+
+    return '<tr tabindex="0" role="link" onclick="openInvoice(this.dataset.id)" data-id="'+id+'"'+(inv.void?' class="row-void"':'')+'>'+
+      '<td><span class="mono fw6 tx-A'+(inv.void?' tx-strike':'')+'">'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(inv.date||'')+'</div></td>'+
       '<td><div class="fw6">'+esc(inv.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(inv.qno||'')+(inv.title?' · '+esc(inv.title):'')+'</div></td>'+
-      '<td class="td-num fw7">₹'+fmt2(inv.amount||0)+'</td>'+
+      '<td class="td-num fw6">₹'+fmt2(inv.amount||0)+'</td>'+
       '<td class="td-num">₹'+fmt2(v.paid)+'</td>'+
-      '<td class="td-num fw7">₹'+fmt2(v.balance)+'</td>'+
+      '<td class="td-num fw6">₹'+fmt2(v.balance)+'</td>'+
       '<td class="td-c">'+_invBadges(v)+'</td>'+
       '<td class="tx-sm tx-m">'+esc(inv.dueDate||'—')+'</td>'+
-      '<td class="td-c" style="white-space:nowrap">'+
-        ((canAdmin && (v.status==='unpaid'||v.status==='partial'))?'<button class="xs bG" data-id="'+id+'" onclick="event.stopPropagation();markInvoicePaid(this.dataset.id)" title="Add a payment for the full balance" aria-label="Mark invoice paid">'+svgIcon('check',13)+' Mark Paid</button> ':'')+
+      '<td class="td-c no-wrap">'+
+        ((canAdmin && (v.status==='unpaid'||v.status==='partial'))?'<button class="xs bG" data-id="'+id+'" onclick="event.stopPropagation();markInvoicePaid(this.dataset.id)" title="Add a payment for the full balance" aria-label="Mark invoice paid">'+svgIcon('check')+'Mark Paid</button> ':'')+
         '<button class="xs" data-id="'+id+'" onclick="event.stopPropagation();printInv(this.dataset.id)" title="Print" aria-label="Print invoice">'+svgIcon('print')+'</button>'+
       '</td>'+
     '</tr>';
   }).join('') :
-  '<tr><td colspan="8" class="empty" style="padding:28px">'+
-    '<div class="empty-ico" style="display:flex;justify-content:center;opacity:.45">'+svgIcon('invoice',28)+'</div><div class="empty-title">No matching invoices</div>'+
-    ((afs.length||_invF!=='all')?'<button class="sm bG mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
+  '<tr><td colspan="8" class="empty">'+
+    '<div class="empty-ico">'+svgIcon('invoice',32)+'</div><div class="empty-title">No matching invoices</div>'+
+    ((afs.length||_invF!=='all')?'<button class="sm mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
   '</td></tr>';
 
   var toolbar = '<div class="list-toolbar">'+searchBar+
     '<span class="list-count">'+invList.length+(invList.length!==DB.invoices.length?' of '+DB.invoices.length:'')+' invoices</span>'+
-    '<button class="sm" onclick="exportInvoicesCSV()" title="Export" aria-label="Export invoices to CSV">'+svgIcon('doc',13)+'</button>'+
+    '<button class="sm" onclick="exportInvoicesCSV()" title="Export" aria-label="Export invoices to CSV">'+svgIcon('doc')+'</button>'+
   '</div>';
 
   return '<div class="mod-wrap">'+kpiRow+tabs+toolbar+
-    '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
+    '<div class="card"><div class="tbl-scroll">'+
       '<table class="mod-table">'+
         '<thead><tr>'+
           '<th>Invoice #</th><th>Customer / Quote</th>'+
@@ -1982,51 +1998,50 @@ var PAY_MODES = ['Cash','UPI','Bank Transfer','Cheque','Card','Other'];
 function _invDetailHtml(inv) {
   var v = _invView(inv), canAdmin = _canSalesAdmin(), id = esc(inv.id);
   var q = _byId(DB.quotes, inv.qid);
-  var kv = function(label, val) { return '<div><div class="tx-xs tx-m" style="text-transform:uppercase;letter-spacing:.04em">'+esc(label)+'</div><div class="fw6" style="font-size:13.5px;margin-top:2px">'+Safe.raw(val)+'</div></div>'; };   // val is markup built at the call sites (esc() on every value)
+  var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built at the call sites (esc() on every value)
   // a payment is never deleted: a REVERSAL (negative line with a note) cancels it. Both stay visible.
   var pays = (inv.payments||[]).map(function(p){
     var rev = SalesUtils.isReversal(p), reversed = !rev && !!SalesUtils.reversalOf(inv, p);
     var tag = rev ? ' <span class="badge badge-err">Reversal</span>' : reversed ? ' <span class="badge badge-neu">Reversed</span>' : '';
-    // REVIEW-accepted: amtStyle is one of three constant style attributes chosen from the payment's reversal state
-    var amtStyle = rev ? ' style="color:var(--err)"' : reversed ? ' style="text-decoration:line-through;opacity:.6"' : '';
-    return '<tr'+(rev?' style="background:var(--s1)"':'')+'>'+
+    var amtCls = rev ? ' tR' : reversed ? ' tx-strike op60' : '';
+    return '<tr'+(rev?' class="row-rev"':'')+'>'+
       '<td>'+esc(p.date||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
-      '<td class="td-num fw7"'+amtStyle+'>'+(rev?'−':'')+'₹'+fmt2(Math.abs(+p.amount||0))+'</td>'+
-      '<td class="td-c">'+((canAdmin&&!inv.void&&!rev&&!reversed)?'<button class="xs bR" data-id="'+esc(id)+'" data-pid="'+esc(p.id)+'" onclick="reversePayment(this.dataset.id,this.dataset.pid)" title="Reverse this payment (a note is required)" aria-label="Reverse payment">'+svgIcon('restore',13)+' Reverse</button>':'')+'</td>'+
+      '<td class="td-num fw6'+amtCls+'">'+(rev?'−':'')+'₹'+fmt2(Math.abs(+p.amount||0))+'</td>'+
+      '<td class="td-c">'+((canAdmin&&!inv.void&&!rev&&!reversed)?'<button class="xs bR" data-id="'+esc(id)+'" data-pid="'+esc(p.id)+'" onclick="reversePayment(this.dataset.id,this.dataset.pid)" title="Reverse this payment (a note is required)" aria-label="Reverse payment">'+svgIcon('restore')+'Reverse</button>':'')+'</td>'+
     '</tr>';
   }).join('');
   var payForm = (canAdmin && !inv.void && v.balance > 0) ?
-    '<div style="margin-top:14px;padding:12px;border:1px solid var(--bdr);border-radius:8px;background:var(--s1)">'+
-      '<div class="fw7 tx-sm mb2">Add payment</div>'+
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+
+    '<div class="pay-form">'+
+      '<div class="fw6 mb2">Add payment</div>'+
+      '<div class="auto-grid auto-grid-120">'+
         '<div><label class="lbl" for="pay-date">Date</label><input id="pay-date" type="date" class="finp" value="'+esc(today())+'"></div>'+
         '<div><label class="lbl" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" class="finp" value="'+v.balance.toFixed(2)+'"></div>'+
         '<div><label class="lbl" for="pay-mode">Mode</label><select id="pay-mode" class="finp">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
         '<div><label class="lbl" for="pay-note">Note</label><input id="pay-note" class="finp" maxlength="120" placeholder="Reference / cheque no."></div>'+
       '</div>'+
-      '<div style="margin-top:10px"><button class="bA sm" data-id="'+esc(id)+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
+      '<div class="mt3"><button class="bA sm" data-id="'+esc(id)+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
     '</div>' : '';
-  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">'+
-      '<span class="mono fw8" style="font-size:17px;color:var(--A)">'+esc(inv.no)+'</span>'+_invBadges(v)+
+  return '<div class="flex ic g3 wrap mb3">'+
+      '<span class="mono inv-no">'+esc(inv.no)+'</span>'+_invBadges(v)+
     '</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px 18px;margin-bottom:14px">'+
+    '<div class="auto-grid auto-grid-160 mb4">'+
       kv('Customer', esc(inv.customer||'—'))+
       kv('Quote', esc(inv.qno||'—'))+
       kv('Project / Title', esc(inv.title||'—'))+
       kv('Invoice date', esc(inv.date||'—'))+
-      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" style="padding:3px 6px" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date">' : esc(inv.dueDate||'—'))+
+      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date">' : esc(inv.dueDate||'—'))+
     '</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Invoice amount</div><div class="mono fw8" style="font-size:16px">₹'+fmt2(inv.amount)+'</div></div>'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Received</div><div class="mono fw8" style="font-size:16px;color:var(--ok)">₹'+fmt2(v.paid)+'</div></div>'+
-      '<div class="card p3" style="text-align:center"><div class="tx-xs tx-m">Balance</div><div class="mono fw8" style="font-size:16px;color:'+(v.balance>0?'var(--warn)':'var(--ok)')+'">₹'+fmt2(v.balance)+'</div></div>'+
+    '<div class="gr3 g2 mb4">'+
+      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
+      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Received</div><div class="mono amt-lg tT">₹'+fmt2(v.paid)+'</div></div>'+
+      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Balance</div><div class="mono amt-lg '+(v.balance>0?'or':'tT')+'">₹'+fmt2(v.balance)+'</div></div>'+
     '</div>'+
-    '<div class="fw7 tx-sm mb2">Payments ('+(inv.payments||[]).length+')</div>'+
+    '<div class="fw6 mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
-      '<div class="tbl-scroll"><table class="mod-table" style="font-size:12.5px"><thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="td-num">Amount</th><th></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
-      '<div class="tx-sm tx-m" style="padding:8px 0">No payments recorded yet.</div>')+
+      '<div class="tbl-scroll"><table class="mod-table"><thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="td-num">Amount</th><th></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
+      '<div class="tx-sm tx-m p2">No payments recorded yet.</div>')+
     payForm+
-    (inv.void ? '<div class="notice" style="margin-top:12px"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(String(inv.voidedAt).slice(0,10))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
+    (inv.void ? '<div class="notice mt3"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(String(inv.voidedAt).slice(0,10))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
 }
 function openInvoice(id) {
   if (!_needPage('invoices')) return;
@@ -4429,15 +4444,17 @@ if (!DB.product_cats) DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
 ───────────────────────────────────────────────────────────── */
 var _gsQ = '', _gsActive = -1, _gsResults = [], _gsFilter = 'all', _gsDebounce = null;
 var _gsFilters = [
-  {k:'all',     label:'All',       icon:'&#x1F50E;'},
-  {k:'quotes',  label:'Quotes',    icon:'&#x1F4CB;'},
-  {k:'invoices', label:'Invoices',  icon:'&#x1F9FE;'},
-  {k:'boms',    label:'Templates', icon:'&#x1F4D0;'},
-  {k:'products',label:'Products',  icon:'&#x1F5C2;&#xFE0F;'},
-  {k:'brands',  label:'Brands',    icon:'&#x1F3F7;&#xFE0F;'},
-  {k:'price',     label:'Prices',    icon:'&#x1F4B0;'},
-  {k:'customers', label:'Contacts',  icon:'&#x1F464;'},
+  {k:'all',     label:'All',       icon:'search'},
+  {k:'quotes',  label:'Quotes',    icon:'doc'},
+  {k:'invoices', label:'Invoices',  icon:'invoice'},
+  {k:'boms',    label:'Templates', icon:'box'},
+  {k:'products',label:'Products',  icon:'cart',     masters:true},
+  {k:'brands',  label:'Brands',    icon:'tag',      masters:true},
+  {k:'price',     label:'Prices',    icon:'rupee',  masters:true},
+  {k:'customers', label:'Contacts',  icon:'customer'},
 ];
+// products, brands and prices belong to the masters pages: the roles that cannot open them do not see them in the search either
+function _gsVisibleFilters() { var m = _userCan('edit_masters'); return _gsFilters.filter(function(f){ return m || !f.masters; }); }
 
 function gSearchInput(val) {
   _gsQ = val.trim();
@@ -4495,6 +4512,7 @@ function gSearch(q, filter) {
   }).trim();
 
   var _cost = _canViewCost();
+  var _canMasters = _userCan('edit_masters');
   function matchCond(obj) {
     for (var k in conditions) {
       var cv = conditions[k];
@@ -4532,7 +4550,7 @@ function gSearch(q, filter) {
           title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
           sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(invoiceAmountFor(q)),
           tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
-          icon: '\ud83d\udccb',
+          icon: 'doc',
           action: function(id){ return function(){ var qq = _byId(DB.quotes,id); if (qq && qq.status==='void') { go('quotes'); toast('That quote is void', 'warning'); } else editQ(id); }; }(q.id)
         });
       }
@@ -4550,7 +4568,7 @@ function gSearch(q, filter) {
           title: (inv.no||'Invoice') + ' \u2014 ' + (inv.customer||'No customer'),
           sub: (inv.qno||'') + ' \u00b7 \u20b9' + fmt2(inv.amount) + (v.status === 'void' ? ' \u00b7 void' : ' \u00b7 balance \u20b9' + fmt2(v.balance)),
           tag: v.overdue ? 'overdue' : v.status, tagClass: {paid:'tT',partial:'tB',unpaid:'tA',overdue:'tR',void:''}[v.overdue?'overdue':v.status]||'',
-          icon: '\ud83e\uddfe', action: function(id){ return function(){ go('invoices'); openInvoice(id); }; }(inv.id)
+          icon: 'invoice', action: function(id){ return function(){ go('invoices'); openInvoice(id); }; }(inv.id)
         });
       }
     });
@@ -4567,7 +4585,7 @@ function gSearch(q, filter) {
           title: b.n,
           sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + ' items' + (_canViewCost() ? ' \u00b7 \u20b9' + fmt(cost) : ''),
           tag: b.cat, tagClass: 'tA',
-          icon: '\ud83d\udcd0',
+          icon: 'box',
           action: function(bid){ return function(){ showBomBreakdown(bid); }; }(b.id)
         });
       }
@@ -4575,7 +4593,7 @@ function gSearch(q, filter) {
   }
 
   // ── PRODUCTS ──
-  if (filter === 'all' || filter === 'products') {
+  if (_canMasters && (filter === 'all' || filter === 'products')) {
     DB.products.forEach(function(p) {
       var text = [p.n, p.cat, p.spec].filter(Boolean).join(' ');
       if ((matchText(text) || !cleanQ) && matchCond({cat:p.cat})) {
@@ -4584,7 +4602,7 @@ function gSearch(q, filter) {
           title: p.n,
           sub: p.cat + (p.spec?' \u00b7 '+p.spec:''),
           tag: p.cat, tagClass: '',
-          icon: '\ud83d\uddc2\ufe0f',
+          icon: 'cart',
           action: function(){ mTab='products'; go('masters'); }
         });
       }
@@ -4592,7 +4610,7 @@ function gSearch(q, filter) {
   }
 
   // ── BRANDS ──
-  if (filter === 'all' || filter === 'brands') {
+  if (_canMasters && (filter === 'all' || filter === 'brands')) {
     DB.brands.forEach(function(b) {
       var text = [b.n, b.cat, b.note].filter(Boolean).join(' ');
       if ((matchText(text) || !cleanQ) && matchCond({cat:b.cat})) {
@@ -4601,7 +4619,7 @@ function gSearch(q, filter) {
           title: b.n,
           sub: b.cat + (b.note?' \u00b7 '+b.note:'') + (b.on?'':' \u00b7 Inactive'),
           tag: b.on?'Active':'Off', tagClass: b.on?'tT':'tR',
-          icon: '\ud83c\udff7\ufe0f',
+          icon: 'tag',
           action: function(){ mTab='brands'; go('masters'); }
         });
       }
@@ -4619,7 +4637,7 @@ function gSearch(q, filter) {
           title:cust.name+(cust.firm?' — '+cust.firm:''),
           sub:(cust.city||'')+(cust.phone?' · '+cust.phone:'')+(qc?' · '+qc+' quote'+(qc!==1?'s':''):''),
           tag:'Customer',tagClass:'tB',
-          icon:'',
+          icon:'customer',
           action:function(){go('customers');}
         });
       }
@@ -4627,7 +4645,7 @@ function gSearch(q, filter) {
   }
 
   // ── PRICE ENTRIES ──  (brand x product, so ids that contain "_" are no problem)
-  if (filter === 'price') {
+  if (_canMasters && filter === 'price') {
     DB.brands.forEach(function(b) {
       DB.products.forEach(function(p) {
         var key = b.id + '_' + p.id;
@@ -4639,7 +4657,7 @@ function gSearch(q, filter) {
             title: p.n + ' \u2014 ' + b.n,
             sub: p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[key]),
             tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'tT',
-            icon: '\ud83d\udcb0',
+            icon: 'rupee',
             action: function(pf){ return function(){ pmFilter = pf; go('price'); }; }(p.n)
           });
         }
@@ -4661,24 +4679,24 @@ function gSearchRender() {
 
   // Filter chips live in #osearch-filters (below the input row)
   if (bar) {
-    bar.innerHTML = _gsFilters.map(function(f){
+    bar.innerHTML = _gsVisibleFilters().map(function(f){
       var cnt = gSearch(_gsQ, f.k).length;
       return '<button type="button" class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" data-f="'+esc(f.k)+'" onclick="gSearchSetFilter(this.dataset.f)">'+
-        Safe.raw(f.icon)+' '+esc(f.label)+' <span style="opacity:.7;font-size:10px">('+cnt+')</span>'+
+        svgIcon(f.icon,14)+esc(f.label)+' <span class="gs-cnt">('+cnt+')</span>'+
       '</button>';
     }).join('');
   }
 
   if (!_gsResults.length) {
     panel.innerHTML =
-      '<div class="gs-empty">\ud83d\udd0d No results for <b>"'+esc(_gsQ)+'"</b><br>' +
-      '<span style="font-size:11.5px;color:var(--t3);margin-top:4px;display:block">Try a different keyword or use conditions like <b>status:won</b></span></div>';
+      '<div class="gs-empty">'+svgIcon('search',24)+'<div>No results for <b>"'+esc(_gsQ)+'"</b></div>' +
+      '<div class="tx-sm tx-m">Try a different keyword or use conditions like <b>status:won</b></div></div>';
     return;
   }
 
   // Group by type
   var groups = {};
-  var typeLabels = {quote:'\ud83d\udccb Quotes', invoice:'\ud83e\uddfe Invoices', customer:'\ud83d\udc64 Customers', bom:'\ud83d\udcd0 Templates', product:'\ud83d\uddc2\ufe0f Products', brand:'\ud83c\udff7\ufe0f Brands', price:'\ud83d\udcb0 Prices'};
+  var typeLabels = {quote:'Quotes', invoice:'Invoices', customer:'Customers', bom:'Templates', product:'Products', brand:'Brands', price:'Prices'};
   _gsResults.forEach(function(r){ if (!groups[r.type]) groups[r.type] = []; groups[r.type].push(r); });
 
   var html = '';
@@ -4689,8 +4707,8 @@ function gSearchRender() {
     groups[type].slice(0,8).forEach(function(r) {
       shown.push(r);
       html += '<div class="gs-item" role="option" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
-        '<div class="gs-ico">'+esc(r.icon)+'</div>'+
-        '<div style="flex:1;min-width:0">'+
+        '<div class="gs-ico">'+svgIcon(r.icon)+'</div>'+
+        '<div class="grow">'+
           '<div class="gs-main">'+esc(r.title)+'</div>'+
           '<div class="gs-sub">'+esc(r.sub)+'</div>'+
         '</div>'+
