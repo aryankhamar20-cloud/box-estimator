@@ -2491,174 +2491,125 @@ function _rAppSettings() {
 function _logoImg(kind) {
   var src = SafeUI.logoSrc(CO.logoData);
   if (!src) return '';
-  return '<img src="'+Safe.href(src,{data:true})+'" style="'+(kind==='profile'
-      ? 'max-height:80px;max-width:200px;object-fit:contain;border-radius:var(--ui-r);border:1.5px solid var(--bd2);padding:8px;background:#fff'
-      : kind==='preview' ? 'max-height:50px;max-width:120px;object-fit:contain'
-      : 'max-height:65px;max-width:150px;object-fit:contain')+'" alt="'+esc(CO.name||'Company Logo')+'">';
+  var cls = kind==='profile' ? 'logo-img logo-img-profile' : kind==='preview' ? 'logo-img logo-img-preview' : 'logo-img logo-img-print';
+  return '<img class="'+cls+'" src="'+Safe.href(src,{data:true})+'" alt="'+esc(CO.name||'Company Logo')+'">';
+}
+function _noLogoHtml() { return '<div class="logo-empty">'+svgIcon('doc',24)+'<span>No logo uploaded</span></div>'; }
+function removeLogo() {
+  CO.logoData = '';
+  var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
+  var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
+  toast('Logo removed \u2014 click Save');
 }
 function rProfile() {
-  var logoPreview = _logoImg('profile')
-    || '<div style="width:200px;height:80px;border:2px dashed var(--bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:12px;flex-direction:column;gap:4px"><span style="font-size:24px"></span><span>No logo uploaded</span></div>';
+  var logoPreview = _logoImg('profile') || _noLogoHtml();
+  var _card = function(title, body) {
+    return '<div class="card"><div class="card-hdr"><div class="card-hdr-title">'+title+'</div></div><div class="card-body flex col g3">'+body+'</div></div>';
+  };
 
-  return '<div style="max-width:900px">'+
+  return '<div class="profile-wrap">'+
 
     /* ── PAGE HEADER ── */
-    '<div class="flex ic jb mb4">'+
+    '<div class="flex ic jb mb4 wrap g3">'+
       '<div>'+
-        '<div style="font-size:18px;font-weight:800;color:var(--t0)">Company Profile</div>'+
-        '<div style="font-size:12.5px;color:var(--t2);margin-top:3px">Used on all quotations, proforma invoices and print headers</div>'+
-    '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
-      '<div style="margin-top:6px;display:flex;align-items:center;gap:8px">'+
-        Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
-          var sc=0;
-          if(CO.name)sc++;if(CO.address)sc++;if(CO.phone)sc++;
-          if(CO.gstin)sc++;if(CO.bank)sc++;if(CO.logoData)sc++;
-          if(CO.email)sc++;if(CO.upi)sc++;
-          var pct=Math.round(sc/8*100);
-          return '<div style="height:4px;width:90px;background:var(--s3);border-radius:2px;overflow:hidden">'+
-            '<div style="height:100%;background:'+(pct>=80?'var(--T)':'var(--A)')+';width:'+pct+'%;border-radius:2px"></div>'+
-          '</div><span style="font-size:11px;color:var(--t2)">'+pct+'% profile complete</span>';
-        })())+
+        '<h2 class="page-title">Company Profile</h2>'+
+        '<div class="tx-sm tx-m">Used on all quotations, proforma invoices and print headers</div>'+
+        '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
+        '<div class="flex ic g2 mt1">'+
+          Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
+            var sc=0;
+            if(CO.name)sc++;if(CO.address)sc++;if(CO.phone)sc++;
+            if(CO.gstin)sc++;if(CO.bank)sc++;if(CO.logoData)sc++;
+            if(CO.email)sc++;if(CO.upi)sc++;
+            var pct=Math.round(sc/8*100);
+            return '<div class="prog prog-90"><div class="prog-fill '+(pct>=80?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
+              '<span class="tx-xs tx-m">'+pct+'% profile complete</span>';
+          })())+
+        '</div>'+
       '</div>'+
-      '</div>'+
-      '<button onclick="saveCoProfile()" class="bA" style="padding:9px 22px;border-radius:var(--r2);cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px">&#x2713; Save Profile</button>'+
+      '<button type="button" onclick="saveCoProfile()" class="bA">'+svgIcon('check')+'Save Profile</button>'+
     '</div>'+
 
-    '<div class="profile-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">'+
+    '<div class="profile-grid gr2">'+
 
       /* ── LEFT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        /* Company Identity */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Company Identity</span>'+
-          '</div>'+
-          '<div style="display:flex;flex-direction:column;gap:11px">'+
+        _card('Company Identity',
             pFld('Company Name *','co-name',CO.name,"CO.name=this.value")+
             pFld('Tagline / Slogan','co-tag',CO.tagline,"CO.tagline=this.value",'e.g. Solar Products & Solutions')+
-            pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5')+
-          '</div>'+
-        '</div>'+
+            pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5'))+
 
-        /* Contact Details */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Contact Details</span>'+
-          '</div>'+
-          '<div style="display:flex;flex-direction:column;gap:11px">'+
+        _card('Contact Details',
             pFld('Full Address *','co-addr',CO.address,"CO.address=this.value",'Street, City, State - PIN')+
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+
+            '<div class="gr2 g2">'+
               pFld('Phone / Mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
               pFld('Email','co-em',CO.email,"CO.email=this.value",'info@example.com')+
             '</div>'+
-            pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com')+
-          '</div>'+
-        '</div>'+
+            pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
 
-        /* Bank Details */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Bank &amp; Payment</span>'+
-          '</div>'+
-          '<div style="display:flex;flex-direction:column;gap:11px">'+
+        _card('Bank &amp; Payment',
             pFld('Bank Name &amp; Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. HDFC Bank A/C: 12345678901234')+
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+
+            '<div class="gr2 g2">'+
               pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
               pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad, Gujarat')+
-            pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi')+
             '</div>'+
-          '</div>'+
-        '</div>'+
+            pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi'))+
 
-        /* Quote Defaults */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Quotation Defaults</span>'+
-          '</div>'+
-          '<div style="display:flex;flex-direction:column;gap:11px">'+
-            '<div style="display:grid;grid-template-columns:100px 1fr;gap:9px;align-items:end">'+
+        _card('Quotation Defaults',
+            '<div class="gr2 g2 prefix-grid">'+
               pFld('Default Markup % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
             pFld('Payment Terms','co-terms',CO.termsDefault,"CO.termsDefault=this.value",'70% Advance + 30% Before Dispatch')+
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'+
+            '<div class="gr2 g2">'+
               pFld('Delivery Timeline','co-del',CO.deliveryDefault,"CO.deliveryDefault=this.value",'7-8 Working Days')+
               pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<span class="lbl" style="display:block;margin-bottom:4px">Default Note on Quotation</span>'+
-              '<textarea id="co-note" rows="2" class="finp" style="resize:vertical;min-height:52px">'+esc(CO.noteDefault||'')+'</textarea>'+
-            '</div>'+
-          '</div>'+
-        '</div>'+
+              '<span class="lbl">Default Note on Quotation</span>'+
+              '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
+            '</div>')+
 
       '</div>'+
 
       /* ── RIGHT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        /* Logo Upload */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Company Logo</span>'+
-          '</div>'+
-
-          '<div id="logo-preview" style="text-align:center;margin-bottom:14px;padding:16px;background:var(--s2);border-radius:var(--r2);min-height:110px;display:flex;align-items:center;justify-content:center">'+
+        _card('Company Logo',
+          '<div id="logo-preview" class="logo-box">'+
             logoPreview+
           '</div>'+
-
-          '<div style="display:flex;flex-direction:column;gap:10px">'+
-            '<div>'+
-              '<span class="lbl">Upload Logo (PNG, JPG, SVG)</span>'+
-              '<label style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--s2);border:1.5px dashed var(--bdr);border-radius:var(--r2);cursor:pointer;margin-top:4px;transition:.13s;font-size:13px;color:var(--t2)" onmouseover="this.style.borderColor=\'var(--A)\';this.style.background=\'var(--Alt)\'" onmouseout="this.style.borderColor=\'var(--bdr)\';this.style.background=\'var(--s2)\'">'+
-                '<span style="font-size:18px"></span>'+
-                '<span>Click to choose file or drag &amp; drop</span>'+
-                '<input type="file" accept="image/*" onchange="uploadLogo(this)" style="display:none">'+
-              '</label>'+
-            '</div>'+
-
-            '<div>'+
-              '<span class="lbl">Logo Position in Print Header</span>'+
-              '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:5px">'+
-                logoPos('left','Left',CO.logoPos)+
-                logoPos('center','Center',CO.logoPos)+
-                logoPos('right','Right',CO.logoPos)+
-              '</div>'+
-            '</div>'+
-
-            (CO.logoData?
-              '<button id="logo-remove-btn" onclick="CO.logoData=\'\';var p=document.getElementById(\'logo-preview\');if(p)p.innerHTML=\'<div style=\\\'width:200px;height:80px;border:2px dashed var(--bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:12px\\\'>No logo</div>\';toast(\'Logo removed — click Save\')" style="padding:6px 14px;font-size:12px;background:var(--Rlt);border:1.5px solid var(--Rmd);border-radius:var(--r);color:var(--R);cursor:pointer;font-family:inherit;width:fit-content"> Remove Logo</button>'
-              :'')+
+          '<div>'+
+            '<span class="lbl">Upload Logo (PNG, JPG, SVG)</span>'+
+            '<label class="drop-zone">'+
+              svgIcon('upload')+
+              '<span>Click to choose file or drag &amp; drop</span>'+
+              '<input type="file" accept="image/*" onchange="uploadLogo(this)" class="sr-only">'+
+            '</label>'+
           '</div>'+
-        '</div>'+
-
-        /* Live Preview */
-        '<div class="card p4">'+
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">'+
-            '<span style="font-size:16px"></span>'+
-            '<span style="font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.07em">Quotation Header Preview</span>'+
+          '<div>'+
+            '<span class="lbl">Logo Position in Print Header</span>'+
+            '<div class="gr3 g2">'+
+              logoPos('left','Left',CO.logoPos)+
+              logoPos('center','Center',CO.logoPos)+
+              logoPos('right','Right',CO.logoPos)+
+            '</div>'+
           '</div>'+
-          '<div id="co-hdr-preview" style="background:#fff;border-radius:6px;padding:14px 16px;border:1.5px solid var(--bdr);font-family:Segoe UI,Arial,sans-serif">'+
+          '<button type="button" id="logo-remove-btn" class="sm bR fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove Logo</button>')+
+
+        _card('Quotation Header Preview',
+          '<div id="co-hdr-preview" class="hdr-preview">'+
             coHeaderPreview()+
           '</div>'+
-          '<div style="margin-top:10px;display:flex;gap:8px">'+
-            '<button onclick="go(\'profile\')" style="flex:1;padding:7px;font-size:12px;font-weight:600;background:var(--Tlt);border:1.5px solid var(--T);border-radius:var(--r);color:var(--T);cursor:pointer;font-family:inherit">&#x21BA; Refresh Preview</button>'+
-            '<button onclick="saveCoProfile()" style="flex:1;padding:7px;font-size:12px;font-weight:700;background:var(--A);border:1.5px solid var(--A);border-radius:var(--r);color:var(--s0);cursor:pointer;font-family:inherit">&#x2713; Save</button>'+
-          '</div>'+
-        '</div>'+
+          '<div><button type="button" class="sm" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh Preview</button></div>')+
 
         /* Tips */
-        '<div style="background:var(--Blt);border:1.5px solid var(--bdr);border-radius:var(--r2);padding:13px 15px;font-size:12px;color:var(--t1);line-height:1.75">'+
-          '<div style="font-weight:700;margin-bottom:5px;color:var(--B)"> Tips</div>'+
-          '<ul style="padding-left:16px;margin:0">'+
+        '<div class="notice">'+
+          '<div class="fw6 mb1">Tips</div>'+
+          '<ul class="tips-list">'+
             '<li>Company Name and Address appear on every print header</li>'+
-            '<li>Logo supports PNG, JPG, SVG — max ~2MB recommended</li>'+
+            '<li>Logo supports PNG, JPG, SVG \u2014 max ~2MB recommended</li>'+
             '<li>GSTIN appears below phone number in the footer</li>'+
             '<li>Bank details print on the quotation footer</li>'+
             '<li>Changes apply to all future prints immediately</li>'+
@@ -2666,10 +2617,8 @@ function rProfile() {
         '</div>'+
 
       '</div>'+
-    _rAppSettings()+
-    '<div style="display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--bdr)">'+
-      '<button onclick="saveCoProfile()" class="bA" style="padding:9px 22px;border-radius:var(--r2);cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px">\u2713 Save Profile</button>'+
     '</div>'+
+    _rAppSettings()+
   '</div>';
 }
 
@@ -2681,16 +2630,14 @@ function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIE
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
   return '<div><span class="lbl">'+Safe.raw(label)+'</span>' +
-    '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'" ' +
-    'style="margin-top:3px" ' +
-    '>'+
+    '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'">'+
     '</div>';
 }
 
 function logoPos(val, label, current) {
   var on = (current === val);
-  return '<label style="display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:7px 10px;background:'+(on?'var(--Alt)':'var(--s1)')+';border:1.5px solid '+(on?'var(--A)':'var(--bdr)')+';border-radius:var(--r);font-size:12.5px;font-weight:'+(on?'700':'500')+';transition:.12s" onclick="CO.logoPos=\''+Safe.js(val)+'\';go(\'profile\')">'+
-    '<input type="radio" name="co-lp" value="'+esc(val)+'"'+(on?' checked':'')+' style="accent-color:var(--A)"> '+esc(label)+'</label>';
+  return '<label class="opt-chip'+(on?' on':'')+'" onclick="CO.logoPos=\''+Safe.js(val)+'\';go(\'profile\')">'+
+    '<input type="radio" name="co-lp" value="'+esc(val)+'"'+(on?' checked':'')+'> '+esc(label)+'</label>';
 }
 
 function syncCOFromForm() {
@@ -2736,7 +2683,7 @@ function saveCoProfile(){
     if(!logoOk){
       CO.logoData=oldLogo;
       var prev=document.getElementById('logo-preview');
-      if(prev) prev.innerHTML=SafeUI.logoSrc(oldLogo)?'<img src="'+Safe.href(SafeUI.logoSrc(oldLogo),{data:true})+'" style="max-height:80px;max-width:200px;object-fit:contain" alt="Company logo">':'<span class="tx-m">No logo</span>';
+      if(prev) prev.innerHTML=SafeUI.logoSrc(oldLogo)?'<img class="logo-img logo-img-profile" src="'+Safe.href(SafeUI.logoSrc(oldLogo),{data:true})+'" alt="Company logo">':_noLogoHtml();
     }
   }
   if(!lsWrite(_ckey('co'),JSON.stringify(_coRecord()),'the company profile')) return;
@@ -2754,25 +2701,25 @@ function refreshProfileStatus() {
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
-    el.textContent = saved ? '✓ Profile saved to browser' : ' Not yet saved — click Save Profile';
-    el.style.color = saved ? 'var(--T)' : 'var(--A)';
+    el.textContent = saved ? 'Profile saved to browser' : 'Not yet saved \u2014 click Save Profile';
+    el.classList.toggle('tT', saved); el.classList.toggle('tA', !saved); el.classList.remove('tx-m');
   }
 }
 
 function coHeaderPreview() {
   var logoHtml = _logoImg('preview');
   var pos = CO.logoPos;
-  var nameBlock = '<div style="font-size:16px;font-weight:800;color:var(--A)">'+esc(CO.name)+'</div>' +
-    '<div style="font-size:10px;color:var(--t2);margin-top:2px">'+esc(CO.tagline)+'</div>' +
-    '<div style="font-size:10px;color:var(--t2)">'+esc(CO.phone)+' &nbsp;&middot;&nbsp; '+esc(CO.website)+'</div>';
+  var nameBlock = '<div class="hp-name">'+esc(CO.name)+'</div>' +
+    '<div class="hp-sub">'+esc(CO.tagline)+'</div>' +
+    '<div class="hp-sub">'+esc(CO.phone)+' &nbsp;&middot;&nbsp; '+esc(CO.website)+'</div>';
   if (pos === 'right') {
-    return '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--A);padding-bottom:10px">'+nameBlock+logoHtml+'</div>';
+    return '<div class="hp-row hp-between">'+nameBlock+logoHtml+'</div>';
   } else if (pos === 'center') {
-    return '<div style="text-align:center;border-bottom:2px solid var(--A);padding-bottom:10px">'+
-      (logoHtml?'<div style="margin-bottom:6px">'+logoHtml+'</div>':'')+nameBlock+'</div>';
+    return '<div class="hp-row hp-center">'+
+      (logoHtml?'<div class="mb2">'+logoHtml+'</div>':'')+nameBlock+'</div>';
   } else {
-    return '<div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid var(--A);padding-bottom:10px">'+
-      (logoHtml?'<div style="flex-shrink:0">'+logoHtml+'</div>':'')+nameBlock+'</div>';
+    return '<div class="hp-row">'+
+      (logoHtml?'<div class="shrink">'+logoHtml+'</div>':'')+'<div>'+nameBlock+'</div></div>';
   }
 }
 
@@ -2813,8 +2760,8 @@ function uploadLogo(input) {
       var hp = document.getElementById('co-hdr-preview');
       if (hp) hp.innerHTML = coHeaderPreview();
       var rmv = document.getElementById('logo-remove-btn');
-      if (rmv) rmv.style.display = 'block';
-      toast('✓ Logo ready — click Save Profile to keep it');
+      if (rmv) rmv.hidden = false;
+      toast('Logo ready \u2014 click Save Profile to keep it');
     }
   };
   reader.readAsDataURL(file);
