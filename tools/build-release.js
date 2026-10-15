@@ -6,7 +6,7 @@
  *                               [--allow-dev-hook] [--quiet]
  *
  * Builds the folder that is uploaded to the server from the repository:
- *   - copies ONLY a whitelist: index.html, css/, js/, (img/ images/ fonts/
+ *   - copies ONLY a whitelist: index.html, css/, js/, (icons/ img/ images/ fonts/
  *     assets/), api/ (*.php, Phase 3) and a few root files (favicon, robots)
  *   - leaves out js/dev-seed.js, *.test.js, source maps, hidden files, and
  *     everything else (tests/ tools/ docs/ reference/ deploy/ AUDIT.md ...)
@@ -39,12 +39,12 @@ var cp = require('child_process');
 /* ------------------------------------------------------------------ */
 /* Rules (edit here, nowhere else)                                      */
 /* ------------------------------------------------------------------ */
-var INCLUDE_DIRS = ['css', 'js', 'img', 'images', 'fonts', 'assets', 'api'];
+var INCLUDE_DIRS = ['css', 'js', 'icons', 'img', 'images', 'fonts', 'assets', 'api'];
 var INCLUDE_ROOT_FILES = ['index.html', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
 var REQUIRED_FILES = ['index.html'];
 var ALLOWED_EXT = ['.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.txt', '.webmanifest'];
 var ALLOWED_EXT_API = ['.php'];                       /* only below api/ */
-var EXCLUDE_NAME = /^(dev-seed\.js|.*\.(test|spec)\.js|.*\.map|.*\.bak|.*\.orig|.*\.swp|.*\.md|thumbs\.db)$/i;
+var EXCLUDE_NAME = /^(dev-seed\.js|dev-hooks\.js|.*\.(test|spec)\.js|.*\.map|.*\.bak|.*\.orig|.*\.swp|.*\.md|thumbs\.db)$/i;
 var EXCLUDE_DIR = /(^|\/)(tests?|__tests__|node_modules|\.git|\.claude|docs?)(\/|$)/i;
 /* never allowed to be inside a release, wherever they are */
 var FORBIDDEN_FILE = /(^|\/)(mysolar-config(\..*)?\.php|estimator-config(\..*)?\.php|config\.local\.php|\.env(\..*)?|.*\.pem|.*\.key|id_rsa.*|.*\.sql|.*\.sh)$/i;
@@ -167,7 +167,7 @@ function build(opts) {
 
   var removedSeedTag = false;
   var html = data['index.html'].toString('utf8');
-  var seedTag = /[ \t]*<script\b[^>]*\bsrc\s*=\s*["'][^"']*dev-seed\.js[^"']*["'][^>]*>\s*<\/script>[ \t]*(\r?\n)?/gi;
+  var seedTag = /[ \t]*<script\b[^>]*\bsrc\s*=\s*["'][^"']*dev-(?:seed|hooks)\.js[^"']*["'][^>]*>\s*<\/script>[ \t]*(\r?\n)?/gi;
   if (seedTag.test(html)) { html = html.replace(seedTag, ''); removedSeedTag = true; }
 
   /* stamp ?v= on local assets (done after scan so hashes are of final bytes) */

@@ -89,7 +89,9 @@ function _ckey(key) {
   return k;
 }
 function activeCompanies() { return COMPANIES.filter(function(c){return !c.archived;}); }
-function _isDevHost() { var h=location.hostname; return (h==='127.0.0.1'||h==='localhost') && !!window.DEV_SEED; }
+/* Optional development extension point: js/dev-hooks.js defines window.__dev on a developer PC only; it is never deployed, so in production every
+   hook is absent (no sample data, no dev administrator). */
+function _devHook(name) { try { var d = window.__dev; return d && typeof d[name] === 'function' ? d[name].bind(d) : null; } catch (e) { return null; } }
 function _saveCompanies() { return lsWrite('ms_companies', JSON.stringify(COMPANIES), 'the company list'); }
 function _loadCompanies() {
   var res = readJSONKey('ms_companies');
@@ -120,14 +122,14 @@ function _loadUsers() {
       _usersState = USERS.length ? 'ok' : 'empty';
     } else { USERS = []; _usersState = 'bad'; }
   }
-  if (_usersState==='absent' && _isDevHost() && !_devSeedOff()) {
-    // local development only (js/dev-seed.js is never deployed): a PIN-less admin so the app can be opened with _completeLogin(USERS[0])
+  var _devAdmin = _devHook('adminAllowed');
+  if (_usersState==='absent' && _devAdmin && _devAdmin()) {
+    // local development only (the dev hooks are never deployed): a PIN-less admin so the app can be opened with _completeLogin(USERS[0])
     USERS = [{id:'u1',name:'Dev Admin',role:'admin',pin:'',companyIds:[activeCompanies()[0].id],avatar:'D',color:'#714B67',dev:true}];
     if (_saveUsers()) _usersState = 'ok';
   }
   // production: USERS stays empty and the login screen shows the first-run setup (only when the list is absent)
 }
-function _devSeedOff() { try { return !!localStorage.getItem('ms_dev_seed_off'); } catch (e) { return false; } }
 function _restoreSidebarState(){
   try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
 }
@@ -768,7 +770,7 @@ function _initWizardAutosave() {
 ══════════════════════════════════════════════════════ */
 const DB = {
   // Masters start EMPTY. Real data comes from the user (and, from Phase 3, the server).
-  // Local-only sample data lives in js/dev-seed.js and is loaded by _applyDevSeed().
+  // Local-only sample data and the dev administrator live in js/dev-seed.js / js/dev-hooks.js (never deployed).
   brands: [],
   products: [],
   boms: [],
@@ -5388,7 +5390,7 @@ function _initApp() {
   _loadSession();
   loadUIPrefs();
   loadCoFromCompany(CURRENT_COMPANY_ID);
-  _applyDevSeed();
+  _applyBaseMasters();
   restoreDB();
   _seedUid();
   if (!DB.activity) DB.activity = [];

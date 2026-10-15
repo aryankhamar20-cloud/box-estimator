@@ -450,18 +450,19 @@ t('M9: an emptied list with no safety copy says so and offers no restore button'
   var h = bootLogin(E, '[]');
   ok(/No safety copy was found/.test(h) && h.indexOf('Restore from safety copy') < 0, h.slice(0, 200));
 });
+var DEV_HOOKS = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'dev-hooks.js'), 'utf8');   // the dev hooks exist on a developer PC only
 t('M9: local development: the dev administrator is created only for an absent list (and not with ms_dev_seed_off)', function () {
   var E = makeEnv();
-  E.run('location.hostname="localhost"; window.DEV_SEED={};');
+  E.run('location.hostname="localhost"; window.DEV_SEED={};' + DEV_HOOKS);
   bootLogin(E, undefined);
   eq(E.run('USERS.length'), 1); eq(E.run('USERS[0].dev'), true); eq(E.run('_usersState'), 'ok');
-  var E2 = makeEnv(); E2.run('location.hostname="localhost"; window.DEV_SEED={};'); E2.store.ms_dev_seed_off = '1';
+  var E2 = makeEnv(); E2.run('location.hostname="localhost"; window.DEV_SEED={};' + DEV_HOOKS); E2.store.ms_dev_seed_off = '1';
   var h2 = bootLogin(E2, undefined);
   eq(E2.run('USERS.length'), 0); ok(h2.indexOf('fr-pin') >= 0, 'first-run form expected with ms_dev_seed_off');
-  var E3 = makeEnv(); E3.run('location.hostname="localhost"; window.DEV_SEED={};');
+  var E3 = makeEnv(); E3.run('location.hostname="localhost"; window.DEV_SEED={};' + DEV_HOOKS);
   var h3 = bootLogin(E3, 'garbage{{');
   eq(E3.run('USERS.length'), 0, 'dev admin created over a damaged list'); eq(E3.store.ms_users, 'garbage{{'); ok(/User list could not be read/.test(h3));
-  var E4 = makeEnv(); E4.run('location.hostname="localhost"; window.DEV_SEED={};');
+  var E4 = makeEnv(); E4.run('location.hostname="localhost"; window.DEV_SEED={};' + DEV_HOOKS);
   bootLogin(E4, '[]'); eq(E4.run('USERS.length'), 0, 'dev admin created over an emptied list');
 });
 t('M9: stored roles are normalised; unknown roles load as "user"', function () {

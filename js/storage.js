@@ -144,27 +144,16 @@ function storageUsage() {
   return n * 2;   // UTF-16, what browsers count against the ~5 MB quota
 }
 
-/* ── masters base (dev seed) ────────────────────────────────────── */
+/* ── masters base ───────────────────────────────────────────────── */
 var _BASE_MASTERS = { brands: [], products: [], boms: [], prices: {}, units: null };
-var _devCustomers = null, _devSeedCompany = null;   // dev-only sample customers go to the first company only
 function _clone(o) { return JSON.parse(JSON.stringify(o)); }
-function _applyDevSeed() {
-  try {
-    var host = location.hostname;
-    var isLocal = (host === '127.0.0.1' || host === 'localhost');
-    var off = false;
-    try { off = !!localStorage.getItem('ms_dev_seed_off'); } catch (e) { /* ignore */ }
-    var empty = !DB.brands.length && !DB.products.length && !DB.boms.length && !Object.keys(DB.prices).length;
-    if (isLocal && empty && !off && window.DEV_SEED) {
-      DB.brands   = _clone(window.DEV_SEED.brands   || []);
-      DB.products = _clone(window.DEV_SEED.products || []);
-      DB.boms     = _clone(window.DEV_SEED.boms     || []);
-      DB.prices   = _clone(window.DEV_SEED.prices   || {});
-      DB.units    = _clone(window.DEV_SEED.units    || SU.DEFAULT_UNITS);
-      _devCustomers = _clone(window.DEV_SEED.customers || []);
-      _devSeedCompany = CURRENT_COMPANY_ID;
-    }
-  } catch (e) { console.warn('dev seed failed:', e.message); }
+/* Masters start EMPTY. On a developer PC the optional dev hook (js/dev-hooks.js, never deployed) may fill them with sample data first. */
+function _applyBaseMasters() {
+  var seed = _devHook('seed');
+  if (seed) {
+    try { seed(DB, { companyId: CURRENT_COMPANY_ID, clone: _clone, defaultUnits: SU.DEFAULT_UNITS }); }
+    catch (e) { console.warn('dev hook failed:', e.message); }
+  }
   _BASE_MASTERS = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, units: DB.units || null });
 }
 
@@ -343,7 +332,7 @@ function restoreDB() {
   var res = readJSONKey(_ckey('db'), 'object');
   if (res.ok) _loadedStamp = SU.blobStamp(res.raw);
   else if (res.corrupt) _loadedStamp = _storedStamp(_loadedKey);     // a blob that could not be moved stays: not "another tab" 
-  if (res.missing && _devCustomers && CURRENT_COMPANY_ID === _devSeedCompany) DB.customers = _clone(_devCustomers);
+  if (res.missing) { var _dc = _devHook('customersFor'); var _dcs = _dc ? _dc(CURRENT_COMPANY_ID) : null; if (_dcs) DB.customers = _clone(_dcs); }   // dev hook only (sample customers)
   if (!res.ok) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return !res.corrupt; }
   var snap = res.value;
   if (!_isPlain(snap)) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return false; }
