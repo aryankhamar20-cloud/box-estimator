@@ -293,7 +293,7 @@
   /* ── the one-time password dialog ───────────────────────────────── */
   function showSecret(heading, who, secret) {
     secretText = secret; scrubOnClose = true;
-    var body = Safe.html`<div class="notice">Give this password to <b>${who}</b> in person or over a private channel. It is shown only now and is not saved anywhere.</div>
+    var body = Safe.html`<div class="notice"><div>Give this password to <b>${who}</b> in person or over a private channel. It is shown only now and is not saved anywhere.</div></div>
       <code id="srv-secret" class="srv-secret" aria-label="Temporary password"></code>
       <div class="srv-acct"><button type="button" class="bA" onclick="srvCopySecret()">Copy password</button></div>
       <div class="srv-hint">They can change it after signing in: name menu, Change password. The same login also opens MySolar 360, so a changed password applies to both.</div>`;
@@ -505,7 +505,7 @@
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     scrubSecret();
     window._srvEditId = String(u.id);
-    var body = Safe.html`<div class="notice">Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div>
+    var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div></div>
       <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">At least 8 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
