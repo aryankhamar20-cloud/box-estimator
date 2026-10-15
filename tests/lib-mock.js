@@ -34,6 +34,32 @@ function jarFetch() {
   return f;
 }
 
+/* a tiny API client for the tests: one cookie jar, keeps the csrf token + active company of its login
+     var c = await login(base, 'manager');  c.req('POST', 'quotes', {quote: {...}}) -> { status, body, headers, text } */
+function makeClient(base) {
+  var f = jarFetch(), csrf = null, company = null;
+  var c = {
+    f: f,
+    req: function (method, path, body, extra) {
+      extra = extra || {};
+      var h = Object.assign({ 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, extra.headers || {});
+      if (body !== undefined) h['Content-Type'] = 'application/json';
+      if (csrf && method !== 'GET' && !extra.noCsrf) h['X-CSRF-Token'] = csrf;
+      if (company !== null && !extra.noCompany) h['X-Estimator-Company'] = String(company);
+      Object.keys(h).forEach(function (k) { if (h[k] === '') delete h[k]; });
+      return f(base + '/api/' + path, { method: method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }).then(function (res) {
+        return res.text().then(function (text) { var j = null; try { j = text ? JSON.parse(text) : null; } catch (e) { /* not json */ } return { status: res.status, body: j, headers: res.headers, text: text }; });
+      });
+    },
+    login: function (who) {
+      return c.req('POST', 'auth/login', ACCOUNTS[who], { noCompany: true }).then(function (r) { if (r.status === 200) { csrf = r.body.csrf_token; company = r.body.active_company_id; } return r; });
+    },
+    setCompany: function (id) { company = id; }
+  };
+  return c;
+}
+function login(base, who) { var c = makeClient(base); return c.login(who).then(function (r) { if (r.status !== 200) throw new Error(who + ' login failed: ' + r.status); return c; }); }
+
 function startMock(opts) { return mock.start(0, opts); }
 
-module.exports = { startMock: startMock, jarFetch: jarFetch, ACCOUNTS: ACCOUNTS };
+module.exports = { startMock: startMock, jarFetch: jarFetch, ACCOUNTS: ACCOUNTS, makeClient: makeClient, login: login };
