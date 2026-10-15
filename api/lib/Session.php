@@ -61,6 +61,12 @@ final class Session
             return;      // a visitor with no session cookie: nothing to read, and no cookie or file is created for them
         }
         session_start(['read_and_close' => true, 'use_only_cookies' => '1']);
+        $idle = Config::idleMinutes();
+        $seen = $_SESSION[self::KEY_TOUCHED] ?? null;
+        if ($idle > 0 && is_int($seen) && time() - $seen > $idle * 60) {
+            self::destroy();       // idle too long (SESSION_IDLE_MINUTES): the next call is a 401
+            return;
+        }
         self::keepAlive();
     }
 
@@ -74,7 +80,8 @@ final class Session
         if (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS])) {
             return;   // nothing worth keeping, and no file to create for a visitor
         }
-        $every   = min(300, max(1, intdiv((int) ini_get('session.gc_maxlifetime'), 4)));
+        $idle    = Config::idleMinutes();
+        $every   = min(300, max(1, intdiv((int) ini_get('session.gc_maxlifetime'), 4)), $idle > 0 ? max(1, intdiv($idle * 60, 4)) : 300);      // the idle check reads this stamp
         $touched = $_SESSION[self::KEY_TOUCHED] ?? 0;
         if (is_int($touched) && time() - $touched < $every) {
             return;

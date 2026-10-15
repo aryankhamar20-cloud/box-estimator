@@ -105,10 +105,12 @@ t('V::gstin / pan / prefix', function () {
     T::ok(rejects(fn () => V::gstin(12)), 'gstin number');
     accepts(fn () => V::pan('abcde1234f'), 'ABCDE1234F', 'pan');
     foreach (['ABCDE1234', 'ABCDE12345', '1BCDE1234F', 'ABCDE1234F x'] as $bad) { T::ok(rejects(fn () => V::pan($bad)), 'pan refuses ' . json_encode($bad)); }
-    accepts(fn () => V::prefix('inv'), 'INV', 'prefix upper-cased');
-    accepts(fn () => V::gstin("24AAAAA0000A1Z5
-"), '24AAAAA0000A1Z5', 'surrounding whitespace is trimmed, never stored');
-    foreach (['', 'TOOLONG1', 'A-B', 'A B', "A\nB", 'ab/c'] as $bad) { T::ok(rejects(fn () => V::prefix($bad)), 'prefix refuses ' . json_encode($bad)); }
+    accepts(fn () => V::prefix('inv'), 'inv', 'prefix keeps its case');
+    accepts(fn () => V::prefix(' Sm-Q '), 'Sm-Q', 'trimmed, hyphen inside');
+    accepts(fn () => V::prefix('ABCDEFGH'), 'ABCDEFGH', '8 characters');
+    accepts(fn () => V::prefix('A--B'), 'A--B', 'hyphens inside');
+    foreach (['', 'ABCDEFGHI', '-AB', 'AB-', 'A B', "A
+B", 'ab/c', 'A_B', 'Ä', '-', 'A.B'] as $bad) { T::ok(rejects(fn () => V::prefix($bad)), 'prefix refuses ' . json_encode($bad)); }
 });
 
 t('V::money is a fixed-point string, never rounded', function () {

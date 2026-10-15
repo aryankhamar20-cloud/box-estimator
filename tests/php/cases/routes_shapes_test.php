@@ -57,7 +57,7 @@ t('409 answers carry a machine-readable code the Store acts on', function () {
     $a->company = 2;
     $tab = $a->get('customers');
     T::eq([$tab->status, $tab->json()['code'] ?? null], [409, 'company_changed'], 'a stale tab is code company_changed');
-    $a->company = null;
+    $a->company = 1;
     $m = Env::as('manager');
     $m->post('brands', ['name' => 'Dup']);
     T::eq($m->post('brands', ['name' => 'dup'])->json()['code'] ?? null, 'exists', 'a duplicate is code exists');
@@ -74,7 +74,7 @@ t('400 answers name the wrong fields so the form can highlight them', function (
     $r = $m->post('customers', ['name' => '', 'gstin' => 'BAD', 'email' => 'nope']);
     T::status($r, 400, 'invalid customer');
     T::eq(array_keys($r->json()), ['error', 'fields'], 'shape {error, fields}');
-    T::eq(array_keys($r->json()['fields']), ['name'], 'the first failing field is named');
+    T::eq(array_keys($r->json()['fields']), ['name', 'email', 'gstin'], 'every failing field is named');
     $r2 = $m->post('customers', ['name' => 'Ok', 'gstin' => 'BAD']);
     T::contains($r2->json()['fields']['gstin'], 'GSTIN', 'gstin field sentence');
     $a = Env::as('admin');
@@ -85,6 +85,6 @@ t('400 answers name the wrong fields so the form can highlight them', function (
     $r4 = Env::anon()->req('POST', 'auth/login', ['email' => 'bad', 'password' => 'x']);
     T::eq(array_keys($r4->json()['fields'] ?? []), ['email'], 'login email');
     $stamp = $a->get('settings')->json()['updated_at'];
-    $r5 = $a->patch('settings', ['expected_updated_at' => $stamp, 'quote_prefix' => 'TOOLONG1']);
+    $r5 = $a->patch('settings', ['expected_updated_at' => $stamp, 'quote_prefix' => 'TOOLONG12']);
     T::eq(array_keys($r5->json()['fields'] ?? []), ['quote_prefix'], 'settings prefix');
 });

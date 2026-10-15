@@ -307,8 +307,20 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
 {
     $prefer = $_SERVER['HTTP_PREFER'] ?? '';
     $select = $q['select'] ?? null;
-    $rows = &$s['tables'][$table];
-    $rows = $rows ?? [];
+    if ($table === 'v_customers') {          // customers + read-only counters, as the SQL view will be
+        if ($method !== 'GET') { throw new FakeError(405, '42809', 'read-only view'); }
+        $virtual = [];
+        foreach ($s['tables']['customers'] ?? [] as $cu) {
+            $cu['quote_count'] = count(array_filter($s['tables']['quotes'] ?? [], static fn ($qq) => ($qq['customer_id'] ?? null) === $cu['id']));
+            $cu['doc_count'] = count(array_filter($s['tables']['customer_documents'] ?? [], static fn ($d) => $d['customer_id'] === $cu['id'] && !isset($d['void_at'])));
+            $virtual[] = $cu;
+        }
+        $rows = $virtual;
+        $table = 'customers';
+    } else {
+        $rows = &$s['tables'][$table];
+        $rows = $rows ?? [];
+    }
 
     if ($who['kind'] === 'anon') { throw new FakeError(401, '42501', 'permission denied for table ' . $table); }
 
@@ -323,8 +335,13 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
         if ($count && $offset > 0 && $offset >= $total) { out(416, ['code' => 'PGRST103', 'message' => 'Requested range not satisfiable'], ['Content-Range' => "*/$total"]); }
         $page = array_slice($hit, $offset, $limit);
         if ($count) { $headers['Content-Range'] = ($page === [] ? '*' : $offset . '-' . ($offset + count($page) - 1)) . '/' . $total; }
+        $embed = $select !== null && str_contains($select, 'pricelist_prices(count)');          // PostgREST embedded count
+        $page = array_map(function ($r) use ($embed, $s) {
+            if ($embed) { $r['pricelist_prices'] = [['count' => count(array_filter($s['tables']['pricelist_prices'] ?? [], static fn ($x) => $x['pricelist_id'] === $r['id']))]]; }
+            return $r;
+        }, $page);
         $leak = !empty($s['cfg']['leak_rows']);          // a database that wrongly returns cost columns to everybody
-        out(200, array_map(static fn ($r) => project($r, $select) + ($leak ? ['unit_cost' => 1.5, 'markup_pct' => 20, 'cost' => ['x' => 1], 'rate_override' => 2, 'default_markup_pct' => 20] : []), $page), $headers);
+        out(200, array_map(static fn ($r) => (project($r, $select) + (isset($r['pricelist_prices']) && $embed ? ['pricelist_prices' => $r['pricelist_prices']] : [])) + ($leak ? ['unit_cost' => 1.5, 'markup_pct' => 20, 'cost' => ['x' => 1], 'rate_override' => 2, 'default_markup_pct' => 20] : []), $page), $headers);
     }
 
     if (in_array($table, ['v_invoices'], true)) { throw new FakeError(405, '42809', 'read-only view'); }

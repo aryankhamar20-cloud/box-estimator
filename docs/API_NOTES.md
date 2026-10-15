@@ -30,6 +30,8 @@ return [
     'APP_ENV'              => 'development',                   // 'development' only on your own machine: allows the session cookie over plain http.
 ];                                                             // anything else (or missing) = production = Secure cookie
 ```
+Optional keys (see `estimator-config.php.example` at the repo root, which is the only config file in git): `ALLOWED_ORIGINS` (extra Origin hosts), `PAGE_SIZE` (default 1000), `SESSION_IDLE_MINUTES`. The real file lives **outside the repo** on a developer machine (for example `C:\secrets\estimator-config.php`, passed with `ESTIMATOR_CONFIG`) and on the server at `/www/estimator/estimator-config.php` (owner www, mode 640, outside the web root, path given by nginx as `fastcgi_param ESTIMATOR_CONFIG`). `.gitignore` ignores `estimator-config.php`.
+
 Local run: `ESTIMATOR_CONFIG=/path/outside/repo/estimator-config.php php -S 127.0.0.1:8814 -t api`. Never point a test at the real project.
 
 Tests: `php tests/php/run.php` (about 5 minutes; `--only=TEXT` runs part, `--api=DIR` tests another copy), `php tests/php/mutation_check.php` (about 4 minutes), `bash tools/php-lint.sh`, `python tools/check_no_service_key.py`. The runner starts two servers on free 127.0.0.1 ports (the API and `tests/php/fake_supabase.php`), prints both PIDs and stops them.
@@ -117,13 +119,26 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 2. **Answer shapes** of sign-in, me, bootstrap and the company list carry the extra fields of section 6 (the contract's bootstrap listed `profile` and `companies` only). Sign-in additionally needs `X-Requested-With`.
 3. **JSON body limit 1 MB for every JSON route** (413). The contract's import limit of 2 MB cannot be met until that route is built (Phase 5 may raise it for `import/*`).
 4. **Prices and pricelist assignments** use the database functions `save_price_cells` and `set_pricelist_customers` (one transaction each) instead of the contract's loop of per-cell requests ("known gaps" list of the contract).
-5. **Audit**: every write route calls `Audit::record()` except the ones whose database function already writes the richer business event (`save_quote`, `set_quote_status`, `create_invoice_from_quote`, `update_invoice`, `record_payment`, `void_payment`, `void_invoice`, `create_po_from_quote`, `void_purchase_order`) and the draft auto-save. Contract rows marked `db` still get an API event too (`create`, `update`, `delete`, `update_prices` ...). A PHP-side test (`every write route leaves an audit trail`) enforces the list.
-6. `X-Estimator-Company` is optional: when present and different from the session's company: 409 `company_changed`; it never chooses the company.
+5. **Audit**: every write route calls `Audit::record()` except the ones whose database function already writes the richer business event (CEO confirmed; the SQL track verified that `restore_quote`, `restore_invoice` and `po_mark_reviewed` write their own audit events, so **these three rely on the SQL audit** and have no PHP event) (`save_quote`, `set_quote_status`, `create_invoice_from_quote`, `update_invoice`, `record_payment`, `void_payment`, `void_invoice`, `create_po_from_quote`, `void_purchase_order`) and the draft auto-save. Contract rows marked `db` still get an API event too (`create`, `update`, `delete`, `update_prices` ...). A PHP-side test (`every write route leaves an audit trail`) enforces the list.
+6. `X-Estimator-Company` is **required** on every company route, reads and writes (CEO decision 2026-10-16): missing or empty = 400 "the page did not say which company it is showing", different from the session's company = 409 `company_changed`; it never chooses the company. `bootstrap`, `companies`, `auth/*` and `users` do not use it. A login with no company still gets 403 first.
 7. Void times of documents and notes are sent by PHP as a placeholder and replaced by the database trigger `void_stamp()` (which closes the contract's "known gap").
 8. A user (role) sending `markup_pct`, `unit_cost_override`, `default_markup_pct` with a value gets **403 before the database is called**; an explicit `null` is accepted and not forwarded.
 9. Uploads are stricter than the contract: no bytes after the end of an image, no `<script`/`<?php` inside an image, PDFs with `/JavaScript /Launch /EmbeddedFile /OpenAction /AA` refused, images at most 4000 x 4000.
 10. `users` POST needs at least one company unless the role is admin (as the mock).
 11. Mock/contract differences, following the mock: `fields` on 400, `code` on 409, `companies` object with `active/can_manage`, `permissions`, `name`, rating/priority accepted as numbers (stored as text), drafts accept `expected_updated_at`. **Not implemented from the mock**: `PATCH companies/{id}` with `expected_updated_at` (the Store never sends it; the companies row has `updated_at` if wanted), error sentences end without a full stop ("Incorrect email or password"), 429 text says minutes of the real wait.
+
+### Masters port (js/srv-masters.js, tools/mock/settings.js and prices-pricelists.js)
+* Settings: `validity_days` (whole number 1-3650) and `default_discount_pct` (0-100, 2 decimals) are read and written (GET, PATCH, bootstrap `settings`); company profile fields `bank_name` (120) and `bank_account` (40).
+* Number prefixes (`quote_prefix`, `invoice_prefix`, `po_prefix`) follow the SQL check: 1-8 letters or digits, a hyphen only inside, **case preserved** (`^[A-Za-z0-9]([A-Za-z0-9-]{0,6}[A-Za-z0-9])?$`).
+* Pricelists: every header has `created_at`; admin/manager also get `price_count` (list, get one, and the create / patch answers), read as an embedded count `pricelist_prices(count)` in the same request (needs the composite foreign key to be known to PostgREST: check on the first run against the real project; a user's request never asks for it). `GET pricelists/{id}` adds `prices` for cost roles; `PUT .../assignments` answers `{customer_ids}` (sorted); deleting a list a quote used is 409 `in_use`.
+* `DELETE settings/logo` answers 204 with the new stamp in the response header **`X-Updated-At`** (a 204 has no body); `POST settings/logo` answers 201 `{has_logo, updated_at}`.
+* nginx: `client_max_body_size` must be at least **7m** (logo 1 MB, documents 5 MB, plus form overhead); the block in section 3 has it. PHP: `upload_max_filesize 6M`, `post_max_size 7M`.
+
+### Customers (tools/mock/customers.js, js/srv-customers.js)
+* No delete route: a customer is archived (`is_active=false`, manager). Counters `quote_count` and `doc_count` are read-only (a write that sends them is a 400).
+* Reads come from `estimator.v_customers` when the config key `USE_V_CUSTOMERS` is `1` (set it after the SQL view is applied; until then the table is read and the counters are absent). Writes always go to the table; their answers are re-read from the view so they carry the counters. Order: `name asc, id asc`.
+* Documents list returns `void_reason`, `void_at`, `sha256`, newest first. Upload sentences are the mock's: `Send the file as a form upload.`, `Choose a file to upload`, `The file must be between 1 byte and 5 MB`, `Only pdf, png, jpg, webp files are accepted`, `The image could not be read, or is larger than 4000 x 4000 pixels`, `Document type cannot contain < > or ".` (+ `fields`), `The title cannot contain < > or ".`; unknown form fields are refused; the title defaults to the document type (the file name never reaches the database).
+* Field errors are answered together: `{error: "Please correct the highlighted fields.", fields: {...}}`; archive and restore are audited as `archive` / `restore`.
 
 ## 8. What the API needs from the database (checked against `C:\My solar\Box Estimator-wt\p3-sql\db\migrations`, all present with the same names and argument names)
 
@@ -136,8 +151,9 @@ Storage: private bucket `estimator-files`; paths `<company>/logo/<uuid>.<ext>` a
 
 ## 9. Known limits and risks
 
+* **Note for the owner (Supabase max rows):** Supabase > Settings > API has a "max rows" cap (default 1000). The API reads long lists page by page with `PAGE_SIZE` (default 1000). **`PAGE_SIZE` must be at most the project's max-rows value**: if it is larger, the first page comes back short and the list is cut without any error. Leave both at 1000 unless the cap was changed.
 * Supabase caps a response at 1000 rows by default; every list that can be longer is fetched page by page (`selectAll`, `selectManyAll`) with a deterministic `order`. If the project's max-rows setting is lower than 1000 the paging still works only if it is >= 1000: check the setting.
-* Writes that touch two tables in the API (settings + default markup; user profile + memberships) are not one transaction. Order is chosen so a stale stamp stops before anything changes; a failed membership step removes a login the request just created.
+* Writes that touch two tables in the API (settings + default markup; user profile + memberships) are not one transaction. Both stamps of the settings form are checked before anything is written; a failed profile or membership step removes a login the request just created (never one that already existed). Tests: `routes_config_test.php`.
 * Audit rows are written after the response (`fastcgi_finish_request`); a PHP process killed in that window loses them (logged otherwise, `[estimator][audit-failed]` with the whole row).
 * The fake Supabase proves what the API *sends* and how it reacts; the SQL behind it is tested by the SQL track. First run against the real schema: a smoke test per route by the CEO, with a test company only.
 

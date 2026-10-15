@@ -97,7 +97,8 @@ final class Http
         }
         $claimedHost = parse_url($claimed, PHP_URL_HOST);
         $ourHost     = $_SERVER['HTTP_HOST'] ?? '';
-        if ($claimedHost === null || $claimedHost === false || strcasecmp($claimedHost, (string) preg_replace('/:\d+$/', '', $ourHost)) !== 0) {
+        $same = $claimedHost !== null && $claimedHost !== false && strcasecmp($claimedHost, (string) preg_replace('/:\d+$/', '', $ourHost)) === 0;
+        if (!$same && !($claimedHost !== null && $claimedHost !== false && in_array(strtolower($claimedHost), Config::allowedOrigins(), true))) {
             self::fail(403, 'This request did not come from the application.');
         }
     }

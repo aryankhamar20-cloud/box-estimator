@@ -28,11 +28,13 @@ $mutations = [
         "if (\$me === null || (\$me['is_active'] ?? false) !== true || (\$me['role'] ?? '') !== 'admin') {", "if (false) {", 'refused before any service-key call'],
     ['CSRF token no longer compared', 'index.php', "!hash_equals(Session::csrfToken(), \$sent)", "false", 'state-changing calls need the session CSRF token'],
     ['X-Requested-With no longer required', 'index.php', "if (Http::header('X-Requested-With') !== 'XMLHttpRequest') {", "if (false) {", 'every state-changing call needs X-Requested-With'],
-    ['same-origin check removed', 'lib/Http.php', "if (\$claimedHost === null || \$claimedHost === false || strcasecmp(", "if (false && strcasecmp(", 'a request from another site is refused'],
+    ['same-origin check removed', 'lib/Http.php', "if (!\$same && !(", "if (false && !(", 'a request from another site is refused'],
     ['sign-in throttle ignored', 'routes/auth.php', "if (is_int(\$wait) && \$wait > 0) {\n            Audit::security('login_throttled'", "if (false) {\n            Audit::security('login_throttled'", '6th failed sign-in'],
     ['session id not regenerated at sign-in (fixation)', 'lib/Session.php', "session_regenerate_id(true);", "", 'new session id'],
     ['cost keys no longer removed from a user\'s answers', 'lib/Http.php', "\$data = Guard::scrub(\$data);", "\$data = \$data;", 'no cost key in ANY answer'],
-    ['stale-tab company header ignored', 'lib/Guard.php', "if (\$shown !== null && \$shown !== (string) \$id) {\n            throw new ConflictError('You switched company in another tab or window. Reload this page.',", "if (false) {\n            throw new ConflictError('You switched company in another tab or window. Reload this page.',", 'stale tab'],
+    ['stale-tab company header ignored', 'lib/Guard.php', "if (\$shown !== (string) \$id) {
+            throw new ConflictError('You switched company", "if (false) {
+            throw new ConflictError('You switched company", 'stale tab'],
     ['archived company writable', 'lib/Guard.php', "if ((self::membership(\$id)['is_active'] ?? false) !== true) {\n            throw new PermissionDenied('This company is archived.", "if (false) {\n            throw new PermissionDenied('This company is archived.", 'archived company is read-only'],
     ['unknown body keys ignored (customers POST)', 'routes/customers.php', "V::only(\$body, \$allowed);", "", 'refuses keys it does not know'],
     ['optimistic lock filter dropped', 'lib/Supabase.php', "\$filters + ['updated_at' => 'eq.' . \$expected]", "\$filters", 'admin edits with an optimistic lock'],
@@ -43,6 +45,8 @@ $mutations = [
 ];
 $mutations[] = ['data calls sent without the user\'s token (anonymous)', 'lib/Supabase.php',
     "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), \$token),\n            [self::profileHeader(\$method)],", "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), null),\n            [self::profileHeader(\$method)],", 'carries the user'];
+$mutations[] = ['cost-cell count requested for a user (pricelists)', 'routes/pricelists.php', "Guard::canSeeCost() ? \$columns . ',pricelist_prices(count)' : \$columns;", "\$columns . ',pricelist_prices(count)';", 'price_count only for cost roles'];
+$mutations[] = ['company header made optional again', 'lib/Guard.php', "if (\$shown === null || \$shown === '') {", "if (false) {", 'REQUIRED on every company route'];
 $mutations[] = ['Accept-Profile / Content-Profile header dropped', 'lib/Supabase.php', "? 'Accept-Profile: ' . self::SCHEMA", "? 'X-Accept-Profile: ' . self::SCHEMA", 'names the schema'];
 
 function copyTree(string $from, string $to): void

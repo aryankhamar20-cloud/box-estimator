@@ -18,7 +18,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 
 return function (Router $r): void {
 
-    $columns = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,invoice_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,invoice_due_days,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
+    $columns = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,invoice_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,invoice_due_days,validity_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
 
     $out = static function (array $row): array {
         $row['has_logo'] = !empty($row['logo_path']);
@@ -57,7 +57,7 @@ return function (Router $r): void {
         unset($body['expected_updated_at'], $body['cost_expected_updated_at']);
         V::only($body, ['legal_name', 'tagline', 'address', 'city', 'state', 'pin', 'phone', 'email', 'website', 'gstin', 'pan',
             'bank_name', 'bank_account', 'ifsc', 'upi', 'logo_pos', 'quote_prefix', 'invoice_prefix', 'po_prefix', 'terms_default',
-            'delivery_default', 'validity_default', 'note_default', 'invoice_due_days', 'gst_rate', 'gst_default_on',
+            'delivery_default', 'validity_default', 'note_default', 'invoice_due_days', 'validity_days', 'default_discount_pct', 'gst_rate', 'gst_default_on',
             'max_discount_pct_user', 'default_markup_pct']);
 
         $set = [];
@@ -78,6 +78,8 @@ return function (Router $r): void {
             if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::prefix($body[$k])); }
         }
         if (array_key_exists('invoice_due_days', $body))  { $set['invoice_due_days'] = V::in('invoice_due_days', fn () => V::int($body['invoice_due_days'], 0, 365, 'Invoice due days')); }
+        if (array_key_exists('validity_days', $body))     { $set['validity_days'] = V::in('validity_days', fn () => V::int($body['validity_days'], 1, 3650, 'Quote validity (days)')); }
+        if (array_key_exists('default_discount_pct', $body)) { $set['default_discount_pct'] = V::in('default_discount_pct', fn () => V::percent($body['default_discount_pct'], 'Default discount')); }
         if (array_key_exists('gst_rate', $body))          { $set['gst_rate'] = V::in('gst_rate', fn () => V::percent($body['gst_rate'], 'GST rate')); }
         if (array_key_exists('gst_default_on', $body))    { $set['gst_default_on'] = V::in('gst_default_on', fn () => V::bool($body['gst_default_on'], 'GST on by default')); }
         if (array_key_exists('max_discount_pct_user', $body)) { $set['max_discount_pct_user'] = V::in('max_discount_pct_user', fn () => V::percent($body['max_discount_pct_user'], 'Discount limit for users')); }
@@ -86,6 +88,13 @@ return function (Router $r): void {
             throw new InvalidArgumentException('Nothing to update');
         }
 
+        // Both stamps are checked BEFORE anything is written, so a stale page never saves half of its form.
+        if ($set !== [] && $markup !== null) {
+            $now = Supabase::select('company_settings', ['company_id' => 'eq.' . $company, 'select' => 'updated_at'], Session::token())[0]['updated_at'] ?? null;
+            if ($now !== null && !Supabase::sameInstant((string) $now, $expected)) {
+                throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.', 'stale');
+            }
+        }
         // The cost-side row first: a stale stamp there stops everything before any change is made.
         if ($markup !== null) {
             Supabase::updateLocked('company_cost_settings', ['company_id' => 'eq.' . $company], (string) $markupExpected,
@@ -146,7 +155,7 @@ return function (Router $r): void {
         $expected = V::stamp($body['expected_updated_at'] ?? null);
         $token = Session::token();
         $old = Supabase::select('company_settings', ['company_id' => 'eq.' . $company, 'select' => 'logo_path'], $token)[0]['logo_path'] ?? null;
-        Supabase::updateLocked('company_settings', ['company_id' => 'eq.' . $company], $expected, ['logo_path' => null], $token, 'id');
+        $saved = Supabase::updateLocked('company_settings', ['company_id' => 'eq.' . $company], $expected, ['logo_path' => null], $token, 'id,updated_at');
         if (is_string($old) && $old !== '') {
             try {
                 Files::remove($old, $token, $company);
@@ -155,6 +164,7 @@ return function (Router $r): void {
             }
         }
         Audit::record('remove_logo', 'company_settings', $company);
+        header('X-Updated-At: ' . (string) ($saved['updated_at'] ?? ''));       // a 204 has no body: the new stamp travels in this header
         Http::noContent();
     });
 };

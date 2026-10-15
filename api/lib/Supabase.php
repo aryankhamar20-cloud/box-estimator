@@ -23,7 +23,11 @@ final class Supabase
     private const TIMEOUT = 20;
     private const SCHEMA = 'estimator';
     /** Supabase projects cap a response at 1000 rows by default; bigger lists are fetched page by page. */
-    private const PAGE = 1000;
+
+    private static function pageSize(): int
+    {
+        return Config::pageSize();
+    }
 
     private static function base(): string
     {
@@ -300,9 +304,9 @@ final class Supabase
         unset($filters['limit'], $filters['offset']);
         $all = [];
         for ($page = 0; $page < 200; $page++) {
-            $rows = self::select($table, $filters + ['limit' => (string) self::PAGE, 'offset' => (string) ($page * self::PAGE)], $token);
+            $rows = self::select($table, $filters + ['limit' => (string) self::pageSize(), 'offset' => (string) ($page * self::pageSize())], $token);
             array_push($all, ...$rows);
-            if (count($rows) < self::PAGE) {
+            if (count($rows) < self::pageSize()) {
                 return $all;
             }
         }
@@ -419,19 +423,19 @@ final class Supabase
     {
         $first = [];
         foreach ($requests as $key => [$table, $filters]) {
-            $filters['limit'] = (string) self::PAGE;
+            $filters['limit'] = (string) self::pageSize();
             $filters['offset'] = '0';
             $first[$key] = [$table, $filters];
         }
         $out = self::selectMany($first, $token);
         foreach ($out as $key => $rows) {
             [$table, $filters] = $requests[$key];
-            if (count($rows) === self::PAGE) {
+            if (count($rows) === self::pageSize()) {
                 unset($filters['limit'], $filters['offset']);
                 for ($page = 1; $page < 200; $page++) {
-                    $more = self::selectPageRows($table, $filters + ['limit' => (string) self::PAGE, 'offset' => (string) ($page * self::PAGE)], $token);
+                    $more = self::selectPageRows($table, $filters + ['limit' => (string) self::pageSize(), 'offset' => (string) ($page * self::pageSize())], $token);
                     array_push($out[$key], ...$more);
-                    if (count($more) < self::PAGE) {
+                    if (count($more) < self::pageSize()) {
                         break;
                     }
                 }
@@ -524,7 +528,7 @@ final class Supabase
      * @param array<string,string> $filters
      * @return array<string,mixed> the saved row
      */
-    public static function updateLocked(string $table, array $filters, string $expected, array $values, ?string $token = null, string $select = '*'): array
+    public static function updateLocked(string $table, array $filters, string $expected, array $values, ?string $token = null, string $select = '*', string $deniedMessage = 'You do not have permission to change this.'): array
     {
         $rows = self::update($table, $filters + ['updated_at' => 'eq.' . $expected], $values, $token, $select);
         if ($rows !== []) {
@@ -535,12 +539,12 @@ final class Supabase
             throw new NotFoundError('That record no longer exists.');
         }
         if (self::sameInstant((string) ($now['updated_at'] ?? ''), $expected)) {
-            throw new PermissionDenied('You do not have permission to change this.');
+            throw new PermissionDenied($deniedMessage);
         }
         throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.', 'stale');
     }
 
-    private static function sameInstant(string $a, string $b): bool
+    public static function sameInstant(string $a, string $b): bool
     {
         if ($a === $b) {
             return true;

@@ -18,7 +18,23 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 
 return function (Router $r): void {
 
-    $cols = 'id,name,kind,category_id,brand_id,valid_from,valid_to,notes,is_active,updated_at';
+    $cols = 'id,name,kind,category_id,brand_id,valid_from,valid_to,notes,is_active,created_at,updated_at';
+
+    // For admin/manager a header also carries `price_count`: the number of cost cells in the list, read as an embedded
+    // count of pricelist_prices in the same request. A count of cost cells is cost-side information: a user never gets it.
+    $withCount = static fn (string $columns): string => Guard::canSeeCost() ? $columns . ',pricelist_prices(count)' : $columns;
+    $countOut = static function (array $row): array {
+        if (array_key_exists('pricelist_prices', $row)) {
+            $row['price_count'] = (int) ($row['pricelist_prices'][0]['count'] ?? 0);
+            unset($row['pricelist_prices']);
+        }
+        return $row;
+    };
+    // The header as it is answered after a write (writers are always cost roles): re-read with the count.
+    $headerById = static function (int $id, int $company, array $fallback) use ($cols, $countOut): array {
+        $row = Supabase::select('pricelists', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company, 'select' => $cols . ',pricelist_prices(count)'], Session::token())[0] ?? null;
+        return $row === null ? $fallback : $countOut($row);
+    };
     $allowed = ['name', 'kind', 'category_id', 'brand_id', 'valid_from', 'valid_to', 'notes', 'is_active'];
 
     $header = static function (array $body, bool $full): array {
@@ -38,24 +54,24 @@ return function (Router $r): void {
     };
 
     // ── GET pricelists ─ any member (header + assigned customer ids) ─────────
-    $r->get('pricelists', function (array $params) use ($cols): void {
+    $r->get('pricelists', function (array $params) use ($cols, $withCount, $countOut): void {
         Guard::signedIn();
         $c = 'eq.' . Guard::companyId();
         $got = Supabase::selectManyAll([
-            'lists'  => ['pricelists', ['company_id' => $c, 'select' => $cols, 'order' => 'name.asc,id.asc']],
+            'lists'  => ['pricelists', ['company_id' => $c, 'select' => $withCount($cols), 'order' => 'name.asc,id.asc']],
             'assign' => ['pricelist_assignments', ['company_id' => $c, 'select' => 'pricelist_id,customer_id', 'order' => 'pricelist_id.asc,customer_id.asc']],
         ], Session::token());
         $by = [];
         foreach ($got['assign'] as $a) { $by[(int) $a['pricelist_id']][] = (int) $a['customer_id']; }
-        Http::json(array_map(static fn (array $p): array => $p + ['customer_ids' => $by[(int) $p['id']] ?? []], $got['lists']));
+        Http::json(array_map(static fn (array $p): array => $countOut($p) + ['customer_ids' => $by[(int) $p['id']] ?? []], $got['lists']));
     });
 
     // ── GET pricelists/{id} ─ header + prices (prices only for admin/manager) ─
-    $r->get('pricelists/{id}', function (array $params) use ($cols): void {
+    $r->get('pricelists/{id}', function (array $params) use ($cols, $withCount, $countOut): void {
         Guard::signedIn();
         $company = Guard::companyId();
         $id = V::pathId($params, 'id', 'Pricelist');
-        $reads = ['p' => ['pricelists', ['company_id' => 'eq.' . $company, 'id' => 'eq.' . $id, 'select' => $cols, 'order' => 'id.asc']],
+        $reads = ['p' => ['pricelists', ['company_id' => 'eq.' . $company, 'id' => 'eq.' . $id, 'select' => $withCount($cols), 'order' => 'id.asc']],
                   'a' => ['pricelist_assignments', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'customer_id', 'order' => 'customer_id.asc']]];
         if (Guard::canSeeCost()) {
             $reads['x'] = ['pricelist_prices', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'brand_id,product_id,unit_cost', 'order' => 'product_id.asc,brand_id.asc']];
@@ -63,13 +79,14 @@ return function (Router $r): void {
         $got = Supabase::selectManyAll($reads, Session::token());
         $p = $got['p'][0] ?? null;
         if ($p === null) { Http::fail(404, 'No such pricelist'); }
+        $p = $countOut($p);
         $p['customer_ids'] = array_map(static fn (array $a): int => (int) $a['customer_id'], $got['a']);
         if (isset($got['x'])) { $p['prices'] = $got['x']; }
         Http::json($p);
     });
 
     // ── POST pricelists ─ manager. Optional "copy_from_matrix": true snapshots today's matrix into it. audit: db + api ──
-    $r->post('pricelists', function (array $params) use ($cols, $header, $allowed): void {
+    $r->post('pricelists', function (array $params) use ($cols, $header, $allowed, $headerById): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
         $body = Http::body();
@@ -93,11 +110,11 @@ return function (Router $r): void {
             }
         }
         Audit::record('create', 'pricelists', (int) ($saved['id'] ?? 0), ['name' => $row['name'], 'copied' => $copy]);
-        Http::json($saved, 201);
+        Http::json(isset($saved['id']) ? $headerById((int) $saved['id'], $company, $saved) : $saved, 201);
     });
 
     // ── PATCH pricelists/{id} ─ manager, optimistic lock. audit: db + api ────
-    $r->patch('pricelists/{id}', function (array $params) use ($header, $allowed, $cols): void {
+    $r->patch('pricelists/{id}', function (array $params) use ($header, $allowed, $cols, $headerById): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Pricelist');
@@ -109,7 +126,7 @@ return function (Router $r): void {
         if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
         $saved = Supabase::updateLocked('pricelists', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $set, Session::token(), $cols);
         Audit::record('update', 'pricelists', $id, $set);
-        Http::json($saved);
+        Http::json($headerById($id, $company, $saved));
     });
 
     // ── PUT pricelists/{id}/prices {cells:[{brand_id, product_id, unit_cost|null}]} ─ admin/manager ──
@@ -138,7 +155,9 @@ return function (Router $r): void {
         // One transaction (rpc set_pricelist_customers): a customer moves off any other list, the rest of this list is cleared.
         $done = Supabase::rpcJson('set_pricelist_customers', ['p_company' => $company, 'p_pricelist' => $id, 'p_customer_ids' => $ids], Session::token());
         Audit::record('assign_pricelist', 'pricelists', $id, ['customers' => count($ids)]);
-        Http::json(['customer_ids' => array_map('intval', (array) ($done['customer_ids'] ?? []))]);
+        $out = array_map('intval', (array) ($done['customer_ids'] ?? []));
+        sort($out);
+        Http::json(['customer_ids' => $out]);
     });
 
     // ── DELETE pricelists/{id} ─ manager. A quote that used it keeps its frozen rates (its pricelist link is informational). ──
@@ -148,7 +167,7 @@ return function (Router $r): void {
         $id = V::pathId($params, 'id', 'Pricelist');
         $inUse = Supabase::select('quotes', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'id', 'limit' => '1'], Session::token());
         if ($inUse !== []) {
-            throw new ConflictError('Quotes were made with this pricelist. Deactivate it instead of deleting it.');
+            throw new ConflictError('Quotes were made with this pricelist. Deactivate it instead of deleting it.', 'in_use');
         }
         $gone = Supabase::delete('pricelists', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], Session::token());
         if ($gone === []) {
