@@ -772,8 +772,28 @@ function settingsCard(title, hint, rows) {
 
 /* Settings > Data panel */
 function _adminOnly() { if (typeof _userCan === 'function' && !_userCan('manage_users')) { toast('Only an administrator can do this.', 'warning'); return false; } return true; }
+/* Server mode, Settings > Data: the export cards (js/srv-export.js). Administrator: lists + full company backup + files list; manager: lists only. Every label is a literal or ExportSrv text; handlers go through Safe.call. */
+function _exportCards() {
+  if (typeof ExportSrv === 'undefined' || !ExportSrv.canExport()) return '';
+  var lists = ExportSrv.rows().map(function (r) {
+    return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(r.label) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
+      r.buttons.map(function (b) { return '<button class="xs" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
+  }).join('');
+  var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
+  var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
+  if (ExportSrv.canBackup()) {
+    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, invoices with payments, purchase orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking and restoring. Files (logo, customer documents) are listed in it, not included: they are copied by the server backup.</div></div>' +
+        '<div class="appl-row-r"><button class="sm" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
+        '<div class="appl-row-r"><button class="sm" id="exp-files" onclick="' + Safe.call('exportServerDownload', 'files') + '">Files manifest (JSON)</button></div></div>');
+  }
+  return out;
+}
 function rDataSettings() {
-  if (typeof _userCan === 'function' && !_userCan('manage_users')) return '';
+  if (typeof _userCan === 'function' && !_userCan('manage_users')) {
+    return (typeof MastersSrv !== 'undefined' && MastersSrv.on()) ? _exportCards() : '';      // a manager (server mode) gets the export lists only
+  }
   var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
   var used = storageUsage();
   var side = listStoredSideCopies();
@@ -785,7 +805,8 @@ function rDataSettings() {
     '<div class="appl-row-r"><span class="tag ' + (warn ? 'tR' : 'tA') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
   if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
     var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
-    return settingsCard('Data and backup', 'Your data is kept on the server and backed up there', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup and restore</div><div class="appl-row-d">Server backups and the full export arrive with the export step. Until then use the CSV export below.</div></div></div>') +
+    return settingsCard('Data and backup', 'Your data is kept on the server and backed up there', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup and restore</div><div class="appl-row-d">The server copies the database and the stored files every night. Below you can also download a copy yourself (the company backup) and CSV lists.</div></div></div>') +
+      _exportCards() +
       settingsCard('Masters CSV', 'Load product data from Excel / CSV. A file is checked completely first and then saved on the server; errors list the row number.',
         skinds.map(function (k) {
           return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
