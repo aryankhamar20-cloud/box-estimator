@@ -133,12 +133,12 @@ async function main(argv, env) {
       var def = runList[i];
       if (def.needsSql && ctx.fake) {
         var sk = new tkit.Suite(def.name, def); sk.skipped = 'needs real SQL semantics (numbering, rounding, RLS); not run against the fake'; results.push(sk);
-        line(pad(def.name, 14) + ' skipped (' + sk.skipped + ')');
+        line(pad(def.name, 18) + ' skipped (' + sk.skipped + ')');
         continue;
       }
       var res = await tkit.runSuite(def, ctx);
       results.push(res);
-      line(pad(def.name, 14) + (res.failures.length ? 'FAILED ' : 'ok     ') + res.asserts + ' assertions, ' + (res.ms / 1000).toFixed(1) + ' s');
+      line(pad(def.name, 18) + (res.failures.length ? 'FAILED ' : 'ok     ') + res.asserts + ' assertions, ' + (res.ms / 1000).toFixed(1) + ' s');
       res.notes.forEach(function (n) { line('               ' + n); });
       res.failures.slice(0, 25).forEach(function (f) { line('    FAIL ' + f); });
       if (res.failures.length > 25) line('    ... and ' + (res.failures.length - 25) + ' more');
@@ -154,7 +154,7 @@ async function main(argv, env) {
     sc.serverErrors.slice(0, 10).forEach(function (v) { cs.failures.push('server error: ' + v); });
     cs.note(sc.responses + ' responses scanned, ' + sc.userResponses + ' of them for role user');
     results.push(cs);
-    line(pad(cs.name, 14) + (cs.failures.length ? 'FAILED ' : 'ok     ') + cs.asserts + ' checks over ' + sc.responses + ' responses');
+    line(pad(cs.name, 18) + (cs.failures.length ? 'FAILED ' : 'ok     ') + cs.asserts + ' checks over ' + sc.responses + ' responses');
     cs.failures.forEach(function (f) { line('    FAIL ' + f); });
     sandbox = await ctx.verifySandbox();
   } catch (e) {
@@ -171,14 +171,14 @@ async function main(argv, env) {
   // ── 4. summary ──
   var failedAsserts = 0, total = 0;
   line('');
-  line(pad('suite', 14) + pad('assertions', 12) + pad('failed', 8) + pad('time', 8) + 'result');
+  line(pad('suite', 18) + pad('assertions', 12) + pad('failed', 8) + pad('time', 8) + 'result');
   results.forEach(function (r) {
     total += r.asserts; failedAsserts += r.failures.length;
-    line(pad(r.name, 14) + pad(r.skipped ? '-' : r.asserts, 12) + pad(r.skipped ? '-' : r.failures.length, 8) + pad((r.ms / 1000).toFixed(1) + 's', 8) + (r.skipped ? 'SKIPPED' : r.failures.length ? 'FAILED' : 'ok'));
+    line(pad(r.name, 18) + pad(r.skipped ? '-' : r.asserts, 12) + pad(r.skipped ? '-' : r.failures.length, 8) + pad((r.ms / 1000).toFixed(1) + 's', 8) + (r.skipped ? 'SKIPPED' : r.failures.length ? 'FAILED' : 'ok'));
   });
   var leftovers = cleaned ? cleaned.leftovers : 0;
   var foreign = Math.max(cleaned ? cleaned.foreign : 0, sandbox ? sandbox.foreign : 0);
-  line(pad('TOTAL', 14) + pad(total, 12) + pad(failedAsserts, 8) + pad(((Date.now() - started) / 1000).toFixed(1) + 's', 8) + 'leftovers: ' + leftovers + '   writes outside the test companies: ' + foreign);
+  line(pad('TOTAL', 18) + pad(total, 12) + pad(failedAsserts, 8) + pad(((Date.now() - started) / 1000).toFixed(1) + 's', 8) + 'leftovers: ' + leftovers + '   writes outside the test companies: ' + foreign);
   var sessEv = cleaned ? cleaned.sessionEvents || 0 : 0;
   if (sessEv > 0) line('note: ' + sessEv + ' sign-in/sign-out event(s) of the fake administrators were recorded by the API in the audit log of the company their session started in (an administrator opens every company, the API starts in the first one). Audit rows only; no data was read or written there. See docs/E2E_REAL.md.');
   if (foreign > 0) { line('SANDBOX BREACH: audit rows show a fake login acting in a company that is not a test company.'); if (!exit) exit = 1; }
