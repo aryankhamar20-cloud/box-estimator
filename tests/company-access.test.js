@@ -75,7 +75,7 @@ function makeEnv() {
     setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { timers.push(f); return 1; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
@@ -255,7 +255,7 @@ t('admin: add company through the dialog, then archive and restore', function ()
 t('Q2-H3: user management is admin-only inside deleteUser / openAddUser / openEditUser / the save handler; a manager cannot make anybody admin', function () {
   ['um', 'uu'].forEach(function (who) {
     var E = fresh();
-    E.run('go = function () {}; _saveUsers = function () { return true; }; confirm = function () { return true; };');
+    E.run('go = function () {}; _saveUsers = function () { return true; };');
     asUser(E, who);
     var n = E.run('USERS.length');
     E.run('deleteUser("un")'); eq(E.run('USERS.length'), n, who + ': deleted a user');

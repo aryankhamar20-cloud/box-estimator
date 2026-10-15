@@ -78,7 +78,7 @@ function makeEnv() {
     clearTimeout: function (id) { if (tmap[id]) tmap[id].cleared = true; },
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { var e = { fn: f, ms: 0, cleared: false }; timers.push(e); tmap[++tid] = e; return tid; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
@@ -191,14 +191,14 @@ t('clearing the rate where the matrix has no price says so', function () {
 t('qty 0 asks to remove the row (No keeps it), blank keeps the old value, above 1,000,000 is clamped with a toast and shown back', function () {
   var E = fresh(); giveBld(E);
   var qb = E.field('bqt11', '0');
-  E.run('window.confirm = function () { return false; }');
+  E.run('window.askConfirm = function (m, o, y, n) { if (typeof o === "function") n = y; if (n) n(); }');   // the user says No
   E.run('onQty(11, "0")');
   eq(E.run('BLD.boms[0].items.length'), 2); eq(qb.value, 2, 'the box goes back to the old quantity');
   E.run('onQty(11, "")'); eq(E.run('BLD.boms[0].items[0].qty'), 2); ok(/Enter a quantity/.test(lastToast(E)));
   clearToasts(E);
   E.run('onQty(11, "2000000")');
   eq(E.run('BLD.boms[0].items[0].qty'), 1000000); eq(qb.value, 1000000); ok(/Maximum quantity is 1,000,000/.test(lastToast(E)), lastToast(E));
-  E.run('window.confirm = function () { return true; }');
+  E.run('window.askConfirm = function (m, o, y) { if (typeof o === "function") y = o; if (y) y(); }');   // the user says Yes
   E.run('onQty(11, "0")');
   eq(E.run('BLD.boms[0].items.length'), 1, 'confirmed: the row is gone'); eq(E.run('BLD.boms[0].items[0].id'), 12);
   E.run('onQty(12, "-3")'); eq(E.run('BLD.boms[0].items.length'), 0, 'negative counts as 0');
@@ -236,7 +236,7 @@ t('Quick Start reads the markup with parseFloat and warns how many rows are left
   var E = fresh();
   E.field('qs-t', 't1'); E.field('qs-b', 'b2'); E.field('qs-m', '12.5');
   E.run('DB.prices={b1_p1:100,b1_p2:10,b2_p1:50}');      // brand two prices the MCB only; the cable stays unpriced
-  E.run('newQuote = function () { BLD = _freshBld(); return true; }');
+  E.run('newQuote = function (f, cb) { BLD = _freshBld(); if (cb) cb(); return true; }');   // newQuote(force, onDone) continues in the callback
   E.run('quickStart()');
   eq(E.run('BLD.margin'), 12.5, 'parseFloat, not parseInt');
   var m = lastToast(E);

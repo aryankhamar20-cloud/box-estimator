@@ -147,6 +147,10 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
          display: flex; flex-direction: column; overflow: hidden; font-size: 14px; animation: moSlide .16s var(--ease-out); }
 [data-theme="dark"] .mo-bx { border-color: rgba(255, 255, 255, .12); }
 .mo-bx.wide { max-width: 800px; }
+.mo-bx.mo-xs { max-width: 420px; }
+.mo-bx.mo-sm { max-width: 520px; }
+.mo-bx.mo-md { max-width: 640px; }
+.mo-bx.mo-lg { max-width: 780px; }
 .mo-h { display: flex; align-items: center; gap: 8px; padding: 16px; border-bottom: 1px solid var(--o-border); flex-shrink: 0; }
 .mo-h-title { flex: 1; font-size: var(--odoo-fs-h3); font-weight: 500; line-height: 1.5; color: var(--o-heading); }
 .mo-close { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r); color: var(--o-text); opacity: .5; cursor: pointer; margin: -4px -4px -4px 0; }

@@ -166,7 +166,13 @@ function switchCompany(cid) {
   var target = COMPANIES.find(function(c){return c.id===cid;});
   if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
-  if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
+  if (persistDB()===false || persistCO()===false) {
+    askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _doSwitchCompany(cid); });
+    return;
+  }
+  _doSwitchCompany(cid);
+}
+function _doSwitchCompany(cid) {
   _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
@@ -586,8 +592,9 @@ function deleteUser(uid) {
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
-  if(!confirm('Delete user "'+t.name+'"?')) return;
-  USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
+  askConfirm('Delete user "'+t.name+'"?', {title:'Delete user', okLabel:'Delete user', danger:true}, function(){
+    USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
+  });
 }
 
 // ── RECENTLY VIEWED RECORDS ────────────────────────────────────────
@@ -1066,16 +1073,17 @@ function openTmplPicker(){
   window._tpPick=function(tid){
     var t=gBom(tid);if(!t)return;
     closeMo();
-    if(!newQuote())return;
-    var e=newBomEntry(t.n);
-    e.tmplId=tid;
-    e.specs=t.specs||'';
-    e.items=t.items.map(itemFromTmpl);
-    BLD.boms.push(e);
-    BLD.activeBom=BLD.boms.length-1;
-    BLD.step=1;
-    go('build');
-    toast('Started with “'+t.n+'”');
+    newQuote(false, function(){
+      var e=newBomEntry(t.n);
+      e.tmplId=tid;
+      e.specs=t.specs||'';
+      e.items=t.items.map(itemFromTmpl);
+      BLD.boms.push(e);
+      BLD.activeBom=BLD.boms.length-1;
+      BLD.step=1;
+      go('build');
+      toast('Started with “'+t.n+'”');
+    });
   };
   window._tpRender=function(q){
     var fl=q?DB.boms.filter(function(b){return (b.n+' '+b.cat+' '+(b.specs||'')).toLowerCase().indexOf(q.toLowerCase())>=0;}):DB.boms;
@@ -1089,8 +1097,7 @@ function openTmplPicker(){
     '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms)+'</div>',
   null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='740px';
-    var el=document.getElementById('tp-q');if(el)el.focus();
+    setMoSize('lg');var el=document.getElementById('tp-q');if(el)el.focus();
   },30);
 }
 
@@ -1545,16 +1552,17 @@ function quickStart() {
   const bid = document.getElementById('qs-b').value;
   var mgn = parseFloat(document.getElementById('qs-m').value);
   if (!tid) { toast('Select a box type first', 'warning'); return; }
-  if (!newQuote()) return;
-  BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
-  // Ensure at least one BOM entry for quickStart
-  if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
-  loadTmpl(tid);
-  var qbom=activeBOM();
-  if (bid && qbom) (qbom.items||[]).forEach(function(i){i.bid=bid;i.cr=null;i.rate=gP(i.bid,i.pid);});
-  BLD.step = 2;
-  go('build');
-  _warnUnpriced(qbom, bid);
+  newQuote(false, function(){      // asks first when the current estimate has unsaved changes
+    BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
+    // Ensure at least one BOM entry for quickStart
+    if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
+    loadTmpl(tid);
+    var qbom=activeBOM();
+    if (bid && qbom) (qbom.items||[]).forEach(function(i){i.bid=bid;i.cr=null;i.rate=gP(i.bid,i.pid);});
+    BLD.step = 2;
+    go('build');
+    _warnUnpriced(qbom, bid);
+  });
 }
 /* How many rows of a BOM have no price (rate 0) for the chosen brand: they would quote at 0, so say it (QA 1, Q1-8). */
 function _warnUnpriced(bom, bid) {
@@ -1836,7 +1844,9 @@ function restoreQuote(id) {
   var plan = SalesUtils.restoreQuotePlan(q, DB.invoices, DB.purchases);
   if (!plan.ok) { toast(plan.error, 'warning'); return; }
   var also = (plan.invoice ? ' Invoice ' + plan.invoice.no + ' comes back too.' : '') + (plan.purchases.length ? ' ' + plan.purchases.length + ' purchase list' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
-  if (!confirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also)) return;
+  askConfirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also, {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ _doRestoreQuote(q, plan); });
+}
+function _doRestoreQuote(q, plan) {
   var was = q.voidReason;
   q.status = plan.status; delete q.prevStatus; delete q.voidReason; delete q.voidedAt; delete q.voidedBy;
   q.restoredAt = _nowIso(); q.restoredBy = _userName(); q.updatedAt = _nowIso();
@@ -1854,7 +1864,9 @@ function restoreInvoice(id) {
   var q = _byId(DB.quotes, inv.qid);
   var chk = SalesUtils.restoreInvoiceCheck(inv, q, DB.invoices);
   if (!chk.ok) { toast(chk.error, 'warning'); return; }
-  if (!confirm('Restore invoice ' + inv.no + '? Quote ' + q.qno + ' becomes "invoiced" again.')) return;
+  askConfirm('Restore invoice ' + inv.no + '? Quote ' + q.qno + ' becomes "invoiced" again.', {title:'Restore invoice', okLabel:'Restore invoice', danger:true}, function(){ _doRestoreInvoice(inv, q); });
+}
+function _doRestoreInvoice(inv, q) {
   var was = inv.voidReason;
   _clearVoid(inv); _syncInv(inv);
   q.status = 'invoiced'; if (!q.wonAt) q.wonAt = today(); q.updatedAt = _nowIso();
@@ -1871,7 +1883,9 @@ function hardDeleteDraft(id) {
   if (q.status !== 'draft' || _quoteInvoices(q).length || (DB.purchases||[]).some(function(p){ return _eqId(p.qid, q.id); })) {
     toast('Only a draft quote that never had an invoice can be deleted', 'warning'); return;
   }
-  if (!confirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.')) return;
+  askConfirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.', {title:'Delete draft', okLabel:'Delete draft', danger:true}, function(){ _doHardDeleteDraft(q); });
+}
+function _doHardDeleteDraft(q) {
   _ensureCounters();
   SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), q.qno, q.id, !!q.qnoManual);   // an issued AUTO number stays used
   DB.quotes = DB.quotes.filter(function(x){ return !_eqId(x.id, q.id); });
@@ -1886,7 +1900,14 @@ function genPur(qid) {
   if (!_needSalesAdmin()) return;
   const q = _byId(DB.quotes, qid); if(!q) return;
   if (q.status === 'void') { toast('This quote is void', 'warning'); return; }
-  if(q.status==='draft'||q.status==='lost'){if(!confirm('Generate PO from "'+q.status+'" quote?'))return;}
+  if(q.status==='draft'||q.status==='lost'){
+    askConfirm('Generate PO from "'+q.status+'" quote?', {title:'Generate purchase list', okLabel:'Generate'}, function(){ _genPurGo(q); });
+    return;
+  }
+  _genPurGo(q);
+}
+function _genPurGo(q) {
+  var qid = q.id;
   if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Purchase list exists for '+q.qno); go('purchase'); return; }
   /* Quantity to buy = item qty x BOM qty (x5 boxes needs 5x the parts). Cost rate comes from the quote's
      frozen snapshot (cr override or frozen rate), not today's price matrix. Same product+brand+rate lines merge. */
@@ -2351,7 +2372,7 @@ function openInvoice(id) {
     '<button class="sm" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
     ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : '')+
     ((inv.void && _isAdmin()) ? '<button class="sm bG" data-id="'+esc(inv.id)+'" onclick="restoreInvoice(this.dataset.id)">'+svgIcon('restore',13)+' Restore invoice</button>' : ''));
-  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='640px'; }, 30);
+  setTimeout(function(){ setMoSize('md'); }, 30);
 }
 function _refreshInvoiceViews(inv) {
   persistDB();
@@ -2548,7 +2569,7 @@ function openMo(a, b, c, d) {
     _mf.innerHTML = '<button class="sm" onclick="closeMo()">Discard</button><button class="bA" id="mo-ok" onclick="moOk()">Save</button>';
     _mf.removeAttribute('data-custom');
   }
-  // Original openMo body below:
+  setMoSize('');                                  // back to the default width (a dialog that needs more calls setMoSize after openMo)
   _moTrigger = document.activeElement || null;
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
@@ -2562,6 +2583,13 @@ function openMo(a, b, c, d) {
     var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
     if(el)el.focus();
   },60);
+}
+/* Dialog width by CSS class (css/shell.css .mo-xs/.mo-sm/.mo-md/.mo-lg), not by inline style. A new dialog starts at the default width. */
+var MO_SIZES = ['xs', 'sm', 'md', 'lg'];
+function setMoSize(size) {
+  var bx = document.querySelector('.mo-bx'); if (!bx) return;
+  MO_SIZES.forEach(function (s) { bx.classList.remove('mo-' + s); });
+  if (MO_SIZES.indexOf(size) >= 0) bx.classList.add('mo-' + size);
 }
 function closeMo() {
   document.getElementById('mo').classList.remove('on');
@@ -3073,11 +3101,13 @@ function addBOM() {
 }
 function removeBOM(idx) {
   if(BLD.boms.length<=1){toast('Need at least 1 BOM','warning');return;}
-  if(!confirm('Remove "'+BLD.boms[idx].name+'"?'))return;
-  bldSnap('Remove BOM');
-  BLD.boms.splice(idx,1);
-  if(BLD.activeBom>=BLD.boms.length) BLD.activeBom=BLD.boms.length-1;
-  go('build');
+  askConfirm('Remove "'+BLD.boms[idx].name+'"?', {title:'Remove BOM', okLabel:'Remove BOM', danger:true}, function(){
+    if(BLD.boms.length<=1||!BLD.boms[idx]) return;
+    bldSnap('Remove BOM');
+    BLD.boms.splice(idx,1);
+    if(BLD.activeBom>=BLD.boms.length) BLD.activeBom=BLD.boms.length-1;
+    go('build');
+  });
 }
 function switchBOM(idx){BLD.activeBom=idx;go('build');}
 function renameBOM(idx,name){
@@ -3312,7 +3342,7 @@ function showBomBreakdown(tmplId) {
     bomCostBreakdown(t, BLD.margin),
     null
   );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='780px';},30);
+  setTimeout(function(){setMoSize('lg');},30);
 }
 
 function showBomBreakdownForQuote(bomIdx) {
@@ -3324,7 +3354,7 @@ function showBomBreakdownForQuote(bomIdx) {
     bomCostBreakdown(bom, mgn),
     null
   );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='780px';},30);
+  setTimeout(function(){setMoSize('lg');},30);
 }
 
 /* ── Wizard customer picker ──────────────────────────────────────────
@@ -3485,7 +3515,13 @@ function s1AddBom(tmplId){
   undoReset();
   var t=gBom(tmplId);if(!t)return;
   var existing=BLD.boms.findIndex(function(b){return b.tmplId===tmplId;});
-  if(existing>=0){if(!confirm('Already added. Add another copy?')){BLD.activeBom=existing;BLD.step=2;go('build');return;}}
+  if(existing>=0){
+    askConfirm('Already added. Add another copy?', {title:'Add template', okLabel:'Add another copy'}, function(){ _s1AddBomDo(t, tmplId); }, function(){ BLD.activeBom=existing;BLD.step=2;go('build'); });
+    return;
+  }
+  _s1AddBomDo(t, tmplId);
+}
+function _s1AddBomDo(t, tmplId){
   var entry=newBomEntry(t.n);
   entry.tmplId=tmplId;
   entry.specs=t.specs||'';
@@ -4177,8 +4213,9 @@ function onQty(id,val){
   if(raw===''||!isFinite(+raw)){ if(qe)qe.value=it.qty; toast('Enter a quantity (0 removes the row)','warning'); return; }
   var n=+raw;
   if(n<=0){                                     // 0 = "I do not want this row": ask, never silently turn it into 1
-    if(confirm('Quantity 0: remove this row from the BOM?')){ delRow(id); autoSaveSchedule(); }
-    else if(qe) qe.value=it.qty;
+    askConfirm('Quantity 0: remove this row from the BOM?', {title:'Remove row', okLabel:'Remove row', danger:true},
+      function(){ delRow(id); autoSaveSchedule(); },
+      function(){ var q2=document.getElementById('bqt'+id); if(q2) q2.value=it.qty; });
     return;
   }
   var clamped=false;
@@ -4207,7 +4244,11 @@ function addRow(){
   if(!_b0){toast('Add an active brand in Masters first','warning');return;}
   bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,rate:gP(_b0.id,_p0.id),mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
-function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
+function clearBom(){
+  var _b=activeBOM();
+  if(!(_b.items||[]).length){_b.items=[];go('build');return;}
+  askConfirm('Clear all rows?', {title:'Clear BOM', okLabel:'Clear all rows', danger:true}, function(){ var b2=activeBOM(); b2.items=[]; go('build'); });
+}
 function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('Select a brand','warning');return;}bldSnap('Batch brand');var _bb=activeBOM(),_bid=sel.value;_bb.items.forEach(function(i){i.bid=_bid;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');_warnUnpriced(_bb,_bid);}
 function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
 function onRate(id,val){
@@ -4248,11 +4289,17 @@ function _bldSig() {
 function _bldMarkClean() { _bldBase = _bldSig(); }
 function _bldDirty() { return !!(BLD && BLD.boms) && _bldSig() !== _bldBase; }
 // true = go ahead (nothing to lose, or the user agreed to discard)
-function _confirmDiscardBld(what) {
-  if (!_bldDirty()) return true;
-  if (!confirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?')) return false;
-  autoSaveClear();                   // the autosaved draft belonged to the estimate that was just discarded
-  return true;
+// callback style: onYes runs once nothing is left to lose (at once when the estimate is clean, else after the dialog).
+// The return value is true when onYes has already run by the time this returns (clean estimate), false while the dialog is open or was declined.
+function _confirmDiscardBld(what, onYes, onNo) {
+  var done = false;
+  if (!_bldDirty()) { done = true; if (onYes) onYes(); return done; }
+  askConfirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?', {title:'Unsaved changes', okLabel:'Discard changes', danger:true}, function(){
+    done = true;
+    autoSaveClear();                 // the autosaved draft belonged to the estimate that was just discarded
+    if (onYes) onYes();
+  }, onNo);
+  return done;
 }
 
 // the empty estimate; _cid = the company it belongs to (saveQuote refuses to write it into another company)
@@ -4286,15 +4333,22 @@ function _resetBuilder() {
 }
 
 /* newQuote: returns false when the user keeps the current estimate. force===true skips the check. */
-function newQuote(force){
-  var wasDirty = _bldDirty();
-  if (force !== true && !_confirmDiscardBld('start a new estimate')) return false;
-  undoReset();
-  if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
-  BLD = _freshBld();
-  _bldMarkClean();
-  go('build');
-  return true;
+function newQuote(force, onDone){
+  var fresh = function(){
+    var wasDirty = _bldDirty();
+    undoReset();
+    if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
+    BLD = _freshBld();
+    _bldMarkClean();
+    go('build');
+    if (typeof onDone === 'function') onDone();
+    return true;
+  };
+  if (force === true) return fresh();
+  /* true = the new estimate exists already; false = the "unsaved changes" dialog is open (onDone runs after the user agrees) or the user kept the estimate */
+  var started = false;
+  _confirmDiscardBld('start a new estimate', function(){ started = fresh(); });
+  return started;
 }
 
 /* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
@@ -4304,7 +4358,9 @@ function editQ(id){
   if (!_canEditQuote(q)) { toast(q.status!=='draft' ? 'Your role can edit draft quotes only' : 'You can edit only the draft quotes you created', 'warning'); return; }
   var lock = SalesUtils.quoteLock(q, DB.invoices);          // a live invoice locks the quote: void the invoice first, or Clone
   if (lock.locked) { _infoDialog(q.qno + ' is locked', esc(lock.message)); return; }
-  if (!_confirmDiscardBld('open ' + q.qno)) return;
+  _confirmDiscardBld('open ' + q.qno, function(){ _openQuoteInBuilder(q); });
+}
+function _openQuoteInBuilder(q){
   undoReset();
   var qm=numOr(q.margin,coMarkupDefault());
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:qm})];
@@ -4341,7 +4397,14 @@ function _afterQuoteSaved(saved, old) {
 function saveQuote(){
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('BOM is empty — add at least one item', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
-  if(zr.length&&!confirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?'))return;
+  if(zr.length){
+    askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteStep2);
+    return;
+  }
+  _saveQuoteStep2();
+}
+function _saveQuoteStep2(){
+  if(!BLD.boms||!BLD.boms.some(function(b){return (b.items||[]).length>0;})) return;
   if(!BLD.customer||!BLD.customer.trim()){
     toast('Tip: add customer name before sharing', 3000);
   }
@@ -4361,11 +4424,16 @@ function saveQuote(){
   if (clash) {
     if (old) { toast('Quote number ' + qno + ' is already used by another quote. Change the number and save again.', 4500, 'error'); return; }
     var nxt = autoQno();
-    if (!confirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?')) return;
-    qno = nxt; BLD.qno = nxt; BLD._autoQno = nxt;
-    var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
+    askConfirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?', {title:'Quote number in use', okLabel:'Save as ' + nxt}, function(){
+      BLD.qno = nxt; BLD._autoQno = nxt;
+      var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
+      _saveQuoteFinish(nxt, old);
+    });
+    return;
   }
-
+  _saveQuoteFinish(qno, old);
+}
+function _saveQuoteFinish(qno, old){
   // customer link: BLD.customerId survives while the typed name still is the customer's (or the saved quote's) name; a unique name match links; duplicates are never guessed
   var custId = SU.resolveQuoteCustomer(DB.customers, BLD.customer, BLD.customerId, BLD.customerName0);
   if (custId == null) delete BLD.customerId; else { BLD.customerId = custId; BLD.customerName0 = BLD.customer; }
@@ -4530,7 +4598,14 @@ function printWithBOMSelector(view) {
   var n = view.boms.length;
   if (n === 0) { toast('No BOM data to print', 'warning'); return; }
   var zr = zeroRateItems(view.boms);
-  if (zr.length && !confirm('These items have a rate of ₹0 and will print as ₹0:\n\n' + zr.slice(0, 12).join('\n') + (zr.length > 12 ? '\n… and ' + (zr.length - 12) + ' more' : '') + '\n\nContinue to print?')) return;
+  if (zr.length) {
+    askConfirm('These items have a rate of ₹0 and will print as ₹0:\n\n' + zr.slice(0, 12).join('\n') + (zr.length > 12 ? '\n… and ' + (zr.length - 12) + ' more' : '') + '\n\nContinue to print?', {title:'Items without a price', okLabel:'Continue to print', danger:true}, function(){ _printSelectorOpen(view); });
+    return;
+  }
+  _printSelectorOpen(view);
+}
+function _printSelectorOpen(view) {
+  var n = view.boms.length;
   _printCtx = view;
   var T = view.totals;
 
@@ -4586,9 +4661,7 @@ function printWithBOMSelector(view) {
   openMo('Print Quotation Options', body, null);
 
   setTimeout(function() {
-    var mb = document.querySelector('.mo-bx');
-    if (mb) mb.style.maxWidth = '520px';
-    var mf = document.getElementById('mo-f');
+    setMoSize('sm');var mf = document.getElementById('mo-f');
     if (mf) mf.innerHTML =
       '<button class="sm" onclick="closeMo()">Cancel</button>' +
       '<button class="bA" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
@@ -5317,8 +5390,7 @@ function showHowTo() {
   '</div></div>';
   openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='580px';
-    var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
+    setMoSize('md');var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
   },30);
 }
 
@@ -5367,8 +5439,7 @@ function showKeyboardShortcuts() {
     null
   );
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='400px';
-  },30);
+    setMoSize('xs');},30);
 }
 
 /* ── Quick Reference ─────────────────────────────────────────── */
@@ -5394,8 +5465,7 @@ function showQuickRef() {
     null
   );
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='620px';
-  },30);
+    setMoSize('md');},30);
 }
 
 
@@ -5651,7 +5721,7 @@ function shareQuote(qid) {
     '</div>',
     null
   );
-  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='520px'; },30);
+  setTimeout(function(){ setMoSize('sm');},30);
 }
 
 function shareViaWhatsApp() {
@@ -5726,7 +5796,7 @@ function rActivityLog() {
 function showActivityLog() {
   openMo('Activity Log', rActivityLog(), null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb){mb.style.maxWidth='520px';}
+    setMoSize('sm');
     var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
   },30);
 }
@@ -5734,12 +5804,15 @@ function showActivityLog() {
 function clearActivityLog() {
   if (!_isAdmin()) { toast('Only an administrator can clear the activity log', 'warning'); return; }
   var n = (DB.activity || []).length;
-  if (n && !confirm('Clear the whole activity log (' + n + ' entries)? This cannot be undone.')) return;
-  DB.activity = [];
-  log('Activity log cleared (' + n + ' entries)');
-  persistDB();
-  closeMo();
-  toast('Activity log cleared');
+  var doClear = function(){
+    DB.activity = [];
+    log('Activity log cleared (' + n + ' entries)');
+    persistDB();
+    closeMo();
+    toast('Activity log cleared');
+  };
+  if (n) askConfirm('Clear the whole activity log (' + n + ' entries)? This cannot be undone.', {title:'Clear activity log', okLabel:'Clear log', danger:true}, doClear);
+  else doClear();
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -5936,15 +6009,18 @@ function restoreDraft() {
     if (!raw) { closeMo(); return; }
     var d = Safe.parseJSON(raw, null);
     if (!d || !d.bld || typeof d.bld !== 'object' || !Array.isArray(d.bld.boms)) { closeMo(); return; }
-    if (!_confirmDiscardBld('restore the saved draft')) return;   // (clears the autosave slot of the estimate that was discarded)
-    closeMo();
-    undoReset();
-    BLD = Safe.clean(d.bld);             // plain data copy without __proto__ / constructor / prototype keys
-    BLD._cid = CURRENT_COMPANY_ID;       // the draft slot is per company, so this is its company
-    _bldBase = null;                     // restored work counts as unsaved changes
-    autoSaveNow();                       // the restored estimate keeps its own draft slot until it is saved
-    go('build');
-    toast('Draft restored');
+    _confirmDiscardBld('restore the saved draft', function(){      // (clears the autosave slot of the estimate that was discarded)
+      try {
+        closeMo();
+        undoReset();
+        BLD = Safe.clean(d.bld);             // plain data copy without __proto__ / constructor / prototype keys
+        BLD._cid = CURRENT_COMPANY_ID;       // the draft slot is per company, so this is its company
+        _bldBase = null;                     // restored work counts as unsaved changes
+        autoSaveNow();                       // the restored estimate keeps its own draft slot until it is saved
+        go('build');
+        toast('Draft restored');
+      } catch(e) { toast('Could not restore draft', 'error'); }
+    });
   } catch(e) { toast('Could not restore draft', 'error'); }
 }
 function discardDraft() {
@@ -6096,9 +6172,7 @@ function showMarginOptimizer() {
     toast('Markup set to ' + BLD.margin + '% \u00b7 Save to keep');
   });
   setTimeout(function(){
-    var mb = document.querySelector('.mo-bx');
-    if(mb) mb.style.maxWidth = '420px';
-    var mf = document.getElementById('mo-f');
+    setMoSize('xs');var mf = document.getElementById('mo-f');
     if(mf) mf.innerHTML = '<button class="sm" onclick="closeMo()">Cancel</button><button class="bA" onclick="moOk()">Apply Markup</button>';
   }, 30);
 }
@@ -6126,7 +6200,9 @@ function updateMO(val) {
 function cloneQuote(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
-  if (!newQuote()) return;     // fresh number, today's date, nothing carried over except the content
+  newQuote(false, function(){ _cloneInto(q); });     // fresh number, today's date, nothing carried over except the content
+}
+function _cloneInto(q) {
   var cp = function(o){ return JSON.parse(JSON.stringify(o)); };
   BLD.customer  = q.customer || '';
   if (q.customerId != null && q.customerId !== '') { BLD.customerId = q.customerId; BLD.customerName0 = q.customer || ''; }

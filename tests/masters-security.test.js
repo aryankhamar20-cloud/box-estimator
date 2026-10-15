@@ -193,8 +193,10 @@ function makeEnv() {
   sb.clearTimeout = function () {};
   sb.setInterval = function () { return 0; };
   sb.clearInterval = function () {};
-  sb.confirm = function (m) { confirms.push(String(m)); return true; };
+  sb.confirm = function (m) { confirms.push(String(m)); return true; };       // (tests set this to answer the question; the app asks through askConfirm, which reads it)
+  sb.askConfirm = function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (sb.confirm(m)) { if (y) y(); } else if (n) n(); };
   sb.prompt = function () { return null; };
+  sb.askPrompt = function (m, d, o, v, c) { if (typeof o === 'function') { c = v; v = o; } var r = sb.prompt(m, d); if (r === null || r === undefined) { if (c) c(); } else if (v) v(String(r)); };
   sb.alert = function () { throw new Error('alert() called'); };
   sb.FileReader = function () {};
   sb.__toasts = toasts; sb.__store = store;
@@ -1092,9 +1094,9 @@ function sqEnv() {
   env.reset(); openUp(env);
   env.run([
     grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
-    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, 'editQ'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_canEditQuote'),
+    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
     "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function _invFor() { return null; } function _syncInv() {} function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
-    "function _confirmDiscardBld() { return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
+    "function _confirmDiscardBld(w, y) { if (y) y(); return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
     "function newBomEntry(n) { return { name: n, items: [] }; } ",
     "var BLD = { boms: [{ name: 'B', qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 100 }] }], qno: 'Q-1', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' };"
   ].join('\n'));
@@ -1110,7 +1112,7 @@ t('saveQuote persists the customer picked with "+ Quote" (useCustomer), keeps it
   try {
     sqEnv();
     env.run("DB.customers = [{ id: 'c1', name: 'Ravi Patel' }, { id: 'c2', name: 'Sam' }, { id: 'c3', name: 'Dup' }, { id: 'c4', name: 'dup' }]; DB.quotes = [];");
-    env.run("function newQuote() { BLD = { boms: [], qno: 'Q-2', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' }; return true; }");
+    env.run("function newQuote(f, cb) { BLD = { boms: [], qno: 'Q-2', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' }; if (cb) cb(); return true; }");
     env.run("useCustomer('c1')");
     assert.strictEqual(env.run('BLD.customerId'), 'c1'); assert.strictEqual(env.run('BLD.customerName0'), 'Ravi Patel');
     env.run("BLD.boms = [{ name: 'B', qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 100 }] }]; BLD.qno = 'Q-2'; saveQuote()");
@@ -1138,7 +1140,7 @@ t('saveQuote: duplicate customer names are never guessed; a free-typed name stay
     env.run("BLD._origId = undefined; BLD.qno = 'Q-3'"); sq('Dup', 'c4', 'Dup'); assert.strictEqual(env.db().quotes[0].customerId, 'c4', 'an explicit pick (+ Quote) of one of two duplicates stays');
     env.run("delete BLD._origId; BLD.qno = 'Q-4'"); sq('constructor'); assert.strictEqual(env.db().quotes[0].customerId, 'c5');
     env.run("delete BLD._origId; BLD.qno = 'Q-5'"); sq('Nobody'); assert.strictEqual(env.db().quotes[0].customerId, undefined);
-    env.run("function newQuote() { BLD = { boms: [], qno: 'Q-9', date: '2026-10-14', title: 'T', customer: '', _cid: 'c1', margin: 20, terms: '', delivery: '', validity: '' }; return true; }");
+    env.run("function newQuote(f, cb) { BLD = { boms: [], qno: 'Q-9', date: '2026-10-14', title: 'T', customer: '', _cid: 'c1', margin: 20, terms: '', delivery: '', validity: '' }; if (cb) cb(); return true; }");
     var linked = env.db().quotes.filter(function (q) { return q.customerId === 'c4'; })[0];
     env.run('cloneQuote(' + JSON.stringify(linked.id) + ')');
     assert.strictEqual(env.run('BLD.customerId'), 'c4'); assert.strictEqual(env.run('BLD.customerName0'), 'Dup');

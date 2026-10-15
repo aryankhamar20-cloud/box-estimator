@@ -469,7 +469,16 @@ function downloadCSV(filename, rows) {
 function safeFileName(s) { return String(s == null ? '' : s).replace(/[^\w.\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'file'; }
 
 /* ── settings helpers used all over the app ─────────────────────── */
-function confirmDel(msg) { return (CO && CO.confirmDelete === false) ? true : confirm(msg); }
+/* Delete confirmation (Settings > "Ask before deleting"): confirmDel(message, onYes[, {title, okLabel}]).
+   onYes runs at once when the setting is off, else after the user agrees in the Odoo-style dialog. Returns true when it ran at once.
+   (No callback = nothing can be asked synchronously any more: the call is refused, so a delete never goes through unasked.) */
+function confirmDel(msg, onYes, opts) {
+  opts = opts || {};
+  if (typeof onYes !== 'function') { console.warn('confirmDel needs an onYes callback'); return false; }
+  if (CO && CO.confirmDelete === false) { onYes(); return true; }
+  askConfirm(msg, { title: opts.title || 'Delete', okLabel: opts.okLabel || 'Delete', danger: true }, onYes);
+  return false;
+}
 function fmtDate(iso) { return SU.fmtDate(iso, CO && CO.dateFormat); }
 var _asIv = null;
 function applyAutoSaveInterval() {
@@ -612,7 +621,16 @@ function _applyImportPending(fname) {
   }
   _pendingImport = null; _pendingImportRisk = null;
   var mm = SU.companyMismatch(data.meta, CURRENT_COMPANY_ID, CO.name);
-  if (mm.differs && !confirm('This backup is from "' + ((data.meta && data.meta.companyName) || 'another company') + '" (' + ((data.meta && data.meta.companyId) || 'no id') + '), but you are in "' + (CO.name || '') + '".\n\nImporting REPLACES the data AND the company profile of "' + (CO.name || '') + '".\n\nReplace anyway?')) { closeMo(); toast('Import cancelled - nothing was changed.', 4000, 'info'); return; }
+  if (mm.differs) {
+    askConfirm('This backup is from "' + ((data.meta && data.meta.companyName) || 'another company') + '" (' + ((data.meta && data.meta.companyId) || 'no id') + '), but you are in "' + (CO.name || '') + '".\n\nImporting REPLACES the data AND the company profile of "' + (CO.name || '') + '".\n\nReplace anyway?',
+      { title: 'Backup is from another company', okLabel: 'Replace all data', danger: true },
+      function () { _applyImportNow(data, fname); },
+      function () { closeMo(); toast('Import cancelled - nothing was changed.', 4000, 'info'); });
+    return;
+  }
+  _applyImportNow(data, fname);
+}
+function _applyImportNow(data, fname) {
   var before = buildBackup(), prevLogo = CO.logoData;
   preImportBackup('import');
   try {
@@ -769,9 +787,10 @@ function downloadSideCopy(key) {
 function deleteSideCopy(key) {
   if (!_adminOnly()) return;
   if (!/_(corrupt_\d+|backup_pre_import)$/.test(String(key))) return;      // only the safety copies listed in Settings > Data
-  if (!confirm('Delete this safety copy permanently?')) return;
-  try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
-  go(PAGE);
+  askConfirm('Delete this safety copy permanently?', { title: 'Delete safety copy', okLabel: 'Delete copy', danger: true }, function () {
+    try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    go(PAGE);
+  });
 }
 
 /* Company logo: ONLY base64 PNG / JPEG / WebP data URLs whose content matches the type, up to SU.MAX_LOGO_CHARS.

@@ -107,7 +107,7 @@ function makeEnv() {
     setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { timers.push(f); return 1; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
