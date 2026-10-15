@@ -366,7 +366,11 @@
       if (seq !== ST.loadSeq || String(Store.session && Store.session.activeCompanyId) !== String(cid)) return;      /* a newer load or a company switch overtook this one */
       applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows });
       fillCO(ST.settings); loadUi();
+      ST.loaded = (ST.loaded || 0) + 1;                                  /* tests and the screens can tell that a load finished */
       return MS.loadLogo();
+    }, function (e) {
+      if (seq !== ST.loadSeq) return;                                     /* a load that a newer one replaced (company switch) may fail without noise */
+      throw e;
     });
   };
   MS.reload = function () { return MS.load().then(function () { rerender(); }, function (e) { fail(e); }); };
@@ -659,6 +663,7 @@
   };
   /* apply a pricelist's prices to the matrix: the server first copies the CURRENT matrix into an archived backup list, then the prices are written */
   MS.applyPricelist = function (pl, apply, backupName) {
+    backupName = String(backupName).replace(/[<>"]/g, "'");              /* a list name may not hold < > " (database rule) */
     return Store.guard('apply-pricelist', function () {
       return Store.save('pricelists', { name: backupName, kind: 'Standard', notes: 'Automatic backup', is_active: false, copy_from_matrix: true }, { quiet: true }).then(function (row) {
         var bk = pricelistFrom(row); bk.priceCount = row.price_count === undefined ? Object.keys(DB.prices).length : Number(row.price_count) || 0; DB.pricelists.push(bk);
@@ -770,9 +775,11 @@
   root.MastersSrv = MS;
   if (typeof module === 'object' && module.exports) module.exports = MS;
 
-  /* flip the entities of this job to the server (only has an effect in server mode) and register the loader */
-  if (typeof Store !== 'undefined' && Store) {
+  /* flip the entities of this job to the server (only has an effect in server mode) and register the loader. Idempotent: tests call it again after Store.reset(). */
+  MS.register = function () {
+    if (typeof Store === 'undefined' || !Store) return;
     Store.useServer(['brands', 'products', 'units', 'categories', 'bomGroups', 'bomTemplates', 'pricelists', 'prices', 'settings']);
     Store.registerLoader('masters', function () { return MS.load(); });
-  }
+  };
+  MS.register();
 })(typeof window !== 'undefined' ? window : this);

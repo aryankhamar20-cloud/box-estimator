@@ -8,6 +8,7 @@
  *   Store.list(entity, query)       -> { rows, total }          Store.get(entity, id)
  *   Store.save(entity, record, {expectedUpdatedAt})   no id = POST, id = PATCH/PUT with expected_updated_at (409 -> StaleError)
  *   Store.remove(entity, id, {reason, expectedUpdatedAt})        Store.action(entity, id, name, payload, {method})
+ *   Store.upload(entity, id, name, formData, {method, expectStale})   multipart POST (logo, documents): Store.upload('settings', null, 'logo', fd)
  *   Store.preview(quote, {quoteId, reprice})                      server totals (role without cost); latest call wins
  *   Store.useServer(['customers'])  flip entities from the local blob to the server (default: none)
  *   Store.on('busy' | 'error' | 'unauth' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
