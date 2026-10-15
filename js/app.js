@@ -3407,7 +3407,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     // Build brand opts with price-awareness
     var pricedB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]!==undefined;});
     var otherB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]===undefined;});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
       (otherB.length?'<optgroup label="No price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
