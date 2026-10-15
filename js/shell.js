@@ -544,6 +544,17 @@
     }
   });
 
+  /* ── CLICKABLE ROWS / CARDS: Enter or Space on a focused tabindex="0" element that has an onclick acts like a click ──
+     (rows, KPI tiles and sort headers are not buttons; templates mark them tabindex="0" role="link"). Buttons, links and form fields keep their own behaviour. */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target;
+    if (!t || t.nodeType !== 1 || t.getAttribute('tabindex') !== '0' || !t.hasAttribute('onclick')) return;
+    if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(t.tagName)) return;
+    e.preventDefault();
+    t.click();
+  });
+
   /* ── INIT ── */
   function init() {
     initMenus(); initSystray(); initOverlays(); buildHome();
