@@ -448,38 +448,22 @@ t('archive / restore: a manager archives (row hidden from the default list, kept
     ok(U.toasts().filter(function (m) { return /cannot do this|Only an administrator/.test(m); }).length >= 2, U.toasts().join('|'));
   });
 });
-t('delete: only an admin; a customer with no quotes is deleted on the server and leaves the cache; with quotes the dialog says how many and offers Archive; the server\'s 409 (count) is shown when the page did not know', function () {
-  var E = serverEnv(), m, id;
+t('no delete in server mode: no Delete button for any role, deleteCustomer only archives, no DELETE request is ever sent, the API has no such route; the archive question says why', function () {
+  var E = serverEnv(), c;
   return signIn(E, 'admin').then(function () {
-    openNew(E); E.field('c-name', 'Delete Me'); save(E); return waitFor(function () { return E.run('DB.customers.length') === 3; }, 'created');
-  }).then(function () {
-    id = E.run('DB.customers.filter(function (c) { return c.name === "Delete Me"; })[0].id');
-    ok(E.run('JSON.stringify(_custActs(DB.customers.filter(function (c) { return c.name === "Delete Me"; })[0]).map(function (a) { return a.f; }))').indexOf('deleteCustomer') > 0);
-    E.run('deleteCustomer(' + id + ')');
-    return waitFor(function () { return E.run('DB.customers.length') === 2; }, 'deleted');
-  }).then(function () {
-    ok(E.toasts().some(function (x) { return /Customer deleted/.test(x); })); eq(E.writes('DELETE', /customers\/\d+$/).length, 1);
-    return client('manager');
-  }).then(function (mm) {
-    m = mm;
-    return mm.req('POST', 'quotes', { quote: { title: 'Roof', customer_id: 1, customer_name: 'Sun Fields Pvt Ltd', boms: [] } });
-  }).then(function (q) {
-    ok(q.status === 201 || q.status === 200, 'quote created: ' + q.status + ' ' + q.text);
-    // the page does not know yet (quoteCount 0 in the cache): the server answers 409 with the count
-    E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].quoteCount = 0');
-    E.run('deleteCustomer(1)');
-    return waitFor(function () { return /Cannot delete customer/.test(E.text('mo-h')); }, 'cannot-delete dialog');
-  }).then(function () {
-    ok(/has 1 quote,/.test(E.html('mo-b')) && /archive/.test(E.html('mo-b')), E.html('mo-b'));
-    eq(E.run('DB.customers.filter(function (c) { return c.id === 1; }).length'), 1, 'still there');
-    // known count: no request is needed
-    E.run('closeMo(); DB.customers.filter(function (c) { return c.id === 1; })[0].quoteCount = 2'); E.seen.length = 0; E.run('deleteCustomer(1)');
-    eq(E.seen.filter(function (s) { return s.method === 'DELETE'; }).length, 0, 'known: no request'); ok(/has 2 quotes/.test(E.html('mo-b')));
-    E.run('moOk()');                                                                    // Archive customer
+    ok(E.run('DB.customers.every(function (c) { return _custActs(c).every(function (a) { return a.f !== "deleteCustomer"; }); })'), 'admin has no Delete button');
+    E.confirms.length = 0; E.seen.length = 0; E.run('deleteCustomer(1)');
     return waitFor(function () { return E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].archived') === true; }, 'archived instead');
-  });
+  }).then(function () {
+    eq(E.seen.filter(function (s) { return s.method === 'DELETE'; }).length, 0, 'no DELETE request');
+    ok(/cannot be removed/.test(E.confirms[0]) && /archived/.test(E.confirms[0]), E.confirms[0]);
+    return client('admin');
+  }).then(function (cc) { c = cc; return c.req('DELETE', 'customers/2'); }).then(function (r) {
+    ok(r.status === 404 || r.status === 405, 'no customer delete route: ' + r.status);
+    return c.req('GET', 'customers/2');
+  }).then(function (g) { eq(g.status, 200); ok('quote_count' in g.body && 'doc_count' in g.body, 'the mock keeps providing both counters'); });
 });
-t('roles: a manager cannot delete (no button, function refuses); API attack: user PATCHes / archives / deletes others\' customers -> 403, manager DELETE -> 403, nothing changed', function () {
+t('roles: no Delete for a manager; API attack: a user PATCHes / archives others customers -> 403, a customer DELETE is not a route (405), a user cannot void a document, nothing changed', function () {
   var E = serverEnv(), u, mg;
   return signIn(E, 'manager').then(function () {
     ok(E.run('_custActs(DB.customers[0]).every(function (a) { return a.f !== "deleteCustomer"; })'), 'manager has no delete button');
@@ -492,7 +476,7 @@ t('roles: a manager cannot delete (no button, function refuses); API attack: use
     return Promise.all([u.req('PATCH', 'customers/1', { expected_updated_at: g.body.updated_at, city: 'Hacked' }), u.req('PATCH', 'customers/2', { expected_updated_at: '2026-10-01T09:00:00.000001+00:00', is_active: false }),
       u.req('DELETE', 'customers/2'), mg.req('DELETE', 'customers/2'), u.req('DELETE', 'customers/1/documents/1', { reason: 'x' })]);
   }).then(function (rs) {
-    eq(rs.map(function (r) { return r.status; }), [403, 403, 403, 403, 403]);
+    eq(rs.map(function (r) { return r.status; }), [403, 403, 405, 405, 403]);
     return mg.req('GET', 'customers/1');
   }).then(function (g) { eq(g.body.city, 'Surat'); });
 });
@@ -712,7 +696,7 @@ t('hostile data: customer fields from the server stay text in the list, the edit
         var h2 = E.run('rCustomers()'); ok(h2.indexOf('<img') < 0 && h2.indexOf('<script') < 0 && h2.indexOf('<b>x') < 0, 'list with hostile cache');
         E.run('closeMo(); deleteCustomer(' + E.run('DB.customers[0].id') + ')'); // admin confirm path builds dialogs with the name
         ok(E.confirms.every(function (m) { return typeof m === 'string'; }));
-        E.run('_srvCannotDelete(DB.customers[0], 2)'); ok(E.html('mo-b').indexOf('<img') < 0 && E.html('mo-b').indexOf('&lt;img') >= 0, 'cannot-delete dialog escaped');
+        ok(E.confirms.length > 0, 'the archive question was asked with the hostile name as text');
       });
     });
 });

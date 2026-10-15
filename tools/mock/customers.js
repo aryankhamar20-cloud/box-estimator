@@ -1,10 +1,10 @@
 'use strict';
-/* customers plugin: GET/POST customers, GET/PATCH/DELETE customers/{id}, customer documents.
+/* customers plugin: GET/POST customers, GET/PATCH customers/{id}, customer documents.
  *   - GET customers: ?q= (name firm city gstin phone, as the API) &active=1 &limit= &offset=, ordered by lower(name), id. Rows also carry the READ-ONLY counters
  *     quote_count and doc_count (never accepted on a write; the real API answers them from a subquery).
  *   - POST/PATCH: lock (expected_updated_at), GSTIN/PAN/email field errors, name/firm refuse < > ", duplicate GSTIN 409 (code 'exists'),
  *     role user edits only what they added and may not archive (is_active).
- *   - DELETE customers/{id}: admin only; 409 {code:'in_use', count:n} while quotes use the customer (deviation: API_CONTRACT has no delete route, see report).
+ *   - no DELETE customers/{id}: a customer is archived (is_active false), never deleted (CEO).
  *   - documents: GET customers/{id}/documents, POST (multipart: file, doc_type, title?, note?), GET .../{docId}/file (the bytes), DELETE .../{docId} {reason} (void, file kept).
  *     The checks mirror api/lib/Files.php (bytes decide the type, 1 byte..5 MB, <= 4000 x 4000, nothing after the picture, no script text, PDFs without JS/Launch/embedded files, no SVG).
  * Per company: bucket.customers, bucket.docs (metadata), bucket.docFiles ({docId: Buffer}). Another company's customer is a 404.
@@ -108,19 +108,6 @@ module.exports.register = function register(api) {
     api.audit(c, c.body.is_active === false ? 'archive' : c.body.is_active === true ? 'restore' : 'update', 'customer', r.id);
     return view(c, r);
   });
-  route('DELETE', 'customers/{id}', function (c, p) {
-    needAdmin(c);
-    var r = byId(c, p.id); if (!r) throw notFound('No such customer.');
-    var n = view(c, r).quote_count;
-    if (n > 0) throw new api.HttpErr(409, 'This customer has ' + n + ' quote' + (n === 1 ? '' : 's') + ', so it cannot be deleted. Archive it instead.', { code: 'in_use', count: n });
-    var b = data(c);
-    b.customers = b.customers.filter(function (x) { return x !== r; });
-    b.docs.filter(function (d) { return d.customer_id === r.id; }).forEach(function (d) { delete b.docFiles[d.id]; });
-    b.docs = b.docs.filter(function (d) { return d.customer_id !== r.id; });
-    api.audit(c, 'delete', 'customer', r.id);
-    return { _status: 204 };
-  });
-
   /* ---------------- documents ---------------- */
   /* Mirrors api/lib/Files.php inspect(): type from the bytes, 1 byte .. 5 MB, images readable, <= 4000 x 4000, nothing after the picture's end, no script text,
      PDFs without JavaScript / Launch / EmbeddedFile / OpenAction / AA, no SVG. Same sentences as the API. */

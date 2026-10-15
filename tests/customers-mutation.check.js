@@ -13,11 +13,9 @@ var SCREEN = path.join(ROOT, 'js', 'customers.js');
 var SRV = path.join(ROOT, 'js', 'srv-customers.js');
 
 var MUTATIONS = [
-  { name: 'role guard (server): a user may edit anybody\'s customer', file: MOCK, from: "if (u.role === 'user' && r.created_by !== u.id) throw forbidden('You can edit only customers you added.');", to: '', expect: 'roles: a manager cannot delete' },
+  { name: 'role guard (server): a user may edit anybody\'s customer', file: MOCK, from: "if (u.role === 'user' && r.created_by !== u.id) throw forbidden('You can edit only customers you added.');", to: '', expect: 'roles: no Delete for a manager' },
   { name: 'role guard (screen): a user gets an editable form for somebody else\'s customer', file: SCREEN, from: 'return !!c.createdBy && String(c.createdBy) === _meId(); }', to: 'return true; }', expect: 'user: adds a customer' },
-  { name: 'role guard (server): a manager may delete a customer', file: MOCK, from: "route('DELETE', 'customers/{id}', function (c, p) {\n    needAdmin(c);", to: "route('DELETE', 'customers/{id}', function (c, p) {\n    needMgr(c);", expect: 'roles: a manager cannot delete' },
-  { name: 'delete with quotes: the server deletes a customer that has quotes', file: MOCK, from: 'if (n > 0) throw new api.HttpErr(409,', to: 'if (n > 99999) throw new api.HttpErr(409,', expect: 'delete: only an admin' },
-  { name: 'delete with quotes (screen): the page does not stop at a known quote count', file: SCREEN, from: 'if (_qN(c) > 0) { _srvCannotDelete(c, _qN(c)); return; }', to: '', expect: 'delete: only an admin' },
+  { name: 'role guard (server): a user may archive a customer', file: MOCK, from: "if (u.role === 'user' && c.body.is_active !== undefined) throw forbidden('Only a manager can deactivate a customer.');", to: '', expect: 'roles: no Delete for a manager' },
   { name: 'document type: the server accepts any bytes', file: MOCK, from: "if (!kind) throw bad('Only pdf, png, jpg, webp files are accepted');", to: "if (!kind) kind = { mime: 'image/png', ext: 'png' };", expect: 'documents refused' },
   { name: 'document type: the server accepts a script inside an image', file: MOCK, from: "if (/<\\s*(script|html|iframe)|<\\?php/i.test(b.toString('latin1'))) throw bad('The image file contains script text and is not accepted');", to: '', expect: 'documents refused' },
   { name: 'document type (screen): the form sends files whose first bytes are not a PDF / image', file: SRV, from: "return mime ? { ok: true, mime: mime } : { ok: false,", to: "return true ? { ok: true, mime: mime } : { ok: false,", expect: 'documents refused' },

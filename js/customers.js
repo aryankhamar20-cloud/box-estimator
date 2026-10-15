@@ -55,7 +55,7 @@ function _starsHtml(rating) {
   for (i = 0; i < 5; i++) out += '<svg class="' + (i < n ? 'star-on' : 'star-off') + '" width="12" height="12" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 2l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/></svg>';
   return '<span class="rt-stars" role="img" aria-label="' + Safe.attr(rating ? 'Rating ' + rating + ': ' + n + ' of 5 stars' : 'No rating') + '" title="' + Safe.attr(rating || 'no rating') + '">' + out + '</span>';
 }
-/* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode follows the roles: admin deletes or archives, a manager archives / restores (the admin also deletes),
+/* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
 function _custActs(c) {
   var acts = [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];
@@ -68,7 +68,6 @@ function _custActs(c) {
   if (c.archived) { if (_userCan('edit_masters')) acts.push({ i: 'restore', l: 'Restore customer ' + c.name, f: 'restoreCustomer' }); }
   else {
     if (_userCan('edit_masters')) acts.push({ i: 'void', l: 'Archive customer ' + c.name, f: 'archiveCustomer' });
-    if (_userCan('delete_masters')) acts.push({ i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'bR' });
   }
   return acts;
 }
@@ -605,7 +604,7 @@ function useCustomer(id) {
 }
 
 /* delete: blocked when the customer has quotes */
-function deleteCustomer(id) { if (_srv()) { _srvDelete(id); return; } if (!_need('delete_masters')) return;
+function deleteCustomer(id) { if (_srv()) { archiveCustomer(id); return; } if (!_need('delete_masters')) return;      // server mode: no delete exists, only archive
   var c = DB.customers.find(function (x) { return _same(x.id, id); }); if (!c) return;
   if (c.archived) {
     if (commit(function () { c.archived = false; }, function () { c.archived = true; }, 'the restore')) { go('customers'); toast('Customer restored'); }
@@ -636,7 +635,7 @@ function deleteCustomer(id) { if (_srv()) { _srvDelete(id); return; } if (!_need
   }, 'Delete customer');
 }
 
-/* ── server mode: archive / restore / delete ───────────────────────── */
+/* ── server mode: archive / restore (a customer is never deleted: customers with quotes cannot be removed) ───────────────────────── */
 function _srvActErr(e, id) {
   var x = SrvCustomers.explain(e);
   if (x.stale) { SrvCustomers.reloadOne(id).then(function () { go('customers'); }, function () { go('customers'); }); toast('Someone else changed this customer. The list now shows the latest version: try again.', 6000, 'warning'); return; }
@@ -645,7 +644,7 @@ function _srvActErr(e, id) {
 function archiveCustomer(id) {
   if (!_need('edit_masters')) return;
   var c = SrvCustomers.find(id); if (!c) return;
-  askConfirm('Archive customer ' + SU.qt(c.name) + '? It is hidden from the list and the customer pickers; its quotes stay linked and you can restore it later.', { title: 'Archive customer', okLabel: 'Archive customer' }, function () {
+  askConfirm('Archive customer ' + SU.qt(c.name) + '? A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.', { title: 'Archive customer', okLabel: 'Archive customer' }, function () {
     Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast('Customer archived'); }, function (e) { _srvActErr(e, id); });
   });
 }
@@ -653,31 +652,6 @@ function restoreCustomer(id) {
   if (!_need('edit_masters')) return;
   Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, true); }).then(function () { go('customers'); toast('Customer restored'); }, function (e) { _srvActErr(e, id); });
 }
-function _srvCannotDelete(c, n) {
-  var id = c.id, canArch = _userCan('edit_masters');
-  openDlg('Cannot delete customer',
-    '<div class="notice"><b>' + Safe.esc(c.name) + '</b> has ' + Safe.num(n) + ' quote' + (n === 1 ? '' : 's') + ', so the customer cannot be deleted.</div>' + (canArch ? '<p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>' : ''),
-    canArch ? function () {
-      Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { closeMo(); go('customers'); toast('Customer archived'); }, function (e) { closeMo(); _srvActErr(e, id); });
-    } : null, { ok: 'Archive customer', cancel: 'Close', width: '480px', tall: false });
-}
-function _srvDelete(id) {
-  if (!_need('delete_masters')) return;
-  var c = SrvCustomers.find(id); if (!c) return;
-  if (c.archived) { restoreCustomer(id); return; }
-  if (_qN(c) > 0) { _srvCannotDelete(c, _qN(c)); return; }
-  _askDel('Delete customer ' + SU.qt(c.name) + '? This cannot be undone.', 'Delete customer', function () {
-    Store.guard('cust-del-' + id, function () { return SrvCustomers.remove(id); }).then(function () {
-      try { if (typeof BLD === 'object' && BLD && BLD.customerId != null && _same(BLD.customerId, id)) { delete BLD.customerId; delete BLD.customerName0; } } catch (e) { /* ignore */ }
-      go('customers'); toast('Customer deleted');
-    }, function (e) {
-      var x = SrvCustomers.explain(e);
-      if (e && e.status === 409 && e.code === 'in_use') { c.quoteCount = x.count || Math.max(1, _qN(c)); _srvCannotDelete(c, c.quoteCount); return; }
-      _srvActErr(e, id);
-    });
-  }, 'Delete customer');
-}
-
 /* server mode: the CSV is built from the loaded cache (every cell through Safe.csv, formula-safe); a partly loaded list is completed first */
 function _srvExport() {
   if (!_need('edit_masters')) return;

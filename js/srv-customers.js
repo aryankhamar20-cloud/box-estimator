@@ -2,7 +2,7 @@
  *
  * Loaded after js/session.js. In server mode the customer list and the customer documents live on the server; DB.customers is only a read cache:
  *   - the loader (Store.registerLoader) fills DB.customers after login and after a company switch (all pages up to a limit; "load more" past it)
- *   - customers.js saves / archives / deletes through the functions below, then writes the server's answer back into DB.customers by id
+ *   - customers.js saves / archives through the functions below, then writes the server's answer back into DB.customers by id
  *   - documents are uploaded as multipart, listed as metadata, and fetched as bytes only when somebody opens one (blob: URL, never a storage URL)
  * The cache keeps the shape the screens always had (type, gstType, payTerms, creditLimit, bank, archived ...); this file is the only place that
  * knows the server's names (customer_type, gst_type, pay_terms, credit_limit, bank_account, is_active ...).
@@ -157,9 +157,6 @@
   function reloadOne(id) {
     return Store().get('customers', id).then(function (row) { return cacheSet(fromServer(row)); });
   }
-  function remove(id) {
-    return Store().remove('customers', id, { quiet: true }).then(function () { cacheRemove(id); });
-  }
 
   /* ── documents ────────────────────────────────────────────────────── */
   function sniff(b) {
@@ -258,7 +255,6 @@
     var out = { text: st ? st.messageFor(e) : String(e && e.message || 'Something went wrong.'), fields: {}, stale: !!(e && e.kind === 'stale'), dup: !!(e && e.status === 409 && e.code === 'exists'), kind: e && e.kind };
     if (e && isObj(e.fields)) Object.keys(e.fields).forEach(function (k) { out.fields[k] = String(e.fields[k]); });
     if (out.dup && !out.fields.gstin) out.fields.gstin = out.text;
-    if (e && e.status === 409 && e.code === 'in_use') out.count = e.body && e.body.count;
     return out;
   }
 
@@ -266,7 +262,7 @@
     install: install, load: load, loadMore: loadMore, loadEverything: loadEverything, search: search, partial: partial,
     status: function () { return state.status; }, error: function () { return state.error; }, total: function () { return state.total; }, loaded: function () { var d = cache(); return d && d.customers ? d.customers.length : 0; },
     fromServer: fromServer, toServer: toServer, docFromServer: docFromServer, find: find, cacheSet: cacheSet, cacheRemove: cacheRemove,
-    save: save, setActive: setActive, reloadOne: reloadOne, remove: remove,
+    save: save, setActive: setActive, reloadOne: reloadOne,
     listDocs: listDocs, uploadDoc: uploadDoc, docBlob: docBlob, voidDoc: voidDoc, checkFile: checkFile, sniff: sniff,
     explain: explain, labels: FIELD_LABELS, ext: EXT, MAX_DOC: MAX_DOC, config: function (o) { if (o && o.page > 0) cfg.page = o.page; if (o && o.max > 0) { cfg.max = o.max; state.cap = o.max; } return { page: cfg.page, max: cfg.max }; },
     inServer: inServer
