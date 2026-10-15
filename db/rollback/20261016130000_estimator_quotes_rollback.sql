@@ -9,6 +9,7 @@
 
 begin;
 
+drop view if exists estimator.v_customers;
 drop table if exists estimator.quote_drafts, estimator.quote_notes, estimator.quote_item_costs, estimator.quote_bom_costs,
   estimator.quote_costs, estimator.quote_items, estimator.quote_boms, estimator.quotes cascade;
 drop function if exists estimator.restore_quote(bigint, bigint, timestamptz);

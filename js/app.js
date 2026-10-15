@@ -14,7 +14,8 @@ function icon(name, cls) {
 // ── COMPANIES MANAGEMENT PAGE ──────────────────────────────────────
 function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
-  var srv=_serverMode();                   // server mode: the list comes from the server and is read only for now (switching works)
+  if(_serverMode() && typeof serverCompaniesPage==='function') return serverCompaniesPage();      // server mode: list, create, rename, archive, restore, switch (js/session.js)
+  var srv=false;
   var cards=COMPANIES.map(function(c){
     var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=SafeUI.initials(c.name);
@@ -45,7 +46,7 @@ function rManageCompanies() {
 function openAddCompanyForm() { _openCompanyModal(null); }
 function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===cid;})||null; _openCompanyModal(c); }
 function _openCompanyModal(c) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(c); return; }       // server mode: js/session.js
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
   openMo('co-mo', c?'Edit Company':'Add Company',
     '<div class="mo-field-group">'
@@ -201,9 +202,11 @@ function loadCoFromCompany(cid) {
   var c=COMPANIES.find(function(c){return c.id===cid;})||{};
   if (!window._CO_DEFAULTS) window._CO_DEFAULTS = JSON.parse(JSON.stringify(CO));
   Object.keys(window._CO_DEFAULTS).forEach(function(k){ CO[k]=window._CO_DEFAULTS[k]; });   // nothing of the previous company survives
-  ['website','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
+  ['website','bankName','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
+  /* server mode (js/srv-masters.js): the profile is the company's settings on the server (+ browser-only display preferences); the local ms_c<id>_co blob is not used */
+  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.coForCompany(cid); if (!CO.name) CO.name=c.name||'Company'; return; }
   var res = readJSONKey(_ckey('co'));
   if (res.ok && res.value && typeof res.value==='object') {
     var _stale = false;
@@ -212,6 +215,8 @@ function loadCoFromCompany(cid) {
       if (SU.DANGEROUS_KEYS[k] || k==='logoData') return;
       CO[k]=res.value[k];
     });
+    /* an older profile has ONE bank field (name and account together): it becomes the bank name, the account field starts empty */
+    if (typeof res.value.bankName!=='string' && typeof res.value.bank==='string' && res.value.bank) { CO.bankName=res.value.bank; CO.bank=''; }
     /* migrate: the stored profile loses the settings that were removed (once; the rest of the blob is written back unchanged) */
     if (_stale && cid===CURRENT_COMPANY_ID && !Array.isArray(res.value)) {
       CO_REMOVED_KEYS.forEach(function(k){ delete res.value[k]; });
@@ -238,19 +243,20 @@ function _saveLogoIfChanged() {
   return lsWrite(_ckey('co_logo'), CO.logoData||'', 'the company logo');
 }
 function persistCO() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') return MastersSrv.persistCO();      // browser-only preferences now; the Settings page also sends the GST rate to the server
   if (typeof isTabStale === 'function' && isTabStale()) return false;     // another tab saved newer data: this tab must not write (banner shown)
   var ok = lsWrite(_ckey('co'), JSON.stringify(_coRecord()), 'the company profile');
   return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return null; }
+  if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(null); return null; }      // server mode: the company is created by the server through a dialog (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can add a company.','warning');return null;}
   var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverArchiveCompany==='function') serverArchiveCompany(cid); return; }      // server mode: archive through the server (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can remove a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
@@ -272,7 +278,7 @@ function removeCompany(cid) {
     }, { ok:'Archive company', width:'480px', tall:false });
 }
 function restoreCompany(cid) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverRestoreCompany==='function') serverRestoreCompany(cid); return; }      // server mode: restore through the server (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   var back=[];
@@ -524,10 +530,11 @@ function _companyDropdownHTML() {
   var html='';
   _allowedCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
+    var rb=(_serverMode() && CURRENT_USER && CURRENT_USER.role)?'<span class="co-role">'+esc(SafeUI.role(CURRENT_USER.role))+'</span>':'';      // server mode: the role the person has here
     html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="co-dd-item'+(ia?' on':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
-        +'<span class="co-nm">'+esc(c.name)+'</span>'+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
+        +'<span class="co-nm">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
   });
-  if(_userCan('delete_company') && !_serverMode()){      // server mode: companies are added in the users/companies step
+  if(_userCan('delete_company')){
     html+='<div class="dd-sep" role="separator"></div>'
         +'<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
   }
@@ -539,7 +546,7 @@ function openAddCompany() {
   _openCompanyModal(null);        // the same dialog as Companies > Add Company
 }
 function rManageUsers() {
-  if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // read-only list from the server
+  if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // server mode: the user list and its dialogs (js/session.js)
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">'+svgIcon('lock',32)+'</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
     var ini = SafeUI.initials(u.name);
@@ -575,11 +582,12 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function _needAdmin(msg) { if (_serverMode()) { toast('Users are managed on the server: this screen is read only for now.','warning'); return false; } if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
-function openAddUser(){ if(!_needAdmin()) return; _openUserModal(null);}
-function openEditUser(uid){ if(!_needAdmin()) return; var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
+function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
+function openAddUser(){ if(!_needAdmin()) return; if(_serverMode()){ if(typeof serverAddUser==='function') serverAddUser(); return; } _openUserModal(null);}
+function openEditUser(uid){ if(!_needAdmin()) return; if(_serverMode()){ if(typeof serverEditUser==='function') serverEditUser(uid); return; } var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
   if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
+  if(_serverMode()){ if(u && typeof serverEditUser==='function') serverEditUser(u.id); else if(typeof serverAddUser==='function') serverAddUser(); return; }     // this dialog has a PIN: server mode uses the server dialogs (js/session.js)
   var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
@@ -622,6 +630,7 @@ function _openUserModal(u) {
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
   if(!_needAdmin('Only an admin can delete users.')) return;
+  if(_serverMode()){ toast('Users are not deleted. Open the user and choose Deactivate instead.','warning'); return; }
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
@@ -2729,7 +2738,8 @@ var CO = {
   email: 'info@mysolarhome.in',
   website: 'mysolarhome.in',
   gstin: '',
-  bank: '',
+  bankName: '',        // bank name (the old single "bank" field was name + account together)
+  bank: '',            // account number / UPI
   ifsc: '',
   logoData: '',        // base64 data URL
   logoPos: 'left',     // left | right | center
@@ -2830,6 +2840,11 @@ function _logoImg(kind) {
 }
 function _noLogoHtml() { return '<div class="logo-empty">'+svgIcon('doc',24)+'<span>No logo uploaded</span></div>'; }
 function removeLogo() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') {         // the server removes the file at once (admin only); nothing is "pending" until a Save
+    if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
+    askConfirm('Remove the company logo? It disappears from new prints.', { title:'Remove logo', okLabel:'Remove logo', danger:true }, function(){ MastersSrv.removeLogo(); });
+    return;
+  }
   CO.logoData = '';
   var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
   var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
@@ -2855,7 +2870,7 @@ function rProfile() {
           Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
             var sc=0;
             if(CO.name)sc++;if(CO.address)sc++;if(CO.phone)sc++;
-            if(CO.gstin)sc++;if(CO.bank)sc++;if(CO.logoData)sc++;
+            if(CO.gstin)sc++;if(CO.bank||CO.bankName)sc++;if(CO.logoData)sc++;
             if(CO.email)sc++;if(CO.upi)sc++;
             var pct=Math.round(sc/8*100);
             return '<div class="prog prog-90"><div class="prog-fill '+(pct>=80?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
@@ -2885,7 +2900,8 @@ function rProfile() {
             pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
 
         _card('Bank &amp; Payment',
-            pFld('Bank Name &amp; Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. HDFC Bank A/C: 12345678901234')+
+            pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
+            pFld('Account No. / UPI','co-bank',CO.bank,"CO.bank=this.value",'e.g. A/C 12345678901234')+
             '<div class="gr2 g2">'+
               pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
               pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad, Gujarat')+
@@ -2906,6 +2922,7 @@ function rProfile() {
               '<span class="lbl">Default Note on Quotation</span>'+
               '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
+        (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
 
       '</div>'+
 
@@ -2960,7 +2977,7 @@ function rProfile() {
 /* Profile text field. label is our own constant markup (may contain &amp;); onchange is either 'syncCOFromForm()' or
    'CO.<field>=this.value': the second form is turned into data-k + coField(this), so no code string is ever copied
    into the page from the caller. */
-var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1};
+var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bankName:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1,pan:1,state:1,pin:1,invoicePrefix:1,poPrefix:1};
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
@@ -2977,13 +2994,14 @@ function logoPos(val, label, current) {
 
 function syncCOFromForm() {
   var m={'co-name':'name','co-tag':'tagline','co-gst':'gstin','co-addr':'address',
-         'co-ph':'phone','co-em':'email','co-web':'website','co-bank':'bank',
+         'co-ph':'phone','co-em':'email','co-web':'website','co-bankname':'bankName','co-bank':'bank',
          'co-ifsc':'ifsc','co-upi':'upi','co-city':'city',
          'co-qpfx':'quotePrefx',
+         'co-pan':'pan','co-state':'state','co-pin':'pin','co-ipfx':'invoicePrefix','co-popfx':'poPrefix',      // server-only fields (js/srv-masters.js draws them); absent on the page = untouched
          'co-terms':'termsDefault','co-del':'deliveryDefault',
          'co-note':'noteDefault'};
   // numeric fields: an empty or invalid entry never changes the saved value (and never turns into a default)
-  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650]};
+  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650],'co-due-days':['invoiceDueDays',0,365],'co-maxdisc':['maxDiscountPctUser',0,100]};
   var intervalChanged=false;
   Object.keys(num).forEach(function(id){
     var el=document.getElementById(id); if(!el) return;
@@ -2991,13 +3009,13 @@ function syncCOFromForm() {
     if(v===null||isNaN(v)){ el.classList.add('is-invalid'); return; }
     el.classList.remove('is-invalid');
     var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
-    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; }
+    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; if(_serverMode()) CO.validityDays=Math.round(c); }
     else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
   });
   var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
   var cs=document.getElementById('co-csv-sep'); if(cs) CO.csvSep=cs.value;
   var td=document.getElementById('co-toast-dur'); if(td&&isFinite(+td.value)) CO.toastDuration=+td.value;
-  var _chkMap={'co-confirm-del':'confirmDelete'};
+  var _chkMap={'co-confirm-del':'confirmDelete','co-gst-on':'gstDefaultOn'};
   Object.keys(_chkMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_chkMap[id]]=el.checked;
   });
@@ -3013,6 +3031,12 @@ function saveCoProfile(){
   var _nm=String(CO.name||'').trim().replace(/\s+/g,' ');
   if(!_nm){toast('Company name is required.','warning');return;}
   if(_nm.length>80){toast('Company name can have at most 80 characters (it has '+_nm.length+').','warning');return;}
+  if(_serverMode() && typeof MastersSrv!=='undefined'){          // the server holds the profile: validate what it validates, then save and wait for its answer
+    var _sp=String(CO.quotePrefx==null?'':CO.quotePrefx).trim();
+    if(!MastersSrv.prefixOk(_sp)){toast('Quote prefix: 1 to 8 letters or digits, a hyphen only inside (for example Q or MS-A).','warning');return;}
+    CO.name=_nm; CO.quotePrefx=_sp;
+    return MastersSrv.saveProfile();
+  }
   var _pf=String(CO.quotePrefx==null?'':CO.quotePrefx).trim();
   if(!/^[A-Za-z0-9-]{1,8}$/.test(_pf)){toast('Quote prefix: 1 to 8 letters, digits or "-" (for example Q or MS-).','warning');return;}
   CO.name=_nm; CO.quotePrefx=_pf;
@@ -3041,6 +3065,7 @@ function saveCoProfile(){
 }
 
 function refreshProfileStatus() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.profileStatus('Loaded from the server'); return; }
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
@@ -3090,6 +3115,10 @@ function uploadLogo(input) {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       var out = canvas.toDataURL('image/png', 0.85);
       if (!validLogoDataUrl(out)) { toast('That image could not be converted to a PNG logo. Try another file.', 'warning'); return; }
+      if (_serverMode() && typeof MastersSrv!=='undefined') {     // server: the PNG is uploaded at once (PNG/JPEG/WebP, 1 MB, checked again by the server); the preview shows what the server stored
+        canvas.toBlob(function(blob){ if (!blob) { toast('That image could not be converted to a PNG logo. Try another file.', 'warning'); return; } MastersSrv.uploadLogo(blob, 'logo.png'); }, 'image/png');
+        return;
+      }
       CO.logoData = out;
       applyLogoPreview();
     };
@@ -4987,8 +5016,9 @@ function printFooter(){
       '<div>' +
         '<div style="font-weight:700;font-size:12.5px;color:#3e3a30;margin-bottom:4px">' + esc(CO.name || 'MY SOLAR') + '</div>' +
         esc(CO.address || '') + '<br>' + esc(CO.phone || '') +
-        (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') + '<br>' +
-        (CO.bank ? esc(CO.bank) + (CO.ifsc ? ' &nbsp;|&nbsp; IFSC: ' + esc(CO.ifsc) : '') : '') +
+        (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') +
+        (CO.bankName ? '<br>' + esc(CO.bankName) : '') +
+        ((CO.bank || CO.ifsc) ? '<br>' + (CO.bank ? esc(CO.bank) : '') + (CO.ifsc ? (CO.bank ? ' &nbsp;|&nbsp; ' : '') + 'IFSC: ' + esc(CO.ifsc) : '') : '') +
       '</div>' +
       '<div class="sig">Authorised Signatory<div class="sig-ln">' + esc(CO.name || 'MY SOLAR') + '</div></div>' +
     '</div>' +

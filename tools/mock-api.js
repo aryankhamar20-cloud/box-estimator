@@ -24,6 +24,8 @@
  *   api.checkKeys(body, allowed) api.str(v,name,max,required) api.field(name,msg) api.bad(msg,fields) api.forbidden api.notFound api.conflict(msg,code)
  *   api.stampNow() api.uuid() api.today() api.round2() api.clone() api.isObj()      ids / times / dates (api.today() follows POST /api/_mock/clock)
  *   api.audit(c, action, entity, entityId, detail)                      one row in the activity log (GET activity reads it)
+ *   multipart/form-data (documents, logo): c.body = the text fields, c.file = { field, filename, type, data: Buffer } | null, c.multipart = true; body cap 8 MB (JSON stays 1 MB)
+ *   a handler may answer bytes:  return { _raw: { status: 200, headers: {'Content-Type': ...}, body: Buffer } }
  *   api.lib = { SalesUtils, Totals }      js/sales-utils.js and js/totals.js: the mock reuses the app's own rules, nothing is re-implemented
  *
  * TEST ACCOUNTS (fake values for this mock only; they mean nothing anywhere else):
@@ -56,6 +58,7 @@ var BLOCKED_TOP = { tools: 1, tests: 1, docs: 1, db: 1, api: 1, reference: 1, de
 var PLUGIN_DIR = path.join(__dirname, 'mock');
 var SalesUtils = require(path.join(ROOT, 'js', 'sales-utils.js'));
 var Totals = require(path.join(ROOT, 'js', 'totals.js'));
+var Multipart = require('./mock-multipart.js');
 
 var PASSWORDS = {
   'admin@mock.test': 'mock-admin-pass-1',
@@ -80,6 +83,36 @@ function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
 function field(name, msg) { var o = {}; o[name] = msg; return o; }
+
+/* multipart/form-data -> { fields: {name: text}, file: {field, filename, type, data: Buffer} | null }  (null = malformed). One file at most. */
+function parseMultipart(buf, ctype) {
+  var m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(ctype); if (!m) return null;
+  var CRLF = Buffer.from('\r\n'), delim = Buffer.from('--' + (m[1] || m[2]).trim()), out = { fields: {}, file: null }, pos = buf.indexOf(delim);
+  if (pos !== 0) return null;
+  for (;;) {
+    pos += delim.length;
+    if (buf.slice(pos, pos + 2).toString() === '--') return out;
+    if (buf.slice(pos, pos + 2).toString() !== '\r\n') return null;
+    pos += 2;
+    var hEnd = buf.indexOf('\r\n\r\n', pos); if (hEnd < 0) return null;
+    var head = buf.slice(pos, hEnd).toString('utf8'), next = buf.indexOf(Buffer.concat([CRLF, delim]), hEnd + 4);
+    if (next < 0) return null;
+    var data = buf.slice(hEnd + 4, next);
+    var nm = /name="([^"]*)"/i.exec(head), fn = /filename="([^"]*)"/i.exec(head), ty = /content-type:\s*([^\r\n;]+)/i.exec(head);
+    if (!nm) return null;
+    if (fn) { if (out.file) return null; out.file = { field: nm[1], filename: fn[1], type: ty ? ty[1].trim().toLowerCase() : '', data: data }; }
+    else out.fields[nm[1]] = data.toString('utf8');
+    pos = next + 2;
+  }
+}
+
+/* c.multi = { fields, files: { <field>: { filename, type, size, data } } } (the shape the settings/logo plugin reads); c.file is the single uploaded file (customers) */
+function multiOf(mp) {
+  if (!mp) return null;
+  var files = {};
+  if (mp.file) files[mp.file.field] = Object.assign({ size: mp.file.data.length }, mp.file);
+  return { fields: mp.fields, files: files };
+}
 
 function createServer(opts) {
   opts = opts || {};
@@ -109,21 +142,28 @@ function createServer(opts) {
     return u && u.is_active ? u : null;
   }
   function canCost(u) { return u.role === 'admin' || u.role === 'manager'; }
-  function profileOf(u, sess) {
-    return { id: u.id, email: u.email, full_name: u.full_name, role: u.role, can_see_cost: canCost(u), permissions: PERMS[u.role].slice(), active_company_id: sess ? sess.s.companyId : null, csrf_token: sess ? sess.s.csrf : undefined };
+  /* what the signed-in person may do, as the real API's Guard::permissions(): an ARCHIVED active company (read-only) drops five of them */
+  var ARCHIVED_DROPS = ['quote', 'edit_masters', 'delete_masters', 'edit_profile', 'sales_admin'];
+  function permsFor(u, sess) {
+    var list = PERMS[u.role].slice(), co = sess && sess.s ? state.companies.filter(function (x) { return x.id === sess.s.companyId; })[0] : null;
+    if (co && !co.is_active) list = list.filter(function (p) { return ARCHIVED_DROPS.indexOf(p) < 0; });
+    return list;
   }
-  function companiesShape(u, sess) {
+  function profileOf(u, sess) {
+    return { id: u.id, email: u.email, full_name: u.full_name, name: u.full_name || u.email, role: u.role, can_see_cost: canCost(u), permissions: permsFor(u, sess), active_company_id: sess ? sess.s.companyId : null, csrf_token: sess ? sess.s.csrf : undefined };
+  }
+  function companiesShape(u, sess) {                    /* {active, companies:[{id,name,is_active,archived,role}], can_manage}: one role per person, shown on every company */
     var list = state.companies.filter(function (c) { return u.role === 'admin' ? true : u.companies.indexOf(c.id) >= 0; })
-      .map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active }; });
+      .map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active, archived: !c.is_active, role: u.role }; });
     return { active: sess.s.companyId, companies: list, can_manage: u.role === 'admin' };
   }
-  function allowedCompany(u, id) {
+  function allowedCompany(u, id) {                      /* membership only: an archived company may be opened (read-only) */
     var c = state.companies.filter(function (x) { return x.id === id; })[0];
-    return !!c && c.is_active && (u.role === 'admin' || u.companies.indexOf(id) >= 0);
+    return !!c && (u.role === 'admin' || u.companies.indexOf(id) >= 0);
   }
   function needUser(c) { if (!c.user) throw new HttpErr(401, 'Please sign in.'); return c.user; }
-  function needMgr(c) { var u = needUser(c); if (u.role === 'user') throw forbidden('Only an admin or manager can do this.'); return u; }
-  function needAdmin(c) { var u = needUser(c); if (u.role !== 'admin') throw forbidden('Only an admin can do this.'); return u; }
+  function needMgr(c) { var u = needUser(c); if (u.role === 'user') throw forbidden('You do not have permission to change this.'); return u; }
+  function needAdmin(c) { var u = needUser(c); if (u.role !== 'admin') throw forbidden('Only an administrator can do that.'); return u; }
   function cid(c) { return c.sess.s.companyId; }
   function bucket(id) { return state.data[id]; }
   function data(c) { return state.data[cid(c)]; }
@@ -156,7 +196,7 @@ function createServer(opts) {
   }
   function strip(rec, u) {
     var r = clone(rec);
-    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; }); }
+    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; delete i.fixed_rate; delete i.markup_pct; }); }
     return r;
   }
   function audit(c, action, entity, entityId, detail) {
@@ -186,7 +226,7 @@ function createServer(opts) {
     checkLock: checkLock, checkKeys: checkKeys, str: str, field: field, strip: strip,
     bad: bad, forbidden: forbidden, notFound: notFound, conflict: conflict, HttpErr: HttpErr,
     stampNow: stampNow, uuid: uuid, today: today, round2: round2, clone: clone, isObj: isObj, audit: audit,
-    profileOf: profileOf, companiesShape: companiesShape, allowedCompany: allowedCompany, userOf: userOf,
+    profileOf: profileOf, companiesShape: companiesShape, allowedCompany: allowedCompany, userOf: userOf, permsFor: permsFor,
     lib: { SalesUtils: SalesUtils, Totals: Totals }
   };
 
@@ -207,6 +247,10 @@ function createServer(opts) {
 
   /* ---------------- dispatch ---------------- */
   function send(res, status, body, extraHeaders) {
+    if (body && body._raw) {                              /* a binary answer (logo, document): { _raw: Buffer, type, headers } */
+      var rh = Object.assign({ 'Content-Type': body.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' }, body.headers || {}, extraHeaders || {});
+      res.writeHead(status, rh); res.end(body._raw); return;
+    }
     var text = body === undefined || body === null ? '' : JSON.stringify(body);
     var h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     if (extraHeaders) Object.keys(extraHeaders).forEach(function (k) { h[k] = extraHeaders[k]; });
@@ -234,11 +278,13 @@ function createServer(opts) {
   function handleApi(req, res, urlObj) {
     var p = urlObj.pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
     var chunks = [], size = 0, aborted = false;
-    req.on('data', function (d) { size += d.length; if (size > 1048576) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
+    var multi = /^multipart\/form-data/i.test(String(req.headers['content-type'] || '')), cap = multi ? 8 * 1048576 : 1048576;
+    req.on('data', function (d) { size += d.length; if (size > cap) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
     req.on('end', function () {
       if (aborted) return;
-      var raw = Buffer.concat(chunks).toString('utf8'), body, parseErr = false;
-      if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
+      var buf = Buffer.concat(chunks), raw = multi ? '' : buf.toString('utf8'), body, parseErr = false, mp = null;
+      if (multi) { mp = parseMultipart(buf, String(req.headers['content-type'])); if (!mp) parseErr = true; else body = mp.fields; }
+      else if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
       var method = req.method.toUpperCase();
       if (p.indexOf('_mock/') === 0) return control(req, urlObj, p, body || {}, res);
       var delay = parseInt(urlObj.query.delay || req.headers['x-mock-delay'] || '0', 10) || 0;
@@ -255,13 +301,13 @@ function createServer(opts) {
             var code = parseInt(fs0, 10); finish(code);
             return send(res, code, code === 422 ? { error: 'Please correct the highlighted fields.', fields: { name: 'Mock failure.' } } : { error: code >= 500 ? 'The server had a problem.' : 'Mock failure.' });
           }
-          if (parseErr) throw bad('Send valid JSON.');
           if (method !== 'GET' && method !== 'HEAD') {
-            if (raw && !/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw bad('Send JSON.');
+            if (raw && !/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw new HttpErr(415, 'Send JSON.');
             var origin = req.headers.origin;
             if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) throw forbidden('Request refused: other site.');
-            if (p !== 'auth/login' && req.headers['x-requested-with'] !== 'XMLHttpRequest') throw forbidden('Request refused.');
+            if (req.headers['x-requested-with'] !== 'XMLHttpRequest') throw forbidden('Request refused.');           /* sign-in included */
           }
+          if (parseErr) throw bad(multi ? 'Send a valid form upload.' : 'Send valid JSON.');
           var found = null, params = {};
           for (var i = 0; i < routes.length && !found; i++) {
             var r = routes[i]; if (r.method !== method) continue;
@@ -273,17 +319,25 @@ function createServer(opts) {
             var any = routes.some(function (r2) { return r2.re.test(p); });
             throw new HttpErr(any ? 405 : 404, any ? 'Method not allowed.' : 'No such route.');
           }
-          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, sess: sessionOf(req), user: null };
+          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, file: mp ? mp.file : null, multipart: !!mp, multi: multiOf(mp), sess: sessionOf(req), user: null };
           c.user = c.sess ? userOf(c.sess) : null;
           if (p !== 'auth/login') {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
             if (csrfOn && method !== 'GET' && method !== 'HEAD' && req.headers['x-csrf-token'] !== c.sess.s.csrf) throw forbidden('Request refused (CSRF token).');
             if (!found.open) {
+              var mine = state.companies.filter(function (x) { return x.id === c.sess.s.companyId; })[0];
+              if (!mine || !allowedCompany(c.user, mine.id)) throw forbidden('You have not been given access to any company yet. Ask an administrator.');
               var hc = req.headers['x-estimator-company'];
-              if (hc !== undefined && String(c.sess.s.companyId) !== String(hc)) throw conflict('You switched company in another tab. Reload this page.', 'company_changed');
+              if (hc !== undefined && String(c.sess.s.companyId) !== String(hc)) throw conflict('You switched company in another tab or window. Reload this page.', 'company_changed');
+              if (method !== 'GET' && method !== 'HEAD' && !mine.is_active) throw forbidden('This company is archived. It can be viewed but not changed.');
             }
           }
           var result = found.handler(c, params, res2);
+          if (result && result._raw && !Buffer.isBuffer(result._raw)) {
+            finish(result._raw.status || 200);
+            var rh = Object.assign({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, result._raw.headers || {});
+            res.writeHead(result._raw.status || 200, rh); return res.end(result._raw.body);
+          }
           if (result && result._status) { out.status = result._status; out.body = result.body === undefined ? null : result.body; } else out.body = result;
           if (res2.cookie) out.headers = { 'Set-Cookie': res2.cookie };
           finish(out.status);

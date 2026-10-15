@@ -8,6 +8,7 @@
  *   Store.list(entity, query)       -> { rows, total }          Store.get(entity, id)
  *   Store.save(entity, record, {expectedUpdatedAt})   no id = POST, id = PATCH/PUT with expected_updated_at (409 -> StaleError)
  *   Store.remove(entity, id, {reason, expectedUpdatedAt})        Store.action(entity, id, name, payload, {method})
+ *   Store.upload(entity, id, name, formData, {method, expectStale})   multipart POST (logo, documents): Store.upload('settings', null, 'logo', fd)
  *   Store.preview(quote, {quoteId, reprice})                      server totals (role without cost); latest call wins
  *   Store.useServer(['customers'])  flip entities from the local blob to the server (default: none)
  *   Store.on('busy' | 'error' | 'unauth' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
@@ -73,6 +74,8 @@
     bomGroups:      { path: 'bom-groups', serverOnly: true },
     bomTemplates:   { path: 'bom-templates', update: 'PUT', local: 'boms', prefix: 't' },
     pricelists:     { path: 'pricelists', local: 'pricelists', prefix: 'pl' },
+    prices:         { path: 'prices', update: 'PUT', singleton: true },                 /* the price matrix: GET prices, PUT prices {cells:[...]} (js/srv-masters.js) */
+    sellPrices:     { path: 'sell-prices', serverOnly: true },                           /* role user: sell rates instead of cost */
     users:          { path: 'users', serverOnly: true },
     companies:      { path: 'companies', serverOnly: true },
     settings:       { path: 'settings', singleton: true, serverOnly: true },
@@ -81,7 +84,7 @@
     activity:       { path: 'activity', serverOnly: true },
     sellPrices:     { path: 'sell-prices', serverOnly: true }
   };
-  var SERVER_KEYS = ['id', 'created_at', 'created_by', 'updated_at', 'updated_by'];   /* never sent back with a save */
+  var SERVER_KEYS = ['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'quote_count', 'doc_count'];   /* never sent back with a save (quote_count / doc_count: read-only counters on a customer row) */
   var ROLE_PERMS = {
     admin:   ['view', 'quote', 'view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company', 'edit_profile', 'sales_admin'],
     manager: ['view', 'quote', 'view_cost', 'edit_masters', 'sales_admin'],
@@ -324,7 +327,7 @@
     var write = method !== 'GET';
     var url = S.apiBase + '/' + path.replace(/^\/+/, '') + buildQuery(o.query);
     var retries = write ? 0 : (typeof o.retries === 'number' ? o.retries : cfg.retries);
-    o.expectUpdatedAt = !!(o.body && isObj(o.body) && o.body.expected_updated_at);
+    o.expectUpdatedAt = !!o.expectStale || !!(o.body && isObj(o.body) && o.body.expected_updated_at);
     setBusy(1);
     var p = acquire().then(function () {
       var n = 0;
@@ -608,6 +611,23 @@
     p.then(clear, clear);
     return p;
   };
+  /* Store.upload('settings', null, 'logo', formData) -> POST settings/logo as multipart/form-data (the browser sets the boundary).
+     Store.upload('customers', 7, 'documents', formData) -> POST customers/7/documents.  A 409 on a form that carries expected_updated_at is a StaleError. */
+  S.upload = function (entity, id, name, formData, opts) {
+    opts = opts || {};
+    var c = entityCfg(entity);
+    if (!S.usesServer(entity)) return Promise.reject(new LocalError('Uploads need the server, and data of type ' + entity + ' is still local.'));
+    var method = (opts.method || 'POST').toUpperCase();
+    var path = pathOf(c, id, name);
+    var key = 'save:' + entity + ':' + (id === undefined || id === null || id === '' ? 'one' : id);
+    return serial(key, function () {
+      return request(method, path, { body: formData, form: true, expectStale: !!opts.expectStale, quiet: opts.quiet, timeout: opts.timeout }).then(function (r) {
+        var out = stamp(unwrap(r.data, c.wrap));
+        emit('saved', { entity: entity, record: out, action: name, raw: r.data });
+        return out;
+      });
+    });
+  };
   /* server totals for a quote (what save would store). Only the newest call matters: an older one that is still open is dropped. */
   S.preview = function (quote, opts) {
     opts = opts || {};
@@ -776,7 +796,7 @@
   };
 
   /* a bad entity name or a local-driver error is a rejected promise, never a thrown exception */
-  ['list', 'get', 'save', 'remove', 'action', 'preview'].forEach(function (name) {
+  ['list', 'get', 'save', 'remove', 'action', 'upload', 'preview'].forEach(function (name) {
     var inner = S[name];
     S[name] = function () { try { return inner.apply(S, arguments); } catch (e) { return Promise.reject(e); } };
   });

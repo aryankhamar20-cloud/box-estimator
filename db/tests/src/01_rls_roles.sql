@@ -348,3 +348,58 @@ begin
   perform estimator_test.eq(estimator_test.n('select 1 from storage.objects where bucket_id = ''estimator-files'''), 0::bigint, 'X reads no file');
   perform estimator_test.as_owner();
 end $$;
+
+-- ── 1.10 v_customers: the customers list with quote_count and doc_count (same RLS as the tables, SELECT only) ──
+do $$
+declare c1 bigint := estimator_test.g('c1'); c2 bigint := estimator_test.g('c2'); cu bigint := estimator_test.g('c1_cust'); cu2 bigint := estimator_test.g('c2_cust');
+  q3 jsonb; r record;
+begin
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  perform estimator.save_quote(c1, null, null, estimator_test.qin(estimator_test.g('c1_p1'), estimator_test.g('c1_b1'), 1, jsonb_build_object('customer_id', cu)));
+  perform estimator.save_quote(c1, null, null, estimator_test.qin(estimator_test.g('c1_p1'), estimator_test.g('c1_b1'), 1, jsonb_build_object('customer_id', cu)));
+  q3 := estimator.save_quote(c1, null, null, estimator_test.qin(estimator_test.g('c1_p1'), estimator_test.g('c1_b1'), 1, jsonb_build_object('customer_id', cu)))->'quote';
+  perform estimator.set_quote_status(c1, (q3->>'id')::bigint, (q3->>'updated_at')::timestamptz, 'void', 'duplicate');     -- a void quote is not counted
+  perform estimator_test.as_user(estimator_test.u('m2'));
+  perform estimator.save_quote(c2, null, null, estimator_test.qin(estimator_test.g('c2_p1'), estimator_test.g('c2_b1'), 1, jsonb_build_object('customer_id', cu2)));
+  perform estimator_test.as_owner();
+  insert into estimator.customer_documents (company_id, customer_id, doc_type, title, storage_path, mime_type, size_bytes, sha256)
+  values (c1, cu, 'PAN Card', 'live', c1 || '/customers/' || cu || '/' || gen_random_uuid() || '.pdf', 'application/pdf', 10, repeat('b', 64)),
+         (c1, cu, 'GST Certificate', 'also live', c1 || '/customers/' || cu || '/' || gen_random_uuid() || '.pdf', 'application/pdf', 10, repeat('c', 64));
+  insert into estimator.customer_documents (company_id, customer_id, doc_type, title, storage_path, mime_type, size_bytes, sha256, void_at, void_reason)
+  values (c1, cu, 'Other', 'voided', c1 || '/customers/' || cu || '/' || gen_random_uuid() || '.pdf', 'application/pdf', 10, repeat('d', 64), now(), 'wrong file');
+  insert into estimator.customer_documents (company_id, customer_id, doc_type, title, storage_path, mime_type, size_bytes, sha256)
+  values (c2, cu2, 'Other', 'other company', c2 || '/customers/' || cu2 || '/' || gen_random_uuid() || '.pdf', 'application/pdf', 10, repeat('e', 64));
+
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  select * into r from estimator.v_customers where id = cu;
+  perform estimator_test.eq(r.quote_count, 2, 'U1 sees quote_count 2 (3 quotes, one void)');
+  perform estimator_test.eq(r.doc_count, 2, 'U1 sees doc_count 2 (3 documents, one void)');
+  perform estimator_test.eq(r.name, 'Cust 1', 'the customer columns come with it');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_customers where company_id = %s', c2)), 0::bigint, 'U1 sees no customer of C2 in the list');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_customers where id = %s', cu2)), 0::bigint, 'nor by id');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_customers where company_id = %s', c1)),
+                            (select count(*) from estimator.customers where company_id = c1), 'one row per customer of C1 (the counters add no duplicates)');
+  perform estimator_test.eq(estimator_test.val(format('select quote_count::text from estimator.v_customers where company_id = %s and id <> %s limit 1', c1, cu)), '0', 'a customer without quotes has 0');
+  -- order of the list: name asc, id asc (the API sorts; the view returns every row once)
+  perform estimator_test.fails(format('insert into estimator.v_customers (company_id, name) values (%s, ''x'')', c1), '42501', null);
+  perform estimator_test.fails(format('update estimator.v_customers set name = ''x'' where id = %s', cu), '42501', null);
+  perform estimator_test.fails(format('delete from estimator.v_customers where id = %s', cu), '42501', null);
+  -- the columns the document list needs: void_at, void_reason, sha256 are readable by a user
+  perform estimator_test.eq(estimator_test.n(format('select void_at, void_reason, sha256, created_at, created_by from estimator.customer_documents where customer_id = %s and void_at is not null and void_reason = ''wrong file'' and sha256 = repeat(''d'', 64)', cu)), 1::bigint, 'U1 reads void_at, void_reason and sha256 of a document');
+  -- the manager of C2 sees C2 only, with its own count
+  perform estimator_test.as_user(estimator_test.u('m2'));
+  perform estimator_test.eq(estimator_test.val(format('select quote_count || ''/'' || doc_count from estimator.v_customers where id = %s', cu2)), '1/1', 'M2 sees 1 quote and 1 document of its customer');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_customers where company_id = %s', c1)), 0::bigint, 'M2 sees nothing of C1');
+  -- a login without access sees nothing; anon cannot even select
+  perform estimator_test.as_user(estimator_test.u('x'));
+  perform estimator_test.eq(estimator_test.n('select 1 from estimator.v_customers'), 0::bigint, 'X sees no customer');
+  perform estimator_test.as_anon();
+  perform estimator_test.fails('select 1 from estimator.v_customers', '42501', null);
+  perform estimator_test.as_owner();
+  perform estimator_test.ok(not has_table_privilege('authenticated', 'estimator.v_customers', 'insert')
+                            and not has_table_privilege('authenticated', 'estimator.v_customers', 'update')
+                            and not has_table_privilege('authenticated', 'estimator.v_customers', 'delete')
+                            and has_table_privilege('authenticated', 'estimator.v_customers', 'select'), 'v_customers: SELECT only');
+  -- nobody deletes a customer, anywhere (archive only: is_active)
+  perform estimator_test.ok(not has_table_privilege('authenticated', 'estimator.customers', 'delete'), 'no DELETE on customers for the API roles');
+end $$;

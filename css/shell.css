@@ -58,6 +58,7 @@ body.o-home-open .o-menu, body.o-home-open .o-brand { visibility: hidden; }
 .co-dd-item.on { background: var(--odoo-primary-bg-subtle) !important; color: var(--odoo-primary-text); font-weight: 500; }
 .co-dd-item .co-ck { margin-left: auto; color: var(--o-action); }
 .co-dd-item .co-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-dd-item .co-role { flex-shrink: 0; padding: 1px 8px; border-radius: 800px; font-size: 11px; font-weight: 500; line-height: 16px; text-transform: capitalize; background: var(--sec-lt); color: var(--sec-dk); }
 .co-dd-add { color: var(--o-link); font-weight: 500; }
 .recent-hd { padding: 8px 16px; font-size: var(--odoo-fs-small); font-weight: 500; color: var(--o-text3); border-bottom: 1px solid var(--o-border); }
 .recent-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; cursor: pointer; font-size: 14px; color: var(--o-text); }
@@ -288,6 +289,15 @@ kbd, .cmd-kbd { display: inline-block; font-family: var(--ft); font-size: var(--
 .sl-link { color: var(--o-action); text-decoration: none; }
 .sl-link:hover { text-decoration: underline; }
 [hidden].sl-err, [hidden].sl-caps, [hidden].sl-msg { display: none; }
+.sl-note { text-align: center; margin-top: 8px; font-size: 13px; color: var(--o-text-muted, var(--o-text)); }
+/* Users page (server mode): one-time password box + small helpers */
+.srv-secret { display: block; margin: 8px 0; padding: 10px 12px; font: 600 17px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; word-break: break-all; user-select: all; background: var(--o-action-lt); border: 1px dashed var(--o-action); border-radius: var(--r3); }
+.srv-pw-row { display: flex; gap: 6px; align-items: center; }
+.srv-pw-row .finp { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.srv-checks { display: flex; flex-direction: column; gap: 6px; }
+.srv-checks label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.srv-hint { font-size: 12.5px; color: var(--o-text-muted, var(--o-text)); margin-top: 4px; }
+.srv-acct { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .boot-screen { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; background: var(--o-bg); padding: var(--safe-t) 16px var(--safe-b); }
 .boot-card { width: min(380px, 100%); text-align: center; background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); padding: 32px; }
 .boot-title { margin-top: 12px; font-size: var(--odoo-fs-h2); font-weight: 500; color: var(--o-heading); }

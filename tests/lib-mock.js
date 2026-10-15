@@ -54,7 +54,11 @@ function makeClient(base) {
     login: function (who) {
       return c.req('POST', 'auth/login', ACCOUNTS[who], { noCompany: true }).then(function (r) { if (r.status === 200) { csrf = r.body.csrf_token; company = r.body.active_company_id; } return r; });
     },
-    setCompany: function (id) { company = id; }
+    loginWith: function (email, password) {      /* any account (e.g. a user the test just created) */
+      return c.req('POST', 'auth/login', { email: email, password: password }, { noCompany: true }).then(function (r) { if (r.status === 200) { csrf = r.body.csrf_token; company = r.body.active_company_id; } return r; });
+    },
+    setCompany: function (id) { company = id; },
+    setCsrf: function (t) { csrf = t; }
   };
   return c;
 }
