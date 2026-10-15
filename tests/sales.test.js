@@ -462,5 +462,126 @@ t('fmtMoney2 gives paise with Indian grouping', function () {
 });
 t('fmtMoney2 survives garbage', function () { eq(S.fmtMoney2('x'), '0.00'); eq(S.fmtMoney2(null), '0.00'); eq(S.fmtMoney2(undefined), '0.00'); eq(S.fmtMoney2(Infinity), '0.00'); });
 
+console.log('Fix-A: counter follows only auto numbers (Q2-M3)');
+t('a hand-typed number (qnoManual) never raises the counter or the suggestion', function () {
+  var quotes = [{ id: 1, qno: 'Q-0001' }, { id: 2, qno: 'Q-9999', qnoManual: true }];
+  eq(S.lastQuoteSeq(1, quotes, 'Q'), 1);
+  eq(S.nextQuoteNo(1, quotes, 'Q').no, 'Q-0002');
+  var c = S.migrateQuoteCounters({}, 'Q'); c.quoteBy.Q = 1;
+  S.noteQuoteSaved(c, quotes, 'Q', 'Q-0002', 3, true);              // saved by hand: counter stays
+  eq(S.getQuoteCounter(c, 'Q'), 1);
+  S.noteQuoteSaved(c, quotes, 'Q', 'Q-0002', 3, false);             // the auto number: counter moves
+  eq(S.getQuoteCounter(c, 'Q'), 2);
+});
+t('the suggestion skips a number a hand-typed quote already uses', function () {
+  var quotes = [{ id: 1, qno: 'Q-0001' }, { id: 2, qno: 'Q-0002', qnoManual: true }, { id: 3, qno: 'Q-0003', qnoManual: true }];
+  eq(S.nextQuoteNo(1, quotes, 'Q').no, 'Q-0004');
+  eq(S.nextQuoteNo(1, quotes, 'Q').seq, 4);
+});
+t('old quotes without the flag still count (nothing is reused)', function () { eq(S.nextQuoteNo(0, [{ id: 1, qno: 'Q-0010' }], 'Q').no, 'Q-0011'); });
+
+console.log('Fix-A: restore invoice after the quote changed (Q2-H5)');
+t('restore refused when the quote total, its saved totals or its save stamp changed after the invoice', function () {
+  var q = { id: 7, status: 'won', qno: 'Q-7', savedAt: 'A', totals: { subtotal: 1000, taxable: 1000, gst: 180, payable: 1180, cost: 800 } };
+  var inv = { id: 1, no: 'INV/2026-27/0001', qid: 7, void: true, amount: 1180, quoteSavedAt: 'A', totals: JSON.parse(JSON.stringify(q.totals)) };
+  eq(S.restoreInvoiceCheck(inv, q, [inv]).ok, true, 'unchanged quote');
+  var q2 = JSON.parse(JSON.stringify(q)); q2.totals.payable = 1500; q2.totals.taxable = 1271;
+  var r = S.restoreInvoiceCheck(inv, q2, [inv]);
+  eq(r.ok, false); eq(r.error, 'Quote changed after this invoice: create a new invoice');
+  var q3 = JSON.parse(JSON.stringify(q)); q3.savedAt = 'B';                       // saved again with the same total
+  eq(S.restoreInvoiceCheck(inv, q3, [inv]).ok, false, 'save stamp');
+  var q4 = JSON.parse(JSON.stringify(q)); q4.status = 'invoiced'; q4.updatedAt = 'later';   // status moves are not content changes
+  eq(S.restoreInvoiceCheck(inv, q4, [inv]).ok, true, 'status / updatedAt only');
+  var old = { id: 2, qid: 7, void: true, amount: 1180 };                          // legacy invoice: amount only
+  eq(S.restoreInvoiceCheck(old, q, [old]).ok, true); eq(S.restoreInvoiceCheck(old, q2, [old]).ok, false);
+});
+
+console.log('Fix-A: validity text (Q2-L6)');
+t('"31 Dec" is a date, not 31 days; days / weeks / months still work; unknown text = no expiry', function () {
+  eq(S.parseValidityDays('31 Dec'), null); eq(S.parseValidityDays('Dec 31'), null);
+  eq(S.parseValidityDays('3 weeks'), 21); eq(S.parseValidityDays('2 months'), 60); eq(S.parseValidityDays('10 days'), 10);
+  eq(S.parseValidityDays('whenever'), null); eq(S.parseValidityDays('10 foo'), null);
+  eq(S.validityEnd('2026-12-20', '31 Dec'), '2026-12-31');
+  eq(S.validityEnd('2026-12-20', '5 Jan'), '2027-01-05');                        // no year: next time that date comes
+  eq(S.validityEnd('2026-10-01', '15 Nov 2027'), '2027-11-15');
+  eq(S.validityEnd('2026-10-01', '31/12/2026'), '2026-12-31'); eq(S.validityEnd('2026-10-01', '2026-12-31'), '2026-12-31');
+  eq(S.validityEnd('2026-10-01', '30 Days'), '2026-10-31'); eq(S.validityEnd('2026-10-01', 'ASAP'), '');
+  eq(S.validityEnd('2026-10-01', '31 Feb'), '');                                 // not a real date: no expiry
+  eq(S.daysLeft('2026-12-20', '31 Dec', '2026-12-25'), 6); eq(S.daysLeft('2026-12-20', 'ASAP', '2026-12-25'), null);
+  eq(S.isExpiringSoon(S.daysLeft('2026-12-20', '31 Dec', '2026-12-25'), 7), true);
+});
+
+console.log('Fix-A: purchase progress (Q2-L1)');
+t('part-received quantity = partial with a percentage; nothing = pending; all = complete', function () {
+  var p = { items: [{ qty: 10, rcvd: 4 }, { qty: 10, rcvd: 0 }] };
+  var g = S.purchaseProgress(p);
+  eq(g.status, 'partial'); eq(g.pct, 20); eq(g.received, 4); eq(g.ordered, 20); eq(g.linesDone, 0);
+  eq(S.purchaseProgress({ items: [{ qty: 3, rcvd: 0 }] }).status, 'pending');
+  eq(S.purchaseProgress({ items: [{ qty: 3, rcvd: 3 }, { qty: 2.5, rcvd: 9 }] }).status, 'complete');   // over-received is capped
+  eq(S.purchaseProgress({ items: [{ qty: 14.5, rcvd: 14.5 }] }).status, 'complete');
+  eq(S.purchaseProgress({ items: [] }).status, 'pending');
+});
+t('a PO is flagged only when the quote content changed (items, brands, quantities, rates)', function () {
+  var a = { boms: [{ qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 2, rate: 50, cr: null }] }] };
+  var b = JSON.parse(JSON.stringify(a));
+  eq(S.quoteChangedForPO(a, b), false);
+  b.title = 'x'; b.customer = 'y'; eq(S.quoteChangedForPO(a, b), false);
+  b.boms[0].items[0].qty = 3; eq(S.quoteChangedForPO(a, b), true);
+  b = JSON.parse(JSON.stringify(a)); b.boms[0].qty = 2; eq(S.quoteChangedForPO(a, b), true);
+});
+
+console.log('Fix-A: who may edit / delete a quote (Q2-L9)');
+t('role user edits and deletes only its own drafts; old quotes without owner: admin / manager only', function () {
+  var own = { id: 1, status: 'draft', createdBy: 'u9' }, other = { id: 2, status: 'draft', createdBy: 'u1' }, old = { id: 3, status: 'draft' };
+  eq(S.canEditQuote('user', 'u9', own), true); eq(S.canEditQuote('user', 'u9', other), false); eq(S.canEditQuote('user', 'u9', old), false);
+  eq(S.canEditQuote('user', 'u9', { id: 4, status: 'sent', createdBy: 'u9' }), false, 'only drafts');
+  eq(S.canEditQuote('user', 'u9', { id: 5, status: 'void', createdBy: 'u9' }), false);
+  ['admin', 'manager'].forEach(function (r) { eq(S.canEditQuote(r, 'x', other), true); eq(S.canEditQuote(r, 'x', old), true); eq(S.canEditQuote(r, 'x', { status: 'void' }), false); });
+  eq(S.canEditQuote('user', undefined, own), false); eq(S.canEditQuote(undefined, 'u9', own), true, 'unknown role = user');
+  eq(S.canDeleteDraft('user', 'u9', own, false, false), true); eq(S.canDeleteDraft('user', 'u9', other, false, false), false);
+  eq(S.canDeleteDraft('user', 'u9', own, true, false), false, 'has an invoice'); eq(S.canDeleteDraft('user', 'u9', own, false, true), false, 'has a purchase list');
+  eq(S.canDeleteDraft('manager', 'm', other, false, false), true);
+});
+
+console.log('Fix-A: quote CSV money columns (Q2-L13)');
+t('subtotal, freight, other, discount, GST, round-off and payable are separate columns', function () {
+  eq(S.QUOTE_CSV_MONEY.join('|'), 'Subtotal|Freight|Other|Discount %|Discount|Taxable|GST %|GST|Round-off|Payable');
+  var q = { totals: { subtotal: 1000, freight: 50, other: 20, discount: 100, discountPct: 10, taxable: 970, gstEnabled: true, gstRate: 18, gst: 174.6, roundOff: 0.4, payable: 1145 } };
+  eq(S.quoteCsvMoney(q, 1145).join('|'), '1000|50|20|10|100|970|18|174.6|0.4|1145');
+  eq(S.quoteCsvMoney(q, 1145).length, S.QUOTE_CSV_MONEY.length);
+  var legacy = { sell: 1070, freight: 50, other: 20, discAmt: 100, discount: 10, gst: true, gstRate: 18, gstAmt: 174.6, final: 1145 };
+  var r = S.quoteCsvMoney(legacy, 1145);
+  eq(r[0], 1000); eq(r[5], 970); eq(r[8], 0.4); eq(r.length, 10);
+  var nogst = S.quoteCsvMoney({ totals: { subtotal: 100, freight: 0, other: 0, discount: 0, discountPct: 0, taxable: 100, gstEnabled: false, gstRate: 18, gst: 0, roundOff: 0, payable: 100 } }, 100);
+  eq(nogst[6], 0); eq(nogst[7], 0);
+});
+
+console.log('Fix-A: partial print label (Q1-12)');
+t('"Partial quotation: BOM 1 and 3 of 3"; a full print has no label', function () {
+  eq(S.partialLabel([0, 2], 3), 'Partial quotation: BOM 1 and 3 of 3');
+  eq(S.partialLabel([2, 0], 3), 'Partial quotation: BOM 1 and 3 of 3');
+  eq(S.partialLabel([1], 3), 'Partial quotation: BOM 2 of 3');
+  eq(S.partialLabel([0, 1, 3], 4), 'Partial quotation: BOM 1, 2 and 4 of 4');
+  eq(S.partialLabel([0, 1, 2], 3), ''); eq(S.partialLabel([], 3), ''); eq(S.partialLabel(undefined, 3), '');
+});
+
+console.log('Fix-A: activity log format (Q2-M6)');
+t('entries carry an ISO time and the user name, show the year, and keep the newest 1000', function () {
+  var e = S.logEntry('Saved Q-1', 'Asha', new Date(2026, 9, 15, 14, 5, 0));
+  eq(e.msg, 'Saved Q-1'); eq(e.by, 'Asha'); eq(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(e.at), true);
+  eq(e.ts, '15 Oct 2026, 14:05'); eq(S.logLine(e), '15 Oct 2026, 14:05 · Asha');
+  eq(S.logLine({ msg: 'm', ts: '14 Oct, 10:00' }), '14 Oct, 10:00', 'old entries keep their text');
+  eq(S.logLine({ msg: 'm', at: 'garbage', ts: 'T', by: 'B' }), 'T · B'); eq(S.logLine(null), '');
+  var list = []; for (var i = 0; i < 1005; i++) S.pushLog(list, { msg: 'm' + i });
+  eq(list.length, 1000); eq(list[0].msg, 'm1004'); eq(list[999].msg, 'm5'); eq(S.LOG_MAX, 1000);
+});
+
+console.log('Fix-A: toast durations (Q4-17)');
+t('errors stay at least 8 s, others 3.2 s, longer requests are kept, never under 1.8 s', function () {
+  eq(S.toastMs('error'), 8000); eq(S.toastMs('error', 3000), 8000); eq(S.toastMs('error', 12000), 12000);
+  eq(S.toastMs('success'), 3200); eq(S.toastMs('warning'), 3200); eq(S.toastMs('info', 5000), 5000);
+  eq(S.toastMs('success', 100), 1800); eq(S.toastMs('success', undefined, 4000), 4000); eq(S.toastMs('success', 0, 0), 3200);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

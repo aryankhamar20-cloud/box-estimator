@@ -50,9 +50,6 @@
 #cnt [style*="border-radius:var(--r)"], #cnt [style*="border-radius:5px"], #cnt [style*="border-radius:6px"], #cnt [style*="border-radius:7px"] { border-radius: var(--r) !important; }
 #cnt [style*="box-shadow"]:not(.o-app-ico):not(kbd):not(.osb-wrap) { box-shadow: none !important; }
 
-/* 8. progress strip under the wizard header: the statusbar has no progress bar */
-#cnt .wiz + div[style*="height:3px"] { display: none; }
-
 /* 9. wizard / form containers that were inline-padded cards */
 #cnt .step-content { animation: fadeIn .18s var(--ease-out) both; }
 
