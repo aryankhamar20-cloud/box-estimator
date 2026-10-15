@@ -163,7 +163,7 @@ async function seedBusiness() {
   var q2 = (await m.req('POST', 'quotes', { quote: body({ title: 'Second' }) })).body.quote;
   var won = (await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: q.updated_at, status: 'won' })).body;
   var inv = (await m.req('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: won.updated_at })).body;
-  var pay = await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 100, mode: 'Cash', reference: '=REF', note: 'part' });
+  var pay = await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 100, mode: 'Cash', reference: '=REF', note: 'part', paid_on: inv.invoice_date });
   var po = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {});
   if (pay.status !== 201 || po.status !== 201) throw new Error('seed failed: ' + pay.text + ' ' + po.text);
   return { q: q, q2: q2, inv: inv, po: po.body };
