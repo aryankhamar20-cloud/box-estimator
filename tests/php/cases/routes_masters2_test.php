@@ -89,3 +89,46 @@ t('settings/logo DELETE: 204 and the new updated_at in X-Updated-At', function (
     $next = $a->patch('settings', ['expected_updated_at' => $del->headers['x-updated-at'], 'tagline' => 'Next edit without a reload']);
     T::status($next, 200, 'and is good for the next edit');
 });
+
+t('pricelists from the view v_pricelists (USE_V_PRICELISTS=1): price_count for cost roles, never for a user', function () {
+    $m0 = Env::as('manager');
+    $a = $m0->post('pricelists', ['name' => 'Dealer', 'copy_from_matrix' => true])->json();
+    $base = Env::apiWith('vpl', ['USE_V_PRICELISTS' => '1']);
+    $m = new Client($base);
+    $m->login(Env::email('manager'), Env::PASSWORDS['manager']);
+    $u = new Client($base);
+    $u->login(Env::email('user'), Env::PASSWORDS['user']);
+    Env::clearLog();
+    $list = $m->get('pricelists')->json();
+    T::eq([$list[0]['name'], $list[0]['price_count'], isset($list[0]['created_at'])], ['Dealer', 1, true], 'the manager list');
+    $reads = array_unique(array_column(array_filter(Env::dataLog(), static fn ($e) => $e['m'] === 'GET' && str_contains($e['p'], 'pricelist')), 'p'));
+    T::ok(in_array('/rest/v1/v_pricelists', $reads, true) && !in_array('/rest/v1/pricelists', $reads, true), 'read from the view: ' . json_encode(array_values($reads)));
+    foreach (Env::dataLog() as $e) { T::lacks(json_encode($e['q']['select'] ?? ''), 'pricelist_prices(count)', 'no embedded count when the view is on'); }
+    $ul = $u->get('pricelists');
+    T::lacks($ul->raw, 'price_count', 'a user: the NULL count is not sent');
+    T::ok(isset($ul->json()[0]['created_at']), 'a user still gets created_at');
+    $one = $m->get('pricelists/' . $a['id'])->json();
+    T::eq([$one['price_count'], count($one['prices'])], [1, 1], 'get one');
+    $uo = $u->get('pricelists/' . $a['id'])->json();
+    T::ok(!array_key_exists('price_count', $uo) && !array_key_exists('prices', $uo), 'get one as a user');
+    Env::clearLog();
+    $p = $m->patch('pricelists/' . $a['id'], ['expected_updated_at' => $a['updated_at'], 'notes' => 'n']);
+    T::eq([$p->status, $p->json()['price_count']], [200, 1], 'write answers come from the view too');
+    $writes = array_filter(Env::dataLog(), static fn ($e) => $e['m'] === 'PATCH');
+    T::eq(array_values(array_unique(array_column($writes, 'p'))), ['/rest/v1/pricelists'], 'the write itself went to the table');
+});
+
+t('the profile reads carry must_change_password (the password routes of P3C use it)', function () {
+    Env::setRow('profiles', ['user_id' => Env::UID['user']], ['must_change_password' => true]);
+    $c = new Client(Env::$apiBase);
+    $login = $c->login(Env::email('user'), Env::PASSWORDS['user']);
+    T::eq($login->json()['must_change_password'], true, 'sign-in answer');
+    T::eq($c->get('auth/me')->json()['must_change_password'], true, 'auth/me');
+    T::eq($c->get('bootstrap')->json()['profile']['must_change_password'], true, 'bootstrap profile');
+    $reads = array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/profiles' && $e['m'] === 'GET');
+    foreach ($reads as $e) { T::contains((string) ($e['q']['select'] ?? ''), 'must_change_password', 'the profiles read asks for the column'); }
+    T::ok(count($reads) >= 3, 'three reads checked');
+    T::eq(Env::as('manager')->get('auth/me')->json()['must_change_password'], false, 'false for everybody else');
+    Env::setRow('profiles', ['user_id' => Env::UID['user']], ['must_change_password' => false]);
+    T::eq($c->get('auth/me')->json()['must_change_password'], false, 'and follows the database on the next read');
+});

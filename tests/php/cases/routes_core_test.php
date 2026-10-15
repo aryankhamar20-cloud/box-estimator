@@ -67,11 +67,11 @@ t('companies: create, rename, archive, last active company', function () {
 t('users: list shows roles and companies', function () {
     $j = Env::as('admin')->get('users')->json();
     $by = array_column($j, null, 'email');
-    T::eq(array_keys($by['manager@test.local']), ['id', 'email', 'full_name', 'role', 'is_active', 'companies', 'created_at'], 'shape');
+    T::eq(array_keys($by['manager@test.local']), ['id', 'email', 'full_name', 'role', 'is_active', 'must_change_password', 'companies', 'created_at'], 'shape');
     T::eq($by['manager@test.local']['companies'], [1, 2, 3], 'manager companies');
     T::eq($by['user2@test.local']['companies'], [2], 'user2 companies');
     T::eq($by['inactive@test.local']['is_active'], false, 'inactive shown');
-    T::lacks(json_encode($j), 'password', 'no password anywhere');
+    T::lacks(json_encode($j), '"password"', 'no password anywhere (only the flag must_change_password)');
 });
 
 t('users: create a new login (Auth admin API for the login, the admin\'s own token for the rows)', function () {
