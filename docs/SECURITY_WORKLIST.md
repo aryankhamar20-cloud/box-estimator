@@ -10,12 +10,12 @@ The scanner is static and tolerant: **UNSAFE** means "no or wrong protection for
 |---|---:|
 | UNSAFE | 0 |
 | REVIEW | 28 |
-| SAFE | 1769 |
+| SAFE | 1770 |
 
 | Kind | UNSAFE | REVIEW | SAFE |
 |---|---:|---:|---:|
 | handler | 0 | 12 | 56 |
-| html | 0 | 8 | 1668 |
+| html | 0 | 8 | 1669 |
 | sink | 0 | 0 | 23 |
 | style | 0 | 3 | 17 |
 | url | 0 | 0 | 2 |
@@ -38,7 +38,7 @@ The scanner is static and tolerant: **UNSAFE** means "no or wrong protection for
 
 | Function | File:line | UNSAFE | REVIEW | SAFE |
 |---|---|---:|---:|---:|
-| `_osbHtml` | js/app.js:1171 | 0 | 7 | 30 |
+| `_osbHtml` | js/app.js:1171 | 0 | 7 | 31 |
 | `sum` | js/app.js:4246 | 0 | 3 | 2 |
 | `rowActions` | js/app.js:885 | 0 | 2 | 15 |
 | `_tb` | js/app.js:1104 | 0 | 2 | 5 |
@@ -189,4 +189,4 @@ The scanner is static and tolerant: **UNSAFE** means "no or wrong protection for
 
 ## SAFE
 
-1769 findings were classified SAFE and are not listed.
+1770 findings were classified SAFE and are not listed.

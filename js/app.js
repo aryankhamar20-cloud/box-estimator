@@ -495,13 +495,13 @@ function rManageUsers() {
     var role = SafeUI.role(u.role);                               // only admin | manager | user is ever shown or used
     var roleColors = {Admin:'var(--A)',Manager:'var(--info)',Sales:'var(--ok)',Viewer:'var(--o-text3)'};   // (keys never match the lower-case roles: same grey badge as before)
     var rc = Safe.css(Object.prototype.hasOwnProperty.call(roleColors,role)?roleColors[role]:'')||'var(--o-text3)';
-    return '<tr onclick="'+Safe.call('openEditUser',u.id)+'" style="cursor:pointer">'+
+    return '<tr tabindex="0" role="link" onclick="'+Safe.call('openEditUser',u.id)+'" style="cursor:pointer">'+
       '<td><div class="user-avatar" style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
       '<td><div class="fw7">'+esc(u.name)+'</div>'+(u.email?'<div class="tx-xs tx-m">'+esc(u.email)+'</div>':'')+
       '</td>'+
       '<td><span class="badge" style="background:'+rc+'22;color:'+rc+';border-color:'+rc+'44">'+esc(role)+'</span></td>'+
-      '<td class="tx-sm">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="tag">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
-      '<td class="td-c"><span class="badge '+(u.pin?'badge-ok':'badge-neu')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
+      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="tag">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
+      '<td class="td-c ph-hide"><span class="badge '+(u.pin?'badge-ok':'badge-neu')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
       '<td onclick="event.stopPropagation()" class="td-actions">'+
         '<button class="xs bG" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">Edit</button> '+
         (USERS.length>1?'<button class="xs bR" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">Del</button>':'')+
@@ -514,9 +514,9 @@ function rManageUsers() {
       '<button class="bA" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>'+
     '</div>'+
     '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
-      '<table class="mod-table"><thead><tr>'+
-        '<th scope="col" style="width:44px"></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
-        '<th scope="col">Companies</th><th scope="col" style="width:90px" class="td-c">PIN</th><th scope="col" style="width:110px">Actions</th>'+
+      '<table class="mod-table compact"><thead><tr>'+
+        '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
+        '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
     '<div class="notice" style="margin-top:10px"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
@@ -852,6 +852,7 @@ var _SVG_PATHS = {
   template: '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9"/>',
   list:     '<path d="M4 5h12M4 10h12M4 15h7"/>',
   product:  '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 7v6M7 10h6"/>',
+  refresh:  '<path d="M3 10a7 7 0 0112-4.9L17 7M17 10a7 7 0 01-12 4.9L3 13M17 3v4h-4M3 17v-4h4"/>',
   more:     '<circle cx="4.5" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
   lock:     '<rect x="4" y="9" width="12" height="8.5" rx="1.5"/><path d="M7 9V6.5a3 3 0 016 0V9"/>',
   book:     '<path d="M3 4.5A1.5 1.5 0 014.5 3H10v14H4.5A1.5 1.5 0 013 15.5zM17 4.5A1.5 1.5 0 0015.5 3H10v14h5.5a1.5 1.5 0 001.5-1.5z"/>',
@@ -1168,28 +1169,28 @@ function _osbHtml(cfg) {
   var ph   = cfg.placeholder || 'Search…';
   var afs  = cfg.activeFilters || [];
   var pills = afs.map(function(af) {
-    return '<span class="osb-pill" onclick="'+Safe.raw(af.remove)+'">'+esc(af.label)+'<span class="osb-pill-close">×</span></span>';
+    return '<button type="button" class="osb-pill" onclick="'+Safe.raw(af.remove)+'" aria-label="Remove filter: '+esc(af.label)+'">'+esc(af.label)+'<span class="osb-pill-close" aria-hidden="true">×</span></button>';
   }).join('');
   var filterItems = (cfg.filters||[]).map(function(f) {
-    return '<div class="osb-row" onclick="'+Safe.raw(f.action)+'">'+
+    return '<button type="button" class="osb-row" onclick="'+Safe.raw(f.action)+'"'+(f.active?' aria-pressed="true"':'')+'>'+
       '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M6 10h8M9 14h2"/></svg>'+
       '<span>'+esc(f.label)+'</span>'+(f.active?'<svg viewBox="0 0 20 20" fill="currentColor"><path d="M7 10l2 2 4-4" stroke="white" stroke-width="2" fill="none"/></svg>':'')+
-    '</div>';
+    '</button>';
   }).join('');
   var groupItems = (cfg.groupBys||[]).map(function(g) {
-    return '<div class="osb-row" onclick="'+Safe.raw(g.action)+'">'+
+    return '<button type="button" class="osb-row" onclick="'+Safe.raw(g.action)+'">'+
       '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="16" height="4" rx="1"/><rect x="2" y="10" width="16" height="4" rx="1"/><rect x="2" y="16" width="10" height="2" rx="1"/></svg>'+
       '<span>'+esc(g.label)+'</span>'+
-    '</div>';
+    '</button>';
   }).join('');
   var sortItems = (cfg.sortBys||[]).map(function(s) {
-    return '<div class="osb-row" onclick="'+Safe.raw(s.action)+'">'+
+    return '<button type="button" class="osb-row" onclick="'+Safe.raw(s.action)+'"'+(s.active?' aria-pressed="true"':'')+'>'+
       '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M6 10h8M8 14h4"/></svg>'+
       '<span>'+esc(s.label)+'</span>'+(s.active?'<span class="osb-dir '+(s.dir==='asc'?'asc':'desc')+'" role="img" aria-label="'+(s.dir==='asc'?'ascending':'descending')+'"></span>':'')+
-    '</div>';
+    '</button>';
   }).join('');
   var dropdown = (filterItems||groupItems||sortItems) ? 
-    '<div class="osb-dropdown" id="'+esc(id)+'-dd" style="display:none">'+
+    '<div class="osb-dropdown" id="'+esc(id)+'-dd" style="display:none" onkeydown="if(event.key===\'Escape\'){this.style.display=\'none\';var _i=document.getElementById(\''+Safe.js(id)+'-inp\');if(_i)_i.focus()}">'+
       (filterItems?'<div class="osb-dd-section"><div class="osb-dd-title">Filters</div>'+filterItems+'</div>':'') +
       (filterItems&&groupItems?'<div class="osb-sep"></div>':'')+
       (groupItems?'<div class="osb-dd-section"><div class="osb-dd-title">Group By</div>'+groupItems+'</div>':'') +
@@ -1203,7 +1204,7 @@ function _osbHtml(cfg) {
         'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+Safe.raw(cfg.onInput)+'}).call(_e);})" '+
         'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+Safe.raw(cfg.onClear)+'}" '+
         'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
-        'onblur="setTimeout(function(){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'none\'},200)" '+
+        'onblur="setTimeout(function(){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');var w=document.getElementById(\''+Safe.js(id)+'\');if(dd&&!(w&&w.parentNode.contains(document.activeElement)))dd.style.display=\'none\'},200)" '+
       '>'+
       (val?'<button type="button" class="osb-btn osb-btn-x" title="Clear" aria-label="Clear search" onclick="'+Safe.raw(cfg.onClear)+'">×</button>':'') +
       (dropdown?'<div class="osb-divider"></div><button type="button" class="osb-btn" id="'+esc(id)+'-dd-btn" '+
@@ -1625,11 +1626,11 @@ function rQuotes() {
     '<thead><tr>'+
       sortTh('qno','Quote #','w105')+
       sortTh('customer','Customer','w190')+
-      '<th scope="col">Title</th>'+
+      '<th scope="col" class="cr-ti">Title</th>'+
       sortTh('savedAt','Date','w96')+
       sortTh('final','Amount ₹','w120 tx-r')+
-      (viewCost?'<th scope="col" class="w72 tx-r">Markup</th>':'')+
-      '<th scope="col" class="w52 tx-r">Disc</th>'+
+      (viewCost?'<th scope="col" class="w72 tx-r cr-mk">Markup</th>':'')+
+      '<th scope="col" class="w52 tx-r cr-di">Disc</th>'+
       '<th scope="col" class="w110">Status</th>'+
       '<th scope="col" class="w270">Actions</th>'+
     '</tr></thead>'+
@@ -3418,7 +3419,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<td><input type="number" class="bom-qty-in" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+Safe.num(r.qty,0)+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
         '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
-        (isC?'<span class="rate-reset" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix">&#x21BA;</span>':'')+
+        (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix" aria-label="Reset the rate to the price matrix">'+svgIcon('refresh',13)+'</button>':'')+
       '</div></td>':'')+
       '<td class="mono tx-r tT bom-sell" id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(rowSell)+'</td>'+
       '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+

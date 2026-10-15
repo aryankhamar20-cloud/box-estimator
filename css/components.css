@@ -945,3 +945,33 @@ table th.td-c, table th.tx-c { text-align: center; }
 .tag.tT.mono { color: var(--ok-text); }
 .notice.err .tR { color: #9F2420; }
 [data-theme="dark"] .notice.err .tR { color: var(--err-text); }
+/* priority columns: on phones the less important columns are left out of the table (the row opens the full record) */
+@media (max-width: 767.98px) {
+  .ph-hide { display: none !important; }
+  .rt-wrap > table.compact, .tbl-scroll > table.compact { min-width: 0; }
+}
+/* the search-bar filter menu and its pills are real buttons now (keyboard) */
+button.osb-row { width: 100%; text-align: left; background: none; border: 0; font: inherit; }
+button.osb-row:hover { background: var(--o-hover); }
+.osb-row[aria-pressed="true"] { font-weight: 500; }
+button.osb-pill { font: inherit; }
+button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; }
+.rate-reset { padding: 0 4px; vertical-align: middle; }
+@media (pointer: coarse), (max-width: 768px) {
+  .osb-row, .osb-pill, .rate-reset { min-height: 40px; }
+  .rate-reset { min-width: 40px; }
+}
+/* tablets (768-991): the Quotes table keeps its priority columns (number, customer, date, amount, status) and shows the actions as a menu */
+@media (max-width: 991.98px) {
+  .rt-wrap > table.q-table { min-width: 0; }
+  table.q-table .cr-ti, table.q-table .cr-mk, table.q-table .cr-di { display: none; }
+  table.q-table .row-acts { display: none; }
+  table.q-table .row-menu { display: block; }
+  table.q-table th.w270 { width: 72px; }
+  table.q-table th.w190 { width: 160px; }
+  table.q-table .row-menu-pop { bottom: auto; top: calc(100% + 4px); }
+}
+@media (max-width: 767.98px) {
+  table.q-table .cr-ti { display: block; }
+  table.q-table .row-menu-pop { top: auto; bottom: calc(100% + 4px); }
+}

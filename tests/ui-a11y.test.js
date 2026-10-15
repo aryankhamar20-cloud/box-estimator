@@ -210,6 +210,26 @@ t('one purple primary (.bA) per page, counting the control-panel buttons; the da
     ok(n <= 1, 'wizard step ' + st + ' has ' + n + ' purple buttons');
   });
 });
+var clickable = 0;
+t('every clickable element is keyboard reachable: a native control, or tabindex=0 with a role (templates of the pages)', function () {
+  seed('Customer');
+  run('COMPANIES=[{id:\"c1\",name:\"C\"}]; USERS=[{id:\"u1\",name:\"Admin\",role:\"admin\",pin:\"\",companyIds:[\"c1\"]}]; CURRENT_COMPANY_ID=\"c1\";');
+  var native = /^(button|a|input|select|textarea|summary|label|option)$/i;
+  var htmls = {};
+  ['rDash()', 'rQuotes()', 'rInvoices()', 'rPurchase()', 'rManageUsers()', 'rManageCompanies()'].forEach(function (c) { htmls[c] = page(c); });
+  [1, 2, 3, 4].forEach(function (st) { run('BLD.step=' + st + '; PAGE=\"build\"'); htmls['rBuild step ' + st] = page('rBuild()'); });
+  run('PAGE=\"invoices\"'); htmls.filterMenu = page('rInvoices()');
+  Object.keys(htmls).forEach(function (k) {
+    (htmls[k].match(/<[a-z0-9]+\s[^>]*\sonclick="[^"]*"[^>]*>/gi) || []).forEach(function (tg) {
+      var name = /^<([a-z0-9]+)/i.exec(tg)[1]; clickable++;
+      if (native.test(name)) return;
+      var oc = attr(tg, 'onclick');
+      if (/^event\.stopPropagation\(\)$/.test(oc)) return;                // a cell / group that only keeps the row click away
+      ok(attr(tg, 'tabindex') === '0' && attr(tg, 'role'), k + ': clickable <' + name + '> is not keyboard reachable: ' + tg.slice(0, 110));
+    });
+  });
+  ok(clickable >= 8, 'only ' + clickable + ' non-native clickable tags were inspected');
+});
 t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date with the company format', function () {
   seed('Customer'); run('BLD.step=1; PAGE="build"');
   var s1 = page('rBuild()');

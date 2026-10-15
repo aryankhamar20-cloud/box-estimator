@@ -584,6 +584,12 @@
     var tabs = tabsOf(list); if (tabs[p.i] && !tabs[p.i].contains(document.activeElement)) focusEl(tabs[p.i]);
   }
 
+  /* search-bar filter menu: it closes when the focus leaves the bar (Tab away), like a click elsewhere */
+  document.addEventListener('focusout', function (e) {
+    var w = e.target && e.target.closest && e.target.closest('.act-filter-wrap'); if (!w) return;
+    setTimeout(function () { if (!w.contains(document.activeElement)) { var dd = w.querySelector('.osb-dropdown'); if (dd) dd.style.display = 'none'; } }, 0);
+  });
+
   /* ── INIT ── */
   function init() {
     initMenus(); initSystray(); initOverlays(); buildHome();
