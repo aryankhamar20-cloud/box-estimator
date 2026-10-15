@@ -1185,7 +1185,7 @@ function _osbHtml(cfg) {
   var sortItems = (cfg.sortBys||[]).map(function(s) {
     return '<div class="osb-row" onclick="'+Safe.raw(s.action)+'">'+
       '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M6 10h8M8 14h4"/></svg>'+
-      '<span>'+esc(s.label)+'</span>'+(s.active?'<span class="osb-dir">'+(s.dir==='asc'?'↑':'↓')+'</span>':'')+
+      '<span>'+esc(s.label)+'</span>'+(s.active?'<span class="osb-dir '+(s.dir==='asc'?'asc':'desc')+'" role="img" aria-label="'+(s.dir==='asc'?'ascending':'descending')+'"></span>':'')+
     '</div>';
   }).join('');
   var dropdown = (filterItems||groupItems||sortItems) ? 
@@ -1658,7 +1658,7 @@ function updQSt(id, st) {
   log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
   if (st === 'won') toast(q.qno + ' marked won — use the invoice button to bill it', 3500, 'success');
   else if (st === 'lost') toast(q.qno + ' marked lost', 2800, 'error');
-  else toast(q.qno + ' → ' + st);
+  else toast(q.qno + ': ' + st);
   persistDB();
   _updateCounts();
   go(PAGE === 'dash' ? 'dash' : 'quotes');
@@ -1869,8 +1869,8 @@ function rPurchase() {
     ],
     sortBys:[
       {label:'Newest First', action:"purSort='date';purSortDir=-1;go('purchase')", active:purSort==='date', dir:'desc'},
-      {label:'Customer A→Z', action:"purSort='customer';purSortDir=1;go('purchase')", active:purSort==='customer'},
-      {label:'Total ↓',      action:"purSort='total';purSortDir=-1;go('purchase')",   active:purSort==='total'},
+      {label:'Customer A to Z', action:"purSort='customer';purSortDir=1;go('purchase')", active:purSort==='customer'},
+      {label:'Total (high to low)', action:"purSort='total';purSortDir=-1;go('purchase')",   active:purSort==='total'},
     ]
   });
   var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
@@ -2124,9 +2124,9 @@ function rInvoices() {
     sortBys:[
       {label:'Date (Newest)', action:"invSort='date';invSortDir=-1;go('invoices')",   active:invSort==='date'&&invSortDir===-1, dir:'desc'},
       {label:'Date (Oldest)', action:"invSort='date';invSortDir=1;go('invoices')",    active:invSort==='date'&&invSortDir===1,  dir:'asc'},
-      {label:'Amount ↓',      action:"invSort='amount';invSortDir=-1;go('invoices')", active:invSort==='amount', dir:'desc'},
+      {label:'Amount (high to low)', action:"invSort='amount';invSortDir=-1;go('invoices')", active:invSort==='amount', dir:'desc'},
       {label:'Due date',      action:"invSort='dueDate';invSortDir=1;go('invoices')", active:invSort==='dueDate', dir:'asc'},
-      {label:'Customer A→Z',  action:"invSort='customer';invSortDir=1;go('invoices')",active:invSort==='customer'},
+      {label:'Customer A to Z', action:"invSort='customer';invSortDir=1;go('invoices')",active:invSort==='customer'},
     ]
   });
 
@@ -3408,7 +3408,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var pricedB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]!==undefined;});
     var otherB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]===undefined;});
     var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
-      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
+      (otherB.length?'<optgroup label="No price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
@@ -4536,10 +4536,10 @@ function onProd(sel, id) {
   if (bs) {
     var pB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]!==undefined; });
     var oB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]===undefined; });
-    bs.innerHTML = (pB.length ? '<optgroup label="✓ Has Price">' +
+    bs.innerHTML = (pB.length ? '<optgroup label="Has price">' +
       pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' ₹'+fmt(DB.prices[b.id+'_'+pid])+'</option>'; }).join('') +
       '</optgroup>' : '') +
-      (oB.length ? '<optgroup label="No Price">' +
+      (oB.length ? '<optgroup label="No price">' +
       oB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>'; }).join('') +
       '</optgroup>' : '');
     bs.value = it.bid;
@@ -5370,7 +5370,7 @@ function shareQuote(qid) {
     'Quote No: ' + q.qno + '\n' +
     'Customer: ' + (q.customer||'—') + '\n' +
     'Project: '  + (q.project||'—')  + '\n' +
-    'Date: '     + q.date + '\n' +
+    'Date: '     + fmtDate(q.date) + '\n' +
     'Validity: ' + (q.validity||'30 Days') + '\n\n' +
     'Total Amount: \u20b9' + fmt(invoiceAmountFor(q)) + (q.discount?' ('+q.discount+'% disc)':'') + '\n\n' +
     'Terms: ' + (q.terms||'') + '\n\n' +

@@ -922,3 +922,26 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 /* aligned headers inside cards (the generic card th rule is more specific than the helper classes) */
 table th.tx-r, table th.td-num, table th.td-r { text-align: right; }
 table th.td-c, table th.tx-c { text-align: center; }
+/* sort direction in the search-bar sort menu: an arrow drawn by CSS instead of a glyph */
+.osb-dir { display: inline-block; width: 12px; height: 12px; background: currentColor; font-size: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8V2M2 5l3-3 3 3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8V2M2 5l3-3 3 3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.osb-dir.desc { transform: rotate(180deg); }
+@media (pointer: coarse), (max-width: 768px) {
+  .tbar-acts > *, .hd-user-chip { min-width: 40px; }
+  select.tag { min-height: 40px; }
+  .skip-link { min-height: 0; }
+}
+@media (max-width: 991.98px) { .s1-side { order: -1; } }
+@media (pointer: coarse), (max-width: 768px) {
+  .iet td input, .iet td select, .bom-t td input, .bom-t td select, .pm-table input[type=number] { min-height: 40px; }
+  .bom-t td input[type=number], .bom-t td input.bom-qty-in { min-width: 56px; }
+  .bom-t td select { min-width: 120px; }
+  .osb-btn { min-width: 40px; justify-content: center; }
+  .tgl { width: 40px; height: 40px; }
+  .tgl-s { inset: 12px 4px; }
+}
+/* contrast: number pills and the expiry text on a red alert use the text-safe tokens (Q4-10) */
+.tag.tT.mono { color: var(--ok-text); }
+.notice.err .tR { color: #9F2420; }
+[data-theme="dark"] .notice.err .tR { color: var(--err-text); }
