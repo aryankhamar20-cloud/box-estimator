@@ -59,3 +59,9 @@
   .mo-bx input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]), .mo-bx select, .mo-bx textarea,
   .osb-wrap input, #osearchInput, #cmd-input, #o-home-q, #login-pin, #note-text { font-size: 16px !important; }
 }
+
+/* 11. touch screens and phones: search boxes and status pills reach the 40px minimum too (QA 4 Q4-19) */
+@media (pointer: coarse), (max-width: 768px) {
+  #cnt input[placeholder*="earch"]:not(.iet *, .bom-t *, .pm-table *, .osb-wrap *) { min-height: 40px; }
+  #cnt select.tag { min-height: 40px; }
+}

@@ -619,7 +619,7 @@ t('the delete button is offered to a role user only on its own drafts', function
   var E = fresh(); savedQuote(E, { createdBy: 'uu' }); savedQuote(E, { id: 502, qno: 'Q-0002', createdBy: 'uv' });
   asUser(E, 'uu');
   var h = E.run('rQuotes()');
-  var rowOf = function (id) { var m = new RegExp('<tr class="hov" data-qid="' + id + '"[^]*?</tr>').exec(h); return m ? m[0] : ''; };
+  var rowOf = function (id) { var m = new RegExp('<tr class="hov[^"]*" data-qid="' + id + '"[^]*?</tr>').exec(h); return m ? m[0] : ''; };
   ok(rowOf(501).indexOf('hardDeleteDraft') >= 0, 'own draft has the delete button');
   ok(rowOf(502).indexOf('hardDeleteDraft') < 0, 'someone else\'s draft has none');
 });

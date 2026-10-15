@@ -329,21 +329,28 @@
     var t = $('tbt'); if (t && !t.textContent) t.textContent = pageLabel(pg);
     document.title = (t && t.textContent ? t.textContent : pageLabel(pg)) + ' — Box Estimator';
     labelButtons($('tbar-acts')); labelButtons($('cnt'));
+    arr(($('cnt') || document).querySelectorAll('th:not([scope])')).forEach(function (th) { th.setAttribute('scope', 'col'); });
+    syncTabs($('cnt'));
   }
+  /* hierarchy of the current screen (Q4-15): Home / Section / [Page /] and the current level as the page title (h1).
+     Sections follow the navbar menus in index.html; a section is a label, not a page. */
+  var SECTION = { build: 'Estimates', quotes: 'Estimates', customers: 'Sales', invoices: 'Sales', price: 'Products', masters: 'Products', pricelist: 'Products',
+                  profile: 'Configuration', settings: 'Configuration', users: 'Configuration', companies: 'Configuration' };
+  function editingQuote() { try { return (typeof PAGE !== 'undefined' && PAGE === 'build' && typeof BLD !== 'undefined' && BLD && BLD._origId) ? BLD : null; } catch (e) { return null; } }
+  function bcTrail(pg) {
+    if (!pg || pg === 'dash') return [];
+    var t = [{ label: 'Home', page: 'dash' }];
+    if (SECTION[pg]) t.push({ label: SECTION[pg], page: null });
+    if (editingQuote()) t.push({ label: pageLabel('quotes'), page: 'quotes' });
+    return t;
+  }
+  function currentTitle(pg) { var b = editingQuote(); return b && b.qno ? String(b.qno) : pageLabel(pg); }
+  window._bcTrail = bcTrail;
   if (typeof window.go === 'function') {
     var _go = window.go;
     window.go = function (pg) {
-      var fresh = !!window._oMenuNav;
       var r = _go.apply(this, arguments);
       try {
-        if (fresh && typeof _bcHistory !== 'undefined') {
-          _bcHistory.length = 0; _bcHistory.push({ page: pg, label: pageLabel(pg) });
-          window._bcRender();
-        }
-        if (typeof _bcHistory !== 'undefined' && typeof _bcPush === 'function') {
-          var last = _bcHistory[_bcHistory.length - 1];
-          if (!last || last.page !== pg) _bcPush(pg, pageLabel(pg));
-        }
         var cnt = $('cnt');
         if (cnt && cnt.firstElementChild && !(cnt.children.length === 1 && cnt.firstElementChild.classList.contains('fin'))) {
           var wrap = document.createElement('div'); wrap.className = 'fin';
@@ -351,18 +358,25 @@
           cnt.appendChild(wrap);
         }
         syncShell(pg);
+        restoreTabFocus();
+        var eq = editingQuote(), t = $('tbt');
+        if (eq && t) { t.textContent = currentTitle(pg); document.title = t.textContent + ' — Box Estimator'; }
+        window._bcRender();
       } catch (e) { if (window.console) console.warn('[odoo-shell]', e); }
       return r;
     };
   }
-  /* Odoo breadcrumb: previous levels as links, current level is the title */
+  /* Odoo breadcrumb: ancestors as links (a section is plain text), the current level is the title next to it */
   window._bcRender = function () {
-    var el = $('breadcrumb'); if (!el || typeof _bcHistory === 'undefined') return;
-    var prev = _bcHistory.slice(0, -1).slice(-2);
-    if (!prev.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    var el = $('breadcrumb'); if (!el) return;
+    var trail = bcTrail(typeof PAGE !== 'undefined' ? PAGE : '');
+    if (!trail.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = 'inline-flex';
-    el.innerHTML = prev.map(function (h) {
-      return '<span class="breadcrumb-item" role="link" tabindex="0" onclick="' + Safe.call('go', h.page) + '" onkeydown="if(event.key===\'Enter\')' + Safe.call('go', h.page) + '">' + escH(h.label) + '</span><span class="breadcrumb-sep" aria-hidden="true">/</span>';
+    el.innerHTML = trail.map(function (h) {
+      var item = h.page
+        ? '<button type="button" class="breadcrumb-item" onclick="' + Safe.call('go', h.page) + '">' + escH(h.label) + '</button>'
+        : '<span class="breadcrumb-item crumb-static">' + escH(h.label) + '</span>';
+      return item + '<span class="breadcrumb-sep" aria-hidden="true">/</span>';
     }).join('');
   };
 
@@ -471,7 +485,7 @@
       return r;
     };
     window[closeName] = function () {
-      var inside = el.contains(document.activeElement);
+      var inside = el.contains(document.activeElement) || !!(opts && opts.also && $(opts.also) && $(opts.also).contains(document.activeElement));
       var r = c.apply(this, arguments);
       el.setAttribute('aria-hidden', 'true');
       if (inside && opener && document.contains(opener) && visible(opener) && !(opts && opts.keepFocus)) focusEl(opener);
@@ -485,7 +499,7 @@
   }
   function initOverlays() {
     wrapOverlay('openCmdPal', 'closeCmdPal', 'cmd-ov');
-    wrapOverlay('openOdooSearch', 'closeOdooSearch', 'osearchOverlay');
+    wrapOverlay('openOdooSearch', 'closeOdooSearch', 'osearchOverlay', { also: 'osearchPanel' });   /* the input lives in the panel, next to the overlay (Q4-8) */
     var sp = $('osearchPanel');
     if (sp) {
       var _o = window.openOdooSearch, _c = window.closeOdooSearch;
@@ -516,7 +530,7 @@
   document.addEventListener('keydown', function (e) {
     var homeOpen = document.body.classList.contains('o-home-open');
     if (e.key === 'Escape') {
-      if (homeOpen) { oCloseHome(); return; }
+      if (homeOpen) { oCloseHome(true); focusEl($('o-home-toggle')); return; }
       closeMenus();
     }
     if (homeOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== 'INPUT') {
@@ -533,6 +547,64 @@
     if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(t.tagName)) return;
     e.preventDefault();
     t.click();
+  });
+
+  /* ── QUOTES LIST: a row opens the quote through editQ (its void / locked / role rules), unless the click was on a control inside the row ── */
+  function rowOpen(e) {
+    var t = e.target; if (!t || !t.closest) return false;
+    var tr = t.closest('tr[data-qid]'); if (!tr) return false;
+    if (t.closest('button, a, select, input, textarea, summary, details, label')) return false;
+    if (typeof editQ === 'function') editQ(tr.dataset.qid);
+    return true;
+  }
+  document.addEventListener('click', function (e) { rowOpen(e); });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('tr[data-qid]') && rowOpen(e)) e.preventDefault();
+  });
+
+  /* ── TABS (WAI-ARIA tablist): arrow keys / Home / End move between tabs, only the selected tab is in the Tab order ──
+     tabsKeyNav(container) prepares one strip (role=tablist, roving tabindex); the key handling is delegated, so strips that are
+     re-rendered keep working: call tabsKeyNav(container) again after a render (or syncTabs(root) for every strip below root).
+     A tab is any [role=tab] inside [role=tablist]; aria-selected="true" marks the current one. Round 2b adopts it for the Masters tabs. */
+  function tabsOf(list) { return arr(list.querySelectorAll('[role="tab"]')).filter(visible); }
+  window.tabsKeyNav = function (container) {
+    if (!container || !container.querySelectorAll) return;
+    if (!container.getAttribute('role')) container.setAttribute('role', 'tablist');
+    var tabs = arr(container.querySelectorAll('[role="tab"]'));
+    var sel = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
+    tabs.forEach(function (t) { t.setAttribute('tabindex', t === sel ? '0' : '-1'); });
+  };
+  function syncTabs(root) { arr((root || document).querySelectorAll('[role="tablist"]')).forEach(window.tabsKeyNav); }
+  window.syncTabs = syncTabs;
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (!t || !t.closest || t.getAttribute('role') !== 'tab') return;
+    var list = t.closest('[role="tablist"]'); if (!list) return;
+    var tabs = tabsOf(list), i = tabs.indexOf(t), n = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = tabs.length - 1;
+    if (n < 0 || !tabs[n]) return;
+    e.preventDefault();
+    tabs.forEach(function (x, j) { x.setAttribute('tabindex', j === n ? '0' : '-1'); });
+    focusEl(tabs[n]);
+  });
+  /* Enter / Space activates a tab and the page is redrawn: remember which tab so the new one gets the focus back */
+  var pendingTab = null;
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (!(e.key === 'Enter' || e.key === ' ') || !t || !t.closest || t.getAttribute('role') !== 'tab') return;
+    var lists = arr(document.querySelectorAll('#cnt [role="tablist"]')), list = t.closest('[role="tablist"]');
+    if (list && lists.indexOf(list) >= 0) pendingTab = { l: lists.indexOf(list), i: tabsOf(list).indexOf(t) };
+  }, true);
+  function restoreTabFocus() {
+    var p = pendingTab; pendingTab = null; if (!p) return;
+    var list = arr(document.querySelectorAll('#cnt [role="tablist"]'))[p.l]; if (!list) return;
+    var tabs = tabsOf(list); if (tabs[p.i] && !tabs[p.i].contains(document.activeElement)) focusEl(tabs[p.i]);
+  }
+
+  /* search-bar filter menu: it closes when the focus leaves the bar (Tab away), like a click elsewhere */
+  document.addEventListener('focusout', function (e) {
+    var w = e.target && e.target.closest && e.target.closest('.act-filter-wrap'); if (!w) return;
+    setTimeout(function () { if (!w.contains(document.activeElement)) { var dd = w.querySelector('.osb-dropdown'); if (dd) dd.style.display = 'none'; } }, 0);
   });
 
   /* ── INIT ── */
