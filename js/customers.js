@@ -10,7 +10,7 @@
    - Server mode (Phase 3, js/srv-customers.js): DB.customers is a read cache filled by the loader. Save / archive / delete go to the
      server first and the screen takes the server's answer (nothing says "saved" before it arrived); a failure is shown inside the
      form, a stale record (409) offers a reload. Documents are uploaded to the server and opened as blob: URLs from an authenticated
-     request, "removed" = voided. Local mode (developer PC) keeps working exactly as before: every server branch starts with _srv().
+     request, "removed" = voided. Local mode (developer PC) keeps working exactly as before: every server branch starts with _srvCust().
 ═══════════════════════════════════════════════════════════════════ */
 var custSearch = '', custTypeFilter = '', custSort = 'name', custSortDir = 1, custShowArchived = false;
 var _cw = null, _cwTab = 0, _cwOrig = null;     // working copy, active tab, record being edited (or null)
@@ -19,7 +19,7 @@ var _cwErr = null;                              // server mode: { text, fields, 
 var _cwDocs = null, _cwDocsMsg = '', _cwDocsBusy = false;   // server mode: documents of the open customer (null = not loaded yet), status line, upload running
 
 /* ── server mode helpers ────────────────────────────────────────── */
-function _srv() { return typeof Store !== 'undefined' && Store.mode === 'server' && typeof Store.usesServer === 'function' && Store.usesServer('customers') && typeof SrvCustomers !== 'undefined'; }
+function _srvCust() { return typeof Store !== 'undefined' && Store.mode === 'server' && typeof Store.usesServer === 'function' && Store.usesServer('customers') && typeof SrvCustomers !== 'undefined'; }
 function _meId() { return (typeof CURRENT_USER === 'object' && CURRENT_USER && CURRENT_USER.id != null) ? String(CURRENT_USER.id) : ''; }
 /* may this person change this customer? server mode: admin / manager, or the person who added it (the server enforces the same). */
 function _custCanEdit(c) { if (!c) return true; if (_userCan('edit_masters')) return true; return !!c.createdBy && String(c.createdBy) === _meId(); }
@@ -55,11 +55,11 @@ function _starsHtml(rating) {
   for (i = 0; i < 5; i++) out += '<svg class="' + (i < n ? 'star-on' : 'star-off') + '" width="12" height="12" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 2l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/></svg>';
   return '<span class="rt-stars" role="img" aria-label="' + Safe.attr(rating ? 'Rating ' + rating + ': ' + n + ' of 5 stars' : 'No rating') + '" title="' + Safe.attr(rating || 'no rating') + '">' + out + '</span>';
 }
-/* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode follows the roles: admin deletes or archives, a manager archives / restores (the admin also deletes),
+/* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
 function _custActs(c) {
   var acts = [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];
-  if (!_srv()) {
+  if (!_srvCust()) {
     acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
     acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'bR' });
     return acts;
@@ -68,7 +68,6 @@ function _custActs(c) {
   if (c.archived) { if (_userCan('edit_masters')) acts.push({ i: 'restore', l: 'Restore customer ' + c.name, f: 'restoreCustomer' }); }
   else {
     if (_userCan('edit_masters')) acts.push({ i: 'void', l: 'Archive customer ' + c.name, f: 'archiveCustomer' });
-    if (_userCan('delete_masters')) acts.push({ i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'bR' });
   }
   return acts;
 }
@@ -87,8 +86,8 @@ function _custRows() {
       '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
-  if (!html && _srv() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="status"><div class="empty-title">Loading customers...</div></td></tr>'), count: 0 };
-  if (!html && _srv() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="sm bA mt2" onclick="custReload()">Try again</button></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="status"><div class="empty-title">Loading customers...</div></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="sm bA mt2" onclick="custReload()">Try again</button></td></tr>'), count: 0 };
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
     (custSearch || custTypeFilter ? '<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</td></tr>'), count: list.length };
 }
@@ -126,11 +125,11 @@ function rCustomers() {
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
-  if (_srv() && SrvCustomers.partial()) return n + ' shown, ' + SrvCustomers.loaded() + ' of ' + SrvCustomers.total() + ' loaded';
+  if (_srvCust() && SrvCustomers.partial()) return n + ' shown, ' + SrvCustomers.loaded() + ' of ' + SrvCustomers.total() + ' loaded';
   return n + ' customers';
 }
 function _custMoreBtn() {
-  return (_srv() && SrvCustomers.partial()) ? '<button type="button" class="sm" id="cust-more" onclick="custLoadMore(this)">Load more</button>' : '';
+  return (_srvCust() && SrvCustomers.partial()) ? '<button type="button" class="sm" id="cust-more" onclick="custLoadMore(this)">Load more</button>' : '';
 }
 function custFilterInput(v) {
   custSearch = v;
@@ -138,7 +137,7 @@ function custFilterInput(v) {
     var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count');
     if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = _custCountText(r.count);
     /* server mode, only part of the customers loaded: the server searches the rest and what it finds joins the list */
-    if (_srv() && SrvCustomers.partial() && custSearch.trim()) {
+    if (_srvCust() && SrvCustomers.partial() && custSearch.trim()) {
       var asked = custSearch;
       SrvCustomers.search(asked).then(function (added) {
         if (!added || asked !== custSearch || typeof PAGE !== 'string' || PAGE !== 'customers') return;
@@ -148,8 +147,8 @@ function custFilterInput(v) {
     }
   });
 }
-function custReload() { if (!_srv()) return; Store.guard('cust-reload', function () { return SrvCustomers.load(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
-function custLoadMore(btn) { if (!_srv()) return; Store.guard(btn || 'cust-more', function () { return SrvCustomers.loadMore(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
+function custReload() { if (!_srvCust()) return; Store.guard('cust-reload', function () { return SrvCustomers.load(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
+function custLoadMore(btn) { if (!_srvCust()) return; Store.guard(btn || 'cust-more', function () { return SrvCustomers.loadMore(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
 function custSetSort(v) { var p = v.split('|'); custSort = p[0]; custSortDir = +p[1]; go('customers'); }
 
 /* ── editor ─────────────────────────────────────────────────────── */
@@ -205,7 +204,7 @@ function _custBody(tab) {
       _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', '11 characters')) + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
   }
   if (tab === 2) {
-    if (_srv()) return _custDocsServer();
+    if (_srvCust()) return _custDocsServer();
     var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
     var rows = docs.length ? docs.map(function (d) {
       return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
@@ -278,7 +277,7 @@ function _custShowErr(info) {
 }
 /* 409 stale: read the customer again and open the editor on the fresh values */
 function custReloadRecord() {
-  if (!_srv() || !_cwOrig) return;
+  if (!_srvCust() || !_cwOrig) return;
   var id = _cwOrig.id;
   Store.guard('cust-reload-one', function () { return SrvCustomers.reloadOne(id); }).then(function (rec) {
     _cwOrig = rec; _cw = JSON.parse(JSON.stringify(rec)); _cwErr = null; _cwDocs = null;
@@ -292,7 +291,7 @@ function custTab(i) {
   _custCollect(); _cwTab = i;
   var ae = document.activeElement, fromTab = !!(ae && ae.getAttribute && ae.getAttribute('role') === 'tab');
   _custRender();
-  if (i === 2 && _srv() && _cw && _cw.id && _cwDocs === null) _custLoadDocs();
+  if (i === 2 && _srvCust() && _cw && _cw.id && _cwDocs === null) _custLoadDocs();
   if (fromTab) { var b = document.getElementById('ctab-' + i); if (b && b.focus) b.focus(); }       // the strip is redrawn: keep the keyboard on the chosen tab
 }
 
@@ -303,9 +302,9 @@ function openEditCustomer(id) {
 }
 function openAddCustomer(existing) {
   /* server mode: a person who may not change this customer (a user, somebody else's customer) gets a read-only view with only a Close button */
-  _cwRO = !!(_srv() && existing && !_custCanEdit(existing));
+  _cwRO = !!(_srvCust() && existing && !_custCanEdit(existing));
   _cwErr = null; _cwDocs = null; _cwDocsMsg = ''; _cwDocsBusy = false;
-  if (existing && !_userCan('edit_masters') && !_srv()) toast('Your role can read this customer and change the notes only.', 4500, 'info');
+  if (existing && !_userCan('edit_masters') && !_srvCust()) toast('Your role can read this customer and change the notes only.', 4500, 'info');
   _cwOrig = existing || null;
   _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
   if (!_cw.documents) _cw.documents = [];
@@ -315,7 +314,7 @@ function openAddCustomer(existing) {
   if (_cwRO) toast('You can view this customer. Only an admin, a manager or the person who added it can change it.', 5000, 'info');
 }
 function saveCustomerForm() {
-  if (_srv()) { _srvSaveForm(); return; }
+  if (_srvCust()) { _srvSaveForm(); return; }
   if (_cwOrig && !_userCan('edit_masters')) {
     /* role "user": may add customers and write notes on an existing one; every other field of an existing customer stays as it is */
     _custCollect();
@@ -412,7 +411,7 @@ function _srvSaveGo(name) {
 /* documents */
 function _docById(did) { return (_cw && _cw.documents || []).find(function (d) { return _same(d.id, did); }); }
 var _DOC_MIME = SU.DOC_MIMES;      // pdf, png, jpeg, webp - no svg, no html, no gif
-function custDocAdd() { if (_srv()) { _srvDocAdd(); return; } if (!_need('edit_masters')) return;
+function custDocAdd() { if (_srvCust()) { _srvDocAdd(); return; } if (!_need('edit_masters')) return;
   _custCollect();
   var type = (document.getElementById('doc-type') || {}).value || 'Other';
   var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
@@ -435,7 +434,7 @@ function custDocAdd() { if (_srv()) { _srvDocAdd(); return; } if (!_need('edit_m
   reader.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
   reader.readAsDataURL(file);
 }
-function custDocDel(did) { if (_srv()) { _srvDocDel(did); return; } if (!_need('edit_masters')) return; _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
+function custDocDel(did) { if (_srvCust()) { _srvDocDel(did); return; } if (!_need('edit_masters')) return; _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
 /* A stored document is re-checked every time it is opened: allowed MIME + magic bytes (data restored from storage or a backup is not trusted).
    The Blob gets the CHECKED type, never the one written in the stored string, so an html/svg payload can not run on this origin. */
 function _docBlob(d) {
@@ -446,7 +445,7 @@ function _docBlob(d) {
   return { blob: new Blob([bytes], { type: chk.mime }), mime: chk.mime };
 }
 function custDocView(did) {
-  if (_srv()) { _srvDocOpen(did, false); return; }
+  if (_srvCust()) { _srvDocOpen(did, false); return; }
   var d = _docById(did); if (!d || !d.data) return;
   var b = null;
   try { b = _docBlob(d); } catch (e) { b = null; }
@@ -457,7 +456,7 @@ function custDocView(did) {
   setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
 }
 function custDocDownload(did) {
-  if (_srv()) { _srvDocOpen(did, true); return; }
+  if (_srvCust()) { _srvDocOpen(did, true); return; }
   var d = _docById(did); if (!d || !d.data) return;
   var b = null;
   try { b = _docBlob(d); } catch (e) { b = null; }
@@ -491,7 +490,7 @@ function _custDocMsg(text) {
   var el = document.getElementById('doc-msg'); if (el) el.textContent = _cwDocsMsg;
 }
 function _custLoadDocs() {
-  var w = _cw; if (!w || !w.id || !_srv()) return;
+  var w = _cw; if (!w || !w.id || !_srvCust()) return;
   _cwDocs = null; if (_cwTab === 2) _custRender();
   SrvCustomers.listDocs(w.id).then(function (list) {
     if (_cw !== w) return;
@@ -554,22 +553,26 @@ function _srvDocDel(did) {
     }, function (e) { toast(SrvCustomers.explain(e).text, 6000, 'error'); });
   });
 }
-/* server mode, pricelists on the server too: the assignment is one call (PUT pricelists/{id}/assignments, a customer moves off any other list) */
+/* server mode, pricelists on the server too: MastersSrv.assignPricelist(plId, [customer ids]) (js/srv-masters.js) does the one call
+   PUT pricelists/{id}/assignments, a customer moves off any other list; it keeps pl.customer_ids and pl.assignedTo in the cache and shows its own errors. */
+function _plOnServer() { return _srvCust() && typeof MastersSrv !== 'undefined' && typeof MastersSrv.assignPricelist === 'function' && Store.usesServer('pricelists'); }
 function _srvPlAssign(assign, plId) {
   var cid = _cw && _cw.id; if (!cid) return;
   var sel = document.getElementById('c-pl-assign');
   var id = assign ? (sel && sel.value) : plId;
   if (!id) { toast('Select a pricelist.', 'warning'); return; }
   var pl = DB.pricelists.find(function (p) { return _same(p.id, id); }); if (!pl) return;
-  Store.guard('cust-pl-' + id, function () { return Store.action('pricelists', id, 'assignments', { customer_ids: assign ? [cid] : [] }, { method: 'PUT', quiet: true }); }).then(function () {
-    if (assign) pl.assignedTo = cid; else delete pl.assignedTo;
+  var cur = (Array.isArray(pl.customer_ids) ? pl.customer_ids : (pl.assignedTo != null ? [pl.assignedTo] : [])).map(String);
+  var next = assign ? cur.filter(function (x) { return x !== String(cid); }).concat([String(cid)]) : cur.filter(function (x) { return x !== String(cid); });
+  MastersSrv.assignPricelist(id, next).then(function (ok) {
+    if (!ok) return;                                  // MastersSrv already told the person why
     if (_cw && _same(_cw.id, cid)) _custRender();
     toast(assign ? 'Pricelist assigned' : 'Unassigned');
-  }, function (e) { toast(SrvCustomers.explain(e).text, 6000, 'error'); });
+  });
 }
 function custAssignPl() { if (!_need('edit_masters')) return;
   _custCollect();
-  if (_srv() && Store.usesServer('pricelists')) { _srvPlAssign(true); return; }
+  if (_plOnServer()) { _srvPlAssign(true); return; }
   var sel = document.getElementById('c-pl-assign'); if (!sel || !sel.value) { toast('Select a pricelist.', 'warning'); return; }
   var pl = DB.pricelists.find(function (p) { return _same(p.id, sel.value); });
   if (pl && _cw.id) {
@@ -579,7 +582,7 @@ function custAssignPl() { if (!_need('edit_masters')) return;
 }
 function custUnassignPl(plId) { if (!_need('edit_masters')) return;
   _custCollect();
-  if (_srv() && Store.usesServer('pricelists')) { _srvPlAssign(false, plId); return; }
+  if (_plOnServer()) { _srvPlAssign(false, plId); return; }
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); });
   if (pl) {
     var svU = _saveFields(pl, ['assignedTo']);
@@ -605,7 +608,7 @@ function useCustomer(id) {
 }
 
 /* delete: blocked when the customer has quotes */
-function deleteCustomer(id) { if (_srv()) { _srvDelete(id); return; } if (!_need('delete_masters')) return;
+function deleteCustomer(id) { if (_srvCust()) { archiveCustomer(id); return; } if (!_need('delete_masters')) return;      // server mode: no delete exists, only archive
   var c = DB.customers.find(function (x) { return _same(x.id, id); }); if (!c) return;
   if (c.archived) {
     if (commit(function () { c.archived = false; }, function () { c.archived = true; }, 'the restore')) { go('customers'); toast('Customer restored'); }
@@ -636,7 +639,7 @@ function deleteCustomer(id) { if (_srv()) { _srvDelete(id); return; } if (!_need
   }, 'Delete customer');
 }
 
-/* ── server mode: archive / restore / delete ───────────────────────── */
+/* ── server mode: archive / restore (a customer is never deleted: customers with quotes cannot be removed) ───────────────────────── */
 function _srvActErr(e, id) {
   var x = SrvCustomers.explain(e);
   if (x.stale) { SrvCustomers.reloadOne(id).then(function () { go('customers'); }, function () { go('customers'); }); toast('Someone else changed this customer. The list now shows the latest version: try again.', 6000, 'warning'); return; }
@@ -645,7 +648,7 @@ function _srvActErr(e, id) {
 function archiveCustomer(id) {
   if (!_need('edit_masters')) return;
   var c = SrvCustomers.find(id); if (!c) return;
-  askConfirm('Archive customer ' + SU.qt(c.name) + '? It is hidden from the list and the customer pickers; its quotes stay linked and you can restore it later.', { title: 'Archive customer', okLabel: 'Archive customer' }, function () {
+  askConfirm('Archive customer ' + SU.qt(c.name) + '? A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.', { title: 'Archive customer', okLabel: 'Archive customer' }, function () {
     Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast('Customer archived'); }, function (e) { _srvActErr(e, id); });
   });
 }
@@ -653,31 +656,6 @@ function restoreCustomer(id) {
   if (!_need('edit_masters')) return;
   Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, true); }).then(function () { go('customers'); toast('Customer restored'); }, function (e) { _srvActErr(e, id); });
 }
-function _srvCannotDelete(c, n) {
-  var id = c.id, canArch = _userCan('edit_masters');
-  openDlg('Cannot delete customer',
-    '<div class="notice"><b>' + Safe.esc(c.name) + '</b> has ' + Safe.num(n) + ' quote' + (n === 1 ? '' : 's') + ', so the customer cannot be deleted.</div>' + (canArch ? '<p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>' : ''),
-    canArch ? function () {
-      Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { closeMo(); go('customers'); toast('Customer archived'); }, function (e) { closeMo(); _srvActErr(e, id); });
-    } : null, { ok: 'Archive customer', cancel: 'Close', width: '480px', tall: false });
-}
-function _srvDelete(id) {
-  if (!_need('delete_masters')) return;
-  var c = SrvCustomers.find(id); if (!c) return;
-  if (c.archived) { restoreCustomer(id); return; }
-  if (_qN(c) > 0) { _srvCannotDelete(c, _qN(c)); return; }
-  _askDel('Delete customer ' + SU.qt(c.name) + '? This cannot be undone.', 'Delete customer', function () {
-    Store.guard('cust-del-' + id, function () { return SrvCustomers.remove(id); }).then(function () {
-      try { if (typeof BLD === 'object' && BLD && BLD.customerId != null && _same(BLD.customerId, id)) { delete BLD.customerId; delete BLD.customerName0; } } catch (e) { /* ignore */ }
-      go('customers'); toast('Customer deleted');
-    }, function (e) {
-      var x = SrvCustomers.explain(e);
-      if (e && e.status === 409 && e.code === 'in_use') { c.quoteCount = x.count || Math.max(1, _qN(c)); _srvCannotDelete(c, c.quoteCount); return; }
-      _srvActErr(e, id);
-    });
-  }, 'Delete customer');
-}
-
 /* server mode: the CSV is built from the loaded cache (every cell through Safe.csv, formula-safe); a partly loaded list is completed first */
 function _srvExport() {
   if (!_need('edit_masters')) return;
@@ -686,7 +664,7 @@ function _srvExport() {
     if (!all) toast('Only ' + SrvCustomers.loaded() + ' of ' + SrvCustomers.total() + ' customers are in this file.', 8000, 'warning');
   }, function () { /* the Store showed the error */ });
 }
-function exportCustomersCSV() { if (_srv()) { _srvExport(); return; } if (!_need('edit_masters')) return; _custExportRun(); }
+function exportCustomersCSV() { if (_srvCust()) { _srvExport(); return; } if (!_need('edit_masters')) return; _custExportRun(); }
 function _custExportRun() {
   var rows = [['Name', 'Firm', 'Type', 'Phone', 'Phone2', 'Email', 'Website', 'Address', 'City', 'State', 'PIN', 'Country', 'GSTIN', 'GST Type', 'PAN', 'Payment Terms', 'Credit Limit', 'Rating', 'Priority', 'Lead Source', 'Salesperson', 'Tags', 'Bank', 'IFSC', 'Bank Name', 'Notes', 'Documents', 'Archived', 'Quotes', 'Created']];
   DB.customers.forEach(function (c) {

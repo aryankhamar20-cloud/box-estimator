@@ -126,7 +126,7 @@ function makeEnv() {
   sandbox.askPrompt = function (m, d, o, v, c) { if (typeof o === 'function') { c = v; v = o; } prompts.push(String(m)); if (answers.prompt !== null) { if (v) v(answers.prompt); } else if (c) c(); };
   var ctx = vm.createContext(sandbox);
   ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'app.js',
-   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-customers.js', 'shell.js'].forEach(function (f) {
+   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-customers.js', 'srv-masters.js', 'shell.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
@@ -147,7 +147,7 @@ function makeEnv() {
     writes: function (method, re) { return seen.filter(function (s) { return s.method === method && re.test(s.url); }); },
     server: function (apiBase) {
       sandbox.__base = apiBase || (base + '/api');
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); SrvCustomers.install();');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); SrvCustomers.install(); MastersSrv.register();');
     }
   };
   E.run('var __toasts = [], __go = []; toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __go.push(p); };');
@@ -448,38 +448,22 @@ t('archive / restore: a manager archives (row hidden from the default list, kept
     ok(U.toasts().filter(function (m) { return /cannot do this|Only an administrator/.test(m); }).length >= 2, U.toasts().join('|'));
   });
 });
-t('delete: only an admin; a customer with no quotes is deleted on the server and leaves the cache; with quotes the dialog says how many and offers Archive; the server\'s 409 (count) is shown when the page did not know', function () {
-  var E = serverEnv(), m, id;
+t('no delete in server mode: no Delete button for any role, deleteCustomer only archives, no DELETE request is ever sent, the API has no such route; the archive question says why', function () {
+  var E = serverEnv(), c;
   return signIn(E, 'admin').then(function () {
-    openNew(E); E.field('c-name', 'Delete Me'); save(E); return waitFor(function () { return E.run('DB.customers.length') === 3; }, 'created');
-  }).then(function () {
-    id = E.run('DB.customers.filter(function (c) { return c.name === "Delete Me"; })[0].id');
-    ok(E.run('JSON.stringify(_custActs(DB.customers.filter(function (c) { return c.name === "Delete Me"; })[0]).map(function (a) { return a.f; }))').indexOf('deleteCustomer') > 0);
-    E.run('deleteCustomer(' + id + ')');
-    return waitFor(function () { return E.run('DB.customers.length') === 2; }, 'deleted');
-  }).then(function () {
-    ok(E.toasts().some(function (x) { return /Customer deleted/.test(x); })); eq(E.writes('DELETE', /customers\/\d+$/).length, 1);
-    return client('manager');
-  }).then(function (mm) {
-    m = mm;
-    return mm.req('POST', 'quotes', { quote: { title: 'Roof', customer_id: 1, customer_name: 'Sun Fields Pvt Ltd', boms: [] } });
-  }).then(function (q) {
-    ok(q.status === 201 || q.status === 200, 'quote created: ' + q.status + ' ' + q.text);
-    // the page does not know yet (quoteCount 0 in the cache): the server answers 409 with the count
-    E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].quoteCount = 0');
-    E.run('deleteCustomer(1)');
-    return waitFor(function () { return /Cannot delete customer/.test(E.text('mo-h')); }, 'cannot-delete dialog');
-  }).then(function () {
-    ok(/has 1 quote,/.test(E.html('mo-b')) && /archive/.test(E.html('mo-b')), E.html('mo-b'));
-    eq(E.run('DB.customers.filter(function (c) { return c.id === 1; }).length'), 1, 'still there');
-    // known count: no request is needed
-    E.run('closeMo(); DB.customers.filter(function (c) { return c.id === 1; })[0].quoteCount = 2'); E.seen.length = 0; E.run('deleteCustomer(1)');
-    eq(E.seen.filter(function (s) { return s.method === 'DELETE'; }).length, 0, 'known: no request'); ok(/has 2 quotes/.test(E.html('mo-b')));
-    E.run('moOk()');                                                                    // Archive customer
+    ok(E.run('DB.customers.every(function (c) { return _custActs(c).every(function (a) { return a.f !== "deleteCustomer"; }); })'), 'admin has no Delete button');
+    E.confirms.length = 0; E.seen.length = 0; E.run('deleteCustomer(1)');
     return waitFor(function () { return E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].archived') === true; }, 'archived instead');
-  });
+  }).then(function () {
+    eq(E.seen.filter(function (s) { return s.method === 'DELETE'; }).length, 0, 'no DELETE request');
+    ok(/cannot be removed/.test(E.confirms[0]) && /archived/.test(E.confirms[0]), E.confirms[0]);
+    return client('admin');
+  }).then(function (cc) { c = cc; return c.req('DELETE', 'customers/2'); }).then(function (r) {
+    ok(r.status === 404 || r.status === 405, 'no customer delete route: ' + r.status);
+    return c.req('GET', 'customers/2');
+  }).then(function (g) { eq(g.status, 200); ok('quote_count' in g.body && 'doc_count' in g.body, 'the mock keeps providing both counters'); });
 });
-t('roles: a manager cannot delete (no button, function refuses); API attack: user PATCHes / archives / deletes others\' customers -> 403, manager DELETE -> 403, nothing changed', function () {
+t('roles: no Delete for a manager; API attack: a user PATCHes / archives others customers -> 403, a customer DELETE is not a route (405), a user cannot void a document, nothing changed', function () {
   var E = serverEnv(), u, mg;
   return signIn(E, 'manager').then(function () {
     ok(E.run('_custActs(DB.customers[0]).every(function (a) { return a.f !== "deleteCustomer"; })'), 'manager has no delete button');
@@ -492,7 +476,7 @@ t('roles: a manager cannot delete (no button, function refuses); API attack: use
     return Promise.all([u.req('PATCH', 'customers/1', { expected_updated_at: g.body.updated_at, city: 'Hacked' }), u.req('PATCH', 'customers/2', { expected_updated_at: '2026-10-01T09:00:00.000001+00:00', is_active: false }),
       u.req('DELETE', 'customers/2'), mg.req('DELETE', 'customers/2'), u.req('DELETE', 'customers/1/documents/1', { reason: 'x' })]);
   }).then(function (rs) {
-    eq(rs.map(function (r) { return r.status; }), [403, 403, 403, 403, 403]);
+    eq(rs.map(function (r) { return r.status; }), [403, 403, 405, 405, 403]);
     return mg.req('GET', 'customers/1');
   }).then(function (g) { eq(g.body.city, 'Surat'); });
 });
@@ -712,30 +696,54 @@ t('hostile data: customer fields from the server stay text in the list, the edit
         var h2 = E.run('rCustomers()'); ok(h2.indexOf('<img') < 0 && h2.indexOf('<script') < 0 && h2.indexOf('<b>x') < 0, 'list with hostile cache');
         E.run('closeMo(); deleteCustomer(' + E.run('DB.customers[0].id') + ')'); // admin confirm path builds dialogs with the name
         ok(E.confirms.every(function (m) { return typeof m === 'string'; }));
-        E.run('_srvCannotDelete(DB.customers[0], 2)'); ok(E.html('mo-b').indexOf('<img') < 0 && E.html('mo-b').indexOf('&lt;img') >= 0, 'cannot-delete dialog escaped');
+        ok(E.confirms.length > 0, 'the archive question was asked with the hostile name as text');
       });
     });
 });
-t('pricelist tab: assignment reads DB.pricelists[].assignedTo; with pricelists still local the old local assign works in server mode; with pricelists on the server it is one PUT pricelists/{id}/assignments', function () {
-  var E = serverEnv();
-  return signIn(E, 'manager').then(function () {
-    E.run('DB.pricelists = [{ id: "pl1", name: "Dealer 2026", prices: {}, status: "active" }, { id: "pl2", name: "Retail", prices: {}, status: "active" }]');
+t('pricelist tab (pricelists on the server): assign / unassign go through MastersSrv.assignPricelist = PUT pricelists/{id}/assignments; the cache keeps pl.customer_ids and pl.assignedTo; the server list is the truth; a customer moves off any other list; a user cannot', function () {
+  var E = serverEnv(), mg, plA, plB;
+  return client('manager').then(function (c) { mg = c; return mg.req('POST', 'pricelists', { name: 'Dealer 2026' }); }).then(function (r) {
+    eq(r.status, 201); plA = r.body.id; return mg.req('POST', 'pricelists', { name: 'Retail 2026' });
+  }).then(function (r) { plB = r.body.id; return signIn(E, 'manager'); }).then(function () {
+    return waitFor(function () { return E.run('DB.pricelists.length') === 2; }, 'pricelists loaded by the masters loader');
+  }).then(function () {
+    eq(E.run('Store.usesServer("pricelists")'), true); eq(E.run('_plOnServer()'), true);
     E.run('openEditCustomer(1)'); E.run('custTab(3)'); ok(/Dealer 2026/.test(E.html('mo-b')) && /No pricelists assigned/.test(E.html('mo-b')));
-    E.field('c-pl-assign', 'pl1'); E.run('custAssignPl()'); eq(E.run('DB.pricelists[0].assignedTo'), 1, 'local assign: the customer id'); ok(/Unassign/.test(E.html('mo-b')));
-    E.run('custUnassignPl("pl1")'); eq(E.run('DB.pricelists[0].assignedTo'), undefined);
-    // pricelists on the server: the call goes out (the mock has no such route yet: 404 -> shown, not applied)
-    E.run('Store.useServer(["pricelists"])'); E.seen.length = 0;
-    E.field('c-pl-assign', 'pl2'); E.run('custAssignPl()');
-    return waitFor(function () { return E.seen.some(function (s) { return s.method === 'PUT' && /pricelists\/pl2\/assignments$/.test(s.url); }); }, 'PUT sent');
-  }).then(function () { return sleep(60); }).then(function () {
-    eq(E.run('DB.pricelists[1].assignedTo'), undefined, 'not applied when the server refused'); ok(E.toasts().some(function (m) { return /No such route|Not found|Method not allowed/i.test(m); }), E.toasts().join('|'));
-  });
+    E.seen.length = 0; E.field('c-pl-assign', String(plA)); E.run('custAssignPl()');
+    return waitFor(function () { return E.run('DB.pricelists.filter(function (p) { return p.id === "' + plA + '"; })[0].assignedTo') === '1'; }, 'assigned');
+  }).then(function () {
+    var puts = E.seen.filter(function (s) { return s.method === 'PUT' && new RegExp('pricelists/' + plA + '/assignments$').test(s.url); }); eq(puts.length, 1);
+    eq(E.run('JSON.parse(JSON.stringify(DB.pricelists.filter(function (p) { return p.id === "' + plA + '"; })[0].customer_ids))'), ['1']);
+    ok(/Unassign/.test(E.html('mo-b')), 'the tab shows it'); ok(E.toasts().some(function (m) { return /Pricelist assigned/.test(m); }));
+    return mg.req('GET', 'pricelists/' + plA);
+  }).then(function (g) {
+    eq(g.body.customer_ids, [1], 'the server holds it');
+    E.run('custUnassignPl("' + plA + '")'); return waitFor(function () { return E.run('DB.pricelists.filter(function (p) { return p.id === "' + plA + '"; })[0].assignedTo') === undefined; }, 'unassigned');
+  }).then(function () { return mg.req('GET', 'pricelists/' + plA); }).then(function (g) {
+    eq(g.body.customer_ids, []); E.field('c-pl-assign', String(plB)); E.run('custAssignPl()');
+    return waitFor(function () { return E.run('DB.pricelists.filter(function (p) { return p.id === "' + plB + '"; })[0].assignedTo') === '1'; }, 'assigned to the other list');
+  }).then(function () {
+    // another person moves customer 1 to list A: the cache of B follows what the server answers (moved off)
+    return mg.req('PUT', 'pricelists/' + plA + '/assignments', { customer_ids: [1] });
+  }).then(function (r) { eq(r.status, 200); return mg.req('GET', 'pricelists/' + plB); }).then(function (g) {
+    eq(g.body.customer_ids, [], 'a customer is on one list only'); E.run('openEditCustomer(1)'); return null;
+  }).then(function () {
+    // a refused call changes nothing in the cache and shows the server sentence
+    return mockPost('fail', { path: 'pricelists', method: 'PUT', status: 503, times: 1 });
+  }).then(function () {
+    E.run('custTab(3)'); E.run('custUnassignPl("' + plB + '")');
+    return waitFor(function () { return E.toasts().some(function (m) { return /server had a problem/.test(m); }); }, 'error shown');
+  }).then(function () {
+    eq(E.run('DB.pricelists.filter(function (p) { return p.id === "' + plB + '"; })[0].assignedTo'), '1', 'unchanged after a refused call');
+    return client('user');
+  }).then(function (u) { return u.req('PUT', 'pricelists/' + plA + '/assignments', { customer_ids: [2] }); })
+    .then(function (r) { eq(r.status, 403, 'a user cannot assign a pricelist'); });
 });
 t('local mode is unchanged: ids are local strings, add / edit / archive / delete / documents go through persistDB and the blob, no request is made', function () {
   var E = makeEnv(); E.run('Store.reset(); Store.init({ mode: "local" });');
   // local login (the PIN prototype) is not needed: put a signed-in admin in place
   E.run('COMPANIES = [{ id: "c1", name: "Local Co" }]; CURRENT_COMPANY_ID = "c1"; CURRENT_USER = { id: "u1", name: "Local Admin", role: "admin", companyIds: ["c1"] }; restoreDB();');
-  eq(E.run('Store.usesServer("customers")'), false); eq(E.run('_srv()'), false);
+  eq(E.run('Store.usesServer("customers")'), false); eq(E.run('_srvCust()'), false);
   openNew(E); E.field('c-name', 'Local Customer'); E.field('c-city', 'Surat'); E.run('moOk()');
   eq(E.run('DB.customers.length'), 1); var c = E.run('JSON.parse(JSON.stringify(DB.customers[0]))');
   ok(c.id !== undefined && c.name === 'Local Customer' && !c._v && !c.createdBy, JSON.stringify(c)); ok(/Local Customer/.test(Object.keys(E.store).map(function (k) { return E.store[k]; }).join('|')), 'in the local blob: ' + Object.keys(E.store));

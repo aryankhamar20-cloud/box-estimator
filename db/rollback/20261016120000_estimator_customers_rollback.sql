@@ -11,6 +11,7 @@
 
 begin;
 
+drop view if exists estimator.v_customers;       -- (made by the quotes migration; goes first because it reads customers)
 alter table if exists estimator.pricelist_assignments drop constraint if exists est_pricelist_assign_customer_fk;
 delete from estimator.pricelist_assignments;      -- they point at customers that no longer exist
 drop table if exists estimator.customer_documents, estimator.customers cascade;
