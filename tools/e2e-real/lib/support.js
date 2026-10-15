@@ -29,7 +29,7 @@ function fail(what, res) {
 
 /** POST /rest/v1/rpc/<fn> in schema estimator, as the service role. Returns the decoded body. */
 Support.prototype.rpc = async function (fn, args) {
-  var res = await h.jsonCall('POST', this.url + '/rest/v1/rpc/' + fn, args || {}, this._h({ 'Content-Profile': 'estimator', 'Accept-Profile': 'estimator' }));
+  var res = await h.jsonCall('POST', this.url + '/rest/v1/rpc/' + fn, args || {}, this._h({ 'Content-Profile': 'estimator' }));
   if (res.status >= 400) {
     var err = fail('rpc ' + fn, res);
     if (res.status === 404 || err.code === 'PGRST202') err.missing = true;

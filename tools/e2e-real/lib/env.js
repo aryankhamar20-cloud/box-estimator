@@ -125,8 +125,22 @@ function createEnv(o) {
   }
   ctx.onResponse = onResponse;
 
+  // Supabase Auth allows about 30 password sign-ins per 5 minutes per IP: the harness keeps its own sliding window below that
+  var stamps = [], BUDGET = Number(o.signinBudget || process.env.E2E_SIGNIN_BUDGET || 22), WINDOW = 300000;
+  ctx.slot = async function () {
+    if (ctx.fake) return;
+    for (;;) {
+      var now = Date.now();
+      stamps = stamps.filter(function (t) { return now - t < WINDOW; });
+      if (stamps.length < BUDGET) { stamps.push(now); return; }
+      var wait = stamps[0] + WINDOW - now + 500;
+      o.log('  pausing ' + Math.ceil(wait / 1000) + ' s: ' + stamps.length + ' sign-ins in the last 5 minutes (Supabase limits sign-ins per IP)');
+      await sleep(wait);
+    }
+  };
+
   ctx.client = function (label, role, base) {
-    return new h.Client(base || ctx.base, { label: label, role: role || null, safety: ctx.safety, onResponse: onResponse });
+    return new h.Client(base || ctx.base, { label: label, role: role || null, safety: ctx.safety, onResponse: onResponse, slot: ctx.slot });
   };
   ctx.anon = function (base) { return ctx.client('anonymous', null, base); };
 

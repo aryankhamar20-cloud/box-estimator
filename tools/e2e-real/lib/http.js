@@ -92,6 +92,7 @@ function Client(base, o) {
   this.role = o.role || null;
   this.safety = o.safety || null;
   this.onResponse = o.onResponse || null;
+  this.slot = o.slot || null;          // async function awaited before every sign-in attempt (Supabase limits sign-ins per IP)
   this.cookie = '';                    // "estimator_session=<id>"
   this.cookieLines = [];               // the raw Set-Cookie lines of the last sign-in (for flag checks)
   this.csrf = null;
@@ -125,6 +126,11 @@ Client.prototype.request = function (method, p, o) {
   if (o.headers) Object.keys(o.headers).forEach(function (k) { if (o.headers[k] === null) delete h[k]; else h[k] = o.headers[k]; });
   var url = this.base + '/api/' + path + (o.query ? '?' + new URLSearchParams(o.query).toString() : '');
   this.calls++;
+  if (path === 'auth/login' && this.slot) return this.slot().then(function () { return self._send(method, url, h, body, o, path); });
+  return this._send(method, url, h, body, o, path);
+};
+Client.prototype._send = function (method, url, h, body, o, path) {
+  var self = this;
   return raw(method, url, { headers: h, body: body, timeout: o.timeout }).then(function (res) {
     for (var i = 0; i < res.cookies.length; i++) {
       var c = res.cookies[i];
