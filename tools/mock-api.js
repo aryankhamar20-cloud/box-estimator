@@ -58,6 +58,7 @@ var BLOCKED_TOP = { tools: 1, tests: 1, docs: 1, db: 1, api: 1, reference: 1, de
 var PLUGIN_DIR = path.join(__dirname, 'mock');
 var SalesUtils = require(path.join(ROOT, 'js', 'sales-utils.js'));
 var Totals = require(path.join(ROOT, 'js', 'totals.js'));
+var Multipart = require('./mock-multipart.js');
 
 var PASSWORDS = {
   'admin@mock.test': 'mock-admin-pass-1',
@@ -103,6 +104,14 @@ function parseMultipart(buf, ctype) {
     else out.fields[nm[1]] = data.toString('utf8');
     pos = next + 2;
   }
+}
+
+/* c.multi = { fields, files: { <field>: { filename, type, size, data } } } (the shape the settings/logo plugin reads); c.file is the single uploaded file (customers) */
+function multiOf(mp) {
+  if (!mp) return null;
+  var files = {};
+  if (mp.file) files[mp.file.field] = Object.assign({ size: mp.file.data.length }, mp.file);
+  return { fields: mp.fields, files: files };
 }
 
 function createServer(opts) {
@@ -180,7 +189,7 @@ function createServer(opts) {
   }
   function strip(rec, u) {
     var r = clone(rec);
-    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; }); }
+    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; delete i.fixed_rate; delete i.markup_pct; }); }
     return r;
   }
   function audit(c, action, entity, entityId, detail) {
@@ -231,6 +240,10 @@ function createServer(opts) {
 
   /* ---------------- dispatch ---------------- */
   function send(res, status, body, extraHeaders) {
+    if (body && body._raw) {                              /* a binary answer (logo, document): { _raw: Buffer, type, headers } */
+      var rh = Object.assign({ 'Content-Type': body.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' }, body.headers || {}, extraHeaders || {});
+      res.writeHead(status, rh); res.end(body._raw); return;
+    }
     var text = body === undefined || body === null ? '' : JSON.stringify(body);
     var h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     if (extraHeaders) Object.keys(extraHeaders).forEach(function (k) { h[k] = extraHeaders[k]; });
@@ -299,7 +312,7 @@ function createServer(opts) {
             var any = routes.some(function (r2) { return r2.re.test(p); });
             throw new HttpErr(any ? 405 : 404, any ? 'Method not allowed.' : 'No such route.');
           }
-          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, file: mp ? mp.file : null, multipart: !!mp, sess: sessionOf(req), user: null };
+          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, file: mp ? mp.file : null, multipart: !!mp, multi: multiOf(mp), sess: sessionOf(req), user: null };
           c.user = c.sess ? userOf(c.sess) : null;
           if (p !== 'auth/login') {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
@@ -310,7 +323,7 @@ function createServer(opts) {
             }
           }
           var result = found.handler(c, params, res2);
-          if (result && result._raw) {
+          if (result && result._raw && !Buffer.isBuffer(result._raw)) {
             finish(result._raw.status || 200);
             var rh = Object.assign({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, result._raw.headers || {});
             res.writeHead(result._raw.status || 200, rh); return res.end(result._raw.body);
