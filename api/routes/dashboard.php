@@ -23,7 +23,11 @@ return function (Router $r): void {
     // ── GET dashboard ─ any member ───────────────────────────────────────────
     $r->get('dashboard', function (array $params): void {
         Guard::signedIn();
-        Http::json(Supabase::rpcJson('dashboard', ['p_company' => Guard::companyId()], Session::token()));
+        $d = Supabase::rpcJson('dashboard', ['p_company' => Guard::companyId()], Session::token());
+        if (!Guard::canManage()) {
+            unset($d['invoices'], $d['avg_markup_pct']);       // quote figures only for a user, whatever the database returned
+        }
+        Http::json($d);
     });
 
     // ── GET activity?entity=&entity_id=&limit=&offset= ─ admin: all; manager: business events; user: [] ──

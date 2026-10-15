@@ -299,6 +299,29 @@ return [
         return self::$apiExtra[$mode];
     }
 
+    /** A third API whose Supabase is unreachable (a closed port) or whose config has no keys. Returns its base URL. */
+    public static function brokenApi(string $kind): string
+    {
+        $port = self::freePort();
+        $cfg = self::$tmp . "/estimator-config-$kind.php";
+        $url = $kind === 'dead' ? 'http://127.0.0.1:' . self::freePort() : self::$fakeBase;
+        file_put_contents($cfg, $kind === 'empty' ? "<?php
+return [];
+"
+            : "<?php
+return [
+ 'SUPABASE_URL' => '$url',
+ 'SUPABASE_ANON_KEY' => 'test-anon-key',
+ 'SUPABASE_SERVICE_KEY' => 'test-service-key',
+ 'APP_ENV' => 'production',
+];
+");
+        self::spawn("api-$kind", ['-S', "127.0.0.1:$port", '-t', self::$apiDir, '-d', 'display_errors=0', '-d', 'log_errors=1',
+            '-d', 'error_log=' . self::$tmp . '/api-error.log', '-d', 'session.save_path=' . self::$tmp . '/sessions'], ['ESTIMATOR_CONFIG' => $cfg]);
+        self::waitFor("http://127.0.0.1:$port");
+        return "http://127.0.0.1:$port";
+    }
+
     public static function writeConfig(string $mode): void
     {
         file_put_contents(self::$tmp . '/estimator-config.php', "<?php\nreturn [\n 'SUPABASE_URL' => '" . self::$fakeBase . "',\n 'SUPABASE_ANON_KEY' => 'test-anon-key',\n"
@@ -429,7 +452,7 @@ return [
     /** A quote body that passes the shape check. */
     public static function quoteBody(array $over = []): array
     {
-        return ['title' => 'Test quote', 'customer_name' => 'Seeded Customer', 'quote_date' => '2026-10-14', 'freight' => 0, 'gst_enabled' => true,
-                'boms' => [['name' => 'Box 1', 'qty' => 2, 'items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 4]]]]] + $over;
+        return $over + ['title' => 'Test quote', 'customer_name' => 'Seeded Customer', 'quote_date' => '2026-10-14', 'freight' => 0, 'gst_enabled' => true,
+                'boms' => [['name' => 'Box 1', 'qty' => 2, 'items' => [['product_id' => 1, 'brand_id' => 1, 'qty' => 4]]]]];
     }
 }

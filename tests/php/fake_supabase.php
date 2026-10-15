@@ -292,6 +292,7 @@ function insert_row(array &$s, string $table, array $row, array $who): array
     if (!in_array($table, ['profiles', 'user_companies', 'pricelist_assignments', 'prices', 'pricelist_prices', 'bom_template_item_costs'], true)) {
         $row['id'] = $row['id'] ?? next_id($s, $table);
     }
+    if (in_array($table, ['profiles', 'companies', 'brands', 'products', 'customers', 'pricelists'], true)) { $row += ['is_active' => true]; }
     $now = stamp($s);
     $row += ['created_at' => $now, 'created_by' => $who['uid'], 'updated_at' => $now, 'updated_by' => $who['uid']];
     if ($table === 'audit_log') {
@@ -322,7 +323,8 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
         if ($count && $offset > 0 && $offset >= $total) { out(416, ['code' => 'PGRST103', 'message' => 'Requested range not satisfiable'], ['Content-Range' => "*/$total"]); }
         $page = array_slice($hit, $offset, $limit);
         if ($count) { $headers['Content-Range'] = ($page === [] ? '*' : $offset . '-' . ($offset + count($page) - 1)) . '/' . $total; }
-        out(200, array_map(static fn ($r) => project($r, $select), $page), $headers);
+        $leak = !empty($s['cfg']['leak_rows']);          // a database that wrongly returns cost columns to everybody
+        out(200, array_map(static fn ($r) => project($r, $select) + ($leak ? ['unit_cost' => 1.5, 'markup_pct' => 20, 'cost' => ['x' => 1], 'rate_override' => 2, 'default_markup_pct' => 20] : []), $page), $headers);
     }
 
     if (in_array($table, ['v_invoices'], true)) { throw new FakeError(405, '42809', 'read-only view'); }
@@ -478,7 +480,8 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             need_member($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             $table = ['unit' => 'units', 'category' => 'product_categories', 'bom_group' => 'bom_groups', 'brand' => 'brands', 'product' => 'products'][$a['p_kind']] ?? null;
-            if ($table === null || find_row($s, $table, (int) $a['p_id']) === null) { throw pt(404, 'PT404', 'That record no longer exists.'); }
+            $target = $table === null ? null : find_row($s, $table, (int) $a['p_id']);
+            if ($target === null || ($target['company_id'] ?? null) !== (int) $a['p_company']) { throw pt(404, 'PT404', 'That record no longer exists.'); }
             $field = ['brand' => 'brand_id', 'product' => 'product_id'][$a['p_kind']] ?? null;
             if ($field !== null) {
                 $used = array_filter($s['tables']['quote_items'] ?? [], static fn ($i) => ($i[$field] ?? null) === (int) $a['p_id']);
@@ -647,6 +650,7 @@ $raw = file_get_contents('php://input');
 $body = ($raw !== '' && str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'json')) ? json_decode($raw, true) : null;
 
 $s = load_state();
+register_shutdown_function(static function () use (&$s): void { save_state($s); });      // whatever a handler changed is kept, however it ends
 
 try {
     // control endpoints (tests only)
