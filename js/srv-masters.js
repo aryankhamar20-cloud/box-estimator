@@ -286,7 +286,7 @@
     CO_MAP.forEach(function (m) { if (row[m[1]] !== undefined) { var v = coValue(m[0], row[m[1]]); if (v !== undefined) CO[m[0]] = v; } });
   }
   var FIELD_IDS = { legal_name: 'co-name', tagline: 'co-tag', gstin: 'co-gst', address: 'co-addr', phone: 'co-ph', email: 'co-em', website: 'co-web', bank_account: 'co-bank', ifsc: 'co-ifsc', upi: 'co-upi',
-    city: 'co-city', validity_days: 'co-val-days', default_discount_pct: 'co-default-disc', quote_prefix: 'co-qpfx', terms_default: 'co-terms', delivery_default: 'co-del', note_default: 'co-note', default_markup_pct: 'co-mgnd', validity_default: 'co-val-days',
+    city: 'co-city', bank_name: 'co-bankname', validity_days: 'co-val-days', default_discount_pct: 'co-default-disc', quote_prefix: 'co-qpfx', terms_default: 'co-terms', delivery_default: 'co-del', note_default: 'co-note', default_markup_pct: 'co-mgnd', validity_default: 'co-val-days',
     gst_rate: 'co-gst-rate', pan: 'co-pan', state: 'co-state', pin: 'co-pin', invoice_prefix: 'co-ipfx', po_prefix: 'co-popfx', invoice_due_days: 'co-due-days', max_discount_pct_user: 'co-maxdisc' };
   function markFields(e) {
     if (!e || !isObj(e.fields) || typeof document === 'undefined') return;
