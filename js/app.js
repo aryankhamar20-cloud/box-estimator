@@ -5391,7 +5391,7 @@ function renderCmdResults(q) {
   }
 
   // entries that open a page the role may not use are not offered
-  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || ''); return (!m || _pageAllowed(m[1])) && (!a.needs || _userCan(a.needs)); });   // needs: permission the entry requires (masters pages / price export are not for role "user")
+  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || '') || /go\('([a-z]+)'\)/.exec(String(a.run || '')); return (!m || _pageAllowed(m[1])) && (!a.needs || _userCan(a.needs)); });   // needs: permission the entry requires (masters pages / price export are not for role "user")
   if (!matched.length) {
     el.innerHTML = '<div id="cmd-empty">No results for "' + esc(q) + '"</div>';
     _cmdItems = [];
@@ -5706,6 +5706,7 @@ function cloneQuote(qid) {
   function animateNum(el) {
     var raw = el.textContent.trim();
     var isRs = raw.startsWith('₹');
+    if (!/^₹?[0-9,]+$/.test(raw)) return;          // only plain whole numbers count up: a value with %, paise or text (e.g. "20.5%") must stay exactly as written
     var num = parseFloat(raw.replace(/[₹,]/g, ''));
     if (!num || num < 2 || !isFinite(num)) return;
     var dur = 600, t0 = null, pfx = isRs ? '₹' : '';
