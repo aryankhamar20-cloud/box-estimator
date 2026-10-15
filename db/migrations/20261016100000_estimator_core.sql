@@ -47,6 +47,7 @@ create table if not exists estimator.profiles (
   full_name  text not null default '' check (length(full_name) <= 120 and full_name !~ '[<>"]'),
   role       text not null default 'user' check (role in ('admin', 'manager', 'user')),
   is_active  boolean not null default true,
+  must_change_password boolean not null default false,   -- set when an admin gave a temporary password; cleared after the person changed it
   created_at timestamptz not null default now(),
   created_by uuid references auth.users(id) on delete set null
 );
@@ -373,6 +374,56 @@ end $$;
 revoke all on function estimator.set_user_companies(uuid, bigint[]) from public, anon;
 grant execute on function estimator.set_user_companies(uuid, bigint[]) to authenticated;
 
+-- Forced password change. The flag is read through the normal profiles policy (the owner of the row and admins). It is
+-- NOT writable through the table (no column grant): only these two functions change it.
+--   set_must_change_password : an admin, for a person who belongs to a company the admin opens (an admin opens all companies;
+--                              a target that is an admin needs no membership). Used by the API after "create user with a temporary
+--                              password" and "reset password".
+--   clear_must_change_password : only for the signed-in person themselves, called by the API after they changed their own password.
+create or replace function estimator.set_must_change_password(p_user_id uuid, p_value boolean)
+returns void
+language plpgsql volatile security definer set search_path = estimator, pg_temp
+as $$
+declare v_p estimator.profiles%rowtype;
+begin
+  if not estimator.is_admin() then
+    raise exception 'Only an administrator can require a password change.' using errcode = 'PT403';
+  end if;
+  if p_user_id is null or p_value is null then
+    raise exception 'Say who and true or false.' using errcode = 'PT400';
+  end if;
+  select * into v_p from estimator.profiles where user_id = p_user_id;
+  if not found then raise exception 'That login has no Box Estimator access.' using errcode = 'PT404'; end if;
+  if v_p.role <> 'admin' and not exists (select 1 from estimator.user_companies uc
+                                          where uc.user_id = p_user_id and uc.company_id = any (estimator.my_company_ids())) then
+    raise exception 'That person is not in any company you open. Give them a company first.' using errcode = 'PT403';
+  end if;
+  update estimator.profiles set must_change_password = p_value where user_id = p_user_id;
+  insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
+  values (null, 'set_must_change_password', 'profiles', p_user_id::text, jsonb_build_object('value', p_value, 'email', v_p.email, 'name', v_p.full_name));
+end $$;
+revoke all on function estimator.set_must_change_password(uuid, boolean) from public, anon;
+grant execute on function estimator.set_must_change_password(uuid, boolean) to authenticated;
+
+create or replace function estimator.clear_must_change_password()
+returns void
+language plpgsql volatile security definer set search_path = estimator, pg_temp
+as $$
+declare v_p estimator.profiles%rowtype;
+begin
+  select * into v_p from estimator.profiles where user_id = auth.uid() and is_active;
+  if not found then
+    raise exception 'You do not have access to Box Estimator.' using errcode = 'PT403';
+  end if;
+  if v_p.must_change_password then
+    update estimator.profiles set must_change_password = false where user_id = auth.uid();
+    insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
+    values (null, 'clear_must_change_password', 'profiles', v_p.user_id::text, jsonb_build_object('email', v_p.email, 'name', v_p.full_name));
+  end if;
+end $$;
+revoke all on function estimator.clear_must_change_password() from public, anon;
+grant execute on function estimator.clear_must_change_password() to authenticated;
+
 -- ── 5. Policy helper (internal) ─────────────────────────────────────────────
 -- One uniform way to write the standard policies, so a reviewer reads the
 -- expressions, not 400 lines of boilerplate. Called only from migrations.
@@ -483,7 +534,7 @@ create policy audit_log_insert on estimator.audit_log for insert to authenticate
               and action <> all (array['insert', 'update', 'delete', 'create_quote', 'save_quote', 'quote_status',
                                        'restore_quote', 'create_invoice', 'restore_invoice', 'record_payment',
                                        'void_payment', 'void_invoice', 'create_po', 'void_po', 'po_reviewed',
-                                       'set_counter']));
+                                       'set_counter', 'set_must_change_password', 'clear_must_change_password']));
 
 -- created_at / created_by / updated_at / updated_by on every company table,
 -- and company_id can never change. updated_at uses clock_timestamp() so two
@@ -518,7 +569,7 @@ revoke all on function estimator.stamp_row() from public, anon, authenticated;
 create or replace function estimator.audit_row()
 returns trigger language plpgsql security definer set search_path = estimator, pg_temp
 as $$
-declare v_old jsonb; v_new jsonb; v_detail jsonb; v_company bigint; v_id text;
+declare v_old jsonb; v_new jsonb; v_detail jsonb; v_company bigint; v_id text; v_ref jsonb;
 begin
   if tg_op = 'DELETE' then
     v_old := to_jsonb(old); v_detail := v_old;
@@ -533,6 +584,10 @@ begin
       from jsonb_each(v_new) n join jsonb_each(v_old) o using (key)
      where n.value is distinct from o.value and n.key not in ('updated_at', 'updated_by');
     if v_detail = '{}'::jsonb then return new; end if;   -- nothing but a stamp changed
+    -- the human number and the customer name of the document, so the activity feed does not show only #id
+    v_ref := jsonb_strip_nulls(jsonb_build_object('qno', v_new->'qno', 'invoice_no', v_new->'invoice_no', 'po_no', v_new->'po_no',
+                                                  'customer', v_new->'customer_name'));
+    if v_ref <> '{}'::jsonb then v_detail := v_detail || jsonb_build_object('_ref', v_ref); end if;
   end if;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
   values (v_company, lower(tg_op), tg_table_name, v_id, v_detail);

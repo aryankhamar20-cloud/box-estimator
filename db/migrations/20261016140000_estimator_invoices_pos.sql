@@ -296,7 +296,7 @@ begin
   returning id into v_id;
   update estimator.quotes set status = 'invoiced', won_at = coalesce(won_at, now()) where id = v_q.id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'create_invoice', 'invoice', v_id::text, jsonb_build_object('invoice_no', v_no, 'quote', v_q.qno, 'amount', v_q.payable));
+  values (p_company, 'create_invoice', 'invoice', v_id::text, jsonb_build_object('invoice_no', v_no, 'quote', v_q.qno, 'qno', v_q.qno, 'customer', v_q.customer_name, 'amount', v_q.payable));
   return estimator.get_invoice(p_company, v_id);
 end $$;
 revoke all on function estimator.create_invoice_from_quote(bigint, bigint, timestamptz, date, date, text) from public, anon;
@@ -361,7 +361,7 @@ begin
   returning id into v_id;
   update estimator.invoices set updated_at = updated_at where id = p_invoice_id and company_id = p_company;   -- stamp: the invoice changed
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'record_payment', 'invoice', p_invoice_id::text, jsonb_build_object('payment_id', v_id, 'amount', p_amount, 'mode', p_mode));
+  values (p_company, 'record_payment', 'invoice', p_invoice_id::text, jsonb_build_object('payment_id', v_id, 'amount', p_amount, 'mode', p_mode, 'invoice_no', v.invoice_no, 'qno', v.qno, 'customer', v.customer_name));
   return estimator.get_invoice(p_company, p_invoice_id);
 end $$;
 revoke all on function estimator.record_payment(bigint, bigint, date, numeric, text, text, text) from public, anon;
@@ -392,7 +392,8 @@ begin
   returning id into v_rev;
   update estimator.invoices set updated_at = updated_at where id = v.invoice_id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'void_payment', 'invoice', v.invoice_id::text, jsonb_build_object('payment_id', v.id, 'reversal_id', v_rev, 'amount', v.amount, 'reason', v_reason));
+  values (p_company, 'void_payment', 'invoice', v.invoice_id::text, jsonb_build_object('payment_id', v.id, 'reversal_id', v_rev, 'amount', v.amount, 'reason', v_reason,
+                             'invoice_no', v_inv.invoice_no, 'qno', v_inv.qno, 'customer', v_inv.customer_name));
   return estimator.get_invoice(p_company, v.invoice_id);
 end $$;
 revoke all on function estimator.void_payment(bigint, bigint, text) from public, anon;
@@ -423,7 +424,7 @@ begin
   update estimator.invoices set void_at = now(), void_reason = v_reason where id = p_id and company_id = p_company;
   update estimator.quotes set status = 'won' where id = v.quote_id and company_id = p_company and status = 'invoiced';
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'void_invoice', 'invoice', p_id::text, jsonb_build_object('invoice_no', v.invoice_no, 'reason', v_reason));
+  values (p_company, 'void_invoice', 'invoice', p_id::text, jsonb_build_object('invoice_no', v.invoice_no, 'reason', v_reason, 'qno', v.qno, 'customer', v.customer_name));
   return estimator.get_invoice(p_company, p_id);
 end $$;
 revoke all on function estimator.void_invoice(bigint, bigint, timestamptz, text) from public, anon;
@@ -463,7 +464,7 @@ begin
   update estimator.invoices set void_at = null, void_reason = null where id = p_id and company_id = p_company;
   update estimator.quotes set status = 'invoiced' where id = v.quote_id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'restore_invoice', 'invoice', p_id::text, jsonb_build_object('invoice_no', v.invoice_no));
+  values (p_company, 'restore_invoice', 'invoice', p_id::text, jsonb_build_object('invoice_no', v.invoice_no, 'qno', v.qno, 'customer', v.customer_name));
   return estimator.get_invoice(p_company, p_id);
 end $$;
 revoke all on function estimator.restore_invoice(bigint, bigint, timestamptz) from public, anon;
@@ -523,7 +524,7 @@ begin
    group by i.product_id, i.brand_id, c.unit_cost;
   get diagnostics v_lines = row_count;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'create_po', 'purchase_order', v_id::text, jsonb_build_object('po_no', v_no, 'quote', v_q.qno, 'lines', v_lines));
+  values (p_company, 'create_po', 'purchase_order', v_id::text, jsonb_build_object('po_no', v_no, 'quote', v_q.qno, 'qno', v_q.qno, 'customer', v_q.customer_name, 'lines', v_lines));
   return estimator.get_purchase_order(p_company, v_id);
 end $$;
 revoke all on function estimator.create_po_from_quote(bigint, bigint) from public, anon;
@@ -551,7 +552,7 @@ begin
   end if;
   update estimator.purchase_orders set void_at = now(), void_reason = v_reason where id = p_id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'void_po', 'purchase_order', p_id::text, jsonb_build_object('po_no', v.po_no, 'reason', v_reason));
+  values (p_company, 'void_po', 'purchase_order', p_id::text, jsonb_build_object('po_no', v.po_no, 'reason', v_reason, 'qno', v.qno, 'customer', v.customer_name));
   return estimator.get_purchase_order(p_company, p_id);
 end $$;
 revoke all on function estimator.void_purchase_order(bigint, bigint, timestamptz, text) from public, anon;
@@ -574,7 +575,7 @@ begin
   end if;
   update estimator.purchase_orders set quote_changed = false, quote_changed_at = null where id = p_id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
-  values (p_company, 'po_reviewed', 'purchase_order', p_id::text, jsonb_build_object('po_no', v.po_no));
+  values (p_company, 'po_reviewed', 'purchase_order', p_id::text, jsonb_build_object('po_no', v.po_no, 'qno', v.qno, 'customer', v.customer_name));
   return estimator.get_purchase_order(p_company, p_id);
 end $$;
 revoke all on function estimator.po_mark_reviewed(bigint, bigint, timestamptz) from public, anon;
