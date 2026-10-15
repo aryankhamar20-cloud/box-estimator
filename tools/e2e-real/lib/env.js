@@ -57,13 +57,19 @@ function createEnv(o) {
     logins: 0, _sessions: {}, _lastLogin: 0, apiDir: o.apiDir, today: istDate(0), istDate: istDate, fyOf: fyOf
   };
 
+  /** When the keys came from the environment (no config file) the PHP servers get them in THEIR environment, never on a command line. */
+  function apiEnv() {
+    var sec = o.secrets;
+    return sec.source === 'environment' ? { SUPABASE_URL: sec.url, SUPABASE_ANON_KEY: sec.anonKey, SUPABASE_SERVICE_KEY: sec.serviceKey, APP_ENV: sec.appEnv } : {};
+  }
+
   ctx.start = async function () {
     ctx.tmp = servers.tmpDir();
     if (o.apiUrl) {
       ctx.bases.push(o.apiUrl.replace(/\/+$/, ''));
     } else {
       for (var i = 0; i < Math.max(1, o.workers); i++) {
-        var p = await servers.startApi({ php: o.php, apiDir: o.apiDir, configPath: o.configPath, tmp: ctx.tmp });
+        var p = await servers.startApi({ php: o.php, apiDir: o.apiDir, configPath: o.configPath, tmp: ctx.tmp, env: apiEnv() });
         ctx.procs.push(p); ctx.bases.push(p.base);
         o.log('  php API #' + (i + 1) + ': ' + p.base + ' (pid ' + p.pid + ')');
       }
@@ -73,7 +79,7 @@ function createEnv(o) {
   /** An extra API server with extra environment variables (they override the config file, as in api/lib/Config.php). Stopped with ctx.stop(). */
   ctx.extraApi = async function (extraEnv) {
     if (o.apiUrl) throw new Error('an extra API server cannot be started when --api-url is used');
-    var p = await servers.startApi({ php: o.php, apiDir: o.apiDir, configPath: o.configPath, tmp: ctx.tmp, env: extraEnv });
+    var p = await servers.startApi({ php: o.php, apiDir: o.apiDir, configPath: o.configPath, tmp: ctx.tmp, env: Object.assign(apiEnv(), extraEnv) });
     ctx.procs.push(p);
     o.log('  extra php API: ' + p.base + ' (pid ' + p.pid + ', ' + Object.keys(extraEnv).join(',') + ')');
     return p.base;

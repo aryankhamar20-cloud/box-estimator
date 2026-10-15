@@ -171,6 +171,11 @@ async function main() {
     fake = await startFake(tmp);
     say('fake Supabase on ' + fake.base + ' (pid ' + fake.pid + ')');
 
+    say('0. the suite code (no server): every suite runs against a chaos client without a coding error');
+    var smoke = cp.spawnSync(process.execPath, [path.join(ROOT, 'tests', 'e2e-real', 'smoke-suites.js')], { encoding: 'utf8', timeout: 5 * 60 * 1000 });
+    var smokeBad = (smoke.stdout || '').split('\n').filter(function (l) { return /BAD|Error/.test(l); }).join(' | ');
+    check(smoke.status === 0, 'smoke-suites.js: no coding error in any suite ' + smokeBad);
+
     say('1. safety gates (original harness)');
     await seedReal(fake);
     var bad = await gateScenarios(ROOT, fake, tmp, 'orig');
@@ -200,7 +205,19 @@ async function main() {
       var touched = log.filter(function (e) { return JSON.stringify(e.q || {}).match(/company_id["']?:\s*["']?eq\.1["']?(?![0-9])/) || /company_id=eq\.1\b/.test(JSON.stringify(e)) || (e.body && JSON.stringify(e.body).match(/"p_company":1[,}]/)); });
       check(touched.length === 0, 'no request to the fake ever carried the real company id (' + touched.length + ' did)');
       // the passwords the harness generated are not in its output either: they are never printed (checked through the shape of the fake users)
-      check(!/Password|password.{0,3}[:=]\s*\S{20,}/.test(run.out.replace(/passwords?/gi, '')), 'no generated password shape in the output');
+      check(!/\bA[A-Za-z0-9_-]{22}9\b/.test(run.out), 'no generated password (24 characters, A...9) appears in the output');
+      check(!/estimator_session=[0-9a-z]{16,}/i.test(run.out) && !/csrf_token["']?\s*[:=]\s*["']?[0-9a-f]{32}/i.test(run.out), 'no session id or CSRF token appears in the output');
+
+      say('2b. keys from the environment instead of the config file');
+      await fake.ctl('reset', {}); await seedReal(fake);
+      var envOnly = { E2E_SUPABASE_URL: fake.base, E2E_ANON_KEY: ANON, E2E_SERVICE_KEY: SERVICE, E2E_ALLOW: '1', E2E_APP_ENV: 'development', ESTIMATOR_CONFIG: path.join(tmp, 'does-not-exist.php') };
+      var viaEnv = harness(ROOT, ['--fake'], envOnly);
+      check(viaEnv.code === 0 && /configuration from: environment/.test(viaEnv.out), 'a dry run with the keys in the environment works (exit ' + viaEnv.code + ')');
+      check(viaEnv.out.indexOf(SERVICE) < 0 && viaEnv.out.indexOf(ANON) < 0, 'the environment keys are not echoed');
+      var viaEnvNo = harness(ROOT, ['--fake'], Object.assign({}, envOnly, { E2E_ALLOW: '' }));
+      check(viaEnvNo.code === 3, 'environment mode without E2E_ALLOW is refused (exit ' + viaEnvNo.code + ')');
+      var noCfg = harness(ROOT, ['--fake', '--config', path.join(tmp, 'nope.php')], { E2E_SUPABASE_URL: '', E2E_SERVICE_KEY: '' });
+      check(noCfg.code === 4, 'a missing configuration file exits 4 (got ' + noCfg.code + ')');
 
       say('3. --cleanup-only');
       await fake.ctl('reset', {}); await seedReal(fake);

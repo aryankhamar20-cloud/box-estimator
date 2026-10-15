@@ -40,7 +40,8 @@ async function startApi(o) {
   var args = ['-S', '127.0.0.1:' + port, '-t', o.apiDir,
     '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + path.join(o.tmp, 'api-error.log'),
     '-d', 'session.save_path=' + path.join(o.tmp, 'sessions'), '-d', 'upload_max_filesize=6M', '-d', 'post_max_size=7M', '-d', 'memory_limit=256M'];
-  var env = Object.assign({}, process.env, o.env || {}, { ESTIMATOR_CONFIG: o.configPath });
+  var env = Object.assign({}, process.env, o.env || {});
+  if (o.configPath) env.ESTIMATOR_CONFIG = o.configPath;
   var child = cp.spawn(o.php, args, { env: env, stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true });
   var dead = null;
   child.on('exit', function (code) { dead = 'exited with ' + code; });

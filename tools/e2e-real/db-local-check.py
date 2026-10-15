@@ -174,6 +174,8 @@ def main():
         # the tripwire: the e2e admin writes in the REAL company
         act("11111111-1111-4111-8111-111111111111")
         c.execute("insert into estimator.brands (company_id, name) values (%s, 'oops')", (real,))
+        # the sign-in event of an administrator whose session started in the first (real) company: counted apart, not a breach
+        c.execute("insert into estimator.audit_log (company_id, action, entity, entity_id) values (%s, 'login', 'session', 'x')", (real,))
         c.execute("reset role")
 
         as_role(c, "service_role")
@@ -181,7 +183,8 @@ def main():
         c.execute("reset role")
         check(len(inv0["companies"]) == 3 and sorted(x["is_test"] for x in inv0["companies"]) == [False, True, True], "inventory lists A, B and the unflagged lookalike with their flags")
         check(len(inv0["profiles"]) == 2 and len(inv0["auth_users"]) == 3, "inventory lists 2 profiles and 3 auth logins (incl. the outsider)")
-        check(inv0["foreign_audit_rows"] == 1, "tripwire: one audit row from an e2e login in a real company (got %s)" % inv0["foreign_audit_rows"])
+        check(inv0["foreign_audit_rows"] == 1, "tripwire: one business audit row from an e2e login in a real company (got %s)" % inv0["foreign_audit_rows"])
+        check(inv0["foreign_session_events"] == 1, "a sign-in event in a real company is counted apart (got %s)" % inv0["foreign_session_events"])
 
         print("== cleanup")
         as_role(c, "service_role")

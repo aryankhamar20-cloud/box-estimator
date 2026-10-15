@@ -57,11 +57,13 @@ async function main(argv, env) {
   var args = parseArgs(argv);
   var line = out.line;
   if (args.help || args.bad.length) {
-    line(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 20).map(function (l) { return l.replace(/^ \*\s?/, ''); }).join('\n'));
+    var src = fs.readFileSync(__filename, 'utf8'), a0 = src.indexOf('/*') + 2, a1 = src.indexOf('*/');
+    line(src.slice(a0, a1).split('\n').map(function (l) { return l.replace(/^ \*\s?/, ''); }).join('\n').trim());
+    if (args.bad.length) line('\nunknown option: ' + args.bad.join(' '));
     return args.bad.length ? 2 : 0;
   }
   var suites = loadSuites();
-  if (args.list) { suites.forEach(function (s) { line(pad(s.name, 14) + (s.needsSql ? '[real SQL] ' : '           ') + s.title); }); return 0; }
+  if (args.list) { suites.forEach(function (s) { line(pad(s.name, 18) + (s.needsSql ? '[real SQL] ' : '           ') + s.title); }); return 0; }
 
   var apiDir = path.join(REPO, 'api');
   var php = args.php || env.PHP_BIN || 'php';
