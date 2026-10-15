@@ -204,6 +204,8 @@ function loadCoFromCompany(cid) {
   ['website','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
+  /* server mode (js/srv-masters.js): the profile is the company's settings on the server (+ browser-only display preferences); the local ms_c<id>_co blob is not used */
+  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.coForCompany(cid); if (!CO.name) CO.name=c.name||'Company'; return; }
   var res = readJSONKey(_ckey('co'));
   if (res.ok && res.value && typeof res.value==='object') {
     var _stale = false;
@@ -238,6 +240,7 @@ function _saveLogoIfChanged() {
   return lsWrite(_ckey('co_logo'), CO.logoData||'', 'the company logo');
 }
 function persistCO() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') return MastersSrv.persistCO();      // browser-only preferences now; the Settings page also sends the GST rate to the server
   if (typeof isTabStale === 'function' && isTabStale()) return false;     // another tab saved newer data: this tab must not write (banner shown)
   var ok = lsWrite(_ckey('co'), JSON.stringify(_coRecord()), 'the company profile');
   return _saveLogoIfChanged() && ok;
@@ -2790,6 +2793,11 @@ function _logoImg(kind) {
 }
 function _noLogoHtml() { return '<div class="logo-empty">'+svgIcon('doc',24)+'<span>No logo uploaded</span></div>'; }
 function removeLogo() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') {         // the server removes the file at once (admin only); nothing is "pending" until a Save
+    if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
+    askConfirm('Remove the company logo? It disappears from new prints.', { title:'Remove logo', okLabel:'Remove logo', danger:true }, function(){ MastersSrv.removeLogo(); });
+    return;
+  }
   CO.logoData = '';
   var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
   var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
@@ -2866,6 +2874,7 @@ function rProfile() {
               '<span class="lbl">Default Note on Quotation</span>'+
               '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
+        (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
 
       '</div>'+
 
@@ -2920,7 +2929,7 @@ function rProfile() {
 /* Profile text field. label is our own constant markup (may contain &amp;); onchange is either 'syncCOFromForm()' or
    'CO.<field>=this.value': the second form is turned into data-k + coField(this), so no code string is ever copied
    into the page from the caller. */
-var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1};
+var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1,pan:1,state:1,pin:1,invoicePrefix:1,poPrefix:1};
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
@@ -2940,10 +2949,11 @@ function syncCOFromForm() {
          'co-ph':'phone','co-em':'email','co-web':'website','co-bank':'bank',
          'co-ifsc':'ifsc','co-upi':'upi','co-city':'city',
          'co-qpfx':'quotePrefx',
+         'co-pan':'pan','co-state':'state','co-pin':'pin','co-ipfx':'invoicePrefix','co-popfx':'poPrefix',      // server-only fields (js/srv-masters.js draws them); absent on the page = untouched
          'co-terms':'termsDefault','co-del':'deliveryDefault',
          'co-note':'noteDefault'};
   // numeric fields: an empty or invalid entry never changes the saved value (and never turns into a default)
-  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650]};
+  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650],'co-due-days':['invoiceDueDays',0,365],'co-maxdisc':['maxDiscountPctUser',0,100]};
   var intervalChanged=false;
   Object.keys(num).forEach(function(id){
     var el=document.getElementById(id); if(!el) return;
@@ -2957,7 +2967,7 @@ function syncCOFromForm() {
   var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
   var cs=document.getElementById('co-csv-sep'); if(cs) CO.csvSep=cs.value;
   var td=document.getElementById('co-toast-dur'); if(td&&isFinite(+td.value)) CO.toastDuration=+td.value;
-  var _chkMap={'co-confirm-del':'confirmDelete'};
+  var _chkMap={'co-confirm-del':'confirmDelete','co-gst-on':'gstDefaultOn'};
   Object.keys(_chkMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_chkMap[id]]=el.checked;
   });
@@ -2973,6 +2983,12 @@ function saveCoProfile(){
   var _nm=String(CO.name||'').trim().replace(/\s+/g,' ');
   if(!_nm){toast('Company name is required.','warning');return;}
   if(_nm.length>80){toast('Company name can have at most 80 characters (it has '+_nm.length+').','warning');return;}
+  if(_serverMode() && typeof MastersSrv!=='undefined'){          // the server holds the profile: validate what it validates, then save and wait for its answer
+    var _sp=String(CO.quotePrefx==null?'':CO.quotePrefx).trim().toUpperCase();
+    if(!/^[A-Z0-9]{1,6}$/.test(_sp)){toast('Quote prefix: 1 to 6 letters or digits (for example Q or MS).','warning');return;}
+    CO.name=_nm; CO.quotePrefx=_sp;
+    return MastersSrv.saveProfile();
+  }
   var _pf=String(CO.quotePrefx==null?'':CO.quotePrefx).trim();
   if(!/^[A-Za-z0-9-]{1,8}$/.test(_pf)){toast('Quote prefix: 1 to 8 letters, digits or "-" (for example Q or MS-).','warning');return;}
   CO.name=_nm; CO.quotePrefx=_pf;
@@ -3001,6 +3017,7 @@ function saveCoProfile(){
 }
 
 function refreshProfileStatus() {
+  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.profileStatus('Loaded from the server'); return; }
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
@@ -3050,6 +3067,10 @@ function uploadLogo(input) {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       var out = canvas.toDataURL('image/png', 0.85);
       if (!validLogoDataUrl(out)) { toast('That image could not be converted to a PNG logo. Try another file.', 'warning'); return; }
+      if (_serverMode() && typeof MastersSrv!=='undefined') {     // server: the PNG is uploaded at once (PNG/JPEG/WebP, 1 MB, checked again by the server); the preview shows what the server stored
+        canvas.toBlob(function(blob){ if (!blob) { toast('That image could not be converted to a PNG logo. Try another file.', 'warning'); return; } MastersSrv.uploadLogo(blob, 'logo.png'); }, 'image/png');
+        return;
+      }
       CO.logoData = out;
       applyLogoPreview();
     };
