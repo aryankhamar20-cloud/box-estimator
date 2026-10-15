@@ -83,7 +83,10 @@ var CURRENT_COMPANY_ID = '';
 var CURRENT_USER       = null;
 
 function _ckey(key) {
-  return CURRENT_COMPANY_ID ? ('ms_c'+CURRENT_COMPANY_ID+'_'+key) : ('ms_'+key);
+  var k = CURRENT_COMPANY_ID ? ('ms_c'+CURRENT_COMPANY_ID+'_'+key) : ('ms_'+key);
+  /* the unsaved-estimate slot is per company AND per user: the next person to log in never sees someone else's work (QA 2, Q2-L10) */
+  if (key === 'draft' && CURRENT_USER && CURRENT_USER.id) k += '_u' + CURRENT_USER.id;
+  return k;
 }
 function activeCompanies() { return COMPANIES.filter(function(c){return !c.archived;}); }
 function _isDevHost() { var h=location.hostname; return (h==='127.0.0.1'||h==='localhost') && !!window.DEV_SEED; }
@@ -644,6 +647,20 @@ function toggleDarkMode() {
   // icon preserved - only update aria-label
   if (btn) btn.setAttribute('title', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   try { localStorage.setItem('ms_theme', next); } catch(e){}
+  _syncThemeColor(next);
+}
+/* The browser bar colour follows the in-app toggle, not only the system setting (QA 4, Q4-25).
+   index.html ships two <meta name="theme-color"> tags (light / dark by media query): once the user chose a theme there is one tag with one colour. */
+function _syncThemeColor(theme) {
+  try {
+    var color = theme === 'dark' ? '#1D1F24' : theme === 'light' ? '#F8F9FA' : '';
+    if (!color) return;
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (!metas || !metas.length) return;
+    metas[0].removeAttribute('media');
+    metas[0].setAttribute('content', color);
+    for (var i = 1; i < metas.length; i++) if (metas[i].parentNode) metas[i].parentNode.removeChild(metas[i]);
+  } catch(e) {}
 }
 
 function _initDarkMode() {
@@ -653,6 +670,7 @@ function _initDarkMode() {
       document.documentElement.setAttribute('data-theme', saved);
       var btn = document.getElementById('themeToggleBtn');
       if (btn) btn.setAttribute('title', saved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+      _syncThemeColor(saved);
     }
   } catch(e){}
 }
@@ -708,6 +726,20 @@ function _initGlobalKeys() {
 function _emsInit() {
   _initDarkMode();
   _initGlobalKeys();
+  _initWizardAutosave();
+}
+/* Every wizard text box that sets a BLD field in its own handler (customer, project, site, quote no., date, title, terms, delivery,
+   validity) also schedules the draft autosave. One delegated listener: the inline handlers run first (target phase), this runs after
+   them at the document, so no template needs an extra call. The unsaved-changes flag comes from the BLD signature (_bldSig). */
+var WIZ_AUTOSAVE_IDS = { 'b-qno':1, 'b-dt':1, 'b-ttl':1, 'b-cust':1, 'b-proj':1, 's3-cust':1, 's3-proj':1, 's3-site':1, 's3-terms':1, 's3-del':1, 's3-val':1 };
+function _wizInputHook(t) {
+  if (!t || !t.id || !Object.prototype.hasOwnProperty.call(WIZ_AUTOSAVE_IDS, t.id) || PAGE !== 'build') return false;
+  autoSaveSchedule();
+  return true;
+}
+function _initWizardAutosave() {
+  document.addEventListener('input', function (e) { _wizInputHook(e.target); }, false);
+  document.addEventListener('change', function (e) { _wizInputHook(e.target); }, false);
 }
 
 /* ── END EMS INTEGRATION ADDITIONS ────────────────────── */
@@ -782,8 +814,16 @@ function invoiceAmountFor(q) {
 // cost / sell basis for markup maths (ex-GST). Uses the saved totals when present, else cost and sell.
 function quoteMarkupBasis(q) {
   var t = q && q.totals;
-  if (t && isFinite(+t.cost) && isFinite(+t.subtotal)) return { cost: +t.cost, sell: +t.subtotal };   // BOM sell total (ex freight, discount, GST) vs total cost
-  return { cost: +(q && q.cost), sell: +(q && q.sell) };
+  /* taxable = sell after discount, before GST: (taxable - cost) / cost is the markup that was really earned (QA 2, Q2-L3) */
+  if (t && isFinite(+t.cost) && isFinite(+t.taxable)) return { cost: +t.cost, sell: +t.taxable };
+  if (t && isFinite(+t.cost) && isFinite(+t.subtotal)) return { cost: +t.cost, sell: +t.subtotal - (+t.discount || 0) };
+  return { cost: +(q && q.cost), sell: +(q && q.sell) - (+(q && q.discAmt) || 0) };
+}
+/* Quotes: admin / manager edit any quote that is not void; role "user" only its own DRAFTS (createdBy). Old quotes without an owner: admin / manager only. */
+function _canEditQuote(q) { return SalesUtils.canEditQuote(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q); }
+function _canDeleteDraft(q) {
+  return SalesUtils.canDeleteDraft(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q,
+    _quoteInvoices(q).length > 0, (DB.purchases || []).some(function(p){ return _eqId(p.qid, q.id); }));
 }
 function _canViewCost() { return typeof _userCan === 'function' && _userCan('view_cost'); }
 // admin + manager: change status, invoice, payments, void, purchase lists. Role "user": view and create/save quotes only.
@@ -900,19 +940,19 @@ function numOr(v, d) {
 /* Default markup % for new quotes (CO.marginDefault is the stored name; 0 is valid). */
 function coMarkupDefault() { return Math.max(0, numOr(CO.marginDefault, 20)); }
 
+/* Activity log entry: ISO time + user name; the newest 1000 are kept (QA 2, Q2-M6). */
 function log(msg) {
-  var now = new Date();
-  var ts = now.toLocaleDateString('en-IN', { day:'2-digit', month:'short' }) + ', ' +
-           now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
-  DB.activity.unshift({ msg: msg, ts: ts });
-  if (DB.activity.length > 100) DB.activity.splice(100);
+  if (!Array.isArray(DB.activity)) DB.activity = [];
+  SalesUtils.pushLog(DB.activity, SalesUtils.logEntry(msg, CURRENT_USER && CURRENT_USER.name));
 }
 
 // toast(msg, [durationMs | type], [type])  type: success | error | warning | info
 function toast(msg, durOrType, type) {
   var dur = durOrType;
   if (typeof durOrType === 'string') { type = durOrType; dur = undefined; }
-  toastEMS(msg, type || 'success', dur || (CO && CO.toastDuration) || 3000);
+  /* a duration is passed on only when the caller asked for one or the owner changed the setting; otherwise toastEMS picks it by type (errors 8 s, others 3.2 s) */
+  var set = (CO && CO.toastDuration && +CO.toastDuration !== 3000) ? +CO.toastDuration : 0;
+  toastEMS(msg, type || 'success', dur || set || undefined);
 }
 
 function catTag(c) {
@@ -1053,6 +1093,7 @@ function go(pg) {
   _osbRestoreFocus();
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
+  _afterRender(pg);
 
   const acts = {
     dash:     `<button class="bA" onclick="newQuote()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></span>New Estimate</button><button class="sm" onclick="exportQuotesCSV()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M3 17h14"/></svg></span>CSV</button><button class="sm" onclick="showActivityLog()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 10h3l2-7 3 14 3-10 2 3h5"/></svg></span>Activity</button><button class="sm bT" onclick="exportAllDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3a7 7 0 1 1-6 0M10 1v8"/></svg></span>Backup</button><button class="sm" onclick="importDataJSON()"><span style="display:inline-flex;align-items:center;margin-right:4px"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 10a8 8 0 0 1 13.7-5.7L18 7M18 10a8 8 0 0 1-13.7 5.7L2 13M2 7h4M14 13h4"/></svg></span>Restore</button>`,
@@ -1082,6 +1123,20 @@ function go(pg) {
 }
 
 
+
+/* Small DOM touches after a page is drawn that the page templates cannot carry (kept out of the templates on purpose). */
+function _afterRender(pg) {
+  try {
+    if (pg === 'build') _gstRateNote();
+    if (pg === 'purchase') {       // received-quantity boxes accept decimals only for measured units (QA 1, Q1-10)
+      var boxes = document.querySelectorAll('input[data-ii]');
+      Array.prototype.forEach.call(boxes || [], function (el) {
+        var pur = _byId(DB.purchases, el.dataset && el.dataset.id), it = pur && pur.items && pur.items[+el.dataset.ii];
+        if (it) el.step = qtyStep(it.pid);
+      });
+    }
+  } catch (e) { /* cosmetic only */ }
+}
 
 /* ══════════════════════════════════════════════════════
    DASHBOARD
@@ -1395,7 +1450,7 @@ function rDash() {
 function quickStart() {
   const tid = document.getElementById('qs-t').value;
   const bid = document.getElementById('qs-b').value;
-  var mgn = parseInt(document.getElementById('qs-m').value, 10);
+  var mgn = parseFloat(document.getElementById('qs-m').value);
   if (!tid) { toast('Select a box type first', 'warning'); return; }
   if (!newQuote()) return;
   BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
@@ -1406,6 +1461,15 @@ function quickStart() {
   if (bid && qbom) (qbom.items||[]).forEach(function(i){i.bid=bid;i.cr=null;i.rate=gP(i.bid,i.pid);});
   BLD.step = 2;
   go('build');
+  _warnUnpriced(qbom, bid);
+}
+/* How many rows of a BOM have no price (rate 0) for the chosen brand: they would quote at 0, so say it (QA 1, Q1-8). */
+function _warnUnpriced(bom, bid) {
+  var items = (bom && bom.items) || [], n = items.filter(function(i){ return !(effRate(i) > 0); }).length;
+  if (!n) return 0;
+  var b = bid ? gB(bid) : null;
+  toast(n + ' of ' + items.length + ' row' + (items.length !== 1 ? 's have' : ' has') + ' no price' + (b ? ' for ' + b.n : '') + ' and quote' + (n !== 1 ? '' : 's') + ' at ₹0: set the rates or pick another brand', 6000, 'warning');
+  return n;
 }
 
 function stepNav(n) {
@@ -1508,6 +1572,7 @@ function rQuotes() {
     if (canAdmin && q.status==='won') acts += iconBtn('invoice','Create invoice','createInv',q.id,'bB');
     if (q.status==='invoiced' && _pageAllowed('invoices')) acts += iconBtn('invoice','View invoice','viewQuoteInvoice',q.id,'bB');
     if (canAdmin && !isVoid) acts += iconBtn('void','Void quote','voidQuote',q.id,'bR');
+    if (!canAdmin && _canDeleteDraft(q)) acts += iconBtn('void','Delete my draft','hardDeleteDraft',q.id,'bR');
     return '<tr class="hov" data-qid="'+esc(q.id)+'"'+(isVoid?' style="opacity:.6"':'')+'>'+
       '<td><span class="mono fw7 tx-A" style="font-size:13px'+(isVoid?';text-decoration:line-through':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
       '<td><div class="fw6" style="font-size:13px">'+esc(q.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(q.project||'')+'</div></td>'+
@@ -1696,15 +1761,15 @@ function restoreInvoice(id) {
 }
 // Only a DRAFT that never had an invoice (and no purchase list) can be removed completely.
 function hardDeleteDraft(id) {
-  if (!_needSalesAdmin()) return;
   var q = _byId(DB.quotes, id);
   if (!q) return;
+  if (!_canSalesAdmin() && !_canDeleteDraft(q)) { toast('You can delete only draft quotes you created', 'warning'); return; }
   if (q.status !== 'draft' || _quoteInvoices(q).length || (DB.purchases||[]).some(function(p){ return _eqId(p.qid, q.id); })) {
     toast('Only a draft quote that never had an invoice can be deleted', 'warning'); return;
   }
   if (!confirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.')) return;
   _ensureCounters();
-  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), q.qno, q.id);   // an issued number stays used
+  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), q.qno, q.id, !!q.qnoManual);   // an issued AUTO number stays used
   DB.quotes = DB.quotes.filter(function(x){ return !_eqId(x.id, q.id); });
   closeMo();
   _updateCounts();
@@ -1748,11 +1813,13 @@ function genPur(qid) {
   go('purchase');
 }
 
-function _purStatus(pur) {
-  var items = pur.items || [];
-  var rcvd  = items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
-  var pct   = items.length ? rcvd/items.length : 0;
-  return pct===1 ? 'complete' : pct===0 ? 'pending' : 'partial';
+// pending / partial / complete from the RECEIVED QUANTITY against the ordered quantity (a half-received line is partial, QA 2, Q2-L1)
+function _purStatus(pur) { return SalesUtils.purchaseProgress(pur).status; }
+/* Small status badges next to a purchase list's own badge. "Quote changed": the quote was saved with different items after this list was made. */
+function poBadges(po) {
+  return (po && po.quoteChanged && !po.void)
+    ? '<span class="badge badge-warn" title="The quote was changed after this purchase list was made. Check the quantities; void this list and generate a new one if needed.">Quote changed</span>'
+    : '';
 }
 // item / brand names for a purchase line (the list copies ids; names come from the masters)
 function _purItemName(it) { var p = gPr(it.pid); return (p && p.n) || it.n || it.pid || '—'; }
@@ -1819,10 +1886,11 @@ function rPurchase() {
   var cards = list.length ? list.map(function(pur){
     var items = pur.items || [];
     var tc   = _tot(pur);
-    var rcvd = items.filter(function(i){return +(i.rcvd||0)>=(+(i.qty)||1);}).length;
-    var pct  = items.length ? Math.round(rcvd/items.length*100) : 0;
-    var stCls = pur.void?'badge-neu':pct===100?'badge-ok':pct===0?'badge-neu':'badge-info';
-    var stTxt = pur.void?'Void':pct===100?'Complete':pct===0?'Pending':'In Progress ('+pct+'%)';
+    var prog = SalesUtils.purchaseProgress(pur);
+    var rcvd = Safe.num(prog.linesDone, 0);
+    var pct  = prog.pct;
+    var stCls = pur.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info';
+    var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+pct+'%)';
     var pid = esc(pur.id);
     return '<div class="card mb3"'+(pur.void?' style="opacity:.65"':'')+'>'+
       '<div class="pur-card-hdr">'+
@@ -1830,7 +1898,7 @@ function rPurchase() {
           '<div class="flex ic g2 mb1">'+
             '<span class="mono fw8 tA" style="font-size:14px">'+esc(pur.qno)+'</span>'+
             '<span class="tag">'+items.length+' items</span>'+
-            '<span class="badge '+stCls+'">'+stTxt+'</span>'+
+            '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+
           '</div>'+
           '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(pur.date||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
@@ -1882,7 +1950,12 @@ function setPurRcvd(id, ii, val) {
   var pur = _byId(DB.purchases, id);
   if (!pur || pur.void || !pur.items[ii]) return;
   var it = pur.items[ii];
-  it.rcvd = Math.min(Math.max(parseInt(val,10)||0, 0), +it.qty || 0);
+  /* decimals for measured units (m, kg ...), whole numbers otherwise; never above the ordered quantity (QA 1, Q1-10) */
+  var n = parseFloat(val); if (!isFinite(n) || n < 0) n = 0;
+  n = qtyIsDecimal(it.pid) ? round2(n) : Math.round(n);
+  var ordered = +it.qty || 0;
+  if (n > ordered) { n = ordered; toast('Received cannot be more than ordered (' + ordered + ')', 'warning'); }
+  it.rcvd = n;
   pur.updatedAt = _nowIso();
   persistDB(); go('purchase');
 }
@@ -1923,16 +1996,16 @@ function printPO(id) {
       '<td style="text-align:center">'+esc(String(it.qty))+'</td><td style="text-align:right">₹'+fmtm(rate)+'</td>'+
       '<td style="text-align:right;font-weight:600">₹'+fmtm(line(it))+'</td><td>'+esc(it.vendor||'—')+'</td><td>'+esc(it.poNote||it.note||'')+'</td></tr>';
   }).join('');
-  var poCss = "body{font-family:'Segoe UI',Arial,sans-serif;font-size:11.5px;padding:22px;max-width:940px;margin:0 auto}"+
+  var poCss = 'body{font-family:'+PRINT_FONT+';font-size:11.5px;padding:22px;max-width:940px;margin:0 auto;color:#1c1810}'+
   'table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#f0ede6;padding:6px 8px;font-size:10.5px;border:1px solid #d8d3c8;font-weight:700}'+
-  'td{padding:5px 8px;border:1px solid #e8e4dc}@media print{button{display:none}}';
+  'td{padding:5px 8px;border:1px solid #e8e4dc}td:last-child,th:last-child{padding-right:12px}'+printBreakCss()+'@media print{button{display:none}body{padding:0}}';
   var poBody =
   '<h2 style="color:#c8700a;margin:0 0 4px">'+esc(CO.name||'MY SOLAR')+' — PURCHASE ORDER</h2>'+
   '<p style="color:#7a705e;font-size:11px;margin-bottom:12px">For Quote: '+esc(pur.qno)+' · '+esc(pur.title||'')+' · '+esc(pur.customer||'—')+' · '+esc(pur.date||'')+'</p>'+
-  '<table><tr><th>#</th><th>Component</th><th>Spec</th><th>Brand</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th>Vendor</th><th>Note</th></tr>'+
+  '<table><thead><tr><th>#</th><th>Component</th><th>Spec</th><th>Brand</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th>Vendor</th><th>Note</th></tr></thead><tbody>'+
   rows+
-  '<tr style="background:#fdf0e0;font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
-  '</table>'+
+  '<tr class="net" style="background:#fdf0e0;font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
+  '</tbody></table>'+
   '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:#c8700a;color:#fff;border:none;cursor:pointer;border-radius:5px"> Print</button>';
   _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), poCss, poBody, ' Popup blocked — allow popups in browser settings');
 }
@@ -1964,6 +2037,7 @@ function createInv(qid) {
   DB.counters.invoice[fy] = n.seq;
   var inv = { id:uid(), no:n.no, fy:fy, qid:q.id, qno:q.qno, customer:q.customer, title:q.title,
     date:date, dueDate:SalesUtils.defaultDueDate(date, 15), amount:amount, payments:[], status:'unpaid', note:'',
+    quoteSavedAt:q.savedAt||'',            // the quote content this invoice was made from (a later save makes Restore refuse, QA 2, Q2-H5)
     createdAt:_nowIso(), updatedAt:_nowIso() };
   /* the invoice carries the quote's saved snapshot (sell prices, BOM qty, freight, discount, GST, round-off) for printing */
   var _snap = quoteView(q, {useStored:true});
@@ -2953,12 +3027,27 @@ function renameBOM(idx,name){
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
 }
-function setBomMargin(idx,val){bldSnapDebounced('Set BOM markup');if(BLD.boms[idx])BLD.boms[idx].margin=(val===''||val===null||val===undefined||isNaN(+val))?null:Math.max(0,Math.min(100,+val));updSum();refreshPerBomPrices();}
+/* show the value that is really used in the box being edited (it keeps focus until the change event is done) */
+function _showClamped(v) {
+  var el = (typeof document !== 'undefined') ? document.activeElement : null;
+  if (el && el.tagName === 'INPUT' && +el.value !== v) el.value = v;
+}
+function setBomMargin(idx,val){
+  bldSnapDebounced('Set BOM markup');
+  if(BLD.boms[idx]){
+    var blank=(val===''||val===null||val===undefined||isNaN(+val));
+    var n=blank?null:Math.max(0,Math.min(100,+val));
+    BLD.boms[idx].margin=n;
+    if(!blank&&n!==+val){ _showClamped(n); toast('Markup is limited to 0-100%','warning'); }
+  }
+  updSum();refreshPerBomPrices();autoSaveSchedule();
+}
 /* fromInput = true while the user is typing in the qty box: never rewrite what they typed. */
 function setBomQty(idx, val, fromInput) {
   if (!BLD.boms[idx]) return;
   if (fromInput && (val === '' || isNaN(+val) || +val < 1)) return;   /* wait until a valid number is typed */
-  var newQty = Math.max(1, Math.round(+val) || 1);
+  var newQty = Math.min(QTY_MAX, Math.max(1, Math.round(+val) || 1));
+  if (!fromInput && +val !== newQty) { _showClamped(newQty); if (+val > QTY_MAX) toast('Maximum quantity is 1,000,000', 'warning'); }
   bldSnapDebounced('Set BOM qty');
   BLD.boms[idx].qty = newQty;
   // Sync the DOM input value so +/- buttons show correct number (not while typing)
@@ -3163,7 +3252,7 @@ function _custSyncLink() {
   }
   var el = document.getElementById('s1-cust-link'); if (el) el.textContent = _custLinkText();
 }
-function custTyped(el) { BLD.customer = el.value; _custSyncLink(); }
+function custTyped(el) { BLD.customer = el.value; _custSyncLink(); autoSaveSchedule(); }
 function custPickerHTML() {
   var opts = _custActive().slice(0, 500).map(function(c){
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
@@ -3499,6 +3588,31 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
 ═══════════════════════════════════════════════════════════ */
 function bldGstRate() { return totalsOpts(BLD).gstRate; }
 function gstLabel() { return 'Add GST @ ' + bldGstRate() + '%'; }
+/* Text under the GST checkbox. The rate is FROZEN on the quote when it is saved; if the company rate is different now, say so (QA 1, Q1-6). */
+function gstNoteText() {
+  var saved = bldGstRate(), co = coGstRate();
+  var base = BLD.gst ? 'GST is calculated once on the taxable amount (BOMs + freight + other − discount).' : 'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.';
+  return base + (saved !== co ? ' GST ' + saved + '% (saved). Company rate is now ' + co + '%.' : ' GST rate ' + saved + '% (set in Company Profile).');
+}
+/* Writes the note and, when the saved rate differs from the company rate, a [Use xx%] button after it (DOM only, text never markup). */
+function _gstRateNote() {
+  var el = document.getElementById('s3-gst-note'); if (!el) return;
+  el.textContent = gstNoteText();
+  var co = coGstRate();
+  if (bldGstRate() === co) return;
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'sm'; b.id = 's3-gst-use'; b.style.marginLeft = '8px';
+  b.textContent = 'Use ' + co + '%';
+  b.addEventListener('click', useCompanyGstRate);
+  el.appendChild(b);
+}
+function useCompanyGstRate() {
+  bldSnap('Use company GST rate');
+  BLD.gstRate = coGstRate();
+  autoSaveSchedule();
+  updSum();
+  toast('GST rate set to ' + BLD.gstRate + '% (the company rate)');
+}
 function setGst(on) {
   BLD.gst = !!on;
   bldSnapDebounced('Set GST');
@@ -3589,7 +3703,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
               '<label for="s3-gst" id="s3-gst-lbl" style="cursor:pointer;font-size:13px;font-weight:600">'+esc(gstLabel())+'</label>'+
               '<span class="mono" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--A)" id="sg">'+(BLD.gst?'₹'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
-            '<div class="tx-xs tx-m" style="margin-top:4px" id="s3-gst-note">'+(BLD.gst?'GST is calculated once on the taxable amount (BOMs + freight + other − discount).':'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.')+' Rate comes from Company Profile.</div>'+
+            '<div class="tx-xs tx-m" style="margin-top:4px" id="s3-gst-note">'+esc(gstNoteText())+'</div>'+
           '</div>'+
         '</div>'+
       '</div>';
@@ -3739,12 +3853,20 @@ function setDiscount(val, commit) {
   }
   updSum();
 }
+/* Switching % <-> amount converts the discount on the BOM subtotal (the base computeTotals uses) instead of resetting it to 0 (QA 1, Q1-8). */
 function setDiscType(t) {
-  BLD.discType = (t === 'amount') ? 'amount' : 'percent';
-  BLD.discount = 0;
+  var nt = (t === 'amount') ? 'amount' : 'percent';
+  var cur = BLD.discType === 'amount' ? 'amount' : 'percent';
   var di = document.getElementById('s3-discount');
-  if (di) di.value = 0;
+  if (nt === cur) { BLD.discType = nt; return; }
   bldSnapDebounced('Set discount type');
+  var sub = calcQuoteTotals(BLD).subtotal, old = Math.max(0, numOr(BLD.discount, 0)), conv;
+  if (nt === 'amount') conv = round2(sub * Math.min(old, 100) / 100);
+  else conv = sub > 0 ? Math.min(100, round2(Math.min(old, sub) / sub * 100)) : 0;
+  BLD.discType = nt;
+  BLD.discount = conv;
+  if (di) di.value = conv;
+  if (old > 0) toast('Discount converted: ' + (nt === 'amount' ? '₹' + fmtm(conv) : conv + '%'), 'info');
   autoSaveSchedule();
   updSum();
 }
@@ -3927,7 +4049,7 @@ function updSum() {
   /* Step 3 charges card */
   setT('s3-gst-lbl', gstLabel());
   setT('sg', T.gstEnabled ? R(T.gst) : 'not added');
-  setT('s3-gst-note', (T.gstEnabled ? 'GST is calculated once on the taxable amount (BOMs + freight + other − discount).' : 'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.') + ' Rate comes from Company Profile.');
+  _gstRateNote();
   var di = document.getElementById('s3-discount');
   if (di) { var dOn = T.discount > 0; di.style.borderColor = dOn ? 'var(--R)' : ''; di.style.color = dOn ? 'var(--R)' : ''; di.style.fontWeight = dOn ? '700' : ''; }
 
@@ -3956,11 +4078,24 @@ function updSum() {
 /* ═══════════════════════════════════════════════════════════
    onQty / onBrand / onNote FIXES (use activeBOM)
 ═══════════════════════════════════════════════════════════ */
+var QTY_MAX = 1000000;     // largest quantity accepted for a row or a box count
 function onQty(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
+  var qe=document.getElementById('bqt'+id);
+  var raw=(val===null||val===undefined)?'':String(val).trim();
+  if(raw===''||!isFinite(+raw)){ if(qe)qe.value=it.qty; toast('Enter a quantity (0 removes the row)','warning'); return; }
+  var n=+raw;
+  if(n<=0){                                     // 0 = "I do not want this row": ask, never silently turn it into 1
+    if(confirm('Quantity 0: remove this row from the BOM?')){ delRow(id); autoSaveSchedule(); }
+    else if(qe) qe.value=it.qty;
+    return;
+  }
+  var clamped=false;
+  if(n>QTY_MAX){ n=QTY_MAX; clamped=true; }
   bldSnapDebounced('Set qty');
-  it.qty=normQty(it.pid,val);
-  var qe=document.getElementById('bqt'+id);if(qe&&+qe.value!==it.qty)qe.value=it.qty;
+  it.qty=normQty(it.pid,n);
+  if(qe&&+qe.value!==it.qty)qe.value=it.qty;    // show the value that is really used
+  if(clamped) toast('Maximum quantity is 1,000,000','warning');
   updSum();
   autoSaveSchedule();
 }
@@ -3982,15 +4117,25 @@ function addRow(){
   bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,rate:gP(_b0.id,_p0.id),mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
 function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
-function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('⚠ Select a brand');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');}
+function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('⚠ Select a brand');return;}bldSnap('Batch brand');var _bb=activeBOM(),_bid=sel.value;_bb.items.forEach(function(i){i.bid=_bid;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');_warnUnpriced(_bb,_bid);}
 function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
 function onRate(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
-  val = Math.max(0, +val || 0);  // clamp: no negative rates
+  var re=document.getElementById('brt'+id);
+  /* the box itself is read (the handler passes +value, which turns an empty box into 0): empty = back to the Price Matrix price (QA 1, Q1-8) */
+  var raw=re?String(re.value).trim():((val===''||val===null||val===undefined)?'':String(val));
+  if(raw===''||!isFinite(+raw)){
+    resetRate(id);
+    toast(effRate(it)>0?'Rate cleared: back to the Price Matrix price':'No Price Matrix price for this brand: the rate is 0',effRate(it)>0?'info':'warning');
+    autoSaveSchedule();
+    return;
+  }
+  val = Math.max(0, +raw);  // clamp: no negative rates
   bldSnapDebounced('Set rate');
   it.cr=val;
-  var re=document.getElementById('brt'+id);if(re)re.classList.add('cr');
+  if(re){ re.classList.add('cr'); if(+re.value!==val) re.value=val; }
   updSum();
+  autoSaveSchedule();
 }
 /* back to the price matrix (today's price) */
 function resetRate(id){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;it.cr=null;it.rate=gP(it.bid,it.pid);var re=document.getElementById('brt'+id);if(re){re.value=effRate(it);re.classList.remove('cr');}updSum();}
@@ -4019,8 +4164,9 @@ function _confirmDiscardBld(what) {
 
 // the empty estimate; _cid = the company it belongs to (saveQuote refuses to write it into another company)
 function _freshBld() {
+  var an = autoQno();
   return {
-    step:1, qno:autoQno(), date:today(), title:'New Estimate',
+    step:1, qno:an, _autoQno:an, date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
     boms:[], activeBom:0,
     margin: coMarkupDefault(), freight:0, other:0, gst:false,
@@ -4062,7 +4208,7 @@ function newQuote(force){
 function editQ(id){
   var q=_byId(DB.quotes,id);if(!q)return;
   if (q.status==='void') { toast(q.qno+' is void and cannot be edited', 'warning'); return; }
-  if (!_canSalesAdmin() && q.status!=='draft') { toast('Your role can edit draft quotes only', 'warning'); return; }
+  if (!_canEditQuote(q)) { toast(q.status!=='draft' ? 'Your role can edit draft quotes only' : 'You can edit only the draft quotes you created', 'warning'); return; }
   var lock = SalesUtils.quoteLock(q, DB.invoices);          // a live invoice locks the quote: void the invoice first, or Clone
   if (lock.locked) { _infoDialog(q.qno + ' is locked', esc(lock.message)); return; }
   if (!_confirmDiscardBld('open ' + q.qno)) return;
@@ -4092,7 +4238,7 @@ function editQ(id){
 // and a changed quote number is copied to the invoices / purchase lists that carry it.
 function _afterQuoteSaved(saved, old) {
   _ensureCounters();
-  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), saved.qno, saved.id);
+  SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), saved.qno, saved.id, !!saved.qnoManual);   // a hand-typed number never raises the counter (QA 2, Q2-M3)
   if (old && String(old.qno) !== String(saved.qno)) {
     (DB.invoices||[]).forEach(function(i){ if (_eqId(i.qid, saved.id)) i.qno = saved.qno; });
     (DB.purchases||[]).forEach(function(p){ if (_eqId(p.qid, saved.id)) p.qno = saved.qno; });
@@ -4111,6 +4257,7 @@ function saveQuote(){
   var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
   if (BLD._origId && !old) { delete BLD._origId; toast('The original quote no longer exists — saving as a new quote', 3500); }
   if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return; }
+  if (old && !_canEditQuote(old)) { toast('You can change only the draft quotes you created', 'warning'); return; }
   // guard (Sales-fix): an estimate opened in another company must never overwrite a quote here; a quote with a live invoice is locked
   if (old && SalesUtils.quoteLock(old, DB.invoices).locked) { toast(SalesUtils.quoteLock(old, DB.invoices).message, 5000, "error"); return; }
 
@@ -4122,7 +4269,7 @@ function saveQuote(){
     if (old) { toast('Quote number ' + qno + ' is already used by another quote. Change the number and save again.', 4500, 'error'); return; }
     var nxt = autoQno();
     if (!confirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?')) return;
-    qno = nxt; BLD.qno = nxt;
+    qno = nxt; BLD.qno = nxt; BLD._autoQno = nxt;
     var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
   }
 
@@ -4152,6 +4299,8 @@ function saveQuote(){
     savedAt:now, updatedAt:now
   };
   if (custId != null) q.customerId = custId;
+  /* was the number typed by hand? (new quote: differs from the number the generator offered; saved quote: changed by the user) */
+  var manualNo = old ? (String(old.qno) === qno ? !!old.qnoManual : String(BLD._autoQno || '') !== qno) : String(BLD._autoQno || '') !== qno;
   var saved;
   if (old) {
     // keep everything the builder does not know about: notes, share data, createdAt, status, wonAt, note ...
@@ -4159,9 +4308,13 @@ function saveQuote(){
     DB.quotes[DB.quotes.indexOf(old)] = saved;
     if (custId == null) delete saved.customerId;
   } else {
-    saved = Object.assign({ id: uid(), status: 'draft', createdAt: now, note: CO.noteDefault || '' }, q);
+    saved = Object.assign({ id: uid(), status: 'draft', createdAt: now, createdBy: (CURRENT_USER && CURRENT_USER.id) || '', note: CO.noteDefault || '' }, q);
     DB.quotes.unshift(saved);
     if (custId != null) saved.customerId = custId;
+  }
+  if (manualNo) saved.qnoManual = true; else delete saved.qnoManual;
+  if (old && SalesUtils.quoteChangedForPO(old, saved)) {      // its purchase lists were made from the old content: flag them (QA 2, Q2-L12)
+    (DB.purchases || []).forEach(function(po){ if (_eqId(po.qid, saved.id) && !po.void) { po.quoteChanged = true; po.quoteChangedAt = now; } });
   }
   _afterQuoteSaved(saved, old);      // quote counter (per prefix) + number change copied to its invoice / purchase list
 
@@ -4169,7 +4322,7 @@ function saveQuote(){
   var _li = _invFor(saved);
   if (_li && invoiceAmountFor(saved) !== _li.amount) {
     if (SalesUtils.invoicePaid(_li) > 0) toast('Invoice ' + _li.no + ' keeps its amount (payments already recorded)', 4500, 'warning');
-    else { _li.amount = invoiceAmountFor(saved); _li.totals = JSON.parse(JSON.stringify(T)); _li.boms = JSON.parse(JSON.stringify(boms)); _syncInv(_li); log('Invoice '+_li.no+' synced ₹'+fmtm(_li.amount)); }
+    else { _li.amount = invoiceAmountFor(saved); _li.totals = JSON.parse(JSON.stringify(T)); _li.boms = JSON.parse(JSON.stringify(boms)); _li.quoteSavedAt = saved.savedAt || ''; _syncInv(_li); log('Invoice '+_li.no+' synced ₹'+fmtm(_li.amount)); }
   }
   try {
     persistDB();
@@ -4226,7 +4379,7 @@ function priceTableHtml(boms, T){
   });
   // label and val are plain text (our words + formatted numbers), style / lblStyle are our own constant CSS
   function sum(label, val, style, lblStyle){
-    return '<tr style="border-bottom:1px solid #ede8e0;'+Safe.raw(style||'')+'">'+
+    return '<tr class="tot" style="border-bottom:1px solid #ede8e0;'+Safe.raw(style||'')+'">'+
       '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(label)+'</td>'+
       '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(val)+'</td>'+
     '</tr>';
@@ -4239,7 +4392,7 @@ function priceTableHtml(boms, T){
   if(T.gstEnabled||adj) rows+=sum(T.gstEnabled?'Taxable Amount (Excl. GST)':'Total (Excl. GST)','₹'+fmtm(T.taxable),'','color:#1c1810;font-weight:700');
   if(T.gstEnabled) rows+=sum('GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst));
   if(T.roundOff!==0) rows+=sum('Round off',(T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
-  rows+='<tr style="background:#c8700a">'+
+  rows+='<tr class="net" style="background:#c8700a">'+
     '<td colspan="4" style="padding:14px 18px;text-align:right;color:#fff;font-size:15px;font-weight:800;letter-spacing:.04em">NET PAYABLE'+(T.gstEnabled?'':' (Excl. GST)')+'</td>'+
     '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:#fff;white-space:nowrap">₹'+fmtm(T.payable)+'</td>'+
   '</tr>';
@@ -4384,10 +4537,21 @@ function _doPrint(n) {
   setTimeout(function() { printQuote(sel, detail, view); }, 60);
 }
 
+/* One font stack for every printed document (quote, invoice, purchase order) */
+var PRINT_FONT = '"Segoe UI",Arial,Helvetica,sans-serif';
+/* Page-break rules shared by every printed document (QA 4, Q4-13): rows, totals, terms, signature and the meta box are never cut
+   in half, the table header repeats on every page, a heading never sits alone at the bottom of a page, the totals rows stay together. */
+function printBreakCss() {
+  return 'tr,.terms,.foot,.sig,.meta,.mc,.doc-block,.tot,.net{break-inside:avoid;page-break-inside:avoid}' +
+    'thead{display:table-header-group}tfoot{display:table-footer-group}' +
+    '.sec-hdr{break-after:avoid;page-break-after:avoid}' +
+    'tr.tot{break-after:avoid;page-break-after:avoid}' +
+    '@page{size:A4;margin:10mm}';
+}
 /* Shared CSS + company header for quote and invoice prints */
 function printCss(){
   return '*{box-sizing:border-box;margin:0;padding:0}' +
-    'body{font-family:"Segoe UI",Arial,sans-serif;font-size:12px;color:#1c1810;background:#fff}' +
+    'body{font-family:' + PRINT_FONT + ';font-size:12px;color:#1c1810;background:#fff}' +
     '.pg{max-width:900px;margin:0 auto;padding:32px 38px 40px}' +
     '.hdr{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:3px solid #c8700a;margin-bottom:20px}' +
     '.co-name{font-size:24px;font-weight:900;color:#c8700a;letter-spacing:-.02em;line-height:1}' +
@@ -4409,6 +4573,9 @@ function printCss(){
     'table{width:100%;border-collapse:collapse}' +
     'thead th{padding:9px 12px;background:#f0ede6;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#8a7060;border-bottom:2px solid #d8d0c4;text-align:left}' +
     'thead th.r{text-align:right}thead th.c{text-align:center}' +
+    '.sec-body tbody td{padding:6px 12px}' +
+    '.sec-body td:last-child,.sec-body th:last-child{padding-right:16px}' +                 /* the Amount column never touches the right border */
+    '.co-mark{display:inline-block;width:42px;height:42px;line-height:42px;text-align:center;border-radius:8px;background:#c8700a;color:#fff;font-size:17px;font-weight:800;letter-spacing:.02em;margin-right:10px;vertical-align:middle}' +
     'tbody tr:nth-child(even):not([style*="background"]){background:#fdfaf6}' +
     '.terms{margin-top:22px;padding:13px 18px;background:#faf7f2;border:1.5px solid #d8d0c4;border-radius:7px;font-size:12px;line-height:1.9;color:#3e3a30}' +
     '.terms b{color:#1c1810;min-width:110px;display:inline-block}' +
@@ -4416,13 +4583,13 @@ function printCss(){
     '.sig{border:1.5px dashed #c8c0b0;border-radius:7px;padding:22px 28px;text-align:center;min-width:180px}' +
     '.sig-ln{border-top:1px solid #d8c8b0;margin-top:36px;padding-top:6px;font-size:11px}' +
     '.pbt{text-align:center;margin-top:22px}' +
-    '@page{size:A4;margin:10mm}' +
+    printBreakCss() +
     '@media print{.pbt{display:none}.pg{padding:16px 20px}}';
 }
 function printCoHeader(){
   var logoHtml = _logoImg('print');       // png / jpeg / webp data URL only (SafeUI.logoSrc), alt text escaped
   var nameBlock =
-    '<div class="co-name">☀️ ' + esc(CO.name || 'MY SOLAR') + '</div>' +
+    '<div class="co-name">' + (logoHtml ? '' : '<span class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</span>') + esc(CO.name || 'MY SOLAR') + '</div>' +
     '<div class="co-info">' +
       esc(CO.tagline || 'Solar Products & Solutions') + '<br>' +
       esc(CO.address || '') +
@@ -4471,9 +4638,10 @@ function _openPrintWindow(title, css, body, blockedMsg) {
 /* Print a quote. view = quoteView() of the wizard draft or of a SAVED quote (explicit - the global BLD is never swapped). */
 function printQuote(selectedIndices, includeBOMDetail, view){
   view = view || quoteView(BLD);
-  var boms = view.boms, T = view.totals;
+  var boms = view.boms, T = view.totals, partialNote = '';
   if (!boms || !boms.length) { toast('⚠ No BOM data to print'); return; }
   if (selectedIndices && selectedIndices.length && selectedIndices.length < boms.length) {
+    partialNote = SalesUtils.partialLabel(selectedIndices, boms.length);   // "Partial quotation: BOM 1 and 3 of 3": freight, discount and GST are those of the whole quote
     boms = boms.filter(function(_, i){ return selectedIndices.indexOf(i) >= 0; });
     if (!boms.length) { toast('⚠ No BOMs selected'); return; }
     T = computeTotals(bomsForTotals(boms), view.opts);   // partial print: totals of the chosen BOMs only
@@ -4489,6 +4657,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
         '<div class="doc-no">' + esc(view.qno) + '</div>' +
         '<div class="doc-meta">Date: ' + esc(view.date) + '</div>' +
         '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' +
+        (partialNote ? '<div class="doc-meta" style="font-weight:700;color:#7a4a20">' + esc(partialNote) + '</div>' : '') +
       '</div>' +
     '</div>' +
     '<div class="meta">' +
@@ -4607,13 +4776,22 @@ function gSearchClear() {
   if (bar) bar.innerHTML = '';
 }
 
+/* Which search chips / result kinds a role gets: no Invoices without the Invoices page, no Prices (they are cost) without view_cost + edit_masters,
+   no Products / Brands without Masters (their results open Masters). QA 2, Q2-H2 / Q2-L5 */
+function _gsAllowed(k) {
+  if (k === 'invoices') return _pageAllowed('invoices');
+  if (k === 'price') return _userCan('view_cost') && _userCan('edit_masters');
+  if (k === 'products' || k === 'brands') return _pageAllowed('masters');
+  return true;
+}
 function gSearchSetFilter(f) {
-  _gsFilter = f; _gsActive = -1;
+  _gsFilter = _gsAllowed(f) ? f : 'all'; _gsActive = -1;
   gSearchRender();
 }
 
 // ── SEARCH ENGINE ──────────────────────────────────────────────
 function gSearch(q, filter) {
+  if (!_gsAllowed(filter)) filter = 'all';
   var lq = q.toLowerCase();
   var results = [];
 
@@ -4629,7 +4807,10 @@ function gSearch(q, filter) {
     for (var k in conditions) {
       var cv = conditions[k];
       if (!_cost && (k === 'margin' || k === 'mgn' || k === 'markup' || k === 'cost' || k === 'sell')) continue;   // cost-based filters are for admin / manager only
-      if (k === 'status' && obj.status && !obj.status.startsWith(cv)) return false;
+      if (k === 'status') {      // status: belongs to quotes and invoices only; an invoice can also be "overdue" (worked out from its due date)
+        var sts = obj.statuses || (obj.status ? [obj.status] : null);
+        if (!sts || !sts.some(function(st) { return String(st).toLowerCase().startsWith(cv); })) return false;
+      }
       if (k === 'cat' && obj.cat && !obj.cat.toLowerCase().includes(cv)) return false;
       if ((k === 'margin' || k === 'mgn' || k === 'markup') && obj.margin !== undefined && obj.margin !== null) {
         var num = parseFloat(cv.replace(/[<>]/g,''));
@@ -4673,8 +4854,8 @@ function gSearch(q, filter) {
   if ((filter === 'all' || filter === 'invoices') && _pageAllowed('invoices')) {
     DB.invoices.forEach(function(inv) {
       var text = [inv.no, inv.customer, inv.qno, inv.title, inv.status].filter(Boolean).join(' ');
-      if ((matchText(text) || !cleanQ) && matchCond({status: inv.status, date: inv.date})) {
-        var v = _invView(inv);
+      var v = _invView(inv);
+      if ((matchText(text) || !cleanQ) && matchCond({statuses: [v.status].concat(v.overdue ? ['overdue'] : []), date: inv.date})) {
         results.push({
           type: 'invoice', id: inv.id,
           title: (inv.no||'Invoice') + ' \u2014 ' + (inv.customer||'No customer'),
@@ -4705,7 +4886,7 @@ function gSearch(q, filter) {
   }
 
   // ── PRODUCTS ──
-  if (filter === 'all' || filter === 'products') {
+  if ((filter === 'all' || filter === 'products') && _gsAllowed('products')) {
     DB.products.forEach(function(p) {
       var text = [p.n, p.cat, p.spec].filter(Boolean).join(' ');
       if ((matchText(text) || !cleanQ) && matchCond({cat:p.cat})) {
@@ -4722,7 +4903,7 @@ function gSearch(q, filter) {
   }
 
   // ── BRANDS ──
-  if (filter === 'all' || filter === 'brands') {
+  if ((filter === 'all' || filter === 'brands') && _gsAllowed('brands')) {
     DB.brands.forEach(function(b) {
       var text = [b.n, b.cat, b.note].filter(Boolean).join(' ');
       if ((matchText(text) || !cleanQ) && matchCond({cat:b.cat})) {
@@ -4738,8 +4919,8 @@ function gSearch(q, filter) {
     });
   }
 
-  // CUSTOMERS
-  if (filter === 'all' || filter === 'customers') {
+  // CUSTOMERS  (status: / cost conditions do not apply to a customer)
+  if ((filter === 'all' || filter === 'customers') && conditions.status === undefined) {
     DB.customers.forEach(function(cust) {
       var text=[cust.name,cust.firm,cust.city,cust.phone].filter(Boolean).join(' ');
       if (matchText(text)) {
@@ -4756,8 +4937,8 @@ function gSearch(q, filter) {
     });
   }
 
-  // ── PRICE ENTRIES ──  (brand x product, so ids that contain "_" are no problem)
-  if (filter === 'price') {
+  // ── PRICE ENTRIES ──  (brand x product, so ids that contain "_" are no problem). Prices are cost: view_cost + edit_masters only.
+  if (filter === 'price' && _gsAllowed('price') && conditions.status === undefined) {
     DB.brands.forEach(function(b) {
       DB.products.forEach(function(p) {
         var key = b.id + '_' + p.id;
@@ -4787,11 +4968,12 @@ function gSearchRender() {
   if (!panel) return;
   if (!_gsQ) { panel.innerHTML = ''; if (bar) bar.innerHTML = ''; return; }
 
+  if (!_gsAllowed(_gsFilter)) _gsFilter = 'all';
   _gsResults = gSearch(_gsQ, _gsFilter);
 
-  // Filter chips live in #osearch-filters (below the input row)
+  // Filter chips live in #osearch-filters (below the input row); a role sees only the chips it may use
   if (bar) {
-    bar.innerHTML = _gsFilters.map(function(f){
+    bar.innerHTML = _gsFilters.filter(function(f){ return _gsAllowed(f.k); }).map(function(f){
       var cnt = gSearch(_gsQ, f.k).length;
       return '<button type="button" class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" data-f="'+esc(f.k)+'" onclick="gSearchSetFilter(this.dataset.f)">'+
         Safe.raw(f.icon)+' '+esc(f.label)+' <span style="opacity:.7;font-size:10px">('+cnt+')</span>'+
@@ -5266,11 +5448,12 @@ function fmtK(n) {
 /* ── 3. EXPORT (CSV) ──────────────────────────────────────── */
 function exportQuotesCSV() {
   var cost = _canViewCost();
-  var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(['Sub-Total']).concat(cost?['Markup%']:[]).concat(['Discount%','Disc.Amt','Net Payable','GST','Saved At','BOMs','Void reason']);
+  /* every money column on its own: subtotal, freight, other, discount, taxable, GST, round-off, payable (QA 2, Q2-L13) */
+  var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(SalesUtils.QUOTE_CSV_MONEY).concat(cost?['Markup%']:[]).concat(['Saved At','BOMs','Void reason']);
   var rows = [head];
   DB.quotes.forEach(function(q){
-    rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[]).concat([q.sell||0]).concat(cost?[q.margin||0]:[]).concat([
-      q.discount||0, q.discAmt||0, invoiceAmountFor(q), q.gst?'Yes':'No', q.savedAt||'', (q.boms||[]).length, q.voidReason||'']));
+    rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[])
+      .concat(SalesUtils.quoteCsvMoney(q, invoiceAmountFor(q))).concat(cost?[q.margin||0]:[]).concat([q.savedAt||'', (q.boms||[]).length, q.voidReason||'']));
   });
   downloadCSV('MY_SOLAR_Quotes_'+today()+'.csv', rows);
   toast('Exported '+DB.quotes.length+' quotes');
@@ -5291,7 +5474,7 @@ function exportPurchaseCSV() {
   var rows = [['Quote No','Customer','Date','Items','Total ₹']];
   DB.purchases.forEach(function(p){
     if (p.void) return;
-    var tc = p.items.reduce(function(s,i){return s+i.qty*i.pRate;},0);
+    var tc = round2(p.items.reduce(function(s,i){return s+round2((+i.qty||0)*(+(i.pRate!==undefined?i.pRate:i.rate)||0));},0));   // each line rounded, then added (QA 2, Q2-L8)
     rows.push([p.qno,p.customer||'',p.date,p.items.length,tc]);
   });
   downloadCSV('MY_SOLAR_Purchases_'+today()+'.csv', rows);
@@ -5418,18 +5601,18 @@ function rExpiryAlerts() {
 function rActivityLog() {
   if (!DB.activity.length) return '<div class="tx-sm tx-m" style="text-align:center;padding:20px">No activity yet</div>';
   return '<div style="display:flex;flex-direction:column;gap:0">' +
-    DB.activity.slice(0,30).map(function(a, i) {
+    DB.activity.slice(0,100).map(function(a, i) {
       var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
       var dotColor = am.includes('saved')||am.includes('Quote') ? 'var(--A)' :
           am.includes('Invoice') ? 'var(--B)' :
           am.includes('Purchase') ? 'var(--T)' :
           (am.includes('Markup')||am.includes('Margin')) ? 'var(--P)' : 'var(--t3)';
       return '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;'+
-        (i<DB.activity.length-1?'border-bottom:1px solid var(--bdr)':'')+'">' +
+        (i<Math.min(DB.activity.length,100)-1?'border-bottom:1px solid var(--bdr)':'')+'">' +
         '<span style="width:8px;height:8px;border-radius:50%;background:'+dotColor+';flex-shrink:0;margin-top:5px"></span>'+
         '<div style="flex:1;min-width:0">'+
           '<div style="font-size:12.5px;font-weight:600;color:var(--t0)">'+esc(am)+'</div>'+
-          '<div style="font-size:11px;color:var(--t3)">'+esc(a && a.ts || '')+'</div>'+
+          '<div style="font-size:11px;color:var(--t3)">'+esc(SalesUtils.logLine(a))+'</div>'+
         '</div></div>';
     }).join('') +
     '</div>';
@@ -5439,8 +5622,19 @@ function showActivityLog() {
   openMo('\ud83d\udcdd Activity Log', rActivityLog(), null);
   setTimeout(function(){
     var mb=document.querySelector('.mo-bx'); if(mb){mb.style.maxWidth='520px';}
-    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="sm bG" onclick="DB.activity=[];persistDB();closeMo();toast(\' Activity cleared\')">Clear</button><button class="sm" onclick="closeMo()">Close</button>';
+    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
   },30);
+}
+/* Only an administrator may clear the log (QA 2, Q2-M6); the clearing itself is the first entry of the new log. */
+function clearActivityLog() {
+  if (!_isAdmin()) { toast('Only an administrator can clear the activity log', 'warning'); return; }
+  var n = (DB.activity || []).length;
+  if (n && !confirm('Clear the whole activity log (' + n + ' entries)? This cannot be undone.')) return;
+  DB.activity = [];
+  log('Activity log cleared (' + n + ' entries)');
+  persistDB();
+  closeMo();
+  toast('Activity log cleared');
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -5453,25 +5647,31 @@ var _cmdItems = [];
 /* Every palette entry carries a function (run), never a code string: nothing is evaluated, and a record id
    (quote search results) is only ever captured as DATA in a closure. */
 var CMD_ACTIONS = [
-  {ico:'',  label:'New Estimate',          sub:'Start a new quote wizard',        key:'N',  run:function(){ newQuote(); }},
-  {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  run:function(){ go('quotes'); }},
-  {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  run:function(){ go('dash'); }},
-  {ico:'', label:'Customers',              sub:'Customer database',               key:'',   run:function(){ go('customers'); }},
-  {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   run:function(){ go('purchase'); }},
-  {ico:'', label:'Invoices',               sub:'Billing & payments',              key:'',   run:function(){ go('invoices'); }},
-  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  run:function(){ go('price'); }},
-  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   run:function(){ go('masters'); }},
-  {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   run:function(){ go('profile'); }},
-  {ico:'', label:'Change Theme',           sub:'Switch color theme',              key:'T',  run:function(){ go('settings'); }},
-  {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
-  {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  run:function(){ saveQuote(); }},
-  {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   run:function(){ printWithBOMSelector(); }},
-  {ico:'↓',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   run:function(){ exportQuotesCSV(); }},
-  {ico:'↓',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   run:function(){ exportPriceCSV(); }},
+  {ico:'',  label:'New Estimate',          sub:'Start a new quote wizard',        key:'N',  perm:'quote', run:function(){ newQuote(); }},
+  {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  page:'quotes',    run:function(){ go('quotes'); }},
+  {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  page:'dash',      run:function(){ go('dash'); }},
+  {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
+  {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
+  {ico:'', label:'Invoices',               sub:'Billing & payments',              key:'',   page:'invoices',  run:function(){ go('invoices'); }},
+  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
+  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ go('masters'); }},
+  {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
+  {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
+  {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  perm:'quote', run:function(){ saveQuote(); }},
+  {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   perm:'quote', run:function(){ printWithBOMSelector(); }},
+  {ico:'↓',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   page:'quotes',    run:function(){ exportQuotesCSV(); }},
+  {ico:'↓',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   page:'price', perm:'view_cost', run:function(){ exportPriceCSV(); }},
   {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   run:function(){ showActivityLog(); }},
   {ico:'', label:'How to Use',             sub:'Open usage guide',                key:'',   run:function(){ showHowTo(); }},
   {ico:'⌨', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  run:function(){ showKeyboardShortcuts(); }},
 ];
+/* An entry is offered only when the role may open its page (page) and holds its permission (perm): the same rules as go() and the buttons. */
+function _cmdAllowed(a) {
+  if (!a) return false;
+  if (a.page && !_pageAllowed(a.page)) return false;
+  if (a.perm && !_userCan(a.perm)) return false;
+  return true;
+}
 
 function openCmdPal() {
   var pal = document.getElementById('cmd-ov');
@@ -5495,15 +5695,16 @@ function renderCmdResults(q) {
   _cmdItems = [];
   var matched = [];
 
+  var allowed = CMD_ACTIONS.filter(_cmdAllowed);     // entries the role may not use are never offered (QA 2, Q2-H2)
   if (!q) {
-    matched = CMD_ACTIONS.slice(0, 8);
+    matched = allowed.slice(0, 8);
   } else {
-    matched = CMD_ACTIONS.filter(function(a) {
-      return a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q);
+    matched = allowed.filter(function(a) {
+      return String(a.label || '').toLowerCase().includes(q) || String(a.sub || '').toLowerCase().includes(q);
     });
     // Also search quotes: the id is captured as data in the closure, it is never written into code or markup
     var qMatches = DB.quotes.filter(function(qo) {
-      return (qo.qno + ' ' + qo.customer + ' ' + qo.project).toLowerCase().includes(q);
+      return [qo.qno, qo.customer, qo.project].filter(Boolean).join(' ').toLowerCase().includes(q);   // a missing customer is not the text "undefined"
     }).slice(0, 4).map(function(qo) {
       var qid = qo.id;
       return {ico:'', label: qo.qno + ' — ' + (qo.customer||'No customer'),
@@ -5511,9 +5712,6 @@ function renderCmdResults(q) {
     });
     matched = matched.concat(qMatches);
   }
-
-  // entries that open a page the role may not use are not offered
-  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || ''); return !m || _pageAllowed(m[1]); });
   if (!matched.length) {
     el.innerHTML = '<div id="cmd-empty">No results for "' + esc(q) + '"</div>';
     _cmdItems = [];
@@ -5526,7 +5724,7 @@ function renderCmdResults(q) {
         '<div class="cmd-ico2" style="font-size:11px;font-weight:700">'+esc((String(a.label||'?')).charAt(0).toUpperCase())+'</div>'+
         '<div style="flex:1;min-width:0">'+
           '<div class="cmd-label">'+esc(a.label)+'</div>'+
-          '<div class="cmd-sub">'+esc(a.sub)+'</div>'+
+          '<div class="cmd-sub">'+esc(a.sub || '')+'</div>'+
         '</div>'+
         (a.key ? '<kbd class="cmd-kbd">'+esc(a.key)+'</kbd>' : '')+
       '</div>';
@@ -5541,16 +5739,18 @@ function execCmdItem(idx) {
 function cmdPalKey(e) {
   if (!_cmdOpen) return;
   if (e.key === 'Escape') { closeCmdPal(); e.preventDefault(); return; }
+  var inp = document.getElementById('cmd-input'), val = inp ? inp.value : '';
   if (e.key === 'ArrowDown') {
     _cmdIdx = Math.min(_cmdIdx + 1, _cmdItems.length - 1);
-    renderCmdResults(document.getElementById('cmd-input').value);
+    renderCmdResults(val);
     e.preventDefault();
   } else if (e.key === 'ArrowUp') {
     _cmdIdx = Math.max(_cmdIdx - 1, -1);
-    renderCmdResults(document.getElementById('cmd-input').value);
+    renderCmdResults(val);
     e.preventDefault();
   } else if (e.key === 'Enter') {
-    if (_cmdIdx >= 0) execCmdItem(_cmdIdx);
+    if (_cmdIdx < 0 && _cmdItems.length) _cmdIdx = 0;     // Enter alone runs the first result (QA 2, Q2-L7)
+    if (_cmdIdx >= 0 && _cmdItems[_cmdIdx]) execCmdItem(_cmdIdx);
     e.preventDefault();
   }
 }
@@ -5806,7 +6006,7 @@ function cloneQuote(qid) {
   BLD.freight   = Math.max(0, numOr(q.freight, 0));
   BLD.other     = Math.max(0, numOr(q.other, 0));
   BLD.gst       = !!q.gst;
-  BLD.gstRate   = (q.gstRate!==undefined&&q.gstRate!==null&&!isNaN(+q.gstRate)) ? +q.gstRate : 18;
+  BLD.gstRate   = coGstRate();      // a clone is a NEW quote: it takes today's company GST rate; the original keeps its own (QA 1, Q1-6)
   BLD.discount  = Math.max(0, numOr(q.discount, 0));
   BLD.discType  = q.discType==='amount' ? 'amount' : 'percent';
   BLD.terms     = q.terms    || BLD.terms;
