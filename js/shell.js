@@ -391,7 +391,8 @@
     if (!text) return;
     while (box.children.length >= 4) box.removeChild(box.firstChild);
     var sticky = actions && actions.length && !dur;
-    var ms = Math.max(1800, dur || 3200);
+    /* errors stay 8 s, everything else 3.2 s (SalesUtils.toastMs); the timer pauses while the mouse or keyboard focus is on the toast */
+    var ms = (typeof SalesUtils !== 'undefined' && SalesUtils.toastMs) ? SalesUtils.toastMs(type, dur) : Math.max(type === 'error' ? 8000 : 1800, dur || 3200);
     var el = document.createElement('div');
     el.className = 'o-notif' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
@@ -408,7 +409,23 @@
     if (!bx.children.length) bx.parentNode.removeChild(bx);
     el.addEventListener('click', function (e) { if (!e.target.closest('.o-notif-act')) close(); });
     box.appendChild(el);
-    if (!sticky) setTimeout(close, ms);
+    if (!sticky) {
+      var left = ms, t0 = Date.now(), timer = setTimeout(close, left);
+      var pause = function () {
+        if (gone || timer === null) return;
+        clearTimeout(timer); timer = null;
+        left = Math.max(1500, left - (Date.now() - t0));     // after a pause the toast stays at least 1.5 s more
+        el.classList.add('paused');
+      };
+      var resume = function () {
+        if (gone || timer !== null) return;
+        if (el.matches && (el.matches(':hover') || el.matches(':focus-within'))) return;
+        t0 = Date.now(); timer = setTimeout(close, left);
+        el.classList.remove('paused');
+      };
+      el.addEventListener('mouseenter', pause); el.addEventListener('mouseleave', resume);
+      el.addEventListener('focusin', pause); el.addEventListener('focusout', function () { setTimeout(resume, 0); });
+    }
   };
 
   /* ── USER MENU (real buttons) ── */

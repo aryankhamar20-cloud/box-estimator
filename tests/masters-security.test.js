@@ -1092,7 +1092,7 @@ function sqEnv() {
   env.reset(); openUp(env);
   env.run([
     grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
-    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, 'editQ'), grabFn(APP, 'cloneQuote'),
+    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, 'editQ'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_canEditQuote'),
     "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function _invFor() { return null; } function _syncInv() {} function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
     "function _confirmDiscardBld() { return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
     "function newBomEntry(n) { return { name: n, items: [] }; } ",
