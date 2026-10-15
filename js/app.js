@@ -171,7 +171,8 @@ function _closeOverlays() {
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
   var target = COMPANIES.find(function(c){return c.id===cid;});
-  if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
+  if (!target) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }      // unknown here = not one of this user's companies
+  if (target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
   if (persistDB()===false || persistCO()===false) {
     askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _switchNow(cid); });
@@ -5416,8 +5417,7 @@ function _initApp() {
     _applyBaseMasters();
     if (typeof _loadRecent==='function') _loadRecent();
     if (typeof _restoreSidebarState==='function') _restoreSidebarState();
-    if (typeof Store.installUI==='function') Store.installUI({ toast: toast });      // progress bar + error toasts for every server call
-    Store.on('unauth', function(){ if (typeof onSessionExpired==='function') onSessionExpired(); });
+    wireServerSession();                                  // progress bar + error toasts + "session ended" -> login screen (js/session.js)
     serverBoot();
   } else {
   _loadCompanies();

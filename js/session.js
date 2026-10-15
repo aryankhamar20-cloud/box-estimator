@@ -45,6 +45,14 @@
   function hideBootScreen() { var el = $('boot-screen'); if (el) el.style.display = 'none'; }
   function bootRetry() { if (starting) return; serverBoot(); }
 
+  /* ── page furniture + the 401 hook, once per page ────────────────── */
+  var wired = false;
+  function wireServerSession() {
+    if (wired) return; wired = true;
+    if (typeof Store.installUI === 'function') Store.installUI({ toast: toast });        /* progress bar + error toasts for every server call */
+    Store.on('unauth', function () { onSessionExpired(); });
+  }
+
   /* ── boot: is there a session already? ───────────────────────────── */
   function serverBoot() {
     if (starting) return Promise.resolve();
@@ -247,7 +255,7 @@
       + '<div class="notice" style="margin-top:10px">Adding users, roles and passwords is done in the next step of the rollout. This list is read only.</div></div>';
   }
 
-  window.serverBoot = serverBoot; window.bootRetry = bootRetry; window.showBootScreen = showBootScreen; window.hideBootScreen = hideBootScreen;
+  window.wireServerSession = wireServerSession; window.serverBoot = serverBoot; window.bootRetry = bootRetry; window.showBootScreen = showBootScreen; window.hideBootScreen = hideBootScreen;
   window.enterServerSession = enterServerSession; window.showServerLogin = showServerLogin; window.doServerLogin = doServerLogin;
   window.slCaps = slCaps; window.slTogglePw = slTogglePw; window.slForgot = slForgot;
   window.onSessionExpired = onSessionExpired; window.serverSignOut = serverSignOut;
