@@ -1,5 +1,8 @@
 'use strict';
 /* auth plugin: auth/login, auth/logout, auth/me, auth/change-password (5-per-email / 20-per-IP throttle -> 429).
+ *   - a deactivated account, a wrong password and an unknown email all answer the same vague 401
+ *   - a correct password with no active company of its own answers 403 with a clear sentence (P3B-Users deviation from the vague 401)
+ *   - a successful sign-in stamps last_sign_in_at (shown on the Users page)
  */
 var crypto = require('crypto');
 
@@ -12,7 +15,8 @@ module.exports.register = function register(api) {
       field = api.field,
       bad = api.bad,
       profileOf = api.profileOf,
-      HttpErr = api.HttpErr;
+      HttpErr = api.HttpErr,
+      stampNow = api.stampNow;
   var state = api.state;
   /* --- auth --- */
   openRoute('POST', 'auth/login', function (c, p, res) {
@@ -33,7 +37,8 @@ module.exports.register = function register(api) {
     if (!ok) { t.push(Date.now()); ti.push(Date.now()); throw new HttpErr(401, 'Incorrect email or password.'); }
     var sid = crypto.randomBytes(24).toString('hex');
     var firstCo = state.companies.filter(function (x) { return x.is_active && (u.role === 'admin' || u.companies.indexOf(x.id) >= 0); })[0];
-    if (!firstCo) throw new HttpErr(401, 'Incorrect email or password.');
+    if (!firstCo) throw new HttpErr(403, 'No active company is assigned to this account. Ask your administrator.');
+    u.last_sign_in_at = stampNow();
     state.sessions[sid] = { userId: u.id, companyId: firstCo.id, csrf: crypto.randomBytes(16).toString('hex') };
     res.cookie = 'estimator_session=' + sid + '; Path=/; HttpOnly; SameSite=Lax';
     var out = profileOf(u, { s: state.sessions[sid] });

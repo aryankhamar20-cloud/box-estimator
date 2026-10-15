@@ -236,29 +236,33 @@ t('pages and menus follow the role AND the server permission list (a list beats 
     });
   });
 });
-t('server mode has no PIN anywhere: createFirstAdmin / doLogin / selectLoginUser / restore do nothing, the users page has no PIN column and cannot add or delete', function () {
+t('server mode has no PIN anywhere: createFirstAdmin / doLogin / selectLoginUser / restore do nothing, the users page has no PIN column, the add/edit dialogs have no PIN and users cannot be deleted', function () {
   var E = serverEnv();
   E.run('showLoginScreen()');
   E.field('fr-name', 'Intruder'); E.field('fr-pin', '1234'); E.field('fr-pin2', '1234');
   E.run('createFirstAdmin(); doLogin(); selectLoginUser("x"); restoreUsersFromSafetyCopy();');
   eq(E.run('USERS.length'), 0); eq(E.run('CURRENT_USER'), null); eq(E.store.ms_users, undefined, 'a user list was created');
   return signIn(E, 'admin').then(function () {
-    E.run('openAddUser(); openEditUser("x"); _openUserModal(null); deleteUser("x");');
-    eq(E.run('_moOk'), null, 'user dialog opened in server mode');
-    ok(E.toasts().filter(function (m) { return /managed on the server/.test(m); }).length >= 3, E.toasts().join('|'));
+    E.run('openAddUser();');
+    ok(/id="ua-email"/.test(E.html('mo-b')) && !/PIN|pin/.test(E.html('mo-b')), 'server add dialog, no PIN: ' + E.html('mo-b').slice(0, 200));
+    E.run('closeMo(); _openUserModal(null);');
+    ok(/id="ua-email"/.test(E.html('mo-b')) && E.html('mo-b').indexOf('u-pin') < 0, 'the legacy PIN dialog never opens in server mode');
+    E.run('closeMo(); openEditUser("x"); deleteUser("x");');
+    ok(E.toasts().some(function (m) { return /not in the list/.test(m); }) && E.toasts().some(function (m) { return /not deleted/.test(m); }), E.toasts().join('|'));
   }).then(function () {
     E.run('PAGE = "users"');
     var h = E.run('rManageUsers()'); E.reg.cnt.innerHTML = h;
-    ok(!/PIN/.test(h) && /User Management/.test(h) && /srv-users/.test(h), 'read-only users page');
+    ok(!/PIN/.test(h) && /User Management/.test(h) && /srv-users/.test(h), 'server users page');
     return waitFor(function () { return /manager@mock\.test/.test(E.html('srv-users')); }, 'users list from the server');
   }).then(function () {
     var h = E.html('srv-users');
     ok(/Asha Admin/.test(h) && /Uma User/.test(h) && !/password|PIN/i.test(h), 'rows: ' + h.slice(0, 200));
-    var c = E.run('rManageCompanies()');
-    ok(c.indexOf('openAddCompanyForm') < 0 && c.indexOf('openEditCompany') < 0 && c.indexOf('removeCompany') < 0 && c.indexOf('switchCompany') >= 0, 'companies page is read only + switch');
-    E.run('openAddCompany(); removeCompany("2"); restoreCompany("2"); addCompany("X");');
-    eq(E.run('COMPANIES.length'), 2); eq(E.run('_moOk'), null);
-    ok(E.run('_companyDropdownHTML()').indexOf('co-dd-add') < 0, 'no + Add Company in server mode');
+    E.run('PAGE = "companies"'); E.reg.cnt.innerHTML = E.run('rManageCompanies()');
+    return waitFor(function () { return /switchCompany/.test(E.html('srv-companies')); }, 'companies from the server').then(function () {
+      var c = E.html('cnt') + E.html('srv-companies');
+      ok(c.indexOf('openAddCompanyForm') >= 0 && c.indexOf('openEditCompany') >= 0 && c.indexOf('removeCompany') >= 0, 'companies page (server): add, rename, archive');
+      ok(E.run('_companyDropdownHTML()').indexOf('co-dd-add') >= 0, '+ Add Company for the admin in server mode');
+    });
   });
 });
 t('user menu in server mode: name, role + email, Change password, Sign out (no "Log out"); hostile names stay text', function () {
@@ -411,14 +415,14 @@ t('boot: no session = login screen; a live session (page reload) goes straight i
     });
   });
 });
-t('hostile server data (company, person) is shown as text everywhere: dropdown, header, user menu, users page, companies page, login message', function () {
+t('hostile server data (company, person) is shown as text everywhere: dropdown, header, user menu, login message (the users and companies pages: tests/users-ui.test.js)', function () {
   var P = '<img src=x onerror="window.__xss=1">';
   var E = serverEnv();
   return signIn(E, 'admin').then(function () {
     E.ctx.__P = P;
     E.run('COMPANIES[0].name = __P; CURRENT_USER.name = __P; CURRENT_USER.email = __P; _updateHeaderUser(); toggleUserMenu();');
-    var dd = E.run('_companyDropdownHTML()'), um = E.html('user-menu'), cp = E.run('rManageCompanies()');
-    [dd, um, cp].forEach(function (h) { ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'not escaped: ' + h.slice(0, 160)); });
+    var dd = E.run('_companyDropdownHTML()'), um = E.html('user-menu');
+    [dd, um].forEach(function (h) { ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'not escaped: ' + h.slice(0, 160)); });
     eq(E.reg['hd-company-name'].textContent, P, 'header uses textContent');
     E.run('showServerLogin(__P)'); ok(E.html('login-screen').indexOf('<img') < 0);
     eq(E.ctx.__xss, undefined);

@@ -6,7 +6,9 @@
  *   - after login: bootstrap -> company (last used if allowed) -> js/app.js _completeLogin -> home menu
  *   - session expiry (401 anywhere): unsaved estimate is kept as a draft, back to the login screen with the reason
  *   - Sign out, Change password (user menu), company switch through the server
- *   - read-only Users list (editing arrives with the users/companies step)
+ *   - Users page (list, add / link an existing login, edit role + companies, reset password, deactivate / reactivate) and Companies page
+ *     (list, add, rename, archive, restore, switch): admin only, the server enforces every rule and its sentences are shown as they come
+ *   - a temporary password is generated or typed once, sent once, shown once and removed from the page when its dialog closes
  * No password or token is ever stored by this file: the password lives in the input until the request is sent, the session is an HttpOnly cookie.
  * Every value that reaches the page goes through Safe.html / textContent.
  */
@@ -51,6 +53,15 @@
     if (wired) return; wired = true;
     if (typeof Store.installUI === 'function') Store.installUI({ toast: toast });        /* progress bar + error toasts for every server call */
     Store.on('unauth', function () { onSessionExpired(); });
+    Store.on('error', function (e) { if (e && e.kind === 'company') staleCompanyTab(e); });      /* 409: the company was switched in another tab */
+  }
+
+  var staleAsked = false;
+  function staleCompanyTab(e) {
+    if (staleAsked || !CURRENT_USER) return;
+    staleAsked = true;
+    askConfirm((e && e.message ? e.message : 'You switched company in another tab.') + '\nReload this page to continue in the company that is open now.', { title: 'Company changed', okLabel: 'Reload', cancelLabel: 'Stay here' },
+      function () { staleAsked = false; try { location.reload(); } catch (x) { /* ignore */ } }, function () { staleAsked = false; });
   }
 
   /* ── boot: is there a session already? ───────────────────────────── */
@@ -122,6 +133,7 @@
         <button type="submit" id="sl-submit" class="bA sl-go">Sign in</button>
         <div class="sl-foot"><a href="#" class="sl-link" onclick="return slForgot(event)">Forgot password?</a></div>
       </form>
+      <div class="sl-note">No account yet? Ask your administrator.</div>
       <div class="o-login-foot">Powered by <b>MY SOLAR</b></div>
     </div>`;
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
@@ -236,23 +248,378 @@
     }).catch(function (e) { if (e && !e.toasted) toast(Store.messageFor(e), 'error'); });
   }
 
-  /* ── Users (read-only until the users step) ──────────────────────── */
+  /* ══════════════════════════════════════════════════════════════════
+     USERS and COMPANIES (admin only; the server decides, the screen mirrors the rules)
+     Rules the server enforces and these screens mirror: only an admin manages users/companies; the last active admin cannot be demoted or
+     deactivated; nobody changes their own role or deactivates themself; users are deactivated, never deleted; the last active company cannot
+     be archived. Every server sentence (400/403/409/422) is shown as it comes. A password typed or generated here goes to the server once and
+     is shown once; it is never stored, never written to a log or to localStorage and is removed from the page when its dialog closes.
+     ══════════════════════════════════════════════════════════════════ */
+  var usersCache = [];
+  var secretText = '', secretOpen = false;
+  function selfId() { return String((CURRENT_USER && CURRENT_USER.id) || ''); }
+  function numId(id) { return /^[1-9]\d{0,17}$/.test(String(id)) ? Number(id) : id; }
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    try { var d = new Date(iso); if (!isNaN(d.getTime())) return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { /* fall through */ }
+    return String(iso).slice(0, 16).replace('T', ' ');
+  }
+  function inlineErr(id, text) {
+    var e = $(id);
+    if (!e) { if (text) toast(text, 'warning'); return; }
+    e.textContent = text || '';
+    if (text) e.removeAttribute('hidden'); else e.setAttribute('hidden', '');
+  }
+  /* a strong random password for the admin to hand over (never Math.random: without a secure source the field stays empty and the admin types one) */
+  var PW_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  function genPassword() {
+    var c = (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') ? crypto : null;
+    if (!c) return '';
+    var out = '', limit = 256 - (256 % PW_CHARS.length), buf = new Uint8Array(32);
+    while (out.length < 14) {
+      c.getRandomValues(buf);
+      for (var i = 0; i < buf.length && out.length < 14; i++) if (buf[i] < limit) out += PW_CHARS.charAt(buf[i] % PW_CHARS.length);
+    }
+    return out;
+  }
+  function srvGenPw(inputId) {
+    var f = $(inputId); if (!f) return;
+    var p = genPassword();
+    if (!p) { toast('This browser cannot generate a secure password. Type one of at least 8 characters.', 'warning'); return; }
+    f.value = p;
+  }
+
+  /* ── the one-time password dialog ───────────────────────────────── */
+  function showSecret(heading, who, secret) {
+    secretText = secret; secretOpen = true;
+    var body = Safe.html`<div class="notice">Give this password to <b>${who}</b> in person or over a private channel. It is shown only now and is not saved anywhere.</div>
+      <code id="srv-secret" class="srv-secret" aria-label="Temporary password"></code>
+      <div class="srv-acct"><button type="button" class="bA" onclick="srvCopySecret()">Copy password</button></div>
+      <div class="srv-hint">They can change it after signing in: name menu, Change password. The same login also opens MySolar 360, so a changed password applies to both.</div>`;
+    if (typeof openDlg === 'function') openDlg(heading, body, null, { cancel: 'Done', width: '460px', tall: false });
+    else openMo('srv-secret-mo', heading, body, null);
+    var el = $('srv-secret'); if (el) el.textContent = secret;
+  }
+  function srvCopySecret() {
+    var s = secretText; if (!s) return;
+    function fail() { toast('Could not copy. Select the password and copy it by hand.', 'warning'); }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(function () { toast('Password copied.', 'success'); }, fail);
+      else fail();
+    } catch (e) { fail(); }
+  }
+  function scrubSecret() {
+    secretText = '';
+    if (secretOpen) { secretOpen = false; var b = $('mo-b'); if (b) b.textContent = ''; }      /* nothing of the password stays in the page after the dialog closes */
+  }
+  var origCloseMo = window.closeMo;
+  if (typeof origCloseMo === 'function') window.closeMo = function () { var r = origCloseMo.apply(this, arguments); scrubSecret(); return r; };
+
+  /* ── Users page ──────────────────────────────────────────────────── */
   function serverUsersPage() {
-    Store.list('users').then(function (r) {
-      var el = $('srv-users'); if (!el || PAGE !== 'users') return;
-      var rows = r.rows.map(function (u) {
-        var cos = (u.companies || []).map(function (cid) { var c = COMPANIES.find(function (x) { return x.id === String(cid); }); return c ? c.name : String(cid); });
-        return Safe.html`<tr><td><div class="fw7">${u.full_name || u.email}</div><div class="tx-xs tx-m">${u.email}</div></td>
-          <td><span class="badge">${SafeUI.role(u.role)}</span></td><td class="tx-sm ph-hide">${cos.join(', ')}</td>
-          <td class="td-c">${u.is_active ? 'Active' : 'Deactivated'}</td></tr>`;
-      });
-      el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:110px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    }, function () {
-      var el = $('srv-users'); if (el) el.textContent = 'The user list could not be loaded.';
-    });
-    return '<div class="mod-wrap"><div class="flex ic jb mb3"><div><div class="pgt">User Management</div><div class="pgt-sub">Users are kept on the server</div></div></div>'
+    loadUsers();
+    return '<div class="mod-wrap"><div class="flex ic jb mb3"><div><div class="pgt">User Management</div><div class="pgt-sub" id="srv-users-sub">People who can sign in to Box Estimator</div></div>'
+      + '<button class="bA" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
       + '<div class="card" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
-      + '<div class="notice" style="margin-top:10px">Adding users, roles and passwords is done in the next step of the rollout. This list is read only.</div></div>';
+      + '<div class="notice" style="margin-top:10px">Click a row to change a person\'s role or companies, reset their password or deactivate them. Users are never deleted: their quotes and history stay. '
+      + 'A person who already has a MySolar 360 login keeps the same email and password here.</div></div>';
+  }
+  function loadUsers() {
+    return Store.list('users').then(function (r) {
+      usersCache = r.rows.slice();
+      renderUsers();
+    }, function () {
+      var el = $('srv-users'); if (!el || PAGE !== 'users') return;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The user list could not be loaded.</div><button type="button" class="sm" onclick="srvReloadUsers()">Try again</button></div>`;
+    });
+  }
+  function srvReloadUsers() { loadUsers(); }
+  function companyNames(u) {
+    if (u.role === 'admin') return ['All companies'];
+    return (u.companies || []).map(function (cid) { var c = COMPANIES.find(function (x) { return x.id === String(cid); }); return c ? c.name + (c.archived ? ' (archived)' : '') : String(cid); });
+  }
+  function renderUsers() {
+    var el = $('srv-users'); if (!el || PAGE !== 'users') return;
+    var me = selfId();
+    var rows = usersCache.map(function (u) {
+      var status = !u.is_active ? Safe.raw('<span class="badge badge-neu">Deactivated</span>')
+        : (u.last_sign_in_at ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
+      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="tag">${n}</span> `; });
+      return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m">${u.email}</div></td>
+        <td><span class="badge">${SafeUI.role(u.role)}</span></td>
+        <td class="tx-sm ph-hide">${tags}</td>
+        <td class="td-c">${status}</td>
+        <td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>
+        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="xs bG" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
+    });
+    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th><th scope="col" class="ph-hide" style="width:160px">Last sign-in</th><th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's') + ' · manage access and roles';
+  }
+  function activeAdminCount() { return usersCache.filter(function (u) { return u.role === 'admin' && u.is_active; }).length; }
+
+  /* company ticks: one checkbox per company (id ue-co-<id> / ua-co-<id>); archived ones stay listed so a person's membership is kept */
+  function companyChecks(prefix, selected, hide) {
+    var boxes = COMPANIES.map(function (c) {
+      return Safe.html`<label><input type="checkbox" id="${prefix}-co-${c.id}" ${selected.indexOf(c.id) >= 0 ? Safe.raw('checked') : ''}> ${c.name}${c.archived ? ' (archived)' : ''}</label>`;
+    });
+    return Safe.html`<div class="mo-field-row" id="${prefix}-cos"${hide ? Safe.raw(' style="display:none"') : ''}><span class="mo-field-lbl req">Companies</span><div class="mo-field-val"><div class="srv-checks">${boxes}</div></div></div>`;
+  }
+  function pickedCompanies(prefix) {
+    return COMPANIES.filter(function (c) { var e = $(prefix + '-co-' + c.id); return e && e.checked; }).map(function (c) { return c.id; });
+  }
+  var ROLE_LABELS = [['admin', 'Admin: full access'], ['manager', 'Manager: no users or companies'], ['user', 'User: view and quote only']];
+  function roleOptions(sel) {
+    return ROLE_LABELS.map(function (r) { return Safe.html`<option value="${r[0]}"${sel === r[0] ? Safe.raw(' selected') : ''}>${r[1]}</option>`; });
+  }
+  function srvRoleChanged(prefix) {
+    var r = $(prefix + '-role'), box = $(prefix + '-cos'); if (!r || !box) return;
+    box.style.display = r.value === 'admin' ? 'none' : '';
+    var n = $(prefix + '-admin-note'); if (n) n.style.display = r.value === 'admin' ? '' : 'none';
+  }
+
+  /* ── Add user ────────────────────────────────────────────────────── */
+  function serverAddUser() {
+    if (!serverMode() || !_userCan('manage_users')) return;
+    scrubSecret();
+    var pw = genPassword();
+    var body = Safe.html`<div class="mo-field-group">
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" class="finp" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" class="finp" maxlength="80" autocomplete="off"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" class="finp" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
+        <div class="srv-hint" id="ua-admin-note" style="display:none">An admin can open every company.</div></div></div>
+      ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="sm" onclick="srvGenPw('ua-pw')">Generate</button></div>
+        <div class="srv-hint">At least 8 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
+      </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
+    openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
+    var mo = $('mo-ok'); if (mo) mo.textContent = 'Add user';
+  }
+  function srvAddUserSave(link) {
+    var email = (($('ua-email') || {}).value || '').trim().toLowerCase();
+    var name = (($('ua-name') || {}).value || '').trim();
+    var role = ($('ua-role') || {}).value;
+    var pw = ($('ua-pw') || {}).value || '';
+    inlineErr('ua-err', '');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return inlineErr('ua-err', 'Enter a valid email address.');
+    if (!name) return inlineErr('ua-err', 'Enter the person\'s name.');
+    if (role !== 'admin' && role !== 'manager' && role !== 'user') return inlineErr('ua-err', 'Choose a role: Admin, Manager or User.');
+    var cos = role === 'admin' ? COMPANIES.map(function (c) { return c.id; }) : pickedCompanies('ua');
+    if (!cos.length) return inlineErr('ua-err', 'Tick at least one company.');
+    if (!link && pw.length < 8) return inlineErr('ua-err', 'The temporary password must be at least 8 characters.');
+    var rec = { email: email, full_name: name, role: role, companies: cos.map(numId) };
+    if (link) rec.link_existing = true; else rec.password = pw;
+    Store.guard('add-user', function () {
+      return Store.save('users', rec, { quiet: true }).then(function (u) {
+        var f = $('ua-pw'); if (f) f.value = '';
+        loadUsers();
+        if (link) { closeMo(); toast((u && u.full_name || email) + ' can now sign in to Box Estimator with their existing password.', 'success'); }
+        else showSecret('User created', name + ' (' + email + ')', pw);
+      });
+    }).catch(function (e) {
+      if (e && e.status === 409 && e.code === 'exists_in_auth' && !link) {
+        askConfirm(email + ' already has a login (for example for MySolar 360).\nGive this person access to Box Estimator with their current password?', { title: 'Existing account', okLabel: 'Give access' }, function () { srvAddUserSave(true); });
+        return;
+      }
+      if (e && e.status === 401) return;
+      inlineErr('ua-err', Store.messageFor(e));
+    });
+  }
+
+  /* ── Edit user (role, companies, reset password, deactivate/reactivate) ── */
+  function serverEditUser(uid) {
+    if (!serverMode() || !_userCan('manage_users')) return;
+    var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0];
+    if (!u) { toast('That user is not in the list any more. Reload the page.', 'warning'); return; }
+    scrubSecret();
+    var self = String(u.id) === selfId();
+    var sole = u.role === 'admin' && u.is_active && activeAdminCount() <= 1;
+    var lockRole = self || sole;
+    var have = (u.companies || []).map(String);
+    var roleHint = self ? 'You cannot change your own role.' : (sole ? 'This is the only active administrator. Make another user an admin first.' : '');
+    var acct = self
+      ? Safe.html`<div class="srv-hint">This is your account. Change your own password from your name menu (Change password). You cannot deactivate yourself.</div>`
+      : Safe.html`<div class="srv-acct"><button type="button" class="sm" data-uid="${u.id}" onclick="srvResetPassword(this.dataset.uid)">Reset password</button>
+          ${u.is_active
+            ? Safe.html`<button type="button" class="sm btn-danger" id="ue-deact" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,false)"${sole ? Safe.raw(' disabled') : ''}>Deactivate</button>`
+            : Safe.html`<button type="button" class="sm bA" id="ue-react" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,true)">Reactivate</button>`}</div>
+        ${sole ? Safe.html`<div class="srv-hint">The only active administrator cannot be deactivated.</div>` : ''}
+        <div class="srv-hint">${u.is_active ? 'A deactivated person cannot sign in to Box Estimator; their quotes and history stay.' : 'Deactivated: this person cannot sign in.'}</div>`;
+    var body = Safe.html`<div class="mo-field-group">
+      <div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><span class="fw7">${u.email}</span></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" class="finp" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" class="finp" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
+        ${roleHint ? Safe.html`<div class="srv-hint">${roleHint}</div>` : ''}<div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>An admin can open every company.</div></div></div>
+      ${companyChecks('ue', have, u.role === 'admin')}
+      <div class="mo-field-row"><span class="mo-field-lbl">Account</span><div class="mo-field-val">${acct}</div></div>
+      </div><div id="ue-err" class="sl-err" role="alert" hidden></div>`;
+    window._srvEditId = String(u.id);
+    openMo('user-edit-mo', 'Edit User', body, function () { srvEditUserSave(); });
+  }
+  function srvEditUserSave() {
+    var u = usersCache.filter(function (x) { return String(x.id) === window._srvEditId; })[0];
+    if (!u) return inlineErr('ue-err', 'That user is not in the list any more. Reload the page.');
+    inlineErr('ue-err', '');
+    var name = (($('ue-name') || {}).value || '').trim();
+    var roleEl = $('ue-role'), role = roleEl ? roleEl.value : u.role;
+    if (!name) return inlineErr('ue-err', 'Enter the person\'s name.');
+    if (role !== 'admin' && role !== 'manager' && role !== 'user') return inlineErr('ue-err', 'Choose a role: Admin, Manager or User.');
+    var patch = { id: u.id };
+    if (name !== (u.full_name || '')) patch.full_name = name;
+    if (role !== u.role) patch.role = role;
+    var have = (u.companies || []).map(String), cos = pickedCompanies('ue');
+    if (role === 'admin') { if (role !== u.role) patch.companies = COMPANIES.map(function (c) { return numId(c.id); }); }
+    else {
+      if (!cos.length) return inlineErr('ue-err', 'Tick at least one company.');
+      if (cos.length !== have.length || cos.some(function (c) { return have.indexOf(c) < 0; })) patch.companies = cos.map(numId);
+    }
+    if (Object.keys(patch).length === 1) { closeMo(); toast('Nothing changed.', 'info'); return; }
+    Store.guard('save-user', function () {
+      return Store.save('users', patch, { quiet: true }).then(function () { closeMo(); loadUsers(); toast('User saved.', 'success'); });
+    }).catch(function (e) {
+      if (e && e.status === 401) return;
+      inlineErr('ue-err', Store.messageFor(e));
+      if (e && (e.status === 404 || e.status === 409)) loadUsers();         /* someone else changed the list: show the real state behind the dialog */
+    });
+  }
+  function srvSetActive(uid, active) {
+    var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
+    function go1() {
+      Store.guard('active-' + u.id, function () {
+        return Store.save('users', { id: u.id, is_active: active }, { quiet: true }).then(function () { closeMo(); loadUsers(); toast(active ? 'User reactivated.' : 'User deactivated.', 'success'); });
+      }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('ue-err', Store.messageFor(e)); if (e && (e.status === 404 || e.status === 409)) loadUsers(); });
+    }
+    if (active) return go1();
+    askConfirm('Deactivate ' + (u.full_name || u.email) + '?\nThey will not be able to sign in to Box Estimator. Their quotes and history stay, and you can reactivate them at any time. Their MySolar 360 login is not changed.', { title: 'Deactivate user', okLabel: 'Deactivate', danger: true }, go1);
+  }
+
+  /* ── Reset password (admin) ──────────────────────────────────────── */
+  function srvResetPassword(uid) {
+    if (!serverMode() || !_userCan('manage_users')) return;
+    var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
+    scrubSecret();
+    window._srvEditId = String(u.id);
+    var body = Safe.html`<div class="notice">Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div>
+      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
+      <div class="srv-hint">At least 8 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
+    openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
+    var mo = $('mo-ok'); if (mo) mo.textContent = 'Reset password';
+  }
+  function srvResetSave() {
+    var u = usersCache.filter(function (x) { return String(x.id) === window._srvEditId; })[0]; if (!u) return;
+    var pw = ($('rp-pw') || {}).value || '';
+    inlineErr('rp-err', '');
+    if (pw.length < 8) return inlineErr('rp-err', 'The password must be at least 8 characters.');
+    Store.guard('reset-pw', function () {
+      return Store.action('users', u.id, 'reset-password', { password: pw }, { quiet: true }).then(function () {
+        var f = $('rp-pw'); if (f) f.value = '';
+        showSecret('Password reset', (u.full_name || u.email) + ' (' + u.email + ')', pw);
+      });
+    }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('rp-err', Store.messageFor(e)); });
+  }
+
+  /* ── Companies ───────────────────────────────────────────────────── */
+  /* the server's answer { active, companies:[{id,name,is_active,member_count?}] } becomes the page's company list and the switcher */
+  function applyCompanyShape(shape) {
+    if (!shape || !Array.isArray(shape.companies)) return;
+    var list = shape.companies.filter(function (c) { return c && c.id !== undefined && c.name; }).map(function (c) { return { id: String(c.id), name: String(c.name), is_active: c.is_active !== false, member_count: c.member_count }; });
+    if (Store.session) Store.session.companies = list.map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active }; });
+    COMPANIES = list.map(function (c) {
+      var old = COMPANIES.filter(function (x) { return x.id === c.id; })[0] || { tagline: '', address: '', phone: '', email: '', gstin: '', logoData: '' };
+      return Object.assign({}, old, { id: c.id, name: c.name, archived: !c.is_active, members: c.member_count });
+    });
+    if (CURRENT_USER) CURRENT_USER.companyIds = list.filter(function (c) { return c.is_active; }).map(function (c) { return c.id; });
+    if (typeof _updateHeaderUser === 'function') _updateHeaderUser();
+  }
+  function serverCompaniesPage() {
+    loadCompanies();
+    return '<div class="fin"><div class="flex ic jb mb4"><div><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
+      + '<button class="bA" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
+      + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
+      + '<div class="card" style="padding:14px 16px;background:var(--Alt);border-color:var(--Amd);margin-bottom:16px"><div style="font-weight:600;font-size:13px;color:var(--A);margin-bottom:5px">Complete Data Isolation</div>'
+      + '<div style="font-size:12.5px;color:var(--t2)">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
+  }
+  function loadCompanies() {
+    return Store.get('companies', '').then(function (shape) {
+      applyCompanyShape(shape);
+      renderCompanies();
+    }, function () {
+      var el = $('srv-companies'); if (!el || PAGE !== 'companies') return;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The company list could not be loaded.</div><button type="button" class="sm" onclick="srvReloadCompanies()">Try again</button></div>`;
+    });
+  }
+  function srvReloadCompanies() { loadCompanies(); }
+  function renderCompanies() {
+    var el = $('srv-companies'); if (!el || PAGE !== 'companies') return;
+    var act = COMPANIES.filter(function (c) { return !c.archived; }).length;
+    var cards = COMPANIES.map(function (c) {
+      var isCur = c.id === CURRENT_COMPANY_ID && !c.archived;
+      var n = c.members;
+      var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
+      var main = c.archived ? Safe.html`<button type="button" class="sm bA" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
+        : (isCur ? Safe.raw('<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Current</span>')
+          : Safe.html`<button type="button" class="sm" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
+      return Safe.html`<div class="company-card${isCur ? ' active' : ''}" data-cid="${c.id}"${c.archived ? Safe.raw(' style="opacity:.7"') : ''}>
+        <div class="company-avatar">${SafeUI.initials(c.name)}</div>
+        <div style="flex:1;min-width:0"><div class="fw7 tx-md">${c.name}</div><div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">${sub}</div></div>
+        <div class="act-btns">${main}<button type="button" class="sm" data-cid="${c.id}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="sm btn-danger" data-cid="${c.id}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
+    });
+    el.innerHTML = Safe.html`${cards}`;
+    var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') + ' · completely isolated data per company';
+  }
+  function serverCompanyModal(c) {
+    if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }
+    window._srvCoId = c ? String(c.id) : '';
+    var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" class="finp" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
+      <div id="co-err" class="sl-err" role="alert" hidden></div>
+      <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under My company (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
+    openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });
+  }
+  function serverCompanySave() {
+    var name = (($('cof-name') || {}).value || '').trim();
+    inlineErr('co-err', '');
+    if (!name) return inlineErr('co-err', 'Company name required.');
+    if (/[<>"]/.test(name)) return inlineErr('co-err', 'The name cannot contain < > or ".');
+    var id = window._srvCoId, rec = id ? { id: numId(id), name: name } : { name: name };
+    Store.guard('save-company', function () {
+      return Store.save('companies', rec, { quiet: true }).then(function (shape) {
+        applyCompanyShape(shape);
+        closeMo(); renderCompanies();
+        toast(id ? 'Company renamed.' : 'Company created. Switch to it to set up its profile.', 'success');
+      });
+    }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('co-err', Store.messageFor(e)); });
+  }
+  function serverArchiveCompany(cid) {
+    if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can archive a company.', 'warning'); return; }
+    var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c || c.archived) return;
+    if (COMPANIES.filter(function (x) { return !x.archived; }).length <= 1) { toast('The last active company cannot be archived.', 'warning'); return; }
+    var n = typeof c.members === 'number' ? c.members : null;
+    askConfirm('Archive "' + c.name + '"?\nNobody can open it until you restore it. Its quotes, customers, prices and settings are kept' + (n !== null ? ', and its ' + n + ' user' + (n === 1 ? '' : 's') + ' keep their access for when it is restored' : '') + '.',
+      { title: 'Archive company', okLabel: 'Archive company', danger: true }, function () {
+        Store.guard('archive-' + c.id, function () {
+          return Store.save('companies', { id: numId(c.id), is_active: false }, { quiet: true }).then(function (shape) {
+            applyCompanyShape(shape);
+            toast('Company archived. Restore it from the Companies page.', 'success');
+            if (CURRENT_COMPANY_ID === c.id) {
+              var next = COMPANIES.filter(function (x) { return !x.archived; })[0];
+              if (next) return Store.switchCompany(next.id).then(function () { _doSwitchCompany(next.id); });
+            }
+            go('companies');
+          });
+        }).catch(function (e) { if (e && e.status !== 401) toast(Store.messageFor(e), 'error'); loadCompanies(); });
+      });
+  }
+  function serverRestoreCompany(cid) {
+    if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can restore a company.', 'warning'); return; }
+    var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c || !c.archived) return;
+    Store.guard('restore-' + c.id, function () {
+      return Store.save('companies', { id: numId(c.id), is_active: true }, { quiet: true }).then(function (shape) {
+        applyCompanyShape(shape);
+        var back = (COMPANIES.filter(function (x) { return x.id === c.id; })[0] || {}).members;
+        toast('Company restored.' + (typeof back === 'number' ? ' ' + back + ' user' + (back === 1 ? ' has' : 's have') + ' access again. Change this on the Users page.' : ''), 'success');
+        go('companies');
+      });
+    }).catch(function (e) { if (e && e.status !== 401) toast(Store.messageFor(e), 'error'); loadCompanies(); });
   }
 
   window.wireServerSession = wireServerSession; window.serverBoot = serverBoot; window.bootRetry = bootRetry; window.showBootScreen = showBootScreen; window.hideBootScreen = hideBootScreen;
@@ -261,4 +628,7 @@
   window.onSessionExpired = onSessionExpired; window.serverSignOut = serverSignOut;
   window.openChangePassword = openChangePassword; window.saveChangePassword = saveChangePassword;
   window.serverSwitchCompany = serverSwitchCompany; window.serverUsersPage = serverUsersPage;
+  window.serverAddUser = serverAddUser; window.serverEditUser = serverEditUser; window.srvAddUserSave = srvAddUserSave; window.srvEditUserSave = srvEditUserSave; window.srvSetActive = srvSetActive;
+  window.srvResetPassword = srvResetPassword; window.srvResetSave = srvResetSave; window.srvGenPw = srvGenPw; window.srvCopySecret = srvCopySecret; window.srvRoleChanged = srvRoleChanged; window.srvReloadUsers = srvReloadUsers;
+  window.serverCompaniesPage = serverCompaniesPage; window.serverCompanyModal = serverCompanyModal; window.serverCompanySave = serverCompanySave; window.serverArchiveCompany = serverArchiveCompany; window.serverRestoreCompany = serverRestoreCompany; window.srvReloadCompanies = srvReloadCompanies;
 })(typeof window !== 'undefined' ? window : this);

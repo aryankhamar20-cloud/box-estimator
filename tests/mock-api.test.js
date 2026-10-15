@@ -162,7 +162,7 @@ t('cost routes: user gets 403 on prices and on writes to masters; sell-prices is
     }).then(function (r) { eq(r.status, 403); });
   });
 });
-t('users: admin only; create needs a password; exists_in_auth then link_existing; own admin removal refused', function () {
+t('users: admin only; create needs a password; exists_in_auth then link_existing; own admin removal refused (sole admin = last admin 409; with 2 admins 400: tests/users-ui.test.js)', function () {
   var c;
   return as('manager').then(function (m) { return m.req('GET', 'users'); }).then(function (r) { eq(r.status, 403); return as('admin'); }).then(function (cc) {
     c = cc; return c.req('GET', 'users');
@@ -187,7 +187,7 @@ t('users: admin only; create needs a password; exists_in_auth then link_existing
   }).then(function (r) {
     var me = r.body.filter(function (u) { return u.email === 'admin@mock.test'; })[0];
     return c.req('PATCH', 'users/' + me.id, { role: 'manager' });
-  }).then(function (x) { eq(x.status, 400, 'own admin removal'); });
+  }).then(function (x) { eq(x.status, 409, 'the only admin cannot demote themself: last active admin'); ok(/last active administrator/.test(x.body.error)); });
 });
 t('settings: GET for all, PATCH admin with the lock (stale 409 code stale), field errors 400', function () {
   var c, s;
