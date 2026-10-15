@@ -60,7 +60,7 @@
   function staleCompanyTab(e) {
     if (staleAsked || !CURRENT_USER) return;
     staleAsked = true;
-    askConfirm((e && e.message ? e.message : 'You switched company in another tab.') + '\nReload this page to continue in the company that is open now.', { title: 'Company changed', okLabel: 'Reload', cancelLabel: 'Stay here' },
+    askConfirm((e && e.message ? e.message : 'You switched company in another tab.') + '\nChoose Reload to continue in the company that is open now.', { title: 'Company changed', okLabel: 'Reload', cancelLabel: 'Stay here' },
       function () { staleAsked = false; try { location.reload(); } catch (x) { /* ignore */ } }, function () { staleAsked = false; });
   }
 
@@ -359,14 +359,14 @@
         : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
       var tags = companyNames(u).map(function (n) { return Safe.html`<span class="tag">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
-        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m">${u.email}</div></td>
-        <td><span class="badge">${SafeUI.role(u.role)}</span></td>
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
+        <td class="ph-hide"><span class="badge">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
         <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="xs bG" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
     });
-    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's') + ' · manage access and roles';
   }
   function activeAdminCount() { return usersCache.filter(function (u) { return u.role === 'admin' && u.is_active; }).length; }
