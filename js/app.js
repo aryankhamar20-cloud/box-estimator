@@ -797,9 +797,9 @@ function _seedUid() {
 }
 const uid = () => ++_uid;
 /* Number display. fmt = whole number (counts, dashboards); fmtm = money with 2 decimals (quotes, prints,
-   invoices, purchase). A real NaN/Infinity is a bug: it is logged, and shown as "NaN" on localhost so it
-   cannot hide as "0". null/undefined/'' (a missing value) still shows 0. */
-const _DEV_HOST = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+   invoices, purchase). A real NaN/Infinity is a bug: it is logged, and shown as "NaN" on a developer PC (the optional
+   dev hooks exist there only) so it cannot hide as "0". null/undefined/'' (a missing value) still shows 0. */
+const _DEV_HOST = (typeof window !== 'undefined') && !!window.__dev;
 function _numOk(n) {
   if (n === null || n === undefined || n === '') return 0;
   var v = +n;
