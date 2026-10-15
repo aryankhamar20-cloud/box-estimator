@@ -1498,6 +1498,27 @@ t('restoreDB deletes the old draft key without the user suffix, keeps the per-us
   assert.strictEqual(env.sb.__store['ms_cc1_draft_uu1'], '{"bld":{}}'); assert.strictEqual(env.sb.__store['ms_cc2_draft'], '{"bld":{}}', 'another company is not touched');
 });
 
+t('server mode: an entity served by the server is never written to the local blob and is blank after restoreDB (the loaders fill it)', function () {
+  env.reset(); openUp(env);
+  /* a minimal Store stand-in: server mode, only customers + brands flipped */
+  env.run("var Store = { mode: 'server', usesServer: function (e) { return e === 'customers' || e === 'brands'; } };");
+  env.run("DB.customers = [{ id: 'c9', name: 'Server Customer' }]; DB.brands = [{ id: 'b9', n: 'Server Brand', on: 1 }]; DB.products = [{ id: 'p9', n: 'Local Product', cat: 'Cat', unit: 'Nos', on: 1 }];");
+  assert.strictEqual(env.run('persistDB()'), true);
+  var blob = JSON.parse(env.sb.__store[KEY1]);
+  assert.strictEqual(blob.customers, undefined, 'customers are not written locally'); assert.strictEqual(blob.brands, undefined, 'brands are not written locally');
+  assert.ok(Array.isArray(blob.products) && blob.products.length === 1, 'products stay local until their job flips them');
+  /* a stale local copy of a server entity must not show up: restoreDB blanks it */
+  blob.customers = [{ id: 'old', name: 'Stale' }]; blob.brands = [{ id: 'bold', n: 'Stale', on: 1 }];
+  env.sb.__store[KEY1] = JSON.stringify(blob);
+  env.run('restoreDB()');
+  assert.deepStrictEqual(JSON.parse(env.run('JSON.stringify(DB.customers)')), []); assert.deepStrictEqual(JSON.parse(env.run('JSON.stringify(DB.brands)')), []);
+  assert.strictEqual(env.run('DB.products.length'), 1);
+  /* local mode: nothing changes */
+  env.run("Store.mode = 'local';");
+  env.run("DB.customers = [{ id: 'c1', name: 'Local' }]; persistDB();");
+  assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).customers.length, 1, 'local mode writes everything as before');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
 
