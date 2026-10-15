@@ -4,7 +4,8 @@
  * Fields and rules follow api/routes/settings.php (branch p3-api) and company_settings in db/migrations/20261016100000:
  *   text: legal_name tagline address city state pin phone email website gstin pan bank_name bank_account ifsc upi logo_pos terms_default delivery_default validity_default note_default
  *   numbers: invoice_due_days 0-365 (integer), gst_rate 0-100 (0 is valid), max_discount_pct_user 0-100, default_markup_pct 0-1000 (cost side, own lock cost_expected_updated_at)
- *   prefixes quote_prefix invoice_prefix po_prefix: 1-6 of A-Z 0-9 . gst_default_on: boolean
+ *   validity_days 1-3650 (integer), default_discount_pct 0-100 (pre-filled on a new quote)
+ *   prefixes quote_prefix invoice_prefix po_prefix: 1-8 letters or digits, a hyphen only inside (the SQL check; the API's V::prefix is stricter: A-Z 0-9, 1-6 - see report). gst_default_on: boolean
  *   PATCH always needs expected_updated_at (409 code stale); a markup change also needs cost_expected_updated_at
  * Logo: POST multipart (field "file", field "expected_updated_at"): PNG / JPEG / WebP by the file's own bytes, <= 1 MB, <= 4000 px (PNG is measured), never SVG.
  *   Answers 201 {has_logo:true, updated_at}. DELETE needs {expected_updated_at} and answers 204. GET streams the image (private, 5 min cache).
@@ -29,7 +30,7 @@ module.exports.register = function register(api) {
     bucket.settings = { legal_name: company.name, tagline: '', address: '', city: '', state: '', pin: '', phone: '', email: '', website: '', gstin: '', pan: '',
       bank_name: '', bank_account: '', ifsc: '', upi: '', logo_pos: 'left', quote_prefix: 'Q', invoice_prefix: 'INV', po_prefix: 'PO',
       terms_default: '', delivery_default: '', validity_default: '30 Days', note_default: '',
-      invoice_due_days: 30, gst_rate: 18, gst_default_on: true, max_discount_pct_user: 0, has_logo: false, updated_at: api.T0 };
+      invoice_due_days: 30, validity_days: 30, default_discount_pct: 0, gst_rate: 18, gst_default_on: true, max_discount_pct_user: 0, has_logo: false, updated_at: api.T0 };
     bucket.costSettings = { default_markup_pct: 20, cost_updated_at: api.T0 };
     bucket.logo = null;
   });
@@ -49,7 +50,7 @@ module.exports.register = function register(api) {
   route('GET', 'settings', function (c) { var u = needUser(c); return out(c, u); });
   route('PATCH', 'settings', function (c) {
     var u = needAdmin(c), s = data(c).settings, b = c.body;
-    checkKeys(b, ['expected_updated_at', 'cost_expected_updated_at'].concat(Object.keys(TEXT), ['email', 'gstin', 'pan', 'logo_pos', 'quote_prefix', 'invoice_prefix', 'po_prefix', 'invoice_due_days', 'gst_rate', 'gst_default_on', 'max_discount_pct_user', 'default_markup_pct']));
+    checkKeys(b, ['expected_updated_at', 'cost_expected_updated_at'].concat(Object.keys(TEXT), ['email', 'gstin', 'pan', 'logo_pos', 'quote_prefix', 'invoice_prefix', 'po_prefix', 'invoice_due_days', 'validity_days', 'default_discount_pct', 'gst_rate', 'gst_default_on', 'max_discount_pct_user', 'default_markup_pct']));
     checkLock(s, b);
     var set = {}, errs = {};
     Object.keys(TEXT).forEach(function (k) {
@@ -63,11 +64,13 @@ module.exports.register = function register(api) {
     if (b.logo_pos !== undefined) { if (['left', 'right', 'center'].indexOf(b.logo_pos) < 0) errs.logo_pos = 'Left, right or center.'; else set.logo_pos = b.logo_pos; }
     ['quote_prefix', 'invoice_prefix', 'po_prefix'].forEach(function (k) {
       if (b[k] === undefined) return;
-      if (!/^[A-Z0-9]{1,6}$/.test(String(b[k]))) errs[k] = '1-6 of A-Z, 0-9.'; else set[k] = b[k];
+      if (!/^[A-Za-z0-9]([A-Za-z0-9-]{0,6}[A-Za-z0-9])?$/.test(String(b[k]))) errs[k] = '1-8 letters or digits, a hyphen only inside.'; else set[k] = b[k];
     });
     if (Object.keys(errs).length) throw bad('Please correct the highlighted fields.', errs);
     if (b.max_discount_pct_user !== undefined) set.max_discount_pct_user = num(b.max_discount_pct_user, 'max_discount_pct_user', 0, 100, false, 'The discount limit must be 0-100.');
     if (b.invoice_due_days !== undefined) set.invoice_due_days = num(b.invoice_due_days, 'invoice_due_days', 0, 365, true, 'Due days must be 0-365.');
+    if (b.validity_days !== undefined) set.validity_days = num(b.validity_days, 'validity_days', 1, 3650, true, 'Quote validity must be 1-3650 days.');
+    if (b.default_discount_pct !== undefined) set.default_discount_pct = num(b.default_discount_pct, 'default_discount_pct', 0, 100, false, 'The default discount must be 0-100.');
     if (b.gst_rate !== undefined) set.gst_rate = num(b.gst_rate, 'gst_rate', 0, 100, false, 'GST rate must be 0-100.');
     if (b.gst_default_on !== undefined) { if (typeof b.gst_default_on !== 'boolean') throw bad('GST on by default must be true or false.', field('gst_default_on', 'true or false.')); set.gst_default_on = b.gst_default_on; }
     var markup;

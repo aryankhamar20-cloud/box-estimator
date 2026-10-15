@@ -70,6 +70,8 @@
     return Store.guard(key, work).then(function (r) { return r === undefined ? true : r; }, function (e) { fail(e, o); return false; });
   }
   MS.fail = fail;
+  /* the SQL rule of company_settings: 1-8 letters or digits, a hyphen only between them */
+  MS.prefixOk = function (v) { return /^[A-Za-z0-9]([A-Za-z0-9-]{0,6}[A-Za-z0-9])?$/.test(String(v == null ? '' : v)); };
   MS.errText = function (e) {
     var msg = Store.messageFor(e), ft = fieldText(e);
     return ft && msg.indexOf(ft) < 0 && e && e.kind === 'validation' ? msg + (/[.!?]$/.test(msg) ? ' ' : '. ') + ft : msg;
@@ -138,12 +140,12 @@
   var CO_MAP = [['name', 'legal_name'], ['tagline', 'tagline'], ['address', 'address'], ['city', 'city'], ['state', 'state'], ['pin', 'pin'], ['phone', 'phone'], ['email', 'email'],
     ['website', 'website'], ['gstin', 'gstin'], ['pan', 'pan'], ['bankName', 'bank_name'], ['bank', 'bank_account'], ['ifsc', 'ifsc'], ['upi', 'upi'], ['logoPos', 'logo_pos'],
     ['quotePrefx', 'quote_prefix'], ['invoicePrefix', 'invoice_prefix'], ['poPrefix', 'po_prefix'], ['termsDefault', 'terms_default'], ['deliveryDefault', 'delivery_default'],
-    ['validityDefault', 'validity_default'], ['noteDefault', 'note_default'], ['invoiceDueDays', 'invoice_due_days'], ['gstRate', 'gst_rate'], ['gstDefaultOn', 'gst_default_on'],
+    ['validityDefault', 'validity_default'], ['validityDays', 'validity_days'], ['defaultDisc', 'default_discount_pct'], ['noteDefault', 'note_default'], ['invoiceDueDays', 'invoice_due_days'], ['gstRate', 'gst_rate'], ['gstDefaultOn', 'gst_default_on'],
     ['maxDiscountPctUser', 'max_discount_pct_user'], ['marginDefault', 'default_markup_pct']];
-  var CO_NUM = { invoiceDueDays: 1, gstRate: 1, maxDiscountPctUser: 1, marginDefault: 1 }, CO_BOOL = { gstDefaultOn: 1 };
-  var CO_UI = ['dateFormat', 'confirmDelete', 'denseTables', 'toastDuration', 'csvSep', 'autoSaveInt', 'defaultDisc'];     /* browser-only preferences (docs/phase3/MIGRATION_MAP.md) */
+  var CO_NUM = { validityDays: 1, defaultDisc: 1, invoiceDueDays: 1, gstRate: 1, maxDiscountPctUser: 1, marginDefault: 1 }, CO_BOOL = { gstDefaultOn: 1 };
+  var CO_UI = ['dateFormat', 'confirmDelete', 'denseTables', 'toastDuration', 'csvSep', 'autoSaveInt'];     /* browser-only preferences (docs/phase3/MIGRATION_MAP.md) */
   var CO_NEUTRAL = { name: '', tagline: '', address: '', city: '', state: '', pin: '', phone: '', email: '', website: '', gstin: '', pan: '', bankName: '', bank: '', ifsc: '', upi: '', logoPos: 'left',
-    quotePrefx: 'Q', invoicePrefix: 'INV', poPrefix: 'PO', termsDefault: '', deliveryDefault: '', validityDefault: '30 Days', noteDefault: '', invoiceDueDays: 30, gstRate: 18, gstDefaultOn: true, maxDiscountPctUser: 0 };
+    quotePrefx: 'Q', invoicePrefix: 'INV', poPrefix: 'PO', termsDefault: '', deliveryDefault: '', validityDefault: '30 Days', validityDays: 30, defaultDisc: 0, noteDefault: '', invoiceDueDays: 30, gstRate: 18, gstDefaultOn: true, maxDiscountPctUser: 0 };
   MS.coMap = CO_MAP;
 
   function coValue(key, v) {
@@ -284,7 +286,7 @@
     CO_MAP.forEach(function (m) { if (row[m[1]] !== undefined) { var v = coValue(m[0], row[m[1]]); if (v !== undefined) CO[m[0]] = v; } });
   }
   var FIELD_IDS = { legal_name: 'co-name', tagline: 'co-tag', gstin: 'co-gst', address: 'co-addr', phone: 'co-ph', email: 'co-em', website: 'co-web', bank_account: 'co-bank', ifsc: 'co-ifsc', upi: 'co-upi',
-    city: 'co-city', quote_prefix: 'co-qpfx', terms_default: 'co-terms', delivery_default: 'co-del', note_default: 'co-note', default_markup_pct: 'co-mgnd', validity_default: 'co-val-days',
+    city: 'co-city', validity_days: 'co-val-days', default_discount_pct: 'co-default-disc', quote_prefix: 'co-qpfx', terms_default: 'co-terms', delivery_default: 'co-del', note_default: 'co-note', default_markup_pct: 'co-mgnd', validity_default: 'co-val-days',
     gst_rate: 'co-gst-rate', pan: 'co-pan', state: 'co-state', pin: 'co-pin', invoice_prefix: 'co-ipfx', po_prefix: 'co-popfx', invoice_due_days: 'co-due-days', max_discount_pct_user: 'co-maxdisc' };
   function markFields(e) {
     if (!e || !isObj(e.fields) || typeof document === 'undefined') return;
@@ -293,7 +295,9 @@
   /* explicit "Save Profile" */
   MS.saveProfile = function () {
     if (!_adminCan()) { tell('Only an admin can change the company profile.', 'warning'); return Promise.resolve(false); }
-    ['invoicePrefix', 'poPrefix'].forEach(function (k) { if (typeof CO[k] === 'string') CO[k] = CO[k].trim().toUpperCase(); });
+    ['invoicePrefix', 'poPrefix', 'quotePrefx'].forEach(function (k) { if (typeof CO[k] === 'string') CO[k] = CO[k].trim(); });
+    var badPfx = ['invoicePrefix', 'poPrefix', 'quotePrefx'].filter(function (k) { return !MS.prefixOk(CO[k]); })[0];
+    if (badPfx) { tell('A number prefix is 1 to 8 letters or digits, with a hyphen only inside (for example Q or MS-A).', 'warning'); return Promise.resolve(false); }
     CO.gstin = String(CO.gstin || '').trim().toUpperCase(); CO.pan = String(CO.pan || '').trim().toUpperCase();
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
       if (r.ok) {

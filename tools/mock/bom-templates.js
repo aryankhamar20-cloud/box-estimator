@@ -86,7 +86,8 @@ module.exports.register = function register(api) {
       if (i.rate_override !== undefined && i.rate_override !== null) line.rate_override = dec(i.rate_override, ip + '.rate_override', 999999999.99, 2);
       if (i.markup_pct !== undefined && i.markup_pct !== null) line.markup_pct = dec(i.markup_pct, ip + '.markup_pct', 1000, 2);
       if (i.fixed_rate !== undefined && typeof i.fixed_rate !== 'boolean') throw bad(ip + '.fixed_rate must be true or false.');
-      line.fixed_rate = i.fixed_rate === true && line.rate_override !== null && line.rate_override > 0;      /* like v_fixed in save_bom_template() */
+      if (i.fixed_rate === true && !(line.rate_override !== null && line.rate_override > 0)) throw bad('A fixed rate needs a cost price.', field(ip + '.rate_override', 'Needed for a fixed rate.'));      /* the API refuses it before the SQL sees it */
+      line.fixed_rate = i.fixed_rate === true;
       return line;
     });
     var active = b.is_active === undefined ? true : b.is_active;

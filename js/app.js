@@ -2961,7 +2961,7 @@ function syncCOFromForm() {
     if(v===null||isNaN(v)){ el.classList.add('is-invalid'); return; }
     el.classList.remove('is-invalid');
     var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
-    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; }
+    if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; if(_serverMode()) CO.validityDays=Math.round(c); }
     else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
   });
   var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
@@ -2984,8 +2984,8 @@ function saveCoProfile(){
   if(!_nm){toast('Company name is required.','warning');return;}
   if(_nm.length>80){toast('Company name can have at most 80 characters (it has '+_nm.length+').','warning');return;}
   if(_serverMode() && typeof MastersSrv!=='undefined'){          // the server holds the profile: validate what it validates, then save and wait for its answer
-    var _sp=String(CO.quotePrefx==null?'':CO.quotePrefx).trim().toUpperCase();
-    if(!/^[A-Z0-9]{1,6}$/.test(_sp)){toast('Quote prefix: 1 to 6 letters or digits (for example Q or MS).','warning');return;}
+    var _sp=String(CO.quotePrefx==null?'':CO.quotePrefx).trim();
+    if(!MastersSrv.prefixOk(_sp)){toast('Quote prefix: 1 to 8 letters or digits, a hyphen only inside (for example Q or MS-A).','warning');return;}
     CO.name=_nm; CO.quotePrefx=_sp;
     return MastersSrv.saveProfile();
   }
