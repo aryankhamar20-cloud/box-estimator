@@ -114,6 +114,8 @@ def main():
             print("== tests")
             pat = (a.test or "") + "*.sql"
             for t in sorted(glob.glob(os.path.join(DB, "tests", pat))):
+                if os.path.basename(t) == "cleanup.sql":
+                    continue
                 ok, last, dt, err = run_file(c, t)
                 res = (last[0][0] if last and last[0] else "")
                 good = ok and str(res).startswith("PASS")
