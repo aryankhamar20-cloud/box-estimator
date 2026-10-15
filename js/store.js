@@ -260,7 +260,8 @@
       if (f) extra.fields = f;
     }
     if (status === 429 && res && res.headers && typeof res.headers.get === 'function') { var ra = parseInt(res.headers.get('retry-after'), 10); if (ra > 0) extra.retryAfter = ra; }
-    if (status === 409 && o.expectUpdatedAt && (!code || code === 'stale')) return new StaleError(msg || undefined, extra);
+    /* stale = the API's code 'stale', or (no code) the database's own sentence "Someone else changed this ...". Any other 409 is a business rule: its sentence is shown as it is. */
+    if (status === 409 && o.expectUpdatedAt && (code === 'stale' || (!code && /someone else changed/i.test(msg)))) return new StaleError(msg || undefined, extra);
     var e = new ApiError(status, msg || (status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Request failed.'), extra);
     if (status === 400 || status === 422) e.kind = 'validation';
     else if (status === 401) e.kind = 'unauth';
