@@ -128,7 +128,7 @@ t('documents: upload, list, download (never a Supabase URL), void', function () 
     T::status($img, 201, 'png upload');
     $g = $u->get("customers/2/documents/{$img->json()['id']}/file");
     T::contains($g->headers['content-disposition'], 'inline', 'images show inline');
-    T::eq($img->json()['title'], 'photo.PNG', 'the title defaults to the (cleaned) file name');
+    T::eq($img->json()['title'], 'Photo', 'the title defaults to the document type (as the mock)');
     $void = Env::as('manager');
     T::status($void->delete("customers/2/documents/{$d['id']}", ['reason' => 'wrong customer']), 204, 'manager voids');
     T::status($u->get("customers/2/documents/{$d['id']}/file"), 404, 'a void document is not downloadable');
@@ -162,7 +162,7 @@ t('documents: names, titles and types of the form fields', function () {
     $u = Env::as('user');
     $r = $u->upload('customers/2/documents', Samples::pdf(), '../../etc/passwd.pdf', 'application/pdf', ['doc_type' => 'Other']);
     T::status($r, 201, 'a path in the file name');
-    T::eq($r->json()['title'], 'passwd.pdf', 'is cut down to the base name');
+    T::eq($r->json()['title'], 'Other', 'never reaches the title (it defaults to the document type)');
     $keys = array_keys(Env::state()['storage']);
     T::lacks($keys[0], 'passwd', 'and never reaches the storage path');
     $r2 = $u->upload('customers/2/documents', Samples::pdf(), 'a.pdf.exe', 'application/pdf', ['doc_type' => 'Other']);

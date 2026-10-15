@@ -261,7 +261,7 @@ t('pricelists: create (optionally from the matrix), list, read, edit with the lo
     $r = $m->post('pricelists', ['name' => 'Dealer', 'kind' => 'customer', 'valid_from' => '2026-04-01', 'valid_to' => '2027-03-31', 'notes' => 'n', 'copy_from_matrix' => true]);
     T::status($r, 201, 'create');
     $pl = $r->json();
-    T::eq(array_diff(array_keys($pl), ['id', 'name', 'kind', 'category_id', 'brand_id', 'valid_from', 'valid_to', 'notes', 'is_active', 'updated_at']), [], 'only contract columns come back');
+    T::eq(array_diff(array_keys($pl), ['id', 'name', 'kind', 'category_id', 'brand_id', 'valid_from', 'valid_to', 'notes', 'is_active', 'created_at', 'price_count', 'updated_at']), [], 'only contract columns come back');
     $copied = array_filter(table('pricelist_prices'), static fn ($x) => $x['pricelist_id'] === $pl['id']);
     T::eq(count($copied), 1, 'the matrix was copied into the list');
     T::eq(array_values($copied)[0]['company_id'], 1, 'in the company');

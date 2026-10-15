@@ -185,12 +185,12 @@ final class V
         return $p;
     }
 
-    /** A document-number prefix: 1 to 6 letters or digits, upper-cased. */
+    /** A document-number prefix as the SQL check has it: 1 to 8 letters or digits, a hyphen only inside; case is kept. */
     public static function prefix(mixed $v, string $label = 'Number prefix'): string
     {
-        $p = strtoupper(trim(is_string($v) ? $v : ''));
-        if (preg_match('/^[A-Z0-9]{1,6}\z/', $p) !== 1) {
-            throw new InvalidArgumentException("{$label} must be 1 to 6 letters or digits");
+        $p = is_string($v) ? trim($v) : '';
+        if (preg_match('/^[A-Za-z0-9]([A-Za-z0-9-]{0,6}[A-Za-z0-9])?\z/', $p) !== 1) {
+            throw new InvalidArgumentException("{$label} must be 1 to 8 letters or digits (a hyphen is allowed inside)");
         }
         return $p;
     }

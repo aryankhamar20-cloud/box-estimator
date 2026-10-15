@@ -528,7 +528,7 @@ final class Supabase
      * @param array<string,string> $filters
      * @return array<string,mixed> the saved row
      */
-    public static function updateLocked(string $table, array $filters, string $expected, array $values, ?string $token = null, string $select = '*'): array
+    public static function updateLocked(string $table, array $filters, string $expected, array $values, ?string $token = null, string $select = '*', string $deniedMessage = 'You do not have permission to change this.'): array
     {
         $rows = self::update($table, $filters + ['updated_at' => 'eq.' . $expected], $values, $token, $select);
         if ($rows !== []) {
@@ -539,7 +539,7 @@ final class Supabase
             throw new NotFoundError('That record no longer exists.');
         }
         if (self::sameInstant((string) ($now['updated_at'] ?? ''), $expected)) {
-            throw new PermissionDenied('You do not have permission to change this.');
+            throw new PermissionDenied($deniedMessage);
         }
         throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.', 'stale');
     }
