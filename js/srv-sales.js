@@ -212,13 +212,9 @@
     if (!canSales()) { DB.activity = []; return Promise.resolve(); }
     return Store.list('activity', { limit: 100 }).then(function (r) { DB.activity = r.rows.map(SS.mapActivity); });
   };
-  SS.loadSellPrices = function () {
-    if (canCost()) { SS.sell = null; return Promise.resolve(); }
-    return Store.list('sellPrices').then(function (r) { var m = {}; r.rows.forEach(function (x) { m[x.brand_id + '_' + x.product_id] = num(x.sell_rate); }); SS.sell = m; });
-  };
   SS.loadAll = function () {
     SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
-    return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity(), SS.loadSellPrices()]).then(function () {
+    return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity()]).then(function () {
       SS.ready = true;
       try { if (typeof _seedUid === 'function') _seedUid(); if (typeof _updateCounts === 'function') _updateCounts(); } catch (e) { /* cosmetic */ }
     });
@@ -482,8 +478,8 @@
     }, 250);
   };
   SS.resetPreview = function () { clearTimeout(pvTimer); pvSeq++; SS.pv = null; SS.pvT = null; pvWarned = ''; };
-  /* the sell rate a role without cost sees for a brand x product (from the server's sell-prices) */
-  SS.sellRate = function (bid, pid) { return SS.sell && Object.prototype.hasOwnProperty.call(SS.sell, bid + '_' + pid) ? SS.sell[bid + '_' + pid] : undefined; };
+  /* the sell rate a role without cost sees for a brand x product: DB.sellPrices, filled from the server's sell-prices by the masters job (js/srv-masters.js) */
+  SS.sellRate = function (bid, pid) { var m = (typeof DB !== 'undefined' && DB.sellPrices) || null; return m && Object.prototype.hasOwnProperty.call(m, bid + '_' + pid) ? m[bid + '_' + pid] : undefined; };
 
   /* ---- status, void, restore ---- */
   SS.setStatus = function (id, st) {

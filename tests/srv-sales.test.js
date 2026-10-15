@@ -40,7 +40,7 @@ async function browser(who) {
 function startEstimate(E, o) {
   o = o || {};
   E.run('newQuote(true)');
-  E.run('s1AddBom(1)');
+  E.run('s1AddBom("1")');   /* masters ids are the server ids as strings */
   if (o.qty) E.run('BLD.boms[0].qty = ' + o.qty);
   E.run('BLD.customer = ' + JSON.stringify(o.customer || 'Sun Fields Pvt Ltd') + '; BLD.title = ' + JSON.stringify(o.title || 'Roof job') + '; BLD.gst = ' + (o.gst === false ? 'false' : 'true'));
   if (o.date) E.run('BLD.date = ' + JSON.stringify(o.date));
@@ -62,7 +62,6 @@ t('setup: srv-sales.js registers the loader and flips the sales entities to the 
   E.run('Store.init({ mode: "server", apiBase: "/api" })');
   ok(E.run('Store.loaders().indexOf("sales") >= 0'), 'loader');
   eq(E.run('["quotes","invoices","purchaseOrders","drafts"].every(function (e) { return Store.usesServer(e); })'), true);
-  eq(E.run('Store.usesServer("customers")'), false, 'not this job\'s entity');
 });
 
 t('manager flow part 1: estimate -> save (server number, server totals) -> screen = saved = printed', async function () {
@@ -212,7 +211,7 @@ function distinctCosts() {
 }
 function holds(E, needle) {
   var places = { DB: E.run('JSON.stringify(DB)'), BLD: E.run('JSON.stringify(BLD)'), boot: E.run('JSON.stringify(Store.boot)'), session: E.run('JSON.stringify(Store.session)'),
-    storage: JSON.stringify(E.store), sales: E.run('JSON.stringify([SrvSales.dash, SrvSales.sell, SrvSales.pv])'),
+    storage: JSON.stringify(E.store), sales: E.run('JSON.stringify([SrvSales.dash, DB.sellPrices, SrvSales.pv])'),
     bodies: E.bodies.map(function (b) { return b.text; }).join('\n'), requests: E.seen.map(function (s) { return String(s.body || ''); }).join('\n') };
   return Object.keys(places).filter(function (k) { return places[k].indexOf(needle) >= 0; });
 }
@@ -223,7 +222,7 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   eq(holds(m, '213.37').length > 0, true, 'control: the manager holds cost');
   var u = await browser('user');
   eq(u.run('_canViewCost()'), false);
-  await waitFor(function () { return u.run('SrvSales.sell') !== null && u.run('SrvSales.sell') !== undefined; }, 'sell prices');
+  
   startEstimate(u, { qty: 2 });
   u.run('updSum()'); u.flush();
   await waitFor(function () { return u.run('SrvSales.previewTotals()') !== null; }, 'server preview');
@@ -268,7 +267,7 @@ t('role user: pages, buttons and direct calls follow the role (no invoices / pur
   await sleep(200);
   var st = M.state().data[1].quotes[0]; eq(st.status, 'draft', 'still a draft');
   eq(M.state().data[1].invoices.length, 0, 'no invoice was made');
-  ok(u.toasts().some(function (x) { return /Only an admin or manager|not allowed|manager/i.test(x); }), 'the 403 sentence was shown: ' + u.toasts().join(' | '));
+  ok(u.toasts().some(function (x) { return /Only an admin or manager|not allowed|permission|manager/i.test(x); }), 'the 403 sentence was shown: ' + u.toasts().join(' | '));
   // may send its own draft
   u.run('updQSt(' + q.id + ', "sent")');
   await sleep(100);
@@ -390,11 +389,12 @@ t('company isolation: a quote of company 1 is not in company 2, numbers start ag
   var q = await savedQuote(a);
   eq(a.run('DB.quotes.length'), 1);
   startEstimate(a, { title: 'Half done in company 1' });
+  var loads0 = a.run('MastersSrv.state.loaded');
   await a.run('serverSwitchCompany("2")');
   await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '2' && a.run('SrvSales.ready') === true; }, 'switched');
   eq(a.run('DB.quotes.length'), 0, 'company 2 starts empty');
   eq(a.run('BLD.boms.length'), 0, 'the half-done estimate of company 1 is not carried over');
-  await H.shim(a);                                    /* masters of the new company (the masters job's loader does this in the real app) */
+  await H.shim(a, loads0);                            /* the masters loader of the new company */
   var q2 = await savedQuote(a, { title: 'In company two' });
   eq(q2.qno, 'Q-0001', 'numbers per company');
   eq(M.state().data[1].quotes.length, 1); eq(M.state().data[2].quotes.length, 1);
@@ -403,8 +403,9 @@ t('company isolation: a quote of company 1 is not in company 2, numbers start ag
   await sleep(100);
   ok(a.toasts().some(function (x) { return /belongs to another company/.test(x); }), 'refused on the screen');
   eq(M.state().data[2].quotes[0].title, 'In company two');
+  loads0 = a.run('MastersSrv.state.loaded');
   await a.run('serverSwitchCompany("1")');
-  await H.shim(a);
+  await H.shim(a, loads0);
   await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '1' && a.run('DB.quotes.length') === 1; }, 'back in company 1');
   eq(a.run('DB.quotes[0].title'), 'Roof job');
   void q;
@@ -428,7 +429,7 @@ t('stale tab: a company switch in another tab makes a save fail with the server 
 /* ------------------------------------------------------------------ */
 t('preview: many keystrokes are one request (debounce); a slow older answer never replaces a newer one (newest wins); a manager makes no preview request', async function () {
   var u = await browser('user');
-  await waitFor(function () { return u.run('SrvSales.sell') !== null && u.run('SrvSales.sell') !== undefined; }, 'sell');
+  
   startEstimate(u, { qty: 1 });
   var previews = function () { return u.seen.filter(function (s) { return /quotes\/preview$/.test(s.url); }); };
   for (var i = 0; i < 6; i++) { u.run('BLD.boms[0].qty = ' + (2 + i) + '; updSum()'); }
@@ -616,7 +617,7 @@ t('re-price: a plain save keeps the frozen rates when the matrix moved; "Refresh
   var q = await savedQuote(m);
   var r0 = q.boms[0].items[0].rate, unit0 = q.boms[0].items[0].rate;
   M.state().data[1].prices[0].unit_cost = 300;                               // matrix: product 1 x brand 1
-  await m.run('Store.bootstrap({ quiet: true })'); await H.shim(m);
+  await m.run('MastersSrv.load()');
   eq(m.run('DB.prices["1_1"]'), 300);
   m.run('editQ(' + q.id + ')'); await waitFor(function () { return m.run('BLD._origId') === q.id && m.run('BLD._v') === m.run('_byId(DB.quotes, ' + q.id + ')._v'); }, 'editing');
   var v0 = m.run('BLD._v');
@@ -839,6 +840,7 @@ t('local mode is unchanged: no server calls, the local number counter, the local
 L.startMock().then(function (m) {
   M = m; base = m.url; H.setBase(base);
   var chain = Promise.resolve();
+  if (process.env.ONLY) cases = cases.filter(function (c) { return c.name.indexOf(process.env.ONLY) >= 0; });        /* ONLY=substring runs the matching tests */
   cases.forEach(function (c) {
     chain = chain.then(function () { return reset().then(function () { return clock(); }).then(function () { return c.fn(); }); })
       .then(function () { pass++; }, function (e) { failed.push(c.name + ': ' + (e && e.message)); });

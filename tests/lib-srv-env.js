@@ -86,7 +86,7 @@ function makeEnv() {
   sandbox.askPrompt = function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); };
   var ctx = vm.createContext(sandbox);
   ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'app.js',
-   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-sales.js', 'shell.js'].forEach(function (f) {
+   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-customers.js', 'srv-masters.js', 'srv-sales.js', 'shell.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
@@ -110,7 +110,7 @@ function makeEnv() {
     toasts: function () { return E.run('__toasts.slice()'); },
     server: function (apiBase) {
       sandbox.__base = apiBase || (base + '/api');
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); SrvSales.init();');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); MastersSrv.register(); SrvCustomers.install(); SrvSales.init();');
     }
   };
   E.run('var __toasts = []; toast = function (m) { __toasts.push(String(m)); }; go = function () {}; checkDraftRestore = checkDraftRestore;');
@@ -124,16 +124,11 @@ function signIn(E, who) {
   return waitFor(function () { return E.run('CURRENT_USER') !== null; }, 'login of ' + who);
 }
 
-/* The masters job loads brands / products / templates / prices into DB.* from the bootstrap. Until it is merged this test-only stand-in does the same job
-   (local shapes: brands {id,n,cat,on}, products {id,n,cat,spec,size,unit}, boms {id,n,cat,specs,items}, prices {bid_pid: cost}) so the builder has masters to work with. */
-var SHIM_SRC = '(function () {' +
-  'var raw = Store.boot.raw, cats = {}, units = {}, groups = {};' +
-  '(raw.categories || []).forEach(function (c) { cats[c.id] = c.name; }); (raw.units || []).forEach(function (u) { units[u.id] = u.name; }); (raw.bom_groups || []).forEach(function (g) { groups[g.id] = g.name; });' +
-  'DB.brands = raw.brands.map(function (b) { return { id: b.id, n: b.name, cat: b.category || "", on: b.is_active ? 1 : 0, note: b.note || "" }; });' +
-  'DB.products = raw.products.map(function (p) { return { id: p.id, n: p.name, cat: cats[p.category_id] || "", spec: p.spec || "", size: p.size || "", unit: units[p.unit_id] || "" }; });' +
-  'DB.prices = {}; (raw.prices || []).forEach(function (x) { DB.prices[x.brand_id + "_" + x.product_id] = x.unit_cost; });' +
-  'DB.boms = raw.bom_templates.map(function (t) { return { id: t.id, n: t.name, cat: groups[t.group_id] || "", specs: t.specs || "", tags: [], items: t.items.map(function (i) { var o = { pid: i.product_id, bid: i.brand_id, qty: i.qty }; if (i.rate_override) { o.rate = i.rate_override; o.fixedRate = true; } return o; }) }; });' +
-  'return Store.list("customers").then(function (r) { DB.customers = r.rows.map(function (c) { return { id: c.id, name: c.name, firm: c.firm || "", city: c.city || "", gstin: c.gstin || "" }; }); });' +
-  '})()';
-function shim(E) { return E.run(SHIM_SRC); }
-module.exports = { shim: shim, SHIM_SRC: SHIM_SRC, makeEnv: makeEnv, serverEnv: serverEnv, signIn: signIn, waitFor: waitFor, sleep: sleep, setBase: function (b) { base = b; } };
+/* The masters and customers jobs (js/srv-masters.js, js/srv-customers.js) load brands / products / templates / prices (sell prices for a user) and customers
+   into DB.* after the login and after a company switch. shim() waits until that has happened (it used to stand in for them). */
+function shim(E, afterLoads) {
+  return waitFor(function () {
+    return E.run('MastersSrv.state.loaded') > (afterLoads || 0) && E.run('DB.products.length > 0 && DB.boms.length > 0 && (_canViewCost() ? Object.keys(DB.prices).length > 0 : Object.keys(DB.sellPrices || {}).length > 0)');
+  }, 'masters loaded');
+}
+module.exports = { shim: shim, makeEnv: makeEnv, serverEnv: serverEnv, signIn: signIn, waitFor: waitFor, sleep: sleep, setBase: function (b) { base = b; } };
