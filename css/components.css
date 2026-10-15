@@ -952,8 +952,10 @@ table th.td-c, table th.tx-c { text-align: center; }
 .notice.err .tR { color: #9F2420; }
 [data-theme="dark"] .notice.err .tR { color: var(--err-text); }
 /* priority columns: on phones the less important columns are left out of the table (the row opens the full record) */
+.ph-only { display: none; }
 @media (max-width: 767.98px) {
   .ph-hide { display: none !important; }
+  .ph-only { display: inline-block; }
   .rt-wrap > table.compact, .tbl-scroll > table.compact { min-width: 0; }
 }
 /* the search-bar filter menu and its pills are real buttons now (keyboard) */

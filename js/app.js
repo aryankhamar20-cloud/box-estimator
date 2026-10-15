@@ -14,7 +14,8 @@ function icon(name, cls) {
 // ── COMPANIES MANAGEMENT PAGE ──────────────────────────────────────
 function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
-  var srv=_serverMode();                   // server mode: the list comes from the server and is read only for now (switching works)
+  if(_serverMode() && typeof serverCompaniesPage==='function') return serverCompaniesPage();      // server mode: list, create, rename, archive, restore, switch (js/session.js)
+  var srv=false;
   var cards=COMPANIES.map(function(c){
     var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=SafeUI.initials(c.name);
@@ -45,7 +46,7 @@ function rManageCompanies() {
 function openAddCompanyForm() { _openCompanyModal(null); }
 function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===cid;})||null; _openCompanyModal(c); }
 function _openCompanyModal(c) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(c); return; }       // server mode: js/session.js
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
   openMo('co-mo', c?'Edit Company':'Add Company',
     '<div class="mo-field-group">'
@@ -248,14 +249,14 @@ function persistCO() {
   return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return null; }
+  if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(null); return null; }      // server mode: the company is created by the server through a dialog (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can add a company.','warning');return null;}
   var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverArchiveCompany==='function') serverArchiveCompany(cid); return; }      // server mode: archive through the server (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can remove a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
@@ -277,7 +278,7 @@ function removeCompany(cid) {
     }, { ok:'Archive company', width:'480px', tall:false });
 }
 function restoreCompany(cid) {
-  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
+  if(_serverMode()){ if(typeof serverRestoreCompany==='function') serverRestoreCompany(cid); return; }      // server mode: restore through the server (js/session.js)
   if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   var back=[];
@@ -529,10 +530,11 @@ function _companyDropdownHTML() {
   var html='';
   _allowedCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
+    var rb=(_serverMode() && CURRENT_USER && CURRENT_USER.role)?'<span class="co-role">'+esc(SafeUI.role(CURRENT_USER.role))+'</span>':'';      // server mode: the role the person has here
     html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="co-dd-item'+(ia?' on':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
-        +'<span class="co-nm">'+esc(c.name)+'</span>'+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
+        +'<span class="co-nm">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
   });
-  if(_userCan('delete_company') && !_serverMode()){      // server mode: companies are added in the users/companies step
+  if(_userCan('delete_company')){
     html+='<div class="dd-sep" role="separator"></div>'
         +'<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
   }
@@ -544,7 +546,7 @@ function openAddCompany() {
   _openCompanyModal(null);        // the same dialog as Companies > Add Company
 }
 function rManageUsers() {
-  if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // read-only list from the server
+  if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // server mode: the user list and its dialogs (js/session.js)
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">'+svgIcon('lock',32)+'</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
     var ini = SafeUI.initials(u.name);
@@ -580,11 +582,12 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function _needAdmin(msg) { if (_serverMode()) { toast('Users are managed on the server: this screen is read only for now.','warning'); return false; } if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
-function openAddUser(){ if(!_needAdmin()) return; _openUserModal(null);}
-function openEditUser(uid){ if(!_needAdmin()) return; var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
+function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
+function openAddUser(){ if(!_needAdmin()) return; if(_serverMode()){ if(typeof serverAddUser==='function') serverAddUser(); return; } _openUserModal(null);}
+function openEditUser(uid){ if(!_needAdmin()) return; if(_serverMode()){ if(typeof serverEditUser==='function') serverEditUser(uid); return; } var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
   if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
+  if(_serverMode()){ if(u && typeof serverEditUser==='function') serverEditUser(u.id); else if(typeof serverAddUser==='function') serverAddUser(); return; }     // this dialog has a PIN: server mode uses the server dialogs (js/session.js)
   var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
@@ -627,6 +630,7 @@ function _openUserModal(u) {
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
   if(!_needAdmin('Only an admin can delete users.')) return;
+  if(_serverMode()){ toast('Users are not deleted. Open the user and choose Deactivate instead.','warning'); return; }
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }

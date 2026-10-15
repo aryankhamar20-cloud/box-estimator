@@ -1,5 +1,7 @@
 'use strict';
 /* bootstrap plugin: GET bootstrap (profile, permissions, companies, settings, masters; cost only for admin/manager, sell_prices for role user).
+ * Shape as api/routes/bootstrap.php: { profile, me (the same object), permissions, active_company_id, companies:{active, companies:[{id,name,is_active,archived,role}], can_manage}, ... }.
+ * A login with NO company gets only those five keys. An archived active company is still opened (read-only: the permission list is shorter).
  */
 module.exports.register = function register(api) {
   var openRoute = api.openRoute,
@@ -12,9 +14,12 @@ module.exports.register = function register(api) {
       companiesShape = api.companiesShape;
   var PERMS = api.PERMS;
   openRoute('GET', 'bootstrap', function (c) {
-    var u = needUser(c), d = data(c), set = clone(data(c).settings);
+    var u = needUser(c), me = profileOf(u, c.sess);
+    var head = { profile: me, me: me, permissions: me.permissions.slice(), active_company_id: me.active_company_id, companies: companiesShape(u, c.sess) };
+    if (c.sess.s.companyId === null || !api.allowedCompany(u, c.sess.s.companyId)) return head;
+    var d = data(c), set = clone(data(c).settings);
     var out = {
-      profile: profileOf(u, c.sess), permissions: PERMS[u.role].slice(), companies: companiesShape(u, c.sess),
+      profile: head.profile, me: head.me, permissions: head.permissions, active_company_id: head.active_company_id, companies: head.companies,
       settings: set, units: clone(d.units), categories: clone(d['product-categories']), bom_groups: clone(d['bom-groups']),
       brands: clone(d.brands), products: clone(d.products), bom_templates: d['bom-templates'].map(function (t) { return strip(t, u); }), pricelists: api.get('pricelistHeaders')(c, u)
     };

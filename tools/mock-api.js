@@ -142,21 +142,28 @@ function createServer(opts) {
     return u && u.is_active ? u : null;
   }
   function canCost(u) { return u.role === 'admin' || u.role === 'manager'; }
-  function profileOf(u, sess) {
-    return { id: u.id, email: u.email, full_name: u.full_name, role: u.role, can_see_cost: canCost(u), permissions: PERMS[u.role].slice(), active_company_id: sess ? sess.s.companyId : null, csrf_token: sess ? sess.s.csrf : undefined };
+  /* what the signed-in person may do, as the real API's Guard::permissions(): an ARCHIVED active company (read-only) drops five of them */
+  var ARCHIVED_DROPS = ['quote', 'edit_masters', 'delete_masters', 'edit_profile', 'sales_admin'];
+  function permsFor(u, sess) {
+    var list = PERMS[u.role].slice(), co = sess && sess.s ? state.companies.filter(function (x) { return x.id === sess.s.companyId; })[0] : null;
+    if (co && !co.is_active) list = list.filter(function (p) { return ARCHIVED_DROPS.indexOf(p) < 0; });
+    return list;
   }
-  function companiesShape(u, sess) {
+  function profileOf(u, sess) {
+    return { id: u.id, email: u.email, full_name: u.full_name, name: u.full_name || u.email, role: u.role, can_see_cost: canCost(u), permissions: permsFor(u, sess), active_company_id: sess ? sess.s.companyId : null, csrf_token: sess ? sess.s.csrf : undefined };
+  }
+  function companiesShape(u, sess) {                    /* {active, companies:[{id,name,is_active,archived,role}], can_manage}: one role per person, shown on every company */
     var list = state.companies.filter(function (c) { return u.role === 'admin' ? true : u.companies.indexOf(c.id) >= 0; })
-      .map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active }; });
+      .map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active, archived: !c.is_active, role: u.role }; });
     return { active: sess.s.companyId, companies: list, can_manage: u.role === 'admin' };
   }
-  function allowedCompany(u, id) {
+  function allowedCompany(u, id) {                      /* membership only: an archived company may be opened (read-only) */
     var c = state.companies.filter(function (x) { return x.id === id; })[0];
-    return !!c && c.is_active && (u.role === 'admin' || u.companies.indexOf(id) >= 0);
+    return !!c && (u.role === 'admin' || u.companies.indexOf(id) >= 0);
   }
   function needUser(c) { if (!c.user) throw new HttpErr(401, 'Please sign in.'); return c.user; }
-  function needMgr(c) { var u = needUser(c); if (u.role === 'user') throw forbidden('Only an admin or manager can do this.'); return u; }
-  function needAdmin(c) { var u = needUser(c); if (u.role !== 'admin') throw forbidden('Only an admin can do this.'); return u; }
+  function needMgr(c) { var u = needUser(c); if (u.role === 'user') throw forbidden('You do not have permission to change this.'); return u; }
+  function needAdmin(c) { var u = needUser(c); if (u.role !== 'admin') throw forbidden('Only an administrator can do that.'); return u; }
   function cid(c) { return c.sess.s.companyId; }
   function bucket(id) { return state.data[id]; }
   function data(c) { return state.data[cid(c)]; }
@@ -219,7 +226,7 @@ function createServer(opts) {
     checkLock: checkLock, checkKeys: checkKeys, str: str, field: field, strip: strip,
     bad: bad, forbidden: forbidden, notFound: notFound, conflict: conflict, HttpErr: HttpErr,
     stampNow: stampNow, uuid: uuid, today: today, round2: round2, clone: clone, isObj: isObj, audit: audit,
-    profileOf: profileOf, companiesShape: companiesShape, allowedCompany: allowedCompany, userOf: userOf,
+    profileOf: profileOf, companiesShape: companiesShape, allowedCompany: allowedCompany, userOf: userOf, permsFor: permsFor,
     lib: { SalesUtils: SalesUtils, Totals: Totals }
   };
 
@@ -294,13 +301,13 @@ function createServer(opts) {
             var code = parseInt(fs0, 10); finish(code);
             return send(res, code, code === 422 ? { error: 'Please correct the highlighted fields.', fields: { name: 'Mock failure.' } } : { error: code >= 500 ? 'The server had a problem.' : 'Mock failure.' });
           }
-          if (parseErr) throw bad(multi ? 'Send a valid form upload.' : 'Send valid JSON.');
           if (method !== 'GET' && method !== 'HEAD') {
-            if (raw && !/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw bad('Send JSON.');
+            if (raw && !/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw new HttpErr(415, 'Send JSON.');
             var origin = req.headers.origin;
             if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) throw forbidden('Request refused: other site.');
-            if (p !== 'auth/login' && req.headers['x-requested-with'] !== 'XMLHttpRequest') throw forbidden('Request refused.');
+            if (req.headers['x-requested-with'] !== 'XMLHttpRequest') throw forbidden('Request refused.');           /* sign-in included */
           }
+          if (parseErr) throw bad(multi ? 'Send a valid form upload.' : 'Send valid JSON.');
           var found = null, params = {};
           for (var i = 0; i < routes.length && !found; i++) {
             var r = routes[i]; if (r.method !== method) continue;
@@ -318,8 +325,11 @@ function createServer(opts) {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
             if (csrfOn && method !== 'GET' && method !== 'HEAD' && req.headers['x-csrf-token'] !== c.sess.s.csrf) throw forbidden('Request refused (CSRF token).');
             if (!found.open) {
+              var mine = state.companies.filter(function (x) { return x.id === c.sess.s.companyId; })[0];
+              if (!mine || !allowedCompany(c.user, mine.id)) throw forbidden('You have not been given access to any company yet. Ask an administrator.');
               var hc = req.headers['x-estimator-company'];
-              if (hc !== undefined && String(c.sess.s.companyId) !== String(hc)) throw conflict('You switched company in another tab. Reload this page.', 'company_changed');
+              if (hc !== undefined && String(c.sess.s.companyId) !== String(hc)) throw conflict('You switched company in another tab or window. Reload this page.', 'company_changed');
+              if (method !== 'GET' && method !== 'HEAD' && !mine.is_active) throw forbidden('This company is archived. It can be viewed but not changed.');
             }
           }
           var result = found.handler(c, params, res2);
