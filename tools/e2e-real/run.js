@@ -144,7 +144,14 @@ async function main(argv, env) {
       res.notes.forEach(function (n) { line('               ' + n); });
       res.failures.slice(0, 25).forEach(function (f) { line('    FAIL ' + f); });
       if (res.failures.length > 25) line('    ... and ' + (res.failures.length - 25) + ' more');
-      if (def.name === '00-seed' && res.failures.length) { line('The setup failed; the other suites cannot run.'); break; }
+      if (def.name === '00-seed' && res.failures.length) {
+        line('The setup failed; the other suites cannot run.');
+        try {      // why the API said no: the tail of its own PHP error log (keys and tokens scrubbed)
+          var seedTail = fs.readFileSync(path.join(ctx.tmp, 'api-error.log'), 'utf8').trim().split(/\r?\n/).slice(-8);
+          if (seedTail.length && seedTail[0]) { line('php error log (last lines):'); seedTail.forEach(function (l) { line('  ' + out.redact(l).slice(0, 400)); }); }
+        } catch (x) { /* no log */ }
+        break;
+      }
     }
     if (args.noSuites) line('  (--no-suites: provisioning and clean-up only)');
     // cross-cutting scans over every response of the run

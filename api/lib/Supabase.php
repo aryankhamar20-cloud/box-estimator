@@ -89,6 +89,11 @@ final class Supabase
             $headers[] = 'Content-Type: application/json';
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
         } elseif (is_string($payload)) {
+            // A ready-made body ('{}' for a function without arguments): without a content type curl sends
+            // application/x-www-form-urlencoded and PostgREST does not read it as JSON ("could not find the function ...({})").
+            if (!array_filter($headers, static fn (string $h): bool => stripos($h, 'content-type:') === 0)) {
+                $headers[] = 'Content-Type: application/json';
+            }
             curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         }
 

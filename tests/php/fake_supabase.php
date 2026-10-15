@@ -884,6 +884,11 @@ try {
         $entry['role'] = $who['role']; $entry['kind'] = $who['kind'];
         log_line($entry);
         if (str_starts_with($name, 'rpc/')) {
+            // Like PostgREST: a body without a JSON content type is not read as arguments, so the call finds no function
+            // (found on the real project: a function without arguments was sent as '{}' with curl's form content type).
+            if ($method === 'POST' && stripos((string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''), 'application/json') !== 0) {
+                out(404, ['code' => 'PGRST202', 'message' => 'Could not find the function estimator.' . substr($name, 4) . '({}) in the schema cache']);
+            }
             $args = $method === 'GET' ? $q : (is_array($body) ? $body : []);
             if ($method === 'GET') {
                 foreach (['limit', 'offset', 'order', 'select'] as $k) { unset($args[$k]); }
