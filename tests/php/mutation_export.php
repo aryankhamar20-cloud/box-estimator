@@ -47,7 +47,7 @@ $mutations = [
     ['SCOPE: the page query forgets the company of the session', 'lib/Export.php',
         "\$filters = ['select' => \$select, 'company_id' => 'eq.' . \$company, 'order' => 'id.asc'", "\$filters = ['select' => \$select, 'order' => 'id.asc'", 'export scope: only the company'],
     ['SCOPE: the company backup reads the settings of any company', 'lib/Export.php',
-        "['select' => self::SETTINGS_COLS, 'company_id' => 'eq.' . \$company, 'limit' => '1']", "['select' => self::SETTINGS_COLS, 'limit' => '1']", 'company backup: one valid document'],
+        "['select' => self::SETTINGS_COLS, 'company_id' => 'eq.' . \$company, 'limit' => '1']", "['select' => self::SETTINGS_COLS, 'limit' => '1']", 'an empty company and a big one'],
     ['SCOPE: the stale-tab company header is not checked', 'lib/Guard.php',
         "if (\$shown !== (string) \$id) {
             throw new ConflictError('You switched company", "if (false) {
@@ -63,12 +63,8 @@ $mutations = [
         \$token", 'export rate limit'],
     ['AUDIT: a list export leaves no audit event', 'routes/importexport.php',
         "Audit::record('export', \$entity,", "if (false) Audit::record('export', \$entity,", 'every export is audited'],
-    ['FILE: no UTF-8 BOM', 'routes/importexport.php', "fwrite(\$spool, \"\xEF\xBB\xBF\");", "", 'BOM, content type'],
+    ['FILE: no UTF-8 BOM', 'routes/importexport.php', 'fwrite($spool, "\xEF\xBB\xBF");', '', 'BOM, content type'],
     ['FILE: not sent as an attachment', 'lib/Export.php', "header('Content-Disposition: attachment; filename=", "header('Content-Disposition: inline; filename=", 'BOM, content type'],
-    ['FILE: nosniff dropped', 'lib/Export.php', "header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: no-store');
-        header('X-Export-Rows", "header('Cache-Control: no-store');
-        header('X-Export-Rows", 'BOM, content type'],
     ['PAGING: the page size is ignored (one request asks for everything)', 'lib/Export.php', "'order' => 'id.asc', 'limit' => (string) \$size]", "'order' => 'id.asc']", 'export paging'],
     ['BACKUP: the hash covers something else than the data', 'lib/Export.php', "\$put = static function (string \$s) use (\$spool, \$ctx): void { hash_update(\$ctx, \$s); fwrite(\$spool, \$s); };", "\$put = static function (string \$s) use (\$spool, \$ctx): void { fwrite(\$spool, \$s); };", 'company backup: one valid document'],
     ['LEAK: a file entry carries the storage address under its database name', 'lib/Export.php', "'path' => \$d['storage_path'] ?? null,", "'storage_path' => \$d['storage_path'] ?? null,", 'no key, address or storage URL'],

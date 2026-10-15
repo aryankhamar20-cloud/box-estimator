@@ -543,6 +543,9 @@ t('export company backup: one valid document, every table of the company, nothin
 
 t('export company backup: an empty company and a big one both validate; the backup is read in pages', function () {
     $a = expAs('admin');
+    T::status($a->post('companies/switch', ['company_id' => 2]), 200, 'company 2');
+    $two = $a->get('export/company')->json();
+    T::eq([$two['data']['company']['id'], $two['data']['settings']['legal_name']], [2, 'Beta Co'], 'the backup of company 2 holds the settings of company 2, not those of company 1');
     T::status($a->post('companies/switch', ['company_id' => 3]), 200, 'archived, empty company');
     $r = $a->get('export/company');
     T::status($r, 200, 'backup of an empty company');
