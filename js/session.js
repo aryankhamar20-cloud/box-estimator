@@ -35,7 +35,7 @@
     var el = ensureBoot();
     el.style.display = 'flex';
     el.innerHTML = Safe.html`<div class="boot-card">
-      ${retry ? Safe.raw('<div class="boot-ico" aria-hidden="true">' + (typeof svgIcon === 'function' ? svgIcon('warning', 28) : '') + '</div>') : Safe.raw('<span class="boot-spin" aria-hidden="true"></span>')}
+      ${retry ? Safe.raw('<div class="boot-ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2L1 17h18z" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v1" stroke-linecap="round"/></svg></div>') : Safe.raw('<span class="boot-spin" aria-hidden="true"></span>')}
       <div class="boot-title">${title}</div>
       ${detail ? Safe.html`<div class="boot-msg">${detail}</div>` : ''}
       ${retry ? Safe.raw('<button type="button" class="bA" id="boot-retry" onclick="bootRetry()">Retry</button>') : ''}

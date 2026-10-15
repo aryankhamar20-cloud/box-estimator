@@ -12,6 +12,7 @@ var path = require('path');
 var L = require('./lib-mock.js');
 var Store = require('../js/store.js');
 
+setTimeout(function () { console.log('store.test.js: TIMED OUT after 180 s (a hung request?)'); process.exit(1); }, 180000).unref();
 var pass = 0, failed = [];
 var cases = [];
 function t(name, fn) { cases.push({ name: name, fn: fn }); }
@@ -530,4 +531,5 @@ L.startMock().then(function (m) {
 }).then(function () { return M.close(); }).then(function () {
   if (failed.length) { console.log('store.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED'); failed.forEach(function (f) { console.log('  FAIL ' + f); }); process.exit(1); }
   console.log('store.test.js: ' + pass + ' passed, 0 failed');
+  process.exit(0);
 }, function (e) { console.error(e); process.exit(1); });

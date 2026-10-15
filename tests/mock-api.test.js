@@ -6,6 +6,7 @@
    customers CRUD + lock + role rules + validation, quotes preview + drafts, failure injection, delay, static files. */
 'use strict';
 var L = require('./lib-mock.js');
+setTimeout(function () { console.log('mock-api.test.js: TIMED OUT after 180 s (a hung request?)'); process.exit(1); }, 180000).unref();
 var pass = 0, failed = [];
 var cases = [];
 function t(name, fn) { cases.push({ name: name, fn: fn }); }
@@ -348,4 +349,5 @@ L.startMock().then(function (m) {
 }).then(function () { return M.close(); }).then(function () {
   if (failed.length) { console.log('mock-api.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED'); failed.forEach(function (f) { console.log('  FAIL ' + f); }); process.exit(1); }
   console.log('mock-api.test.js: ' + pass + ' passed, 0 failed');
+  process.exit(0);
 }, function (e) { console.error(e); process.exit(1); });

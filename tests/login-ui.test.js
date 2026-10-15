@@ -14,6 +14,7 @@ var vm = require('vm');
 var L = require('./lib-mock.js');
 var ROOT = path.join(__dirname, '..');
 
+setTimeout(function () { console.log('login-ui.test.js: TIMED OUT after 180 s (a hung request?)'); process.exit(1); }, 180000).unref();
 var pass = 0, failed = [], cases = [];
 function t(name, fn) { cases.push({ name: name, fn: fn }); }
 function where() { var l = (new Error().stack || '').split('\n').filter(function (x) { return x.indexOf('login-ui.test.js') >= 0 && x.indexOf('where') < 0 && x.indexOf(' ok ') < 0 && x.indexOf(' eq ') < 0; })[0] || ''; var m = /login-ui\.test\.js:(\d+)/.exec(l); return m ? ' (line ' + m[1] + ')' : ''; }
@@ -280,7 +281,7 @@ t('company switch: the server accepts first, then the screen follows; the last u
     E.seen.length = 0; E.run('switchCompany("1")');
     return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '1'; }, 'switch back');
   }).then(function () {
-    eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, '1');
+    eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, '1'); eq(E.text('hd-company-name'), 'Mock Solar Pvt Ltd', 'header follows the switch');
     ok(E.toasts().some(function (m) { return /Switched to: Mock Solar/.test(m); }));
     return signIn(serverEnv(), 'user');
   }).then(function () {
@@ -467,4 +468,5 @@ L.startMock().then(function (m) {
 }).then(function () {
   if (failed.length) { console.log('login-ui.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED'); failed.forEach(function (f) { console.log('  FAIL ' + f); }); process.exit(1); }
   console.log('login-ui.test.js: ' + pass + ' passed, 0 failed');
+  process.exit(0);
 }, function (e) { console.error(e); process.exit(1); });

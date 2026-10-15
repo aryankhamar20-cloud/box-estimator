@@ -272,6 +272,7 @@ kbd, .cmd-kbd { display: inline-block; font-family: var(--ft); font-size: var(--
 .o-login-foot b { color: var(--A); font-weight: 500; }
 
 /* ═════════════ SERVER MODE: sign in, loading screen, progress bar (js/session.js, js/store.js) ═════════════ */
+.um-mail { font-size: 12px; color: var(--o-text3); overflow-wrap: anywhere; text-transform: none; }
 .sl-form .finp { width: 100%; }
 .sl-gap { margin-top: 16px; }
 .sl-pw { position: relative; }

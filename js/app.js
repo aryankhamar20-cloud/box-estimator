@@ -191,6 +191,7 @@ function _doSwitchCompany(cid) {
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
   resetPageState();                        // nor its list filters and selections
   _draftChecked = false; setTimeout(checkDraftRestore, 600);   // offer this company's own saved draft, if any
+  _updateHeaderUser();                     // the company name in the header and the tick in the switcher follow the switch
   go('dash'); closeCompanyDropdown();
   var cn=(COMPANIES.find(function(c){return c.id===cid;})||{}).name||cid;
   toast('Switched to: '+cn + (_kept ? ' (unsaved estimate kept as a draft in the previous company)' : ''), _kept ? 4500 : 2000);
