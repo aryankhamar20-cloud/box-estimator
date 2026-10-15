@@ -69,7 +69,7 @@ PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 
 
 Cookie: `estimator_session`, HttpOnly, SameSite=Lax, Secure (unless APP_ENV=development on plain http), host-only, id regenerated at sign-in. Sign-in throttle 5 per email / 20 per IP / 15 min through the service-key rpc functions (fails open and logs `[estimator][throttle-unavailable]`); `auth/change-password` uses the same counter. `REMOTE_ADDR` only, never `X-Forwarded-For`.
 
-## 5. Routes as implemented (94: the contract's 91 + 3 that the final SQL and the mock added)
+## 5. Routes as implemented (96: the contract's 91 + 3 that the final SQL and the mock added + export/company and export/files)
 
 Role: any = any active member of the active company, mgr = admin or manager, adm = admin. "scope" = needs the session's active company (403 if the login has none; 409 for a stale `X-Estimator-Company`; writes also 403 in an archived company). Common errors not repeated: 400 bad input / unknown key, 401, 403, 409 stale `expected_updated_at`.
 
@@ -103,7 +103,9 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 | POST invoices/{id}/restore | adm | rpc `restore_invoice` |
 | purchase-orders: GET, GET {id}, POST quotes/{id}/purchase-order, PATCH {id}, PATCH {id}/items/{itemId}, POST {id}/void, POST {id}/reviewed | mgr | line lock = the line's own `updated_at`; PO status `ordered`/`pending` by hand, `partial`/`complete` follow the received quantities (database); line fields `received_qty vendor po_note note`; `reviewed` = rpc `po_mark_reviewed` |
 | GET dashboard / GET activity | any | dashboard: quote figures only for a user; activity: user gets `{rows:[],total:0}` without a database call |
-| GET export/{entity}, POST import/preview, POST import/commit | mgr / adm / adm | 501 skeletons (Phase 5), checks already in place |
+| GET export/{entity}?format=csv\|json&part=header\|lines | mgr (users: adm; prices: cost roles) | built (S13): CSV with UTF-8 BOM and neutralised cells, or JSON; attachment + nosniff + `X-Export-Rows`; `<entity>_<company-code>_<date>.csv`; read in pages (keyset on id); 10 a minute per person (429 + Retry-After; `EXPORT_RATE_PER_MIN`, `EXPORT_RATE_DIR`); audited as `export` with the row count; unknown query keys are 400 |
+| GET export/company, GET export/files | adm | built (S13): one JSON document `{"data":..,"meta":..}` (meta.sha256 over the data bytes) with every table of the active company, and the list of stored files (key `path`, sha256, no bytes). See docs/PHASE3_BACKUP_RESTORE.md |
+| POST import/preview, POST import/commit | adm / adm | 501 skeletons (Phase 5), checks already in place |
 
 ## 6. Shapes the front end reads (tools/mock-api.js, js/store.js)
 
