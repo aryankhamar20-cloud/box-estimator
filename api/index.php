@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Front controller. Every /api/* request arrives here (nginx rewrites to it).
+ *
+ * See docs/API_NOTES.md. The rule that matters: PHP calls Supabase with the
+ * signed-in user's own token, so Row Level Security stays in force per user.
+ */
+
+define('ESTIMATOR_APP', true);
+
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Http.php';
+require_once __DIR__ . '/lib/Supabase.php';
+require_once __DIR__ . '/lib/Session.php';
+require_once __DIR__ . '/lib/Guard.php';
+require_once __DIR__ . '/lib/Audit.php';
+require_once __DIR__ . '/lib/V.php';
+require_once __DIR__ . '/lib/Files.php';
+require_once __DIR__ . '/lib/Router.php';
+
+// Never leak stack traces, file paths or credentials to a browser.
+ini_set('display_errors', '0');
+ini_set('html_errors', '0');
+error_reporting(E_ALL);
+
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
+
+if (Http::method() === 'OPTIONS') {
+    Http::noContent();
+}
+
+// Applied once, centrally, so no handler can forget it.
+Http::requireSameOrigin();
+
+if (!Config::isConfigured()) {
+    Http::fail(503, 'This server is not connected to its database yet. An administrator must complete setup.');
+}
+
+$router = new Router();
+
+// Route files are listed by name (not globbed): a stray file dropped into routes/ is never executed.
+foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers',
+          'quotes', 'invoices', 'purchases', 'dashboard', 'importexport'] as $routeName) {
+    (require __DIR__ . '/routes/' . $routeName . '.php')($router);
+}
+
+try {
+    // State-changing calls (everything but GET) must prove they come from our own page, three ways:
+    //   1. Http::requireSameOrigin() above: an Origin/Referer of another site is refused;
+    //   2. the custom header X-Requested-With: XMLHttpRequest and a JSON body (multipart only on the two upload routes):
+    //      a plain <form> or a cross-site fetch cannot send either without a CORS preflight, which this API never grants;
+    //   3. a signed-in browser must also echo the session's CSRF token (X-CSRF-Token) from sign-in / auth/me / bootstrap.
+    if (!in_array(Http::method(), ['GET', 'HEAD'], true)) {
+        if (Http::header('X-Requested-With') !== 'XMLHttpRequest') {
+            Http::fail(403, 'Request refused.');
+        }
+        $kind = Http::contentKind();
+        $upload = preg_match('#^(settings/logo|customers/[0-9]+/documents)\z#', Http::path()) === 1 && Http::method() === 'POST';
+        if (($kind === 'multipart' && !$upload) || $kind === 'other') {
+            Http::fail(415, 'Send JSON.');
+        }
+        if (Http::path() !== 'auth/login' && Session::user() !== null) {
+            $sent = Http::header('X-CSRF-Token');
+            if ($sent === null || !hash_equals(Session::csrfToken(), $sent)) {
+                Http::fail(403, 'Your session needs a refresh. Reload the page and try again.');
+            }
+        }
+    }
+    $router->dispatch(Http::method(), Http::path());
+} catch (AuthExpired $e) {
+    Session::destroy();
+    Http::fail(401, $e->getMessage());
+} catch (PermissionDenied $e) {
+    Http::fail(Session::user() === null ? 401 : 403, $e->getMessage());
+} catch (NotFoundError $e) {
+    Http::fail(404, $e->getMessage());
+} catch (ConflictError $e) {
+    $e->slug === '' ? Http::fail(409, $e->getMessage()) : Http::json(['error' => $e->getMessage(), 'code' => $e->slug], 409);
+} catch (FieldError $e) {
+    Http::failFields(400, $e->getMessage(), $e->fields);
+} catch (InvalidArgumentException $e) {
+    Http::fail(400, $e->getMessage());
+} catch (Throwable $e) {
+    // The detail goes to the server log with a short reference; the user gets a plain sentence.
+    $ref = bin2hex(random_bytes(3));
+    error_log('[estimator] ' . $ref . ' ' . $e::class . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    Http::fail(500, 'Something went wrong. Please try again, and tell your administrator if it continues (reference ' . $ref . ').');
+}
