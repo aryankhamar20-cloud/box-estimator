@@ -107,7 +107,7 @@ function makeEnv() {
     setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { timers.push(f); return 1; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
@@ -547,7 +547,8 @@ t('settings: "Show GST on Quotes", "Round Totals" and the UI Design System contr
     ok(h.indexOf(x) < 0, 'settings still contains ' + x);
   });
   ok(/id="co-gst-rate"[^>]*value="0"/.test(h), 'GST rate 0 is not shown as 0');
-  ok(h.indexOf('GST Rate %') >= 0 && h.indexOf('Sidebar Mode') >= 0, 'kept rows missing');
+  ok(h.indexOf('GST rate %') >= 0 && h.indexOf('Date format') >= 0, 'kept rows missing');
+  ok(h.indexOf('Sidebar Mode') < 0 && h.indexOf('applySidebarMode') < 0, 'the dead Sidebar Mode row is back');
   ['applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyDensity', 'applyFontFamily'].forEach(function (f) { eq(run('typeof ' + f), 'undefined', f + ' still defined'); });
   run('CO.gstRate=18;');
 });

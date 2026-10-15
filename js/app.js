@@ -166,7 +166,13 @@ function switchCompany(cid) {
   var target = COMPANIES.find(function(c){return c.id===cid;});
   if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
-  if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
+  if (persistDB()===false || persistCO()===false) {
+    askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _doSwitchCompany(cid); });
+    return;
+  }
+  _doSwitchCompany(cid);
+}
+function _doSwitchCompany(cid) {
   _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
@@ -420,6 +426,7 @@ function _renderLoginUsers() {
 }
 function selectLoginUser(uid) {
   _loginSelectedUser=USERS.find(function(u){return u.id===uid;})||null; if(!_loginSelectedUser) return;
+  document.querySelectorAll('.lu-card').forEach(function(c){ var on=c.dataset.uid===uid; c.classList.toggle('sel',on); c.setAttribute('aria-pressed',String(on)); });   // selected account highlight
   if(!_loginSelectedUser.pin){_completeLogin(_loginSelectedUser);return;}
   var ps=document.getElementById('login-pin-section'); var pn=document.getElementById('login-pin-name');
   var pi=document.getElementById('login-pin'); var er=document.getElementById('login-err');
@@ -586,8 +593,9 @@ function deleteUser(uid) {
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
-  if(!confirm('Delete user "'+t.name+'"?')) return;
-  USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
+  askConfirm('Delete user "'+t.name+'"?', {title:'Delete user', okLabel:'Delete user', danger:true}, function(){
+    USERS=USERS.filter(function(u){return u.id!==uid;}); _saveUsers(); go('users'); toast('User deleted.');
+  });
 }
 
 // ── RECENTLY VIEWED RECORDS ────────────────────────────────────────
@@ -829,10 +837,10 @@ function invoiceAmountFor(q) {
 // cost / sell basis for markup maths (ex-GST). Uses the saved totals when present, else cost and sell.
 function quoteMarkupBasis(q) {
   var t = q && q.totals;
-  /* taxable = sell after discount, before GST: (taxable - cost) / cost is the markup that was really earned (QA 2, Q2-L3) */
-  if (t && isFinite(+t.cost) && isFinite(+t.taxable)) return { cost: +t.cost, sell: +t.taxable };
+  /* CEO decision (Fix-A follow-up): average markup = (subtotal - discount - cost) / cost. Freight, other charges and GST are NOT part of it
+     (taxable includes freight and other charges, so it is not used). Old records: q.sell = subtotal + freight + other. */
   if (t && isFinite(+t.cost) && isFinite(+t.subtotal)) return { cost: +t.cost, sell: +t.subtotal - (+t.discount || 0) };
-  return { cost: +(q && q.cost), sell: +(q && q.sell) - (+(q && q.discAmt) || 0) };
+  return { cost: +(q && q.cost), sell: +(q && q.sell) - (+(q && q.freight) || 0) - (+(q && q.other) || 0) - (+(q && q.discAmt) || 0) };
 }
 /* Quotes: admin / manager edit any quote that is not void; role "user" only its own DRAFTS (createdBy). Old quotes without an owner: admin / manager only. */
 function _canEditQuote(q) { return SalesUtils.canEditQuote(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q); }
@@ -1066,16 +1074,17 @@ function openTmplPicker(){
   window._tpPick=function(tid){
     var t=gBom(tid);if(!t)return;
     closeMo();
-    if(!newQuote())return;
-    var e=newBomEntry(t.n);
-    e.tmplId=tid;
-    e.specs=t.specs||'';
-    e.items=t.items.map(itemFromTmpl);
-    BLD.boms.push(e);
-    BLD.activeBom=BLD.boms.length-1;
-    BLD.step=1;
-    go('build');
-    toast('Started with “'+t.n+'”');
+    newQuote(false, function(){
+      var e=newBomEntry(t.n);
+      e.tmplId=tid;
+      e.specs=t.specs||'';
+      e.items=t.items.map(itemFromTmpl);
+      BLD.boms.push(e);
+      BLD.activeBom=BLD.boms.length-1;
+      BLD.step=1;
+      go('build');
+      toast('Started with “'+t.n+'”');
+    });
   };
   window._tpRender=function(q){
     var fl=q?DB.boms.filter(function(b){return (b.n+' '+b.cat+' '+(b.specs||'')).toLowerCase().indexOf(q.toLowerCase())>=0;}):DB.boms;
@@ -1089,8 +1098,7 @@ function openTmplPicker(){
     '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms)+'</div>',
   null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='740px';
-    var el=document.getElementById('tp-q');if(el)el.focus();
+    setMoSize('lg');var el=document.getElementById('tp-q');if(el)el.focus();
   },30);
 }
 
@@ -1308,6 +1316,10 @@ function rDash() {
   var invLive = _liveInvoices();
   var invTotal = invLive.reduce(function(s,i){return s+(+i.amount||0);},0);
   var pendingAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
+  var receivedAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoicePaid(i);},0);
+  var overdueList = invLive.filter(function(i){ return _invView(i).overdue; });
+  var overdueAmt = overdueList.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
+  var showPay = _pageAllowed('invoices');      // admin / manager: the money KPIs come from the invoices
   var ab   = aB();
   var filled = Object.keys(DB.prices).length;
   var poss   = DB.products.length * ab.length;
@@ -1316,7 +1328,7 @@ function rDash() {
   var pipe = [
     {k:'draft',    l:'Draft',    c:St.draft.count,    v:St.draft.value,    cls:'tx-m'},
     {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     cls:'tB'},
-    {k:'won',      l:'Won',      c:St.won.count,      v:St.won.value,      cls:'tT'},
+    {k:'won',      l:'Won (not yet invoiced)', c:St.won.count,      v:St.won.value,      cls:'tT'},
     {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     cls:'tR'},
     {k:'invoiced', l:'Invoiced', c:invLive.length,    v:invTotal,          cls:'tP'}
   ];
@@ -1337,14 +1349,14 @@ function rDash() {
       </div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="Draft and sent quotes">
-      <div class="kpi-l">Pipeline Value</div>
+      <div class="kpi-l">Pipeline value (draft + sent)</div>
       <div class="kpi-v tT">₹${fmt(D.pipelineValue)}</div>
       <div class="kpi-s">
-        <span class="stat-chip">${Safe.num(D.openCount,0)} open (draft + sent)</span>
+        <span class="stat-chip">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
       </div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
-      <div class="kpi-l">Won Revenue</div>
+      <div class="kpi-l">Won revenue (incl. invoiced, incl. GST)</div>
       <div class="kpi-v tT">₹${fmt(D.wonValue)}</div>
       <div class="kpi-s">
         <span class="stat-chip up">${Safe.num(D.wonCount,0)} order${D.wonCount!==1?'s':''}</span>
@@ -1356,18 +1368,31 @@ function rDash() {
       <div class="kpi-l">Avg. Markup</div>
       <div class="kpi-v lg">${avgM===null?'—':fd(avgM,1)+'%'}</div>
       <div class="prog mt3"><div class="prog-fill pf-ok" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div>
-    </div>` : (_pageAllowed('invoices') ? `
-    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Unpaid balance on invoices">
-      <div class="kpi-l">Payments Pending</div>
-      <div class="kpi-v lg or">₹${fmt(pendingAmt)}</div>
-      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
     </div>` : `
     <div class="kpi" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
-      <div class="kpi-l">Waiting for Answer</div>
+      <div class="kpi-l">Waiting for answer</div>
       <div class="kpi-v lg">${St.sent.count}</div>
       <div class="kpi-s"><span class="stat-chip">sent quotes</span></div>
-    </div>`)}
+    </div>`}
   </div>
+  ${showPay ? `
+  <div class="gr4 kpi-grid kpi-grid-3" id="pay-kpis">
+    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="All live invoices">
+      <div class="kpi-l">Invoiced (live invoices)</div>
+      <div class="kpi-v lg">₹${fmt(invTotal)}</div>
+      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
+    </div>
+    <div class="kpi" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
+      <div class="kpi-l">Payments pending</div>
+      <div class="kpi-v lg or" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
+    </div>
+    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
+      <div class="kpi-l">Payments received</div>
+      <div class="kpi-v lg tT" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
+    </div>
+  </div>` : ''}
 
   <!-- PIPELINE (compact, full width) -->
   <div class="card mb4">
@@ -1438,7 +1463,7 @@ function rDash() {
           <th scope="col" class="w110">Status</th>
         </tr></thead>
         <tbody class="hov">
-          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="editQ(this.dataset.id)" data-id="'+esc(q.id)+'">'+
+          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
             '<td><span class="mono fw6 tx-A">'+esc(q.qno)+'</span></td>'+
             '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
             '<td class="mono tx-r fw6">₹'+fmt(invoiceAmountFor(q))+'</td>'+
@@ -1545,16 +1570,17 @@ function quickStart() {
   const bid = document.getElementById('qs-b').value;
   var mgn = parseFloat(document.getElementById('qs-m').value);
   if (!tid) { toast('Select a box type first', 'warning'); return; }
-  if (!newQuote()) return;
-  BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
-  // Ensure at least one BOM entry for quickStart
-  if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
-  loadTmpl(tid);
-  var qbom=activeBOM();
-  if (bid && qbom) (qbom.items||[]).forEach(function(i){i.bid=bid;i.cr=null;i.rate=gP(i.bid,i.pid);});
-  BLD.step = 2;
-  go('build');
-  _warnUnpriced(qbom, bid);
+  newQuote(false, function(){      // asks first when the current estimate has unsaved changes
+    BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
+    // Ensure at least one BOM entry for quickStart
+    if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
+    loadTmpl(tid);
+    var qbom=activeBOM();
+    if (bid && qbom) (qbom.items||[]).forEach(function(i){i.bid=bid;i.cr=null;i.rate=gP(i.bid,i.pid);});
+    BLD.step = 2;
+    go('build');
+    _warnUnpriced(qbom, bid);
+  });
 }
 /* How many rows of a BOM have no price (rate 0) for the chosen brand: they would quote at 0, so say it (QA 1, Q1-8). */
 function _warnUnpriced(bom, bid) {
@@ -1836,7 +1862,9 @@ function restoreQuote(id) {
   var plan = SalesUtils.restoreQuotePlan(q, DB.invoices, DB.purchases);
   if (!plan.ok) { toast(plan.error, 'warning'); return; }
   var also = (plan.invoice ? ' Invoice ' + plan.invoice.no + ' comes back too.' : '') + (plan.purchases.length ? ' ' + plan.purchases.length + ' purchase list' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
-  if (!confirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also)) return;
+  askConfirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also, {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ _doRestoreQuote(q, plan); });
+}
+function _doRestoreQuote(q, plan) {
   var was = q.voidReason;
   q.status = plan.status; delete q.prevStatus; delete q.voidReason; delete q.voidedAt; delete q.voidedBy;
   q.restoredAt = _nowIso(); q.restoredBy = _userName(); q.updatedAt = _nowIso();
@@ -1845,6 +1873,7 @@ function restoreQuote(id) {
   log('Restored quote ' + q.qno + ' as ' + plan.status + (was ? ' (was void: ' + was + ')' : ''));
   _updateCounts(); persistDB();
   toast(q.qno + ' restored (' + plan.status + ')', 3000);
+  closeMo();                                   // a read-only quote view may still be open on the old (void) state
   go('quotes');
 }
 // Restore a voided invoice (admin only) when its quote is live and has no other live invoice. The number is kept.
@@ -1854,7 +1883,9 @@ function restoreInvoice(id) {
   var q = _byId(DB.quotes, inv.qid);
   var chk = SalesUtils.restoreInvoiceCheck(inv, q, DB.invoices);
   if (!chk.ok) { toast(chk.error, 'warning'); return; }
-  if (!confirm('Restore invoice ' + inv.no + '? Quote ' + q.qno + ' becomes "invoiced" again.')) return;
+  askConfirm('Restore invoice ' + inv.no + '? Quote ' + q.qno + ' becomes "invoiced" again.', {title:'Restore invoice', okLabel:'Restore invoice', danger:true}, function(){ _doRestoreInvoice(inv, q); });
+}
+function _doRestoreInvoice(inv, q) {
   var was = inv.voidReason;
   _clearVoid(inv); _syncInv(inv);
   q.status = 'invoiced'; if (!q.wonAt) q.wonAt = today(); q.updatedAt = _nowIso();
@@ -1871,7 +1902,9 @@ function hardDeleteDraft(id) {
   if (q.status !== 'draft' || _quoteInvoices(q).length || (DB.purchases||[]).some(function(p){ return _eqId(p.qid, q.id); })) {
     toast('Only a draft quote that never had an invoice can be deleted', 'warning'); return;
   }
-  if (!confirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.')) return;
+  askConfirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.', {title:'Delete draft', okLabel:'Delete draft', danger:true}, function(){ _doHardDeleteDraft(q); });
+}
+function _doHardDeleteDraft(q) {
   _ensureCounters();
   SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), q.qno, q.id, !!q.qnoManual);   // an issued AUTO number stays used
   DB.quotes = DB.quotes.filter(function(x){ return !_eqId(x.id, q.id); });
@@ -1886,7 +1919,14 @@ function genPur(qid) {
   if (!_needSalesAdmin()) return;
   const q = _byId(DB.quotes, qid); if(!q) return;
   if (q.status === 'void') { toast('This quote is void', 'warning'); return; }
-  if(q.status==='draft'||q.status==='lost'){if(!confirm('Generate PO from "'+q.status+'" quote?'))return;}
+  if(q.status==='draft'||q.status==='lost'){
+    askConfirm('Generate PO from "'+q.status+'" quote?', {title:'Generate purchase list', okLabel:'Generate'}, function(){ _genPurGo(q); });
+    return;
+  }
+  _genPurGo(q);
+}
+function _genPurGo(q) {
+  var qid = q.id;
   if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Purchase list exists for '+q.qno); go('purchase'); return; }
   /* Quantity to buy = item qty x BOM qty (x5 boxes needs 5x the parts). Cost rate comes from the quote's
      frozen snapshot (cr override or frozen rate), not today's price matrix. Same product+brand+rate lines merge. */
@@ -2012,6 +2052,7 @@ function rPurchase() {
           '</div>'+
         '</div>'+
         '<div class="act-btns shrink">'+
+          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="sm" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
           (viewCost?'<button class="sm" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'bR'):'')+
         '</div>'+
@@ -2049,6 +2090,19 @@ function rPurchase() {
   return '<div class="mod-wrap">'+toolbar+cards+'</div>';
 }
 
+/* "Quote changed" flag: admin / manager confirm they checked the list against the changed quote (Fix-A follow-up, CEO decision). */
+function markPoReviewed(id) {
+  if (!_needSalesAdmin()) return;
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void || !pur.quoteChanged) return;
+  delete pur.quoteChanged; delete pur.quoteChangedAt;
+  pur.reviewedAt = _nowIso(); pur.reviewedBy = _userName();
+  pur.updatedAt = _nowIso();
+  log('Purchase list ' + pur.qno + ': quote change reviewed');
+  persistDB();
+  toast('Marked as reviewed', 2000);
+  go('purchase');
+}
 function setPurRcvd(id, ii, val) {
   if (!_needSalesAdmin()) { go('purchase'); return; }
   var pur = _byId(DB.purchases, id);
@@ -2351,7 +2405,7 @@ function openInvoice(id) {
     '<button class="sm" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
     ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : '')+
     ((inv.void && _isAdmin()) ? '<button class="sm bG" data-id="'+esc(inv.id)+'" onclick="restoreInvoice(this.dataset.id)">'+svgIcon('restore',13)+' Restore invoice</button>' : ''));
-  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='640px'; }, 30);
+  setTimeout(function(){ setMoSize('md'); }, 30);
 }
 function _refreshInvoiceViews(inv) {
   persistDB();
@@ -2474,7 +2528,7 @@ function printInv(id) {
       '<div class="doc-block">' +
         '<div class="doc-ttl">INVOICE</div>' +
         '<div class="doc-no">' + esc(inv.no) + '</div>' +
-        '<div class="doc-meta">Date: ' + esc(inv.date) + '</div>' +
+        '<div class="doc-meta">Date: ' + esc(fmtDate(inv.date)||'') + '</div>' +
         '<div class="doc-meta">Against: ' + esc(inv.qno) + '</div>' +
       '</div>' +
     '</div>' +
@@ -2548,7 +2602,7 @@ function openMo(a, b, c, d) {
     _mf.innerHTML = '<button class="sm" onclick="closeMo()">Discard</button><button class="bA" id="mo-ok" onclick="moOk()">Save</button>';
     _mf.removeAttribute('data-custom');
   }
-  // Original openMo body below:
+  setMoSize('');                                  // back to the default width (a dialog that needs more calls setMoSize after openMo)
   _moTrigger = document.activeElement || null;
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
@@ -2562,6 +2616,13 @@ function openMo(a, b, c, d) {
     var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
     if(el)el.focus();
   },60);
+}
+/* Dialog width by CSS class (css/shell.css .mo-xs/.mo-sm/.mo-md/.mo-lg), not by inline style. A new dialog starts at the default width. */
+var MO_SIZES = ['xs', 'sm', 'md', 'lg'];
+function setMoSize(size) {
+  var bx = document.querySelector('.mo-bx'); if (!bx) return;
+  MO_SIZES.forEach(function (s) { bx.classList.remove('mo-' + s); });
+  if (MO_SIZES.indexOf(size) >= 0) bx.classList.add('mo-' + size);
 }
 function closeMo() {
   document.getElementById('mo').classList.remove('on');
@@ -2602,7 +2663,6 @@ var CO = {
   upi: '',
   city: '',
   marginDefault: 20,
-  sidebarMode:'show',      // show | hide | auto
   // App settings
   gstRate:       18,
   dateFormat:    'DD/MM/YYYY',   // DD/MM/YYYY | MM/DD/YYYY | YYYY-MM-DD
@@ -2649,67 +2709,38 @@ function _rAppSettings() {
       '<div class="appl-row-r">'+Safe.raw(ctrl)+'</div>' +
     '</div>';
   }
-  return '' +
-    /* ── Layout ── */
-    '<span class="appl-group" style="margin-top:0"> Layout</span>'+
-    '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Sidebar</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Sidebar Mode</div>'+
-          '<div class="appl-row-d">Show, hide or auto-hide the sidebar</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-sidebar-seg">'+
-            [['show','Show'],['hide','Hide'],['auto','Auto']].map(function(s){
-              return '<button class="appl-seg-btn'+(CO.sidebarMode===s[0]?' on':'')+'" onclick="applySidebarMode(\''+Safe.js(s[0])+'\');document.querySelectorAll(\'#ui-sidebar-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+esc(s[1])+'</button>';
-            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>'+
-    /* ── App Behaviour ── */
-    '<span class="appl-group" style="margin-top:24px"> App Behaviour</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
-      _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
+  // one card per group: header (title + hint), rows below. Settings are saved as you change them, so this page has no Save button.
+  return '<div class="settings-wrap">' +
+    settingsCard('App behaviour', 'Controls and workflow preferences',
+      _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...)',
         _stgl('co-confirm-del', CO.confirmDelete!==false)) +
-      _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
-    '</div>' +
-    /* ── Quote Defaults ── */
-    '<span class="appl-group" style="margin-top:20px"> Quote Defaults</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">Applied to every new estimate</div>' +
-      _srow('GST Rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
-        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" oninput="syncCOFromForm()"> %') +
-      _srow('Default Discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" oninput="syncCOFromForm()"> %') +
-    '</div>' +
-    /* ── Display ── */
-    '<span class="appl-group" style="margin-top:20px"> Display & Formatting</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">How data is displayed throughout the app</div>' +
-      _srow('Date Format', 'Format used on quotes, invoices and exports',
+      _srow('Auto-save interval', 'How often to auto-save your draft estimate (seconds)',
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
+    settingsCard('Quote defaults', 'Applied to every new estimate',
+      _srow('GST rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
+        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" aria-label="GST rate in percent" oninput="syncCOFromForm()"> %') +
+      _srow('Default discount %', 'Pre-fill discount percentage on all new quotes',
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" aria-label="Default discount in percent" oninput="syncCOFromForm()"> %')) +
+    settingsCard('Display and formatting', 'How data is displayed throughout the app',
+      _srow('Date format', 'Format used on screens, quotes, invoices and prints (exports keep the ISO date)',
         _ssel('co-date-fmt', CO.dateFormat||'DD/MM/YYYY', [
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
         ])) +
-      _srow('Toast Duration', 'How long notification messages stay visible (ms)',
+      _srow('Toast duration', 'How long notification messages stay visible',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ])) +
-    '</div>' +
-    /* ── Export ── */
-    '<span class="appl-group" style="margin-top:20px"> Export Settings</span>' +
-    '<div class="appl-section">' +
-      '<div class="appl-section-hdr">CSV and report export preferences</div>' +
-      _srow('CSV Separator', 'Character used to separate values in CSV exports',
+        ]))) +
+    settingsCard('Export', 'CSV and report export preferences',
+      _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
-        ])) +
-    '</div>' +
-    rDataSettings();   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
+        ]))) +
+    rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
+  '</div>';
 }
+
 
 /* The company logo <img>. CO.logoData is stored data: only a png / jpeg / webp base64 data URL is ever put in src
    (SafeUI.logoSrc refuses svg and every other scheme), the alt text is escaped. kind picks one of our own styles. */
@@ -2845,7 +2876,6 @@ function rProfile() {
 
       '</div>'+
     '</div>'+
-    _rAppSettings()+
   '</div>';
 }
 
@@ -3073,11 +3103,13 @@ function addBOM() {
 }
 function removeBOM(idx) {
   if(BLD.boms.length<=1){toast('Need at least 1 BOM','warning');return;}
-  if(!confirm('Remove "'+BLD.boms[idx].name+'"?'))return;
-  bldSnap('Remove BOM');
-  BLD.boms.splice(idx,1);
-  if(BLD.activeBom>=BLD.boms.length) BLD.activeBom=BLD.boms.length-1;
-  go('build');
+  askConfirm('Remove "'+BLD.boms[idx].name+'"?', {title:'Remove BOM', okLabel:'Remove BOM', danger:true}, function(){
+    if(BLD.boms.length<=1||!BLD.boms[idx]) return;
+    bldSnap('Remove BOM');
+    BLD.boms.splice(idx,1);
+    if(BLD.activeBom>=BLD.boms.length) BLD.activeBom=BLD.boms.length-1;
+    go('build');
+  });
 }
 function switchBOM(idx){BLD.activeBom=idx;go('build');}
 function renameBOM(idx,name){
@@ -3312,7 +3344,7 @@ function showBomBreakdown(tmplId) {
     bomCostBreakdown(t, BLD.margin),
     null
   );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='780px';},30);
+  setTimeout(function(){setMoSize('lg');},30);
 }
 
 function showBomBreakdownForQuote(bomIdx) {
@@ -3324,7 +3356,7 @@ function showBomBreakdownForQuote(bomIdx) {
     bomCostBreakdown(bom, mgn),
     null
   );
-  setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='780px';},30);
+  setTimeout(function(){setMoSize('lg');},30);
 }
 
 /* ── Wizard customer picker ──────────────────────────────────────────
@@ -3485,7 +3517,13 @@ function s1AddBom(tmplId){
   undoReset();
   var t=gBom(tmplId);if(!t)return;
   var existing=BLD.boms.findIndex(function(b){return b.tmplId===tmplId;});
-  if(existing>=0){if(!confirm('Already added. Add another copy?')){BLD.activeBom=existing;BLD.step=2;go('build');return;}}
+  if(existing>=0){
+    askConfirm('Already added. Add another copy?', {title:'Add template', okLabel:'Add another copy'}, function(){ _s1AddBomDo(t, tmplId); }, function(){ BLD.activeBom=existing;BLD.step=2;go('build'); });
+    return;
+  }
+  _s1AddBomDo(t, tmplId);
+}
+function _s1AddBomDo(t, tmplId){
   var entry=newBomEntry(t.n);
   entry.tmplId=tmplId;
   entry.specs=t.specs||'';
@@ -3677,8 +3715,10 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       rBreak(_allRows)+
     '<div class="step-foot">'+
       '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
-      (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
-      '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+      '<span class="step-foot-grp">'+
+        (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
+        '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+      '</span>'+
     '</div>'+
     '</div>'+
   '</div>';
@@ -3914,8 +3954,10 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>'+
         '<div class="step-foot">'+
           '<button type="button" class="sm" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
-          '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
-          '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
+          '<span class="step-foot-grp">'+
+            '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
+            '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
+          '</span>'+
         '</div>'+
       '</div>'+
     '</div>'+
@@ -4177,8 +4219,9 @@ function onQty(id,val){
   if(raw===''||!isFinite(+raw)){ if(qe)qe.value=it.qty; toast('Enter a quantity (0 removes the row)','warning'); return; }
   var n=+raw;
   if(n<=0){                                     // 0 = "I do not want this row": ask, never silently turn it into 1
-    if(confirm('Quantity 0: remove this row from the BOM?')){ delRow(id); autoSaveSchedule(); }
-    else if(qe) qe.value=it.qty;
+    askConfirm('Quantity 0: remove this row from the BOM?', {title:'Remove row', okLabel:'Remove row', danger:true},
+      function(){ delRow(id); autoSaveSchedule(); },
+      function(){ var q2=document.getElementById('bqt'+id); if(q2) q2.value=it.qty; });
     return;
   }
   var clamped=false;
@@ -4207,7 +4250,11 @@ function addRow(){
   if(!_b0){toast('Add an active brand in Masters first','warning');return;}
   bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,rate:gP(_b0.id,_p0.id),mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
-function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
+function clearBom(){
+  var _b=activeBOM();
+  if(!(_b.items||[]).length){_b.items=[];go('build');return;}
+  askConfirm('Clear all rows?', {title:'Clear BOM', okLabel:'Clear all rows', danger:true}, function(){ var b2=activeBOM(); b2.items=[]; go('build'); });
+}
 function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('Select a brand','warning');return;}bldSnap('Batch brand');var _bb=activeBOM(),_bid=sel.value;_bb.items.forEach(function(i){i.bid=_bid;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');_warnUnpriced(_bb,_bid);}
 function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
 function onRate(id,val){
@@ -4248,11 +4295,17 @@ function _bldSig() {
 function _bldMarkClean() { _bldBase = _bldSig(); }
 function _bldDirty() { return !!(BLD && BLD.boms) && _bldSig() !== _bldBase; }
 // true = go ahead (nothing to lose, or the user agreed to discard)
-function _confirmDiscardBld(what) {
-  if (!_bldDirty()) return true;
-  if (!confirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?')) return false;
-  autoSaveClear();                   // the autosaved draft belonged to the estimate that was just discarded
-  return true;
+// callback style: onYes runs once nothing is left to lose (at once when the estimate is clean, else after the dialog).
+// The return value is true when onYes has already run by the time this returns (clean estimate), false while the dialog is open or was declined.
+function _confirmDiscardBld(what, onYes, onNo) {
+  var done = false;
+  if (!_bldDirty()) { done = true; if (onYes) onYes(); return done; }
+  askConfirm('The current estimate has unsaved changes.\n\nDiscard them and ' + what + '?', {title:'Unsaved changes', okLabel:'Discard changes', danger:true}, function(){
+    done = true;
+    autoSaveClear();                 // the autosaved draft belonged to the estimate that was just discarded
+    if (onYes) onYes();
+  }, onNo);
+  return done;
 }
 
 // the empty estimate; _cid = the company it belongs to (saveQuote refuses to write it into another company)
@@ -4286,15 +4339,127 @@ function _resetBuilder() {
 }
 
 /* newQuote: returns false when the user keeps the current estimate. force===true skips the check. */
-function newQuote(force){
-  var wasDirty = _bldDirty();
-  if (force !== true && !_confirmDiscardBld('start a new estimate')) return false;
-  undoReset();
-  if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
-  BLD = _freshBld();
-  _bldMarkClean();
-  go('build');
-  return true;
+function newQuote(force, onDone){
+  var fresh = function(){
+    var wasDirty = _bldDirty();
+    undoReset();
+    if (wasDirty) autoSaveClear();     // the autosaved draft belonged to the estimate that was just discarded
+    BLD = _freshBld();
+    _bldMarkClean();
+    go('build');
+    if (typeof onDone === 'function') onDone();
+    return true;
+  };
+  if (force === true) return fresh();
+  /* true = the new estimate exists already; false = the "unsaved changes" dialog is open (onDone runs after the user agrees) or the user kept the estimate */
+  var started = false;
+  _confirmDiscardBld('start a new estimate', function(){ started = fresh(); });
+  return started;
+}
+
+/* openQuote: what a click on a quote does (Quotes row, dashboard row, search result, command palette).
+   A quote that can be edited opens in the builder; a void, locked (live invoice) or not-yours quote opens the read-only view. */
+function openQuote(id) {
+  var q = _byId(DB.quotes, id); if (!q) return;
+  if (q.status === 'void' || SalesUtils.quoteLock(q, DB.invoices).locked || !_canEditQuote(q)) { openQuoteView(id); return; }
+  editQ(id);
+}
+
+/* Read-only quote view (CEO decision). Numbers come from the saved snapshot (quote.totals), never from today's prices.
+   Cost and markup appear only for roles with view_cost. Named openQuoteView because quoteView() is the print-view builder. */
+function _quoteViewHtml(q) {
+  var viewCost = _canViewCost();
+  var qv = quoteView(q, {useStored:true}), T = qv.totals;
+  var isVoid = q.status === 'void';
+  var lock = SalesUtils.quoteLock(q, DB.invoices);
+  var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built here (esc() on every value)
+  var h = '<div class="flex ic g3 wrap mb3"><span class="mono inv-no">'+esc(q.qno)+'</span>'+stBadge('quote', q.status)+Safe.raw(isVoid?'':expiryBadge(q))+'</div>';
+  if (isVoid) {
+    h += '<div class="card p3 mb3"><div class="fw6">Reason for voiding</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
+      (q.voidedBy||q.voidedAt?' &middot; '+esc(q.voidedBy||'')+(q.voidedAt?' '+esc(fmtDate(String(q.voidedAt).slice(0,10))):''):'')+'</div></div>';
+  } else if (lock.locked) {
+    h += '<div class="card p3 mb3 tx-sm">'+esc(lock.message)+'</div>';
+  } else if (!_canEditQuote(q)) {
+    h += '<div class="card p3 mb3 tx-sm">'+esc(q.status !== 'draft' ? 'Your role can edit draft quotes only.' : 'You can edit only the draft quotes you created.')+'</div>';
+  }
+  h += '<div class="auto-grid auto-grid-160 mb4">'+
+    kv('Customer', esc(q.customer||'—'))+
+    kv('Project', esc(q.project||'—'))+
+    kv('Title', esc(q.title||'—'))+
+    kv('Date', esc(fmtDate(q.date)||'—'))+
+    kv('Validity', esc(q.validity||'—'))+
+    (q.site ? kv('Site', esc(q.site)) : '')+
+  '</div>';
+  // BOM summary: sell amounts only; markup per BOM for view_cost roles
+  var rows = qv.boms.map(function(b, i) {
+    var L = T.lines && T.lines[i]; if (!L) return '';
+    return '<tr><td class="td-c tx-m tx-xs">'+(i+1)+'</td>'+
+      '<td><div class="fw6">'+esc(b.name)+'</div>'+(b.specs?'<div class="tx-xs tx-m">'+esc(b.specs)+'</div>':'')+'<div class="tx-xs tx-m">'+Safe.num((b.items||[]).length,0)+' components</div></td>'+
+      '<td class="td-c mono">'+Safe.num(L.qty,1)+'</td>'+
+      '<td class="td-num">₹'+fmtm(L.unitSell)+'</td>'+
+      '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
+      (viewCost?'<td class="td-num tA">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
+  }).join('');
+  h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
+    '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Markup</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  // totals chain from the snapshot
+  var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
+  var tot = tr('Subtotal', '₹'+fmtm(T.subtotal));
+  if (T.freight > 0) tot += tr('Freight', '₹'+fmtm(T.freight));
+  if (T.other > 0) tot += tr('Other charges', '₹'+fmtm(T.other));
+  if (T.discount > 0) tot += tr('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'%)':''), '− ₹'+fmtm(T.discount));
+  tot += tr(T.gstEnabled ? 'Taxable amount' : 'Total (excl. GST)', '₹'+fmtm(T.taxable));
+  if (T.gstEnabled) tot += tr('GST @ '+Safe.num(T.gstRate,0)+'%', '₹'+fmtm(T.gst));
+  if (T.roundOff !== 0) tot += tr('Round off', (T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
+  tot += tr('Payable', '₹'+fmtm(T.payable), 'dlg-tot');
+  h += '<div class="tbl-scroll mb4"><table class="mod-table dlg-tbl"><tbody>'+tot+'</tbody></table></div>';
+  // linked invoices / purchase lists (only for roles that may open those pages)
+  if (_pageAllowed('invoices')) {
+    var invs = _quoteInvoices(q);
+    h += '<div class="fw6 mb2">Invoices</div>';
+    h += invs.length ? '<div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col">Invoice</th><th scope="col">Status</th><th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Balance</th><th scope="col"></th></tr></thead><tbody>'+
+      invs.map(function(inv){
+        var v = _invView(inv);
+        return '<tr><td class="mono">'+esc(inv.no)+'</td><td>'+Safe.raw(inv.void?stBadge('invoice','void'):_invBadges(v))+'</td><td class="td-num">₹'+fmt2(inv.amount)+'</td><td class="td-num">'+(inv.void?'—':'₹'+fmt2(v.balance))+'</td>'+
+          '<td class="td-c"><button type="button" class="xs" data-id="'+esc(inv.id)+'" onclick="openInvoice(this.dataset.id)">Open</button></td></tr>';
+      }).join('')+'</tbody></table></div>' : '<div class="tx-sm tx-m mb4">No invoice.</div>';
+  }
+  if (_pageAllowed('purchase')) {
+    var pos = (DB.purchases||[]).filter(function(p){ return _eqId(p.qid, q.id); });
+    h += '<div class="fw6 mb2">Purchase lists</div>';
+    h += pos.length ? '<div class="mb4">'+pos.map(function(p){
+      var prog = SalesUtils.purchaseProgress(p);
+      return '<div class="flex ic g2 wrap mb1"><span class="tag">'+Safe.num((p.items||[]).length,0)+' items</span>'+
+        '<span class="badge '+(p.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
+        '<span class="tx-sm tx-m">'+esc(fmtDate(p.date)||'')+'</span></div>';
+    }).join('')+'<button type="button" class="xs mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open purchase lists</button></div>' : '<div class="tx-sm tx-m mb4">No purchase list.</div>';
+  }
+  // notes
+  var notes = q.notes || [];
+  if (q.note || notes.length) {
+    h += '<div class="fw6 mb2">Notes</div>'+(q.note?'<div class="tx-sm mb2">'+esc(q.note)+'</div>':'')+
+      notes.map(function(n){ return '<div class="note-item"><div class="note-txt">'+esc(n.text)+'</div><div class="note-ts">'+esc(n.author||'')+' · '+esc(fmtDateTime(n.ts))+'</div></div>'; }).join('');
+  }
+  return h;
+}
+function viewQuotePurchase(qid) {
+  var q = _byId(DB.quotes, qid); if (!q || !_needPage('purchase')) return;
+  purSearch = q.qno; purFilter = 'all'; purShowVoid = true;
+  closeMo(); go('purchase');
+}
+function openQuoteView(id) {
+  var q = _byId(DB.quotes, id); if (!q) return;
+  var isVoid = q.status === 'void', canAdmin = _canSalesAdmin();
+  var locked = SalesUtils.quoteLock(q, DB.invoices).locked;
+  var qid = esc(q.id);
+  openMo('Quote ' + q.qno, _quoteViewHtml(q), null);
+  _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
+    '<button class="sm" data-id="'+qid+'" onclick="printQ(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
+    '<button class="sm" data-id="'+qid+'" onclick="closeMo();cloneQuote(this.dataset.id)">'+svgIcon('clone',13)+' Clone</button>'+
+    ((!isVoid && !locked && _canEditQuote(q)) ? '<button class="sm" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : '')+
+    ((isVoid && _isAdmin()) ? '<button class="sm bG" data-id="'+qid+'" onclick="restoreQuote(this.dataset.id)">'+svgIcon('restore',13)+' Restore</button>' : '')+
+    ((canAdmin && !isVoid) ? '<button class="sm bR" data-id="'+qid+'" onclick="voidQuote(this.dataset.id)">'+svgIcon('void',13)+' Void quote</button>' : ''));
+  setTimeout(function(){ setMoSize('lg'); }, 30);
 }
 
 /* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
@@ -4304,7 +4469,9 @@ function editQ(id){
   if (!_canEditQuote(q)) { toast(q.status!=='draft' ? 'Your role can edit draft quotes only' : 'You can edit only the draft quotes you created', 'warning'); return; }
   var lock = SalesUtils.quoteLock(q, DB.invoices);          // a live invoice locks the quote: void the invoice first, or Clone
   if (lock.locked) { _infoDialog(q.qno + ' is locked', esc(lock.message)); return; }
-  if (!_confirmDiscardBld('open ' + q.qno)) return;
+  _confirmDiscardBld('open ' + q.qno, function(){ _openQuoteInBuilder(q); });
+}
+function _openQuoteInBuilder(q){
   undoReset();
   var qm=numOr(q.margin,coMarkupDefault());
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:qm})];
@@ -4341,7 +4508,14 @@ function _afterQuoteSaved(saved, old) {
 function saveQuote(){
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('BOM is empty — add at least one item', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
-  if(zr.length&&!confirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?'))return;
+  if(zr.length){
+    askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteStep2);
+    return;
+  }
+  _saveQuoteStep2();
+}
+function _saveQuoteStep2(){
+  if(!BLD.boms||!BLD.boms.some(function(b){return (b.items||[]).length>0;})) return;
   if(!BLD.customer||!BLD.customer.trim()){
     toast('Tip: add customer name before sharing', 3000);
   }
@@ -4361,11 +4535,16 @@ function saveQuote(){
   if (clash) {
     if (old) { toast('Quote number ' + qno + ' is already used by another quote. Change the number and save again.', 4500, 'error'); return; }
     var nxt = autoQno();
-    if (!confirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?')) return;
-    qno = nxt; BLD.qno = nxt; BLD._autoQno = nxt;
-    var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
+    askConfirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?', {title:'Quote number in use', okLabel:'Save as ' + nxt}, function(){
+      BLD.qno = nxt; BLD._autoQno = nxt;
+      var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
+      _saveQuoteFinish(nxt, old);
+    });
+    return;
   }
-
+  _saveQuoteFinish(qno, old);
+}
+function _saveQuoteFinish(qno, old){
   // customer link: BLD.customerId survives while the typed name still is the customer's (or the saved quote's) name; a unique name match links; duplicates are never guessed
   var custId = SU.resolveQuoteCustomer(DB.customers, BLD.customer, BLD.customerId, BLD.customerName0);
   if (custId == null) delete BLD.customerId; else { BLD.customerId = custId; BLD.customerName0 = BLD.customer; }
@@ -4530,7 +4709,14 @@ function printWithBOMSelector(view) {
   var n = view.boms.length;
   if (n === 0) { toast('No BOM data to print', 'warning'); return; }
   var zr = zeroRateItems(view.boms);
-  if (zr.length && !confirm('These items have a rate of ₹0 and will print as ₹0:\n\n' + zr.slice(0, 12).join('\n') + (zr.length > 12 ? '\n… and ' + (zr.length - 12) + ' more' : '') + '\n\nContinue to print?')) return;
+  if (zr.length) {
+    askConfirm('These items have a rate of ₹0 and will print as ₹0:\n\n' + zr.slice(0, 12).join('\n') + (zr.length > 12 ? '\n… and ' + (zr.length - 12) + ' more' : '') + '\n\nContinue to print?', {title:'Items without a price', okLabel:'Continue to print', danger:true}, function(){ _printSelectorOpen(view); });
+    return;
+  }
+  _printSelectorOpen(view);
+}
+function _printSelectorOpen(view) {
+  var n = view.boms.length;
   _printCtx = view;
   var T = view.totals;
 
@@ -4586,9 +4772,7 @@ function printWithBOMSelector(view) {
   openMo('Print Quotation Options', body, null);
 
   setTimeout(function() {
-    var mb = document.querySelector('.mo-bx');
-    if (mb) mb.style.maxWidth = '520px';
-    var mf = document.getElementById('mo-f');
+    setMoSize('sm');var mf = document.getElementById('mo-f');
     if (mf) mf.innerHTML =
       '<button class="sm" onclick="closeMo()">Cancel</button>' +
       '<button class="bA" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
@@ -4735,7 +4919,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<div class="doc-block">' +
         '<div class="doc-ttl">QUOTATION</div>' +
         '<div class="doc-no">' + esc(view.qno) + '</div>' +
-        '<div class="doc-meta">Date: ' + esc(view.date) + '</div>' +
+        '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
         '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' +
         (partialNote ? '<div class="doc-meta" style="font-weight:700;color:#7a4a20">' + esc(partialNote) + '</div>' : '') +
       '</div>' +
@@ -4744,7 +4928,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<div class="mc"><div class="mc-lbl">Customer / Firm</div><div class="mc-val">' + esc(view.customer || '—') + '</div></div>' +
       '<div class="mc"><div class="mc-lbl">Project Name</div><div class="mc-val">' + esc(view.project || '—') + '</div></div>' +
       '<div class="mc"><div class="mc-lbl">Site / Location</div><div class="mc-val">' + esc(view.site || '—') + '</div></div>' +
-      '<div class="mc"><div class="mc-lbl">Reference No.</div><div class="mc-val">' + esc(view.qno) + ' &nbsp;&middot;&nbsp; ' + esc(view.date) + '</div></div>' +
+      '<div class="mc"><div class="mc-lbl">Reference No.</div><div class="mc-val">' + esc(view.qno) + ' &nbsp;&middot;&nbsp; ' + esc(fmtDate(view.date)||'') + '</div></div>' +
     '</div>' +
     detailSection +
     '<div class="sec-hdr"' + (includeBOMDetail ? '' : ' style="margin-top:0"') + '>Price Summary &nbsp;/&nbsp; Quotation</div>' +
@@ -4928,7 +5112,7 @@ function gSearch(q, filter) {
           sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(invoiceAmountFor(q)),
           tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
           icon: 'doc',
-          action: function(id){ return function(){ var qq = _byId(DB.quotes,id); if (qq && qq.status==='void') { go('quotes'); toast('That quote is void', 'warning'); } else editQ(id); }; }(q.id)
+          action: function(id){ return function(){ openQuote(id); }; }(q.id)
         });
       }
     });
@@ -5166,26 +5350,10 @@ function _normaliseSalesData() {
 }
 
 // Safe init — works whether DOM is ready or not
-function applySidebarMode(mode) {
-  var side = document.getElementById('side');
-  var lay  = document.querySelector('.lay');
-  CO.sidebarMode = mode;
-  if (!side) { try{localStorage.setItem('ms_sidebar',mode);}catch(e){} return; }
-  if (mode==='hide') {
-    side.style.display='none';
-  } else if (mode==='auto') {
-    var mobile = window.innerWidth < 768;
-    side.style.display = mobile ? 'none' : '';
-  } else {
-    side.style.display='';
-  }
-  try{localStorage.setItem('ms_sidebar',mode);}catch(e){}
-}
 function loadUIPrefs() {
   try {
-    var sb = localStorage.getItem('ms_sidebar');   if (sb) applySidebarMode(sb);
     /* the removed "UI Design System" preferences: forget what an older version stored */
-    ['ms_uishape','ms_bstyle','ms_anim','ms_font','ms_density'].forEach(function(k){ localStorage.removeItem(k); });
+    ['ms_sidebar','ms_uishape','ms_bstyle','ms_anim','ms_font','ms_density'].forEach(function(k){ localStorage.removeItem(k); });
     var de = document.documentElement; ['shape','bstyle','anim','density'].forEach(function(k){ if (de.dataset) delete de.dataset[k]; });
   } catch(e) {}
 }
@@ -5317,8 +5485,7 @@ function showHowTo() {
   '</div></div>';
   openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='580px';
-    var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
+    setMoSize('md');var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
   },30);
 }
 
@@ -5367,8 +5534,7 @@ function showKeyboardShortcuts() {
     null
   );
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='400px';
-  },30);
+    setMoSize('xs');},30);
 }
 
 /* ── Quick Reference ─────────────────────────────────────────── */
@@ -5394,8 +5560,7 @@ function showQuickRef() {
     null
   );
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='620px';
-  },30);
+    setMoSize('md');},30);
 }
 
 
@@ -5651,7 +5816,7 @@ function shareQuote(qid) {
     '</div>',
     null
   );
-  setTimeout(function(){ var mb=document.querySelector('.mo-bx'); if(mb) mb.style.maxWidth='520px'; },30);
+  setTimeout(function(){ setMoSize('sm');},30);
 }
 
 function shareViaWhatsApp() {
@@ -5726,7 +5891,7 @@ function rActivityLog() {
 function showActivityLog() {
   openMo('Activity Log', rActivityLog(), null);
   setTimeout(function(){
-    var mb=document.querySelector('.mo-bx'); if(mb){mb.style.maxWidth='520px';}
+    setMoSize('sm');
     var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
   },30);
 }
@@ -5734,12 +5899,15 @@ function showActivityLog() {
 function clearActivityLog() {
   if (!_isAdmin()) { toast('Only an administrator can clear the activity log', 'warning'); return; }
   var n = (DB.activity || []).length;
-  if (n && !confirm('Clear the whole activity log (' + n + ' entries)? This cannot be undone.')) return;
-  DB.activity = [];
-  log('Activity log cleared (' + n + ' entries)');
-  persistDB();
-  closeMo();
-  toast('Activity log cleared');
+  var doClear = function(){
+    DB.activity = [];
+    log('Activity log cleared (' + n + ' entries)');
+    persistDB();
+    closeMo();
+    toast('Activity log cleared');
+  };
+  if (n) askConfirm('Clear the whole activity log (' + n + ' entries)? This cannot be undone.', {title:'Clear activity log', okLabel:'Clear log', danger:true}, doClear);
+  else doClear();
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -5817,7 +5985,7 @@ function renderCmdResults(q) {
     }).slice(0, 4).map(function(qo) {
       var qid = qo.id;
       return {ico:'', quote:true, label: qo.qno + ' — ' + (qo.customer||'No customer'),
-              sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', run: function(){ editQ(qid); }};
+              sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', run: function(){ openQuote(qid); }};
     });
     matched = matched.concat(qMatches);
   }
@@ -5936,15 +6104,18 @@ function restoreDraft() {
     if (!raw) { closeMo(); return; }
     var d = Safe.parseJSON(raw, null);
     if (!d || !d.bld || typeof d.bld !== 'object' || !Array.isArray(d.bld.boms)) { closeMo(); return; }
-    if (!_confirmDiscardBld('restore the saved draft')) return;   // (clears the autosave slot of the estimate that was discarded)
-    closeMo();
-    undoReset();
-    BLD = Safe.clean(d.bld);             // plain data copy without __proto__ / constructor / prototype keys
-    BLD._cid = CURRENT_COMPANY_ID;       // the draft slot is per company, so this is its company
-    _bldBase = null;                     // restored work counts as unsaved changes
-    autoSaveNow();                       // the restored estimate keeps its own draft slot until it is saved
-    go('build');
-    toast('Draft restored');
+    _confirmDiscardBld('restore the saved draft', function(){      // (clears the autosave slot of the estimate that was discarded)
+      try {
+        closeMo();
+        undoReset();
+        BLD = Safe.clean(d.bld);             // plain data copy without __proto__ / constructor / prototype keys
+        BLD._cid = CURRENT_COMPANY_ID;       // the draft slot is per company, so this is its company
+        _bldBase = null;                     // restored work counts as unsaved changes
+        autoSaveNow();                       // the restored estimate keeps its own draft slot until it is saved
+        go('build');
+        toast('Draft restored');
+      } catch(e) { toast('Could not restore draft', 'error'); }
+    });
   } catch(e) { toast('Could not restore draft', 'error'); }
 }
 function discardDraft() {
@@ -6096,9 +6267,7 @@ function showMarginOptimizer() {
     toast('Markup set to ' + BLD.margin + '% \u00b7 Save to keep');
   });
   setTimeout(function(){
-    var mb = document.querySelector('.mo-bx');
-    if(mb) mb.style.maxWidth = '420px';
-    var mf = document.getElementById('mo-f');
+    setMoSize('xs');var mf = document.getElementById('mo-f');
     if(mf) mf.innerHTML = '<button class="sm" onclick="closeMo()">Cancel</button><button class="bA" onclick="moOk()">Apply Markup</button>';
   }, 30);
 }
@@ -6126,7 +6295,9 @@ function updateMO(val) {
 function cloneQuote(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
-  if (!newQuote()) return;     // fresh number, today's date, nothing carried over except the content
+  newQuote(false, function(){ _cloneInto(q); });     // fresh number, today's date, nothing carried over except the content
+}
+function _cloneInto(q) {
   var cp = function(o){ return JSON.parse(JSON.stringify(o)); };
   BLD.customer  = q.customer || '';
   if (q.customerId != null && q.customerId !== '') { BLD.customerId = q.customerId; BLD.customerName0 = q.customer || ''; }

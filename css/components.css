@@ -160,6 +160,8 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 
 /* ═════════════ DASHBOARD / KPI ═════════════ */
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+.kpi-grid.kpi-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 768px) { .kpi-grid.kpi-grid-3 { grid-template-columns: 1fr 1fr; } .kpi-grid.kpi-grid-3 > :last-child { grid-column: span 2; } }
 .kpi, .kpi-card, .kpi-box { position: relative; display: flex; flex-direction: column; padding: 16px; cursor: pointer; background: var(--o-surface);
   border: 1px solid var(--o-border); border-radius: var(--r3); transition: border-color var(--dur); }
 .kpi:hover, .kpi-card:hover, .kpi-box:hover { border-color: var(--odoo-gray-400); }
@@ -582,6 +584,8 @@ button.recent-item { width: 100%; text-align: left; background: none; border: 0;
 .ws:focus-visible { outline-offset: -3px; }
 .step-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--o-border); }
 .step-foot > :first-child { margin-right: auto; }
+.step-foot-grp { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }   /* the right-hand buttons wrap together, Review never drops to a line of its own */
+.step-foot-grp > button { white-space: nowrap; }
 .step-foot-card { margin: 0 16px 16px; }
 .bld-grid-2col { display: grid; grid-template-columns: 1fr 295px; gap: 16px; align-items: start; }
 .s3-grid { grid-template-columns: 1fr 280px; }
@@ -677,7 +681,9 @@ input.disc-in.disc-on { border-bottom-color: var(--odoo-danger); color: var(--er
 .share-msg { min-height: 220px; resize: vertical; }
 
 /* ── company profile ── */
-.profile-wrap { max-width: 900px; }
+.profile-wrap, .settings-wrap { max-width: 900px; }
+.settings-wrap .card { overflow: hidden; }
+.appl-rows > .appl-section-row:first-child { border-top: 0; }
 .profile-grid { align-items: start; }
 .prefix-grid { grid-template-columns: 140px 1fr; align-items: end; }
 .logo-img { object-fit: contain; }

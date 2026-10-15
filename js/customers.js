@@ -331,15 +331,16 @@ function useCustomer(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
   if (!c) return;
   var assignedPl = DB.pricelists.find(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, id); });
-  if (!newQuote()) return;       // asks first when the current estimate has unsaved changes
-  if (assignedPl) BLD._custPlId = assignedPl.id;
-  BLD.customer = c.name;
-  BLD.customerId = c.id;
-  BLD.customerName0 = c.name;       // the name this link was made with (saveQuote keeps the link while the typed name is this or the customer's current name)
-  BLD.site = c.city || '';
-  BLD.project = c.firm || '';
-  go('build');
-  toast('New estimate for ' + c.name);
+  newQuote(false, function () {      // asks first when the current estimate has unsaved changes; the rest runs after it agrees
+    if (assignedPl) BLD._custPlId = assignedPl.id;
+    BLD.customer = c.name;
+    BLD.customerId = c.id;
+    BLD.customerName0 = c.name;       // the name this link was made with (saveQuote keeps the link while the typed name is this or the customer's current name)
+    BLD.site = c.city || '';
+    BLD.project = c.firm || '';
+    go('build');
+    toast('New estimate for ' + c.name);
+  });
 }
 
 /* delete: blocked when the customer has quotes */

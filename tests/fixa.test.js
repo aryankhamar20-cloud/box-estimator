@@ -78,7 +78,7 @@ function makeEnv() {
     clearTimeout: function (id) { if (tmap[id]) tmap[id].cleared = true; },
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { var e = { fn: f, ms: 0, cleared: false }; timers.push(e); tmap[++tid] = e; return tid; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
@@ -86,9 +86,6 @@ function makeEnv() {
     open: function () { return { closed: false, document: { write: function (h) { opened.push(String(h)); }, close: function () {} } }; }
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
-  /* js/dialogs.js (askConfirm / askPrompt) needs a real DOM; here the callbacks follow the stubbed confirm() / prompt() so the tests keep driving them */
-  sandbox.askConfirm = function (m, o, y, n) { if (sandbox.confirm(m)) { if (y) y(); } else if (n) n(); };
-  sandbox.askPrompt = function (m, d, o, v, c) { var r = sandbox.prompt(m, d); if (r === null || r === undefined) { if (c) c(); } else if (v) v(r); };
   var ctx = vm.createContext(sandbox);
   ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'app.js',
    'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'shell.js'].forEach(function (f) {
@@ -194,14 +191,14 @@ t('clearing the rate where the matrix has no price says so', function () {
 t('qty 0 asks to remove the row (No keeps it), blank keeps the old value, above 1,000,000 is clamped with a toast and shown back', function () {
   var E = fresh(); giveBld(E);
   var qb = E.field('bqt11', '0');
-  E.run('window.confirm = function () { return false; }');
+  E.run('window.askConfirm = function (m, o, y, n) { if (typeof o === "function") n = y; if (n) n(); }');   // the user says No
   E.run('onQty(11, "0")');
   eq(E.run('BLD.boms[0].items.length'), 2); eq(qb.value, 2, 'the box goes back to the old quantity');
   E.run('onQty(11, "")'); eq(E.run('BLD.boms[0].items[0].qty'), 2); ok(/Enter a quantity/.test(lastToast(E)));
   clearToasts(E);
   E.run('onQty(11, "2000000")');
   eq(E.run('BLD.boms[0].items[0].qty'), 1000000); eq(qb.value, 1000000); ok(/Maximum quantity is 1,000,000/.test(lastToast(E)), lastToast(E));
-  E.run('window.confirm = function () { return true; }');
+  E.run('window.askConfirm = function (m, o, y) { if (typeof o === "function") y = o; if (y) y(); }');   // the user says Yes
   E.run('onQty(11, "0")');
   eq(E.run('BLD.boms[0].items.length'), 1, 'confirmed: the row is gone'); eq(E.run('BLD.boms[0].items[0].id'), 12);
   E.run('onQty(12, "-3")'); eq(E.run('BLD.boms[0].items.length'), 0, 'negative counts as 0');
@@ -239,7 +236,7 @@ t('Quick Start reads the markup with parseFloat and warns how many rows are left
   var E = fresh();
   E.field('qs-t', 't1'); E.field('qs-b', 'b2'); E.field('qs-m', '12.5');
   E.run('DB.prices={b1_p1:100,b1_p2:10,b2_p1:50}');      // brand two prices the MCB only; the cable stays unpriced
-  E.run('newQuote = function () { BLD = _freshBld(); return true; }');
+  E.run('newQuote = function (f, cb) { BLD = _freshBld(); if (cb) cb(); return true; }');   // newQuote(force, onDone) continues in the callback
   E.run('quickStart()');
   eq(E.run('BLD.margin'), 12.5, 'parseFloat, not parseInt');
   var m = lastToast(E);
@@ -563,10 +560,11 @@ t('saving a quote with different items flags its PO "Quote changed"; saving only
 /* ====================================================================== */
 /* Q2-L3 markup basis / L8 / L13 CSV                                       */
 /* ====================================================================== */
-t('average markup uses (taxable - cost) / cost', function () {
+t('average markup uses (subtotal - discount - cost) / cost: freight, other charges and GST are left out', function () {
   var E = fresh();
-  var b = E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100,taxable:1000}})'); eq(b, { cost: 800, sell: 1000 });
+  var b = E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100,freight:50,other:30,taxable:1080,gst:194,payable:1274}})'); eq(b, { cost: 800, sell: 1000 }, 'taxable (with freight / other) is not used');
   eq(E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100}})'), { cost: 800, sell: 1000 });
+  eq(E.run('quoteMarkupBasis({cost:800,sell:1180,freight:50,other:30,discAmt:100})'), { cost: 800, sell: 1000 }, 'old record: sell holds freight and other');
   eq(E.run('quoteMarkupBasis({cost:800,sell:1100,discAmt:100})'), { cost: 800, sell: 1000 });
   E.run('DB.quotes=[{id:1,status:"sent",totals:{cost:800,subtotal:1100,discount:100,taxable:1000,payable:1000}}]');
   eq(E.run('Math.round(SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis).avgMarkup)'), 25);

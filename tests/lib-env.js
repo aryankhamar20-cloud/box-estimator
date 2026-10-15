@@ -80,11 +80,11 @@ function makeEnv(opts) {
   sb.clearTimeout = function () {};
   sb.setInterval = function () { return 0; };
   sb.clearInterval = function () {};
-  sb.confirm = function (m) { confirms.push(String(m)); return opts.confirm === undefined ? true : opts.confirm; };
-  sb.prompt = function () { return null; };
-  /* js/dialogs.js needs a real DOM: the callbacks follow the stubbed confirm() / prompt() */
-  sb.askConfirm = function (m, o, y, n) { if (sb.confirm(m)) { if (y) y(); } else if (n) n(); };
-  sb.askPrompt = function (m, d, o, v, c) { var r = sb.prompt(m, d); if (r === null || r === undefined) { if (c) c(); } else if (v) v(r); };
+  /* the app asks through askConfirm / askPrompt (js/dialogs.js); here they answer at once (opts.confirm: true = yes) */
+  sb.askConfirm = function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } confirms.push(String(m)); if (opts.confirm === undefined ? true : opts.confirm) { if (y) y(); } else if (n) n(); };
+  sb.askPrompt = function (m, d, o, v, c) { if (typeof o === 'function') { c = v; v = o; } if (c) c(); };
+  sb.confirm = function () { throw new Error('confirm() called'); };
+  sb.prompt = function () { throw new Error('prompt() called'); };
   sb.alert = function () { throw new Error('alert() called'); };
   sb.FileReader = function () {};
   sb.__toasts = toasts;

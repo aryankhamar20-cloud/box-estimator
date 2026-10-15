@@ -789,7 +789,7 @@ function toggleBomRow(idx) {
   sub.className = open ? 'bom-subrow open' : 'bom-subrow';
   if (main) main.setAttribute('aria-expanded', open ? 'true' : 'false');          // the chevron is drawn by CSS from aria-expanded
 }
-function loadAndBuild(id) { if (!_need('edit_masters')) return; if (!newQuote()) return; if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }
+function loadAndBuild(id) { if (!_need('edit_masters')) return; newQuote(false, function () { if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }); }   /* newQuote asks first when the estimate has unsaved changes; the rest runs after it agrees */
 function cloneBom(id) { if (!_need('edit_masters')) return;
   var t = gBom(id); if (!t) return;
   var tc = JSON.parse(JSON.stringify(t)), taken = {}, base = 'Copy of ' + t.n, n = base, i = 2;

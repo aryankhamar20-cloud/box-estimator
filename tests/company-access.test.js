@@ -75,7 +75,7 @@ function makeEnv() {
     setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {},
     requestAnimationFrame: function (f) { timers.push(f); return 1; },
-    confirm: function () { return true; }, prompt: function () { return ''; }, alert: function () {},
+    askConfirm: function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); }, askPrompt: function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); },
     getComputedStyle: function () { return { display: 'block' }; },
     Image: function () { return {}; }, FileReader: function () { return {}; },
     URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
@@ -258,7 +258,7 @@ t('admin: add company through the dialog, then archive and restore', function ()
 t('Q2-H3: user management is admin-only inside deleteUser / openAddUser / openEditUser / the save handler; a manager cannot make anybody admin', function () {
   ['um', 'uu'].forEach(function (who) {
     var E = fresh();
-    E.run('go = function () {}; _saveUsers = function () { return true; }; confirm = function () { return true; };');
+    E.run('go = function () {}; _saveUsers = function () { return true; };');
     asUser(E, who);
     var n = E.run('USERS.length');
     E.run('deleteUser("un")'); eq(E.run('USERS.length'), n, who + ': deleted a user');
@@ -521,8 +521,7 @@ t('removed settings are not stored, not loaded and the stale preference keys are
   // old preference keys are removed on start
   E.store.ms_uishape = 'sharp'; E.store.ms_bstyle = 'glass'; E.store.ms_anim = 'off'; E.store.ms_font = 'mono'; E.store.ms_density = 'compact'; E.store.ms_sidebar = 'show';
   E.run('loadUIPrefs()');
-  ['ms_uishape', 'ms_bstyle', 'ms_anim', 'ms_font', 'ms_density'].forEach(function (k) { ok(!(k in E.store), k + ' still stored'); });
-  eq(E.store.ms_sidebar, 'show', 'sidebar preference must stay');
+  ['ms_uishape', 'ms_bstyle', 'ms_anim', 'ms_font', 'ms_density', 'ms_sidebar'].forEach(function (k) { ok(!(k in E.store), k + ' still stored'); });   // ms_sidebar: the Sidebar Mode setting was dead and is gone
   var src = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
   ['ms_uishape\'', 'applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyFontFamily', 'applyDensity', 'co-show-gst', 'co-round\''].forEach(function (x) {
     var i = src.indexOf(x); ok(i < 0 || /removeItem|forEach\(function\(k\)/.test(src.slice(i - 120, i + 120)), x + ' still used in app.js');
