@@ -183,6 +183,9 @@
      starting with TAB / CR, is read as a formula by Excel / Sheets / Calc. */
   var FORMULA = /^(?:[\t\r]|[\s\u0000-\u001f\u007f\u00a0\u200b-\u200f\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20])/;
   var PURE_NUM = /^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$/;
+  /* a phone number such as "+91 98765 43210" or "+91-22-1234 5678": a plus sign, a digit, then only digits, blanks, dots, dashes and
+     brackets. It holds no letter and no operator, so spreadsheets cannot run it as a formula and it keeps its leading plus. */
+  var PHONE_LIKE = /^\+\s?\d[\d\s.\-()]*$/;
   var SEPS = { ',': 1, ';': 1, '\t': 1, '|': 1 };
 
   function csvCell(v, sep) {
@@ -193,7 +196,7 @@
     else if (typeof v === 'boolean') s = v ? 'true' : 'false';
     else if (v instanceof Date) s = isNaN(v.getTime()) ? '' : v.toISOString();
     else s = String(v);
-    if (!isNum && FORMULA.test(s) && !PURE_NUM.test(s)) s = "'" + s;
+    if (!isNum && FORMULA.test(s) && !PURE_NUM.test(s) && !PHONE_LIKE.test(s)) s = "'" + s;
     var sp = SEPS[sep] === 1 ? sep : ',';
     if (s.indexOf('"') >= 0 || s.indexOf(sp) >= 0 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0) {
       s = '"' + s.replace(/"/g, '""') + '"';

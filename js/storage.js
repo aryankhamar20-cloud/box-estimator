@@ -26,6 +26,7 @@ var _lastPersistOk = true;
 var _loadedKey = null;         // db key the revision below belongs to
 var _loadedStamp = null;       // revision of the blob this tab loaded, or last wrote
 var _tabStale = false;         // another tab saved newer data: this tab must not write
+var _persistSeq = 0;           // counts saves and loads: caches of derived numbers (dashboard price coverage) are valid for one value
 
 function _isTransient(k) { return k === 'cats' || k.charAt(0) === '_'; }
 function _oneToast(id, msg, type, ms) {
@@ -42,6 +43,40 @@ function _need(action, what) {
   if (typeof toast === 'function') toast(what ? what : (action === 'delete_masters' || action === 'manage_users' ? 'Only an administrator can do this.' : 'Your role cannot do this.'), 'warning');
   return false;
 }
+
+/* ONE way to change saved data (Q3-6). commit(mutateFn, undoFn): apply the change in memory, save it, and when the browser refuses
+   the save (storage full, another tab newer, damaged key) put everything back with undoFn and say so. Returns true only when the
+   change is saved; on false the caller keeps its dialog open and does not report success.
+     mutateFn  does the change; it may throw (also undone)
+     undoFn    restores exactly what mutateFn changed (use _saveFields / _restoreFields / saved array references)
+     what      optional words for the message ("the brand", "the price") */
+function commit(mutateFn, undoFn, what) {
+  var applied = false;
+  function undo() { try { if (typeof undoFn === 'function') undoFn(); } catch (e2) { console.error('undo failed:', e2); } }
+  try { mutateFn(); applied = true; }
+  catch (e) {
+    undo();
+    console.error('change failed:', e);
+    if (typeof toast === 'function') toast('Could not apply the change: ' + (e && e.message ? e.message : e), 6000, 'error');
+    return false;
+  }
+  if (persistDB()) return true;
+  undo();
+  if (typeof toast === 'function') toast('Not saved: ' + (what ? what + ' was' : 'the change was') + ' put back as it was. ' + (isTabStale() ? 'Reload this page first (data changed in another tab).' : 'See the message above (storage full or blocked).'), 7000, 'error');
+  return false;
+}
+/* small helpers for the undo side: remember some fields of one record, put them back later */
+function _saveFields(obj, fields) {
+  var s = {};
+  (fields || Object.keys(obj || {})).forEach(function (k) { s[k] = { had: Object.prototype.hasOwnProperty.call(obj, k), v: obj[k] }; });
+  return s;
+}
+function _restoreFields(obj, saved) {
+  Object.keys(saved || {}).forEach(function (k) { if (saved[k].had) obj[k] = saved[k].v; else delete obj[k]; });
+}
+/* one price cell: remember / put back (a missing price is "no key") */
+function _savePrice(key) { return { key: key, had: Object.prototype.hasOwnProperty.call(DB.prices, key), v: DB.prices[key] }; }
+function _restorePrice(sv) { if (sv.had) DB.prices[sv.key] = sv.v; else delete DB.prices[sv.key]; }
 
 /* ── low-level read / write with visible errors ─────────────────── */
 function lsWrite(key, text, what) {
@@ -160,7 +195,7 @@ function _migrateDB() {
     if (p.spec === undefined) p.spec = '';
     if (p.on === undefined) p.on = 1;
   });
-  DB.product_cats = DB.product_cats || [];
+  if (!Array.isArray(DB.product_cats)) DB.product_cats = [];
   /* a product with no category would be invisible in the Price Matrix / Add Price: it goes to "Uncategorised" */
   DB.products.forEach(function (p) { if (typeof p.cat !== 'string' || !p.cat.trim()) p.cat = SU.UNCAT; });
   DB.products.forEach(function (p) { if (p.cat && DB.product_cats.indexOf(p.cat) < 0) DB.product_cats.push(p.cat); });
@@ -247,6 +282,7 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
 
 /* ── save ───────────────────────────────────────────────────────── */
 function persistDB() {
+  _persistSeq++;
   if (tabConflictNow()) { _lastPersistOk = false; return false; }
   try {
     var now = new Date().toISOString();
@@ -296,6 +332,7 @@ function _own(o, k) { return (o !== null && typeof o === 'object' && Object.prot
 function _isPlain(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
 
 function restoreDB() {
+  _persistSeq++;
   _resetDBCollections();
   var now = new Date().toISOString();
   _clearTabStale();
@@ -320,11 +357,14 @@ function restoreDB() {
     (snap.customBoms || []).forEach(function (b) { if (b && b.id && !DB.boms.find(function (x) { return x.id === b.id; })) { if (!b.items) b.items = []; DB.boms.push(b); } });
     (snap.brands_custom || []).forEach(function (cb) { if (cb && cb.id && !DB.brands.find(function (b) { return b.id === cb.id; })) DB.brands.push(cb); });
   }
+  var san = _sanitiseCollections();
+  if (san.dropped) _reportSanitised(san, res.raw);
   // customer documents: new store { customerId: { docId: dataURL } }, with fallbacks for the two older layouts
   var dres = readJSONKey(_ckey('docs'), 'object'), store = (dres.ok && _isPlain(dres.value)) ? dres.value : {};
   var oldStore = {};
   try { var r2 = localStorage.getItem('ms_docs'); if (r2) oldStore = Safe.parseJSON(r2, {}); } catch (e) { oldStore = {}; }
   if (!_isPlain(oldStore)) oldStore = {};
+  var badDocs = 0;
   DB.customers.forEach(function (c) {
     (c.documents || []).forEach(function (d, i) {
       if (d.data && typeof d.data === 'string' && d.data.indexOf('__docref__:') === 0) d.data = null;
@@ -332,9 +372,12 @@ function restoreDB() {
       var v = _own(_own(store, c.id), d.id);
       if (!v && (d.hasData || d.data === null)) v = _own(store, c.id + '_' + i) || _own(oldStore, c.id + '_' + i);
       if (v && typeof v === 'string') d.data = v;
+      /* a stored file must still be a real PDF / PNG / JPEG / WebP of an allowed size (Q3-13f): anything else is dropped, never kept */
+      if (d.data && !(typeof d.data === 'string' && SU.checkDataUrl(d.data, SU.DOC_MIMES, SU.MAX_DOC_DATA_CHARS).ok)) { d.data = null; badDocs++; }
       delete d.hasData;
     });
   });
+  if (badDocs) setTimeout(function () { toast(badDocs + ' customer document file' + (badDocs === 1 ? ' was' : 's were') + ' removed when loading: not a real PDF, PNG, JPEG or WebP (or too large). The document entr' + (badDocs === 1 ? 'y' : 'ies') + ' stay without a file.', 10000, 'warning'); }, 600);
   _migrateDB();
   _normaliseSalesDataSafe();
   _stampRecords(snap._savedAt || now, true);
@@ -342,6 +385,63 @@ function restoreDB() {
   _seedUidSafe();
   return true;
 }
+/* Q3-12: valid JSON can still hold rubbish ({"brands":[null,5,{}]}). Entries of the record lists must be plain objects with a safe
+   id (SU.isSafeId); the lists of text must hold text; inside records, item lists must be lists of objects. Returns how many
+   entries were dropped, per list, so the user is told and the original text is kept aside (_reportSanitised). */
+function _sanitiseCollections() {
+  var dropped = 0, by = {};
+  function drop(name, n) { if (n > 0) { dropped += n; by[name] = (by[name] || 0) + n; } }
+  RECORD_COLLECTIONS.forEach(function (coll) {
+    var arr = DB[coll];
+    if (!Array.isArray(arr)) { DB[coll] = []; return; }
+    var keep = arr.filter(function (r) { return _isPlain(r) && SU.isSafeId(r.id); });
+    drop(coll, arr.length - keep.length);
+    DB[coll] = keep;
+  });
+  if (!Array.isArray(DB.activity)) DB.activity = [];
+  else { var a0 = DB.activity.length; DB.activity = DB.activity.filter(function (r) { return _isPlain(r); }); drop('activity', a0 - DB.activity.length); }
+  ['bomGroups', 'product_cats', 'units'].forEach(function (k) {
+    if (!Array.isArray(DB[k])) return;
+    var n0 = DB[k].length;
+    DB[k] = DB[k].filter(function (x) { return typeof x === 'string' && x.trim() !== ''; });
+    drop(k, n0 - DB[k].length);
+  });
+  function plainList(holder, field, name) {
+    if (holder[field] === undefined) return;
+    if (!Array.isArray(holder[field])) { holder[field] = []; return; }
+    var n0 = holder[field].length;
+    holder[field] = holder[field].filter(_isPlain);
+    drop(name, n0 - holder[field].length);
+  }
+  DB.boms.forEach(function (b) { plainList(b, 'items', 'boms.items'); if (b.tags !== undefined && !Array.isArray(b.tags)) b.tags = []; });
+  DB.customers.forEach(function (c) { plainList(c, 'documents', 'customers.documents'); });
+  ['quotes', 'invoices', 'purchases'].forEach(function (coll) {
+    DB[coll].forEach(function (r) {
+      plainList(r, 'items', coll + '.items'); plainList(r, 'boms', coll + '.boms');
+      (r.boms || []).forEach(function (b) { plainList(b, 'items', coll + '.items'); });
+    });
+  });
+  if (!_isPlain(DB.prices)) DB.prices = {};
+  return { dropped: dropped, by: by };
+}
+/* tell the user and keep the untouched text aside as <db key>_corrupt_<time> (Settings > Data lists it) */
+function _reportSanitised(san, raw) {
+  var copyKey = null;
+  try {
+    var keys = [], key = _ckey('db');
+    for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    var plan = SU.quarantinePlan(key, raw, keys, function (k) { return localStorage.getItem(k); }, Date.now());
+    if (plan.reuse) copyKey = plan.copyKey;
+    else if (typeof raw === 'string' && lsWrite(plan.copyKey, raw, 'a copy of the damaged data')) copyKey = plan.copyKey;
+  } catch (e) { copyKey = null; }
+  var parts = Object.keys(san.by).map(function (k) { return san.by[k] + ' in ' + k; }).join(', ');
+  var msg = san.dropped + ' damaged entr' + (san.dropped === 1 ? 'y' : 'ies') + ' (' + parts + ') could not be used and ' + (san.dropped === 1 ? 'was' : 'were') + ' left out when loading. ' +
+    (copyKey ? 'The original data was kept as ' + SU.qt(copyKey) + ' (Settings > Data).' : 'A copy of the original could NOT be kept (browser storage is full).');
+  console.warn(msg);
+  setTimeout(function () { toast(msg, 14000, 'warning'); }, 600);
+  _lastSanitised = { dropped: san.dropped, by: san.by, copyKey: copyKey };
+}
+var _lastSanitised = null;
 function _docStoreOf(customers) {
   var s = Object.create(null);
   (customers || []).forEach(function (c) { (c.documents || []).forEach(function (d) { if (d.data) (s[c.id] = s[c.id] || {})[d.id] = d.data; }); });
@@ -423,7 +523,7 @@ function importDataJSON() {
   inp.click();
 }
 
-var _pendingImport = null;
+var _pendingImport = null, _pendingImportRisk = null;
 function processImportText(text, fname) {
   if (!_adminOnly()) return;
   var res = SU.validateBackup(text, { validateMasters: (typeof validateMasters === 'function') ? validateMasters : null, currentMasterIssues: _currentMasterIssues() });
@@ -431,17 +531,25 @@ function processImportText(text, fname) {
   _pendingImport = res.data;
   var c = res.counts;
   var mm = SU.companyMismatch(res.data.meta, CURRENT_COMPANY_ID, CO.name);
-  var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length };
-  var lines = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].map(function (k) {
-    return '<tr><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(cur[k] != null ? cur[k] : DB[k] ? DB[k].length : 0) + '</td><td class="td-r"><b>' + Safe.num(c[k]) + '</b></td></tr>';
+  var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length, pricelists: (DB.pricelists || []).length };
+  var risk = SU.importRisk(cur, c), riskKeys = {};
+  risk.shrink.forEach(function (x) { riskKeys[x.key] = 1; }); risk.zero.forEach(function (k) { riskKeys[k] = 1; });
+  var lines = SU.IMPORT_ENTITIES.map(function (k) {
+    var now = cur[k] != null ? cur[k] : (DB[k] ? DB[k].length : 0), inFile = c[k] || 0, diff = inFile - now;
+    return '<tr' + (riskKeys[k] ? ' style="color:#B42318;font-weight:700"' : '') + '><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(now) + '</td><td class="td-r"><b>' + Safe.num(inFile) + '</b></td><td class="td-r">' + (diff === 0 ? '-' : (diff > 0 ? '+' : '') + Safe.num(diff)) + '</td></tr>';
   }).join('');
   var meta = res.data.meta || {};
-  var body = '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+  _pendingImportRisk = risk.needs ? risk : null;
+  var riskBox = !risk.needs ? '' : '<div class="notice" style="margin-bottom:10px;border-color:#B42318;background:#FEF3F2;color:#7A271A"><b>This file would remove data.</b> ' +
+    risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ') +
+    (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div>';
+  var body = riskBox + '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="mod-table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
       '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +
       '<tr><td>You are in</td><td><b>' + Safe.esc(CO.name || '') + '</b></td><td>' + Safe.esc(CURRENT_COMPANY_ID || '-') + '</td></tr></tbody></table>' +
     (mm.differs ? '<div class="notice" style="margin-bottom:10px"><b>This backup belongs to a different company.</b> Importing it replaces the data and the profile (name, address, bank, GSTIN) of ' + Safe.esc(CO.name || '') + ' with those of ' + Safe.esc(meta.companyName || 'the other company') + '. You will be asked to confirm once more.</div>' : '') +
-    '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th></tr></thead><tbody>' + lines + '</tbody></table>' +
+    '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th><th class="td-r">Change</th></tr></thead><tbody>' + lines + '</tbody></table>' +
     _issueList('Warnings', res.warnings);
   openDlg('Import backup', body, function () { _applyImportPending(fname); }, { ok: 'Replace all data', width: '560px' });
 }
@@ -474,6 +582,7 @@ function _normaliseSalesDataStrict() {
   _normaliseSalesData();
 }
 function _applyBackupData(data) {
+  _persistSeq++;
   var d = data.db;
   _resetDBCollections();
   Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
@@ -491,9 +600,14 @@ function _applyBackupData(data) {
   _seedUidSafe();
 }
 function _applyImportPending(fname) {
-  if (!_adminOnly()) { _pendingImport = null; return; }
-  var data = _pendingImport; _pendingImport = null;
+  if (!_adminOnly()) { _pendingImport = null; _pendingImportRisk = null; return; }
+  var data = _pendingImport;
   if (!data) return;
+  if (_pendingImportRisk) {
+    var rk = document.getElementById('imp-risk-ok');
+    if (!rk || !rk.checked) { toast('This file would remove data. Tick the red box to confirm, or cancel.', 6000, 'warning'); return; }   // the dialog stays open
+  }
+  _pendingImport = null; _pendingImportRisk = null;
   var mm = SU.companyMismatch(data.meta, CURRENT_COMPANY_ID, CO.name);
   if (mm.differs && !confirm('This backup is from "' + ((data.meta && data.meta.companyName) || 'another company') + '" (' + ((data.meta && data.meta.companyId) || 'no id') + '), but you are in "' + (CO.name || '') + '".\n\nImporting REPLACES the data AND the company profile of "' + (CO.name || '') + '".\n\nReplace anyway?')) { closeMo(); toast('Import cancelled - nothing was changed.', 4000, 'info'); return; }
   var before = buildBackup(), prevLogo = CO.logoData;

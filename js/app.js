@@ -98,6 +98,8 @@ function _loadCompanies() {
   var act = activeCompanies();
   if (!act.length) { COMPANIES[0].archived = false; act = [COMPANIES[0]]; _saveCompanies(); }
   if (!CURRENT_COMPANY_ID || !act.some(function(c){return c.id===CURRENT_COMPANY_ID;})) CURRENT_COMPANY_ID = act[0].id;
+  /* the "last company" memory may point at a company that no longer exists (e.g. the company list was rebuilt): forget it */
+  try { var _lc=localStorage.getItem('ms_last_company'); if(_lc && !act.some(function(c){return c.id===_lc;})) localStorage.removeItem('ms_last_company'); } catch(e){}
 }
 function _saveUsers() { return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
 /* Why USERS looks the way it does:  absent = ms_users was never written (first run) | ok | empty = the list exists but holds
@@ -238,6 +240,8 @@ function removeCompany(cid) {
       var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
       if ((document.getElementById('rc-confirm').value||'').trim()!==cc.name.trim()) { toast('The name does not match.','warning'); return; }
       cc.archived = true; cc.archivedAt = new Date().toISOString();
+      /* remember who belonged to it, so Restore can put them back (Q3-13f) */
+      cc.archivedMembers = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cc.id)>=0; }).map(function(u){ return u.id; });
       USERS.forEach(function(u){ u.companyIds=(u.companyIds||[]).filter(function(x){return x!==cc.id;}); });
       _saveCompanies(); _saveUsers(); closeMo();
       if (CURRENT_COMPANY_ID===cc.id) switchCompany(activeCompanies()[0].id); else { _updateHeaderUser(); go('companies'); }
@@ -247,8 +251,13 @@ function removeCompany(cid) {
 function restoreCompany(cid) {
   if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
-  c.archived=false; delete c.archivedAt; _saveCompanies(); _updateHeaderUser(); go('companies');
-  toast('Company restored. Add users to it on the Users page.',5000,'success');
+  var back=[];
+  (Array.isArray(c.archivedMembers)?c.archivedMembers:[]).forEach(function(uid_){
+    var u=USERS.find(function(x){return x.id===uid_;});
+    if(u){ if(!Array.isArray(u.companyIds)) u.companyIds=[]; if(u.companyIds.indexOf(c.id)<0){ u.companyIds.push(c.id); back.push(u.name); } }
+  });
+  c.archived=false; delete c.archivedAt; delete c.archivedMembers; _saveCompanies(); if(back.length) _saveUsers(); _updateHeaderUser(); go('companies');
+  toast(back.length?'Company restored. '+back.length+' user'+(back.length===1?'':'s')+' got access again ('+back.slice(0,4).join(', ')+(back.length>4?' +'+(back.length-4)+' more':'')+'). Change this on the Users page.':'Company restored. Add users to it on the Users page.',7000,'success');
 }
 function closeCompanyDropdown() { var d=document.getElementById('co-dd'); if(d) d.style.display='none'; }
 function toggleCompanyDropdown() {
@@ -869,19 +878,33 @@ const aB   = () => DB.brands.filter(b => b.on);
 
 /* Cost rate of a BOM item inside a quote / the editor.
    Order: cr (user override, kept) -> rate (price frozen when the row was added / the quote was saved,
-   0 is a valid frozen value) -> today's price matrix (only for rows that never had a rate). */
+   0 is a valid frozen value) -> today's price matrix (only for rows that never had a rate).
+   A row only has `cr` when a rate was typed by hand, or when it came from a template item with a FIXED rate (see tmplRate). */
 function effRate(item) {
   if (!item) return 0;
   if (item.cr !== null && item.cr !== undefined && item.cr !== '' && !isNaN(+item.cr)) return Math.max(0, +item.cr);
   if (item.rate !== null && item.rate !== undefined && item.rate !== '' && !isNaN(+item.rate)) return Math.max(0, +item.rate);
   return gP(item.bid, item.pid);
 }
-/* Cost rate of a BOM TEMPLATE item (DB.boms[].items[]): its own override `rate` (> 0), else the price matrix.
-   Same rule is used when a template is loaded into a quote, so preview = card = quote. */
+/* Cost rate of a BOM TEMPLATE item (DB.boms[].items[]) - the same rule everywhere (preview = card = quote = builder):
+     1. fixedRate:true and rate > 0   -> that rate (a price somebody typed on purpose: it ignores the matrix)
+     2. the price matrix (brand + product)
+     3. no matrix price yet: the older stored `rate` of the item, if any (legacy fallback), else 0
+   `rate` WITHOUT fixedRate is never an override: it only fills in when the matrix has no price. */
 function tmplRate(i) {
   if (!i) return 0;
-  if (i.rate !== null && i.rate !== undefined && i.rate !== '' && !isNaN(+i.rate) && +i.rate > 0) return +i.rate;
-  return gP(i.bid, i.pid);
+  var r = (i.rate !== null && i.rate !== undefined && i.rate !== '' && !isNaN(+i.rate) && +i.rate > 0) ? +i.rate : 0;
+  if (r && i.fixedRate === true) return r;
+  var m = gP(i.bid, i.pid);
+  return m > 0 ? m : r;
+}
+/* where the price of a template item comes from: 'fixed' | 'matrix' | 'template' (older stored rate, matrix has no price) | 'none' */
+function tmplSource(i) {
+  if (!i) return 'none';
+  var r = (i.rate !== null && i.rate !== undefined && i.rate !== '' && !isNaN(+i.rate) && +i.rate > 0) ? +i.rate : 0;
+  if (r && i.fixedRate === true) return 'fixed';
+  if (gP(i.bid, i.pid) > 0) return 'matrix';
+  return r ? 'template' : 'none';
 }
 function tmplCost(t) {
   return round2(((t && t.items) || []).reduce(function (s, i) { return s + round2(tmplRate(i) * (+i.qty || 0)); }, 0));
@@ -1312,7 +1335,7 @@ function rDash() {
       </div>
       ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
-        var act=Object.keys(DB.prices).filter(function(k){return pr.some(function(pp){return k.endsWith('_'+pp.id);});}).length;
+        var act=priceCoverage()[cat]||0;      // computed once per render in masters.js (O(prices)), not once per category x price x product
         var tot=pr.length*ab.length;
         var pct=tot?(act/tot*100):0;
         return '<div class="mb3">'+
@@ -2663,7 +2686,7 @@ function rProfile() {
 
           '<div style="display:flex;flex-direction:column;gap:10px">'+
             '<div>'+
-              '<span class="lbl">Upload Logo (PNG, JPG, SVG)</span>'+
+              '<span class="lbl">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
               '<label style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--s2);border:1.5px dashed var(--bdr);border-radius:var(--r2);cursor:pointer;margin-top:4px;transition:.13s;font-size:13px;color:var(--t2)" onmouseover="this.style.borderColor=\'var(--A)\';this.style.background=\'var(--Alt)\'" onmouseout="this.style.borderColor=\'var(--bdr)\';this.style.background=\'var(--s2)\'">'+
                 '<span style="font-size:18px"></span>'+
                 '<span>Click to choose file or drag &amp; drop</span>'+
@@ -2706,7 +2729,7 @@ function rProfile() {
           '<div style="font-weight:700;margin-bottom:5px;color:var(--B)"> Tips</div>'+
           '<ul style="padding-left:16px;margin:0">'+
             '<li>Company Name and Address appear on every print header</li>'+
-            '<li>Logo supports PNG, JPG, SVG — max ~2MB recommended</li>'+
+            '<li>Logo: PNG, JPG or WebP (an SVG is converted to PNG), up to 3 MB; it is resized to fit</li>'+
             '<li>GSTIN appears below phone number in the footer</li>'+
             '<li>Bank details print on the quotation footer</li>'+
             '<li>Changes apply to all future prints immediately</li>'+
@@ -2776,7 +2799,13 @@ function saveCoProfile(){
   if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
-  if(!String(CO.name||'').trim()){toast('Company name is required.','warning');return;}
+  var _nm=String(CO.name||'').trim().replace(/\s+/g,' ');
+  if(!_nm){toast('Company name is required.','warning');return;}
+  if(_nm.length>80){toast('Company name can have at most 80 characters (it has '+_nm.length+').','warning');return;}
+  var _pf=String(CO.quotePrefx==null?'':CO.quotePrefx).trim();
+  if(!/^[A-Za-z0-9-]{1,8}$/.test(_pf)){toast('Quote prefix: 1 to 8 letters, digits or "-" (for example Q or MS-).','warning');return;}
+  CO.name=_nm; CO.quotePrefx=_pf;
+  var _gs=String(CO.gstin||'').trim().toUpperCase(); CO.gstin=_gs;
   var wantLogo=CO.logoData||'', oldLogo='';
   try{oldLogo=localStorage.getItem(_ckey('co_logo'))||'';}catch(e){}
   var logoOk=true;
@@ -2792,6 +2821,7 @@ function saveCoProfile(){
   // keep the company list (header, switcher) in step with the profile
   var rec=COMPANIES.find(function(c){return c.id===CURRENT_COMPANY_ID;});
   if(rec){ ['name','tagline','address','phone','email','gstin','website','quotePrefx'].forEach(function(k){rec[k]=CO[k]||'';}); _saveCompanies(); _updateHeaderUser(); }   // COMPANIES is the source of truth for these (loadCoFromCompany)
+  if(_gs&&!SU.checkGSTIN(_gs)) setTimeout(function(){toast('Please check the GSTIN: it should be 15 characters, for example 24AAAAA0000A1Z5.',9000,'warning');},400);
   if(logoOk) toast('Company Profile saved',3000,'success');
   else toast('Profile saved, but the logo could NOT be saved (browser storage is full). The previous logo was kept.',9000,'error');
   var hprev=document.getElementById('co-hdr-preview');
@@ -2839,20 +2869,21 @@ function uploadLogo(input) {
     var raw = e.target.result;
     var img = new Image();
     img.onload = function() {
+      /* the picture must really decode: a text file renamed .png never gets here with a size */
+      if (!(img.naturalWidth > 0) || !(img.naturalHeight > 0)) { toast('That file is not a usable logo image (it has no width or height). Use PNG, JPG or WebP.', 'warning'); return; }
       var canvas = document.createElement('canvas');
       var mH = 200, mW = 400;
       var ratio = Math.min(mW / img.width, mH / img.height, 1);
       canvas.width  = Math.round(img.width  * ratio);
       canvas.height = Math.round(img.height * ratio);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      CO.logoData = canvas.toDataURL('image/png', 0.85);
+      var out = canvas.toDataURL('image/png', 0.85);
+      if (!validLogoDataUrl(out)) { toast('That image could not be converted to a PNG logo. Try another file.', 'warning'); return; }
+      CO.logoData = out;
       applyLogoPreview();
     };
-    // the picture could not be decoded: keep the original only when it is a plain png / jpeg / webp data URL
-    img.onerror = function() {
-      if (!SafeUI.logoSrc(raw)) { toast('That file is not a usable logo image (use PNG, JPG or WEBP).', 'warning'); return; }
-      CO.logoData = raw; applyLogoPreview();
-    };
+    // the picture could not be decoded at all: it is NOT accepted (no fallback to the raw file)
+    img.onerror = function() { toast('That file could not be read as an image. Use a real PNG, JPG or WebP picture.', 'warning'); };
     // REVIEW-accepted: raw is the data URL of the file the user just picked; it is only decoded by an off-screen Image
     // (to be redrawn as PNG on a canvas), never inserted into the page, and only an image/* data URL is accepted.
     if (!/^data:image\//i.test(String(raw))) { toast('That file is not an image.', 'warning'); return; }
@@ -3012,28 +3043,70 @@ function zeroRateItems(boms){
   });
   return out;
 }
-/* BOM template item -> editor item. The template's own rate becomes the override (cr); rate = today's matrix price. */
+/* BOM template item -> editor item. Only a FIXED template rate becomes the override (cr); every other item starts at today's
+   matrix price (rate), or at the template's older stored rate when the matrix has no price for it. */
 function itemFromTmpl(i){
-  var ov=(i.rate!==null&&i.rate!==undefined&&i.rate!==''&&!isNaN(+i.rate)&&+i.rate>0)?+i.rate:null;
-  return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:ov,rate:gP(i.bid,i.pid),mr:numOr(i.mr,null),note:i.note||''};
+  var tr=(i.rate!==null&&i.rate!==undefined&&i.rate!==''&&!isNaN(+i.rate)&&+i.rate>0)?+i.rate:0;
+  var fixed=!!(tr&&i.fixedRate===true), m=gP(i.bid,i.pid);
+  return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:fixed?tr:null,rate:m>0?m:(fixed?m:tr),mr:numOr(i.mr,null),note:i.note||''};
 }
-/* quote item -> template item: keeps the hand-typed rate (as `rate`), the item markup (`mr`) and the note */
+/* quote item -> template item: a hand-typed rate (cr) becomes a FIXED template rate (rate + fixedRate), plus the item markup (`mr`) and the note */
 function tmplItemFromQuoteItem(it){
   var o={pid:it.pid,bid:it.bid,qty:it.qty};
-  if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr)&&+it.cr>0)o.rate=+it.cr;
+  if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr)&&+it.cr>0){o.rate=+it.cr;o.fixedRate=true;}
   if(it.mr!==null&&it.mr!==undefined&&it.mr!==''&&!isNaN(+it.mr))o.mr=+it.mr;
   if(it.note)o.note=it.note;
   return o;
 }
-/* Explicit "Refresh prices": re-read the price matrix into every row. Hand-typed rates (cr) are kept. */
+/* Explicit "Refresh prices": re-read the price matrix into every row. Rows with a hand-typed / fixed rate (cr) keep it unless the
+   user ticks "clear" in the one dialog. Nothing happens (and nothing is marked changed) when there is nothing to change. */
+function _refreshPlan(clearOverrides){
+  var plan={rows:0,changed:0,cleared:0,kept:0,noPrice:0,changes:[]};
+  (BLD.boms||[]).forEach(function(b){(b.items||[]).forEach(function(it){
+    plan.rows++;
+    var hasCr=it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr);
+    var np=gP(it.bid,it.pid), newCr=it.cr, newRate=it.rate;
+    if(hasCr){
+      /* a hand-typed / fixed rate stays unless the user asked to clear it AND the matrix has a price to fall back on */
+      if(!clearOverrides||!(np>0)){ plan.kept++; if(clearOverrides) plan.noPrice++; return; }
+      newCr=null; newRate=np; plan.cleared++;
+    } else {
+      if(!(np>0)){ plan.noPrice++; return; }     // the matrix has no price: the row keeps the rate it has
+      newRate=np;
+    }
+    var before=effRate(it), after=newCr!==null&&newCr!==undefined?Math.max(0,+newCr):Math.max(0,+newRate||0);
+    if(after!==before) plan.changed++;
+    if(after!==before||newRate!==it.rate||newCr!==it.cr) plan.changes.push({it:it,cr:newCr,rate:newRate});
+  });});
+  return plan;
+}
 function refreshPrices(){
   if(!BLD||!BLD.boms||!BLD.boms.length) return;
-  if(!confirm('Re-read all rates from the current Price Matrix?\n\nThis changes the quote total. Rates you typed by hand are kept.')) return;
+  var ov=0; BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr))ov++;});});
+  openDlg('Refresh prices',
+    '<div class="notice">Re-read every rate from the current Price Matrix. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
+    (ov?'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="rp-clear" style="margin-top:3px"><span><b>Also clear the '+Safe.num(ov)+' hand-typed or fixed rate'+(ov===1?'':'s')+'</b> and use the matrix price for those rows too.<br><span class="tx-xs tx-m">Left unticked, those rows keep their rate.</span></span></label>'
+       :'<div class="tx-sm tx-m" style="margin-top:10px">No row has a hand-typed rate.</div>'),
+    function(){ var c=document.getElementById('rp-clear'); var clr=!!(c&&c.checked); closeMo(); applyRefreshPrices(clr); },
+    {ok:'Refresh prices',width:'460px',tall:false});
+}
+function applyRefreshPrices(clearOverrides){
+  if(!BLD||!BLD.boms||!BLD.boms.length) return;
+  var plan=_refreshPlan(!!clearOverrides);
+  if(!plan.changes.length){
+    toast('Nothing changed: all '+plan.rows+' row'+(plan.rows===1?'':'s')+' already match the Price Matrix'+(plan.kept?' ('+plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept)':'')+'.',5000,'info');
+    return;
+  }
+  var costBefore=calcQuoteTotals(BLD).cost;
   bldSnap('Refresh prices');
-  var n=0;
-  BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){var np=gP(it.bid,it.pid);if(it.rate!==np){it.rate=np;n++;}});});
+  plan.changes.forEach(function(c){c.it.cr=c.cr;c.it.rate=c.rate;});
+  var costAfter=calcQuoteTotals(BLD).cost;
   go('build');
-  toast(n?'\u2713 '+n+' rate'+(n!==1?'s':'')+' updated from the Price Matrix':'Prices already match the Price Matrix');
+  var parts=[plan.changed+' row'+(plan.changed===1?'':'s')+' now use a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
+  if(plan.cleared) parts.push(plan.cleared+' hand-typed rate'+(plan.cleared===1?'':'s')+' cleared');
+  if(plan.kept) parts.push(plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept');
+  if(plan.noPrice) parts.push(plan.noPrice+' row'+(plan.noPrice===1?' has':'s have')+' no matrix price and '+(plan.noPrice===1?'was':'were')+' left as '+(plan.noPrice===1?'it was':'they were'));
+  toast('Prices refreshed: '+parts.join('; ')+'. Save to keep.',9000,plan.changed?'success':'info');
 }
 function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
@@ -3500,8 +3573,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
 function bldGstRate() { return totalsOpts(BLD).gstRate; }
 function gstLabel() { return 'Add GST @ ' + bldGstRate() + '%'; }
 function setGst(on) {
+  bldSnapDebounced('Set GST');            // the snapshot is taken BEFORE the change
   BLD.gst = !!on;
-  bldSnapDebounced('Set GST');
   autoSaveSchedule();
   updSum();
 }
@@ -3718,8 +3791,8 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 /* Charges / discount setters: update the numbers only - never re-render rows or touch the focused input. */
 function setCharge(key, val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
+  bldSnapDebounced('Set ' + key);         // before the change, so Ctrl+Z brings back what was typed over
   BLD[key] = n;
-  bldSnapDebounced('Set ' + key);
   autoSaveSchedule();
   if (commit) {
     var el = document.getElementById(key === 'freight' ? 's3-fr' : 's3-oth');
@@ -3730,8 +3803,8 @@ function setCharge(key, val, commit) {
 function setDiscount(val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
   if (BLD.discType !== 'amount') n = Math.min(n, 100);
-  BLD.discount = n;
   bldSnapDebounced('Set discount');
+  BLD.discount = n;
   autoSaveSchedule();
   if (commit) {
     var di = document.getElementById('s3-discount');
@@ -3740,11 +3813,11 @@ function setDiscount(val, commit) {
   updSum();
 }
 function setDiscType(t) {
+  bldSnapDebounced('Set discount type');
   BLD.discType = (t === 'amount') ? 'amount' : 'percent';
   BLD.discount = 0;
   var di = document.getElementById('s3-discount');
   if (di) di.value = 0;
-  bldSnapDebounced('Set discount type');
   autoSaveSchedule();
   updSum();
 }
@@ -4002,9 +4075,11 @@ function resetRate(id){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i)
 var _bldBase = null;
 function _bldSig() {
   if (!BLD || !BLD.boms) return '';
+  /* every field a saved quote stores (header, charges, GST, terms, customer link) and every field of every row */
   try {
-    return JSON.stringify([BLD.qno,BLD.date,BLD.title,BLD.customer,BLD.project,BLD.site,BLD.margin,BLD.freight,BLD.other,BLD.gst,BLD.discount,BLD.terms,BLD.delivery,BLD.validity,
-      BLD.boms.map(function(b){return [b.name,b.tmplId,b.margin,b.qty,(b.items||[]).map(function(i){return [i.pid,i.bid,i.qty,i.cr,i.mr,i.note];})];})]);
+    return JSON.stringify([BLD.qno,BLD.date,BLD.title,BLD.customer,BLD.customerId,BLD.project,BLD.site,BLD.margin,BLD.freight,BLD.other,
+      BLD.gst,BLD.gstRate,BLD.discount,BLD.discType,BLD.terms,BLD.delivery,BLD.validity,
+      BLD.boms.map(function(b){return [b.name,b.tmplId,b.margin,b.qty,b.specs,(b.items||[]).map(function(i){return [i.pid,i.bid,i.qty,i.cr,i.rate,i.mr,i.note];})];})]);
   } catch (e) { return ''; }
 }
 function _bldMarkClean() { _bldBase = _bldSig(); }
@@ -5708,28 +5783,47 @@ function addNote() {
 /* ═══════════════════════════════════════════════════════
    MARGIN OPTIMIZER
 ═══════════════════════════════════════════════════════ */
+/* Numbers of the optimizer: the SAME function as every other screen (computeTotals), with the default markup replaced by m.
+   BOMs / items that carry their own markup keep it, so the slider moves only the rest. */
+function moCalc(m) {
+  var o = totalsOpts(BLD); o.defaultMarkup = m;
+  var T = computeTotals(bomsForTotals(BLD.boms), o);
+  return { cost: T.cost, sell: T.subtotal, profit: round2(T.subtotal - T.cost), payable: T.payable };
+}
+/* "n of m BOMs have their own markup" (and rows with one) - the slider does not move those */
+function moOwnMarkupNote() {
+  var boms = (BLD && BLD.boms) || [], own = [], rows = 0;
+  boms.forEach(function (b) {
+    if (numOr(b.margin, null) !== null) own.push(b.name || 'BOM');
+    (b.items || []).forEach(function (it) { if (numOr(it.mr, null) !== null) rows++; });
+  });
+  if (!own.length && !rows) return '';
+  return (own.length ? own.length + ' of ' + boms.length + ' BOM' + (boms.length === 1 ? ' has' : 's have') + ' its own markup (' + own.join(', ') + ')' : '') +
+    (own.length && rows ? ' and ' : '') + (rows ? rows + ' row' + (rows === 1 ? ' has' : 's have') + ' its own markup' : '') +
+    ': the slider does not change ' + (own.length + rows === 1 ? 'that one' : 'those') + '.';
+}
+var _moStart = 0, _moTouched = false;
 function showMarginOptimizer() {
-  if (!_userCan('view_cost')) { toast('\u26a0 Markup is set by admin or manager'); return; }
+  if (!_userCan('view_cost')) { toast('⚠ Markup is set by admin or manager'); return; }
   if (!BLD || !BLD.boms || !BLD.boms.length) { toast(' No BOM loaded'); return; }
-  var all = calcAllBoms() || {totalCost:0, totalSell:0};
-  var cost = all.totalCost || 1;
   var presets = [15, 20, 25, 30, 35, 40];
-
-  function calcSell(m) { return Math.round(cost * (1 + m/100)); }
-  function calcMargin(s) { return Math.round((s-cost)/cost*100*10)/10; }
+  var start = Math.max(0, Math.min(100, numOr(BLD.margin, coMarkupDefault())));
+  _moStart = numOr(BLD.margin, coMarkupDefault()); _moTouched = false;
+  var now = moCalc(start), note = moOwnMarkupNote();
 
   var body =
     '<div style="margin-bottom:16px">' +
-      '<div style="font-size:12px;color:var(--t2);margin-bottom:4px">Cost Base: <span class="amt" style="font-weight:700;color:var(--t0)">₹'+fmt(cost)+'</span></div>' +
-      '<div style="font-size:12px;color:var(--t2)">Current Markup: <span class="amt" style="font-weight:700;color:var(--A)" id="mo-cur-m">'+Safe.num(BLD.margin,0)+'%</span>  ₹<span class="amt" id="mo-cur-s">'+fmt(calcSell(BLD.margin))+'</span></div>' +
+      '<div style="font-size:12px;color:var(--t2);margin-bottom:4px">Cost Base: <span class="amt" style="font-weight:700;color:var(--t0)">₹'+fmtm(now.cost)+'</span></div>' +
+      '<div style="font-size:12px;color:var(--t2)">Current Markup: <span class="amt" style="font-weight:700;color:var(--A)" id="mo-cur-m">'+Safe.num(_moStart,0)+'%</span>  ₹<span class="amt" id="mo-cur-s">'+fmtm(now.sell)+'</span></div>' +
     '</div>' +
+    (note ? '<div class="notice" style="margin-bottom:12px;font-size:12px">'+Safe.esc(note)+'</div>' : '') +
     '<div style="margin-bottom:16px">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
         '<label class="lbl">Target Markup % (on cost)</label>' +
-        '<span class="amt m-badge good" id="mo-pct">'+Safe.num(BLD.margin,0)+'%</span>' +
+        '<span class="amt m-badge good" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
-      '<input type="range" min="5" max="60" step="0.5" value="'+Safe.num(BLD.margin,0)+'" id="mo-slider" style="width:100%;accent-color:var(--A)" oninput="updateMO(this.value)">' +
-      '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:2px"><span>5%</span><span>60%</span></div>' +
+      '<input type="range" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" style="width:100%;accent-color:var(--A)" oninput="updateMO(this.value)">' +
+      '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:2px"><span>0%</span><span>100%</span></div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">' +
     presets.map(function(p) {
@@ -5738,31 +5832,36 @@ function showMarginOptimizer() {
     '</div>' +
     '<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:var(--r2);padding:12px">' +
       '<div style="display:flex;justify-content:space-between;margin-bottom:6px">' +
-        '<span class="tx-sm" style="color:var(--t2)">Sell Price</span>' +
-        '<span class="amt fw7" id="mo-sell-v" style="color:var(--T)">₹'+fmt(calcSell(BLD.margin))+'</span>' +
+        '<span class="tx-sm" style="color:var(--t2)">Sell Price (sub-total)</span>' +
+        '<span class="amt fw7" id="mo-sell-v" style="color:var(--T)">₹'+fmtm(now.sell)+'</span>' +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;margin-bottom:6px">' +
         '<span class="tx-sm" style="color:var(--t2)">Gross Profit</span>' +
-        '<span class="amt fw7" id="mo-profit" style="color:var(--G)">₹'+fmt(calcSell(BLD.margin)-cost)+'</span>' +
+        '<span class="amt fw7" id="mo-profit" style="color:var(--G)">₹'+fmtm(now.profit)+'</span>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;margin-bottom:6px">' +
+        '<span class="tx-sm" style="color:var(--t2)">Net payable (charges, discount, GST)</span>' +
+        '<span class="amt fw7" id="mo-net">₹'+fmtm(now.payable)+'</span>' +
       '</div>' +
       '<div style="height:6px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:8px">' +
-        '<div id="mo-bar" style="height:100%;background:linear-gradient(90deg,var(--A),var(--G));border-radius:3px;width:'+Safe.num(Math.min(BLD.margin/60*100,100),0)+'%;transition:width .2s"></div>' +
+        '<div id="mo-bar" style="height:100%;background:linear-gradient(90deg,var(--A),var(--G));border-radius:3px;width:'+Safe.num(Math.min(start,100),0)+'%;transition:width .2s"></div>' +
       '</div>' +
     '</div>';
 
   openMo(' Markup Optimizer', body, function() {
     var sl = document.getElementById('mo-slider');
-    if (sl) {
-      bldSnap('Set markup via optimizer');
-      BLD.margin = parseFloat(sl.value);
-      updSum();
-      // Update the visible margin range if on step 2/3
-      var rng = document.getElementById('mg-rng');
-      if (rng) { rng.value = BLD.margin; var mgv = document.getElementById('mg-val'); if(mgv) mgv.textContent = BLD.margin+'%'; }
-      var rng3 = document.getElementById('mg-rng'); // step 3 same id
-      log('Markup set to ' + BLD.margin + '%');
-      toast(' Markup set to ' + BLD.margin + '% · Save to keep');
-    }
+    if (!sl) { closeMo(); return; }
+    var nv = parseFloat(sl.value);
+    /* Apply only changes something when the slider was moved to a different value; otherwise the markup stays exactly as it was */
+    if (!_moTouched || !isFinite(nv) || nv === _moStart) { closeMo(); toast('Markup unchanged (' + _moStart + '%).', 2500, 'info'); return; }
+    bldSnap('Set markup via optimizer');
+    BLD.margin = nv;
+    updSum();
+    var rng = document.getElementById('mg-rng');
+    if (rng) { rng.value = BLD.margin; var mgv = document.getElementById('mg-val'); if(mgv) mgv.textContent = BLD.margin+'%'; }
+    closeMo();
+    log('Markup set to ' + BLD.margin + '%');
+    toast(' Markup set to ' + BLD.margin + '% · Save to keep');
   });
   setTimeout(function(){
     var mb = document.querySelector('.mo-bx');
@@ -5774,19 +5873,19 @@ function showMarginOptimizer() {
 
 function updateMO(val) {
   val = parseFloat(val);
-  var all = calcAllBoms() || {totalCost:0};
-  var cost = all.totalCost || 1;
-  var sell = Math.round(cost * (1 + val/100));
-  var profit = sell - cost;
+  if (!isFinite(val)) return;
+  _moTouched = true;
+  var r = moCalc(val);
   var pctEl  = document.getElementById('mo-pct');
   var sellEl = document.getElementById('mo-sell-v');
   var profEl = document.getElementById('mo-profit');
+  var netEl  = document.getElementById('mo-net');
   var barEl  = document.getElementById('mo-bar');
   if (pctEl)  pctEl.textContent  = val + '%';
-  if (sellEl) sellEl.textContent = '₹' + fmt(sell);
-  if (profEl) profEl.textContent = '₹' + fmt(profit);
-  if (barEl)  barEl.style.width  = Math.min(val/60*100, 100) + '%';
-  // Badge color
+  if (sellEl) sellEl.textContent = '₹' + fmtm(r.sell);
+  if (profEl) profEl.textContent = '₹' + fmtm(r.profit);
+  if (netEl)  netEl.textContent  = '₹' + fmtm(r.payable);
+  if (barEl)  barEl.style.width  = Math.min(val, 100) + '%';
   if (pctEl) {
     pctEl.className = 'amt m-badge ' + (val >= 30 ? 'good' : val >= 20 ? 'ok' : 'low');
   }
@@ -5911,9 +6010,11 @@ var _redoStack = [];
 var _snapDebounce = null;
 var _undoLabels  = [];  // human-readable labels per snapshot
 
-/* Deep-clone BLD into undo stack */
+/* Deep-clone BLD into undo stack. Call it BEFORE you change BLD: the snapshot is what Ctrl+Z brings back. */
+var _snapWindowOpen = false, _snapWindowLabel = '';
 function bldSnap(label) {
   if (!BLD) return;
+  _snapWindowOpen = false; clearTimeout(_snapDebounce);
   try {
     var snap = JSON.parse(JSON.stringify(BLD));
     _undoStack.push({ bld: snap, label: label || 'Edit' });
@@ -5924,15 +6025,18 @@ function bldSnap(label) {
   } catch(e) {}
 }
 
-/* Debounced snap for continuous inputs (rate, qty typing) */
+/* Continuous inputs (typing a rate, qty, freight ...): ONE snapshot per burst of typing, taken at the first call of the burst,
+   i.e. before the first change; the following changes within the delay belong to the same undo step. A different label starts a new step. */
 function bldSnapDebounced(label, delayMs) {
+  if (!_snapWindowOpen || _snapWindowLabel !== label) { bldSnap(label); _snapWindowOpen = true; _snapWindowLabel = label; }
   clearTimeout(_snapDebounce);
-  _snapDebounce = setTimeout(function(){ bldSnap(label); }, delayMs || 600);
+  _snapDebounce = setTimeout(function(){ _snapWindowOpen = false; }, delayMs || 600);
 }
 
 /* Undo — restore previous BLD state */
 function bldUndo() {
   if (!_undoStack.length) { toast('Nothing to undo'); return; }
+  _snapWindowOpen = false; clearTimeout(_snapDebounce);
   try {
     var cur  = JSON.parse(JSON.stringify(BLD));
     var prev = _undoStack.pop();
@@ -5947,6 +6051,7 @@ function bldUndo() {
 /* Redo — reapply undone state */
 function bldRedo() {
   if (!_redoStack.length) { toast('Nothing to redo'); return; }
+  _snapWindowOpen = false; clearTimeout(_snapDebounce);
   try {
     var cur  = JSON.parse(JSON.stringify(BLD));
     var next = _redoStack.pop();

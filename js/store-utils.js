@@ -231,35 +231,41 @@
    * supplied we prefer the candidate whose remainder is a known product, then
    * the longest brand id. Returns {bid,pid,orphan} or null.
    */
+  U.makePriceParser = function (brandIds, productIds) {
+    var bs = toSet(brandIds), ps = productIds ? toSet(productIds) : null;
+    /* prefix index: a key can only start with a known brand id up to one of its "_" positions, so the candidates are found by
+       looking at those positions (a few per key), never by scanning the brand list */
+    return function (key) {
+      key = String(key);
+      var best = null, i = key.indexOf('_');
+      while (i >= 0) {
+        var b = key.slice(0, i);
+        if (bs[b] === 1 && key.length > i + 1) {
+          var rest = key.slice(i + 1), orphan = ps ? ps[rest] !== 1 : false;
+          if (!best || (best.orphan && !orphan) || (best.orphan === orphan && b.length > best.bid.length)) best = { bid: b, pid: rest, orphan: orphan };
+        }
+        i = key.indexOf('_', i + 1);
+      }
+      return best;
+    };
+  };
   U.parsePriceKey = function (key, brandIds, productIds) {
-    key = String(key);
-    var bs = toSet(brandIds), ps = productIds ? toSet(productIds) : null, best = null;
-    Object.keys(bs).forEach(function (b) {
-      if (key.length <= b.length + 1 || key.indexOf(b + '_') !== 0) return;
-      var rest = key.slice(b.length + 1);
-      var knownP = ps ? !!ps[rest] : true;
-      var cand = { bid: b, pid: rest, orphan: !knownP };
-      if (!best) { best = cand; return; }
-      if (best.orphan && !cand.orphan) { best = cand; return; }
-      if (!best.orphan && cand.orphan) return;
-      if (b.length > best.bid.length) best = cand;
-    });
-    return best;
+    return U.makePriceParser(brandIds, productIds)(key);
   };
 
   /* Remove exactly the prices of one product (all known brands). Returns removed count. */
   U.removePricesForProduct = function (prices, pid, brandIds, productIds) {
-    var n = 0;
+    var n = 0, parse = U.makePriceParser(brandIds, productIds);
     Object.keys(prices || {}).forEach(function (k) {
-      var p = U.parsePriceKey(k, brandIds, productIds);
+      var p = parse(k);
       if (p && !p.orphan && same(p.pid, pid)) { delete prices[k]; n++; }
     });
     return n;
   };
   U.removePricesForBrand = function (prices, bid, brandIds, productIds) {
-    var n = 0;
+    var n = 0, parse = U.makePriceParser(brandIds, productIds);
     Object.keys(prices || {}).forEach(function (k) {
-      var p = U.parsePriceKey(k, brandIds, productIds);
+      var p = parse(k);
       if (p && same(p.bid, bid)) { delete prices[k]; n++; }
     });
     return n;
@@ -267,9 +273,9 @@
 
   /* Prices whose brand or product no longer exists. */
   U.orphanPriceKeys = function (prices, brandIds, productIds) {
-    var out = [];
+    var out = [], parse = U.makePriceParser(brandIds, productIds);
     Object.keys(prices || {}).forEach(function (k) {
-      var p = U.parsePriceKey(k, brandIds, productIds);
+      var p = parse(k);
       if (!p || p.orphan) out.push(k);
     });
     return out;
@@ -279,10 +285,11 @@
   U.ambiguousPriceKeys = function (prices, brandIds, productIds) {
     var bs = toSet(brandIds), ps = toSet(productIds), out = [];
     Object.keys(prices || {}).forEach(function (k) {
-      var hits = 0;
-      Object.keys(bs).forEach(function (b) {
-        if (k.indexOf(b + '_') === 0 && ps[k.slice(b.length + 1)]) hits++;
-      });
+      var hits = 0, i = k.indexOf('_');
+      while (i >= 0) {
+        if (bs[k.slice(0, i)] === 1 && ps[k.slice(i + 1)] === 1) hits++;
+        i = k.indexOf('_', i + 1);
+      }
       if (hits > 1) out.push(k);
     });
     return out;
@@ -310,8 +317,9 @@
   }
   function pricelistHits(db, test) {
     var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; }), out = [];
+    var parse = U.makePriceParser(bids, pids);
     (db.pricelists || []).forEach(function (pl) {
-      if (Object.keys(pl && pl.prices || {}).some(function (k) { var pk = U.parsePriceKey(k, bids, pids); return pk && test(pk); })) out.push(pl.name || pl.id);
+      if (Object.keys(pl && pl.prices || {}).some(function (k) { var pk = parse(k); return pk && test(pk); })) out.push(pl.name || pl.id);
     });
     return out;
   }
@@ -322,8 +330,8 @@
     quotes = quotes.concat(draftHits(db, function (it) { return same(it.bid, bid); }));
     (db.purchases || []).forEach(function (p) { if ((p.items || []).some(function (it) { return same(it.bid, bid); })) pos.push(p.qno || p.id); });
     var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; });
-    var prices = 0;
-    Object.keys(db.prices || {}).forEach(function (k) { var p = U.parsePriceKey(k, bids, pids); if (p && same(p.bid, bid)) prices++; });
+    var prices = 0, parse = U.makePriceParser(bids, pids);
+    Object.keys(db.prices || {}).forEach(function (k) { var p = parse(k); if (p && same(p.bid, bid)) prices++; });
     boms = uniq(boms); quotes = uniq(quotes); pos = uniq(pos);
     return { boms: boms, quotes: quotes, purchases: pos, prices: prices, pricelists: uniq(pricelistHits(db, function (pk) { return same(pk.bid, bid); })), blocking: boms.length + quotes.length + pos.length };
   };
@@ -335,8 +343,8 @@
     quotes = quotes.concat(draftHits(db, function (it) { return same(it.pid, pid); }));
     (db.purchases || []).forEach(function (p) { if ((p.items || []).some(function (it) { return same(it.pid, pid); })) pos.push(p.qno || p.id); });
     var bids = (db.brands || []).map(function (b) { return b.id; }), pids = (db.products || []).map(function (p) { return p.id; });
-    var prices = 0;
-    Object.keys(db.prices || {}).forEach(function (k) { var p = U.parsePriceKey(k, bids, pids); if (p && !p.orphan && same(p.pid, pid)) prices++; });
+    var prices = 0, parse = U.makePriceParser(bids, pids);
+    Object.keys(db.prices || {}).forEach(function (k) { var p = parse(k); if (p && !p.orphan && same(p.pid, pid)) prices++; });
     boms = uniq(boms); quotes = uniq(quotes); pos = uniq(pos);
     return { boms: boms, quotes: quotes, purchases: pos, prices: prices, pricelists: uniq(pricelistHits(db, function (pk) { return !pk.orphan && same(pk.pid, pid); })), blocking: boms.length + quotes.length + pos.length };
   };
@@ -717,10 +725,11 @@
   };
 
   U.bomsToRows = function (state) {
+    /* rate column: only a template item with a FIXED rate (fixedRate:true) writes it; every other item is priced by the matrix, so the cell stays blank */
     var rows = [['template_id', 'template_name', 'category', 'specs', 'tags', 'product_id', 'brand_id', 'qty', 'rate']];
     (state.boms || []).forEach(function (t) {
       (t.items && t.items.length ? t.items : [null]).forEach(function (it) {
-        rows.push([t.id, t.n, t.cat || '', t.specs || '', (t.tags || []).join(';'), it ? it.pid : '', it ? it.bid : '', it ? it.qty : '', (it && it.rate != null) ? it.rate : '']);
+        rows.push([t.id, t.n, t.cat || '', t.specs || '', (t.tags || []).join(';'), it ? it.pid : '', it ? it.bid : '', it ? it.qty : '', (it && it.fixedRate && it.rate != null && +it.rate > 0) ? it.rate : '']);
       });
     });
     return rows;
@@ -756,7 +765,12 @@
       if (o.category && !g.cat) g.cat = o.category;
       if (o.specs && !g.specs) g.specs = o.specs;
       if (o.tags && !g.tags) g.tags = o.tags;
-      var item = { pid: prod.id, bid: br.id, qty: qty }; if (rate !== null) item.rate = rate;
+      /* a rate in the file is an override ONLY when it differs from today's matrix price; blank, 0 or the same number = matrix-driven */
+      var item = { pid: prod.id, bid: br.id, qty: qty };
+      if (rate !== null && rate > 0) {
+        var mp = st.prices[U.priceKey(br.id, prod.id)];
+        if (mp === undefined || Math.abs(+mp - rate) >= 0.005) { item.rate = rate; item.fixedRate = true; }
+      }
       g.items.push(item);
     });
     var taken = takenIds(st.boms), seenNames = D();
@@ -840,6 +854,9 @@
           if (typeof r !== 'number' || !isFinite(r) || r < 0) return null;
           o.rate = r;
         }
+        if (it.fixedRate === true || it.fixedRate === 1 || it.fixedRate === '1') o.fixedRate = true;
+        if (it.mr !== undefined && it.mr !== null && it.mr !== '') { var m = Number(it.mr); if (isFinite(m) && m >= 0) o.mr = m; }
+        if (typeof it.note === 'string' && it.note) o.note = it.note.slice(0, 300);
         out.push(o);
       }
       return { v: out };
@@ -904,6 +921,11 @@
     var src = isObj(obj.db) ? obj.db : obj;   // legacy files keep collections at top level
     if (!src.quotes && !src.customers && !src.brands && !src.products && !src.prices && !src.boms) return { ok: false, errors: ['No Box Estimator data found in this file'], warnings: [] };
     if (obj.app && obj.app !== 'box-estimator') errors.push('This file is from a different application');
+    else if (!obj.app && !opts.allowLegacy) errors.push('This file does not carry the Box Estimator marker (app: "box-estimator"), so it is not a backup made by this app. Nothing was imported.');
+    if (obj.app === 'box-estimator' && !opts.allowLegacy) {
+      var ver = [obj.format, obj._v, obj.version].filter(function (v) { return (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.trim() !== ''); });
+      if (!ver.length) errors.push('This backup has no version (format) field, so it cannot be told apart from an empty or hand-made file. Nothing was imported.');
+    }
     var db = {}, tracks = D();
     ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'invoices', 'purchases', 'activity'].forEach(function (name) {
       var arr = src[name];
@@ -1069,6 +1091,19 @@
     if (errors.length) return { ok: false, errors: errors, warnings: warnings, counts: counts };
     var meta = { companyId: (typeof obj.companyId === 'string' || typeof obj.companyId === 'number') ? String(obj.companyId).slice(0, 80) : '', companyName: typeof obj.companyName === 'string' ? obj.companyName.slice(0, 200) : '' };
     return { ok: true, errors: [], warnings: warnings, data: { db: db, company: company, logo: logo, meta: meta }, counts: counts };
+  };
+
+  /* What would an import remove? current/file = {entity: count}. Flags every entity that loses more than half of its records and
+     every master list (brands, products, boms, prices) that the file leaves empty. -> {shrink:[{key,cur,file}], zero:[key], needs} */
+  U.IMPORT_ENTITIES = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'];
+  U.importRisk = function (current, file) {
+    var shrink = [], zero = [];
+    U.IMPORT_ENTITIES.forEach(function (k) {
+      var c = Number(current && current[k]) || 0, f = Number(file && file[k]) || 0;
+      if (c > 0 && f < c && (c - f) / c > 0.5) shrink.push({ key: k, cur: c, file: f });
+      if (c > 0 && f === 0 && ['brands', 'products', 'boms', 'prices'].indexOf(k) >= 0) zero.push(k);
+    });
+    return { shrink: shrink, zero: zero, needs: shrink.length > 0 || zero.length > 0 };
   };
 
   /* Largest numeric id in a list of records (for resetting the uid() counter after import). */

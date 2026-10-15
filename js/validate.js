@@ -153,7 +153,7 @@
           rate = toNum(it.rate);
           if (!isNum(rate)) err(ip + '.rate', 'rate must be a number (got ' + JSON.stringify(it.rate) + ')');
           else if (rate < 0) err(ip + '.rate', 'rate is negative (' + rate + ')');
-          else if (rate === 0) warn(ip + '.rate', 'rate is 0 (the app then falls back to the price table)');
+          else if (rate === 0) warn(ip + '.rate', 'rate is 0 (the app then uses the price table)');
           else rateOk = true;
         }
 
@@ -165,7 +165,8 @@
           if (pv === undefined) {
             warn(ip, 'no price for ' + it.bid + '_' + it.pid + (rateOk ? ' (item rate ' + rate + ' is the only price)' : ' (item prices to 0)'));
           } else if (rateOk && Math.abs(rate - pv) > RATE_EPS) {
-            warn(ip + '.rate', 'rate ' + rate + ' differs from price table ' + it.bid + '_' + it.pid + ' = ' + pv);
+            /* a template rate is an override only with fixedRate:true; otherwise the price table wins (js/app.js tmplRate) */
+            if (it.fixedRate !== true) warn(ip + '.rate', 'rate ' + rate + ' differs from price table ' + it.bid + '_' + it.pid + ' = ' + pv + ' and is ignored: the table price is used (set fixedRate:true to keep the rate)');
           }
           var dupKey = it.pid + '\u0000' + String(it.n || '').trim().toLowerCase();
           if (has(seen, dupKey)) warn(ip, 'product ' + qt(it.pid) + ' listed again with the same name as ' + seen[dupKey] + ' (name different roles, e.g. I/P and O/P)');

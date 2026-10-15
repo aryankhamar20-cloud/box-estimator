@@ -185,9 +185,8 @@ function saveCustomerForm() {
     _custCollect();
     var cur = DB.customers.find(function (x) { return _same(x.id, _cwOrig.id); });
     if (!cur) { toast('Customer not found.', 'warning'); return; }
-    var oldNotes = cur.notes;
-    cur.notes = String((_cw && _cw.notes) || '').trim().slice(0, 2000);
-    if (!persistDB()) { cur.notes = oldNotes; return; }
+    var svN = _saveFields(cur, ['notes']), newNotes = String((_cw && _cw.notes) || '').trim().slice(0, 2000);
+    if (!commit(function () { cur.notes = newNotes; }, function () { _restoreFields(cur, svN); }, 'the notes')) return;
     _cw = null; _cwOrig = null; closeMo(); go('customers'); toast('Notes saved', 3000, 'success');
     return;
   }
@@ -208,13 +207,10 @@ function saveCustomerForm() {
   if (w.creditLimit !== '' && w.creditLimit != null) { var cl = SU.parsePrice(w.creditLimit); if (cl === null) w.creditLimit = ''; else if (isNaN(cl) || cl < 0) { toast('Credit limit must be a positive number.', 'warning'); _cwTab = 1; _custRender(); return; } else w.creditLimit = cl; }
   w.createdAt = w.createdAt || today();
   var idx = _cwOrig ? DB.customers.findIndex(function (x) { return _same(x.id, _cwOrig.id); }) : -1, prev = idx >= 0 ? DB.customers[idx] : null;
+  var hadId = !!w.id;
   if (!w.id) w.id = uid();
-  if (idx >= 0) DB.customers[idx] = w; else DB.customers.unshift(w);
-  if (!persistDB()) {                                      // storage refused: undo, keep the dialog open
-    if (idx >= 0) DB.customers[idx] = prev; else DB.customers.shift();
-    if (!_cwOrig) w.id = '';
-    return;
-  }
+  if (!commit(function () { if (idx >= 0) DB.customers[idx] = w; else DB.customers.unshift(w); },
+              function () { if (idx >= 0) DB.customers[idx] = prev; else DB.customers = DB.customers.filter(function (x) { return x !== w; }); if (!hadId) w.id = ''; }, 'the customer')) return;   // storage refused: undone, dialog stays open
   var isNew = !_cwOrig;
   _cw = null; _cwOrig = null;
   closeMo(); go('customers');
@@ -281,12 +277,18 @@ function custAssignPl() { if (!_need('edit_masters')) return;
   _custCollect();
   var sel = document.getElementById('c-pl-assign'); if (!sel || !sel.value) { toast('Select a pricelist.', 'warning'); return; }
   var pl = DB.pricelists.find(function (p) { return _same(p.id, sel.value); });
-  if (pl && _cw.id) { pl.assignedTo = _cw.id; if (persistDB()) { _custRender(); toast('Pricelist assigned'); } }
+  if (pl && _cw.id) {
+    var svA = _saveFields(pl, ['assignedTo']), cid = _cw.id;
+    if (commit(function () { pl.assignedTo = cid; }, function () { _restoreFields(pl, svA); }, 'the assignment')) { _custRender(); toast('Pricelist assigned'); }
+  }
 }
 function custUnassignPl(plId) { if (!_need('edit_masters')) return;
   _custCollect();
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); });
-  if (pl) { delete pl.assignedTo; if (persistDB()) { _custRender(); toast('Unassigned'); } }
+  if (pl) {
+    var svU = _saveFields(pl, ['assignedTo']);
+    if (commit(function () { delete pl.assignedTo; }, function () { _restoreFields(pl, svU); }, 'the change')) { _custRender(); toast('Unassigned'); }
+  }
 }
 
 /* "+ Quote for this customer" */
@@ -308,21 +310,32 @@ function useCustomer(id) {
 /* delete: blocked when the customer has quotes */
 function deleteCustomer(id) { if (!_need('delete_masters')) return;
   var c = DB.customers.find(function (x) { return _same(x.id, id); }); if (!c) return;
-  if (c.archived) { c.archived = false; if (persistDB()) { go('customers'); toast('Customer restored'); } return; }
+  if (c.archived) {
+    if (commit(function () { c.archived = false; }, function () { c.archived = true; }, 'the restore')) { go('customers'); toast('Customer restored'); }
+    return;
+  }
   var qs = SU.customerQuotes(DB, c);
   if (qs.length) {
     var names = qs.slice(0, 5).map(function (q) { return q.qno || q.id; }).join(', ') + (qs.length > 5 ? ' +' + (qs.length - 5) + ' more' : '');
     window._archCust = id;
     openDlg('Cannot delete customer',
       '<div class="notice"><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
-      function () { var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); }); if (x) { x.archived = true; if (persistDB()) { closeMo(); go('customers'); toast('Customer archived'); } } },
+      function () {
+        var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); });
+        if (x && commit(function () { x.archived = true; }, function () { delete x.archived; }, 'the archive')) { closeMo(); go('customers'); toast('Customer archived'); }
+      },
       { ok: 'Archive customer', cancel: 'Close', width: '480px', tall: false });
     return;
   }
   if (!confirmDel('Delete customer ' + SU.qt(c.name) + '? This cannot be undone.')) return;
-  DB.customers = DB.customers.filter(function (x) { return !_same(x.id, id); });
-  DB.pricelists.forEach(function (pl) { if (pl.assignedTo != null && _same(pl.assignedTo, id)) delete pl.assignedTo; });
-  persistDB(); go('customers'); toast('Customer deleted');
+  var custBefore = DB.customers, assigned = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, id); });
+  if (!commit(function () {
+    DB.customers = DB.customers.filter(function (x) { return !_same(x.id, id); });
+    assigned.forEach(function (pl) { delete pl.assignedTo; });
+  }, function () { DB.customers = custBefore; assigned.forEach(function (pl) { pl.assignedTo = id; }); }, 'the deletion')) return;
+  /* an estimate that is open in the wizard must not keep pointing at a customer that no longer exists (Q3-13d) */
+  try { if (typeof BLD === 'object' && BLD && BLD.customerId != null && _same(BLD.customerId, id)) { delete BLD.customerId; delete BLD.customerName0; } } catch (e) { /* ignore */ }
+  go('customers'); toast('Customer deleted');
 }
 
 function exportCustomersCSV() { if (!_need('edit_masters')) return;

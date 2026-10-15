@@ -106,7 +106,7 @@ t('fmtDate', function () {
 
 console.log('CSV');
 t('formula injection is neutralised', function () {
-  assert.strictEqual(U.csvCell('=1+1'), "'=1+1"); assert.strictEqual(U.csvCell('+91 98'), "'+91 98"); assert.strictEqual(U.csvCell('-x'), "'-x");
+  assert.strictEqual(U.csvCell('=1+1'), "'=1+1"); assert.strictEqual(U.csvCell('+cmd|calc'), "'+cmd|calc"); assert.strictEqual(U.csvCell('-x'), "'-x");
   assert.strictEqual(U.csvCell('@SUM(A1)'), "'@SUM(A1)"); assert.strictEqual(U.csvCell('\tcmd'), "'\tcmd");
   assert.strictEqual(U.csvCell(-5), '-5'); assert.strictEqual(U.csvCell('plain'), 'plain'); assert.strictEqual(U.csvCell(null), '');
 });
@@ -208,7 +208,7 @@ t('rejects non-JSON, wrong shape, oversize', function () {
   assert.ok(!U.validateBackup(new Array(11 * 1024 * 1024).join('x')).ok);
 });
 t('strips __proto__ / constructor keys (no pollution)', function () {
-  var txt = '{"db":{"brands":[{"id":"b1","n":"X","__proto__":{"polluted":1}}],"quotes":[{"id":1,"constructor":{"prototype":{"p":1}},"__proto__":{"admin":true}}]}}';
+  var txt = '{"app":"box-estimator","format":2,"db":{"brands":[{"id":"b1","n":"X","__proto__":{"polluted":1}}],"quotes":[{"id":1,"constructor":{"prototype":{"p":1}},"__proto__":{"admin":true}}]}}';
   var r = U.validateBackup(txt);
   assert.ok(r.ok, r.errors.join('|'));
   assert.strictEqual({}.polluted, undefined); assert.strictEqual({}.admin, undefined);
@@ -242,8 +242,9 @@ t('document and logo data URLs must be allowed types', function () {
   var b = goodBackup(); b.db.customers[0].documents[0].data = 'data:text/html;base64,PHNjcmlwdD4='; b.logo = 'javascript:alert(1)';
   var r = U.validateBackup(b); assert.ok(r.ok); assert.strictEqual(r.data.db.customers[0].documents[0].data, undefined); assert.strictEqual(r.data.logo, ''); assert.strictEqual(r.counts.docs, 0);
 });
-t('legacy top-level backup (version v6) is accepted', function () {
-  var r = U.validateBackup({ version: 'v6', customers: [{ id: 1, name: 'A' }], quotes: [], prices: {}, co: { name: 'X' } });
+t('legacy top-level backup (version v6, no app marker) is accepted only with allowLegacy', function () {
+  assert.ok(!U.validateBackup({ version: 'v6', customers: [{ id: 1, name: 'A' }], quotes: [], prices: {}, co: { name: 'X' } }).ok);
+  var r = U.validateBackup({ version: 'v6', customers: [{ id: 1, name: 'A' }], quotes: [], prices: {}, co: { name: 'X' } }, { allowLegacy: true });
   assert.ok(r.ok, r.errors.join('|')); assert.strictEqual(r.data.company.name, 'X');
 });
 t('validateMasters hook output is reported as warnings', function () {

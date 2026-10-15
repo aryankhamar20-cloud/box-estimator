@@ -5,8 +5,8 @@
  *   node tools/price-check.js [file]      default: js/dev-seed.js (DEV_SEED); or a JSON file
  *
  * For every BOM template computes the unit cost with the app's effRate rule
- * (js/app.js): item.cr override, else item.rate when > 0, else the price
- * table value for brand+product. Prints template, items, cost and the number
+ * (js/app.js): item.cr override, a FIXED rate (fixedRate:true), else the price
+ * table value for brand+product, else the older stored item.rate. Prints template, items, cost and the number
  * of unpriced lines (effRate = 0). Exit code 1 if any template has unpriced lines.
  */
 'use strict';
@@ -37,12 +37,14 @@ function gP(bid, pid) {
   var v = prices[bid + '_' + pid];
   return (v !== undefined && !isNaN(+v)) ? +v : 0;
 }
+/* same rule as tmplRate() in js/app.js: a FIXED rate (fixedRate:true), else the price table, else the older stored rate */
 function effRate(item) {
   if (!item) return 0;
   if (item.cr !== null && item.cr !== undefined && !isNaN(+item.cr)) return +item.cr;
-  if (item.rate !== undefined && item.rate !== null && !isNaN(+item.rate) && +item.rate > 0) return +item.rate;
+  var r = (item.rate !== undefined && item.rate !== null && !isNaN(+item.rate) && +item.rate > 0) ? +item.rate : 0;
+  if (r && item.fixedRate === true) return r;
   var p = gP(item.bid, item.pid);
-  return (p && !isNaN(p)) ? +p : 0;
+  return (p && !isNaN(p) && p > 0) ? +p : r;
 }
 
 function pad(s, n, right) { s = String(s); while (s.length < n) s = right ? ' ' + s : s + ' '; return s; }

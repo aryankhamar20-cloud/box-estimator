@@ -210,7 +210,7 @@ function makeEnv() {
   run([
     grabLine(app, 'const _DEV_HOST'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
-    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplCost'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
+    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),
     grabFn(app, '_ckey'), grabLine(app, 'var DEFAULT_PRODUCT_CATS'),
     grabLine(app, 'let PAGE = ').replace(/^let /, 'var '),
@@ -539,7 +539,7 @@ t('hostile NAMES and notes in a valid backup are stored literally; the confirm d
 });
 t('prototype pollution payloads in a backup do nothing', function () {
   env.reset();
-  var text = '{"app":"box-estimator","db":{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted2":1}},"brands":[{"id":"b1","n":"A","cat":"Primary","on":1,"__proto__":{"polluted3":1}}],"products":[],"boms":[],"prices":{"__proto__":5},"customers":[{"id":1,"name":"R","constructor":{"x":1},"extra":{"__proto__":{"polluted4":1}}}]}}';
+  var text = '{"app":"box-estimator","format":2,"db":{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted2":1}},"brands":[{"id":"b1","n":"A","cat":"Primary","on":1,"__proto__":{"polluted3":1}}],"products":[],"boms":[],"prices":{"__proto__":5},"customers":[{"id":1,"name":"R","constructor":{"x":1},"extra":{"__proto__":{"polluted4":1}}}]}}';
   var res = U.validateBackup(text);
   assert.ok(res.ok, res.errors.join('|'));
   importText(env, text); env.run('moOk()');
