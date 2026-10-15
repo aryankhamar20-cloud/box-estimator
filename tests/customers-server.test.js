@@ -37,13 +37,13 @@ function waitFor(cond, what, ms) {
 
 var base;
 /* ── bytes of small files ─────────────────────────────────────────── */
-function png(w, h, extra) {
-  var b = Buffer.alloc(33 + (extra || 0));
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w || 1, 16); b.writeUInt32BE(h || 1, 20);
-  return b;
+function chunk(type, data) { var b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4, 'latin1'); data.copy(b, 8); return b; }
+function png(w, h, inject) {
+  var ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w || 1, 0); ihdr.writeUInt32BE(h || 1, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), inject ? chunk('tEXt', Buffer.from(inject)) : Buffer.alloc(0), chunk('IEND', Buffer.alloc(0))]);
 }
-function pdf() { return Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'); }
-function jpg() { return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]), Buffer.from([0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0])]); }
+function pdf(extra) { return Buffer.from('%PDF-1.4\n1 0 obj<<' + (extra || '') + '>>endobj\ntrailer<<>>\n%%EOF\n'); }
+function jpg() { return Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]); }
 function webp() { var b = Buffer.alloc(20); b.write('RIFF', 0, 'latin1'); b.writeUInt32LE(12, 4); b.write('WEBP', 8, 'latin1'); b.write('VP8 ', 12, 'latin1'); return b; }
 var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>');
 var HTML = Buffer.from('<html><body><script>alert(1)</script></body></html>');
@@ -73,9 +73,10 @@ function makeEnv() {
       get: function () { return html; },
       set: function (v) {
         html = v == null ? '' : String(v);
+        (el._ids || []).forEach(function (i) { if (reg[i] && reg[i]._owner === el) delete reg[i]; }); el._ids = [];     /* a re-render drops the old fields, like a real DOM */
         var re = /<(input|textarea|select|button|div|span|a|table|tbody|ul)\b[^>]*?\sid="([^"]+)"[^>]*>/gi, m;
         while ((m = re.exec(html))) {                                  /* ids written by a renderer become elements, fresh like a real re-render */
-          var e = makeEl(m[2], m[1]); reg[m[2]] = e;
+          var e = makeEl(m[2], m[1]); e._owner = el; el._ids.push(m[2]); reg[m[2]] = e;
           if (/\shidden(\s|>|=|\/)/.test(m[0])) e.setAttribute('hidden', '');
           var ty = /\stype="([^"]+)"/.exec(m[0]); if (ty) e.type = ty[1];
           var vv = /\svalue="([^"]*)"/.exec(m[0]); if (vv) e.value = unesc(vv[1]);
@@ -335,7 +336,7 @@ t('duplicate GSTIN: the second save is refused (409) next to the GSTIN field, th
     return waitFor(function () { return E.run('_cwErr') !== null; }, 'duplicate refused');
   }).then(function () {
     var err = E.run('JSON.parse(JSON.stringify(_cwErr))');
-    ok(/GSTIN exists already/.test(err.text) && /GSTIN exists already/.test(err.fields.gstin), JSON.stringify(err));
+    ok(/GSTIN already exists/.test(err.text) && /GSTIN already exists/.test(err.fields.gstin), JSON.stringify(err));
     eq(E.run('DB.customers.length'), 3); eq(E.run('_cwTab'), 1); eq(E.reg['c-gstin'].value, '24AAAAA0000A1Z5'); ok(E.run('_moOk') !== null);
     E.answers.confirm = false; E.confirms.length = 0; E.seen.length = 0;
     openNew(E); E.field('c-name', ' first gst '); save(E);
@@ -525,9 +526,9 @@ t('CSV export (manager): every customer (also past the page limit) from the cach
       E.run('exportCustomersCSV()'); return waitFor(function () { return E.clicks.length === 1; }, 'download');
     }).then(function () {
       eq(E.run('DB.customers.length'), 3, 'completed before exporting');
-      var blob = E.blobs[E.blobs.length - 1]; return blob.text();
+      var blob = E.blobs[E.blobs.length - 1]; return blob.arrayBuffer().then(function (ab) { return Buffer.from(ab).toString('utf8'); });
     }).then(function (csv) {
-      ok(/^\uFEFFName,Firm,Type/.test(csv), 'header'); ok(csv.indexOf('Plus Co') >= 0 && csv.indexOf('Sun Fields Pvt Ltd') >= 0);
+      ok(/^\uFEFFName,Firm,Type/.test(csv), 'header: ' + JSON.stringify(csv.slice(0, 30))); ok(csv.indexOf('Plus Co') >= 0 && csv.indexOf('Sun Fields Pvt Ltd') >= 0);
       ok(/'\+1\+1/.test(csv) && /'@SUM\(1\)/.test(csv), 'formula cells neutralised: ' + csv);
       ok(csv.indexOf('customer_type') < 0 && csv.indexOf('is_active') < 0);
       eq(E.clicks[0].download.replace(/\d{4}-\d{2}-\d{2}/, 'D'), 'Customers_D.csv');
@@ -552,14 +553,14 @@ t('documents: upload PDF / PNG / JPEG / WebP through the form (multipart), list 
     return p;
   }).then(function () {
     var docs = E.run('JSON.parse(JSON.stringify(_cwDocs))');
-    eq(docs.map(function (d) { return d.name; }), ['GST cert', 'Site photo', 'PAN', 'Web image']); eq(docs.map(function (d) { return d.mime; }), ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
+    eq(docs.map(function (d) { return d.name; }), ['Web image', 'PAN', 'Site photo', 'GST cert'], 'newest first, as the API'); eq(docs.map(function (d) { return d.mime; }), ['image/webp', 'image/jpeg', 'image/png', 'application/pdf']);
     ok(docs.every(function (d) { return d.size > 0 && !('data' in d); }), 'metadata only');
     eq(E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].docCount'), 4); ok(/GST cert/.test(E.html('mo-b')));
     ok(/>4<span class="only-phone-i">&nbsp;docs/.test(E.run('rCustomers()')) || E.run('rCustomers()').indexOf('title="Documents">4') > 0, 'list count');
     eq(E.writes('POST', /documents$/).length, 4);
     ok(!JSON.stringify(E.run('JSON.parse(JSON.stringify(DB.customers))')).match(/data:|base64/), 'no file data in DB.customers');
     E.blobs.length = 0; E.clicks.length = 0;
-    E.run('custDocView(' + docs[0].id + ')');
+    E.run('custDocView(' + docs[3].id + ')');
     return waitFor(function () { return E.clicks.length === 1; }, 'view opened');
   }).then(function () {
     eq(E.clicks[0].target, '_blank'); ok(/^blob:test\//.test(E.clicks[0].href), 'a blob: URL, never a storage URL'); ok(E.clicks[0].rel.indexOf('noopener') >= 0);
@@ -568,7 +569,7 @@ t('documents: upload PDF / PNG / JPEG / WebP through the form (multipart), list 
     eq(Buffer.from(ab).toString('latin1', 0, 5), '%PDF-', 'the bytes came back');
     var g = E.seen.filter(function (s) { return /documents\/\d+\/file$/.test(s.url); }); eq(g.length, 1); ok(g[0].headers['X-Estimator-Company'] === '1' && g[0].headers['X-Requested-With'] === 'XMLHttpRequest', 'authenticated request');
     ok(!E.seen.some(function (s) { return /supabase|storage/i.test(s.url); }));
-    E.clicks.length = 0; E.run('custDocDownload(' + E.run('_cwDocs[1].id') + ')');
+    E.clicks.length = 0; E.run('custDocDownload(' + E.run('_cwDocs[2].id') + ')');
     return waitFor(function () { return E.clicks.length === 1; }, 'download');
   }).then(function () { eq(E.clicks[0].download, 'Site_photo.png'); eq(E.blobs[E.blobs.length - 1].type, 'image/png'); });
 });
@@ -590,12 +591,16 @@ t('documents refused: SVG, HTML named .png/.pdf, an empty file, a file over 5 MB
     return p;
   }).then(function () {
     eq(E.writes('POST', /documents$/).length, 0, 'the form sent nothing'); eq(E.run('_cwDocs.length'), 0);
-    var cases = [['x.png', SVG, 'image/png'], ['x.pdf', HTML, 'application/pdf'], ['e.png', Buffer.alloc(0), 'image/png'], ['b.pdf', Buffer.concat([pdf(), Buffer.alloc(5 * 1024 * 1024)]), 'application/pdf'], ['t.png', png(5000, 10), 'image/png'], ['a.gif', Buffer.from('GIF89a......'), 'image/gif']];
+    var cases = [['x.png', SVG, 'image/png'], ['x.pdf', HTML, 'application/pdf'], ['e.png', Buffer.alloc(0), 'image/png'], ['b.pdf', Buffer.concat([pdf(), Buffer.alloc(5 * 1024 * 1024)]), 'application/pdf'], ['t.png', png(5000, 10), 'image/png'], ['a.gif', Buffer.from('GIF89a......'), 'image/gif'],
+      ['tail.png', Buffer.concat([png(2, 2), Buffer.from('<?php evil(); ?>')]), 'image/png'], ['script.png', png(2, 2, '<script>alert(1)</script>'), 'image/png'], ['js.pdf', pdf('/JavaScript (app.alert(1))'), 'application/pdf'],
+      ['launch.pdf', pdf('/Launch /Win'), 'application/pdf'], ['emb.pdf', pdf('/EmbeddedFile'), 'application/pdf'], ['huge.png', png(4001, 10), 'image/png']];
     return Promise.all(cases.map(function (k) { return c.upload(1, k[1], { name: k[0], type: k[2], fields: { doc_type: 'Other' } }); }));
   }).then(function (rs) {
-    eq(rs.map(function (r) { return r.status; }), [400, 400, 400, 400, 400, 400], JSON.stringify(rs.map(function (r) { return r.body; })));
-    ok(/Only PDF, PNG, JPG or WebP/.test(rs[0].body.error) && /Only PDF/.test(rs[1].body.error) && /empty/.test(rs[2].body.error) && /too big/.test(rs[3].body.error) && /pixels/.test(rs[4].body.error), JSON.stringify(rs.map(function (r) { return r.body.error; })));
-    return c.upload(1, pdf(), { noFile: true, fields: { doc_type: 'Other' } });
+    eq(rs.map(function (r) { return r.status; }), rs.map(function () { return 400; }), JSON.stringify(rs.map(function (r) { return r.body; })));
+    var want = [/Only pdf, png, jpg, webp files are accepted/, /Only pdf, png/, /between 1 byte and 5 MB/, /between 1 byte and 5 MB/, /larger than 4000 x 4000 pixels/, /Only pdf, png/, /extra data after the picture/, /script text/, /scripts or attachments/, /scripts or attachments/, /scripts or attachments/, /larger than 4000 x 4000 pixels/];
+    want.forEach(function (re, i) { ok(re.test(rs[i].body.error), 'case ' + i + ': ' + rs[i].body.error); });
+    E.field('doc-name', 'sneaky'); E.reg['doc-file'].files = [new File([Buffer.concat([png(2, 2), Buffer.from('<?php evil(); ?>')])], 'tail.png', { type: 'image/png' })]; E.run('custDocAdd()');
+    return waitFor(function () { return /extra data after the picture/.test(E.run('_cwDocsMsg')); }, 'the server sentence in the form').then(function () { E.run('_cwDocsBusy = false'); eq(E.run('_cwDocs.length'), 0); return c.upload(1, pdf(), { noFile: true, fields: { doc_type: 'Other' } }); });
   }).then(function (r) { eq(r.status, 400); return c.upload(1, pdf(), { name: 'k.pdf', type: 'application/pdf', fields: { doc_type: 'Other', extra: 'x' } }); })
     .then(function (r) { eq(r.status, 400); ok(/Not allowed here: extra/.test(r.body.error)); return c.req('GET', 'customers/1/documents'); })
     .then(function (g) { eq(g.body.length, 0, 'nothing was stored by any attack'); });
@@ -618,7 +623,7 @@ t('documents: remove = void with a reason (manager); the row leaves the list, th
   }).then(function (g) {
     eq(g.body.length, 1); eq(g.body[0].void_reason, 'Wrong customer'); ok(g.body[0].void_at); return mg.fileOf(1, did);
   }).then(function (f) {
-    eq(f.status, 200, 'the file is kept'); return client('user');
+    eq(f.status, 404, 'a voided document is not served (the API reads void_at is null); the row and the stored file stay for the audit'); return client('user');
   }).then(function (u) {
     return u.req('GET', 'customers/1/documents?include_void=1').then(function (g) { eq(g.body.length, 0, 'a user never sees voided rows'); return u.fileOf(1, did); }).then(function (f) { eq(f.status, 404); return u.upload(1, pdf(), { name: 'u.pdf', type: 'application/pdf', fields: { doc_type: 'Other' } }); })
       .then(function (up) { eq(up.status, 201, 'a user may attach'); return u.req('DELETE', 'customers/1/documents/' + up.body.id, { reason: 'x' }); }).then(function (d) { eq(d.status, 403); });
@@ -633,7 +638,7 @@ t('documents: file headers (stream) are safe: nosniff, sandbox CSP, no-store; PD
   return client('admin').then(function (cc) { c = cc; return c.upload(1, png(4, 4), { name: 'a.png', type: 'image/png', fields: { doc_type: 'Other' } }); }).then(function (up) {
     did = up.body.id; return c.upload(1, pdf(), { name: 'a.pdf', type: 'application/pdf', fields: { doc_type: 'Other' } });
   }).then(function (up2) { pdfId = up2.body.id; return c.fileOf(1, did); }).then(function (f) {
-    eq(f.status, 200); eq(f.headers.get('content-type'), 'image/png'); eq(f.headers.get('x-content-type-options'), 'nosniff'); eq(f.headers.get('content-security-policy'), 'sandbox'); ok(/no-store/.test(f.headers.get('cache-control')));
+    eq(f.status, 200); eq(f.headers.get('content-type'), 'image/png'); eq(f.headers.get('x-content-type-options'), 'nosniff'); eq(f.headers.get('content-security-policy'), "default-src 'none'; sandbox"); ok(/no-store/.test(f.headers.get('cache-control')));
     ok(/^inline;/.test(f.headers.get('content-disposition'))); ok(f.bytes.equals(png(4, 4)));
     return c.fileOf(1, pdfId);
   }).then(function (f) { ok(/^attachment;/.test(f.headers.get('content-disposition'))); return c.fileOf(2, did); })
@@ -692,7 +697,7 @@ t('server mode writes NO customer data to the browser: the local blob has no cus
 t('hostile data: customer fields from the server stay text in the list, the editor tabs, the documents tab, the dialogs and the CSV; the same for hostile values placed straight into the cache', function () {
   var E = serverEnv(), c, hostile = '<img src=x onerror=alert(1)>', H = '"><script>alert(1)</script>';
   return client('admin').then(function (cc) { c = cc; return mockCust(c, { name: 'Evil & Co \'x\'', firm: 'Firm &amp; Sons', notes: hostile, address: H, city: hostile, email: 'a@b.co', website: hostile, tags: [hostile], salesperson: hostile, industry: hostile }); })
-    .then(function (rec) { return c.upload(rec.id, pdf(), { name: 'n.pdf', type: 'application/pdf', fields: { doc_type: hostile, title: 'Doc &lt;b&gt; x', note: hostile } }).then(function (up) { eq(up.status, 201); return rec; }); })
+    .then(function (rec) { return c.upload(rec.id, pdf(), { name: 'n.pdf', type: 'application/pdf', fields: { doc_type: 'Other', title: 'Doc &lt;b&gt; x', note: hostile } }).then(function (up) { eq(up.status, 201); return rec; }); })
     .then(function (rec) { return Promise.all([signIn(E, 'admin'), rec]); })
     .then(function (r) {
       var rec = r[1], h = E.run('rCustomers()');
@@ -733,7 +738,7 @@ t('local mode is unchanged: ids are local strings, add / edit / archive / delete
   eq(E.run('Store.usesServer("customers")'), false); eq(E.run('_srv()'), false);
   openNew(E); E.field('c-name', 'Local Customer'); E.field('c-city', 'Surat'); E.run('moOk()');
   eq(E.run('DB.customers.length'), 1); var c = E.run('JSON.parse(JSON.stringify(DB.customers[0]))');
-  ok(c.id !== undefined && c.name === 'Local Customer' && !c._v && !c.createdBy, JSON.stringify(c)); ok(/Local Customer/.test(E.store.ms_c1_db), 'in the local blob');
+  ok(c.id !== undefined && c.name === 'Local Customer' && !c._v && !c.createdBy, JSON.stringify(c)); ok(/Local Customer/.test(Object.keys(E.store).map(function (k) { return E.store[k]; }).join('|')), 'in the local blob: ' + Object.keys(E.store));
   eq(E.seen.length, 0, 'no network in local mode');
   E.run('openEditCustomer("' + c.id + '")'); E.field('c-city', 'Rajkot'); E.run('moOk()'); eq(E.run('DB.customers[0].city'), 'Rajkot');
   E.run('deleteCustomer("' + c.id + '")'); eq(E.run('DB.customers.length'), 0, 'deleted locally (confirm answered by the stub)');

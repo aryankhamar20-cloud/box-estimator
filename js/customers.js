@@ -495,14 +495,16 @@ function _custLoadDocs() {
   _cwDocs = null; if (_cwTab === 2) _custRender();
   SrvCustomers.listDocs(w.id).then(function (list) {
     if (_cw !== w) return;
-    _cwDocs = list; if (_cwTab === 2) _custRender();
+    _cwDocs = list; _custKeepDocs(); if (_cwTab === 2) _custRender();
   }, function (e) {
     if (_cw !== w) return;
     _cwDocs = false; _cwDocsMsg = 'The documents could not be loaded: ' + Store.messageFor(e); if (_cwTab === 2) _custRender();
   });
 }
 /* the list page behind the editor shows the document counts: redraw its rows after an upload / removal */
+function _custKeepDocs() { var rec = _cw && _cw.id && SrvCustomers.find(_cw.id); if (rec && Array.isArray(_cwDocs)) rec.documents = _cwDocs.slice(); }
 function _custListRefresh() {
+  _custKeepDocs();
   if (typeof PAGE !== 'string' || PAGE !== 'customers') return;
   var r = _custRows(), b = document.getElementById('cust-body'); if (b) b.innerHTML = Safe.esc(r.html);
 }
@@ -517,7 +519,7 @@ function _srvDocAdd() {
   Store.guard(document.getElementById('doc-attach') || 'doc-attach', function () { return SrvCustomers.uploadDoc(w.id, file, { type: type, name: name }); }).then(function (d) {
     _cwDocsBusy = false;
     if (_cw !== w) return;
-    _cwDocs = (Array.isArray(_cwDocs) ? _cwDocs : []).concat([d]); _cwDocsMsg = 'Attached: ' + d.name + ' (' + Math.round(d.size / 1024) + ' KB).';
+    _cwDocs = [d].concat(Array.isArray(_cwDocs) ? _cwDocs : []); _cwDocsMsg = 'Attached: ' + d.name + ' (' + Math.round(d.size / 1024) + ' KB).';
     _cwTab = 2; _custRender(); _custListRefresh(); toast('Attached: ' + d.name, 3500, 'success');
   }, function (e) {
     _cwDocsBusy = false;

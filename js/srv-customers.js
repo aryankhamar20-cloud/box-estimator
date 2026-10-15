@@ -43,8 +43,8 @@
     c.createdAt = typeof row.created_at === 'string' ? row.created_at.slice(0, 10) : '';
     c.updatedAt = row.updated_at || '';
     c.createdBy = row.created_by || '';
-    c.quoteCount = typeof row.quote_count === 'number' ? row.quote_count : 0;
-    c.docCount = typeof row.doc_count === 'number' ? row.doc_count : 0;
+    if (typeof row.quote_count === 'number') c.quoteCount = row.quote_count;      /* counters: only when the server sends them; else the screens count from the loaded quotes / documents */
+    if (typeof row.doc_count === 'number') c.docCount = row.doc_count;
     c.documents = [];                                    /* metadata only, fetched when the Documents tab opens; never file bytes */
     if (row.updated_at) { c._v = row.updated_at; c.updated_at = row.updated_at; }
     return c;
@@ -231,7 +231,7 @@
       fd.append('file', file, 'upload');                 /* the name is the server's business: it picks its own file name */
       return rawRequest('POST', docPath(id), { body: fd });
     }).then(function (d) {
-      var c = find(id); if (c) c.docCount = (c.docCount || 0) + 1;
+      var c = find(id); if (c && typeof c.docCount === 'number') c.docCount++;
       return docFromServer(d);
     });
   }
