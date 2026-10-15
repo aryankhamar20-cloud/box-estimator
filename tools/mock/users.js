@@ -2,7 +2,7 @@
 /* users plugin: GET/POST users, PATCH users/{id}, POST users/{id}/reset-password (admin only; exists_in_auth + link_existing flow). Seeds the 4 test users.
  * Mirrors api/routes/users.php + db set_user_companies / profiles_keep_an_admin (docs/API_NOTES.md), sentences included:
  *   - every route is admin only: 403 "Only an administrator can do that."
- *   - GET: [{id,email,full_name,role,is_active,companies,created_at}] (+ last_sign_in_at ONLY when state.exposeLastSignIn: the real list has none yet)
+ *   - GET: [{id,email,full_name,role,is_active,must_change_password,companies,created_at}] (+ last_sign_in_at ONLY when state.exposeLastSignIn: the real list has none yet)
  *   - POST {email, full_name?, role, companies, password?, link_existing?}: 400 fields (email, full_name, role, companies); a non-admin needs a company;
  *     an email that is in the shared Auth (ANY login: another app, or a person who already has access here) answers 409 {code:'exists_in_auth'}
  *     unless link_existing is true; a NEW login needs password 8..72 (400 fields.password); linking keeps the existing password; linking a person who
@@ -49,7 +49,7 @@ module.exports.register = function register(api) {
     state.exposeLastSignIn = false;
   });
   function userOut(u) {
-    var o = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, is_active: u.is_active, companies: u.companies.slice(), created_at: u.created_at };
+    var o = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, is_active: u.is_active, must_change_password: u.must_change_password === true, companies: u.companies.slice(), created_at: u.created_at };
     if (state.exposeLastSignIn) o.last_sign_in_at = u.last_sign_in_at || null;
     return o;
   }

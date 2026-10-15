@@ -10,6 +10,7 @@
 
 begin;
 
+drop view if exists estimator.v_pricelists;
 drop table if exists estimator.pricelist_assignments, estimator.pricelist_prices, estimator.pricelists,
   estimator.bom_template_item_costs, estimator.bom_template_items, estimator.bom_templates,
   estimator.prices, estimator.products, estimator.brands, estimator.bom_groups, estimator.product_categories, estimator.units cascade;

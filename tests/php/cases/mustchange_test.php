@@ -34,7 +34,8 @@ t('creating a user with a temporary password sets the flag (and only then)', fun
     $flag = null;
     foreach (Env::state()['tables']['profiles'] as $p) { if ($p['user_id'] === $id) { $flag = $p['must_change_password'] ?? null; } }
     T::eq($flag, true, 'the profile row says must change');
-    T::lacks($r->raw, 'must_change', 'the users answer does not carry the flag');
+    T::eq($r->json()['must_change_password'], true, 'the create answer says the person must change it');
+    T::eq(array_values(array_filter(Env::as('admin')->get('users')->json(), static fn ($u) => $u['id'] === $id))[0]['must_change_password'], true, 'and the users list shows who has not chosen their own yet');
     T::lacks($r->raw, 'temporary-pass-1', 'nor the password');
 });
 

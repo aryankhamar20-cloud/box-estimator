@@ -22,17 +22,25 @@ return function (Router $r): void {
 
     // For admin/manager a header also carries `price_count`: the number of cost cells in the list, read as an embedded
     // count of pricelist_prices in the same request. A count of cost cells is cost-side information: a user never gets it.
-    $withCount = static fn (string $columns): string => Guard::canSeeCost() ? $columns . ',pricelist_prices(count)' : $columns;
+    // USE_V_PRICELISTS=1: read the view estimator.v_pricelists (pricelists.* + price_count, NULL for role user);
+    // off: the same number as an embedded count of pricelist_prices (the fallback until the view is applied).
+    $useView = Config::get('USE_V_PRICELISTS') === '1';
+    $readFrom = $useView ? 'v_pricelists' : 'pricelists';
+    $withCount = static fn (string $columns): string => $useView ? $columns . ',price_count' : (Guard::canSeeCost() ? $columns . ',pricelist_prices(count)' : $columns);
     $countOut = static function (array $row): array {
         if (array_key_exists('pricelist_prices', $row)) {
             $row['price_count'] = (int) ($row['pricelist_prices'][0]['count'] ?? 0);
             unset($row['pricelist_prices']);
         }
+        if (array_key_exists('price_count', $row)) {
+            $row['price_count'] = $row['price_count'] === null ? null : (int) $row['price_count'];
+            if ($row['price_count'] === null) { unset($row['price_count']); }      // a user never gets the count
+        }
         return $row;
     };
     // The header as it is answered after a write (writers are always cost roles): re-read with the count.
-    $headerById = static function (int $id, int $company, array $fallback) use ($cols, $countOut): array {
-        $row = Supabase::select('pricelists', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company, 'select' => $cols . ',pricelist_prices(count)'], Session::token())[0] ?? null;
+    $headerById = static function (int $id, int $company, array $fallback) use ($cols, $countOut, $withCount, $readFrom): array {
+        $row = Supabase::select($readFrom, ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company, 'select' => $withCount($cols)], Session::token())[0] ?? null;
         return $row === null ? $fallback : $countOut($row);
     };
     $allowed = ['name', 'kind', 'category_id', 'brand_id', 'valid_from', 'valid_to', 'notes', 'is_active'];
@@ -54,11 +62,11 @@ return function (Router $r): void {
     };
 
     // ── GET pricelists ─ any member (header + assigned customer ids) ─────────
-    $r->get('pricelists', function (array $params) use ($cols, $withCount, $countOut): void {
+    $r->get('pricelists', function (array $params) use ($cols, $withCount, $countOut, $readFrom): void {
         Guard::signedIn();
         $c = 'eq.' . Guard::companyId();
         $got = Supabase::selectManyAll([
-            'lists'  => ['pricelists', ['company_id' => $c, 'select' => $withCount($cols), 'order' => 'name.asc,id.asc']],
+            'lists'  => [$readFrom, ['company_id' => $c, 'select' => $withCount($cols), 'order' => 'name.asc,id.asc']],
             'assign' => ['pricelist_assignments', ['company_id' => $c, 'select' => 'pricelist_id,customer_id', 'order' => 'pricelist_id.asc,customer_id.asc']],
         ], Session::token());
         $by = [];
@@ -67,11 +75,11 @@ return function (Router $r): void {
     });
 
     // ── GET pricelists/{id} ─ header + prices (prices only for admin/manager) ─
-    $r->get('pricelists/{id}', function (array $params) use ($cols, $withCount, $countOut): void {
+    $r->get('pricelists/{id}', function (array $params) use ($cols, $withCount, $countOut, $readFrom): void {
         Guard::signedIn();
         $company = Guard::companyId();
         $id = V::pathId($params, 'id', 'Pricelist');
-        $reads = ['p' => ['pricelists', ['company_id' => 'eq.' . $company, 'id' => 'eq.' . $id, 'select' => $withCount($cols), 'order' => 'id.asc']],
+        $reads = ['p' => [$readFrom, ['company_id' => 'eq.' . $company, 'id' => 'eq.' . $id, 'select' => $withCount($cols), 'order' => 'id.asc']],
                   'a' => ['pricelist_assignments', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'customer_id', 'order' => 'customer_id.asc']]];
         if (Guard::canSeeCost()) {
             $reads['x'] = ['pricelist_prices', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'brand_id,product_id,unit_cost', 'order' => 'product_id.asc,brand_id.asc']];

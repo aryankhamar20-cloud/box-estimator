@@ -43,6 +43,7 @@ return function (Router $r): void {
             'full_name'  => (string) ($p['full_name'] ?? ''),
             'role'       => (string) $p['role'],
             'is_active'  => ($p['is_active'] ?? false) === true,
+            'must_change_password' => ($p['must_change_password'] ?? false) === true,
             'companies'  => array_values(array_map('intval', $companyIds)),
             'created_at' => $p['created_at'] ?? null,
         ];
@@ -52,7 +53,7 @@ return function (Router $r): void {
     $r->get('users', function (array $params) use ($userOut): void {
         Guard::requireAdmin();
         $rows = Supabase::selectManyAll([
-            'profiles' => ['profiles', ['select' => 'user_id,email,full_name,role,is_active,created_at', 'order' => 'created_at.asc,user_id.asc']],
+            'profiles' => ['profiles', ['select' => 'user_id,email,full_name,role,is_active,must_change_password,created_at', 'order' => 'created_at.asc,user_id.asc']],
             'members'  => ['user_companies', ['select' => 'user_id,company_id', 'order' => 'user_id.asc,company_id.asc']],
         ], Session::token());
         $byUser = [];
@@ -136,7 +137,7 @@ return function (Router $r): void {
         }
 
         Audit::record('create_user', 'profiles', $userId, ['email' => $address, 'role' => $role, 'linked' => !$created]);
-        Http::json($userOut(['user_id' => $userId, 'email' => $address, 'full_name' => $name, 'role' => $role, 'is_active' => true], $companies), 201);
+        Http::json($userOut(['user_id' => $userId, 'email' => $address, 'full_name' => $name, 'role' => $role, 'is_active' => true, 'must_change_password' => $created], $companies), 201);
     });
 
     // ── PATCH users/{id} ─ admin. audit: db + api ────────────────────────────

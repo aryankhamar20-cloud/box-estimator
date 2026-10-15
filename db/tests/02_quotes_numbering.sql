@@ -326,8 +326,8 @@ begin
   perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''won'')', c1, uid_, uq->>'updated_at'), 'PT403', null);
   perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''draft'')', c1, uid_, uq->>'updated_at'), 'PT403', null);
   perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''sent'')', c1, mid, mq->>'updated_at'), 'PT403', null);    -- someone else's quote
-  r := estimator.save_quote(c1, uid_, (uq->>'updated_at')::timestamptz, estimator_test.requote(uq, '{"title":"still editable while sent"}'));
-  uq := r->'quote';
+  -- a SENT quote is the manager's: the user who created it cannot edit it any more (drafts only)
+  perform estimator_test.fails(format('select estimator.save_quote(%s, %s, %L, %L::jsonb)', c1, uid_, uq->>'updated_at', estimator_test.requote(uq, '{"title":"edit after sent"}')::text), 'PT403', '%only be changed by a manager%');
   perform estimator_test.as_user(estimator_test.u('m1'));
   uq := estimator.set_quote_status(c1, uid_, (uq->>'updated_at')::timestamptz, 'won');
   perform estimator_test.ok(uq->>'won_at' is not null, 'won_at is set when won');
@@ -351,6 +351,77 @@ begin
   perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.quotes where company_id = %s', estimator_test.g('c2'))), 0::bigint, 'M1 reads no quote of C2');
   perform estimator_test.ok(estimator.get_quote(estimator_test.g('c1'), (select min(id) from estimator.quotes where company_id = estimator_test.g('c2'))) is null, 'get_quote of another company answers nothing');
   perform estimator_test.as_owner();
+end $$;
+
+-- ── 2.2b a user's own DRAFT: edit yes, void yes (with a reason); a sent / won / lost quote and other people's drafts: no ──
+do $$
+declare c1 bigint := estimator_test.g('c1'); p1 bigint := estimator_test.g('c1_p1'); b1 bigint := estimator_test.g('c1_b1');
+  d jsonb; d2 jsonb; mq jsonb; sq jsonb; r jsonb; v_no text; v_n int; nxt jsonb; po jsonb; s text;
+begin
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  d := estimator.save_quote(c1, null, null, estimator_test.qin(p1, b1, 1, '{"customer_name":"Draft customer"}'))->'quote';
+  r := estimator.save_quote(c1, (d->>'id')::bigint, (d->>'updated_at')::timestamptz, estimator_test.requote(d, '{"title":"draft edited"}'));
+  perform estimator_test.eq(r->'quote'->>'title', 'draft edited', 'U1 edits its own DRAFT');
+  d := r->'quote';
+  -- nothing but draft -> sent and draft -> void
+  foreach s in array array['won', 'lost'] loop
+    perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, %L, ''x'')', c1, d->>'id', d->>'updated_at', s), 'PT403', null);
+  end loop;
+  -- void needs a reason
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'')', c1, d->>'id', d->>'updated_at'), 'PT400', '%reason%');
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''  '')', c1, d->>'id', d->>'updated_at'), 'PT400', null);
+  -- someone else's draft: no
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  mq := estimator.save_quote(c1, null, null, estimator_test.qin(p1, b1))->'quote';
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''not mine'')', c1, mq->>'id', mq->>'updated_at'), 'PT403', null);
+  -- own SENT quote: no (not even to void it)
+  sq := estimator.save_quote(c1, null, null, estimator_test.qin(p1, b1))->'quote';
+  sq := estimator.set_quote_status(c1, (sq->>'id')::bigint, (sq->>'updated_at')::timestamptz, 'sent');
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''changed my mind'')', c1, sq->>'id', sq->>'updated_at'), 'PT403', '%manager%');
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''draft'')', c1, sq->>'id', sq->>'updated_at'), 'PT403', null);
+  perform estimator_test.fails(format('select estimator.save_quote(%s, %s, %L, %L::jsonb)', c1, sq->>'id', sq->>'updated_at', estimator_test.requote(sq, '{"title":"x"}')::text), 'PT403', '%only be changed by a manager%');
+  -- the manager marks it won: the user cannot void it either
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  sq := estimator.set_quote_status(c1, (sq->>'id')::bigint, (sq->>'updated_at')::timestamptz, 'won');
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''x'')', c1, sq->>'id', sq->>'updated_at'), 'PT403', null);
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  sq := estimator.set_quote_status(c1, (sq->>'id')::bigint, (sq->>'updated_at')::timestamptz, 'lost', 'too dear');
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''x'')', c1, sq->>'id', sq->>'updated_at'), 'PT403', null);
+  -- a manager sends it back to draft: the user may edit it again (it is a draft and its own)
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  sq := estimator.set_quote_status(c1, (sq->>'id')::bigint, (sq->>'updated_at')::timestamptz, 'draft');
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  r := estimator.save_quote(c1, (sq->>'id')::bigint, (sq->>'updated_at')::timestamptz, estimator_test.requote(sq, '{"title":"draft again"}'));
+  perform estimator_test.eq(r->'quote'->>'title', 'draft again', 'a draft again: the user edits it again');
+  -- a draft with a live purchase order (made by a manager): the user cannot void it
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  d2 := estimator.save_quote(c1, null, null, estimator_test.qin(p1, b1))->'quote';
+  po := estimator.create_po_from_quote(c1, (d2->>'id')::bigint);
+  d2 := estimator.get_quote(c1, (d2->>'id')::bigint);
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  -- (d2 belongs to M1: the owner check refuses first; use a draft of U1 for the PO case below)
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''void'', ''x'')', c1, d2->>'id', d2->>'updated_at'), 'PT403', null);
+
+  -- the user voids its OWN draft: number kept, the next number follows without a gap
+  v_no := d->>'qno';
+  r := estimator.set_quote_status(c1, (d->>'id')::bigint, (d->>'updated_at')::timestamptz, 'void', 'entered by mistake');
+  perform estimator_test.eq(r->>'status', 'void', 'U1 voids its own draft');
+  perform estimator_test.eq(r->>'qno', v_no, 'the voided draft keeps its number');
+  perform estimator_test.eq(r->>'void_reason', 'entered by mistake', 'with the reason');
+  perform estimator_test.eq(r->>'prev_status', 'draft', 'prev_status draft');
+  nxt := estimator.save_quote(c1, null, null, estimator_test.qin(p1, b1))->'quote';
+  select max(substr(qno, 3)::int) into v_n from estimator.quotes where company_id = c1 and qno ~ '^Q-[0-9]+$' and id <> (nxt->>'id')::bigint and not qno_manual;
+  perform estimator_test.eq(substr(nxt->>'qno', 3)::int, v_n + 1, 'the next number is the next one: nothing skipped, nothing reused');
+  -- a voided quote cannot be changed again by the user
+  perform estimator_test.fails(format('select estimator.set_quote_status(%s, %s, %L, ''draft'')', c1, d->>'id', r->>'updated_at'), 'PT409', null);
+  perform estimator_test.fails(format('select estimator.save_quote(%s, %s, %L, %L::jsonb)', c1, d->>'id', r->>'updated_at', estimator_test.requote(r)::text), 'PT409', null);
+  -- the audit trail carries the number and the customer name
+  perform estimator_test.as_owner();
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where action = 'quote_status' and entity_id = d->>'id'
+      and detail->>'qno' = v_no and detail->>'customer' = 'Draft customer' and detail->>'to' = 'void' and actor = estimator_test.u('u1')), 'the void of a draft is audited with qno and customer, actor U1');
 end $$;
 
 -- ── 2.3 cost-side input is refused for a user; discount cap ─────────────────
@@ -624,6 +695,7 @@ begin
   perform estimator_test.eq(r->>'qno', v_no, 'the number is unchanged by void + restore');
   perform estimator_test.fails(format('select estimator.restore_quote(%s, %s, %L)', c1, v_id, r->>'updated_at'), 'PT409', '%not void%');
   perform estimator_test.as_owner();
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where action = 'restore_quote' and entity_id = v_id::text and detail->>'qno' = v_no and detail ? 'customer'), 'restore_quote is audited with the quote number');
 end $$;
 
 -- ── 2.9 the arithmetic is pinned in the table itself (the owner tries to insert numbers that do not add up) ──
@@ -701,6 +773,10 @@ begin
       and (detail->>'payable_before')::numeric = (q->>'payable')::numeric and (detail->>'payable_after')::numeric = (r->'quote'->>'payable')::numeric), 'save_quote event with payable before and after');
   perform estimator_test.ok(exists (select 1 from estimator.audit_log where entity = 'quote' and entity_id = q->>'id' and action = 'quote_status'
       and detail->>'from' = 'draft' and detail->>'to' = 'sent'), 'quote_status event with from and to');
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where entity = 'quote' and entity_id = q->>'id' and action in ('create_quote', 'save_quote', 'quote_status')
+      group by entity_id having count(*) = 3 and bool_and(coalesce(detail->>'qno' = q->>'qno' and detail->>'customer' = q->>'customer_name', false))), 'create / save / status events all carry the quote number and the customer name');
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where entity = 'quotes' and entity_id = q->>'id' and action = 'update'
+      and detail->'_ref'->>'qno' = q->>'qno'), 'the row diff of the quote header carries _ref.qno');
   perform estimator_test.ok(exists (select 1 from estimator.audit_log where entity = 'quotes' and entity_id = q->>'id' and action = 'update'
       and detail ? 'freight'), 'the row diff of the quote header shows the changed field');
 end $$;

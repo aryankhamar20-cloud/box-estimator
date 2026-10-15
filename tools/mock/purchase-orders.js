@@ -64,7 +64,7 @@ module.exports.register = function register(api) {
     var po = { id: api.nextId(c, 'purchases'), po_no: 'PO/' + fy + '/' + SU.pad(seq, 4), fy: fy, seq: seq, quote_id: q.id, qno: q.qno, po_date: date, customer_name: q.customer_name, title: q.title, note: '', items: items,
       quote_changed: false, quote_changed_at: null, reviewed_at: null, void_at: null, void_reason: null, created_at: now, created_by: u.id, updated_at: now, updated_by: u.id };
     pos.push(po);
-    api.audit(c, 'create_po', 'purchase_order', po.id, { po_no: po.po_no, qno: q.qno });
+    api.audit(c, 'create_po', 'purchase_order', po.id, { po_no: po.po_no, quote: q.qno, qno: q.qno, customer: q.customer_name, lines: items.length });
     return { _status: 201, body: out(po, true) };
   });
 
@@ -113,7 +113,7 @@ module.exports.register = function register(api) {
     if (!chk.ok) throw conflict(chk.error + '.');
     var now = api.stampNow();
     po.void_at = now; po.void_reason = reason; po.voided_at = now; po.voided_with_quote = null; po.updated_at = api.stampNow(); po.updated_by = u.id;
-    api.audit(c, 'void_po', 'purchase_order', po.id, { po_no: po.po_no, reason: reason });
+    api.audit(c, 'void_po', 'purchase_order', po.id, { po_no: po.po_no, reason: reason, qno: po.qno, customer: po.customer_name });
     return out(po, true);
   });
   route('POST', 'purchase-orders/{id}/reviewed', function (c, p) {
@@ -123,7 +123,7 @@ module.exports.register = function register(api) {
     if (po.void_at) throw conflict('A void purchase order cannot be changed.');
     if (!po.quote_changed) throw conflict('Nothing to review: the quote did not change.');
     po.quote_changed = false; po.quote_changed_at = null; po.reviewed_at = api.stampNow(); po.reviewed_by = u.id; po.updated_at = api.stampNow(); po.updated_by = u.id;
-    api.audit(c, 'po_reviewed', 'purchase_order', po.id, { po_no: po.po_no });
+    api.audit(c, 'po_reviewed', 'purchase_order', po.id, { po_no: po.po_no, qno: po.qno, customer: po.customer_name });
     return out(po, true);
   });
 

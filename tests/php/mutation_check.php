@@ -45,7 +45,8 @@ $mutations = [
 ];
 $mutations[] = ['data calls sent without the user\'s token (anonymous)', 'lib/Supabase.php',
     "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), \$token),\n            [self::profileHeader(\$method)],", "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), null),\n            [self::profileHeader(\$method)],", 'carries the user'];
-$mutations[] = ['cost-cell count requested for a user (pricelists)', 'routes/pricelists.php', "Guard::canSeeCost() ? \$columns . ',pricelist_prices(count)' : \$columns;", "\$columns . ',pricelist_prices(count)';", 'price_count only for cost roles'];
+$mutations[] = ['cost-cell count requested for a user (pricelists)', 'routes/pricelists.php', "(Guard::canSeeCost() ? \$columns . ',pricelist_prices(count)' : \$columns)", "(\$columns . ',pricelist_prices(count)')", 'price_count only for cost roles'];
+$mutations[] = ['NULL price_count of the view sent to a user', 'routes/pricelists.php', "if (\$row['price_count'] === null) { unset(\$row['price_count']); }", "", 'v_pricelists'];
 $mutations[] = ['company header made optional again', 'lib/Guard.php', "if (\$shown === null || \$shown === '') {", "if (false) {", 'REQUIRED on every company route'];
 $mutations[] = ['Accept-Profile / Content-Profile header dropped', 'lib/Supabase.php', "? 'Accept-Profile: ' . self::SCHEMA", "? 'X-Accept-Profile: ' . self::SCHEMA", 'names the schema'];
 

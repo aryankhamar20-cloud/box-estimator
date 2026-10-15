@@ -163,17 +163,19 @@ t('quotes: status changes follow the function\'s rules; the API checks the shape
     T::status($stale, 409, 'stale');
     $won = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $sent->json()['updated_at'], 'status' => 'won']);
     T::status($won, 200, 'manager wins it');
-    $bad = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at'], 'status' => 'draft']);
-    T::status($bad, 409, 'won -> draft is not allowed');
-    T::contains($bad->error(), 'cannot become', 'the function\'s sentence');
+    $bad = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at'], 'status' => 'won']);
+    T::status($bad, 409, 'won -> won is not a change');
+    T::eq($bad->error(), 'This quote is won and cannot be changed to won.', 'the function\'s sentence passes through unchanged');
     $edit = $m->put("quotes/{$q['id']}", ['expected_updated_at' => $won->json()['updated_at'], 'quote' => Env::quoteBody()]);
-    T::status($edit, 409, 'a won quote cannot be edited');
+    T::status($edit, 200, 'a manager may edit a won quote (no invoice yet)');
+    $won = $m->get("quotes/{$q['id']}");
+    $userEdit = $u->put("quotes/{$q['id']}", ['expected_updated_at' => $won->json()['updated_at'], 'quote' => Env::quoteBody()]);
+    T::eq([$userEdit->status, $userEdit->error()], [403, 'A won quote can only be changed by a manager.'], 'a user may not: the sentence passes through');
     foreach ([['status' => 'invoiced'], ['status' => 'WON'], ['status' => ''], ['status' => 5], []] as $b) {
         T::status($m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at']] + $b), 400, 'status ' . json_encode($b));
     }
     $v = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at'], 'status' => 'void']);
-    T::status($v, 400, 'void needs a reason');
-    T::contains($v->error(), 'Reason', 'says so');
+    T::eq([$v->status, $v->error()], [400, 'Give a reason for voiding the quote.'], 'void needs a reason: the function\'s own sentence');
     T::status($m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at'], 'status' => 'void', 'reason' => '   ']), 400, 'a blank reason');
     T::status($m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $won->json()['updated_at'], 'status' => 'void', 'reason' => 'Customer cancelled']), 200, 'void with a reason');
     T::eq(lastRpc('set_quote_status')['p_reason'], 'Customer cancelled', 'reason forwarded');
@@ -375,4 +377,57 @@ t('export/import are 501 skeletons for now, with the checks already in place', f
     T::status($a->post('import/commit', ['entity' => 'brands', 'format' => 'csv', 'content' => 'x', 'token' => 't']), 501, 'commit');
     T::status($m->post('import/preview', ['entity' => 'brands', 'format' => 'csv', 'content' => 'x']), 403, 'a manager cannot import');
     T::eq(Env::writesReached(), [], 'nothing written');
+});
+
+t('SQL rule changes pass through: a user edits only an own DRAFT and may void an own draft; sentences unchanged', function () {
+    $m = Env::as('manager');
+    $u = Env::as('user');
+    $own = makeQuote($u);
+    $other = makeQuote($m);
+    $r = $u->put("quotes/{$other['id']}", ['expected_updated_at' => $other['updated_at'], 'quote' => Env::quoteBody()]);
+    T::eq([$r->status, $r->error()], [403, 'You can only change quotes you created.'], 'a colleague quote');
+    $sent = $u->post("quotes/{$own['id']}/status", ['expected_updated_at' => $own['updated_at'], 'status' => 'sent'])->json();
+    $r = $u->put("quotes/{$own['id']}", ['expected_updated_at' => $sent['updated_at'], 'quote' => Env::quoteBody()]);
+    T::eq([$r->status, $r->error()], [403, 'A sent quote can only be changed by a manager.'], 'own quote once sent');
+    $draft = makeQuote($u);
+    $r = $u->post("quotes/{$draft['id']}/status", ['expected_updated_at' => $draft['updated_at'], 'status' => 'void']);
+    T::eq([$r->status, $r->error()], [400, 'Give a reason for voiding the quote.'], 'void needs a reason');
+    $r = $u->post("quotes/{$draft['id']}/status", ['expected_updated_at' => $draft['updated_at'], 'status' => 'void', 'reason' => 'Typed by mistake']);
+    T::eq([$r->status, $r->json()['status'] ?? null], [200, 'void'], 'a user voids an own draft');
+    $r = $u->post("quotes/{$other['id']}/status", ['expected_updated_at' => $other['updated_at'], 'status' => 'void', 'reason' => 'x']);
+    T::eq([$r->status, $r->error()], [403, 'Only a manager can change the status of this quote.'], 'not a colleague quote');
+    $r = $u->post("quotes/{$sent['id']}/status", ['expected_updated_at' => $sent['updated_at'], 'status' => 'void', 'reason' => 'x']);
+    T::eq([$r->status, $r->error()], [403, 'Only a manager can change the status of this quote.'], 'not an own quote that is already sent');
+    $fresh = $u->get("quotes/{$draft['id']}")->json();
+    $r = $u->put("quotes/{$draft['id']}", ['expected_updated_at' => $fresh['updated_at'], 'quote' => Env::quoteBody()]);
+    T::eq([$r->status, $r->error()], [409, 'A void quote cannot be edited. An administrator can restore it first.'], 'a void quote');
+});
+
+t('invoices come back FLAT, exactly as the database builds them (no re-nesting)', function () {
+    $m = Env::as('manager');
+    $q = wonQuote($m);
+    $flat = ['subtotal' => 100, 'freight' => 0, 'other_charges' => 0, 'discount_amount' => 0, 'taxable' => 100, 'gst_rate' => 18, 'gst_amount' => 18, 'grand_total' => 118, 'round_off' => 0,
+             'customer_id' => 1, 'seq' => 1, 'quote_saved_at' => '2026-10-14T10:00:00.000001+00:00', 'voided_with_quote' => null, 'overdue_days' => 0];
+    Env::ctl('seed', ['tables' => ['invoices' => [['id' => 90, 'company_id' => 1, 'quote_id' => $q['id'], 'qno' => 'Q-0001', 'invoice_no' => 'INV/2026-27/0090', 'fy' => '2026-27',
+        'invoice_date' => '2026-10-14', 'due_date' => '2026-11-14', 'customer_name' => 'C', 'title' => 'T', 'amount' => 118, 'note' => '', 'payments' => [], 'paid_amount' => 0, 'balance' => 118,
+        'status' => 'unpaid', 'is_overdue' => false, 'updated_at' => '2026-10-14T10:00:00.000002+00:00'] + $flat]]]);
+    Env::clearLog();
+    $one = $m->get('invoices/90')->json();
+    foreach ($flat as $k => $v) { T::ok(array_key_exists($k, $one) && $one[$k] === $v, "get_invoice answers $k flat: " . json_encode($one[$k] ?? 'missing')); }
+    T::ok(!array_key_exists('totals', $one) && !array_key_exists('customer', $one), 'nothing was nested under totals / customer');
+    $list = $m->get('invoices')->json()['rows'][0];
+    $keys = ['subtotal', 'freight', 'gst_rate', 'grand_total', 'round_off', 'customer_id', 'seq', 'quote_saved_at', 'voided_with_quote', 'overdue_days'];
+    foreach ($keys as $k) { T::ok(array_key_exists($k, $list), "the list row carries $k"); }
+    $calls = array_values(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/v_invoices'));
+    foreach ($keys as $k) { T::contains((string) $calls[0]['q']['select'], $k, "the list asks for $k"); }
+});
+
+t('activity returns the audit detail untouched (qno, customer, invoice_no, po_no)', function () {
+    $detail = ['qno' => 'Q-0042', 'customer' => 'Sun Fields', 'invoice_no' => 'INV/2026-27/0007', 'po_no' => 'PO/2026-27/0003', 'nested' => ['a' => [1, 2, ['b' => null]]], 'from' => 'sent', 'to' => 'won'];
+    Env::ctl('seed', ['tables' => ['audit_log' => [['id' => 1, 'company_id' => 1, 'at' => '2026-10-14T10:00:00+00:00', 'actor' => Env::UID['manager'], 'username' => 'Manager', 'source' => 'api',
+        'action' => 'quote_status', 'entity' => 'quote', 'entity_id' => '42', 'detail' => $detail]]]]);
+    $r = Env::as('manager')->get('activity');
+    T::status($r, 200, 'activity');
+    T::eq($r->json()['rows'][0]['detail'], $detail, 'detail is exactly what the database stored');
+    T::eq(array_keys($r->json()['rows'][0]), ['id', 'at', 'actor', 'username', 'source', 'action', 'entity', 'entity_id', 'detail'], 'row columns');
 });

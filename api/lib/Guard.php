@@ -153,9 +153,9 @@ final class Guard
             'name'              => (string) (($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['email'] ?? '')),
             'role'              => $role,
             'can_see_cost'      => $role !== self::USER,
+            'must_change_password' => ($user['must_change_password'] ?? false) === true,      // set by an admin who gave a temporary password; the password routes (P3C) clear it
             'permissions'       => self::permissions(),
             'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
-            'must_change_password' => ($user['must_change_password'] ?? false) === true,
             'csrf_token'        => Session::csrfToken(),
         ];
     }

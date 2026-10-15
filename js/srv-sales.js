@@ -135,9 +135,11 @@
       amount: amount, note: r.note || '', status: r.status || 'unpaid', createdAt: r.created_at, updatedAt: r.updated_at, _v: r.updated_at, updated_at: r.updated_at, _srv: true,
       quoteSavedAt: r.quote_saved_at || undefined };
     if (r.void_at) { inv.void = true; inv.status = 'void'; inv.voidReason = r.void_reason || ''; inv.voidedAt = r.void_at; if (r.voided_with_quote !== null && r.voided_with_quote !== undefined) inv.voidedWithQuote = r.voided_with_quote; }
-    inv.totals = { subtotal: num(r.subtotal), freight: num(r.freight), other: num(r.other_charges), discount: num(r.discount_amount), taxable: num(r.taxable), gstRate: num(r.gst_rate, 18), gst: num(r.gst_amount),
-      roundOff: num(r.round_off), payable: amount };
-    if (isObj(r.totals)) inv.totals = Object.assign({}, inv.totals, r.totals);
+    /* THE INVOICE JSON IS FLAT (db get_invoice / v_invoices): money columns copied from the quote at creation; gst_rate is 0 when the quote had no GST */
+    inv.totals = { subtotal: num(r.subtotal), freight: num(r.freight), other: num(r.other_charges), discount: num(r.discount_amount), taxable: num(r.taxable), gstEnabled: num(r.gst_rate) > 0, gstRate: num(r.gst_rate),
+      gst: num(r.gst_amount), grand: r.grand_total === undefined ? undefined : num(r.grand_total), roundOff: num(r.round_off), payable: amount };
+    if (r.customer_id !== null && r.customer_id !== undefined) inv.customerId = r.customer_id;
+    inv.seq = r.seq;
     return inv;
   }
   SS.mapInvoiceRow = function (r) {
@@ -180,13 +182,13 @@
     var d = isObj(r.detail) ? r.detail : {};
     var msg = ACTIONS[r.action] || String(r.action || '').replace(/_/g, ' ');
     var tail = [];
-    if (d.qno) tail.push(d.qno); if (d.invoice_no) tail.push(d.invoice_no); if (d.po_no) tail.push(d.po_no);
+    if (d.qno) tail.push(d.qno); if (d.invoice_no) tail.push(d.invoice_no); if (d.po_no) tail.push(d.po_no); if (d.customer) tail.push(String(d.customer));
     if (r.action === 'quote_status' && d.from && d.to) tail.push(d.from + ' → ' + d.to);
     if (d.amount !== undefined && d.amount !== null && isFinite(+d.amount)) tail.push('₹' + SL.fmtMoney2(+d.amount));
     if (d.payable_after !== undefined && d.payable_after !== null && r.action !== 'quote_status') tail.push('₹' + SL.fmtMoney2(+d.payable_after));
     if (d.reason) tail.push(String(d.reason));
     if (!d.qno && r.entity === 'quote' && r.entity_id) tail.unshift('#' + r.entity_id);
-    return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.actor || r.username || '', ts: '' };
+    return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.actor || r.username || '', ts: SL.fmtLogTime(r.at) };
   };
 
   /* ====================================================================== */
@@ -300,6 +302,14 @@
     }
     return null;
   }
+  /* the line of the BOM's template (by product + brand) as the masters job caches it: {rate, fixedRate} */
+  function templateLine(bom, it) {
+    if (bom.tmplId === null || bom.tmplId === undefined || typeof DB === 'undefined' || !DB.boms) return null;
+    var t = null; for (var i = 0; i < DB.boms.length; i++) if (String(DB.boms[i].id) === String(bom.tmplId)) { t = DB.boms[i]; break; }
+    if (!t) return null;
+    var l = (t.items || []).filter(function (x) { return String(x.pid) === String(it.pid) && String(x.bid) === String(it.bid); })[0];
+    return l ? { rate: l.rate, fixedRate: l.fixedRate === true } : null;
+  }
   function itemClean(it) {
     if (!it.sid || !it._o) return false;
     var cr = (it.cr === null || it.cr === undefined || it.cr === '' || isNaN(+it.cr)) ? null : +it.cr;
@@ -331,10 +341,13 @@
         if (cost) {
           if (it.mr !== null && it.mr !== undefined && it.mr !== '' && isFinite(+it.mr)) oi.markup_pct = r2(Math.max(0, +it.mr));
           var cr = (it.cr === null || it.cr === undefined || it.cr === '' || isNaN(+it.cr)) ? null : +it.cr;
-          if (cr !== null) oi.unit_cost_override = r2(Math.max(0, cr));
-          else if (!clean) {
-            var er = num(typeof effRate === 'function' ? effRate(it) : it.rate), mat = num(typeof gP === 'function' ? gP(it.bid, it.pid) : 0);
-            if (er > 0 && Math.abs(er - mat) > 0.004) oi.unit_cost_override = r2(er);       /* a rate the matrix does not give (template fallback, copied rate) */
+          var tl = templateLine(bom, it), tRate = tl && tl.rate !== null && tl.rate !== undefined && tl.rate !== '' ? +tl.rate : null;
+          var er = num(typeof effRate === 'function' ? effRate(it) : it.rate), mat = num(typeof gP === 'function' ? gP(it.bid, it.pid) : 0);
+          if (cr !== null) {
+            /* the BOM's template line with a FIXED rate: the server applies it itself (rate_source 'template'); only a rate typed over it is a manual override */
+            if (!(clean === false && tl && tl.fixedRate === true && tRate !== null && Math.abs(tRate - cr) < 0.0049)) oi.unit_cost_override = r2(Math.max(0, cr));
+          } else if (!clean) {
+            if (er > 0 && Math.abs(er - mat) > 0.004 && !(tl && tRate !== null && mat === 0 && Math.abs(tRate - er) < 0.0049)) oi.unit_cost_override = r2(er);       /* a rate the matrix and the template do not give (copied rate) */
           }
         }
         ob.items.push(oi);
@@ -431,8 +444,8 @@
         _updateCounts();
         toast(q.qno + ' saved — ₹' + fmtm(q.totals.payable), 'success');
         if (shown !== null && Math.abs(shown - q.totals.payable) > 0.004 && !canCost()) toast('Total recalculated by the server: ₹' + fmtm(q.totals.payable), 5000, 'info');
-        var unpriced = warnings.filter(function (w) { return w && (w.code === 'no_price' || w.code === 'zero_price'); }).length;
-        if (unpriced) toast(unpriced + ' row' + (unpriced === 1 ? ' has' : 's have') + ' no price and were saved at ₹0', 5000, 'warning');
+        var wl = warnings.filter(function (w) { return w && (w.code === 'no_price' || w.code === 'zero_price') && w.text; });
+        if (wl.length) toast(wl[0].text + (wl.length > 1 ? ' (' + (wl.length - 1) + ' more row' + (wl.length === 2 ? '' : 's') + ')' : ''), 6000, 'warning');        /* the database's own wording */
         SS.touch();
         if (typeof opts.after === 'function') opts.after(q); else go('quotes');
         return q;
@@ -633,7 +646,7 @@
   };
   SS.setDue = function (inv, date) {
     return Store.guard('due:' + inv.id, function () {
-      return Store.save('invoices', { id: inv.id, due_date: date }, { expectedUpdatedAt: inv._v }).then(function (raw) { var n = SS.putInvoice(raw, true); return afterInvoiceChange(n, false); });
+      return Store.save('invoices', { id: inv.id, due_date: date, note: inv.note || '' }, { expectedUpdatedAt: inv._v })       /* db update_invoice(p_due_date, p_note): a missing note would clear the note */.then(function (raw) { var n = SS.putInvoice(raw, true); return afterInvoiceChange(n, false); });
     }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); SS.reloadInvoice(inv.id); });
   };
   SS.voidInvoice = function (inv, reason) {
