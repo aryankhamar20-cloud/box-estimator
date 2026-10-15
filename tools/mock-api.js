@@ -56,6 +56,7 @@ var BLOCKED_TOP = { tools: 1, tests: 1, docs: 1, db: 1, api: 1, reference: 1, de
 var PLUGIN_DIR = path.join(__dirname, 'mock');
 var SalesUtils = require(path.join(ROOT, 'js', 'sales-utils.js'));
 var Totals = require(path.join(ROOT, 'js', 'totals.js'));
+var Multipart = require('./mock-multipart.js');
 
 var PASSWORDS = {
   'admin@mock.test': 'mock-admin-pass-1',
@@ -156,7 +157,7 @@ function createServer(opts) {
   }
   function strip(rec, u) {
     var r = clone(rec);
-    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; }); }
+    if (u.role === 'user') { delete r.unit_cost; delete r.rate_override; if (Array.isArray(r.items)) r.items.forEach(function (i) { delete i.rate_override; delete i.fixed_rate; delete i.markup_pct; }); }
     return r;
   }
   function audit(c, action, entity, entityId, detail) {
@@ -207,6 +208,10 @@ function createServer(opts) {
 
   /* ---------------- dispatch ---------------- */
   function send(res, status, body, extraHeaders) {
+    if (body && body._raw) {                              /* a binary answer (logo, document): { _raw: Buffer, type, headers } */
+      var rh = Object.assign({ 'Content-Type': body.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' }, body.headers || {}, extraHeaders || {});
+      res.writeHead(status, rh); res.end(body._raw); return;
+    }
     var text = body === undefined || body === null ? '' : JSON.stringify(body);
     var h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     if (extraHeaders) Object.keys(extraHeaders).forEach(function (k) { h[k] = extraHeaders[k]; });
@@ -234,11 +239,13 @@ function createServer(opts) {
   function handleApi(req, res, urlObj) {
     var p = urlObj.pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
     var chunks = [], size = 0, aborted = false;
-    req.on('data', function (d) { size += d.length; if (size > 1048576) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
+    var isMulti = /^multipart\/form-data/i.test(String(req.headers['content-type'] || ''));
+    req.on('data', function (d) { size += d.length; if (size > (isMulti ? 6291456 : 1048576)) { aborted = true; send(res, 413, { error: 'Request too large.' }); req.destroy(); } else chunks.push(d); });
     req.on('end', function () {
       if (aborted) return;
-      var raw = Buffer.concat(chunks).toString('utf8'), body, parseErr = false;
-      if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
+      var rawBuf = Buffer.concat(chunks), raw = isMulti ? '' : rawBuf.toString('utf8'), body, parseErr = false, multi = null;
+      if (isMulti) multi = Multipart.parse(rawBuf, req.headers['content-type']) || { fields: {}, files: {} };
+      else if (raw) { try { body = JSON.parse(raw); } catch (e) { parseErr = true; } }
       var method = req.method.toUpperCase();
       if (p.indexOf('_mock/') === 0) return control(req, urlObj, p, body || {}, res);
       var delay = parseInt(urlObj.query.delay || req.headers['x-mock-delay'] || '0', 10) || 0;
@@ -273,7 +280,7 @@ function createServer(opts) {
             var any = routes.some(function (r2) { return r2.re.test(p); });
             throw new HttpErr(any ? 405 : 404, any ? 'Method not allowed.' : 'No such route.');
           }
-          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, sess: sessionOf(req), user: null };
+          var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, multi: multi, sess: sessionOf(req), user: null };
           c.user = c.sess ? userOf(c.sess) : null;
           if (p !== 'auth/login') {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
