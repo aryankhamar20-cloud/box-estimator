@@ -274,7 +274,7 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
 /* DB key -> Store entity. When an entity is served by the server (Store.useServer), its DB.<key> is only a read cache: it is never
    written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
 var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', invoices: 'invoices', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
-                     boms: 'bomTemplates', prices: 'prices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups' };
+                     boms: 'bomTemplates', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups' };
 function _isServerKey(k) {
   try { return typeof Store !== 'undefined' && Store.mode === 'server' && Object.prototype.hasOwnProperty.call(_SERVER_KEYS, k) && Store.usesServer(_SERVER_KEYS[k]); }
   catch (e) { return false; }
@@ -282,7 +282,7 @@ function _isServerKey(k) {
 function _blankServerKeys() {
   Object.keys(_SERVER_KEYS).forEach(function (k) {
     if (!_isServerKey(k)) return;
-    DB[k] = (k === 'prices') ? {} : [];
+    DB[k] = (k === 'prices' || k === 'sellPrices') ? {} : [];
   });
 }
 
@@ -730,6 +730,7 @@ function _applyMastersCsv() {
   if (!_need('edit_masters')) { _mastersCsvPending = null; return; }
   var p = _mastersCsvPending; _mastersCsvPending = null;
   if (!p) return;
+  if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) { _applyMastersCsvServer(p); return; }
   var before = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units });
   preImportBackup('csv-' + p.kind);
   ['brands', 'products', 'boms', 'prices', 'product_cats', 'bomGroups', 'units'].forEach(function (k) { DB[k] = p.next[k]; });
@@ -747,6 +748,20 @@ function _applyMastersCsv() {
   log('CSV import: ' + p.kind);
   toast('Import applied.', 4000, 'success');
   go(PAGE);
+}
+
+/* Server mode: the import was validated in the browser (js/store-utils.js); now it is written to the server, in this order: lists, brands, products,
+   price cells (<= 1000 per request), templates. If the server refuses a call, sending stops there and the report says what was already saved. A CSV of
+   the current data is downloaded first as the safety copy. */
+function _applyMastersCsvServer(p) {
+  exportMastersCSV(p.kind);
+  MastersSrv.applyCsv(p.kind, p.next).then(function (r) {
+    return MastersSrv.reload().then(function () { return r; });
+  }).then(function (r) {
+    closeMo();
+    if (r.ok) { log('CSV import: ' + p.kind); toast('Import applied' + (r.steps.length ? ': ' + r.steps.join(', ') : ' (nothing changed)') + '.', 6000, 'success'); return; }
+    _showImportReport('Import stopped - the server refused a step', [MastersSrv.errText(r.error)], r.steps.length ? ['Already saved before that step: ' + r.steps.join(', ') + '. The rest of the file was NOT applied; fix the problem and import the file again (rows already saved are simply updated).'] : ['Nothing was saved.']);
+  });
 }
 
 /* A settings card: rows is markup built by the callers (_srow / storage.js), title and hint are plain text. */
@@ -768,6 +783,17 @@ function rDataSettings() {
       '<div class="prog mt1" role="progressbar" aria-label="Browser storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="prog-fill ' + (pct >= 90 ? 'pf-low' : warn ? 'pf-a' : 'pf-ok') + '" style="width:' + pct + '%"></div></div>' +
       (warn ? '<div class="notice warn mt2" id="storage-warn">Browser storage is ' + pct + '% full. Export a backup and remove large customer documents.</div>' : '') + '</div>' +
     '<div class="appl-row-r"><span class="tag ' + (warn ? 'tR' : 'tA') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
+  if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
+    var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
+    return settingsCard('Data and backup', 'Your data is kept on the server and backed up there', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup and restore</div><div class="appl-row-d">Server backups and the full export arrive with the export step. Until then use the CSV export below.</div></div></div>') +
+      settingsCard('Masters CSV', 'Load product data from Excel / CSV. A file is checked completely first and then saved on the server; errors list the row number.',
+        skinds.map(function (k) {
+          return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button class="xs" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
+            '<button class="xs" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+            '<button class="xs" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+        }).join(''));
+  }
   return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
         '<div class="appl-row-r"><button class="sm" onclick="exportAllDataJSON()">Export all data</button></div></div>' +

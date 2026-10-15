@@ -1063,7 +1063,7 @@
     var co = isObj(obj.company) ? obj.company : (isObj(obj.co) ? obj.co : null);
     if (co) {
       company = {};
-      var cs = ['name', 'tagline', 'address', 'phone', 'email', 'website', 'gstin', 'bank', 'ifsc', 'upi', 'city', 'quotePrefx', 'termsDefault', 'deliveryDefault', 'validityDefault', 'noteDefault', 'logoPos', 'dateFormat', 'csvSep'];
+      var cs = ['name', 'tagline', 'address', 'phone', 'email', 'website', 'gstin', 'bankName', 'bank', 'ifsc', 'upi', 'city', 'quotePrefx', 'termsDefault', 'deliveryDefault', 'validityDefault', 'noteDefault', 'logoPos', 'dateFormat', 'csvSep'];
       cs.forEach(function (k) { if (typeof co[k] === 'string') company[k] = co[k].slice(0, 500); });
       [['marginDefault', 0, 99], ['defaultDisc', 0, 100], ['gstRate', 0, 100], ['autoSaveInt', 30, 3600], ['toastDuration', 500, 60000]].forEach(function (s) {
         var v = co[s[0]]; if (typeof v === 'number' && isFinite(v)) company[s[0]] = Math.max(s[1], Math.min(s[2], v));
