@@ -198,7 +198,7 @@ function tokenize(html) {
 
 var ALLOWED_TAGS = {};
 ('div span p b i u em strong small br hr a button input textarea select option optgroup label table thead tbody tfoot tr td th kbd ul ol li ' +
- 'h1 h2 h3 h4 svg path rect circle g line polyline polygon canvas img sup sub code pre style section nav aside header footer').split(' ').forEach(function (x) { ALLOWED_TAGS[x] = 1; });
+ 'datalist h1 h2 h3 h4 svg path rect circle g line polyline polygon canvas img sup sub code pre style section nav aside header footer').split(' ').forEach(function (x) { ALLOWED_TAGS[x] = 1; });
 var ALLOWED_HANDLER_ATTRS = { onclick: 1, onchange: 1, oninput: 1, onkeydown: 1, onmouseover: 1, onmouseout: 1, onfocus: 1, onblur: 1 };
 var FORBIDDEN_READS = ['alert', 'eval', 'Function', 'fetch', 'XMLHttpRequest', 'importScripts', 'localStorage', 'sessionStorage', 'location', 'open', 'Image', '__xss'];
 
@@ -502,6 +502,54 @@ t('user modal: values, colour swatches and hidden colour field are inert', funct
     var v = hidden.attrs.filter(function (a) { return a.n === 'value'; })[0].v;
     ok(v === '#c8700a' || v === x.p, 'hidden colour value changed: ' + v);
   });
+});
+t('wizard step 1 customer picker: customer names, firm, city and ids are inert; link state follows the typed name', function () {
+  setUser('admin');
+  var r = screen(env, 'step 1 customer picker', function (P) {
+    seedCatalogue('Alpha'); seedBld('Alpha', 1); ctx.__P = P;
+    run('DB.customers=[{id:"k1",name:__P,firm:__P,city:__P},{id:__P,name:"Other "+__P,firm:"F"},{id:"k3",name:"Gone",archived:true}]; BLD.customer=__P; BLD.customerId="k1"; PAGE="build";');
+  }, function () { return run('rBuild()'); });
+  r.results.forEach(function (x) {
+    ok(showsLiteral(x.res, x.p), 'customer text not literal: ' + x.p);
+    ok(x.html.indexOf('s1-cust-dl') >= 0 && x.html.indexOf('Gone') < 0, 'picker missing or lists an archived customer');
+    ok(x.res.info.calls.some(function (c) { return c.name === 'custTyped'; }), 'oninput not wired');
+  });
+  // link logic
+  seedCatalogue('Alpha'); seedBld('Alpha', 1);
+  run('DB.customers=[{id:"k1",name:"Ravi Solar",firm:"RS",city:"Surat"},{id:"k2",name:"Dup"},{id:"k3",name:"Dup"}]; BLD.customerId=""; BLD.customer=""; BLD.project=""; BLD.site="";');
+  run('custTyped({value:"ravi solar"})'); eq(run('BLD.customerId'), 'k1', 'exact (case-insensitive) match links');
+  eq(run('BLD.project'), 'RS'); eq(run('BLD.site'), 'Surat');
+  run('custTyped({value:"Ravi Solar Pvt"})'); eq(run('BLD.customerId'), '', 'name no longer matches: link cleared');
+  run('custTyped({value:"Dup"})'); eq(run('BLD.customerId'), '', 'two customers with the same name: no automatic link');
+  run('custTyped({value:""})'); eq(run('BLD.customerId'), '');
+});
+t('login: damaged / emptied user list shows the restore screen, never the create-administrator form', function () {
+  PAYLOADS.forEach(function (P) {
+    env.reset(); ctx.__P = P;
+    run('COMPANIES=[{id:"c1",name:__P}]; USERS=[]; _usersState="bad"; CO.name=__P;');
+    var c = env.reg['login-users']; c.innerHTML = '';
+    run('_renderLoginUsers()');
+    var res = audit(c.innerHTML, null, { appFns: appFnNames(env) });
+    mustBeClean(res, 'unreadable users screen');
+    ok(/User list could not be read/.test(res.text), 'message missing');
+    ok(c.innerHTML.indexOf('fr-pin') < 0 && c.innerHTML.indexOf('createFirstAdmin') < 0, 'a create-administrator form is shown');
+  });
+  run('_usersState="absent"');
+});
+t('settings: "Show GST on Quotes", "Round Totals" and the UI Design System controls are gone; GST rate 0 shows 0', function () {
+  setUser('admin');
+  run('CO.gstRate=0;');
+  var h = run('_rAppSettings()');
+  ['Show GST on Quotes', 'Round Totals', 'UI Design System', 'Button &amp; Card Shape', 'Button Style', 'Animation Speed', 'Font Family', 'Layout Density', 'co-show-gst', 'co-round', 'applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyFontFamily', 'applyDensity'].forEach(function (x) {
+    ok(h.indexOf(x) < 0, 'settings still contains ' + x);
+  });
+  ok(/id="co-gst-rate"[^>]*value="0"/.test(h), 'GST rate 0 is not shown as 0');
+  ok(h.indexOf('GST Rate %') >= 0 && h.indexOf('Sidebar Mode') >= 0, 'kept rows missing');
+  ['applyUIShape', 'applyBtnStyle', 'applyAnimSpeed', 'applyDensity', 'applyFontFamily'].forEach(function (f) { eq(run('typeof ' + f), 'undefined', f + ' still defined'); });
+  run('CO.gstRate=18;');
+});
+t('shell.js no longer converts the login cards or the company dropdown', function () {
+  ok(SHELL_SRC.indexOf('_companyDropdownHTML') < 0 && SHELL_SRC.indexOf('_renderLoginUsers') < 0, 'converter wrapper still in shell.js');
 });
 t('stored session and recent list: parsed safely, no prototype pollution, malformed entries dropped', function () {
   env.store['ms_session'] = '{"uid":"u1","cid":"c1","__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}}}';

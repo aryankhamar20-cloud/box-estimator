@@ -97,11 +97,6 @@ body.o-login-open .skip-link { visibility: hidden; }
                 background: var(--o-border); transition: background .3s; pointer-events: none; }
 #autosave-dot.saving, #autosave-dot.dirty { background: var(--warn); } #autosave-dot.saved { background: var(--ok); }
 
-/* preferences kept from Settings (density, animations) */
-[data-density="compact"] tbody td, [data-density="compact"] thead th { padding-top: 5px; padding-bottom: 5px; }
-[data-density="compact"] .fin { padding: 12px 16px 24px; }
-[data-anim="off"] *, [data-anim="none"] * { animation: none !important; transition: none !important; }
-
 /* ═════════════ RESPONSIVE (Bootstrap breakpoints used by Odoo: 576 / 768 / 992 / 1200 / 1400) ═════════════ */
 @media (max-width: 991.98px) {
   .gr4, .grid-4, .gr3, .grid-3 { grid-template-columns: repeat(2, 1fr); }

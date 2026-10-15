@@ -44,6 +44,7 @@ function rManageCompanies() {
 function openAddCompanyForm() { _openCompanyModal(null); }
 function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===cid;})||null; _openCompanyModal(c); }
 function _openCompanyModal(c) {
+  if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
   openMo('co-mo', c?'Edit Company':'Add Company',
     '<div class="mo-field-group">'
     +'<div class="mo-section-hdr">Company Information</div>'
@@ -57,12 +58,19 @@ function _openCompanyModal(c) {
     +'<div class="mo-field-row"><span class="mo-field-lbl">Quote Prefix</span><div class="mo-field-val"><input id="cof-qpfx" class="finp" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div>'
     +'</div>',
     function(){
+      if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }
       var name=(document.getElementById('cof-name')||{}).value||'';
       if(!name.trim()){toast('Company name required','warning');return;}
       var obj={name:name.trim(),tagline:(document.getElementById('cof-tagline')||{}).value||'',address:(document.getElementById('cof-address')||{}).value||'',phone:(document.getElementById('cof-phone')||{}).value||'',email:(document.getElementById('cof-email')||{}).value||'',gstin:(document.getElementById('cof-gstin')||{}).value||'',website:(document.getElementById('cof-web')||{}).value||'',quotePrefx:(document.getElementById('cof-qpfx')||{}).value||'Q'};
-      if(c){Object.assign(c,obj);if(c.id===CURRENT_COMPANY_ID)Object.assign(CO,obj);}
+      var isNew=!c, before=c?JSON.stringify(c):'', isCur=!!c && c.id===CURRENT_COMPANY_ID;
+      if(c){Object.assign(c,obj);}
       else{COMPANIES.push(Object.assign({id:SU.uuid(),logoData:''},obj));}
-      if(!_saveCompanies()) return;
+      if(!_saveCompanies()){            // storage refused: undo, keep the dialog open
+        if(isNew) COMPANIES.pop(); else { var old=Safe.parseJSON(before,null); if(old){ Object.keys(c).forEach(function(k){delete c[k];}); Object.assign(c,old); } }
+        return;
+      }
+      if(isCur){ Object.assign(CO,obj); persistCO(); }   // COMPANIES is the source of truth for these fields; the company profile blob follows it
+      _updateHeaderUser();
       closeMo(); go('companies'); toast('Company saved.','success');
     }
   );
@@ -92,29 +100,75 @@ function _loadCompanies() {
   if (!CURRENT_COMPANY_ID || !act.some(function(c){return c.id===CURRENT_COMPANY_ID;})) CURRENT_COMPANY_ID = act[0].id;
 }
 function _saveUsers() { return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
+/* Why USERS looks the way it does:  absent = ms_users was never written (first run) | ok | empty = the list exists but holds
+   no usable user | bad = unparsable / not a list / storage unreadable.  Only "absent" may show the create-administrator form. */
+var _usersState = 'absent';
 function _loadUsers() {
-  var res = readJSONKey('ms_users');
-  if (res.ok && Array.isArray(res.value)) USERS = res.value.filter(function(u){ return u && typeof u==='object' && SU.isSafeId(u.id) && u.name; });
-  if (!USERS.length && _isDevHost()) {
+  var raw = null;
+  try { raw = localStorage.getItem('ms_users'); } catch (e) { _usersState = 'bad'; USERS = []; return; }
+  if (raw === null || raw === undefined) { _usersState = 'absent'; USERS = []; }
+  else {
+    var res = readJSONKey('ms_users');                     // an unparsable list is copied aside (ms_users_corrupt_<time>) here
+    if (res.ok && Array.isArray(res.value)) {
+      USERS = res.value.filter(function(u){ return u && typeof u==='object' && SU.isSafeId(u.id) && u.name; });
+      USERS.forEach(function(u){ u.role = SafeUI.role(u.role); });   // an unknown role value is a plain user
+      _usersState = USERS.length ? 'ok' : 'empty';
+    } else { USERS = []; _usersState = 'bad'; }
+  }
+  if (_usersState==='absent' && _isDevHost() && !_devSeedOff()) {
     // local development only (js/dev-seed.js is never deployed): a PIN-less admin so the app can be opened with _completeLogin(USERS[0])
     USERS = [{id:'u1',name:'Dev Admin',role:'admin',pin:'',companyIds:[activeCompanies()[0].id],avatar:'D',color:'#714B67',dev:true}];
-    _saveUsers();
+    if (_saveUsers()) _usersState = 'ok';
   }
-  // production: USERS stays empty and the login screen shows the first-run setup (creates the admin with a chosen PIN)
+  // production: USERS stays empty and the login screen shows the first-run setup (only when the list is absent)
 }
+function _devSeedOff() { try { return !!localStorage.getItem('ms_dev_seed_off'); } catch (e) { return false; } }
 function _restoreSidebarState(){
   try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
+}
+/* Companies the user may open: every active company for an admin, otherwise the active ones listed in user.companyIds. */
+function _allowedCompanyIds(user) {
+  if (!user || typeof user!=='object') return [];
+  var act = activeCompanies().map(function(c){return c.id;});
+  if (SafeUI.role(user.role)==='admin') return act;
+  var mine = Array.isArray(user.companyIds) ? user.companyIds : [];
+  return act.filter(function(id){ return mine.indexOf(id)>=0; });
+}
+function _canOpenCompany(cid) { return _allowedCompanyIds(CURRENT_USER).indexOf(cid)>=0; }
+function _allowedCompanies() { var ids=_allowedCompanyIds(CURRENT_USER); return COMPANIES.filter(function(c){return ids.indexOf(c.id)>=0;}); }
+/* List filters, selections and search boxes belong to the company that was open: nothing of them survives a switch. */
+function resetPageState() {
+  if (typeof pmFilter!=='undefined') pmFilter='';
+  if (typeof pmBrand!=='undefined') pmBrand='';
+  if (typeof pmOnlyMissing!=='undefined') pmOnlyMissing=false;
+  if (typeof brandSearch!=='undefined') { brandSearch=''; brandCatFilter=''; prodSearch=''; prodCatFilter=''; }
+  if (typeof _bomTagFilter!=='undefined') _bomTagFilter='';
+  if (typeof bomSearch!=='undefined') bomSearch='';
+  if (typeof tmplSearch!=='undefined') tmplSearch='';
+  if (typeof _plFilter!=='undefined') { _plFilter=''; _plCat=''; _plBrand=''; _plPriceMin=''; _plPriceMax=''; _plSel=new Set(); }
+  if (typeof custSearch!=='undefined') { custSearch=''; custTypeFilter=''; custShowArchived=false; }
+  if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; }
+  if (typeof qShowVoid!=='undefined') qShowVoid=false;
+  if (typeof purSearch!=='undefined') { purSearch=''; purFilter='all'; purShowVoid=false; }
+  if (typeof invSearch!=='undefined') { invSearch=''; invFilter='all'; invShowVoid=false; }
+}
+/* A dialog, the notes panel or a search overlay belongs to the company / user that opened it: close them before either changes. */
+function _closeOverlays() {
+  ['closeMo','closeNotes','closeCmdPal','closeOdooSearch'].forEach(function(fn){ try { if (typeof window[fn]==='function') window[fn](); } catch(e){} });
 }
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
   var target = COMPANIES.find(function(c){return c.id===cid;});
   if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
+  if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
   if (persistDB()===false || persistCO()===false) { if (!confirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?')) return; }
+  _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
   loadCoFromCompany(cid); restoreDB();
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
+  resetPageState();                        // nor its list filters and selections
   _draftChecked = false; setTimeout(checkDraftRestore, 600);   // offer this company's own saved draft, if any
   go('dash'); closeCompanyDropdown();
   var cn=(COMPANIES.find(function(c){return c.id===cid;})||{}).name||cid;
@@ -129,10 +183,27 @@ function loadCoFromCompany(cid) {
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
   var res = readJSONKey(_ckey('co'));
   if (res.ok && res.value && typeof res.value==='object') {
-    Object.keys(res.value).forEach(function(k){ if (SU.DANGEROUS_KEYS[k] || k==='logoData') return; CO[k]=res.value[k]; });
+    var _stale = false;
+    Object.keys(res.value).forEach(function(k){
+      if (CO_REMOVED_KEYS.indexOf(k)>=0) { _stale = true; return; }
+      if (SU.DANGEROUS_KEYS[k] || k==='logoData') return;
+      CO[k]=res.value[k];
+    });
+    /* migrate: the stored profile loses the settings that were removed (once; the rest of the blob is written back unchanged) */
+    if (_stale && cid===CURRENT_COMPANY_ID && !Array.isArray(res.value)) {
+      CO_REMOVED_KEYS.forEach(function(k){ delete res.value[k]; });
+      lsWrite(_ckey('co'), JSON.stringify(res.value), 'the company profile');
+    }
   }
+  /* the company list (COMPANIES) is the single source of truth for these fields: a stale copy in the profile blob never wins */
+  CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
+  CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||'';
+  if (typeof c.website==='string') CO.website=c.website;
+  if (typeof c.quotePrefx==='string' && c.quotePrefx) CO.quotePrefx=c.quotePrefx;
   try { var clo=localStorage.getItem(_ckey('co_logo')); if (clo) CO.logoData=clo; } catch(e){}
 }
+/* settings that no longer exist (removed 2026-10): an old profile blob may still carry them, they are ignored */
+var CO_REMOVED_KEYS = ['uiShape','btnStyle','animSpeed','fontFamily','fontScale','sidebarBg','bgType','density','showGST','roundTotals'];
 var CO_UI_KEYS = ['uiShape','btnStyle','animSpeed','fontFamily','fontScale','sidebarMode','sidebarBg','bgType','density','logoData'];
 function _coRecord() {
   var rec={}; Object.keys(CO).forEach(function(k){ if (CO_UI_KEYS.indexOf(k)<0) rec[k]=CO[k]; });
@@ -149,6 +220,7 @@ function persistCO() {
   return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
+  if(!_userCan('delete_company')){toast('Only an admin can add a company.','warning');return null;}
   var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
@@ -186,13 +258,17 @@ function toggleCompanyDropdown() {
 }
 function _saveSession() { try{localStorage.setItem('ms_session',JSON.stringify({uid:(CURRENT_USER||{}).id,cid:CURRENT_COMPANY_ID}));}catch(e){} }
 function _loadSession() {
-  try { var lc=localStorage.getItem('ms_last_company'); if(lc && SU.isSafeId(lc)) CURRENT_COMPANY_ID=lc; } catch(e){}
-  try {
-    var raw=localStorage.getItem('ms_session'); if(!raw) return;
-    var s=Safe.parseJSON(raw,null); if(!s||typeof s!=='object') return;
-    if(s.uid) CURRENT_USER=USERS.find(function(u){return u.id===s.uid;})||null;
-    if(s.cid && COMPANIES.some(function(c){return c.id===s.cid && !c.archived;})) CURRENT_COMPANY_ID=s.cid;
-  } catch(e){}
+  var sess=null, lc='';
+  try { var raw=localStorage.getItem('ms_session'); if(raw){ var p=Safe.parseJSON(raw,null); if(p && typeof p==='object') sess=p; } } catch(e){}
+  try { lc=localStorage.getItem('ms_last_company')||''; } catch(e){}
+  if (sess && typeof sess.uid==='string' && sess.uid) CURRENT_USER=USERS.find(function(u){return u.id===sess.uid;})||null;
+  if (!CURRENT_USER) return;                               // nobody logged in: the login screen decides
+  var allowed=_allowedCompanyIds(CURRENT_USER);
+  if (!allowed.length) { CURRENT_USER=null; return; }      // the account has no company any more: no session
+  /* a stored company (session or last used) the user may not open is ignored */
+  var cands=[sess && sess.cid, lc, CURRENT_COMPANY_ID];
+  for (var i=0;i<cands.length;i++) { if (typeof cands[i]==='string' && SU.isSafeId(cands[i]) && allowed.indexOf(cands[i])>=0) { CURRENT_COMPANY_ID=cands[i]; return; } }
+  CURRENT_COMPANY_ID=allowed[0];
 }
 function _userCan(action) {
   if(!CURRENT_USER) return false;
@@ -200,7 +276,7 @@ function _userCan(action) {
   if(action==='view_cost') return role==='admin'||role==='manager';
   if(role==='admin') return true;
   /* manager: edits masters (edit_masters) and customers, sees cost; only the admin deletes masters / customers (delete_masters), manages users and companies */
-  if(role==='manager') return action!=='manage_users'&&action!=='delete_company'&&action!=='delete_masters';
+  if(role==='manager') return action!=='manage_users'&&action!=='delete_company'&&action!=='delete_masters'&&action!=='edit_profile';   // edit_profile = the Company Profile page: admin only
   /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
@@ -208,7 +284,7 @@ function userLogout() {
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
   _resetBuilder();
   _draftChecked = false;
-  closeMo();
+  _closeOverlays();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
   var app=document.getElementById('app'); if(app) app.style.display='none';
@@ -229,7 +305,7 @@ function showLoginScreen() {
     +'<div class="o-login-logo"><span class="o-login-mark">'+Safe.raw(window.O_SOLAR_MARK||'')+'</span>'  /* constant SVG built in js/shell.js, no stored data */
     +'<div class="o-login-word">'+((typeof esc==='function')?esc(CO.name||'MY SOLAR'):'MY SOLAR')+'</div><div class="o-login-sub">Box Estimator 360</div></div>'
     +'<span class="o-login-lbl">Choose your account</span>'
-    +'<div id="login-users"></div>'
+    +'<div id="login-users" role="group" aria-label="Choose your account"></div>'
     +'<div id="login-pin-section" style="display:none">'
     +'<label class="o-login-lbl" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
     +'<input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="finp" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
@@ -249,35 +325,86 @@ function _renderFirstRun(c) {
     +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
     +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
     +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>'
-    +'<button class="bA" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
+    +'<button type="button" class="bA" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
+}
+/* The user list exists in this browser but cannot be used (damaged, unreadable or emptied). Never offer a new administrator here:
+   that would let anybody who can break the list take over the app. Offer the safety copy instead. */
+function _renderUsersUnreadable(c) {
+  var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
+  var n=_usersSafetyCopies().length;
+  c.innerHTML='<div class="notice" style="margin-bottom:10px"><b>User list could not be read.</b> '
+    +'The saved list of users in this browser is damaged or empty, so nobody can log in. No new administrator can be created here.'
+    +(n?' A safety copy of the damaged list was kept ('+Safe.num(n,0)+' found).':' No safety copy was found in this browser.')+'</div>'
+    +(n?'<button type="button" class="bA" style="width:100%" onclick="restoreUsersFromSafetyCopy()">Restore from safety copy</button>'
+        :'<div class="tx-sm tx-m">Ask the administrator or the developer to restore the user list. Do not clear the site data of this browser.</div>')
+    +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>';
+}
+/* the copies readJSONKey (js/storage.js) made of a damaged list: ms_users_corrupt_<time>, newest first */
+function _usersSafetyCopies() {
+  var out=[];
+  try {
+    for (var i=0;i<localStorage.length;i++) {
+      var k=localStorage.key(i), m=/^ms_users_corrupt_(\d+)$/.exec(k||'');
+      if (m) out.push({key:k, ts:+m[1]});
+    }
+  } catch(e){}
+  return out.sort(function(a,b){return b.ts-a.ts;});
+}
+/* Pull the complete user objects out of a list that may be cut off in the middle (string-aware brace matching). */
+function _salvageUsers(text) {
+  var found=[], depth=0, start=-1, inStr=false, esc2=false, t=String(text||'');
+  for (var i=0;i<t.length;i++) {
+    var ch=t.charAt(i);
+    if (inStr) { if (esc2) esc2=false; else if (ch===String.fromCharCode(92)) esc2=true; else if (ch==='"') inStr=false; continue; }
+    if (ch==='"') { inStr=true; continue; }
+    if (ch==='{') { if (depth===0) start=i; depth++; }
+    else if (ch==='}' && depth>0) { depth--; if (depth===0 && start>=0) { var o=Safe.parseJSON(t.slice(start,i+1),null); if (o && typeof o==='object' && SU.isSafeId(o.id) && o.name) { o.role=SafeUI.role(o.role); found.push(o); } start=-1; } }
+  }
+  return found;
+}
+function restoreUsersFromSafetyCopy() {
+  var er=document.getElementById('fr-err');
+  function bad(m){ if(er){er.textContent=m;er.style.display='block';} else toast(m,6000,'error'); }
+  var copies=_usersSafetyCopies();
+  for (var i=0;i<copies.length;i++) {
+    var raw=null; try { raw=localStorage.getItem(copies[i].key); } catch(e){}
+    var list=_salvageUsers(raw);
+    if (!list.length) continue;
+    if (!list.some(function(u){return u.role==='admin';})) continue;      // a list without an administrator cannot be managed
+    USERS=list;
+    if (!_saveUsers()) { USERS=[]; return bad('Could not save (browser storage problem).'); }
+    _usersState='ok';
+    toast('Restored '+list.length+' user'+(list.length===1?'':'s')+' from the safety copy.',6000,'success');
+    _renderLoginUsers();
+    return;
+  }
+  bad('No usable administrator was found in the safety copies.');
 }
 function createFirstAdmin() {
   var name=((document.getElementById('fr-name')||{}).value||'').trim(), pin=(document.getElementById('fr-pin')||{}).value||'', pin2=(document.getElementById('fr-pin2')||{}).value||'';
   var er=document.getElementById('fr-err');
   function bad(m){ if(er){er.textContent=m;er.style.display='block';} }
-  if(USERS.length) return;
+  /* first run means ms_users was never written: a damaged, unreadable or emptied list never gets here */
+  var stored=null, readable=true; try { stored=localStorage.getItem('ms_users'); } catch(e){ readable=false; }
+  if(USERS.length || _usersState!=='absent' || !readable || stored!==null) return;
   if(!name) return bad('Enter your name.');
   if(!SU.checkPin(pin)) return bad('The PIN must be 4 to 8 digits.');
   if(pin!==pin2) return bad('The two PINs do not match.');
   USERS=[{id:SU.uuid(),name:name,role:'admin',pin:pin,companyIds:[activeCompanies()[0].id],avatar:name.charAt(0).toUpperCase(),color:'#714B67'}];
   if(!_saveUsers()){ USERS=[]; return bad('Could not save (browser storage problem).'); }
+  _usersState='ok';
   _completeLogin(USERS[0]);
 }
 function _renderLoginUsers() {
   var c=document.getElementById('login-users'); if(!c) return;
-  if(!USERS.length){ _renderFirstRun(c); return; }
+  if(!USERS.length){ if(_usersState==='absent') _renderFirstRun(c); else _renderUsersUnreadable(c); return; }
   c.innerHTML=USERS.map(function(u){
-    var ini=SafeUI.initials(u.name);
-    return '<div data-uid="'+esc(u.id)+'" class="lu-card" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:var(--ui-r2);border:1.5px solid var(--bd2);background:var(--s1);cursor:pointer;transition:all .15s">'
-      +'<div style="width:40px;height:40px;border-radius:50%;background:'+(Safe.css(u.color)||'var(--A)')+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">'+esc(ini)+'</div>'
-      +'<div style="font-size:12px;font-weight:600;color:var(--t0);text-align:center">'+esc(u.name)+'</div>'
-      +'<div style="font-size:10px;color:var(--t3);text-transform:uppercase">'+esc(SafeUI.role(u.role))+'</div></div>';
+    var ini=SafeUI.initials(u.name), col=Safe.css(u.color);
+    return '<button type="button" class="lu-card" data-uid="'+esc(u.id)+'" onclick="selectLoginUser(this.dataset.uid)">'
+      +'<span class="lu-av"'+(col?' style="background:'+col+'"':'')+'>'+esc(ini)+'</span>'
+      +'<span class="lu-name">'+esc(u.name)+'</span>'
+      +'<span class="lu-role">'+esc(SafeUI.role(u.role))+'</span></button>';
   }).join('');
-  c.querySelectorAll('.lu-card').forEach(function(el){
-    el.addEventListener('click',function(){selectLoginUser(el.dataset.uid);});
-    el.addEventListener('mouseover',function(){el.style.borderColor='var(--A)';el.style.background='var(--Alt)';});
-    el.addEventListener('mouseout',function(){el.style.borderColor='var(--bd2)';el.style.background='var(--s1)';});
-  });
 }
 function selectLoginUser(uid) {
   _loginSelectedUser=USERS.find(function(u){return u.id===uid;})||null; if(!_loginSelectedUser) return;
@@ -296,12 +423,14 @@ function doLogin() {
   _completeLogin(_loginSelectedUser);
 }
 function _completeLogin(user) {
-  CURRENT_USER=user;
-  var act=activeCompanies().map(function(c){return c.id;});
-  var allowed=(user.companyIds||[]).filter(function(id){return act.indexOf(id)>=0;});
-  if(!allowed.length && user.role==='admin') allowed=act;
+  if(!user || typeof user!=='object') return;
+  user.role=SafeUI.role(user.role);                          // an unknown role value is a plain user
+  var allowed=_allowedCompanyIds(user);                       // admin: every active company; others: their own
+  /* nobody is logged in until the company checks pass: CURRENT_USER stays as it was when this returns early */
   if(!allowed.length){ toast('No company is assigned to this user. Ask an administrator.', 6000, 'error'); return; }
-  if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=allowed[0];
+  var lc=''; try { lc=localStorage.getItem('ms_last_company')||''; } catch(e){}
+  if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=(allowed.indexOf(lc)>=0)?lc:allowed[0];
+  CURRENT_USER=user;
   _saveSession();
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
   _resetBuilder();
@@ -340,33 +469,24 @@ function _updateHeaderUser() {
   var dd=document.getElementById('co-dd'); if(dd) dd.innerHTML=_companyDropdownHTML();
   _applyRoleMenus();
 }
+/* Final markup (real buttons, classes from css/shell.css): only the companies this user may open; "+ Add Company" for admins only. */
 function _companyDropdownHTML() {
   var html='';
-  activeCompanies().forEach(function(c){
+  _allowedCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
-    html+='<div data-cid="'+esc(c.id)+'" class="co-dd-item" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;background:'+(ia?'var(--Alt)':'transparent')+';color:'+(ia?'var(--A)':'var(--t0)');html+='">';
-    html+='<span style="font-size:18px"></span>';
-    html+='<span style="font-weight:'+(ia?700:500)+';font-size:13px">'+esc(c.name)+'</span>';
-    if(ia) html+='<span style="margin-left:auto;color:var(--A);font-size:10px">&#x25CF;</span>';
-    html+='</div>';
+    html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="co-dd-item'+(ia?' on':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
+        +'<span class="co-nm">'+esc(c.name)+'</span>'+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
   });
-  html+='<div style="border-top:1px solid var(--bd2);margin:4px 0"></div>';
-  html+='<div onclick="openAddCompany()" style="display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;color:var(--A);font-size:13px;font-weight:600">&#x2B; Add Company</div>';
-  setTimeout(function(){
-    document.querySelectorAll('.co-dd-item').forEach(function(el){
-      el.addEventListener('click',function(){switchCompany(el.dataset.cid);});
-      el.addEventListener('mouseover',function(){if(el.dataset.cid!==CURRENT_COMPANY_ID)el.style.background='var(--s2)';});
-      el.addEventListener('mouseout',function(){if(el.dataset.cid!==CURRENT_COMPANY_ID)el.style.background='transparent';});
-    });
-  },10);
+  if(_userCan('delete_company')){
+    html+='<div class="dd-sep" role="separator"></div>'
+        +'<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
+  }
   return html;
 }
 function openAddCompany() {
   closeCompanyDropdown();
-  var name=prompt('New Company Name:',''); if(!name||!name.trim()) return;
-  var tagline=prompt('Tagline (optional):','');
-  var c=addCompany(name.trim(),(tagline||'').trim()); _updateHeaderUser();
-  if(confirm('Switch to '+c.name+' now?')) switchCompany(c.id);
+  if(!_userCan('delete_company')){toast('Only an admin can add a company.','warning');return;}
+  _openCompanyModal(null);        // the same dialog as Companies > Add Company
 }
 function rManageUsers() {
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">🔒</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
@@ -404,10 +524,12 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function openAddUser(){_openUserModal(null);}
-function openEditUser(uid){var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
+function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
+function openAddUser(){ if(!_needAdmin()) return; _openUserModal(null);}
+function openEditUser(uid){ if(!_needAdmin()) return; var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
-  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):true)?'checked':'';return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
+  if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
+  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
@@ -422,12 +544,17 @@ function _openUserModal(u) {
     +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
     function(){
+      if(!_needAdmin()) return;                  // the role may have changed while the dialog was open
       var name=(document.getElementById('u-name')||{}).value||''; if(!name.trim()){toast('Name required','warning');return;}
-      var role=SafeUI.role((document.getElementById('u-role')||{}).value);
+      var roleRaw=(document.getElementById('u-role')||{}).value;
+      if(roleRaw!=='admin' && roleRaw!=='manager' && roleRaw!=='user'){ toast('Choose a role: Admin, Manager or User.','warning'); return; }
+      var role=roleRaw;
       var pin=(document.getElementById('u-pin')||{}).value||'';
       var color=Safe.css((document.getElementById('u-color')||{}).value)||colors[0];
       var cIds=[]; document.querySelectorAll('#user-mo input[type=checkbox]:checked,#mo-b input[type=checkbox]:checked').forEach(function(cb){ if(cIds.indexOf(cb.value)<0) cIds.push(cb.value); });
-      if(!cIds.length) cIds=[activeCompanies()[0].id];
+      var actIds=activeCompanies().map(function(c){return c.id;});
+      cIds=cIds.filter(function(id){return actIds.indexOf(id)>=0;});           // only real, active companies
+      if(!cIds.length){ toast('Tick at least one company for this user.','warning'); return; }
       if(pin==='' && !u){ toast('A PIN of 4 to 8 digits is required for a new user.','warning'); return; }
       if(pin!=='' && !SU.checkPin(pin)){ toast('The PIN must be 4 to 8 digits.','warning'); return; }
       if(u && u.role==='admin' && role!=='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==u.id;}).length===0){
@@ -435,12 +562,15 @@ function _openUserModal(u) {
       if(u){u.name=name.trim();u.role=role;if(pin!=='')u.pin=pin;u.companyIds=cIds;u.color=color;}
       else USERS.push({id:SU.uuid(),name:name.trim(),role:role,pin:pin,companyIds:cIds,color:color});
       if(!_saveUsers()) return;
+      /* the signed-in admin edited their own companies: the open company must still be one they may use */
+      if(u && CURRENT_USER && u.id===CURRENT_USER.id && !_canOpenCompany(CURRENT_COMPANY_ID)){ var _al=_allowedCompanyIds(CURRENT_USER); if(_al.length) switchCompany(_al[0]); }
       closeMo(); go('users'); toast('User saved.','success');
     }
   );
 
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
 function deleteUser(uid) {
+  if(!_needAdmin('Only an admin can delete users.')) return;
   if(uid===((CURRENT_USER||{}).id)){toast('Cannot delete yourself.','warning');return;}
   var t=USERS.find(function(u){return u.id===uid;}); if(!t) return;
   if(t.role==='admin' && USERS.filter(function(x){return x.role==='admin' && x.id!==uid;}).length===0){ toast('This is the last administrator and cannot be deleted.',5000,'warning'); return; }
@@ -2305,16 +2435,7 @@ var CO = {
   upi: '',
   city: '',
   marginDefault: 20,
-  // UI System settings
-  uiShape:    'rounded',   // rounded | soft | sharp
-  btnStyle:   'solid',     // solid | outline | gradient | glass
-  animSpeed:  'normal',    // off | fast | normal | slow
-  fontFamily: 'system',    // system | inter | roboto | mono
-  fontScale:  1.0,
   sidebarMode:'show',      // show | hide | auto
-  sidebarBg:  'solid',     // solid | gradient
-  bgType:     'solid',     // solid | gradient | corporate | minimal | dark | nature | abstract
-  density:    'comfortable', // compact | comfortable | spacious
   // App settings
   gstRate:       18,
   dateFormat:    'DD/MM/YYYY',   // DD/MM/YYYY | MM/DD/YYYY | YYYY-MM-DD
@@ -2323,8 +2444,6 @@ var CO = {
   toastDuration: 3000,           // ms
   csvSep:        ',',            // , or ;
   autoSaveInt:   90,             // seconds
-  showGST:       true,
-  roundTotals:   false,
   defaultDisc:   0,
 };
 
@@ -2364,57 +2483,10 @@ function _rAppSettings() {
     '</div>';
   }
   return '' +
-    /* ── UI Design System ── */
-    '<span class="appl-group" style="margin-top:0"> UI Design System</span>'+
-    '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Shape &amp; Style</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Button &amp; Card Shape</div>'+
-          '<div class="appl-row-d">Controls radius of all UI components globally</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-shape-seg">'+
-            ['rounded','soft','sharp'].map(function(s){              return '<button class="appl-seg-btn'+(CO.uiShape===s?' on':'')+'" onclick="applyUIShape(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-shape-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Button Style</div>'+
-          '<div class="appl-row-d">Solid, Outline, Gradient or Glass</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-btn-seg">'+
-            ['solid','outline','gradient','glass'].map(function(s){              return '<button class="appl-seg-btn'+(CO.btnStyle===s?' on':'')+'" onclick="applyBtnStyle(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-btn-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Animation Speed</div>'+
-          '<div class="appl-row-d">Controls all hover and transition animations</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-anim-seg">'+
-            ['off','fast','normal','slow'].map(function(s){              return '<button class="appl-seg-btn'+(CO.animSpeed===s?' on':'')+'" onclick="applyAnimSpeed(\''+Safe.js(s)+'\');document.querySelectorAll(\'#ui-anim-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+s.charAt(0).toUpperCase()+s.slice(1)+'</button>';            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>'+
-    /* ── Typography ── */
-    '<span class="appl-group" style="margin-top:16px"> Typography</span>'+
-    '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Font &amp; Size</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Font Family</div></div>'+
-        '<div class="appl-row-r">'+
-          '<select id="co-font" onchange="applyFontFamily(this.value)" style="font-size:12px;border:1.5px solid var(--bdr);border-radius:var(--ui-r);padding:5px 8px;background:var(--sf);color:var(--t1);cursor:pointer">'+
-            [['system','System (SF Pro)'],['inter','Inter'],['roboto','Roboto'],['mono','Monospace']].map(function(f){
-              return '<option value="'+esc(f[0])+'"'+(CO.fontFamily===f[0]?' selected':'')+'>'+esc(f[1])+'</option>';
-            }).join('')+
-          '</select>'+
-        '</div>'+
-      '</div>'+
-    '</div>'+
     /* ── Layout ── */
-    '<span class="appl-group" style="margin-top:16px"> Layout</span>'+
+    '<span class="appl-group" style="margin-top:0"> Layout</span>'+
     '<div class="appl-section">'+
-      '<div class="appl-section-hdr">Sidebar &amp; density</div>'+
+      '<div class="appl-section-hdr">Sidebar</div>'+
       '<div class="appl-section-row">'+
         '<div class="appl-row-l"><div class="appl-row-t">Sidebar Mode</div>'+
           '<div class="appl-row-d">Show, hide or auto-hide the sidebar</div></div>'+
@@ -2426,17 +2498,6 @@ function _rAppSettings() {
           '</div>'+
         '</div>'+
       '</div>'+
-      '<div class="appl-section-row">'+
-        '<div class="appl-row-l"><div class="appl-row-t">Layout Density</div>'+
-          '<div class="appl-row-d">Compact, Comfortable, or Spacious layout</div></div>'+
-        '<div class="appl-row-r">'+
-          '<div class="appl-seg" id="ui-density-seg">'+
-            [['compact','Compact'],['comfortable','Default'],['spacious','Spacious']].map(function(s){
-              return '<button class="appl-seg-btn'+((CO.density||'comfortable')===s[0]?' on':'')+'" onclick="applyDensity(\''+Safe.js(s[0])+'\');document.querySelectorAll(\'#ui-density-seg .appl-seg-btn\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+esc(s[1])+'</button>';
-            }).join('')+
-          '</div>'+
-        '</div>'+
-      '</div>'+
     '</div>'+
     /* ── App Behaviour ── */
     '<span class="appl-group" style="margin-top:24px"> App Behaviour</span>' +
@@ -2444,10 +2505,6 @@ function _rAppSettings() {
       '<div class="appl-section-hdr">Controls and workflow preferences</div>' +
       _srow('Confirm Before Delete', 'Show a confirmation dialog before deleting quotes or items',
         _stgl('co-confirm-del', CO.confirmDelete!==false)) +
-      _srow('Show GST on Quotes', 'Include GST calculation in quote summary panels',
-        _stgl('co-show-gst', CO.showGST!==false)) +
-      _srow('Round Totals', 'Round all quote totals to nearest rupee',
-        _stgl('co-round', !!CO.roundTotals)) +
       _srow('Auto-Save Interval', 'How often to auto-save your draft estimate (seconds)',
         '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s') +
     '</div>' +
@@ -2503,6 +2560,7 @@ function removeLogo() {
   toast('Logo removed \u2014 click Save');
 }
 function rProfile() {
+  if(!_userCan('edit_profile')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div><div class="empty-sub">Only an administrator can change the company profile.</div></div>';
   var logoPreview = _logoImg('profile') || _noLogoHtml();
   var _card = function(title, body) {
     // title: constant text; body: markup built from pFld() / literals below (every value went through esc() there)
@@ -2664,7 +2722,7 @@ function syncCOFromForm() {
   var dt=document.getElementById('co-date-fmt'); if(dt) CO.dateFormat=dt.value;
   var cs=document.getElementById('co-csv-sep'); if(cs) CO.csvSep=cs.value;
   var td=document.getElementById('co-toast-dur'); if(td&&isFinite(+td.value)) CO.toastDuration=+td.value;
-  var _chkMap={'co-confirm-del':'confirmDelete','co-show-gst':'showGST','co-round':'roundTotals'};
+  var _chkMap={'co-confirm-del':'confirmDelete'};
   Object.keys(_chkMap).forEach(function(id){
     var el=document.getElementById(id); if(el) CO[_chkMap[id]]=el.checked;
   });
@@ -2674,6 +2732,7 @@ function syncCOFromForm() {
 }
 
 function saveCoProfile(){
+  if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
   if(!String(CO.name||'').trim()){toast('Company name is required.','warning');return;}
@@ -2691,7 +2750,7 @@ function saveCoProfile(){
   if(!lsWrite(_ckey('co'),JSON.stringify(_coRecord()),'the company profile')) return;
   // keep the company list (header, switcher) in step with the profile
   var rec=COMPANIES.find(function(c){return c.id===CURRENT_COMPANY_ID;});
-  if(rec){ ['name','tagline','address','phone','email','gstin'].forEach(function(k){rec[k]=CO[k]||'';}); _saveCompanies(); _updateHeaderUser(); }
+  if(rec){ ['name','tagline','address','phone','email','gstin','website','quotePrefx'].forEach(function(k){rec[k]=CO[k]||'';}); _saveCompanies(); _updateHeaderUser(); }   // COMPANIES is the source of truth for these (loadCoFromCompany)
   if(logoOk) toast('Company Profile saved',3000,'success');
   else toast('Profile saved, but the logo could NOT be saved (browser storage is full). The previous logo was kept.',9000,'error');
   var hprev=document.getElementById('co-hdr-preview');
@@ -2726,6 +2785,7 @@ function coHeaderPreview() {
 }
 
 function uploadLogo(input) {
+  if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   var file = input.files[0];
   if (!file) return;
   if (!/^image\//i.test(file.type || '')) { toast('Please choose an image file (PNG, JPG or WEBP).', 'warning'); return; }
@@ -3035,6 +3095,69 @@ function showBomBreakdownForQuote(bomIdx) {
   setTimeout(function(){var mb=document.querySelector('.mo-bx');if(mb)mb.style.maxWidth='780px';},30);
 }
 
+/* ── Wizard customer picker ──────────────────────────────────────────
+   BLD.customerId (string id) is set when the typed name is exactly one existing customer, and cleared as soon as the name
+   no longer matches that customer. saveQuote (js/app.js, Masters) persists it with the quote. */
+function _custKey(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
+function _custActive() { return (typeof DB !== 'undefined' && Array.isArray(DB.customers) ? DB.customers : []).filter(function(c){ return c && !c.archived && c.name; }); }
+function _custMatches(name) { var k = _custKey(name); return k ? _custActive().filter(function(c){ return _custKey(c.name) === k; }) : []; }
+function _custLinkText() {
+  if (BLD.customerId != null && BLD.customerId !== '') return 'Linked to the customer record.';
+  if (_custKey(BLD.customer)) return _custMatches(BLD.customer).length > 1 ? 'Several customers have this name: choose one with "+ Quote" on the Customers page.' : 'Not linked to a customer record (name only).';
+  return '';
+}
+function _custSyncLink() {
+  var cur = BLD.customerId, linked = (cur != null && cur !== '');
+  if (linked) {
+    var c0 = (DB.customers || []).find(function(c){ return String(c.id) === String(cur); });
+    if (!c0 || _custKey(c0.name) !== _custKey(BLD.customer)) { BLD.customerId = ''; linked = false; }   // the typed name no longer matches
+  }
+  if (!linked) {
+    var m = _custMatches(BLD.customer);
+    if (m.length === 1) {
+      BLD.customerId = String(m[0].id);
+      if (!String(BLD.project || '').trim() && m[0].firm) BLD.project = m[0].firm;
+      if (!String(BLD.site || '').trim() && m[0].city) BLD.site = m[0].city;
+    }
+  }
+  var el = document.getElementById('s1-cust-link'); if (el) el.textContent = _custLinkText();
+}
+function custTyped(el) { BLD.customer = el.value; _custSyncLink(); }
+function custPickerHTML() {
+  var opts = _custActive().slice(0, 500).map(function(c){
+    var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
+    return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
+  }).join('');
+  return '<div class="card p4 mb3">'
+    + '<label class="lbl mb2" for="s1-cust">Customer</label>'
+    + '<div class="flex ic g2">'
+      + '<input id="s1-cust" class="finp" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
+      + '<datalist id="s1-cust-dl">' + opts + '</datalist>'
+      + '<button type="button" class="sm" onclick="custNewFromWizard()">+ New customer</button>'
+    + '</div>'
+    + '<div class="tx-xs tx-m mt2" id="s1-cust-link">' + esc(_custLinkText()) + '</div>'
+    + '</div>';
+}
+/* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
+var _custWizTok = null;
+function custNewFromWizard() {
+  if (typeof openAddCustomer !== 'function') return;
+  var before = {}; (DB.customers || []).forEach(function(c){ before[String(c.id)] = 1; });
+  var tok = {}, origGo = window.go;
+  _custWizTok = tok;
+  window.go = function (pg) {
+    if (_custWizTok !== tok) { window.go = origGo; return origGo.apply(this, arguments); }
+    _custWizTok = null; window.go = origGo;                                           // any navigation ends the hook
+    var nc = (pg === 'customers') ? (DB.customers || []).find(function(c){ return !before[String(c.id)]; }) : null;
+    if (!nc) return origGo.apply(this, arguments);
+    BLD.customer = nc.name; BLD.customerId = String(nc.id);
+    if (!String(BLD.project || '').trim() && nc.firm) BLD.project = nc.firm;
+    if (!String(BLD.site || '').trim() && nc.city) BLD.site = nc.city;
+    return origGo('build');
+  };
+  openAddCustomer();
+}
+
 function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
@@ -3111,6 +3234,7 @@ function rStep1(){
 
   return '<div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">'+
     '<div>'+
+      custPickerHTML()+
       '<div class="sh mb3"><h3>Select Templates</h3><span class="tx-xs tx-m">Add one or more templates to this quote</span></div>'+
       tmplSBar+
       cardsHtml+
@@ -4713,49 +4837,6 @@ function _normaliseSalesData() {
 }
 
 // Safe init — works whether DOM is ready or not
-/* ════════════════════════════════════════════════════
-   UI DESIGN SYSTEM — shape / button / animation
-════════════════════════════════════════════════════ */
-function applyUIShape(shape) {
-  var root = document.documentElement;
-  if (shape === 'sharp') {
-    root.style.setProperty('--ui-r',  '0px');
-    root.style.setProperty('--ui-r2', '0px');
-    root.style.setProperty('--ui-r3', '0px');
-    root.style.setProperty('--ui-r4', '0px');
-  } else if (shape === 'soft') {
-    root.style.setProperty('--ui-r',  '4px');
-    root.style.setProperty('--ui-r2', '8px');
-    root.style.setProperty('--ui-r3', '10px');
-    root.style.setProperty('--ui-r4', '14px');
-  } else {
-    root.style.setProperty('--ui-r',  '6px');
-    root.style.setProperty('--ui-r2', '10px');
-    root.style.setProperty('--ui-r3', '16px');
-    root.style.setProperty('--ui-r4', '20px');
-  }
-  document.documentElement.dataset.shape = shape;
-  CO.uiShape = shape;
-  try { localStorage.setItem('ms_uishape', shape); } catch(e) {}
-}
-function applyBtnStyle(style) {
-  document.documentElement.dataset.bstyle = style;
-  CO.btnStyle = style;
-  try { localStorage.setItem('ms_bstyle', style); } catch(e) {}
-}
-function applyAnimSpeed(speed) {
-  document.documentElement.dataset.anim = speed;
-  CO.animSpeed = speed;
-  try { localStorage.setItem('ms_anim', speed); } catch(e) {}
-}
-function applyDensity(mode) {
-  document.documentElement.dataset.density = mode||'comfortable';
-  CO.density = mode||'comfortable';
-  try { localStorage.setItem('ms_density', mode||'comfortable'); } catch(e) {}
-}
-
-
-
 function applySidebarMode(mode) {
   var side = document.getElementById('side');
   var lay  = document.querySelector('.lay');
@@ -4771,28 +4852,12 @@ function applySidebarMode(mode) {
   }
   try{localStorage.setItem('ms_sidebar',mode);}catch(e){}
 }
-function applyFontFamily(family) {
-  var fonts={
-    system:'-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif',
-    inter:'Inter,system-ui,-apple-system,sans-serif',
-    roboto:'Roboto,system-ui,-apple-system,sans-serif',
-    mono:'"SF Mono","Fira Code",Menlo,Consolas,monospace'
-  };
-  var f=fonts[family]||fonts.system;
-  document.documentElement.style.setProperty('--ft',f);
-  document.documentElement.style.setProperty('--font',f);
-  CO.fontFamily=family;
-  try{localStorage.setItem('ms_font',family);}catch(e){}
-}
-
 function loadUIPrefs() {
   try {
-    var sh = localStorage.getItem('ms_uishape'); if (sh) applyUIShape(sh);
-    var bs = localStorage.getItem('ms_bstyle');  if (bs) applyBtnStyle(bs);
-    var an = localStorage.getItem('ms_anim');    if (an) applyAnimSpeed(an);
-    var fn = localStorage.getItem('ms_font');    if (fn) applyFontFamily(fn);
     var sb = localStorage.getItem('ms_sidebar');   if (sb) applySidebarMode(sb);
-    var dn = localStorage.getItem('ms_density');   if (dn)  applyDensity(dn);
+    /* the removed "UI Design System" preferences: forget what an older version stored */
+    ['ms_uishape','ms_bstyle','ms_anim','ms_font','ms_density'].forEach(function(k){ localStorage.removeItem(k); });
+    var de = document.documentElement; ['shape','bstyle','anim','density'].forEach(function(k){ if (de.dataset) delete de.dataset[k]; });
   } catch(e) {}
 }
 
@@ -4835,6 +4900,8 @@ function _initApp() {
   newQuote(true);
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
+  /* the Customer boxes of steps 2 and 3 keep BLD.customerId in step with the typed name (their own handler sets BLD.customer first) */
+  document.addEventListener('input', function(e){ var t=e.target; if (t && (t.id==='b-cust' || t.id==='s3-cust')) _custSyncLink(); });
   setTimeout(checkDraftRestore, 800);
   applyAutoSaveInterval();
   window.addEventListener('beforeunload', function(){if(_autoSaveDirty&&PAGE==='build')autoSaveNow();});

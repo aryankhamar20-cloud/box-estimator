@@ -412,7 +412,7 @@
         '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
         '<div class="dd-sep" role="separator"></div>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' +
+        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
         '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
         '<div class="dd-sep" role="separator"></div>' +
@@ -421,44 +421,7 @@
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };
 
-  /* ── COMPANY DROPDOWN: the engine builds <div> rows; return real buttons with the same classes/data ── */
-  var _cdh = window._companyDropdownHTML;
-  if (typeof _cdh === 'function') {
-    window._companyDropdownHTML = function () {
-      var html = String(_cdh.apply(this, arguments) || '');
-      html = html.replace(/<div data-cid="([^"]*)" class="co-dd-item"[^>]*>([\s\S]*?)<\/div>/g, function (all, cid, inner) {
-        var nm = /<span style="font-weight:(\d+)[^"]*">([\s\S]*?)<\/span>/.exec(inner);
-        var on = !!nm && nm[1] === '700';
-        return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="co-dd-item' + (on ? ' on' : '') + '" data-cid="' + Safe.raw(cid) + '">' +   /* cid and the name come from _companyDropdownHTML (js/app.js), which already escaped them */
-          '<span class="co-nm">' + Safe.raw(nm ? nm[2] : '') + '</span>' + (on ? '<span class="co-ck" aria-hidden="true">✓</span>' : '') + '</button>';
-      });
-      html = html.replace(/<div onclick="openAddCompany\(\)"[^>]*>([\s\S]*?)<\/div>/, '<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">$1</button>');
-      html = html.replace(/<div style="border-top:[^"]*"><\/div>/, '<div class="dd-sep" role="separator"></div>');
-      return html;
-    };
-  }
-
-  /* ── LOGIN: user cards become real buttons; selected account highlight; open home menu after login ── */
-  var _rlu = window._renderLoginUsers;
-  if (typeof _rlu === 'function') {
-    window._renderLoginUsers = function () {
-      var r = _rlu.apply(this, arguments);
-      var c = $('login-users'); if (!c) return r;
-      c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Choose your account');
-      arr(c.querySelectorAll('div.lu-card')).forEach(function (old) {
-        var kids = old.children, av = kids[0], nm = kids[1], rl = kids[2];
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'lu-card'; b.dataset.uid = old.dataset.uid;
-        b.innerHTML = '<span class="lu-av"></span><span class="lu-name"></span><span class="lu-role"></span>';
-        var bg = av && av.style.background; if (bg) b.firstChild.style.background = bg;
-        b.firstChild.textContent = av ? av.textContent : '';
-        b.children[1].textContent = nm ? nm.textContent : '';
-        b.children[2].textContent = rl ? rl.textContent : '';
-        b.addEventListener('click', function () { if (typeof selectLoginUser === 'function') window.selectLoginUser(b.dataset.uid); });
-        old.parentNode.replaceChild(b, old);
-      });
-      return r;
-    };
-  }
+  /* ── LOGIN: selected account highlight; open home menu after login (the cards are real buttons from js/app.js) ── */
   var _slu = window.selectLoginUser;
   if (typeof _slu === 'function') {
     window.selectLoginUser = function (uid) {
@@ -560,8 +523,6 @@
     initMenus(); initSystray(); initOverlays(); buildHome();
     arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = Safe.raw(window.O_SOLAR_MARK); });   /* constant SVG built above */
     var sp = $('osearchPanel'); if (sp) sp.setAttribute('aria-hidden', 'true');
-    /* the login cards and company list may already be rendered by the engine */
-    try { if ($('login-users') && typeof window._renderLoginUsers === 'function') window._renderLoginUsers(); } catch (e) {}
     try { if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof _updateHeaderUser === 'function') _updateHeaderUser(); } catch (e) {}
     try { if (typeof PAGE !== 'undefined') syncShell(PAGE); } catch (e) {}
   }
