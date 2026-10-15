@@ -362,13 +362,9 @@ t('activity: managers read the audit feed, a user gets an empty page without a d
     T::status($am->get('activity'), 200, 'admin');
 });
 
-t('export/import are 501 skeletons for now, with the checks already in place', function () {
+t('import is a 501 skeleton for now, with the checks already in place (export is built: tests/php/cases/export_*_test.php)', function () {
     $m = Env::as('manager');
     $a = Env::as('admin');
-    T::status($m->get('export/brands?format=csv'), 501, 'export brands');
-    T::status($m->get('export/quotes'), 501, 'export quotes');
-    T::status($m->get('export/users'), 400, 'unknown entity');
-    T::status($m->get('export/brands?format=xml'), 400, 'unknown format');
     T::status($a->post('import/preview', ['entity' => 'brands', 'format' => 'csv', 'content' => "name\nX"]), 501, 'preview');
     T::status($a->post('import/preview', ['entity' => 'users', 'format' => 'csv', 'content' => 'x']), 400, 'preview of an unknown entity');
     T::status($a->post('import/preview', ['entity' => 'brands', 'format' => 'csv']), 400, 'no content');
