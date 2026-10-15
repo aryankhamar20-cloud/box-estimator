@@ -438,7 +438,7 @@ function _brandRows() {
   var cats = SU.BRAND_CATS;
   var html = list.map(function (b) {
     var n = pc.b[b.id] || 0, id = Safe.esc(b.id);
-    return '<tr' + (b.on ? '' : ' style="opacity:.55"') + '>' +
+    return '<tr' + (b.on ? '' : ' class="m-off"') + '>' +
       '<td class="mc-nm"><input class="fw7" value="' + Safe.esc(b.n) + '" placeholder="Brand name" aria-label="Brand name" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
       '<td class="mc-ct"><select aria-label="Brand category" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(b.cat) < 0 && b.cat ? [b.cat] : []).map(function (c) { return '<option' + (b.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-nt"><input value="' + Safe.esc(b.note || '') + '" placeholder="Note" aria-label="Brand note" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'note\',this.value,this)"></td>' +
@@ -632,7 +632,7 @@ function _prodRows() {
   var shown = list.length > prodLimit ? list.slice(0, prodLimit) : list;
   var html = shown.map(function (p) {
     var id = Safe.esc(p.id), np = pc.p[p.id] || 0;
-    return '<tr' + (p.on === 0 ? ' style="opacity:.55"' : '') + '>' +
+    return '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
       '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
       '<td class="mc-ct"><select aria-label="Product category" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(p.cat) < 0 && p.cat ? [p.cat] : []).map(function (c) { return '<option' + (p.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Specification" aria-label="Default specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)" style="font-size:12px"></td>' +

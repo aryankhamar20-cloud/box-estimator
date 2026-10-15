@@ -115,6 +115,9 @@ function makeEnv() {
     open: null
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  /* js/dialogs.js (askConfirm / askPrompt) needs a real DOM; here the callbacks follow the stubbed confirm() / prompt() so the tests keep driving them */
+  sandbox.askConfirm = function (m, o, y, n) { if (sandbox.confirm(m)) { if (y) y(); } else if (n) n(); };
+  sandbox.askPrompt = function (m, d, o, v, c) { var r = sandbox.prompt(m, d); if (r === null || r === undefined) { if (c) c(); } else if (v) v(r); };
   sandbox.open = function () {
     var w = { closed: false, document: { write: function (h) { opened.push(String(h)); }, close: function () {} } };
     return w;
