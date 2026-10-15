@@ -90,7 +90,8 @@ function writeConfig(dir, name, o) {
 }
 function goodConfig(fake) { return { SUPABASE_URL: fake.base, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_KEY: SERVICE, APP_ENV: 'development', E2E_ALLOW: '1' }; }
 
-function harness(dir, argv, extraEnv) {
+function harness(dir, argv, extraEnv, full) {
+  if (argv.indexOf('--fake') >= 0 && argv.indexOf('--cleanup-only') < 0 && argv.indexOf('--suite') < 0 && !full) argv = argv.concat(['--no-suites']);       // the gate scenarios need the plumbing only
   var r = cp.spawnSync(process.execPath, [path.join(dir, 'tools', 'e2e-real', 'run.js')].concat(argv), { encoding: 'utf8', env: Object.assign({}, process.env, extraEnv || {}), timeout: 20 * 60 * 1000, maxBuffer: 64 << 20, windowsHide: true });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || ''), stdout: r.stdout || '', stderr: r.stderr || '' };
 }
@@ -182,7 +183,7 @@ async function main() {
       var realBefore = function (st) { return JSON.stringify({ c: st.tables.companies.filter(function (c) { return !c.is_test && c.id === 1; }), b: st.tables.brands.filter(function (b) { return b.company_id === 1; }), cu: st.tables.customers.filter(function (c) { return c.company_id === 1; }), p: st.tables.profiles.filter(function (p) { return p.email === 'owner@real.example'; }), s: st.tables.company_settings.filter(function (x) { return x.company_id === 1; }), u: st.users['99999999-9999-4999-8999-999999999999'] }); };
       var before = realBefore(await fake.ctl('state'));
       await fake.ctl('log_clear', {});
-      var run = harness(ROOT, ['--fake', '--config', writeConfig(tmp, 'good.php', goodConfig(fake))].concat(process.env.ST_SUITE ? ['--suite', process.env.ST_SUITE] : []));
+      var run = harness(ROOT, ['--fake', '--config', writeConfig(tmp, 'good.php', goodConfig(fake))].concat(process.env.ST_SUITE ? ['--suite', process.env.ST_SUITE] : []), {}, true);
       if (KEEP) process.stdout.write('\n' + run.out + '\n');
       check(run.code === 0, 'the full fake run exits 0 (got ' + run.code + ')' + (run.code === 0 ? '' : '\n' + run.out.split('\n').filter(function (l) { return /FAIL|REFUSED|STOPPED|FAILED/.test(l); }).slice(0, 30).join('\n')));
       check(/REAL DATABASE: only is_test companies are touched|FAKE SUPABASE/.test(run.out), 'the banner is printed');

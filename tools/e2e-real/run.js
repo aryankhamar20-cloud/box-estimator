@@ -10,6 +10,7 @@
  *   node tools/e2e-real/run.js --list               list the suites
  *   options: --config <file> (estimator-config.php)  --php <php binary>  --workers <n> (php servers for the parallel test, default 3)
  *            --api-url <url> (use an API that is already running on 127.0.0.1 instead of starting php -S)
+ *            --no-suites  provision, verify the sandbox, clean up, run nothing (a dry run of the plumbing)
  *            --fake  (self-test only: the target is the fake Supabase of tests/php on 127.0.0.1; suites that need real SQL are skipped)
  *
  * Exit codes: 0 all passed | 1 an assertion failed | 2 usage or infrastructure error | 3 a safety gate refused (nothing was contacted
@@ -31,6 +32,7 @@ function parseArgs(argv) {
     var x = argv[i];
     if (x === '--fake') a.fake = true;
     else if (x === '--list') a.list = true;
+    else if (x === '--no-suites') a.noSuites = true;
     else if (x === '--help' || x === '-h') a.help = true;
     else if (x === '--suite') a.suites = String(argv[++i] || '').split(',').filter(Boolean);
     else if (x === '--cleanup-only') a.cleanupOnly = argv[++i] || '';
@@ -126,7 +128,7 @@ async function main(argv, env) {
     line('  sandbox verified by the database: ' + sb.inv.companies.length + ' companies flagged is_test, ' + sb.inv.profiles.length + ' fake profiles');
 
     // ── 3. suites ──
-    var runList = [require('./suites/00-seed')].concat(selected.filter(function (s) { return s.name !== '00-seed'; }));
+    var runList = args.noSuites ? [] : [require('./suites/00-seed')].concat(selected.filter(function (s) { return s.name !== '00-seed'; }));
     for (var i = 0; i < runList.length; i++) {
       var def = runList[i];
       if (def.needsSql && ctx.fake) {
@@ -142,6 +144,7 @@ async function main(argv, env) {
       if (res.failures.length > 25) line('    ... and ' + (res.failures.length - 25) + ' more');
       if (def.name === '00-seed' && res.failures.length) { line('The setup failed; the other suites cannot run.'); break; }
     }
+    if (args.noSuites) line('  (--no-suites: provisioning and clean-up only)');
     // cross-cutting scans over every response of the run
     var sc = ctx.scan, cs = new tkit.Suite('99-scans', { title: 'every response of the run: no key/token, no cost for role user, headers, no 5xx' });
     cs.asserts = sc.responses * 3 + sc.userResponses;
