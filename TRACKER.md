@@ -15,7 +15,7 @@ Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with s
 |---|---|---|
 | 0 | Receive prototype, decide approach | DONE (2026-10-08) |
 | 1 | Audit of the whole prototype (read-only) | DONE (2026-10-08) |
-| 2 | Fix the prototype (still on browser storage) | IN PROGRESS (started 2026-10-14). Waves 1+2 MERGED; Wave 3 (security, template restyle, QA) running. See 'Phase 2 progress' below |
+| 2 | Fix the prototype (still on browser storage) | DONE on main (2026-10-15): all waves merged, 15 suites green, release builder accepts the code. Closing: owner review at http://127.0.0.1:8780/ |
 | 3 | Make it server-ready (database, API, login, roles, GST) | NOT STARTED |
 | 4 | Deploy (subdomain, SSL, deploy script) | NOT STARTED |
 | 5 | Real data import, client test (UAT), fixes | NOT STARTED |
@@ -110,3 +110,4 @@ Phase 3 estimate (design agent): ~59 h (48-72), not 16-20: see docs/phase3/DESIG
 - 2026-10-08: prototype received and moved; analysed; split into 4 files; Phase 1 audit done (`AUDIT.md`).
 - 2026-10-14: this tracker written. No code changed since 2026-10-08.
 - 2026-10-14: Phase 2 plan written and approved (CEO). Git repo created in this folder (baseline ac1e054). Local viewer on http://127.0.0.1:8780/. Wave 1 (dead-code clean-up) started in worktree wave1.
+- 2026-10-15/16: Phase 2 closed. All Wave 1-5 branches merged (Odoo UI, security A+B, Later, template sweep, Fix-A/B, UI 2a/2b-masters/2b-core, js/dialogs.js). Dev-only code moved to js/dev-hooks.js + js/dev-seed.js (never shipped; window.__dev extension point). `bash tools/deploy_estimator.sh --dry-run` passes (32 files, no dev files, nothing sent). Production-style run of dist/: first-run admin screen, no sample data, 0 console errors. DNS: A record estimator -> 161.97.144.95 (TTL 300) added by the owner in Hostinger DNS and verified on 8.8.8.8, 1.1.1.1, 9.9.9.9 and ns1.dns-parking.com. NOT deployed: waits for Phase 3 (shared data, real login) + owner go.
