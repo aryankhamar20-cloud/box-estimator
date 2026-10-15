@@ -144,6 +144,7 @@ function _saveLogoIfChanged() {
   return lsWrite(_ckey('co_logo'), CO.logoData||'', 'the company logo');
 }
 function persistCO() {
+  if (typeof isTabStale === 'function' && isTabStale()) return false;     // another tab saved newer data: this tab must not write (banner shown)
   var ok = lsWrite(_ckey('co'), JSON.stringify(_coRecord()), 'the company profile');
   return _saveLogoIfChanged() && ok;
 }
@@ -198,7 +199,8 @@ function _userCan(action) {
   var role=CURRENT_USER.role||'user';
   if(action==='view_cost') return role==='admin'||role==='manager';
   if(role==='admin') return true;
-  if(role==='manager') return action!=='manage_users'&&action!=='delete_company';
+  /* manager: edits masters (edit_masters) and customers, sees cost; only the admin deletes masters / customers (delete_masters), manages users and companies */
+  if(role==='manager') return action!=='manage_users'&&action!=='delete_company'&&action!=='delete_masters';
   /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
@@ -314,9 +316,14 @@ function _updateHeaderCompany() { _updateHeaderUser(); }
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
-  ['users','companies','settings','purchase','invoices'].forEach(function(pg){
+  ['users','companies','settings','purchase','invoices','price','masters','pricelist'].forEach(function(pg){
     var ok = _pageAllowed(pg);
     document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o-app[data-app="'+pg+'"], .o-menu-item[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
+  });
+  // a whole menu (e.g. "Products") disappears when none of its pages is allowed
+  document.querySelectorAll('.o-menu-item[data-pages]').forEach(function(m){
+    var pgs = (m.getAttribute('data-pages')||'').split(/\s+/).filter(Boolean);
+    if (pgs.length > 1) m.style.display = pgs.some(function(p){ return _pageAllowed(p); }) ? '' : 'none';
   });
   document.querySelectorAll('.o-dd-hdr').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
   document.querySelectorAll('.nst').forEach(function(h){ if (/^Admin$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
@@ -658,7 +665,13 @@ function _needSalesAdmin() {
   return false;
 }
 // Role matrix lives in js/sales-utils.js (tested). Role "user" has no Purchase / Invoices; managers have no admin pages.
-function _pageAllowed(pg) { return SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg); }
+// Price Matrix, Masters (brands, products, BOM templates) and Price List show cost: admin + manager only (CEO decision 1, 2026-10-14)
+var MASTERS_PAGES = { price: 1, masters: 1, pricelist: 1 };
+function _pageAllowed(pg) {
+  if (!SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg)) return false;
+  if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
+  return true;
+}
 function _needPage(pg) {
   if (_pageAllowed(pg)) return true;
   toast('Your role cannot open this page', 'warning');
@@ -3929,6 +3942,7 @@ function editQ(id){
   boms.forEach(function(b){ if(!b.qty||isNaN(+b.qty)||+b.qty<1)b.qty=1; if(!b.items)b.items=[]; });
   BLD={step:2,qno:q.qno,date:q.date,title:q.title,
     customer:q.customer||'',project:q.project||'',site:q.site||'',
+    customerId:(q.customerId!=null&&q.customerId!=='')?q.customerId:undefined, customerName0:q.customer||'',   // link kept while the typed name is still the saved one
     boms:boms,activeBom:0,margin:qm,freight:Math.max(0,numOr(q.freight,0)),other:Math.max(0,numOr(q.other,0)),gst:!!q.gst,
     gstRate:(q.gstRate!==undefined&&q.gstRate!==null&&!isNaN(+q.gstRate))?+q.gstRate:18,   // quotes saved before this field always used 18
     discount:Math.max(0,numOr(q.discount,0)),discType:q.discType==='amount'?'amount':'percent',
@@ -3982,6 +3996,9 @@ function saveQuote(){
     var _bq = document.getElementById('b-qno'); if (_bq) _bq.value = nxt;
   }
 
+  // customer link: BLD.customerId survives while the typed name still is the customer's (or the saved quote's) name; a unique name match links; duplicates are never guessed
+  var custId = SU.resolveQuoteCustomer(DB.customers, BLD.customer, BLD.customerId, BLD.customerName0);
+  if (custId == null) delete BLD.customerId; else { BLD.customerId = custId; BLD.customerName0 = BLD.customer; }
   var now=_nowIso();
   /* freeze: every row keeps the resolved rate it was priced at (cr override stays) */
   var boms=JSON.parse(JSON.stringify(BLD.boms));
@@ -4004,14 +4021,17 @@ function saveQuote(){
     totals:T,pricesAt:now,
     savedAt:now, updatedAt:now
   };
+  if (custId != null) q.customerId = custId;
   var saved;
   if (old) {
     // keep everything the builder does not know about: notes, share data, createdAt, status, wonAt, note ...
     saved = Object.assign({}, old, q, { id: old.id });
     DB.quotes[DB.quotes.indexOf(old)] = saved;
+    if (custId == null) delete saved.customerId;
   } else {
     saved = Object.assign({ id: uid(), status: 'draft', createdAt: now, note: CO.noteDefault || '' }, q);
     DB.quotes.unshift(saved);
+    if (custId != null) saved.customerId = custId;
   }
   _afterQuoteSaved(saved, old);      // quote counter (per prefix) + number change copied to its invoice / purchase list
 
@@ -4593,7 +4613,7 @@ function gSearch(q, filter) {
     DB.customers.forEach(function(cust) {
       var text=[cust.name,cust.firm,cust.city,cust.phone].filter(Boolean).join(' ');
       if (matchText(text)) {
-        var qc=DB.quotes.filter(function(q){return q.customer===cust.name;}).length;
+        var qc=SU.customerQuotes(DB,cust).length;      // by customerId; the typed name only for legacy quotes with a unique customer name
         results.push({
           type:'customer',id:cust.id,
           title:cust.name+(cust.firm?' — '+cust.firm:''),
@@ -5717,6 +5737,7 @@ function cloneQuote(qid) {
   if (!newQuote()) return;     // fresh number, today's date, nothing carried over except the content
   var cp = function(o){ return JSON.parse(JSON.stringify(o)); };
   BLD.customer  = q.customer || '';
+  if (q.customerId != null && q.customerId !== '') { BLD.customerId = q.customerId; BLD.customerName0 = q.customer || ''; }
   BLD.project   = q.project  || '';
   BLD.site      = q.site     || '';
   BLD.title     = q.title    || '';

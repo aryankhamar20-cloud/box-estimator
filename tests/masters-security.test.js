@@ -250,7 +250,7 @@ function makeEnv() {
       return parts.join('\n');
     },
     clearScreen: function () { Object.keys(registry).forEach(function (k) { registry[k].innerHTML = ''; }); },
-    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.invoices=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0,invoice:{}};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
+    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.invoices=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0,invoice:{}};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); run("_loadedKey = null; _loadedStamp = null; _clearTabStale();"); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
   };
   return env;
 }
@@ -818,6 +818,397 @@ t('validLogoDataUrl (for the logo upload): png/jpeg/webp by content only', funct
   assert.ok(f('data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==')); assert.ok(f('data:image/jpeg;base64,/9j/4AAQSkZJRg==')); assert.ok(f('data:image/webp;base64,UklGRiQAAABXRUJQVlA4'));
   ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', PDF, 'data:image/png;base64,PGI+eDwvYj4=', 'javascript:alert(1)', 'https://x/y.png', '', null, 5].forEach(function (v) { assert.ok(!f(v), String(v)); });
 });
+/* ------------------------------------------------------------------ */
+console.log('persistence: two tabs, quota failure, quarantine, company isolation');
+var APP = read('js/app.js');
+var KEY1 = 'ms_cc1_db', KEY2 = 'ms_cc2_db';
+function bigDb() { return { brands: [{ id: 'b1', n: 'A', cat: 'Primary', on: 1 }], products: [{ id: 'p1', n: 'MCB', cat: 'AC', unit: 'Nos', on: 1 }] }; }
+function seedStore(env, key, obj) { env.sb.__store[key] = typeof obj === 'string' ? obj : JSON.stringify(obj); }
+function corruptKeys(env, prefix) { return Object.keys(env.sb.__store).filter(function (k) { return k.indexOf(prefix + '_corrupt_') === 0; }); }
+
+t('two tabs on one company: the stale tab does NOT write, flags itself, and a reload picks up the other tab\'s data', function () {
+  env.reset(); seedStore(env, KEY1, Object.assign(bigDb(), { _v: 2, _savedAt: '2026-10-14T09:00:00.000Z', _rev: 'r0' }));
+  env.run('restoreDB()'); assert.strictEqual(env.run('isTabStale()'), false);
+  env.run("DB.brands[0].n = 'A edited in tab 1'"); assert.strictEqual(env.run('persistDB()'), true);
+  var mine = env.sb.__store[KEY1];
+  assert.ok(/"_rev":"[^"]+"\s*}\s*$/.test(mine), 'revision is the last field');
+  /* tab 2 saves: same company, new revision */
+  var other = JSON.parse(mine); other.brands[0].n = 'edited in TAB 2'; other._rev = 'tab2~x'; other._savedAt = '2026-10-14T09:05:00.000Z';
+  seedStore(env, KEY1, other); var theirs = env.sb.__store[KEY1];
+  env.run("DB.brands[0].n = 'A edited again in tab 1'");
+  assert.strictEqual(env.run('persistDB()'), false);
+  assert.strictEqual(env.sb.__store[KEY1], theirs, 'the stale tab must not overwrite');
+  assert.strictEqual(env.run('isTabStale()'), true);
+  assert.strictEqual(env.run('persistDB()'), false); assert.strictEqual(env.sb.__store[KEY1], theirs, 'and it stays blocked');
+  assert.strictEqual(env.run('tabConflictNow()'), true);
+  env.run('restoreDB()');                                                                    // "Reload"
+  assert.strictEqual(env.run('isTabStale()'), false);
+  assert.strictEqual(env.db().brands[0].n, 'edited in TAB 2');
+  env.run("DB.brands[0].n = 'A, after reload'"); assert.strictEqual(env.run('persistDB()'), true);
+  assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).brands[0].n, 'A, after reload');
+});
+t('two tabs: a blob created or removed by the other tab counts too; an old blob without _rev still compares by _savedAt', function () {
+  env.reset(); env.run('restoreDB()');                                                      // nothing stored: loaded = none
+  seedStore(env, KEY1, Object.assign(bigDb(), { _v: 2, _savedAt: 'T1', _rev: 'x' }));      // tab 2 created the data
+  assert.strictEqual(env.run('persistDB()'), false); assert.strictEqual(env.run('isTabStale()'), true);
+  env.reset(); seedStore(env, KEY1, Object.assign(bigDb(), { _v: 2, _savedAt: 'T1' })); env.run('restoreDB()');
+  assert.strictEqual(env.run('persistDB()'), true);                                          // legacy stamp T1 matched, then a _rev is written
+  delete env.sb.__store[KEY1];                                                               // tab 2 cleared the data
+  assert.strictEqual(env.run('persistDB()'), false); assert.strictEqual(env.run('isTabStale()'), true);
+});
+t('storage event: only this company\'s db key, only a different revision; our own echo and other keys do nothing', function () {
+  env.reset(); seedStore(env, KEY1, Object.assign(bigDb(), { _v: 2, _savedAt: 'T0', _rev: 'r0' })); env.run('restoreDB()');
+  env.run("_onStorageEvent({ key: 'ms_users', newValue: 'x' })"); env.run("_onStorageEvent({ key: 'ms_cc2_db', newValue: '{\"_rev\":\"zz\"}' })");
+  env.run("_onStorageEvent({ key: '" + KEY1 + "', newValue: " + JSON.stringify(env.sb.__store[KEY1]) + " })");       // same revision
+  assert.strictEqual(env.run('isTabStale()'), false);
+  env.run("_onStorageEvent({ key: '" + KEY1 + "', newValue: " + JSON.stringify(JSON.stringify({ a: 1, _v: 2, _savedAt: 'T9', _rev: 'other' })) + " })");
+  assert.strictEqual(env.run('isTabStale()'), true);
+  env.run('restoreDB()'); assert.strictEqual(env.run('isTabStale()'), false);
+  env.run("_onStorageEvent({ key: null, newValue: null })");                                  // storage cleared elsewhere
+  assert.strictEqual(env.run('isTabStale()'), true);
+  env.run('restoreDB()');
+});
+t('quota failure: persistDB says false, keeps the previous blob, and the tab is NOT marked stale; it saves again when space is back', function () {
+  env.reset(); seedStore(env, KEY1, Object.assign(bigDb(), { _v: 2, _savedAt: 'T0', _rev: 'r0' })); env.run('restoreDB()');
+  var before = env.sb.__store[KEY1];
+  env.sb.__quotaFail = true; env.run("DB.brands[0].n = 'will not fit'");
+  assert.strictEqual(env.run('persistDB()'), false);
+  env.sb.__quotaFail = false;
+  assert.strictEqual(env.sb.__store[KEY1], before); assert.strictEqual(env.run('isTabStale()'), false);
+  assert.ok(env.toasts.some(function (m) { return /storage is full/i.test(m); }), env.toasts.join('|'));
+  assert.strictEqual(env.run('persistDB()'), true); assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).brands[0].n, 'will not fit');
+});
+t('corrupt blob: reloading three times leaves exactly ONE _corrupt copy, the original is moved, and saving works afterwards', function () {
+  env.reset(); seedStore(env, KEY1, '{"brands":[{"id":"b1"'); var raw = env.sb.__store[KEY1];
+  assert.strictEqual(env.run('restoreDB()'), false);
+  assert.strictEqual(env.sb.__store[KEY1], undefined, 'moved, not copied');
+  assert.strictEqual(corruptKeys(env, KEY1).length, 1); assert.strictEqual(env.sb.__store[corruptKeys(env, KEY1)[0]], raw);
+  env.run('restoreDB()'); env.run('restoreDB()');
+  assert.strictEqual(corruptKeys(env, KEY1).length, 1);
+  assert.strictEqual(env.db().brands.length, 0);
+  assert.strictEqual(env.run('persistDB()'), true); assert.ok(JSON.parse(env.sb.__store[KEY1]));
+  /* the same damage again: the identical copy is reused */
+  seedStore(env, KEY1, raw); env.run('restoreDB()'); assert.strictEqual(corruptKeys(env, KEY1).length, 1);
+  /* a DIFFERENT damaged blob gets its own copy (also when it happens in the same millisecond) */
+  seedStore(env, KEY1, '{"other":'); env.run('restoreDB()'); assert.strictEqual(corruptKeys(env, KEY1).length, 2);
+  assert.strictEqual(env.run('isTabStale()'), false);
+});
+t('corrupt blob: when the copy cannot be written the original stays and saving is disabled for it', function () {
+  env.reset(); seedStore(env, KEY1, '{broken'); env.sb.__quotaFail = true;
+  assert.strictEqual(env.run('restoreDB()'), false);
+  env.sb.__quotaFail = false;
+  assert.strictEqual(env.sb.__store[KEY1], '{broken'); assert.strictEqual(corruptKeys(env, KEY1).length, 0);
+  assert.strictEqual(env.run('persistDB()'), false); assert.strictEqual(env.sb.__store[KEY1], '{broken');
+  assert.strictEqual(env.run('isTabStale()'), false);
+  env.run("_storageBlocked = {}");
+});
+t('stored JSON of the wrong shape ([] / null / a string / a number) is quarantined like damage, not silently overwritten', function () {
+  ['[]', 'null', '"text"', '42', '[1,2]'].forEach(function (bad) {
+    env.reset(); seedStore(env, KEY1, bad);
+    assert.strictEqual(env.run('restoreDB()'), false, bad);
+    assert.strictEqual(env.sb.__store[KEY1], undefined, bad); assert.strictEqual(corruptKeys(env, KEY1).length, 1, bad);
+    assert.strictEqual(env.sb.__store[corruptKeys(env, KEY1)[0]], bad);
+  });
+  /* the global user / company lists are never removed (a missing list means "first run"), but no second copy is made either */
+  env.reset(); seedStore(env, 'ms_users', '{broken');
+  env.run("readJSONKey('ms_users', 'array')"); env.run("readJSONKey('ms_users', 'array')");
+  assert.strictEqual(env.sb.__store['ms_users'], '{broken'); assert.strictEqual(corruptKeys(env, 'ms_users').length, 1);
+  seedStore(env, 'ms_users', '{}'); env.run("readJSONKey('ms_users', 'array')");
+  assert.strictEqual(corruptKeys(env, 'ms_users').length, 2);            // an object where the list belongs: damaged
+});
+t('company switch: each company has its own blob and its own revision; nothing leaks, a conflict in one does not block the other', function () {
+  env.reset();
+  seedStore(env, KEY1, Object.assign({ brands: [{ id: 'b1', n: 'Company ONE brand', cat: 'Primary', on: 1 }], products: [] }, { _v: 2, _savedAt: 'T0', _rev: 'a1' }));
+  seedStore(env, KEY2, Object.assign({ brands: [{ id: 'b2', n: 'Company TWO brand', cat: 'Primary', on: 1 }], products: [] }, { _v: 2, _savedAt: 'T0', _rev: 'b1' }));
+  env.run('restoreDB()'); assert.deepStrictEqual(env.db().brands.map(function (b) { return b.n; }), ['Company ONE brand']);
+  env.run("DB.brands[0].n = 'ONE edited'"); assert.strictEqual(env.run('persistDB()'), true);
+  env.run("CURRENT_COMPANY_ID = 'c2'"); env.run('restoreDB()');
+  assert.deepStrictEqual(env.db().brands.map(function (b) { return b.n; }), ['Company TWO brand']);
+  env.run("DB.brands[0].n = 'TWO edited'"); assert.strictEqual(env.run('persistDB()'), true);
+  assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).brands[0].n, 'ONE edited'); assert.strictEqual(JSON.parse(env.sb.__store[KEY2]).brands[0].n, 'TWO edited');
+  /* tab 2 changes company ONE while this tab works in company TWO: no conflict here */
+  var o = JSON.parse(env.sb.__store[KEY1]); o._rev = 'other'; seedStore(env, KEY1, o);
+  env.run("_onStorageEvent({ key: '" + KEY1 + "', newValue: " + JSON.stringify(env.sb.__store[KEY1]) + " })");
+  assert.strictEqual(env.run('isTabStale()'), false); assert.strictEqual(env.run('persistDB()'), true);
+  /* back to company ONE: the stale revision is gone with the reload */
+  env.run("CURRENT_COMPANY_ID = 'c1'"); env.run('restoreDB()');
+  assert.strictEqual(env.run('isTabStale()'), false); assert.strictEqual(env.db().brands[0].n, 'ONE edited');
+  assert.strictEqual(env.run('persistDB()'), true);
+  /* a stale tab that switches company is clean in the new company */
+  var o2 = JSON.parse(env.sb.__store[KEY1]); o2._rev = 'again'; seedStore(env, KEY1, o2);
+  assert.strictEqual(env.run('persistDB()'), false); assert.strictEqual(env.run('isTabStale()'), true);
+  env.run("CURRENT_COMPANY_ID = 'c2'"); env.run('restoreDB()');
+  assert.strictEqual(env.run('isTabStale()'), false); assert.strictEqual(env.run('persistDB()'), true);
+  env.run("CURRENT_COMPANY_ID = 'c1'");
+});
+t('a product with no category is shown under Uncategorised after load and in the Price Matrix groups', function () {
+  env.reset(); seedStore(env, KEY1, Object.assign({ brands: [{ id: 'b1', n: 'A', cat: 'Primary', on: 1 }], products: [{ id: 'p1', n: 'No cat', unit: 'Nos', on: 1 }, { id: 'p2', n: 'Blank cat', cat: '  ', unit: 'Nos', on: 1 }] }, { _v: 2, _savedAt: 'T0' }));
+  env.run('restoreDB()');
+  var d = env.db();
+  assert.deepStrictEqual(d.products.map(function (p) { return p.cat; }), ['Uncategorised', 'Uncategorised']);
+  assert.ok(d.product_cats.indexOf('Uncategorised') >= 0);
+  env.run("DB.products[0].cat = ''");                                                       // e.g. a record that skipped the migration
+  assert.ok(env.run('_catsAll()').indexOf('Uncategorised') >= 0);
+  var html = env.run('_pmBodyHtml()'); assert.ok(/No cat/.test(html) && /Uncategorised/i.test(html));
+  env.run('addPriceMo()'); assert.ok(/No cat/.test(env.run("document.getElementById('mo-b').innerHTML")), 'Add Price lists the product');
+  env.run('closeMo()');
+});
+t('Price Matrix paste: empty cells leave prices alone, values past the table are counted and reported', function () {
+  env.reset(); env.run("DB.brands=[{id:'b1',n:'A',cat:'Primary',on:1},{id:'b2',n:'B',cat:'Primary',on:1}]; DB.products=[{id:'p1',n:'P1',cat:'AC',unit:'Nos',on:1},{id:'p2',n:'P2',cat:'AC',unit:'Nos',on:1}]; DB.prices={b1_p1:10,b2_p1:20,b1_p2:30,b2_p2:40}; DB.product_cats=['AC'];");
+  /* fake table: header + 2 product rows, each with a name cell + 2 price inputs */
+  var inputs = {};
+  function cell(bid, pid) { var inp = { dataset: { b: bid, p: pid }, value: '', closest: function () { return null; } }; inputs[bid + '_' + pid] = inp; return { querySelector: function () { return inp; } }; }
+  var rows = [{ cells: [{}, {}, {}] }, { cells: [{ querySelector: function () { return null; } }, cell('b1', 'p1'), cell('b2', 'p1')] }, { cells: [{ querySelector: function () { return null; } }, cell('b1', 'p2'), cell('b2', 'p2')] }];
+  var tr = { rowIndex: 1 }, td = { cellIndex: 1 }, tbl = { rows: rows };
+  var el = { closest: function (s) { return s === 'table' ? tbl : s === 'tr' ? tr : s === 'td' ? td : null; } };
+  var txt = '99\t\n\t88\n77\t66\n55\t44\t33\n';            // r1: 99, (empty) | r2: (empty), 88 | r3: past the last row | r4: past the end too
+  env.sb.__pasteText = txt;
+  env.run("window.clipboardData = { getData: function () { return window.__pasteText; } }");
+  env.sb.__ev = { preventDefault: function () {} }; env.sb.__el = el;
+  env.run('pmPaste(__ev, __el)');
+  var p = env.db().prices;
+  assert.strictEqual(p.b1_p1, 99); assert.strictEqual(p.b2_p1, 20, 'empty pasted cell must not delete a price');
+  assert.strictEqual(p.b1_p2, 30, 'empty pasted cell must not delete a price'); assert.strictEqual(p.b2_p2, 88);
+  var msg = env.toasts[env.toasts.length - 1];
+  assert.ok(/2 empty cells left unchanged/.test(msg), msg); assert.ok(/5 values did not fit/.test(msg) && /NOT pasted/.test(msg), msg);
+});
+
+/* ------------------------------------------------------------------ */
+console.log('role guards (admin / manager / user)');
+function asRole(env, role) {
+  env.run(grabFn(APP, '_userCan'));
+  env.run('CURRENT_USER = ' + (role ? JSON.stringify({ id: 'u-' + role, name: role, role: role }) : 'null') + ';');
+}
+function openUp(env) { env.run('function _userCan() { return true; }'); env.run("CURRENT_USER = { id: 'u1', name: 'Admin', role: 'admin' };"); }
+function seedMasters(env) {
+  env.reset();
+  env.run("DB.brands=[{id:'b1',n:'Used brand',cat:'Primary',on:1},{id:'b2',n:'Spare brand',cat:'Primary',on:1}]; DB.products=[{id:'p1',n:'Used prod',cat:'AC',unit:'Nos',on:1},{id:'p2',n:'Spare prod',cat:'Spare cat',unit:'Kg',on:1}];" +
+    " DB.boms=[{id:'t1',n:'Tmpl',cat:'DCDB',items:[{pid:'p1',bid:'b1',qty:1}]}]; DB.prices={b1_p1:100,b2_p2:5}; DB.product_cats=['AC','Spare cat','Empty cat']; DB.units=['Nos','Kg','Spare unit']; DB.bomGroups=['DCDB','Spare group'];" +
+    " DB.customers=[{id:'c1',name:'Cust One',notes:'n1',phone:'123'}]; DB.pricelists=[{id:'pl1',name:'List',prices:{b1_p1:1},status:'active'}]; DB.quotes=[];");
+}
+function dbString(env) { return JSON.stringify(canon(env.db())); }
+var CALLS = [
+  ['setPrice', "setPrice('b1','p1','55')", 'edit'], ['brandEdit', "brandEdit('b1','n','Renamed',{value:''})", 'edit'], ['prodEdit', "prodEdit('p1','n','Renamed',{value:''})", 'edit'],
+  ['cloneBom', "cloneBom('t1')", 'edit'], ['plBulkClearPrices', "_plSel = new Set(['p1']); plBulkClearPrices()", 'edit'],
+  ['delBrand', "delBrand('b2')", 'delete'], ['delProd', "delProd('p2')", 'delete'], ['delCat', "delCat('Empty cat')", 'delete'], ['delUnit', "delUnit('Spare unit')", 'delete'],
+  ['bomGroupDelete', "bomGroupDelete(1)", 'delete'], ['delBomTmpl', "delBomTmpl('t1')", 'delete'], ['deletePricelistTpl', "deletePricelistTpl('pl1')", 'delete'], ['deleteCustomer', "deleteCustomer('c1')", 'delete']
+];
+t('every mutating Masters / Price List / Customer function checks the role at the top: user cannot edit or delete, manager edits but cannot delete, admin does both', function () {
+  CALLS.forEach(function (c) {
+    ['user', 'manager', 'admin'].forEach(function (role) {
+      seedMasters(env); asRole(env, role);
+      var before = dbString(env);
+      try { env.run(c[1]); } catch (e) { throw new Error(c[0] + ' as ' + role + ' threw: ' + e.message); }
+      var changed = dbString(env) !== before;
+      var allowed = role === 'admin' || (role === 'manager' && c[2] === 'edit');
+      assert.strictEqual(changed, allowed, c[0] + ' as ' + role + ': ' + (changed ? 'changed data' : 'did not change data'));
+      env.run('closeMo()');
+    });
+  });
+  openUp(env);
+});
+t('dialogs that start an edit (add brand / category / unit / product / BOM template / group / price / pricelist / customer pricelist) do not open for role user', function () {
+  ['addBrand()', 'addCat()', 'addUnit()', 'addProduct()', 'openBomBuilder(null)', "openBomBuilder('t1')", 'openBomGroupManager()', 'addPriceMo()', 'savePricelistTpl()', "editPricelistTpl('pl1')", "loadPricelistTpl('pl1')", 'openAddProductMo(null)', "openEditProductPrice('p1')", 'openCustomerPricelist()', 'saveBomAsTemplate()'].forEach(function (call) {
+    seedMasters(env); env.run('closeMo()'); asRole(env, 'user');
+    try { env.run(call); } catch (e) { throw new Error(call + ' as user threw: ' + e.message); }
+    assert.strictEqual(env.dlg(), null, call + ' opened a dialog for role user');
+    asRole(env, 'manager'); env.run('closeMo()');
+    try { env.run(call); } catch (e) { /* needs more of the app than the harness has (saveBomAsTemplate): the user case above is what matters */ }
+  });
+  openUp(env);
+});
+t('exports (masters CSV, price matrix, customers, pricelist, template, bulk) are refused for role user and work for manager / admin; backup export / import is admin only', function () {
+  var exps = ["exportMastersCSV('prices')", "exportMastersCSV('brands')", "downloadMastersTemplate('products')", 'exportPriceCSV()', 'exportCustomersCSV()', 'exportPricelistCSV()', "exportTplCSV('pl1')", "_plSel = new Set(['p1']); plBulkExport()"];
+  exps.forEach(function (call) {
+    ['user', 'manager', 'admin'].forEach(function (role) {
+      seedMasters(env); asRole(env, role); var n = env.downloads.length;
+      try { env.run(call); } catch (e) { throw new Error(call + ' as ' + role + ': ' + e.message); }
+      assert.strictEqual(env.downloads.length > n, role !== 'user', call + ' as ' + role);
+    });
+  });
+  ['user', 'manager', 'admin'].forEach(function (role) {
+    seedMasters(env); asRole(env, role); var n = env.downloads.length;
+    env.run('exportAllDataJSON()'); assert.strictEqual(env.downloads.length > n, role === 'admin', 'exportAllDataJSON as ' + role);
+    var text = JSON.stringify(backupOf(goodDb()));
+    var before = dbString(env); env.run('processImportText(' + JSON.stringify(text) + ', "x.json")');
+    assert.strictEqual(env.dlg() !== null, role === 'admin', 'import dialog as ' + role); env.run('closeMo()');
+    if (role !== 'admin') { env.run('_pendingImport = ' + JSON.stringify(U.validateBackup(text).data)); env.run('_applyImportPending("x.json")'); assert.strictEqual(dbString(env), before, 'applying a backup as ' + role); }
+    env.run("importMastersCSV('brands')");
+    env.run("_previewMastersCsv('brands', 'name\\nNew brand\\n', 'x.csv')");
+    assert.strictEqual(env.dlg() !== null, role !== 'user', 'CSV preview as ' + role); env.run('closeMo()');
+    if (role === 'user') { env.run("_mastersCsvPending = { kind: 'brands', next: " + JSON.stringify({ brands: [], products: [], boms: [], prices: {}, product_cats: [], bomGroups: [], units: ['Nos'] }) + " }"); before = dbString(env); env.run('_applyMastersCsv()'); assert.strictEqual(dbString(env), before, 'CSV apply as user'); }
+    env.run("downloadSideCopy('ms_cc1_db_corrupt_1')"); env.run("deleteSideCopy('ms_cc1_db_corrupt_1')");
+  });
+  openUp(env);
+});
+t('side copies: only listed safety copies can be downloaded or deleted, and only by the admin', function () {
+  seedMasters(env); asRole(env, 'admin');
+  env.sb.__store['ms_cc1_db_corrupt_5'] = 'x'; env.sb.__store['ms_users'] = '[1]';
+  env.run("deleteSideCopy('ms_users')"); assert.strictEqual(env.sb.__store['ms_users'], '[1]', 'an unrelated key must never be deleted');
+  asRole(env, 'manager'); env.run("deleteSideCopy('ms_cc1_db_corrupt_5')"); assert.strictEqual(env.sb.__store['ms_cc1_db_corrupt_5'], 'x');
+  asRole(env, 'admin'); env.run("deleteSideCopy('ms_cc1_db_corrupt_5')"); assert.strictEqual(env.sb.__store['ms_cc1_db_corrupt_5'], undefined);
+  openUp(env);
+});
+t('role user and customers: may add, may change the notes of an existing customer, nothing else; manager edits; only admin deletes', function () {
+  seedMasters(env); asRole(env, 'user');
+  env.run('openAddCustomer()'); assert.ok(env.dlg(), 'user can open the add dialog');
+  setVals(env, { 'c-name': 'New by user', 'c-notes': 'hello' }); env.run('moOk()');
+  assert.deepStrictEqual(env.db().customers.map(function (c) { return c.name; }), ['New by user', 'Cust One']);
+  env.run("openEditCustomer('c1')");
+  setVals(env, { 'c-name': 'HACKED NAME', 'c-phone': '999', 'c-notes': 'only this may change' }); env.run('moOk()');
+  var c1 = env.db().customers.filter(function (c) { return c.id === 'c1'; })[0];
+  assert.strictEqual(c1.name, 'Cust One'); assert.strictEqual(c1.phone, '123'); assert.strictEqual(c1.notes, 'only this may change');
+  env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 2);
+  asRole(env, 'manager'); env.run("openEditCustomer('c1')"); setVals(env, { 'c-name': 'Cust One (manager)', 'c-phone': '555' }); env.run('moOk()');
+  c1 = env.db().customers.filter(function (c) { return c.id === 'c1'; })[0]; assert.strictEqual(c1.name, 'Cust One (manager)'); assert.strictEqual(c1.phone, '555');
+  env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 2, 'manager cannot delete');
+  asRole(env, 'admin'); env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 1);
+  openUp(env);
+});
+t('page matrix: role user has no Price Matrix, Masters, Price List, Purchase, Invoices or admin pages; manager has everything but the admin pages; admin everything', function () {
+  env.run(grabLine(APP, 'var MASTERS_PAGES')); env.run(grabFn(APP, '_pageAllowed'));
+  var pages = ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase', 'invoices', 'users', 'companies', 'settings'];
+  var want = {
+    user: ['dash', 'build', 'quotes', 'customers', 'profile'],
+    manager: ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase', 'invoices'],
+    admin: pages
+  };
+  Object.keys(want).forEach(function (role) {
+    asRole(env, role);
+    var got = pages.filter(function (pg) { return env.run('_pageAllowed(' + JSON.stringify(pg) + ')'); });
+    assert.deepStrictEqual(got, want[role], role);
+  });
+  asRole(env, null); assert.strictEqual(env.run("_pageAllowed('price')"), false); assert.strictEqual(env.run("_pageAllowed('masters')"), false);
+  asRole(env, 'weird'); assert.strictEqual(env.run("_pageAllowed('masters')"), false);              // unknown role = user
+  asRole(env, 'user'); assert.strictEqual(env.run("_userCan('view_cost')"), false); assert.strictEqual(env.run("_userCan('edit_masters')"), false);
+  asRole(env, 'manager'); assert.deepStrictEqual(['view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company'].map(function (a) { return env.run('_userCan(' + JSON.stringify(a) + ')'); }), [true, true, false, false, false]);
+  asRole(env, 'admin'); assert.deepStrictEqual(['view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company'].map(function (a) { return env.run('_userCan(' + JSON.stringify(a) + ')'); }), [true, true, true, true, true]);
+  openUp(env);
+});
+
+/* ------------------------------------------------------------------ */
+console.log('customer <-> quote link through useCustomer and saveQuote');
+function sqEnv() {
+  env.reset(); openUp(env);
+  env.run([
+    grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
+    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, 'editQ'), grabFn(APP, 'cloneQuote'),
+    "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function _invFor() { return null; } function _syncInv() {} function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
+    "function _confirmDiscardBld() { return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
+    "function newBomEntry(n) { return { name: n, items: [] }; } ",
+    "var BLD = { boms: [{ name: 'B', qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 100 }] }], qno: 'Q-1', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' };"
+  ].join('\n'));
+  env.run("window.confirm = function () { return true; }");
+}
+function sq(customer, id, name0) {
+  var o = "BLD.boms[0].items[0].rate = 100; BLD.customer = " + JSON.stringify(customer) + ";";
+  o += id === undefined ? " delete BLD.customerId;" : " BLD.customerId = " + JSON.stringify(id) + ";";
+  o += name0 === undefined ? " delete BLD.customerName0;" : " BLD.customerName0 = " + JSON.stringify(name0) + ";";
+  env.run(o); env.run('saveQuote()');
+}
+t('saveQuote persists the customer picked with "+ Quote" (useCustomer), keeps it when the customer is renamed, clears it when the name is changed', function () {
+  try {
+    sqEnv();
+    env.run("DB.customers = [{ id: 'c1', name: 'Ravi Patel' }, { id: 'c2', name: 'Sam' }, { id: 'c3', name: 'Dup' }, { id: 'c4', name: 'dup' }]; DB.quotes = [];");
+    env.run("function newQuote() { BLD = { boms: [], qno: 'Q-2', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' }; return true; }");
+    env.run("useCustomer('c1')");
+    assert.strictEqual(env.run('BLD.customerId'), 'c1'); assert.strictEqual(env.run('BLD.customerName0'), 'Ravi Patel');
+    env.run("BLD.boms = [{ name: 'B', qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 100 }] }]; BLD.qno = 'Q-2'; saveQuote()");
+    var q = env.db().quotes[0]; assert.strictEqual(q.customerId, 'c1'); assert.strictEqual(q.customer, 'Ravi Patel');
+    /* the customer is renamed in the list; the quote is opened and saved again without touching the name */
+    env.run("DB.customers[0].name = 'Ravi P. Patel'");
+    env.run('editQ(' + JSON.stringify(q.id) + ')');
+    assert.strictEqual(env.run('BLD.customerId'), 'c1'); assert.strictEqual(env.run('BLD.customerName0'), 'Ravi Patel');
+    env.run('saveQuote()'); assert.strictEqual(env.db().quotes[0].customerId, 'c1', 'rename of the customer must not orphan the quote');
+    assert.strictEqual(env.run("SU.customerQuotes(DB, DB.customers[0]).length"), 1);
+    /* the user types another name: the link is dropped */
+    env.run('editQ(' + JSON.stringify(q.id) + ')'); env.run("BLD.customer = 'Somebody New'"); env.run('saveQuote()');
+    assert.strictEqual(env.db().quotes[0].customerId, undefined); assert.strictEqual(env.run('BLD.customerId'), undefined);
+    assert.strictEqual(env.run("SU.customerQuotes(DB, DB.customers[0]).length"), 0);
+    /* typing another customer's exact (unique) name links to that one */
+    env.run('editQ(' + JSON.stringify(q.id) + ')'); env.run("BLD.customer = 'sam'"); env.run('saveQuote()');
+    assert.strictEqual(env.db().quotes[0].customerId, 'c2');
+  } finally { openUp(env); }
+});
+t('saveQuote: duplicate customer names are never guessed; a free-typed name stays unlinked; clone carries the link', function () {
+  try {
+    sqEnv();
+    env.run("DB.customers = [{ id: 'c3', name: 'Dup' }, { id: 'c4', name: 'dup' }, { id: 'c5', name: 'constructor' }]; DB.quotes = [];");
+    sq('Dup'); assert.strictEqual(env.db().quotes[0].customerId, undefined);
+    env.run("BLD._origId = undefined; BLD.qno = 'Q-3'"); sq('Dup', 'c4', 'Dup'); assert.strictEqual(env.db().quotes[0].customerId, 'c4', 'an explicit pick (+ Quote) of one of two duplicates stays');
+    env.run("delete BLD._origId; BLD.qno = 'Q-4'"); sq('constructor'); assert.strictEqual(env.db().quotes[0].customerId, 'c5');
+    env.run("delete BLD._origId; BLD.qno = 'Q-5'"); sq('Nobody'); assert.strictEqual(env.db().quotes[0].customerId, undefined);
+    env.run("function newQuote() { BLD = { boms: [], qno: 'Q-9', date: '2026-10-14', title: 'T', customer: '', _cid: 'c1', margin: 20, terms: '', delivery: '', validity: '' }; return true; }");
+    var linked = env.db().quotes.filter(function (q) { return q.customerId === 'c4'; })[0];
+    env.run('cloneQuote(' + JSON.stringify(linked.id) + ')');
+    assert.strictEqual(env.run('BLD.customerId'), 'c4'); assert.strictEqual(env.run('BLD.customerName0'), 'Dup');
+  } finally { openUp(env); }
+});
+t('persistDB links legacy quotes by a UNIQUE name only; customer quote counts (customers page and search) use the link', function () {
+  env.reset(); openUp(env);
+  env.run("DB.customers = [{ id: 'c1', name: 'Solo' }, { id: 'c2', name: 'Twin' }, { id: 'c3', name: 'twin' }]; DB.quotes = [{ id: 1, customer: 'solo' }, { id: 2, customer: 'Twin' }, { id: 3, customer: 'Twin', customerId: 'c3' }];");
+  assert.strictEqual(env.run('persistDB()'), true);
+  var qs = env.db().quotes; assert.strictEqual(qs[0].customerId, 'c1'); assert.strictEqual(qs[1].customerId, undefined); assert.strictEqual(qs[2].customerId, 'c3');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(env.run("DB.customers.map(function (c) { return SU.customerQuotes(DB, c).length; })"))), [1, 0, 1]);
+  env.run("CURRENT_USER.role = 'admin'");
+});
+
+/* ------------------------------------------------------------------ */
+console.log('backup import: company profile, other-company backups, safety copy');
+function profileBackup(over, co) { return backupOf(goodDb(), Object.assign({ companyId: 'c1', companyName: 'Test Co', company: Object.assign({ name: 'Test Co', quotePrefx: 'Q' }, co || {}) }, over || {})); }
+t('an import REPLACES the company profile: fields the backup does not carry are cleared, the defaults come back, appearance settings stay', function () {
+  env.reset(); openUp(env);
+  env.run("window._CO_DEFAULTS = { name: 'Default Co', quotePrefx: 'Q', gstRate: 18, marginDefault: 20, csvSep: ',' }; var CO_UI_KEYS = ['uiShape', 'logoData'];");
+  env.run("CO.gstin = 'OLDGSTIN'; CO.bank = 'OLD BANK'; CO.address = 'Old street'; CO.uiShape = 'round'; CO.csvSep = ';'; CO.gstRate = 5; CO.logoData = 'data:image/png;base64,AAAA';");
+  doImport(env, profileBackup({}, { gstRate: 0 }));
+  var co = JSON.parse(JSON.stringify(env.run('CO')));
+  assert.strictEqual(co.name, 'Test Co'); assert.strictEqual(co.gstRate, 0, 'a GST rate of 0 is kept as 0');
+  assert.strictEqual(co.gstin, ''); assert.strictEqual(co.bank, ''); assert.strictEqual(co.address, '', 'old profile fields do not survive');
+  assert.strictEqual(co.marginDefault, 20); assert.strictEqual(co.csvSep, ',', 'defaults for what the backup does not say');
+  assert.strictEqual(co.uiShape, 'round', 'this browser\'s look is not company data');
+  assert.strictEqual(co.logoData, '', 'no logo in the backup = no logo');
+  env.run("delete window._CO_DEFAULTS;");
+});
+t('a backup from ANOTHER company: the dialog shows both companies and asks once more; "no" changes nothing', function () {
+  env.reset(); openUp(env); env.run("CO.name = 'Test Co'; CO.gstin = 'KEEP'");
+  var text = JSON.stringify(profileBackup({ companyId: 'c9', companyName: 'Other Company Ltd' }, { name: 'Other Company Ltd' }));
+  importText(env, text);
+  var body = env.dlg().body; assert.ok(/Other Company Ltd/.test(body) && /Test Co/.test(body) && /c9/.test(body) && /different company/.test(body), 'dialog compares the companies');
+  var before = snapshot(env), n = env.confirms.length;
+  env.sb.confirm = function (m) { env.confirms.push(String(m)); return false; };
+  env.run('moOk()');
+  assert.strictEqual(env.confirms.length, n + 1); assert.ok(/Other Company Ltd/.test(env.confirms[n]) && /REPLACES/.test(env.confirms[n]));
+  assert.strictEqual(snapshot(env), before); assert.strictEqual(env.run('CO.name'), 'Test Co');
+  /* same backup, answer yes */
+  importText(env, text); env.sb.confirm = function (m) { env.confirms.push(String(m)); return true; }; env.run('moOk()');
+  assert.strictEqual(env.run('CO.name'), 'Other Company Ltd'); assert.strictEqual(env.db().brands[0].n, 'Havells');
+});
+t('a backup of the SAME company needs no extra question', function () {
+  env.reset(); openUp(env); env.run("CO.name = 'Test Co'");
+  importText(env, JSON.stringify(profileBackup())); var body = env.dlg().body; assert.ok(!/different company/.test(body));
+  var n = env.confirms.length; env.run('moOk()'); assert.strictEqual(env.confirms.length, n, 'no confirm()'); assert.strictEqual(env.db().brands.length, 1);
+});
+t('safety copy: removed after a successful import, kept out of the browser when storage would pass ~45%, and removed after a rollback too', function () {
+  var SAFE = 'ms_cc1_backup_pre_import';
+  env.reset(); openUp(env); doImport(env, profileBackup());
+  assert.strictEqual(env.sb.__store[SAFE], undefined, 'success: no leftover safety copy');
+  assert.ok(env.downloads.some(function (d) { return /before-import/.test(d.name); }), 'the download is the real safety copy');
+  /* storage nearly full: the copy is skipped, the download stays */
+  env.reset(); openUp(env); env.sb.__store['junk'] = 'x'.repeat(1200 * 1024); var nd = env.downloads.length;
+  importText(env, JSON.stringify(profileBackup())); env.run('moOk()');
+  assert.strictEqual(env.sb.__store[SAFE], undefined); assert.ok(env.downloads.length > nd);
+  /* during the import the copy exists when it fits: check by failing the import after the copy was written */
+  env.reset(); openUp(env); doImport(env, profileBackup()); env.sb.__store[SAFE] = 'stale copy';
+  importText(env, JSON.stringify(profileBackup()));
+  env.run('var __n = _normaliseSalesData, __c = 0; _normaliseSalesData = function () { if (++__c === 1) throw new Error("boom"); return __n(); };'); env.run('moOk()'); env.run('_normaliseSalesData = __n;');
+  assert.ok(env.toasts.some(function (m) { return /Import failed \(boom\)/.test(m); }));
+  assert.strictEqual(env.sb.__store[SAFE], undefined, 'rolled back: the copy equals what is live, it is not kept');
+  /* the CSV import goes through the same path */
+  env.reset(); openUp(env); env.run("DB.brands=[{id:'b1',n:'A',cat:'Primary',on:1}]; DB.products=[]; DB.product_cats=[]; DB.units=['Nos'];");
+  csvPreview(env, 'brands', 'name\nNew brand\n'); env.run('moOk()');
+  assert.strictEqual(env.sb.__store[SAFE], undefined); assert.strictEqual(env.db().brands.length, 2);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
 
