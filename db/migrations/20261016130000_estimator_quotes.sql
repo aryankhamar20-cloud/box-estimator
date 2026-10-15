@@ -697,7 +697,7 @@ revoke all on function estimator.get_quote(bigint, bigint) from public, anon;
 grant execute on function estimator.get_quote(bigint, bigint) to authenticated;
 
 -- ── save_quote: create (p_quote_id null) or replace the content of a quote ──
--- Editable while draft or sent (a user: only their own quotes in these states);
+-- Editable while draft or sent (a user: only their own quotes while they are DRAFTS - a sent quote is the manager's);
 -- a manager/admin can also edit a won or lost quote that has no invoice (the
 -- purchase orders made from it are then flagged "quote changed").
 -- Everything in ONE transaction: number, header, BOMs, lines, cost rows.
@@ -747,7 +747,7 @@ begin
     if v_q.status = 'invoiced' then
       raise exception 'This quote has an invoice. Void the invoice first, then edit the quote.' using errcode = 'PT409';
     end if;
-    if v_role = 'user' and v_q.status not in ('draft', 'sent') then
+    if v_role = 'user' and v_q.status <> 'draft' then
       raise exception 'A % quote can only be changed by a manager.', v_q.status using errcode = 'PT403';
     end if;
     v_old_payable := v_q.payable;
@@ -883,7 +883,7 @@ begin
   values (p_company, case when p_quote_id is null then 'create_quote' else 'save_quote' end, 'quote', v_id::text,
           jsonb_build_object('payable_before', v_old_payable, 'payable_after', (v_h->>'payable')::numeric,
                              'boms', jsonb_array_length(v_calc->'boms'), 'reprice', coalesce(p_reprice, false),
-                             'lines_changed', v_changed));
+                             'lines_changed', v_changed, 'qno', coalesce(v_qno, v_q.qno), 'customer', v_cust_name));
 
   return jsonb_build_object('quote', estimator.get_quote(p_company, v_id), 'warnings', v_calc->'warnings');
 end $$;
@@ -893,11 +893,11 @@ grant execute on function estimator.save_quote(bigint, bigint, timestamptz, json
 -- ── set_quote_status ────────────────────────────────────────────────────────
 -- draft / sent / won / lost : any of these to any other (as the prototype's status list)
 -- invoiced                  : set only by create_invoice_from_quote, left only by voiding the invoice (or the quote)
--- void                      : from any status except void. Needs a reason. The unpaid live invoice and the live
+-- void                      : from any status except void. Needs a reason (a user: only an own DRAFT). The unpaid live invoice and the live
 --                             purchase orders are voided WITH it (marked voided_with_quote, so a restore brings
 --                             back exactly those). Refused while the invoice has money received or goods were
 --                             received. The number stays used.
--- A user: only draft -> sent on a quote they created.
+-- A user: only draft -> sent, or void of an own DRAFT, on a quote they created; nothing else.
 -- Needs the invoices / purchase_orders tables of migration 20261016140000 (plpgsql resolves them at run time).
 
 create or replace function estimator.set_quote_status(p_company bigint, p_quote_id bigint, p_expected timestamptz, p_status text, p_reason text default null)
@@ -928,9 +928,14 @@ begin
   if not v_ok then
     raise exception 'This quote is % and cannot be changed to %.', v_q.status, p_status using errcode = 'PT409';
   end if;
-  -- who may: a user only draft -> sent on a quote they created
-  if v_role = 'user' and not (v_q.status = 'draft' and p_status = 'sent' and v_q.created_by = v_uid) then
-    raise exception 'Only a manager can change the status of this quote.' using errcode = 'PT403';
+  -- who may: a user only draft -> sent, or void a DRAFT (with a reason), on a quote they created; nothing else
+  if v_role = 'user' then
+    if not (v_q.status = 'draft' and p_status in ('sent', 'void') and v_q.created_by = v_uid) then
+      raise exception 'Only a manager can change the status of this quote.' using errcode = 'PT403';
+    end if;
+    if p_status = 'void' and exists (select 1 from estimator.purchase_orders o where o.quote_id = p_quote_id and o.company_id = p_company and o.void_at is null) then
+      raise exception 'A purchase order was made from this quote. Ask a manager to void it.' using errcode = 'PT403';
+    end if;
   end if;
 
   if p_status = 'void' then
@@ -970,7 +975,8 @@ begin
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
   values (p_company, 'quote_status', 'quote', p_quote_id::text,
           jsonb_build_object('from', v_q.status, 'to', p_status, 'reason', v_reason,
-                             'invoices_voided', v_voided_inv, 'purchase_orders_voided', v_voided_po));
+                             'invoices_voided', v_voided_inv, 'purchase_orders_voided', v_voided_po,
+                             'qno', v_q.qno, 'customer', v_q.customer_name));
   return estimator.get_quote(p_company, p_quote_id);
 end $$;
 revoke all on function estimator.set_quote_status(bigint, bigint, timestamptz, text, text) from public, anon;
@@ -1021,7 +1027,8 @@ begin
    where id = p_quote_id and company_id = p_company;
   insert into estimator.audit_log (company_id, action, entity, entity_id, detail)
   values (p_company, 'restore_quote', 'quote', p_quote_id::text,
-          jsonb_build_object('to', v_target, 'was_void_because', v_q.void_reason, 'invoice_restored', v_inv_n, 'purchase_orders_restored', v_po_n));
+          jsonb_build_object('to', v_target, 'was_void_because', v_q.void_reason, 'invoice_restored', v_inv_n, 'purchase_orders_restored', v_po_n,
+                             'qno', v_q.qno, 'customer', v_q.customer_name));
   return estimator.get_quote(p_company, p_quote_id);
 end $$;
 revoke all on function estimator.restore_quote(bigint, bigint, timestamptz) from public, anon;

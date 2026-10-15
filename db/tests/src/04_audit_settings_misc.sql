@@ -264,3 +264,79 @@ begin
   perform estimator_test.ok((select created_by is null from estimator.customers where id = v_cust), 'created_by became null');
   perform estimator_test.eq((select count(*) from estimator.profiles where user_id = estimator_test.u('m2')), 0::bigint, 'the profile went with the login');
 end $$;
+
+-- ── 4.9 forced password change flag, v_pricelists ───────────────────────────
+do $$
+declare c1 bigint := estimator_test.g('c1');
+begin
+  perform estimator_test.as_owner();
+  perform estimator_test.eq((select must_change_password from estimator.profiles where user_id = estimator_test.u('u1')), false, 'the flag starts false');
+  -- only an admin sets it; not a manager, not a user, not on oneself unless admin
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  perform estimator_test.fails(format('select estimator.set_must_change_password(%L, true)', estimator_test.u('u1')), 'PT403', null);
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.fails(format('select estimator.set_must_change_password(%L, true)', estimator_test.u('u1')), 'PT403', null);
+  perform estimator_test.fails(format('update estimator.profiles set must_change_password = false where user_id = %L', estimator_test.u('u1')), '42501', null);   -- no column grant
+  perform estimator_test.as_user(estimator_test.u('admin'));
+  perform estimator_test.fails(format('update estimator.profiles set must_change_password = true where user_id = %L', estimator_test.u('u1')), '42501', null);       -- not even an admin through the table
+end $$;
+do $$
+declare c1 bigint := estimator_test.g('c1'); c2 bigint := estimator_test.g('c2'); pl bigint;
+begin
+  perform estimator_test.as_user(estimator_test.u('admin'));
+  perform estimator_test.fails('select estimator.set_must_change_password(null, true)', 'PT400', null);
+  perform estimator_test.fails(format('select estimator.set_must_change_password(%L, null)', estimator_test.u('u1')), 'PT400', null);
+  perform estimator.set_must_change_password(estimator_test.u('u1'), true);
+  perform estimator.set_must_change_password(estimator_test.u('m1'), true);
+  -- a person who is in no company the admin opens: refused (an admin opens all companies, so: a profile with no membership)
+  perform estimator_test.as_owner();
+  perform estimator_test.mk_user('nocomp', 'user');
+  perform estimator_test.as_user(estimator_test.u('admin'));
+  perform estimator_test.fails(format('select estimator.set_must_change_password(%L, true)', estimator_test.u('nocomp')), 'PT403', '%not in any company%');
+  perform estimator.set_must_change_password(estimator_test.u('admin'), false);     -- an admin target needs no membership
+  -- who reads the flag: the owner of the row and admins
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.eq(estimator_test.val(format('select must_change_password::text from estimator.profiles where user_id = %L', estimator_test.u('u1'))), 'true', 'U1 reads its own flag');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.profiles where user_id = %L', estimator_test.u('m1'))), 0::bigint, 'U1 cannot read the flag of M1');
+  perform estimator_test.as_user(estimator_test.u('admin'));
+  perform estimator_test.eq(estimator_test.val(format('select must_change_password::text from estimator.profiles where user_id = %L', estimator_test.u('m1'))), 'true', 'the admin reads the flag of M1');
+  -- clearing: only the own flag (the function has no argument)
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator.clear_must_change_password();
+  perform estimator_test.as_owner();
+  perform estimator_test.eq((select must_change_password from estimator.profiles where user_id = estimator_test.u('u1')), false, 'U1 cleared its own flag');
+  perform estimator_test.eq((select must_change_password from estimator.profiles where user_id = estimator_test.u('m1')), true, 'and nobody else''s flag changed');
+  perform estimator_test.as_user(estimator_test.u('nocomp'));
+  perform estimator.clear_must_change_password();      -- this person has no flag: nothing happens, no error
+  perform estimator_test.as_owner();
+  perform estimator_test.eq((select must_change_password from estimator.profiles where user_id = estimator_test.u('m1')), true, 'another person clearing its own flag leaves M1''s');
+  perform estimator_test.as_user(estimator_test.u('x'));
+  perform estimator_test.fails('select estimator.clear_must_change_password()', 'PT403', null);          -- a login without Box Estimator access
+  perform estimator_test.as_anon();
+  perform estimator_test.fails('select estimator.clear_must_change_password()', '42501', null);
+  perform estimator_test.fails(format('select estimator.set_must_change_password(%L, true)', estimator_test.u('u1')), '42501', null);
+  -- audited
+  perform estimator_test.as_owner();
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where action = 'set_must_change_password' and entity_id = estimator_test.u('u1')::text
+      and detail->>'value' = 'true' and actor = estimator_test.u('admin')), 'set_must_change_password is audited with the admin as actor');
+  perform estimator_test.ok(exists (select 1 from estimator.audit_log where action = 'clear_must_change_password' and entity_id = estimator_test.u('u1')::text and actor = estimator_test.u('u1')), 'clear_must_change_password is audited');
+  -- a request cannot forge those events
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.fails(format('insert into estimator.audit_log (company_id, action, entity) values (%s, ''set_must_change_password'', ''profiles'')', c1), '42501', null);
+
+  -- v_pricelists: count for managers, NULL for users, same rows as the table, select only
+  perform estimator_test.as_user(estimator_test.u('m1'));
+  insert into estimator.pricelists (company_id, name) values (c1, 'Vpl test') returning id into pl;
+  insert into estimator.pricelist_prices (company_id, pricelist_id, brand_id, product_id, unit_cost) values (c1, pl, estimator_test.g('c1_b1'), estimator_test.g('c1_p1'), 10), (c1, pl, estimator_test.g('c1_b1'), estimator_test.g('c1_p10'), 11);
+  perform estimator_test.eq(estimator_test.val(format('select price_count::text from estimator.v_pricelists where id = %s', pl)), '2', 'manager: price_count 2');
+  perform estimator_test.ok(estimator_test.val(format('select created_at is not null from estimator.v_pricelists where id = %s', pl)) = 'true', 'created_at is there');
+  perform estimator_test.as_user(estimator_test.u('u1'));
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_pricelists where id = %s', pl)), 1::bigint, 'the user sees the pricelist');
+  perform estimator_test.eq(estimator_test.val(format('select coalesce(price_count::text, ''NULL'') from estimator.v_pricelists where id = %s', pl)), 'NULL', 'but price_count is NULL for a user');
+  perform estimator_test.eq(estimator_test.n(format('select 1 from estimator.v_pricelists where company_id = %s', c2)), 0::bigint, 'and no pricelist of another company');
+  perform estimator_test.fails(format('insert into estimator.v_pricelists (company_id, name) values (%s, ''x'')', c1), '42501', null);
+  perform estimator_test.fails(format('update estimator.v_pricelists set name = ''x'' where id = %s', pl), '42501', null);
+  perform estimator_test.as_anon();
+  perform estimator_test.fails('select 1 from estimator.v_pricelists', '42501', null);
+  perform estimator_test.as_owner();
+end $$;

@@ -18,9 +18,9 @@ Errors: `PT400` bad input, `PT403` not allowed, `PT404` not found, `PT409` confl
 | Function | Who | Notes |
 |---|---|---|
 | `compute_quote(p_company, p_quote_id, p_input jsonb, p_reprice bool)` | any member | preview, no write; cost keys only for admin/manager |
-| `save_quote(p_company, p_quote_id, p_expected timestamptz, p_input jsonb, p_reprice bool)` | any member; user: own draft/sent; manager: also won/lost without invoice | create when `p_quote_id` is null (`p_expected` null); returns `{quote, warnings}`; key `qno` in the input = hand-typed number (manager/admin, create only) |
+| `save_quote(p_company, p_quote_id, p_expected timestamptz, p_input jsonb, p_reprice bool)` | any member; user: only an own DRAFT (a sent quote is the manager's: PT403); manager: draft/sent/won/lost without invoice | create when `p_quote_id` is null (`p_expected` null); returns `{quote, warnings}`; key `qno` in the input = hand-typed number (manager/admin, create only) |
 | `get_quote(p_company, p_id)` | any member | `null` when not found / other company |
-| `set_quote_status(p_company, p_quote_id, p_expected, p_status, p_reason)` | manager/admin; user: own draft -> sent | status draft/sent/won/lost/void; void needs a reason and takes the unpaid invoice and POs with it |
+| `set_quote_status(p_company, p_quote_id, p_expected, p_status, p_reason)` | manager/admin; user: only an own DRAFT, and only draft -> sent or void (reason needed; refused when a purchase order exists); never a sent/won/lost quote | status draft/sent/won/lost/void; void needs a reason and takes the unpaid invoice and POs with it |
 | `restore_quote(p_company, p_quote_id, p_expected)` | admin | back to `prev_status` |
 | `create_invoice_from_quote(p_company, p_quote_id, p_expected_quote, p_invoice_date, p_due_date, p_note)` | manager/admin | quote must be won; number `INV/<FY>/0001` |
 | `update_invoice(p_company, p_id, p_expected, p_due_date, p_note)` / `void_invoice(p_company, p_id, p_expected, p_reason)` / `restore_invoice(p_company, p_id, p_expected)` | manager/admin (restore: admin) | `get_invoice(p_company, p_id)` reads one with `payments[]` |
@@ -41,3 +41,13 @@ Internal, not callable by any API role: `next_number`, `_compute_quote_full`, `_
 
 Optimistic lock on a plain table PATCH: send `?id=eq.N&updated_at=eq.<value read, verbatim>`; zero rows back = someone else changed it (409). Text round trip of `updated_at` is exact (microseconds); the tests prove it.
 Two behaviours the API must know: (1) `INSERT ... RETURNING` on `audit_log` fails for role `user` (cannot read the log): use `return=minimal`; (2) reading quotes for a manager/admin returns the cost parts only through `get_quote` / the `quote_*_costs` tables; the user gets zero rows from those tables.
+
+**Audit detail (activity feed).** Every business event of the quote, invoice, payment, purchase order and restore functions carries the human number and the customer name snapshot in `detail`: `qno` (always), `invoice_no` / `po_no` (invoice and PO events), `customer`. The row-diff events (`action` insert/update/delete on `quotes`, `invoices`, `purchase_orders`) carry the same under `detail._ref` for updates (inserts and deletes hold the whole row). So the feed can print `Q-0012 - Customer name - voided` instead of `#id`.
+
+**Forced password change (profiles).** `profiles.must_change_password boolean not null default false`. It is read through the normal profiles policy (the owner of the row and admins) and cannot be written through the table (no column grant). `set_must_change_password(p_user_id uuid, p_value boolean)` (admin only; the target must be an admin or belong to a company the admin opens; audited as `set_must_change_password`) is called by the API after an admin creates a user with a temporary password or resets a password. `clear_must_change_password()` (no argument: it clears the flag of `auth.uid()` only; audited) is called after the person changed their own password. Create the memberships (`set_user_companies`) BEFORE setting the flag for a new user.
+
+**`v_pricelists` (added; the API may read the pricelist list from it behind its config switch).** `pricelists.*` (which already contains `created_at`) plus `price_count` = number of prices in that pricelist, **NULL for role `user`** (cost rule). `security_invoker`, SELECT only, same RLS as the table. Writes go to the table `pricelists` and to `save_price_cells` / `set_pricelist_customers`.
+
+**Purchase orders have no restore function, on purpose.** A PO that was voided on its own stays void; one voided together with its quote comes back only with `restore_quote`.
+
+**User rights on quotes (rule change).** `save_quote`: role `user` edits only their own quote while it is a DRAFT (a sent quote is the manager's; error 403 "A sent quote can only be changed by a manager."). `set_quote_status`: role `user` may only send (draft -> sent) or VOID (with a reason) their OWN draft, and not a draft that already has a purchase order; never a sent / won / lost quote; the number stays used and numbers stay gapless. Manager / admin unchanged.
