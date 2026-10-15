@@ -489,7 +489,7 @@ function openAddCompany() {
   _openCompanyModal(null);        // the same dialog as Companies > Add Company
 }
 function rManageUsers() {
-  if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">🔒</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
+  if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">'+svgIcon('lock',32)+'</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
     var ini = SafeUI.initials(u.name);
     var role = SafeUI.role(u.role);                               // only admin | manager | user is ever shown or used
@@ -515,8 +515,8 @@ function rManageUsers() {
     '</div>'+
     '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table"><thead><tr>'+
-        '<th style="width:44px"></th><th>Name</th><th style="width:110px">Role</th>'+
-        '<th>Companies</th><th style="width:90px" class="td-c">PIN</th><th style="width:110px">Actions</th>'+
+        '<th scope="col" style="width:44px"></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
+        '<th scope="col">Companies</th><th scope="col" style="width:90px" class="td-c">PIN</th><th scope="col" style="width:110px">Actions</th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
     '<div class="notice" style="margin-top:10px"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
@@ -596,8 +596,7 @@ function _loadRecent() {
   } catch(e){}
 }
 function _renderRecentBtn() {
-  var cnt = document.getElementById('recent-cnt');
-  if (cnt) cnt.textContent = _recentPages.length > 0 ? _recentPages.length : '';
+  /* no counter on the button: a red number reads as unread notifications (Q4-16) */
 }
 function toggleRecentPanel() {
   var dd = document.getElementById('recent-dd');
@@ -760,6 +759,12 @@ function _numOk(n) {
   return v;
 }
 const fmt  = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0'; return Math.round(v).toLocaleString('en-IN'); };
+/* date + time of an ISO timestamp, date in the company format (Q4-11) */
+function fmtDateTime(ts) {
+  var d = new Date(ts); if (isNaN(d.getTime())) return '';
+  var p2 = function(n){ return (n < 10 ? '0' : '') + n; };
+  return fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())) + ', ' + d.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+}
 const fmtm = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0.00'; return v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); };
 const fd   = (n, d=1) => (+n||0).toFixed(d);
 const esc  = Safe.esc;   // HTML text and quoted attribute values (js/safe.js). Never use it inside onclick="..." strings: Safe.call / Safe.js there.
@@ -846,7 +851,15 @@ var _SVG_PATHS = {
   save:     '<path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/>',
   template: '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9"/>',
   list:     '<path d="M4 5h12M4 10h12M4 15h7"/>',
-  product:  '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 7v6M7 10h6"/>'
+  product:  '<rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 7v6M7 10h6"/>',
+  more:     '<circle cx="4.5" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
+  lock:     '<rect x="4" y="9" width="12" height="8.5" rx="1.5"/><path d="M7 9V6.5a3 3 0 016 0V9"/>',
+  book:     '<path d="M3 4.5A1.5 1.5 0 014.5 3H10v14H4.5A1.5 1.5 0 013 15.5zM17 4.5A1.5 1.5 0 0015.5 3H10v14h5.5a1.5 1.5 0 001.5-1.5z"/>',
+  keyboard: '<rect x="2" y="5" width="16" height="10" rx="1.5"/><path d="M5 8.5h.5M8 8.5h.5M11 8.5h.5M14 8.5h.5M6 12h8"/>',
+  info:     '<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.4"/>',
+  moon:     '<path d="M16.5 12.5A7 7 0 017.5 3.5a7 7 0 109 9z"/>',
+  home:     '<path d="M3 9l7-6 7 6v8H3z"/><path d="M8 17v-5h4v5"/>',
+  table:    '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M3 8h14M3 12h14M8 4v12"/>'
 };
 function svgIcon(name, size) {
   var s = Safe.num(size, 16);
@@ -859,6 +872,23 @@ function iconBtn(name, label, fn, id, cls) {
   if (!/^[A-Za-z_$][\w$]*$/.test(String(fn))) fn = 'void';
   // REVIEW-accepted: fn is a function NAME written in our own code and checked above; the record id travels in data-id
   return '<button type="button" class="xs'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(fn)+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+'</button>';
+}
+
+/* Row actions, two renderings of the same list (Q4-4): icon buttons for wide screens, a text menu (details) on phones.
+   list = [{i:icon, l:label, f:function NAME written in our code, c:optional css class}]; the record id travels in data-id.
+   CSS shows one of the two; both are real buttons with their own labels. */
+function rowActions(id, list, label) {
+  var ok = list.filter(function(a){ return /^[A-Za-z_$][\w$]*$/.test(String(a.f)); });
+  if (!ok.length) return '';
+  // REVIEW-accepted: a.f is a function NAME written in our own code and checked above; the id travels in data-id. The click does not reach the row.
+  var icons = ok.map(function(a){
+    return '<button type="button" class="xs'+(a.c?' '+esc(a.c):'')+'" data-id="'+esc(id)+'" onclick="event.stopPropagation();'+Safe.raw(a.f)+'(this.dataset.id)" title="'+esc(a.l)+'" aria-label="'+esc(a.l)+'">'+svgIcon(a.i)+(a.t?esc(a.t):'')+'</button>';
+  }).join('');
+  var items = ok.map(function(a){
+    return '<button type="button" class="menu-item'+(a.c&&a.c.indexOf('bR')>=0?' danger':'')+'" data-id="'+esc(id)+'" onclick="event.stopPropagation();'+Safe.raw(a.f)+'(this.dataset.id)">'+svgIcon(a.i)+'<span>'+esc(a.l)+'</span></button>';
+  }).join('');
+  return '<div class="row-acts">'+icons+'</div>'+
+    '<details class="row-menu" onclick="event.stopPropagation()"><summary class="row-more" aria-label="'+esc(label||'Actions')+'" title="'+esc(label||'Actions')+'">'+svgIcon('more')+'</summary><div class="row-menu-pop">'+items+'</div></details>';
 }
 
 // One status helper for every badge (soft look: tint + dark text, existing classes only)
@@ -1073,7 +1103,7 @@ function go(pg) {
   // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
   const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+esc(label)+'</button>'; };
   const acts = {
-    dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','exportQuotesCSV()','download','CSV')+_tb('sm','showActivityLog()','activity','Activity')+_tb('sm','exportAllDataJSON()','download','Backup')+_tb('sm','importDataJSON()','upload','Restore'),
+    dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','showActivityLog()','activity','Activity'),
     build:    _tb('sm no-print','saveQuote()','save','Save')+_tb('sm no-print','showMarginOptimizer()','gear','Optimize')+_tb('sm no-print','printWithBOMSelector()','print','Print'),
     quotes:   _tb('bA sm','newQuote()','plus','New Quote')+_tb('sm','openTmplPicker()','template','Template')+_tb('sm','exportQuotesCSV()','download','Export CSV'),
     purchase: _tb('sm','exportPurchaseCSV()','download','Export CSV'),
@@ -1243,68 +1273,67 @@ function rDash() {
       </div>
     </div>
     ${viewCost ? `
-    <div class="kpi hl" tabindex="0" role="link" onclick="go('quotes')" title="Weighted markup on cost: sent, won and invoiced quotes">
+    <div class="kpi" tabindex="0" role="link" onclick="go('quotes')" title="Weighted markup on cost: sent, won and invoiced quotes">
       <div class="kpi-l">Avg. Markup</div>
-      <div class="kpi-v lg tA">${avgM===null?'—':fd(avgM,1)+'%'}</div>
-      <div class="prog mt3"><div class="prog-fill pf-a" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div>
+      <div class="kpi-v lg">${avgM===null?'—':fd(avgM,1)+'%'}</div>
+      <div class="prog mt3"><div class="prog-fill pf-ok" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div>
     </div>` : (_pageAllowed('invoices') ? `
-    <div class="kpi hl" tabindex="0" role="link" onclick="go('invoices')" title="Unpaid balance on invoices">
+    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Unpaid balance on invoices">
       <div class="kpi-l">Payments Pending</div>
-      <div class="kpi-v lg tA">₹${fmt(pendingAmt)}</div>
+      <div class="kpi-v lg or">₹${fmt(pendingAmt)}</div>
       <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
     </div>` : `
-    <div class="kpi hl" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
+    <div class="kpi" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
       <div class="kpi-l">Waiting for Answer</div>
-      <div class="kpi-v lg tA">${St.sent.count}</div>
+      <div class="kpi-v lg">${St.sent.count}</div>
       <div class="kpi-s"><span class="stat-chip">sent quotes</span></div>
     </div>`)}
   </div>
 
-  <!-- PIPELINE + QUICK START -->
-  <div class="gr2 mb4">
-
-    <!-- Pipeline strip -->
-    <div class="card">
-      <div class="card-hdr">
-        <div class="card-hdr-title">Quote Pipeline</div>
-        <div class="card-hdr-sub">${new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div>
-      </div>
-      <div class="pipeline">
-        ${pipe.map(function(pp){return `
-          <div class="pipe" tabindex="0" role="link" onclick="qFilter='${Safe.js(pp.k)}';go('quotes')">
-            <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
-            <div class="pipe-l">${esc(pp.l)}</div>
-            <div class="pipe-v">₹${fmt(pp.v)}</div>
-          </div>`;}).join('')}
-      </div>
+  <!-- PIPELINE (compact, full width) -->
+  <div class="card mb4">
+    <div class="card-hdr">
+      <div class="card-hdr-title">Quote Pipeline</div>
+      <div class="card-hdr-sub">${esc(fmtDate(today()))}</div>
     </div>
+    <div class="pipeline">
+      ${pipe.map(function(pp){return `
+        <div class="pipe" tabindex="0" role="link" onclick="qFilter='${Safe.js(pp.k)}';go('quotes')">
+          <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
+          <div class="pipe-l">${esc(pp.l)}</div>
+          <div class="pipe-v">₹${fmt(pp.v)}</div>
+        </div>`;}).join('')}
+    </div>
+  </div>
 
+  <!-- QUICK START + RECENT QUOTES -->
+  <div class="gr2 mb4 dash-row">
     <!-- Quick start -->
     <div class="card p4">
-      <div class="sh mb3"><h3>Quick Start</h3></div>
+      <div class="sh mb3"><h2 class="sh-title">Quick Start</h2></div>
       <div class="flex col g2">
         <div>
-          <span class="lbl">Box Template</span>
+          <label class="lbl" for="qs-t">Box Template</label>
           <select id="qs-t">
             <option value="">-- Select template --</option>
             ${[...new Set(DB.boms.map(function(b){return b.cat||'Other';}))].map(function(cat){
               var filtered=DB.boms.filter(function(b){return b.cat===cat&&(b.items||[]).length>0;});
               if(!filtered.length)return '';
-              return '<optgroup label="── '+esc(cat)+' ──">'+filtered.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</optgroup>';
+              return '<optgroup label="'+esc(cat)+'">'+filtered.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</optgroup>';
             }).join('')}
           </select>
         </div>
         <div class="gr2 g2">
           <div>
-            <span class="lbl">Brand</span>
+            <label class="lbl" for="qs-b">Brand</label>
             <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')}</select>
           </div>
           ${_userCan('view_cost') ? `<div>
-            <span class="lbl">Markup %</span>
+            <label class="lbl" for="qs-m">Markup %</label>
             <input type="number" id="qs-m" min="0" max="80" class="finp tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
           </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
         </div>
-        <button class="bA btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
+        <button class="sm btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
         <div class="dv"></div>
         <div class="gr2 g2">
           <button class="sm btn-block" onclick="newQuote()">${svgIcon('doc')}Empty BOM</button>
@@ -1314,14 +1343,40 @@ function rDash() {
         </div>
       </div>
     </div>
+
+    <!-- Recent Quotes -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2 class="card-hdr-title">Recent Quotes</h2>
+        <button class="sm" onclick="go('quotes')">All quotes</button>
+      </div>
+      ${recent.length ? `
+      <div class="rt-wrap"><table class="fixed recent-tbl">
+        <thead><tr>
+          <th scope="col" class="w100">Quote</th>
+          <th scope="col">Customer</th>
+          <th scope="col" class="w120 tx-r">Total ₹</th>
+          <th scope="col" class="w110">Status</th>
+        </tr></thead>
+        <tbody class="hov">
+          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="editQ(this.dataset.id)" data-id="'+esc(q.id)+'">'+
+            '<td><span class="mono fw6 tx-A">'+esc(q.qno)+'</span></td>'+
+            '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
+            '<td class="mono tx-r fw6">₹'+fmt(invoiceAmountFor(q))+'</td>'+
+            '<td>'+stBadge('quote',q.status)+'</td>'+
+          '</tr>';}).join('')}
+        </tbody>
+      </table></div>` :
+      `<div class="empty"><div class="empty-ico">${svgIcon('doc',32)}</div><div class="empty-title">No quotes yet</div><div class="empty-sub">Quotes you save will show up here.</div><button class="sm mt3" onclick="newQuote()">+ New Estimate</button></div>`}
+    </div>
   </div>
 
-  <!-- PRICE COVERAGE + RECENT QUOTES -->
-  <div class="gr2 mb4">
+  <!-- PRICE COVERAGE + ACTIVITY -->
+  <div class="gr2 mb4 dash-row">
     <!-- Price Coverage -->
     <div class="card p4">
       <div class="sh mb3">
-        <h3>Price Coverage</h3>
+        <h2 class="sh-title">Price Coverage</h2>
         ${_userCan('edit_masters') ? `<button class="sm mh-auto" onclick="go('price')">Open</button>` : ''}
       </div>
       ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
@@ -1331,7 +1386,7 @@ function rDash() {
         var pct=tot?(act/tot*100):0;
         return '<div class="mb3">'+
           '<div class="flex jb tx-sm mb1">'+
-            '<span class="fw6">'+esc(cat)+'</span>'+
+            '<span class="fw6 ell" title="'+esc(cat)+'">'+esc(cat)+'</span>'+
             '<span class="tx-xs tx-m">'+act+'/'+tot+'</span>'+
           '</div>'+
           '<div class="prog"><div class="prog-fill '+(pct>70?'pf-ok':pct>40?'pf-a':'pf-low')+'" style="width:'+pct.toFixed(0)+'%"></div></div>'+
@@ -1340,56 +1395,9 @@ function rDash() {
       <div class="tx-xs tx-m mt1">${filled} prices · ${(poss?filled/poss*100:0).toFixed(1)}% coverage</div>
     </div>
 
-    <!-- Recent Quotes -->
-    <div class="card">
-      <div class="card-hdr">
-        <div class="card-hdr-title">Recent Quotes</div>
-        <button class="sm" onclick="go('quotes')">All quotes</button>
-      </div>
-      ${recent.length ? `
-      <div class="rt-wrap"><table>
-        <thead><tr>
-          <th class="w100">Quote</th>
-          <th>Customer</th>
-          <th class="w110 tx-r">Total ₹</th>
-          <th class="w90">Status</th>
-        </tr></thead>
-        <tbody class="hov">
-          ${recent.map(function(q){return '<tr tabindex="0" role="link" onclick="editQ(this.dataset.id)" data-id="'+esc(q.id)+'">'+
-            '<td><span class="mono fw6 tx-A">'+esc(q.qno)+'</span></td>'+
-            '<td><div class="fw6">'+esc(q.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(q.title)+'</div></td>'+
-            '<td class="mono tx-r fw6">₹'+fmt(invoiceAmountFor(q))+'</td>'+
-            '<td>'+stBadge('quote',q.status)+'</td>'+
-          '</tr>';}).join('')}
-        </tbody>
-      </table></div></div>` :
-      `<div class="empty"><div class="empty-ico">${svgIcon('doc',32)}</div><div class="empty-title">No quotes yet</div><div class="empty-sub">Quotes you save will show up here.</div><button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button></div>`}
-    </div>
-  </div>
-
-  <!-- ANALYTICS + ACTIVITY -->
-  <div class="gr2">
-    <div class="card">
-      <div class="card-hdr"><div class="card-hdr-title">Analytics</div></div>
-      <div class="card-body chart-grid">
-        <div class="dash-chart-wrap card-link" tabindex="0" role="link" onclick="go('quotes')" title="View all quotes">
-          <div class="dash-chart-title">Value by status</div>
-          <canvas id="cv-pipeline" width="300" height="130" role="img" aria-label="Pipeline chart"></canvas>
-        </div>
-        <div class="dash-chart-wrap card-link" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
-          <div class="dash-chart-title">Win Rate</div>
-          <canvas id="cv-donut" width="130" height="130" role="img" aria-label="Win rate donut"></canvas>
-        </div>
-        <div class="dash-chart-wrap">
-          <div class="dash-chart-title">Won, last 6 months</div>
-          <canvas id="cv-monthly" width="140" height="130" role="img" aria-label="Monthly revenue"></canvas>
-        </div>
-      </div>
-    </div>
-
     <!-- Activity -->
     <div class="card p4">
-      <div class="sh mb3"><h3>Recent Activity</h3></div>
+      <div class="sh mb3"><h2 class="sh-title">Recent Activity</h2></div>
       <div class="act-scroll">
         ${(DB.activity&&DB.activity.length) ? (DB.activity||[]).slice(0,14).map(function(a){
           return '<div class="act-item">'+
@@ -1399,8 +1407,57 @@ function rDash() {
         }).join('') : '<div class="tx-sm tx-m">No activity yet</div>'}
       </div>
     </div>
+  </div>
+
+  <!-- ANALYTICS: canvas charts, each with a table alternative -->
+  <div class="card">
+    <div class="card-hdr"><h2 class="card-hdr-title">Analytics</h2></div>
+    <div class="card-body chart-grid">
+      <div class="dash-chart-wrap">
+        <div class="card-link chart-link" tabindex="0" role="link" onclick="go('quotes')" title="View all quotes">
+          <div class="dash-chart-title">Value by status</div>
+          <canvas id="cv-pipeline" width="300" height="150" role="img" aria-label="Value of quotes by status, bar chart"></canvas>
+        </div>
+        ${_chartDataBlock('pipeline','Value by status',['Status','Quotes','Value ₹'],
+          pipe.map(function(pp){return [pp.l, Safe.num(pp.c,0), '₹'+fmt(pp.v)];}))}
+      </div>
+      <div class="dash-chart-wrap">
+        <div class="card-link chart-link" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
+          <div class="dash-chart-title">Win Rate</div>
+          <canvas id="cv-donut" width="150" height="150" role="img" aria-label="Win rate, donut chart: ${Safe.num(D.wonCount,0)} won, ${Safe.num(D.lostCount,0)} lost"></canvas>
+        </div>
+        ${_chartDataBlock('donut','Win rate',['Result','Quotes'],
+          [['Won (incl. invoiced)', Safe.num(D.wonCount,0)], ['Lost', Safe.num(D.lostCount,0)]])}
+      </div>
+      <div class="dash-chart-wrap">
+        <div class="chart-link">
+          <div class="dash-chart-title">Won, last 6 months</div>
+          <canvas id="cv-monthly" width="260" height="150" role="img" aria-label="Won revenue for the last 6 months, bar chart"></canvas>
+        </div>
+        ${_chartDataBlock('monthly','Won, last 6 months',['Month','Won ₹'],
+          SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), 6, _wonDateOf).map(function(m){
+            return [new Date(m.year, m.month, 1).toLocaleString('en-IN',{month:'short', year:'numeric'}), '₹'+fmt(m.value)]; }))}
+      </div>
+    </div>
   </div>`;
 }
+
+/* "Show data" under each chart: the same numbers as a table (Q4-18). rows = array of arrays of display strings (escaped here). */
+function _chartDataBlock(key, title, head, rows) {
+  var k = Safe.attr(key);
+  return '<button type="button" class="link-btn chart-toggle" aria-expanded="false" aria-controls="cd-'+k+'" onclick="toggleChartData(\''+Safe.js(key)+'\')">'+svgIcon('table',14)+'<span>Show data</span></button>'+
+    '<div class="chart-data" id="cd-'+k+'" hidden><table class="mini-tbl"><caption class="sr-only">'+esc(title)+'</caption>'+
+    '<thead><tr>'+head.map(function(h,i){return '<th scope="col"'+(i?' class="tx-r"':'')+'>'+esc(h)+'</th>';}).join('')+'</tr></thead>'+
+    '<tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(i?' class="tx-r"':'')+'>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+}
+function toggleChartData(key) {
+  var box = document.getElementById('cd-'+key); if (!box) return;
+  var btn = document.querySelector('[aria-controls="cd-'+key+'"]');
+  var show = box.hasAttribute('hidden');
+  if (show) box.removeAttribute('hidden'); else box.setAttribute('hidden','');
+  if (btn) { btn.setAttribute('aria-expanded', show ? 'true' : 'false'); var sp = btn.querySelector('span'); if (sp) sp.textContent = show ? 'Hide data' : 'Show data'; }
+}
+
 
 
 
@@ -1490,13 +1547,21 @@ function rQuotes() {
   qPage = Math.max(0, Math.min(qPage, totalPages-1));
   var pageList = list.slice(qPage*_qPSz, (qPage+1)*_qPSz);
   var _ea = rExpiryAlerts();
-  var arrow = function(col){ return qSortCol===col ? (qSortDir>0?' ▲':' ▼') : ''; };
+  // sortable header: a real button inside the th, aria-sort on the th (Q4-6); the arrow is drawn by CSS (no glyph)
+  var sortTh = function(col, label, cls){
+    var on = qSortCol===col, st = on ? (qSortDir>0?'ascending':'descending') : 'none';
+    return '<th scope="col" class="'+Safe.attr(cls||'')+'" aria-sort="'+st+'"><button type="button" class="th-sort'+(on?' on':'')+'" onclick="qSortCol=\''+col+'\';qSortDir*=-1;qPage=0;go(\'quotes\')">'+esc(label)+'<span class="th-arrow" aria-hidden="true"></span></button></th>';
+  };
+  // phones have no column headers (card rows): the same sorting as a select
+  var sortSel = '<select class="only-phone q-sort" aria-label="Sort quotes" onchange="var v=this.value.split(\':\');qSortCol=v[0];qSortDir=+v[1];qPage=0;go(\'quotes\')">'+
+    [['savedAt',-1,'Newest first'],['savedAt',1,'Oldest first'],['qno',-1,'Quote # (high to low)'],['qno',1,'Quote # (low to high)'],['customer',1,'Customer A to Z'],['final',-1,'Amount (high to low)'],['final',1,'Amount (low to high)']].map(function(o){
+      return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(qSortCol===o[0]&&qSortDir===o[1]?' selected':'')+'>'+esc(o[2])+'</option>'; }).join('')+'</select>';
 
   var chips = ['all'].concat(STATUSES).map(function(s){
     var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
-    return '<button class="sm'+(f===s?' on':'')+'" onclick="qFilter=\''+Safe.js(s)+'\';qPage=0;go(\'quotes\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
+    return '<button type="button" class="sm'+(f===s?' on':'')+'" aria-pressed="'+(f===s?'true':'false')+'" onclick="qFilter=\''+Safe.js(s)+'\';qPage=0;go(\'quotes\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
   }).join('');
-  var voidBtn = '<button class="sm'+(qShowVoid?' on':'')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
+  var voidBtn = '<button type="button" class="sm'+(qShowVoid?' on':'')+'" aria-pressed="'+(qShowVoid?'true':'false')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
 
   var rows = pageList.map(function(q){
     var isVoid = q.status === 'void';
@@ -1509,27 +1574,29 @@ function rQuotes() {
     } else {
       statusCell = '<span title="'+esc(isVoid ? 'Voided'+(q.voidReason?': '+q.voidReason:'') : '')+'">'+stBadge('quote', q.status)+'</span>';
     }
-    var acts = '';
-    if (!isVoid) acts += iconBtn('edit','Edit','editQ',q.id);
-    if (isVoid && _isAdmin()) acts += iconBtn('restore','Restore this voided quote','restoreQuote',q.id,'bG');
-    acts += iconBtn('print','Print','printQ',q.id,'bT');
-    acts += iconBtn('share','Share','shareQuote',q.id);
-    acts += iconBtn('clone','Clone','cloneQuote',q.id);
-    acts += iconBtn('note','Notes','openNotes',q.id);
-    if (canAdmin && !isVoid) acts += iconBtn('cart','Purchase list','genPur',q.id);
-    if (canAdmin && q.status==='won') acts += iconBtn('invoice','Create invoice','createInv',q.id,'bB');
-    if (q.status==='invoiced' && _pageAllowed('invoices')) acts += iconBtn('invoice','View invoice','viewQuoteInvoice',q.id,'bB');
-    if (canAdmin && !isVoid) acts += iconBtn('void','Void quote','voidQuote',q.id,'bR');
-    return '<tr class="hov'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'">'+
-      '<td><span class="mono fw6 tx-A'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
-      '<td><div class="fw6">'+esc(q.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(q.project||'')+'</div></td>'+
-      '<td>'+esc(q.title)+'</td>'+
-      '<td class="tx-sm">'+esc(q.date||'')+'</td>'+
-      '<td class="mono tx-r fw6">₹'+fmtm(invoiceAmountFor(q))+'</td>'+
-      (viewCost?'<td class="mono tx-r tA">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
-      '<td class="mono tx-r tx-sm tx-m">'+(q.discount?esc(q.discount)+'%':'—')+'</td>'+
-      '<td>'+statusCell+'</td>'+
-      '<td><div class="flex g1">'+acts+'</div></td>'+
+    var al = [];
+    if (!isVoid) al.push({i:'edit',l:'Edit',f:'editQ'});
+    if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:'bG'});
+    al.push({i:'print',l:'Print',f:'printQ',c:'bT'});
+    al.push({i:'share',l:'Share',f:'shareQuote'});
+    al.push({i:'clone',l:'Clone',f:'cloneQuote'});
+    al.push({i:'note',l:'Notes',f:'openNotes'});
+    if (canAdmin && !isVoid) al.push({i:'cart',l:'Purchase list',f:'genPur'});
+    if (canAdmin && q.status==='won') al.push({i:'invoice',l:'Create invoice',f:'createInv',c:'bB'});
+    if (q.status==='invoiced' && _pageAllowed('invoices')) al.push({i:'invoice',l:'View invoice',f:'viewQuoteInvoice',c:'bB'});
+    if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'bR'});
+    var cu = String(q.customer||'—'), ti = String(q.title||'');
+    // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
+    return '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
+      '<td class="cr-no"><span class="mono fw6 tx-A'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
+      '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(q.project||'')+'">'+esc(q.project||'')+'</div></td>'+
+      '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
+      '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
+      '<td class="mono tx-r fw6 cr-am">₹'+fmtm(invoiceAmountFor(q))+'</td>'+
+      (viewCost?'<td class="mono tx-r tA cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
+      '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?esc(q.discount)+'%':'—')+'</td>'+
+      '<td class="cr-st">'+statusCell+'</td>'+
+      '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
     '</tr>';
   }).join('');
 
@@ -1539,11 +1606,12 @@ function rQuotes() {
       'oninput="qSearch=this.value;qPage=0;_osbDefer(this,function(){go(\'quotes\')})" '+
       'onkeydown="if(event.key===\'Escape\'){qSearch=\'\';this.value=\'\';go(\'quotes\');}" '+
       'autocomplete="off" spellcheck="false">'+
-    '<div class="flex g1 wrap">'+chips+voidBtn+'</div>'+
+    '<div class="flex g1 wrap" role="group" aria-label="Filter quotes by status">'+chips+voidBtn+'</div>'+
     '<div class="act-btns mh-auto">'+
       '<span class="tx-xs tx-m">'+list.length+' quote'+(list.length!==1?'s':'')+'</span>'+
-      '<span class="tag tT mono">₹'+fmt(totV)+'</span>'+
+      '<span class="tag tT mono">₹'+fmtm(totV)+'</span>'+
     '</div>'+
+    sortSel+
   '</div>'+
   (list.length===0 ?
     '<div class="empty card">'+
@@ -1551,19 +1619,19 @@ function rQuotes() {
       '<div class="empty-title">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
       (_qs?'<div class="empty-sub">No results for <b>'+esc(_qs)+'</b></div>':'')+
       ((f!=='all'||_qs)?'<button class="sm mt3" onclick="qFilter=\'all\';qSearch=\'\';go(\'quotes\')">Clear filters</button> ':'')+
-      '<button class="sm bA mt3" onclick="newQuote()">+ New Estimate</button>'+
+      '<button class="sm mt3" onclick="newQuote()">+ New Estimate</button>'+
     '</div>' :
-  '<div class="rt-wrap"><table>'+
+  '<div class="rt-wrap"><table class="cards fixed q-table">'+
     '<thead><tr>'+
-      '<th class="w105" tabindex="0" onclick="qSortCol=\'qno\';qSortDir*=-1;qPage=0;go(\'quotes\')">Quote #'+esc(arrow('qno'))+'</th>'+
-      '<th class="w160" tabindex="0" onclick="qSortCol=\'customer\';qSortDir*=-1;qPage=0;go(\'quotes\')">Customer'+esc(arrow('customer'))+'</th>'+
-      '<th>Title</th>'+
-      '<th class="w96" tabindex="0" onclick="qSortCol=\'savedAt\';qSortDir*=-1;qPage=0;go(\'quotes\')">Date'+esc(arrow('savedAt'))+'</th>'+
-      '<th class="w110 tx-r" tabindex="0" onclick="qSortCol=\'final\';qSortDir*=-1;qPage=0;go(\'quotes\')">Amount ₹'+esc(arrow('final'))+'</th>'+
-      (viewCost?'<th class="w72 tx-r">Markup</th>':'')+
-      '<th class="w52 tx-r">Disc</th>'+
-      '<th class="w100">Status</th>'+
-      '<th class="w190">Actions</th>'+
+      sortTh('qno','Quote #','w105')+
+      sortTh('customer','Customer','w190')+
+      '<th scope="col">Title</th>'+
+      sortTh('savedAt','Date','w96')+
+      sortTh('final','Amount ₹','w120 tx-r')+
+      (viewCost?'<th scope="col" class="w72 tx-r">Markup</th>':'')+
+      '<th scope="col" class="w52 tx-r">Disc</th>'+
+      '<th scope="col" class="w110">Status</th>'+
+      '<th scope="col" class="w270">Actions</th>'+
     '</tr></thead>'+
     '<tbody id="pm-tbody">'+rows+'</tbody>'+
   '</table></div>'+
@@ -1844,7 +1912,7 @@ function rPurchase() {
             '<span class="tag">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+
           '</div>'+
-          '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(pur.date||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
+          '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(fmtDate(pur.date)||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
             '<div class="pur-prog-bar"><div class="pur-prog-fill '+(pct===100?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
             '<span class="tx-xs fw6 '+(pct===100?'tT':pct===0?'tx-m':'tA')+'">'+rcvd+'/'+items.length+' received</span>'+
@@ -1857,21 +1925,21 @@ function rPurchase() {
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll">'+
-      '<table class="mod-table">'+
-        '<thead><tr><th>#</th><th>Item</th><th>Make / Brand</th><th>Spec</th><th class="td-c">Qty</th>'+(viewCost?'<th class="td-num">Rate</th><th class="td-num">Total</th>':'')+'<th class="td-c">Rcvd</th><th class="td-c">Update</th></tr></thead>'+
+      '<table class="mod-table cards pur-items">'+
+        '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Rcvd</th><th scope="col" class="td-c">Update</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
           var rate = +(it.pRate||it.rate)||0;
-          return '<tr'+(done?' class="row-done"':'')+'>'+
-            '<td class="td-c tx-m tx-xs">'+(ii+1)+'</td>'+
-            '<td><div class="fw6">'+esc(_purItemName(it))+'</div></td>'+
-            '<td class="tx-sm">'+esc(_purItemBrand(it))+'</td>'+
-            '<td class="tx-xs tx-m">'+esc(_purItemSpec(it)||'—')+'</td>'+
-            '<td class="td-c mono fw6">'+esc(it.qty)+'</td>'+
-            (viewCost?'<td class="td-num tx-sm">₹'+fmtm(rate)+'</td>'+
-            '<td class="td-num fw6">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
-            '<td class="td-c"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
-            '<td class="td-c">'+
+          return '<tr class="cr'+(done?' row-done':'')+'">'+
+            '<td class="td-c tx-m tx-xs cr-n">'+(ii+1)+'</td>'+
+            '<td class="cr-it"><div class="fw6">'+esc(_purItemName(it))+'</div></td>'+
+            '<td class="tx-sm cr-br">'+esc(_purItemBrand(it))+'</td>'+
+            '<td class="tx-xs tx-m cr-sp">'+esc(_purItemSpec(it)||'—')+'</td>'+
+            '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+'</td>'+
+            (viewCost?'<td class="td-num tx-sm cr-rt">₹'+fmtm(rate)+'</td>'+
+            '<td class="td-num fw6 cr-tt">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
+            '<td class="td-c cr-rc"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
+            '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
               '<input type="number" class="finp rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
               'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
@@ -2063,10 +2131,10 @@ function rInvoices() {
   });
 
   var inScope = DB.invoices.filter(function(i){ return invShowVoid || !i.void; });
-  var tabs = '<div class="inv-tabs mb2">'+
+  var tabs = '<div class="inv-tabs mb2" role="group" aria-label="Filter invoices by status">'+
     ['all','unpaid','partial','paid','overdue'].map(function(s){
       var cnt = s==='all' ? inScope.length : s==='overdue' ? inScope.filter(function(i){return views[i.id].overdue;}).length : inScope.filter(function(i){return views[i.id].status===s;}).length;
-      return '<button class="inv-tab'+(_invF===s?' on':'')+'" onclick="invFilter=\''+Safe.js(s)+'\';go(\'invoices\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
+      return '<button type="button" class="inv-tab'+(_invF===s?' on':'')+'" aria-pressed="'+(_invF===s?'true':'false')+'" onclick="invFilter=\''+Safe.js(s)+'\';go(\'invoices\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
     }).join('')+'</div>';
 
   var invList = inScope.filter(function(i){
@@ -2086,21 +2154,22 @@ function rInvoices() {
 
   var tableRows = invList.length ? invList.map(function(inv){
     var v = views[inv.id], id = esc(inv.id);
-    return '<tr tabindex="0" role="link" onclick="openInvoice(this.dataset.id)" data-id="'+id+'"'+(inv.void?' class="row-void"':'')+'>'+
-      '<td><span class="mono fw6 tx-A'+(inv.void?' tx-strike':'')+'">'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(inv.date||'')+'</div></td>'+
-      '<td><div class="fw6">'+esc(inv.customer||'—')+'</div><div class="tx-xs tx-m">'+esc(inv.qno||'')+(inv.title?' · '+esc(inv.title):'')+'</div></td>'+
-      '<td class="td-num fw6">₹'+fmt2(inv.amount||0)+'</td>'+
-      '<td class="td-num">₹'+fmt2(v.paid)+'</td>'+
-      '<td class="td-num fw6">₹'+fmt2(v.balance)+'</td>'+
-      '<td class="td-c">'+_invBadges(v)+'</td>'+
-      '<td class="tx-sm tx-m">'+esc(inv.dueDate||'—')+'</td>'+
-      '<td class="td-c no-wrap">'+
-        ((canAdmin && (v.status==='unpaid'||v.status==='partial'))?'<button class="xs bG" data-id="'+id+'" onclick="event.stopPropagation();markInvoicePaid(this.dataset.id)" title="Add a payment for the full balance" aria-label="Mark invoice paid">'+svgIcon('check')+'Mark Paid</button> ':'')+
-        '<button class="xs" data-id="'+id+'" onclick="event.stopPropagation();printInv(this.dataset.id)" title="Print" aria-label="Print invoice">'+svgIcon('print')+'</button>'+
-      '</td>'+
+    var icu = String(inv.customer||'—'), isub = (inv.qno||'')+(inv.title?' · '+inv.title:'');
+    var ial = [];
+    if (canAdmin && (v.status==='unpaid'||v.status==='partial')) ial.push({i:'check',l:'Mark paid (full balance)',f:'markInvoicePaid',c:'bG',t:'Mark Paid'});
+    ial.push({i:'print',l:'Print invoice',f:'printInv'});
+    return '<tr class="cr'+(inv.void?' row-void':'')+'" tabindex="0" role="link" onclick="openInvoice(this.dataset.id)" data-id="'+id+'">'+
+      '<td class="cr-no"><span class="mono fw6 tx-A'+(inv.void?' tx-strike':'')+'">'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(fmtDate(inv.date)||'')+'</div></td>'+
+      '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(icu)+'">'+esc(icu)+'</div><div class="tx-xs tx-m ell" title="'+esc(isub)+'">'+esc(isub)+'</div></td>'+
+      '<td class="td-num fw6 cr-am">₹'+fmt2(inv.amount||0)+'</td>'+
+      '<td class="td-num cr-pd">₹'+fmt2(v.paid)+'</td>'+
+      '<td class="td-num fw6 cr-bl" data-l="Balance">₹'+fmt2(v.balance)+'</td>'+
+      '<td class="td-c cr-st">'+_invBadges(v)+'</td>'+
+      '<td class="tx-sm tx-m cr-du" data-l="Due">'+esc(fmtDate(inv.dueDate)||'—')+'</td>'+
+      '<td class="td-c no-wrap cr-ac">'+rowActions(inv.id, ial, 'Actions for invoice '+(inv.no||''))+'</td>'+
     '</tr>';
   }).join('') :
-  '<tr><td colspan="8" class="empty">'+
+  '<tr class="empty-row"><td colspan="8" class="empty">'+
     '<div class="empty-ico">'+svgIcon('invoice',32)+'</div><div class="empty-title">No matching invoices</div>'+
     ((afs.length||_invF!=='all')?'<button class="sm mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
   '</td></tr>';
@@ -2112,11 +2181,11 @@ function rInvoices() {
 
   return '<div class="mod-wrap">'+kpiRow+tabs+toolbar+
     '<div class="card"><div class="tbl-scroll">'+
-      '<table class="mod-table">'+
+      '<table class="mod-table cards inv-table">'+
         '<thead><tr>'+
-          '<th>Invoice #</th><th>Customer / Quote</th>'+
-          '<th class="td-num">Amount</th><th class="td-num">Paid</th><th class="td-num">Balance</th><th class="td-c">Status</th>'+
-          '<th>Due</th><th class="td-c">Actions</th>'+
+          '<th scope="col">Invoice #</th><th scope="col">Customer / Quote</th>'+
+          '<th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Paid</th><th scope="col" class="td-num">Balance</th><th scope="col" class="td-c">Status</th>'+
+          '<th scope="col">Due</th><th scope="col" class="td-c">Actions</th>'+
         '</tr></thead>'+
         '<tbody>'+tableRows+'</tbody>'+
       '</table></div></div></div>';
@@ -2136,7 +2205,7 @@ function _invDetailHtml(inv) {
     var tag = rev ? ' <span class="badge badge-err">Reversal</span>' : reversed ? ' <span class="badge badge-neu">Reversed</span>' : '';
     var amtCls = rev ? ' tR' : reversed ? ' tx-strike op60' : '';
     return '<tr'+(rev?' class="row-rev"':'')+'>'+
-      '<td>'+esc(p.date||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
+      '<td>'+esc(fmtDate(p.date)||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
       '<td class="td-num fw6'+amtCls+'">'+(rev?'−':'')+'₹'+fmt2(Math.abs(+p.amount||0))+'</td>'+
       '<td class="td-c">'+((canAdmin&&!inv.void&&!rev&&!reversed)?'<button class="xs bR" data-id="'+esc(id)+'" data-pid="'+esc(p.id)+'" onclick="reversePayment(this.dataset.id,this.dataset.pid)" title="Reverse this payment (a note is required)" aria-label="Reverse payment">'+svgIcon('restore')+'Reverse</button>':'')+'</td>'+
     '</tr>';
@@ -2159,8 +2228,8 @@ function _invDetailHtml(inv) {
       kv('Customer', esc(inv.customer||'—'))+
       kv('Quote', esc(inv.qno||'—'))+
       kv('Project / Title', esc(inv.title||'—'))+
-      kv('Invoice date', esc(inv.date||'—'))+
-      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date">' : esc(inv.dueDate||'—'))+
+      kv('Invoice date', esc(fmtDate(inv.date)||'—'))+
+      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date (shown as '+esc(fmtDate(inv.dueDate)||'dd/mm/yyyy')+')">' : esc(fmtDate(inv.dueDate)||'—'))+
     '</div>'+
     '<div class="gr3 g2 mb4">'+
       '<div class="card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
@@ -2169,10 +2238,10 @@ function _invDetailHtml(inv) {
     '</div>'+
     '<div class="fw6 mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
-      '<div class="tbl-scroll"><table class="mod-table"><thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="td-num">Amount</th><th></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
+      '<div class="tbl-scroll"><table class="mod-table"><thead><tr><th scope="col">Date</th><th scope="col">Mode</th><th scope="col">Note</th><th scope="col" class="td-num">Amount</th><th scope="col"></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
       '<div class="tx-sm tx-m p2">No payments recorded yet.</div>')+
     payForm+
-    (inv.void ? '<div class="notice mt3"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(String(inv.voidedAt).slice(0,10))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
+    (inv.void ? '<div class="notice mt3"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(fmtDate(String(inv.voidedAt).slice(0,10)))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
 }
 function openInvoice(id) {
   if (!_needPage('invoices')) return;
@@ -2220,7 +2289,7 @@ function reversePayment(id, pid) {
   var p = SalesUtils.findPayment(inv, pid);
   _reasonDialog({
     title: 'Reverse payment',
-    intro: 'Reverse the payment of <b>₹' + fmt2(p.amount) + '</b> (' + esc(p.date || '') + ', ' + esc(p.mode || '') + ') on invoice <b>' + esc(inv.no) + '</b>?<br>' +
+    intro: 'Reverse the payment of <b>₹' + fmt2(p.amount) + '</b> (' + esc(fmtDate(p.date) || '') + ', ' + esc(p.mode || '') + ') on invoice <b>' + esc(inv.no) + '</b>?<br>' +
       'The payment stays on record; a negative line cancels it and the balance goes back up.',
     label: 'Note (required)', ph: 'Why is it reversed? e.g. cheque bounced, entered twice', okLabel: 'Reverse payment',
     cancelAction: 'closeMo();openInvoice(_openInvId)',
@@ -2392,7 +2461,7 @@ function openMo(a, b, c, d) {
   _moOk = ok || null;
   document.getElementById('mo-ok').style.display = ok ? '' : 'none';
   setTimeout(function(){
-    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not([style*="display:none"])');
+    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
     if(el)el.focus();
   },60);
 }
@@ -2894,10 +2963,10 @@ function addBOM() {
   while(BLD.boms.some(function(b){return b.name==='BOM '+n;})) n++;
   BLD.boms.push(newBomEntry('BOM '+n));
   BLD.activeBom = BLD.boms.length-1;
-  go('build'); toast('\u2713 BOM '+n+' added');
+  go('build'); toast('BOM '+n+' added');
 }
 function removeBOM(idx) {
-  if(BLD.boms.length<=1){toast('\u26a0 Need at least 1 BOM');return;}
+  if(BLD.boms.length<=1){toast('Need at least 1 BOM','warning');return;}
   if(!confirm('Remove "'+BLD.boms[idx].name+'"?'))return;
   bldSnap('Remove BOM');
   BLD.boms.splice(idx,1);
@@ -2992,14 +3061,14 @@ function refreshPrices(){
   var n=0;
   BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){var np=gP(it.bid,it.pid);if(it.rate!==np){it.rate=np;n++;}});});
   go('build');
-  toast(n?'\u2713 '+n+' rate'+(n!==1?'s':'')+' updated from the Price Matrix':'Prices already match the Price Matrix');
+  toast(n?n+' rate'+(n!==1?'s':'')+' updated from the Price Matrix':'Prices already match the Price Matrix');
 }
 function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
     var cost=bomCostOf(b);
     var isAct=i===BLD.activeBom;
-    return '<div class="bom-tab'+(isAct?' on':'')+'">'+
-      '<button type="button" class="bom-tab-btn"'+(isAct?' aria-current="true"':'')+' onclick="switchBOM('+i+')">'+
+    return '<div class="bom-tab'+(isAct?' on':'')+'" role="presentation">'+
+      '<button type="button" class="bom-tab-btn" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
         esc(b.name)+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmt(cost)+'</span>':'')+
       '</button>'+
       (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">\u00d7</button>':'')+
@@ -3048,14 +3117,14 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
   return '<div class="tbl-x">'+
     '<table class="dlg-tbl">'+
       '<thead><tr>'+
-        '<th class="tx-c w28">#</th>'+
-        '<th>Component</th>'+
-        '<th class="w90">Brand</th>'+
-        '<th class="tx-c w40">Qty</th>'+
-        '<th class="tx-r w80">Cost rate \u20b9</th>'+
-        '<th class="tx-r w90">Cost \u20b9</th>'+
-        '<th class="tx-c w55 tA">Markup%</th>'+
-        '<th class="tx-r w90 tT">Sell \u20b9</th>'+
+        '<th scope="col" class="tx-c w28">#</th>'+
+        '<th scope="col">Component</th>'+
+        '<th scope="col" class="w90">Brand</th>'+
+        '<th scope="col" class="tx-c w40">Qty</th>'+
+        '<th scope="col" class="tx-r w80">Cost rate \u20b9</th>'+
+        '<th scope="col" class="tx-r w90">Cost \u20b9</th>'+
+        '<th scope="col" class="tx-c w55 tA">Markup%</th>'+
+        '<th scope="col" class="tx-r w90 tT">Sell \u20b9</th>'+
       '</tr></thead>'+
       '<tbody>'+rows+'</tbody>'+
       '<tfoot>'+
@@ -3170,7 +3239,7 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var tmplSBar='<div class="flex ic g2 mb3">'+
-    '<input placeholder=" Search templates…" class="finp" value="'+esc(_tQ)+'" '+
+    '<input placeholder="Search templates…" aria-label="Search templates" class="finp" value="'+esc(_tQ)+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}" '+
     'style="flex:1;padding:7px 11px;border:1px solid var(--bdr);border-radius:var(--r2);background:var(--s0);font-family:inherit;font-size:13px;color:var(--t0)">'+
@@ -3194,13 +3263,13 @@ function rStep1(){
         var col=already?'var(--T)':'var(--Adk)';
         return '<div class="tc'+(already?' tc-added':'')+'">'+
           '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-err" style="font-size:9px;padding:1px 4px">'+_mp+' unpriced</span>':'')+'</div>'+
-          '<div class="tc-name">'+esc(t.n)+'</div>'+
+          '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
           (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' landing</div>':'')+
           '<div class="tc-actions">'+
-            '<button class="tc-btn-add'+(already?' tc-btn-added':'')+' sm" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
-            '<button class="tc-btn-prev sm" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
-            (_userCan('view_cost')?'<button class="tc-btn-cost sm" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
+            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' sm" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
+            '<button type="button" class="tc-btn-prev sm" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
+            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost sm" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
           '</div>'+
         '</div>';
       }).join('')+
@@ -3227,21 +3296,21 @@ function rStep1(){
     }).join('')+
     '</div>'+
     '<div style="display:flex;gap:8px;margin-top:10px">'+
-      '<button onclick="BLD.step=2;go(\'build\')" class="bA" style="flex:1">'+(BLD.boms.length>0?'Configure BOMs ':'+ Add Custom BOM ')+'</button>'+
-      '<button onclick="addEmptyBOM()" class="bG sm">+ Empty</button>'+
+      '<button type="button" onclick="BLD.step=2;go(\'build\')" class="bA" style="flex:1">'+(BLD.boms.length>0?'Configure BOMs':'Add Custom BOM')+'</button>'+
+      '<button type="button" onclick="addEmptyBOM()" class="sm">+ Empty</button>'+
     '</div>'+
   '</div>';
 
-  return '<div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">'+
+  return '<div class="s1-grid">'+
     '<div>'+
       custPickerHTML()+
-      '<div class="sh mb3"><h3>Select Templates</h3><span class="tx-xs tx-m">Add one or more templates to this quote</span></div>'+
+      '<div class="sh mb3"><h3 class="sh-title">Select Templates</h3><span class="tx-xs tx-m">Add one or more templates to this quote</span></div>'+
       tmplSBar+
       cardsHtml+
       '<div class="dv"></div>'+
       '<button onclick="addEmptyBOM();BLD.step=2;go(\'build\')" class="sm bG">Start with Empty BOM</button>'+
     '</div>'+
-    '<div style="position:sticky;top:0">'+addedListHtml+
+    '<div class="s1-side">'+addedListHtml+
       '<div style="font-size:12px;color:var(--t2);line-height:1.6;padding:10px;background:var(--s2);border-radius:var(--r2)">'+
         '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?', set per-BOM markup,':'')+' then configure each in Step 2.'+
       '</div>'+
@@ -3262,7 +3331,7 @@ function s1AddBom(tmplId){
   BLD.activeBom=BLD.boms.length-1;
   BLD.step=1; // Stay on select template to allow adding more
   go('build');
-  toast('\u2713 '+t.n+' added \u2014 '+BLD.boms.length+' BOM(s)');
+  toast(t.n+' added \u2014 '+BLD.boms.length+' BOM(s)');
 }
 
 function s1Preview(tmplId){
@@ -3285,11 +3354,11 @@ function s1Preview(tmplId){
     '<div class="tx-m tx-sm mb3">'+esc(t.specs)+'</div>'+
     '<div class="tbl-x"><table class="dlg-tbl">'+
     '<thead><tr>'+
-      '<th>#</th><th>Component</th>'+
-      '<th>Spec</th><th>Brand</th>'+
-      '<th class="tx-c">Qty</th>'+
-      (vc?'<th class="tx-r">Cost rate</th>'+
-      '<th class="tx-r">Total</th>':'')+
+      '<th scope="col">#</th><th scope="col">Component</th>'+
+      '<th scope="col">Spec</th><th scope="col">Brand</th>'+
+      '<th scope="col" class="tx-c">Qty</th>'+
+      (vc?'<th scope="col" class="tx-r">Cost rate</th>'+
+      '<th scope="col" class="tx-r">Total</th>':'')+
     '</tr></thead><tbody>'+rows+'</tbody>'+
     (vc?'<tfoot><tr class="dlg-tot">'+
       '<td colspan="6" class="tx-r">Total Landing</td>'+
@@ -3362,9 +3431,9 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="lbl mb2">All BOMs Combined</div>'+
       '<table class="mini-tbl">'+
         '<thead><tr>'+
-          '<th>BOM</th><th class="tx-r">Items</th><th class="tx-r">Qty</th>'+
-          (_userCan('view_cost')?'<th class="tx-r">Markup</th><th class="tx-r">Cost</th>':'')+
-          '<th class="tx-r">Sell</th>'+
+          '<th scope="col">BOM</th><th scope="col" class="tx-r">Items</th><th scope="col" class="tx-r">Qty</th>'+
+          (_userCan('view_cost')?'<th scope="col" class="tx-r">Markup</th><th scope="col" class="tx-r">Cost</th>':'')+
+          '<th scope="col" class="tx-r">Sell</th>'+
         '</tr></thead><tbody>'+
         all.bomSummaries.map(function(bs,i){
           var bmg=(bs.bom.margin!==null&&bs.bom.margin!==undefined)?bs.bom.margin:BLD.margin;
@@ -3394,28 +3463,29 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="card p4 mb3">'+
         '<div class="lbl mb2">Quotation Details</div>'+
         '<div class="gr3 g2 mb2 bld-hdr-grid">'+
-          '<div><span class="lbl">Quote No.</span><input id="b-qno" value="'+esc(BLD.qno)+'" oninput="BLD.qno=this.value"></div>'+
-          '<div><span class="lbl">Date</span><input type="date" id="b-dt" value="'+esc(BLD.date)+'" oninput="BLD.date=this.value"></div>'+
-          '<div><span class="lbl">Title</span><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
+          '<div><label class="lbl" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'" oninput="BLD.qno=this.value"></div>'+
+          '<div><label class="lbl" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
+            '<div class="field-hint" id="b-dt-fmt">'+esc(fmtDate(BLD.date))+'</div></div>'+
+          '<div><label class="lbl" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
         '<div class="gr2 g2">'+
-          '<div><span class="lbl">Customer</span><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
-          '<div><span class="lbl">Project / Site</span><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
+          '<div><label class="lbl" for="b-cust">Customer</label><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
+          '<div><label class="lbl" for="b-proj">Project / Site</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
       '<div class="card">'+
-        '<div class="bom-tabs">'+
+        '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
         '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>'+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
-              '<th class="w22">#</th><th class="mw155">Product</th>'+
-              '<th class="mw100">Brand</th><th class="w55 tx-c">Qty</th>'+
-              (_userCan('view_cost')?'<th class="w90 tx-r">Cost rate \u20b9</th>':'')+
-              '<th class="w85 tx-r">Sell \u20b9</th>'+
-              '<th class="mw80">Note</th><th class="w28"></th>'+
+              '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
+              '<th scope="col" class="mw100">Brand</th><th scope="col" class="w55 tx-c">Qty</th>'+
+              (_userCan('view_cost')?'<th scope="col" class="w90 tx-r">Cost rate \u20b9</th>':'')+
+              '<th scope="col" class="w85 tx-r">Sell \u20b9</th>'+
+              '<th scope="col" class="mw80">Note</th><th scope="col" class="w28"></th>'+
             '</tr></thead>'+
             '<tbody id="bom-tb">'+rowsHtml+'</tbody>'+
           '</table></div>'+
@@ -3595,13 +3665,13 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="card-hdr"><div class="card-hdr-title">All BOMs Combined</div></div>'+
         '<div class="tbl-x"><table class="s3-tbl">'+
           '<thead><tr>'+
-            '<th>BOM</th>'+
-            '<th class="tx-c w60">Items</th>'+
-            '<th class="tx-c w100">BOM Qty</th>'+
-            (vc?'<th class="tx-c w90">Markup %</th>'+
-            '<th class="tx-r w100">Unit Cost</th>':'')+
-            '<th class="tx-r w100">Unit Sell</th>'+
-            '<th class="tx-r w110">Total Sell</th>'+
+            '<th scope="col">BOM</th>'+
+            '<th scope="col" class="tx-c w60">Items</th>'+
+            '<th scope="col" class="tx-c w100">BOM Qty</th>'+
+            (vc?'<th scope="col" class="tx-c w90">Markup %</th>'+
+            '<th scope="col" class="tx-r w100">Unit Cost</th>':'')+
+            '<th scope="col" class="tx-r w100">Unit Sell</th>'+
+            '<th scope="col" class="tx-r w110">Total Sell</th>'+
           '</tr></thead>'+
           '<tbody id="s3-bom-rows">'+bomRows+'</tbody>'+
           '<tbody id="s3-charge-rows">'+
@@ -3733,13 +3803,13 @@ function rStep4() {
       '<div class="rt-wrap mb2">'+
         '<table class="s4-tbl">'+
           '<thead><tr>'+
-            '<th class="w22">#</th>'+
-            '<th>Component</th>'+
-            '<th class="w80">Brand</th>'+
-            '<th class="w55 tx-c">Qty</th>'+
-            (vc?'<th class="w90 tx-r">Cost rate \u20b9</th>':'')+
-            '<th class="w90 tx-r">Sell rate \u20b9</th>'+
-            '<th class="w100 tx-r">Amount \u20b9</th>'+
+            '<th scope="col" class="w22">#</th>'+
+            '<th scope="col">Component</th>'+
+            '<th scope="col" class="w80">Brand</th>'+
+            '<th scope="col" class="w55 tx-c">Qty</th>'+
+            (vc?'<th scope="col" class="w90 tx-r">Cost rate \u20b9</th>':'')+
+            '<th scope="col" class="w90 tx-r">Sell rate \u20b9</th>'+
+            '<th scope="col" class="w100 tx-r">Amount \u20b9</th>'+
           '</tr></thead>'+
           '<tbody>'+rows+'</tbody>'+
         '</table>'+
@@ -3774,7 +3844,7 @@ function rStep4() {
         '<div class="tx-r">'+
           '<div class="s4-doc">QUOTATION</div>'+
           '<div class="mono tA">'+esc(BLD.qno)+'</div>'+
-          '<div class="tx-sm tx-m">'+esc(BLD.date)+'</div>'+
+          '<div class="tx-sm tx-m">'+esc(fmtDate(BLD.date))+'</div>'+
         '</div>'+
       '</div>'+
       '<div class="flex g4 mt3 wrap">'+
@@ -3826,7 +3896,7 @@ function stepNext(s) {
     BLD.step=2;
   } else if (s===2) {
     if (!BLD.boms.some(function(b){return (b.items||[]).length>0;})) {
-      toast(' Add at least one component before continuing'); return;
+      toast('Add at least one component before continuing','warning'); return;
     }
     BLD.step=3;
   } else {
@@ -3915,7 +3985,7 @@ function onBrand(id,bid){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   bldSnap('Set brand');
   it.bid=bid;it.cr=null;it.rate=gP(bid,it.pid);
-  if(!it.rate){var _bo=gB(bid),_po=gPr(it.pid);toast('⚠ No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid));}
+  if(!it.rate){var _bo=gB(bid),_po=gPr(it.pid);toast('No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid),'warning');}
   var re=document.getElementById('brt'+id);if(re){re.value=it.rate;re.classList.remove('cr');}
   updSum();
   autoSaveSchedule();
@@ -3929,7 +3999,7 @@ function addRow(){
   bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,rate:gP(_b0.id,_p0.id),mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
 function clearBom(){var _b=activeBOM();if(!(_b.items||[]).length||confirm('Clear all rows?')){_b.items=[];go('build');}}
-function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('⚠ Select a brand');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');}
+function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('Select a brand','warning');return;}bldSnap('Batch brand');activeBOM().items.forEach(function(i){i.bid=sel.value;i.cr=null;i.rate=gP(i.bid,i.pid);});go('build');}
 function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
 function onRate(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
@@ -4529,7 +4599,9 @@ function gSearchKey(e) {
 }
 
 function gSearchHighlight(items) {
-  items.forEach(function(el, i) { el.classList.toggle('gs-active', i === _gsActive); });
+  items.forEach(function(el, i) { el.classList.toggle('gs-active', i === _gsActive); el.setAttribute('aria-selected', i === _gsActive ? 'true' : 'false'); });
+  var _inp = document.getElementById('osearchInput');
+  if (_inp) { if (items[_gsActive] && items[_gsActive].id) _inp.setAttribute('aria-activedescendant', items[_gsActive].id); else _inp.removeAttribute('aria-activedescendant'); }
   if (items[_gsActive]) items[_gsActive].scrollIntoView({block:'nearest'});
 }
 
@@ -4755,7 +4827,7 @@ function gSearchRender() {
     html += '<div class="gs-section">'+esc(typeLabels[type])+' ('+groups[type].length+')</div>';
     groups[type].slice(0,8).forEach(function(r) {
       shown.push(r);
-      html += '<div class="gs-item" role="option" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
+      html += '<div class="gs-item" role="option" id="gs-opt-'+itemIdx+'" aria-selected="false" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
         '<div class="gs-ico">'+svgIcon(r.icon)+'</div>'+
         '<div class="grow">'+
           '<div class="gs-main">'+esc(r.title)+'</div>'+
@@ -5049,7 +5121,7 @@ function showQuickRef() {
     [
       ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
       ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ markup) = total','Print proforma invoice']],
-      ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Auto-saves to browser','Priced brands \u2713 shown']],
+      ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Auto-saves to browser','Priced brands are marked']],
       ['Quotes',       ['Draft\u2192Won\u2192Invoice','Text + status filter','Print proforma','Generate purchase list']],
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
       ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Saved to browser']],
@@ -5097,17 +5169,27 @@ function _chartTheme() {
     draft: v('--o-text3'), sent: v('--ch2'), won: v('--ch14'), lost: v('--ch10'), lostSoft: v('--ch9'), invoiced: v('--ch6'), bar: v('--ch2')
   };
 }
+/* Canvas size follows the container (responsive) and the pixel ratio (sharp on HiDPI): the drawing code works in CSS pixels. */
+function _chartPrep(cv, h, square) {
+  var box = cv.parentNode, avail = Math.floor((box && box.clientWidth) || +cv.getAttribute('width') || 260);
+  var W = Math.max(140, Math.min(avail, square ? 220 : 560)), H = h;
+  var dpr = Math.max(1, Math.min(3, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  return { ctx: ctx, W: W, H: H };
+}
 function _chartEmpty(ctx, W, H, msg) {
   var T = _chartTheme();
-  ctx.fillStyle = T.text3; ctx.font = '12px ' + T.font; ctx.textAlign = 'center';
+  ctx.fillStyle = T.text3; ctx.font = '11px ' + T.font; ctx.textAlign = 'center';
   ctx.fillText(msg, W/2, H/2);
 }
 function drawPipelineBar() {
   var cv = document.getElementById('cv-pipeline');
   if (!cv) return;
-  var ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H);
+  var c = _chartPrep(cv, 160), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
   var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
   var statuses = ['draft','sent','won','lost','invoiced'];
@@ -5116,23 +5198,22 @@ function drawPipelineBar() {
   var vals = statuses.map(function(s){ return D.byStatus[s].value; });
   if (!D.total) { _chartEmpty(ctx, W, H, 'No quotes yet'); return; }
   var max = Math.max.apply(null, vals) || 1;
-  var bw = Math.floor((W-40) / statuses.length) - 6;
+  var gap = 8, bw = Math.floor((W-24 - gap*(statuses.length-1)) / statuses.length);
   statuses.forEach(function(s,i) {
-    var bh = Math.max(2, Math.round((vals[i]/max)*(H-40)));
-    var x = 20 + i*(bw+6);
-    var y = H - 30 - bh;
+    var bh = Math.max(2, Math.round((vals[i]/max)*(H-52)));
+    var x = 12 + i*(bw+gap);
+    var y = H - 24 - bh;
     ctx.fillStyle = colors[i];
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x,y,bw,bh,4) : ctx.rect(x,y,bw,bh);
     ctx.fill();
     ctx.fillStyle = T.text3;
-    ctx.font = '500 10px ' + T.font;
+    ctx.font = '500 11px ' + T.font;
     ctx.textAlign = 'center';
     ctx.fillText(labels[i], x+bw/2, H-8);
     if (vals[i] > 0) {
       ctx.fillStyle = T.text;
-      ctx.font = '500 10px ' + T.font;
-      ctx.fillText('₹'+fmtK(vals[i]), x+bw/2, y-4);
+      ctx.fillText('₹'+fmtK(vals[i]), x+bw/2, y-5);
     }
   });
 }
@@ -5140,9 +5221,7 @@ function drawPipelineBar() {
 function drawWinRateDonut() {
   var cv = document.getElementById('cv-donut');
   if (!cv) return;
-  var ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H);
+  var c = _chartPrep(cv, 160, true), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
   var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
   var won = D.wonCount, lost = D.lostCount;       // won includes invoiced
@@ -5163,10 +5242,10 @@ function drawWinRateDonut() {
   ctx.strokeStyle = T.won; ctx.lineWidth = 14;
   ctx.beginPath(); ctx.arc(cx,cy,r-7, -Math.PI/2, -Math.PI/2+winAngle); ctx.stroke();
   // Center text
-  ctx.fillStyle = T.text; ctx.font = '500 16px ' + T.font; ctx.textAlign='center';
+  ctx.fillStyle = T.text; ctx.font = '500 18px ' + T.font; ctx.textAlign='center';
   ctx.fillText(Math.round((won/total)*100)+'%', cx, cy+2);
-  ctx.fillStyle = T.text3; ctx.font = '10px ' + T.font;
-  ctx.fillText('Win Rate', cx, cy+16);
+  ctx.fillStyle = T.text3; ctx.font = '11px ' + T.font;
+  ctx.fillText('Win Rate', cx, cy+18);
 }
 
 function _wonDateOf(q) {
@@ -5178,27 +5257,33 @@ function _wonDateOf(q) {
 function drawMonthlyBar() {
   var cv = document.getElementById('cv-monthly');
   if (!cv) return;
-  var ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H);
+  var c = _chartPrep(cv, 160), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
   var months = SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), 6, _wonDateOf);
   var vals = months.map(function(m){ return m.value; });
   if (!vals.some(function(v){ return v > 0; })) { _chartEmpty(ctx, W, H, 'No won quotes yet'); return; }
   var max = Math.max.apply(null,vals)||1;
-  var bw = Math.floor((W-30)/months.length) - 4;
+  var gap = 6, bw = Math.floor((W-20 - gap*(months.length-1))/months.length);
   months.forEach(function(mo,i){
-    var bh = Math.max(2,Math.round((vals[i]/max)*(H-36)));
-    var x = 15 + i*(bw+4);
-    var y = H-26-bh;
+    var bh = Math.max(2,Math.round((vals[i]/max)*(H-48)));
+    var x = 10 + i*(bw+gap);
+    var y = H-24-bh;
     ctx.fillStyle = vals[i]>0 ? T.bar : T.border;
     ctx.fillRect(x,y,bw,bh);
-    ctx.fillStyle = T.text3; ctx.font='10px ' + T.font; ctx.textAlign='center';
+    ctx.fillStyle = T.text3; ctx.font='11px ' + T.font; ctx.textAlign='center';
     ctx.fillText(new Date(mo.year, mo.month, 1).toLocaleString('en-IN',{month:'short'}), x+bw/2, H-8);
     if (vals[i]>0) {
-      ctx.fillStyle = T.text; ctx.font='500 9px ' + T.font;
-      ctx.fillText(fmtK(vals[i]), x+bw/2, y-3);
+      ctx.fillStyle = T.text; ctx.font='500 11px ' + T.font;
+      ctx.fillText(fmtK(vals[i]), x+bw/2, y-4);
     }
+  });
+}
+/* charts follow the container when the window is resized (debounced) */
+var _chartRT = null;
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', function() {
+    clearTimeout(_chartRT);
+    _chartRT = setTimeout(function(){ if (PAGE === 'dash') { try { drawPipelineBar(); drawWinRateDonut(); drawMonthlyBar(); } catch(e){} } }, 150);
   });
 }
 
@@ -5242,7 +5327,7 @@ function exportPurchaseCSV() {
     rows.push([p.qno,p.customer||'',p.date,p.items.length,tc]);
   });
   downloadCSV('MY_SOLAR_Purchases_'+today()+'.csv', rows);
-  toast('✓ Purchase lists exported');
+  toast('Purchase lists exported');
 }
 
 
@@ -5260,9 +5345,9 @@ function expiryBadge(q) {
   if (_quoteIsClosed(q)) return '';
   var d = quoteExpireDays(q);
   if (d === null) return '';
-  if (d < 0)  return '<span class="tag tR">Expired</span>';
-  if (d === 0) return '<span class="tag tR">Expires today</span>';
-  if (d <= 3) return '<span class="tag tR">Expires in '+Safe.num(d,0)+'d</span>';
+  if (d < 0)  return '<span class="tag exp">Expired</span>';
+  if (d === 0) return '<span class="tag exp">Expires today</span>';
+  if (d <= 3) return '<span class="tag exp">Expires in '+Safe.num(d,0)+'d</span>';
   if (d <= 7) return '<span class="tag tA">'+Safe.num(d,0)+'d left</span>';
   return '';
 }
@@ -5381,10 +5466,10 @@ function rActivityLog() {
 }
 
 function showActivityLog() {
-  openMo('\ud83d\udcdd Activity Log', rActivityLog(), null);
+  openMo('Activity Log', rActivityLog(), null);
   setTimeout(function(){
     var mb=document.querySelector('.mo-bx'); if(mb){mb.style.maxWidth='520px';}
-    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="sm bG" onclick="DB.activity=[];persistDB();closeMo();toast(\' Activity cleared\')">Clear</button><button class="sm" onclick="closeMo()">Close</button>';
+    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="sm bG" onclick="DB.activity=[];persistDB();closeMo();toast(\'Activity cleared\')">Clear</button><button class="sm" onclick="closeMo()">Close</button>';
   },30);
 }
 
@@ -5433,6 +5518,10 @@ function closeCmdPal() {
   _cmdOpen = false;
   _cmdIdx  = -1;
 }
+/* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
+var _CMD_ICON = {'New Estimate':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Purchase Lists':'cart','Invoices':'invoice','Price Matrix':'rupee','Masters':'box',
+  'Company Profile':'home','Change Theme':'moon','Cost Breakdown':'box','Save Quote':'save','Print / PDF':'print','Export Quotes CSV':'download','Export Price CSV':'download',
+  'Activity Log':'activity','How to Use':'book','Keyboard Shortcuts':'keyboard'};
 function renderCmdResults(q) {
   var el = document.getElementById('cmd-results');
   if (!el) return;
@@ -5451,7 +5540,7 @@ function renderCmdResults(q) {
       return (qo.qno + ' ' + qo.customer + ' ' + qo.project).toLowerCase().includes(q);
     }).slice(0, 4).map(function(qo) {
       var qid = qo.id;
-      return {ico:'', label: qo.qno + ' — ' + (qo.customer||'No customer'),
+      return {ico:'', quote:true, label: qo.qno + ' — ' + (qo.customer||'No customer'),
               sub: '₹' + fmt(invoiceAmountFor(qo)) + ' · ' + qo.status, key:'', run: function(){ editQ(qid); }};
     });
     matched = matched.concat(qMatches);
@@ -5468,7 +5557,7 @@ function renderCmdResults(q) {
   el.innerHTML = (q ? '' : '<div class="cmd-section">Quick Actions</div>') +
     matched.map(function(a, i) {
       return '<div class="cmd-item' + (i===_cmdIdx?' active':'') + '" data-idx="'+i+'" onclick="execCmdItem('+i+')">'+
-        '<div class="cmd-ico2">'+esc((String(a.label||'?')).charAt(0).toUpperCase())+'</div>'+
+        '<div class="cmd-ico2">'+svgIcon(Object.prototype.hasOwnProperty.call(_CMD_ICON,a.label)?_CMD_ICON[a.label]:(a.quote?'doc':'search'),16)+'</div>'+
         '<div class="grow">'+
           '<div class="cmd-label">'+esc(a.label)+'</div>'+
           '<div class="cmd-sub">'+esc(a.sub)+'</div>'+
@@ -5622,7 +5711,7 @@ function renderNotes(q) {
   body.innerHTML = notes.map(function(n, i) {
     return '<div class="note-item">' +
       '<div class="note-txt">' + esc(n.text) + '</div>' +
-      '<div class="note-ts">' + esc(n.author||'You') + ' · ' + new Date(n.ts).toLocaleString('en-IN', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) + '</div>' +
+      '<div class="note-ts">' + esc(n.author||'You') + ' · ' + fmtDateTime(n.ts) + '</div>' +
       '<button type="button" class="note-del" onclick="deleteNote('+i+')" title="Delete note" aria-label="Delete note">\u00d7</button>' +
     '</div>';
   }).join('');
@@ -5885,7 +5974,7 @@ function bldUndo() {
     go('build');
     toast('\u21b6 Undo: ' + prev.label, 1800);
     _refreshUndoUI();
-  } catch(e) { toast('\u26a0 Undo failed'); }
+  } catch(e) { toast('Undo failed','warning'); }
 }
 
 /* Redo — reapply undone state */
@@ -5899,7 +5988,7 @@ function bldRedo() {
     go('build');
     toast('\u21b7 Redo: ' + next.label, 1800);
     _refreshUndoUI();
-  } catch(e) { toast('\u26a0 Redo failed'); }
+  } catch(e) { toast('Redo failed','warning'); }
 }
 
 

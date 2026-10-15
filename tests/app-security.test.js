@@ -198,7 +198,7 @@ function tokenize(html) {
 
 var ALLOWED_TAGS = {};
 ('div span p b i u em strong small br hr a button input textarea select option optgroup label table thead tbody tfoot tr td th kbd ul ol li ' +
- 'datalist h1 h2 h3 h4 svg path rect circle g line polyline polygon canvas img sup sub code pre style section nav aside header footer').split(' ').forEach(function (x) { ALLOWED_TAGS[x] = 1; });
+ 'datalist h1 h2 h3 h4 details summary caption svg path rect circle g line polyline polygon canvas img sup sub code pre style section nav aside header footer').split(' ').forEach(function (x) { ALLOWED_TAGS[x] = 1; });
 var ALLOWED_HANDLER_ATTRS = { onclick: 1, onchange: 1, oninput: 1, onkeydown: 1, onmouseover: 1, onmouseout: 1, onfocus: 1, onblur: 1 };
 var FORBIDDEN_READS = ['alert', 'eval', 'Function', 'fetch', 'XMLHttpRequest', 'importScripts', 'localStorage', 'sessionStorage', 'location', 'open', 'Image', '__xss'];
 
