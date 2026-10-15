@@ -1467,6 +1467,34 @@ t('price parser with prefix index = the old scan on every kind of key (underscor
   keys.forEach(function (k) { assert.deepStrictEqual(parse(k), old(k), k); assert.deepStrictEqual(U.parsePriceKey(k, brands, prods), old(k), k); });
 });
 
+console.log('activity log (1000 entries with at / by) and orphaned drafts');
+t('the activity log keeps 1000 entries in storage and in a backup, and the backup round trip keeps at / by / ts', function () {
+  env.reset(); openUp(env);
+  env.run("DB.activity = []; for (var i = 0; i < 1200; i++) DB.activity.push({ msg: 'event ' + i, ts: '15 Oct 2026, 10:00', at: '2026-10-15T10:00:' + String(i % 60).padStart(2, '0') + '.000Z', by: 'Admin' });");
+  assert.ok(env.run('persistDB()'));
+  var stored = JSON.parse(env.sb.__store[KEY1]);
+  assert.strictEqual(stored.activity.length, 1000); assert.strictEqual(stored.activity[0].msg, 'event 0');
+  var b = env.run('buildBackup()'); assert.strictEqual(b.db.activity.length, 1000);
+  var res = U.validateBackup(JSON.stringify(b)); assert.ok(res.ok, res.errors.join('|'));
+  var a = res.data.db.activity; assert.strictEqual(a.length, 1000);
+  assert.strictEqual(a[5].at, '2026-10-15T10:00:05.000Z'); assert.strictEqual(a[5].by, 'Admin'); assert.strictEqual(a[5].ts, '15 Oct 2026, 10:00');
+  assert.ok(!res.warnings.some(function (w) { return /activity/.test(w); }), 'at / by are known fields: ' + res.warnings.join('|'));
+  // lengths are capped
+  var long = JSON.parse(JSON.stringify(b)); long.db.activity = [{ msg: 'm', at: 'x'.repeat(100), by: 'y'.repeat(500) }];
+  var r2 = U.validateBackup(long); assert.ok(r2.ok); assert.strictEqual(r2.data.db.activity[0].at.length, 40); assert.strictEqual(r2.data.db.activity[0].by.length, 120);
+  // full cycle through the import dialog
+  env.reset(); openUp(env);
+  importText(env, JSON.stringify(b)); env.getEl('imp-risk-ok').checked = true; env.run('moOk()');
+  assert.strictEqual(env.db().activity.length >= 1000, true); assert.strictEqual(env.db().activity.filter(function (x) { return x.by === 'Admin'; }).length >= 1000, true);
+});
+t('restoreDB deletes the old draft key without the user suffix, keeps the per-user ones', function () {
+  env.reset(); openUp(env);
+  env.sb.__store['ms_cc1_draft'] = '{"bld":{}}'; env.sb.__store['ms_cc1_draft_uu1'] = '{"bld":{}}'; env.sb.__store['ms_cc2_draft'] = '{"bld":{}}';
+  env.run('restoreDB()');
+  assert.strictEqual(env.sb.__store['ms_cc1_draft'], undefined, 'orphaned draft');
+  assert.strictEqual(env.sb.__store['ms_cc1_draft_uu1'], '{"bld":{}}'); assert.strictEqual(env.sb.__store['ms_cc2_draft'], '{"bld":{}}', 'another company is not touched');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
 

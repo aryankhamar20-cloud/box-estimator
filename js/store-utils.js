@@ -873,7 +873,7 @@
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
     invoices: { label: 'invoice', keep: true, fields: { id: ['id', 1], no: ['str'], qid: ['any'], status: ['str'], amount: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'invoices' },
     purchases: { label: 'purchase order', keep: true, fields: { id: ['id', 1], qid: ['any'], qno: ['str'], items: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'purchases' },
-    activity: { label: 'activity row', fields: { msg: ['str', 1, { max: 500 }], ts: ['str', 0, { max: 60 }] } }
+    activity: { label: 'activity row', fields: { msg: ['str', 1, { max: 500 }], ts: ['str', 0, { max: 60 }], at: ['str', 0, { max: 40 }], by: ['str', 0, { max: 120 }] } }
   };
   U.SCHEMAS = SCHEMAS;
 

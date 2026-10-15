@@ -26,6 +26,7 @@ var _lastPersistOk = true;
 var _loadedKey = null;         // db key the revision below belongs to
 var _loadedStamp = null;       // revision of the blob this tab loaded, or last wrote
 var _tabStale = false;         // another tab saved newer data: this tab must not write
+var ACTIVITY_MAX = 1000;       // activity log entries kept in storage and in a backup (js/app.js log() keeps the same number)
 var _persistSeq = 0;           // counts saves and loads: caches of derived numbers (dashboard price coverage) are valid for one value
 
 function _isTransient(k) { return k === 'cats' || k.charAt(0) === '_'; }
@@ -303,7 +304,7 @@ function persistDB() {
       });
       return slim;
     });
-    snap.activity = (DB.activity || []).slice(0, 100);
+    snap.activity = (DB.activity || []).slice(0, ACTIVITY_MAX);
     var rev = SU.newRev(now);
     snap._v = 2; snap._savedAt = now; snap._rev = rev;     // _rev last: SU.blobStamp reads the tail of the text
 
@@ -336,6 +337,8 @@ function restoreDB() {
   _resetDBCollections();
   var now = new Date().toISOString();
   _clearTabStale();
+  /* drafts are kept per user now (ms_c<company>_draft_u<user>); the old key without the user is orphaned and not offered to anybody */
+  try { localStorage.removeItem(CURRENT_COMPANY_ID ? 'ms_c' + CURRENT_COMPANY_ID + '_draft' : 'ms_draft'); } catch (e) { /* ignore */ }
   _loadedKey = _ckey('db'); _loadedStamp = null;
   var res = readJSONKey(_ckey('db'), 'object');
   if (res.ok) _loadedStamp = SU.blobStamp(res.raw);
@@ -479,7 +482,7 @@ function applyAutoSaveInterval() {
 function buildBackup() {
   var db = {};
   Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) db[k] = DB[k]; });
-  db.activity = (DB.activity || []).slice(0, 200);
+  db.activity = (DB.activity || []).slice(0, ACTIVITY_MAX);
   /* Everything Sales owns is always in the file, so a restore keeps the document trail and the number sequences */
   ['customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
   db.counters = (DB.counters && typeof DB.counters === 'object') ? DB.counters : { quote: 0, invoice: {} };
@@ -540,10 +543,10 @@ function processImportText(text, fname) {
   }).join('');
   var meta = res.data.meta || {};
   _pendingImportRisk = risk.needs ? risk : null;
-  var riskBox = !risk.needs ? '' : '<div class="notice" style="margin-bottom:10px;border-color:#B42318;background:#FEF3F2;color:#7A271A"><b>This file would remove data.</b> ' +
+  var riskBox = !risk.needs ? '' : '<div class="notice" style="margin-bottom:10px;border-color:#B42318;background:#FEF3F2;color:#7A271A"><div><b>This file would remove data.</b> ' +
     Safe.raw(risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ')) +      /* REVIEW triaged: every part is escaped or numeric */
     (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
-    '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div>';
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
   var body = riskBox + '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="mod-table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
       '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +
