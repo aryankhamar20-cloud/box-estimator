@@ -161,7 +161,14 @@ async function main(argv, env) {
     sandbox = await ctx.verifySandbox();
   } catch (e) {
     if (e instanceof envLib.GateError) { e.gates.forEach(function (g) { line('REFUSED [' + g.gate + '] ' + g.message); }); exit = 3; }
-    else { line('RUN STOPPED: ' + out.redact(e && e.message ? e.message : String(e))); exit = 2; }
+    else {
+      line('RUN STOPPED: ' + out.redact(e && e.message ? e.message : String(e)));
+      try {      // the tail of the API's own PHP error log says why a 5xx happened (for example a column the project does not have yet)
+        var tail = fs.readFileSync(path.join(ctx.tmp, 'api-error.log'), 'utf8').trim().split('\n').slice(-6);
+        if (tail.length && tail[0]) { line('php error log (last lines):'); tail.forEach(function (l) { line('  ' + l.slice(0, 300)); }); }
+      } catch (x) { /* no log */ }
+      exit = 2;
+    }
   } finally {
     ctx.stop();
     if (ctx.touched) {
