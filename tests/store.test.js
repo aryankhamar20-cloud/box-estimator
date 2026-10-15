@@ -88,7 +88,7 @@ t('login: sets the session (profile, role, permissions, csrf); a wrong password 
   return setup(null).then(function () {
     var ev = events(['unauth', 'error']);
     return rejects(Store.login('admin@mock.test', 'wrong-wrong-1'), function (e) {
-      eq(e.status, 401); eq(e.message, 'Incorrect email or password.'); eq(e.kind, 'unauth');
+      eq(e.status, 401); eq(e.message, 'Incorrect email or password'); eq(e.kind, 'unauth');
     }).then(function () {
       eq(ev.length, 0, 'login failure must not fire unauth/error (the form shows it)');
       eq(Store.session, null);
@@ -395,11 +395,11 @@ t('a user cannot switch into a company that is not theirs (403, session unchange
 t('changePassword: wrong current = quiet 401 that does NOT end the session; too short = 400 with fields; ok = {ok:true} and the new password logs in', function () {
   return setup('user').then(function () {
     var ev = events(['unauth', 'error']);
-    return rejects(Store.changePassword('not-my-password', 'another-pass-1'), function (e) { eq(e.status, 401); eq(e.message, 'The current password is not correct.'); }).then(function () {
+    return rejects(Store.changePassword('not-my-password', 'another-pass-1'), function (e) { eq(e.status, 401); eq(e.message, 'Your current password is not correct'); }).then(function () {
       eq(ev.length, 0, 'wrong current password must not look like an expired session'); ok(Store.session, 'session kept');
-      return rejects(Store.changePassword(L.ACCOUNTS.user.password, 'short'), function (e) { eq(e.status, 400); ok(e.fields.new_password); });
+      return rejects(Store.changePassword(L.ACCOUNTS.user.password, 'short'), function (e) { eq(e.status, 400); ok(/8 to 72/.test(e.message)); });
     }).then(function () { return Store.changePassword(L.ACCOUNTS.user.password, 'another-pass-1'); }).then(function (r) {
-      eq(r, { ok: true }); return Store.logout();
+      eq(r.ok, true); ok(typeof r.csrf_token === 'string'); return Store.logout();
     }).then(function () { return Store.login('user@mock.test', 'another-pass-1'); }).then(function (p) { eq(p.role, 'user'); });
   });
 });

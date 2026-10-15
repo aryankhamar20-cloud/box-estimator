@@ -171,7 +171,7 @@ function settle(E, cond, what) { return waitFor(cond, what); }
 /* ====================================================================== */
 /* API rules                                                              */
 /* ====================================================================== */
-t('API: users and company management are admin only (manager, user and anonymous refused); no password ever in a list', function () {
+t('API: users and company management are admin only (manager, user and anonymous refused, with the real sentence); no password ever in a list; the list has the contract fields only', function () {
   var anon = L.makeClient(base);
   return Promise.all([anon.req('GET', 'users', undefined, { noCompany: true }), api('manager'), api('user')]).then(function (rs) {
     eq(rs[0].status, 401);
@@ -180,14 +180,50 @@ t('API: users and company management are admin only (manager, user and anonymous
         c.req('POST', 'users/' + userRow('user@mock.test').id + '/reset-password', { password: 'abcdefgh1' }), c.req('POST', 'companies', { name: 'Evil Co' }), c.req('PATCH', 'companies/1', { is_active: false })]);
     }));
   }).then(function (all) {
-    all.forEach(function (rs, who) { rs.forEach(function (r, i) { eq(r.status, 403, (who ? 'user' : 'manager') + ' call #' + i); }); });
+    all.forEach(function (rs, who) { rs.forEach(function (r, i) { eq(r.status, 403, (who ? 'user' : 'manager') + ' call #' + i); eq(r.body.error, 'Only an administrator can do that.'); }); });
     eq(userRow('user@mock.test').role, 'user'); eq(MOCK.state().companies.length, 2);
     return api('admin');
   }).then(function (a) { return a.req('GET', 'users'); }).then(function (r) {
-    eq(r.status, 200); ok(!/password/i.test(r.text), 'password in the list'); ok(r.body.every(function (u) { return 'last_sign_in_at' in u; }));
+    eq(r.status, 200); ok(!/password/i.test(r.text), 'password in the list');
+    eq(Object.keys(r.body[0]).sort(), ['companies', 'created_at', 'email', 'full_name', 'id', 'is_active', 'role'], 'the real list has no last_sign_in_at');
   });
 });
-t('API: create user - validation, hostile names refused, duplicates 409, exists_in_auth then link_existing keeps the old password', function () {
+t('API: sign-in rules - X-Requested-With needed, JSON only (415), email shape, throttle counts attempts and a success clears it, 429 text and Retry-After, shared profile shape', function () {
+  var c = L.makeClient(base), plain = function (extra, body, ctype) {
+    var h = Object.assign({ 'Accept': 'application/json' }, extra); h['Content-Type'] = ctype || 'application/json';
+    return fetch(base + '/api/auth/login', { method: 'POST', headers: h, body: body === undefined ? JSON.stringify(L.ACCOUNTS.admin) : body });
+  };
+  return plain({}).then(function (r) {
+    eq(r.status, 403, 'no X-Requested-With = refused, sign-in included');
+    return plain({ 'X-Requested-With': 'XMLHttpRequest' }, 'email=a&password=b', 'application/x-www-form-urlencoded');
+  }).then(function (r) {
+    eq(r.status, 415);
+    return c.req('POST', 'auth/login', { email: 'nope', password: 'x' }, { noCompany: true });
+  }).then(function (r) {
+    eq(r.status, 400); eq(r.body.fields.email, 'Enter a valid email address');
+    return c.req('POST', 'auth/login', { email: 'user@mock.test', password: '' }, { noCompany: true });
+  }).then(function (r) {
+    eq(r.status, 400); eq(r.body.error, 'Enter your password');
+    return c.login('user');
+  }).then(function (r) {
+    eq(r.status, 200); eq(Object.keys(r.body).sort(), ['active_company_id', 'can_see_cost', 'csrf_token', 'email', 'full_name', 'id', 'name', 'permissions', 'role']);
+    eq(r.body.permissions, ['view', 'quote']); eq(r.body.name, 'Uma User');
+    var bad = function () { return c.req('POST', 'auth/login', { email: 'manager@mock.test', password: 'wrong-wrong-1' }, { noCompany: true }); };
+    return bad().then(bad).then(bad).then(bad);                                     // 4 failures
+  }).then(function () {
+    return c.req('POST', 'auth/login', L.ACCOUNTS.manager, { noCompany: true });  // the 5th attempt is the right one: allowed, and it clears the counter
+  }).then(function (r) {
+    eq(r.status, 200);
+    var bad = function () { return c.req('POST', 'auth/login', { email: 'manager@mock.test', password: 'wrong-wrong-1' }, { noCompany: true }); };
+    return bad().then(bad).then(bad).then(bad).then(bad);                           // 5 more failures, still not throttled before the 6th
+  }).then(function (r) {
+    eq(r.status, 401);
+    return c.req('POST', 'auth/login', L.ACCOUNTS.manager, { noCompany: true });
+  }).then(function (r) {
+    eq(r.status, 429); eq(r.body.error, 'Too many sign-in attempts. Try again in 15 minutes.'); eq(r.headers.get('retry-after'), '900');
+  });
+});
+t('API: create user - validation (fields), hostile names refused, any email that Auth knows asks first (exists_in_auth), link_existing keeps the old password, a person with access answers exists', function () {
   var a;
   return api('admin').then(function (c) {
     a = c;
@@ -197,17 +233,24 @@ t('API: create user - validation, hostile names refused, duplicates 409, exists_
       a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [], password: 'abcdefgh1' }),
       a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [99], password: 'abcdefgh1' }),
       a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'short' }),
-      a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'abcdefgh1', full_name: '<img src=x onerror=1>' })
+      a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'x'.repeat(73) }),
+      a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'abcdefgh1', full_name: '<img src=x onerror=1>' }),
+      a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'abcdefgh1', surprise: 1 })
     ]);
   }).then(function (rs) {
     rs.forEach(function (r, i) { eq(r.status, 400, 'case ' + i + ' ' + r.text); });
-    ok(rs[1].body.fields.role && rs[2].body.fields.companies && rs[4].body.fields.password && rs[5].body.fields.full_name);
+    ok(rs[0].body.fields.email && rs[1].body.fields.role && rs[2].body.fields.companies && rs[4].body.fields.password && rs[5].body.fields.password && /cannot contain/.test(rs[6].body.fields.full_name), 'fields');
+    ok(/does not exist/.test(rs[3].body.error)); ok(/Not allowed here: surprise/.test(rs[7].body.error));
+    eq(MOCK.state().users.length, 4, 'nothing created by a refused call');
     return a.req('POST', 'users', { email: 'N1@Mock.test', role: 'manager', companies: [1, 2], password: 'abcdefgh1', full_name: 'New One' });
   }).then(function (r) {
-    eq(r.status, 201); eq(r.body.email, 'n1@mock.test', 'email is lower-cased'); eq(r.body.last_sign_in_at, null); ok(!/password/i.test(r.text));
+    eq(r.status, 201); eq(r.body.email, 'n1@mock.test', 'email is lower-cased'); ok(!/password/i.test(r.text)); eq(r.body.companies, [1, 2]);
     return a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], password: 'abcdefgh1' });
   }).then(function (r) {
-    eq(r.status, 409); eq(r.body.code, 'exists');
+    eq(r.status, 409); eq(r.body.code, 'exists_in_auth', 'Auth knows the person already');
+    return a.req('POST', 'users', { email: 'n1@mock.test', role: 'user', companies: [1], link_existing: true });
+  }).then(function (r) {
+    eq(r.status, 409); eq(r.body.code, 'exists'); eq(r.body.error, 'That person already has Box Estimator access.');
     return a.req('POST', 'users', { email: 'elsewhere@mock.test', role: 'user', companies: [1], password: 'my-own-typed-pass' });
   }).then(function (r) {
     eq(r.status, 409); eq(r.body.code, 'exists_in_auth', 'the typed password is NOT used for an existing login');
@@ -218,39 +261,55 @@ t('API: create user - validation, hostile names refused, duplicates 409, exists_
     return Promise.all([newClient('elsewhere@mock.test', 'mock-elsewhere-pass-1'), newClient('elsewhere@mock.test', 'my-own-typed-pass')]);
   }).then(function (cs) { eq(cs[0].last.status, 200, 'signs in with the existing password'); eq(cs[1].last.status, 401); });
 });
-t('API: last active admin cannot be demoted or deactivated (409); nobody changes their own role or deactivates themself (400); manager roles are free', function () {
+t('API: nobody demotes or deactivates themself (400, the real sentence); one admin may change the other; the last-admin trigger rule as a function', function () {
   var a, aid = userRow('admin@mock.test').id, mid = userRow('manager@mock.test').id;
   return api('admin').then(function (c) {
     a = c;
     return Promise.all([a.req('PATCH', 'users/' + aid, { role: 'manager' }), a.req('PATCH', 'users/' + aid, { is_active: false })]);
   }).then(function (rs) {
-    eq(rs[0].status, 409); eq(rs[0].body.code, 'last_admin'); ok(/last active administrator/.test(rs[0].body.error)); eq(rs[1].status, 409);
+    eq(rs[0].status, 400); eq(rs[0].body.error, 'You cannot remove your own administrator access.'); eq(rs[1].status, 400);
     eq(userRow('admin@mock.test').role, 'admin'); eq(userRow('admin@mock.test').is_active, true);
     return a.req('PATCH', 'users/' + mid, { role: 'admin' });                     // two admins now
   }).then(function (r) {
     eq(r.status, 200);
-    return Promise.all([a.req('PATCH', 'users/' + aid, { role: 'user' }), a.req('PATCH', 'users/' + aid, { is_active: false })]);
+    return Promise.all([a.req('PATCH', 'users/' + aid, { role: 'user' }), a.req('PATCH', 'users/' + aid, { is_active: false }), a.req('PATCH', 'users/' + aid, { role: 'admin' })]);
   }).then(function (rs) {
-    eq(rs[0].status, 400, 'own role'); ok(/own role/.test(rs[0].body.error)); eq(rs[1].status, 400, 'self deactivate'); ok(/deactivate your own/.test(rs[1].body.error));
+    eq(rs[0].status, 400, 'own role'); eq(rs[1].status, 400, 'self deactivate'); eq(rs[2].status, 200, 'setting your own role to the one you have is no change');
     eq(userRow('admin@mock.test').role, 'admin');
     return a.req('PATCH', 'users/' + mid, { role: 'user' });                      // one admin demotes the other: allowed
   }).then(function (r) {
     eq(r.status, 200);
     return a.req('PATCH', 'users/' + aid, { full_name: 'Asha A. Admin', companies: [1, 2] });   // own name / companies are fine
-  }).then(function (r) { eq(r.status, 200); eq(userRow('admin@mock.test').full_name, 'Asha A. Admin'); });
-});
-t('API: patch validation - unknown role / company / flag, a non-admin keeps a company, unknown key, unknown user', function () {
-  var uid = userRow('user@mock.test').id;
-  return api('admin').then(function (a) {
-    return Promise.all([a.req('PATCH', 'users/' + uid, { role: 'boss' }), a.req('PATCH', 'users/' + uid, { companies: [] }), a.req('PATCH', 'users/' + uid, { companies: [7] }),
-      a.req('PATCH', 'users/' + uid, { is_active: 'no' }), a.req('PATCH', 'users/' + uid, { password: 'x' }), a.req('PATCH', 'users/00000000-0000-4000-8000-000000000000', { role: 'user' }),
-      a.req('PATCH', 'users/' + uid, { full_name: 'A"B' })]);
-  }).then(function (rs) {
-    eq(rs.map(function (r) { return r.status; }), [400, 400, 400, 400, 400, 404, 400]);
-    eq(userRow('user@mock.test').companies, [1]);
+  }).then(function (r) {
+    eq(r.status, 200); eq(userRow('admin@mock.test').full_name, 'Asha A. Admin');
+    // the database trigger (profiles_keep_an_admin) as the mock models it: a rule that no single admin's call can reach (the caller is an active admin)
+    var lose = require(path.join(ROOT, 'tools', 'mock', 'users.js')).losesLastAdmin;
+    var us = [{ id: 'a', role: 'admin', is_active: true }, { id: 'b', role: 'admin', is_active: true }, { id: 'c', role: 'user', is_active: true }];
+    eq(lose(us, us[0], 'user', true), false, 'another admin remains'); eq(lose(us, us[0], 'admin', false), false);
+    us[1].is_active = false;
+    eq(lose(us, us[0], 'user', true), true, 'demoting the only active admin'); eq(lose(us, us[0], 'admin', false), true, 'deactivating the only active admin');
+    eq(lose(us, us[0], 'admin', true), false, 'no change'); eq(lose(us, us[2], 'user', false), false, 'not an admin');
   });
 });
-t('API: deactivate blocks sign-in and ends the open session (same vague 401); reactivate restores it; deactivated user keeps their companies', function () {
+t('API: patch - validation sentences, an empty body, unknown key/user/company; the profile change stays when the company list is refused (two steps)', function () {
+  var uid = userRow('user@mock.test').id, a, ghost = '00000000-0000-4000-8000-000000000000';
+  return api('admin').then(function (c) {
+    a = c;
+    return Promise.all([a.req('PATCH', 'users/' + uid, { role: 'boss' }), a.req('PATCH', 'users/' + uid, {}), a.req('PATCH', 'users/' + uid, { companies: [7] }),
+      a.req('PATCH', 'users/' + uid, { is_active: 'no' }), a.req('PATCH', 'users/' + uid, { password: 'x' }), a.req('PATCH', 'users/' + ghost, { role: 'user' }),
+      a.req('PATCH', 'users/' + uid, { full_name: 'A"B' }), a.req('PATCH', 'users/' + ghost, { companies: [1] }), a.req('PATCH', 'users/not-an-id', { role: 'user' })]);
+  }).then(function (rs) {
+    eq(rs.map(function (r) { return r.status; }), [400, 400, 400, 400, 400, 404, 400, 404, 400]);
+    eq(rs[0].body.error, 'Role must be one of: admin, manager, user'); eq(rs[1].body.error, 'Nothing to update'); eq(rs[2].body.error, 'One of those companies does not exist.');
+    eq(rs[5].body.error, 'No such user'); eq(rs[7].body.error, 'That login has no Box Estimator access yet.');
+    eq(userRow('user@mock.test').companies, [1]);
+    return a.req('PATCH', 'users/' + uid, { full_name: 'Uma Renamed', companies: [9] });
+  }).then(function (r) {
+    eq(r.status, 400); eq(userRow('user@mock.test').full_name, 'Uma Renamed', 'step one (profile) was written before step two (companies) failed');
+    return a.req('PATCH', 'users/' + uid, { companies: [] });
+  }).then(function (r) { eq(r.status, 200, 'the database allows a login with no company'); eq(userRow('user@mock.test').companies, []); });
+});
+t('API: deactivate blocks sign-in and ends the open session (same vague 401); reactivate restores it; the member list stays', function () {
   var a, u;
   return Promise.all([api('admin'), api('user')]).then(function (cs) {
     a = cs[0]; u = cs[1];
@@ -262,18 +321,18 @@ t('API: deactivate blocks sign-in and ends the open session (same vague 401); re
     eq(r.status, 200);
     return Promise.all([u.req('GET', 'customers'), newClient('user@mock.test', L.ACCOUNTS.user.password)]);
   }).then(function (rs) {
-    eq(rs[0].status, 401, 'open session ended'); eq(rs[1].last.status, 401); eq(rs[1].last.body.error, 'Incorrect email or password.', 'vague answer');
+    eq(rs[0].status, 401, 'open session ended'); eq(rs[1].last.status, 401); eq(rs[1].last.body.error, 'Incorrect email or password', 'vague answer');
     eq(userRow('user@mock.test').companies, [1]);
     return a.req('PATCH', 'users/' + userRow('user@mock.test').id, { is_active: true });
   }).then(function () { return newClient('user@mock.test', L.ACCOUNTS.user.password); }).then(function (c) { eq(c.last.status, 200); });
 });
-t('API: reset password - new password works, old does not, short refused, the password is never in a list or in the audit rows', function () {
+t('API: reset password - 8 to 72 characters, new password works, old does not, never in a list or the audit rows, unknown user 404', function () {
   var a, uid = userRow('user@mock.test').id;
   return api('admin').then(function (c) {
     a = c;
-    return a.req('POST', 'users/' + uid + '/reset-password', { password: 'short' });
-  }).then(function (r) {
-    eq(r.status, 400);
+    return Promise.all([a.req('POST', 'users/' + uid + '/reset-password', { password: 'short' }), a.req('POST', 'users/' + uid + '/reset-password', { password: 'y'.repeat(73) })]);
+  }).then(function (rs) {
+    eq(rs[0].status, 400); eq(rs[0].body.error, 'The new password must be 8 to 72 characters'); eq(rs[1].status, 400);
     return a.req('POST', 'users/' + uid + '/reset-password', { password: 'Fresh-Temp-Pass-9' });
   }).then(function (r) {
     eq(r.status, 200); ok(!/Fresh-Temp/.test(r.text));
@@ -282,77 +341,94 @@ t('API: reset password - new password works, old does not, short refused, the pa
     eq(rs[0].last.status, 401); eq(rs[1].last.status, 200); ok(!/Fresh-Temp/.test(rs[2].text));
     ok(!/Fresh-Temp/.test(JSON.stringify(MOCK.state().audit)), 'password in the audit log');
     ok(MOCK.state().audit.some(function (x) { return x.action === 'reset_password'; }), 'reset is audited');
-    return a.req('POST', 'users/nope/reset-password', { password: 'Fresh-Temp-Pass-9' });
-  }).then(function (r) { eq(r.status, 404); });
+    return a.req('POST', 'users/00000000-0000-4000-8000-000000000000/reset-password', { password: 'Fresh-Temp-Pass-9' });
+  }).then(function (r) { eq(r.status, 404); eq(r.body.error, 'No such user'); });
 });
-t('API: company membership - user sees only theirs, manager both, admin all (archived too); a foreign or archived company cannot be opened; data stays per company after a switch', function () {
+t('API: company membership - the shape {active, companies:[{id,name,is_active,archived,role}], can_manage}; user sees only theirs, manager both, admin all; a foreign company 403; data stays per company after a switch', function () {
   var a, u, m;
   return Promise.all([api('admin'), api('user'), api('manager')]).then(function (cs) {
     a = cs[0]; u = cs[1]; m = cs[2];
     return Promise.all([u.req('GET', 'companies'), m.req('GET', 'companies'), a.req('GET', 'companies')]);
   }).then(function (rs) {
-    eq(rs[0].body.companies.map(function (c) { return c.id; }), [1]); ok(rs[0].body.companies.every(function (c) { return !('member_count' in c); }), 'no member counts for a user');
+    eq(rs[0].body.companies, [{ id: 1, name: 'Mock Solar Pvt Ltd', is_active: true, archived: false, role: 'user' }]);
     eq(rs[1].body.companies.length, 2); eq(rs[2].body.companies.length, 2); eq(rs[2].body.can_manage, true); eq(rs[0].body.can_manage, false);
-    eq(rs[2].body.companies[0].member_count, 3, 'admin + manager + user (the deactivated one does not count)');
-    eq(rs[2].body.companies[1].member_count, 2);
+    eq(rs[2].body.companies[1].role, 'admin'); eq(rs[1].body.companies[1].role, 'manager');
     return u.req('POST', 'companies/switch', { company_id: 2 });
   }).then(function (r) {
-    eq(r.status, 403); ok(/not available/.test(r.body.error));
+    eq(r.status, 403); eq(r.body.error, 'You do not have access to that company.');
     return u.req('GET', 'customers').then(function (c1) { eq(c1.status, 200); });
   }).then(function () {
     return a.req('POST', 'customers', { name: 'Only In One' });
   }).then(function (r) {
+    eq(r.status, 201);
     return a.req('GET', 'customers').then(function (list) {
-      eq(list.status, 200);
-      var inOne = list.body.rows ? list.body.rows : list.body;
-      ok(JSON.stringify(inOne).indexOf('Only In One') >= 0 || r.status !== 201, 'created in company 1');
+      ok(JSON.stringify(list.body).indexOf('Only In One') >= 0, 'created in company 1');
       return a.req('POST', 'companies/switch', { company_id: 2 });
     });
   }).then(function (r) {
-    eq(r.status, 200); a.setCompany(2);
+    eq(r.status, 200); eq(r.body.active, 2); a.setCompany(2);
     return a.req('GET', 'customers');
   }).then(function (list) {
     ok(JSON.stringify(list.body).indexOf('Only In One') < 0, 'company 2 must not see the customer of company 1');
-    return a.req('POST', 'companies/switch', { company_id: 1 });
-  });
+    return a.req('GET', 'customers', undefined, { noCompany: true, headers: { 'X-Estimator-Company': '1' } });
+  }).then(function (r) { eq(r.status, 409); eq(r.body.code, 'company_changed'); });
 });
-t('API: companies - create (empty), duplicate / hostile names refused, rename, archive keeps the member list, restore, last active company stays, archived cannot be opened or signed into', function () {
-  var a;
+t('API: companies - create (empty), duplicate / hostile / empty names refused, rename, archive keeps the members, an archived company opens read-only (permissions drop, writes 403), restore, last active company stays', function () {
+  var a, u;
   return api('admin').then(function (c) {
     a = c;
-    return Promise.all([a.req('POST', 'companies', { name: '  mock power co ' }), a.req('POST', 'companies', { name: 'A<b>' }), a.req('POST', 'companies', { name: '' }), a.req('POST', 'companies', { name: 'X', tagline: 'no' })]);
+    return Promise.all([a.req('POST', 'companies', { name: '  mock power co ' }), a.req('POST', 'companies', { name: 'A<b>' }), a.req('POST', 'companies', { name: '' }), a.req('POST', 'companies', { name: 'X', tagline: 'no' }), a.req('PATCH', 'companies/2', {}), a.req('PATCH', 'companies/2', { name: 'Z', expected_updated_at: 'x' }), a.req('PATCH', 'companies/9', { name: 'Z' })]);
   }).then(function (rs) {
-    eq(rs[0].status, 409); eq(rs[0].body.code, 'exists'); eq(rs[1].status, 400); eq(rs[2].status, 400); eq(rs[3].status, 400);
+    eq(rs[0].status, 409); eq(rs[0].body.code, 'exists'); eq(rs[0].body.error, 'A company with that name already exists.'); eq(rs[1].status, 400); eq(rs[2].status, 400); eq(rs[3].status, 400);
+    eq(rs[4].body.error, 'Nothing to update'); eq(rs[5].status, 400, 'no lock on companies'); eq(rs[6].status, 404); eq(rs[6].body.error, 'No such company');
     return a.req('POST', 'companies', { name: 'Third Co' });
   }).then(function (r) {
-    eq(r.status, 201); eq(r.body.created, 3); eq(r.body.companies.length, 3); eq(r.body.companies[2].member_count, 1, 'only the admin can open a new company until access is given');
+    eq(r.status, 201); eq(r.body.created, 3); eq(r.body.companies.length, 3);
     return a.req('PATCH', 'companies/3', { name: 'Mock Solar Pvt Ltd' });
   }).then(function (r) {
     eq(r.status, 409);
     return a.req('PATCH', 'companies/3', { name: 'Third Renamed' });
   }).then(function (r) {
     eq(r.status, 200); eq(r.body.companies.filter(function (c) { return c.id === 3; })[0].name, 'Third Renamed');
+    return api('user');
+  }).then(function (uc) {
+    u = uc;
     return a.req('PATCH', 'companies/1', { is_active: false });
   }).then(function (r) {
-    eq(r.status, 200); eq(r.body.companies.filter(function (c) { return c.id === 1; })[0].is_active, false);
+    eq(r.status, 200); eq(r.body.companies.filter(function (c) { return c.id === 1; })[0].archived, true);
     eq(userRow('user@mock.test').companies, [1], 'member list kept');
-    return Promise.all([newClient('user@mock.test', L.ACCOUNTS.user.password), api('manager')]);
+    return Promise.all([u.req('GET', 'auth/me'), u.req('POST', 'customers', { name: 'Nope' }), u.req('GET', 'customers'), api('manager')]);
   }).then(function (rs) {
-    eq(rs[0].last.status, 403); ok(/No active company/.test(rs[0].last.body.error), 'a user whose only company is archived is told so');
-    return rs[1].req('POST', 'companies/switch', { company_id: 1 });
+    eq(rs[0].body.permissions, ['view'], 'an archived company drops quote'); eq(rs[1].status, 403); eq(rs[1].body.error, 'This company is archived. It can be viewed but not changed.'); eq(rs[2].status, 200, 'it can still be read');
+    return rs[3].req('POST', 'companies/switch', { company_id: 1 });
   }).then(function (r) {
-    eq(r.status, 403, 'archived company cannot be opened');
+    eq(r.status, 200, 'an archived company may be opened'); eq(r.body.active, 1);
+    return a.req('GET', 'auth/me');
+  }).then(function (r) {
+    eq(r.body.permissions, ['view', 'view_cost', 'manage_users', 'delete_company'], 'the admin is in the archived company too (their active company)');
     return a.req('PATCH', 'companies/1', { is_active: true });
   }).then(function (r) {
-    eq(r.body.companies[0].member_count, 3, 'restore brings everybody back');
-    return newClient('user@mock.test', L.ACCOUNTS.user.password);
-  }).then(function (c) {
-    eq(c.last.status, 200);
+    eq(r.status, 200);
+    return Promise.all([u.req('GET', 'auth/me'), a.req('GET', 'auth/me')]);
+  }).then(function (rs) {
+    eq(rs[0].body.permissions, ['view', 'quote']); eq(rs[1].body.permissions.length, 9, 'restore brings the permissions back');
     return a.req('PATCH', 'companies/2', { is_active: false });
   }).then(function () { return a.req('PATCH', 'companies/3', { is_active: false }); }).then(function () { return a.req('PATCH', 'companies/1', { is_active: false }); }).then(function (r) {
-    eq(r.status, 409); eq(r.body.code, 'last_company'); ok(/last active company/.test(r.body.error));
+    eq(r.status, 409); eq(r.body.code, 'last_company'); eq(r.body.error, 'This is the last active company. Create or restore another one before archiving it.');
     eq(MOCK.state().companies.filter(function (c) { return c.is_active; }).length, 1);
   });
+});
+t('API: a login with no company signs in (active_company_id null), bootstrap answers only the five head keys, company routes answer 403 with the real sentence, it can still change its password', function () {
+  userRow('user@mock.test').companies = [];
+  var c;
+  return newClient('user@mock.test', L.ACCOUNTS.user.password).then(function (cc) {
+    c = cc; eq(cc.last.status, 200); eq(cc.last.body.active_company_id, null);
+    return Promise.all([c.req('GET', 'bootstrap', undefined, { noCompany: true }), c.req('GET', 'customers'), c.req('GET', 'companies')]);
+  }).then(function (rs) {
+    eq(Object.keys(rs[0].body).sort(), ['active_company_id', 'companies', 'me', 'permissions', 'profile']); eq(rs[0].body.companies.companies, []); eq(rs[0].body.me, rs[0].body.profile);
+    eq(rs[1].status, 403); eq(rs[1].body.error, 'You have not been given access to any company yet. Ask an administrator.'); eq(rs[2].status, 200);
+    return c.req('POST', 'auth/change-password', { current_password: L.ACCOUNTS.user.password, new_password: 'Another-Pass-77' });
+  }).then(function (r) { eq(r.status, 200); });
 });
 
 /* ====================================================================== */
@@ -387,11 +463,19 @@ t('screen: users table - role, companies, status (Active / Invited / Deactivated
   return signIn(E, 'admin').then(function () { E.run('go("users")'); return waitFor(function () { return /Ian Inactive/.test(E.html('srv-users')); }, 'rows'); }).then(function () {
     var h = E.html('srv-users');
     ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'name escaped'); ok(h.indexOf('<svg') < 0, 'email escaped'); eq(E.ctx.__xss, undefined);
-    ok(/Deactivated/.test(h) && /Invited/.test(h) && />Active</.test(h), 'status badges: ' + h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
+    ok(/Deactivated/.test(h) && />Active</.test(h) && h.indexOf('Invited') < 0 && h.indexOf('Last sign-in') < 0 && h.indexOf('Never') < 0, 'the real list carries no last sign-in: no column and no guess');
     ok(/>You</.test(h), 'you marker'); ok(/All companies/.test(h), 'admin = all companies');
     ok(!/PIN|password/i.test(h));
-    ok(/Never/.test(h), 'last sign-in column');
+
     ok(E.text('srv-users-sub').indexOf('4 users') === 0, E.text('srv-users-sub'));
+  });
+});
+t('screen: users table - when the server sends last_sign_in_at the column and the Invited state appear', function () {
+  MOCK.state().exposeLastSignIn = true;
+  var E = serverEnv();
+  return signIn(E, 'admin').then(function () { E.run('go("users")'); return waitFor(function () { return /Ian Inactive/.test(E.html('srv-users')); }, 'rows'); }).then(function () {
+    var h = E.html('srv-users');
+    ok(/Last sign-in/.test(h) && /Invited/.test(h) && /Never/.test(h) && />Active</.test(h) && /Deactivated/.test(h), h.slice(0, 300));
   });
 });
 t('screen: add user - generated password, validation, created, shown ONCE with Copy, removed from the page when the dialog closes, never in logs / storage / requests of other users', function () {
@@ -460,7 +544,7 @@ t('screen: add user - the server\'s own sentence is shown (already has access, 4
   var E = serverEnv();
   return signIn(E, 'admin').then(function () { return openUsers(E); }).then(function () {
     E.run('openAddUser()'); E.field('ua-email', 'USER@mock.test'); E.field('ua-name', 'Dup'); E.field('ua-pw', 'abcdefgh12'); E.run('moOk()');
-    return waitFor(function () { return /already has access/.test(E.text('ua-err')); }, 'duplicate sentence');
+    return waitFor(function () { return /already has Box Estimator access/.test(E.text('ua-err')); }, 'duplicate sentence');
   }).then(function () {
     return mockPost('fail', { path: 'users', status: 503, times: 1, method: 'POST' });
   }).then(function () {
@@ -481,7 +565,7 @@ t('screen: edit user - role and companies saved; the role is locked for yourself
     E.field('ue-role', 'user'); E.field('ue-name', 'Asha A'); E.run('moOk()');                    // a hand-edited DOM: the server refuses
     return waitFor(function () { return !E.reg['ue-err'].hasAttribute('hidden'); }, 'server refusal');
   }).then(function () {
-    ok(/last active administrator/.test(E.text('ue-err')), E.text('ue-err'));
+    ok(/cannot remove your own administrator access/.test(E.text('ue-err')), E.text('ue-err'));
     eq(userRow('admin@mock.test').role, 'admin');
     E.run('closeMo(); openEditUser("' + uid + '")');
     ok(!E.reg['ue-role'].disabled, 'role of another person is free'); ok(/ue-deact/.test(E.dlg()) && /Reset password/.test(E.dlg()));
@@ -508,12 +592,13 @@ t('screen: edit user - when the person changed or vanished meanwhile, the server
   var E = serverEnv(), mid = userRow('manager@mock.test').id;
   return signIn(E, 'admin').then(function () { return openUsers(E); }).then(function () {
     E.run('openEditUser("' + mid + '")');
-    userRow('manager@mock.test').role = 'user';                                      // someone else changed the person meanwhile
-    userRow('manager@mock.test').companies = [];                                      // ...and the server now rejects "no company" for this role
-    E.field('ue-name', 'Manoj M'); E.run('moOk()');
+    MOCK.state().companies.pop();                                                     // company 2 was removed meanwhile (the SQL refuses an unknown company)
+    E.field('ue-name', 'Manoj M'); E.tick('ue-co-1', false); E.run('moOk()');
     return waitFor(function () { return !E.reg['ue-err'].hasAttribute('hidden'); }, 'sentence');
   }).then(function () {
-    ok(/at least one company/i.test(E.text('ue-err')), E.text('ue-err'));
+    ok(/One of those companies does not exist/.test(E.text('ue-err')), E.text('ue-err'));
+    return waitFor(function () { return /Manoj M</.test(E.html('srv-users')); }, 'the profile step was written: the list shows the new name');
+  }).then(function () {
     MOCK.state().users = MOCK.state().users.filter(function (u) { return u.id !== mid; });
     E.field('ue-name', 'Manoj Again'); E.tick('ue-co-1', true); E.run('moOk()');
     return waitFor(function () { return /No such user/.test(E.text('ue-err')); }, '404 sentence');
@@ -576,7 +661,8 @@ t('screen: change password dialog - wrong current shown inline, success toast, f
   }).then(function () {
     eq(userRow('manager@mock.test').password, 'Brand-New-Pass-3'); ok(E.everything().indexOf('Brand-New-Pass-3') < 0, 'not in the page / storage / logs');
     E.run('toggleUserMenu()'); ok(/Sign out/.test(E.html('user-menu')) && /Change password/.test(E.html('user-menu')));
-  });
+    return E.run('Store.switchCompany("2")');                                       // a write with the RENEWED csrf token: the old one would be refused (403)
+  }).then(function () { eq(E.run('Store.session.activeCompanyId'), '2'); });
 });
 t('screen: companies page - list with user counts, add (empty), rename, duplicate name sentence, archive (asks, names the users), restore; hostile names stay text', function () {
   var E = serverEnv();
@@ -587,7 +673,7 @@ t('screen: companies page - list with user counts, add (empty), rename, duplicat
     E.run('openAddCompanyForm()'); ok(/starts empty/.test(E.dlg()));
     E.field('cof-name', ''); E.run('moOk()'); ok(/name required/i.test(E.text('co-err')));
     E.field('cof-name', 'mock power co'); E.run('moOk()');
-    return waitFor(function () { return /name exists/.test(E.text('co-err')); }, '409 sentence');
+    return waitFor(function () { return /already exists/.test(E.text('co-err')); }, '409 sentence');
   }).then(function () {
     E.field('cof-name', 'Gamma Energy'); E.run('moOk()');
     return waitFor(function () { return MOCK.state().companies.length === 3; }, 'created');
@@ -658,6 +744,22 @@ t('screen: switcher per role - admin sees all companies with the role badge and 
     return M.run('Store.me()').then(function () { eq(M.run('Store.session.activeCompanyId') || '2', '2'); });
   });
 });
+t('screen: switching into a company that was archived meanwhile: the server opens it read-only and the permission list shrinks (quote, masters, profile, sales_admin go)', function () {
+  var E = serverEnv();
+  return signIn(E, 'manager').then(function () {
+    ok(E.run('_userCan("quote") && _userCan("edit_masters") && _userCan("sales_admin")'), 'full permissions first');
+    MOCK.state().companies[1].is_active = false;                                     // an admin archived company 2 while this tab was open
+    E.run('switchCompany("2")');
+    return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '2'; }, 'switched');
+  }).then(function () {
+    return waitFor(function () { return !E.run('_userCan("quote")'); }, 'permissions refreshed');
+  }).then(function () {
+    eq(E.run('CURRENT_USER.permissions.slice()'), ['view', 'view_cost']); eq(E.run('_userCan("edit_masters")'), false); eq(E.run('_userCan("sales_admin")'), false);
+    eq(E.run('Store.session.permissions.slice()'), ['view', 'view_cost']);
+    E.run('switchCompany("1")');
+    return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '1'; }, 'back');
+  }).then(function () { return waitFor(function () { return E.run('_userCan("quote")'); }, 'permissions back'); });
+});
 t('screen: a user with a role change in the middle of a session sees the new menus after the next sign-in (permissions come from the server)', function () {
   var E = serverEnv();
   return signIn(E, 'manager').then(function () {
@@ -673,12 +775,12 @@ t('screen: stale tab - the company was switched in another tab: a clear question
   }).then(function (r) {
     eq(r.status, 200);
     E.ctx.__answer = false; E.ctx.__confirms.length = 0;
-    E.run('Store.list("users").catch(function(){})');
+    E.run('Store.get("settings").catch(function(){})');
     return waitFor(function () { return E.ctx.__confirms.length === 1; }, 'the question');
   }).then(function () {
-    ok(/switched company in another tab/.test(E.ctx.__confirms[0]) && /Reload/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]); eq(E.ctx.__reloads, 0, 'Stay here = no reload');
+    ok(/switched company in another tab or window/.test(E.ctx.__confirms[0]) && /Reload/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]); eq(E.ctx.__reloads, 0, 'Stay here = no reload');
     E.ctx.__answer = true;
-    E.run('Store.list("users").catch(function(){})');
+    E.run('Store.get("settings").catch(function(){})');
     return waitFor(function () { return E.ctx.__reloads === 1; }, 'reload');
   });
 });
@@ -686,7 +788,7 @@ t('screen: sign-in with a correct password but no active company explains it; se
   MOCK.state().companies[0].is_active = false;
   var E = serverEnv();
   E.run('showLoginScreen()'); E.field('sl-email', L.ACCOUNTS.user.email); E.field('sl-pass', L.ACCOUNTS.user.password); E.run('doServerLogin()');
-  return waitFor(function () { return /No active company is assigned/.test(E.text('sl-err')); }, 'sentence').then(function () {
+  return waitFor(function () { return /No company is assigned to this user/.test(E.text('sl-err')); }, 'sentence').then(function () {
     eq(E.run('CURRENT_USER'), null);
     return fetch(base + '/api/_mock/reset', { method: 'POST' });
   }).then(function () {

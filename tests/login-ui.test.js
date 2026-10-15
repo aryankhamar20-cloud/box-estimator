@@ -163,7 +163,7 @@ t('login errors: empty email / password stay on the form with the sentence; wron
   E.field('sl-email', 'admin@mock.test'); E.field('sl-pass', ''); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your password.');
   eq(E.seen.length, 0, 'no request for an incomplete form');
   E.field('sl-pass', 'definitely-wrong-1'); E.run('doServerLogin()');
-  return waitFor(function () { return E.text('sl-err') === 'Incorrect email or password.'; }, 'wrong password message').then(function () {
+  return waitFor(function () { return E.text('sl-err') === 'Incorrect email or password'; }, 'wrong password message').then(function () {
     eq(E.reg['sl-pass'].value, '', 'password must be cleared'); eq(E.reg['sl-email'].value, 'admin@mock.test'); eq(E.run('CURRENT_USER'), null);
     eq(E.text('sl-submit'), 'Sign in', 'button label restored');
     var p = Promise.resolve();
@@ -368,7 +368,7 @@ t('change password: validation in the dialog, wrong current password stays signe
   }).then(function () {
     ok(E.toasts().some(function (m) { return /Password changed/.test(m); }));
     eq(E.reg['cp-new'].value, '', 'fields cleared');
-    return fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'user@mock.test', password: 'brand-new-pass-1' }) });
+    return fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ email: 'user@mock.test', password: 'brand-new-pass-1' }) });
   }).then(function (r) { eq(r.status, 200, 'the new password works'); });
 });
 t('change password when the session died in the meantime: back to the login screen, not "wrong password"', function () {

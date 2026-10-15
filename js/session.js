@@ -227,7 +227,8 @@
     if (nw !== nw2) return cpErr('The two new passwords do not match.');
     if (nw === cur) return cpErr('The new password must be different from the current one.');
     Store.guard('change-password', function () {
-      return Store.changePassword(cur, nw).then(function () {
+      return Store.changePassword(cur, nw).then(function (r) {
+        if (r && typeof r.csrf_token === 'string' && Store.session) Store.session.csrf = r.csrf_token;         /* the session id and CSRF token were renewed */
         ['cp-cur', 'cp-new', 'cp-new2'].forEach(function (id) { var f = $(id); if (f) f.value = ''; });
         closeMo(); toast('Password changed.', 'success');
       });
@@ -242,10 +243,16 @@
   }
 
   /* ── company switch through the server ───────────────────────────── */
+  /* the permission list depends on the ACTIVE company (an archived one is read-only): ask the server again after the active company or its state changes */
+  function refreshPermissions() {
+    return Store.me().then(function () {
+      if (CURRENT_USER && Store.session) CURRENT_USER.permissions = Store.session.permissions.slice();
+    }, function () { /* the next call shows the real problem */ });
+  }
   function serverSwitchCompany(cid) {
     if (typeof closeCompanyDropdown === 'function') closeCompanyDropdown();
     return Store.guard('switch-company', function () {
-      return Store.switchCompany(cid).then(function () { _doSwitchCompany(cid); });
+      return Store.switchCompany(cid).then(refreshPermissions).then(function () { _doSwitchCompany(cid); });
     }).catch(function (e) { if (e && !e.toasted) toast(Store.messageFor(e), 'error'); });
   }
 
@@ -346,19 +353,20 @@
   function renderUsers() {
     var el = $('srv-users'); if (!el || PAGE !== 'users') return;
     var me = selfId();
+    var hasSignIn = usersCache.some(function (u) { return Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at'); });      /* the list may or may not carry it: no column, no "Invited" guess without it */
     var rows = usersCache.map(function (u) {
       var status = !u.is_active ? Safe.raw('<span class="badge badge-neu">Deactivated</span>')
-        : (u.last_sign_in_at ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
+        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
       var tags = companyNames(u).map(function (n) { return Safe.html`<span class="tag">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
         <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m">${u.email}</div></td>
         <td><span class="badge">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
-        <td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>
+        ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
         <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="xs bG" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
     });
-    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th><th scope="col" class="ph-hide" style="width:160px">Last sign-in</th><th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's') + ' · manage access and roles';
   }
   function activeAdminCount() { return usersCache.filter(function (u) { return u.role === 'admin' && u.is_active; }).length; }
@@ -485,7 +493,7 @@
     }).catch(function (e) {
       if (e && e.status === 401) return;
       inlineErr('ue-err', Store.messageFor(e));
-      if (e && (e.status === 404 || e.status === 409)) loadUsers();         /* someone else changed the list: show the real state behind the dialog */
+      if (e && (e.status === 400 || e.status === 404 || e.status === 409)) loadUsers();         /* the real answer is two steps (profile, then companies): show the real state behind the dialog */
     });
   }
   function srvSetActive(uid, active) {
@@ -526,14 +534,19 @@
   }
 
   /* ── Companies ───────────────────────────────────────────────────── */
-  /* the server's answer { active, companies:[{id,name,is_active,member_count?}] } becomes the page's company list and the switcher */
+  /* people who can open a company: admins (all) and the active users listed for it. Counted from the user list; unknown (null) when that list is not loaded */
+  function membersOf(cid) {
+    if (!usersCache.length) return null;
+    return usersCache.filter(function (u) { return u.is_active && (u.role === 'admin' || (u.companies || []).map(String).indexOf(String(cid)) >= 0); }).length;
+  }
+  /* the server's answer { active, companies:[{id,name,is_active,archived,role}] } becomes the page's company list and the switcher */
   function applyCompanyShape(shape) {
     if (!shape || !Array.isArray(shape.companies)) return;
-    var list = shape.companies.filter(function (c) { return c && c.id !== undefined && c.name; }).map(function (c) { return { id: String(c.id), name: String(c.name), is_active: c.is_active !== false, member_count: c.member_count }; });
+    var list = shape.companies.filter(function (c) { return c && c.id !== undefined && c.name; }).map(function (c) { return { id: String(c.id), name: String(c.name), is_active: c.is_active !== false }; });
     if (Store.session) Store.session.companies = list.map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active }; });
     COMPANIES = list.map(function (c) {
       var old = COMPANIES.filter(function (x) { return x.id === c.id; })[0] || { tagline: '', address: '', phone: '', email: '', gstin: '', logoData: '' };
-      return Object.assign({}, old, { id: c.id, name: c.name, archived: !c.is_active, members: c.member_count });
+      return Object.assign({}, old, { id: c.id, name: c.name, archived: !c.is_active, members: membersOf(c.id) });
     });
     if (CURRENT_USER) CURRENT_USER.companyIds = list.filter(function (c) { return c.is_active; }).map(function (c) { return c.id; });
     if (typeof _updateHeaderUser === 'function') _updateHeaderUser();
@@ -547,8 +560,9 @@
       + '<div style="font-size:12.5px;color:var(--t2)">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
-    return Store.get('companies', '').then(function (shape) {
-      applyCompanyShape(shape);
+    var users = Store.list('users').then(function (r) { usersCache = r.rows.slice(); }, function () { /* counts are optional */ });
+    return Promise.all([Store.get('companies', ''), users]).then(function (rs) {
+      applyCompanyShape(rs[0]);
       renderCompanies();
     }, function () {
       var el = $('srv-companies'); if (!el || PAGE !== 'companies') return;
@@ -561,7 +575,7 @@
     var act = COMPANIES.filter(function (c) { return !c.archived; }).length;
     var cards = COMPANIES.map(function (c) {
       var isCur = c.id === CURRENT_COMPANY_ID && !c.archived;
-      var n = c.members;
+      var n = c.members;       /* null/undefined: the user list was not available */
       var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
       var main = c.archived ? Safe.html`<button type="button" class="sm bA" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
         : (isCur ? Safe.raw('<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Current</span>')
@@ -609,7 +623,7 @@
             toast('Company archived. Restore it from the Companies page.', 'success');
             if (CURRENT_COMPANY_ID === c.id) {
               var next = COMPANIES.filter(function (x) { return !x.archived; })[0];
-              if (next) return Store.switchCompany(next.id).then(function () { _doSwitchCompany(next.id); });
+              if (next) return Store.switchCompany(next.id).then(refreshPermissions).then(function () { _doSwitchCompany(next.id); });
             }
             go('companies');
           });

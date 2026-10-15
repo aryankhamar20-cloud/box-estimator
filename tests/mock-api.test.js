@@ -33,7 +33,8 @@ function client() {
     login: function (who) {
       return c.req('POST', 'auth/login', L.ACCOUNTS[who], { noCompany: true }).then(function (r) { if (r.status === 200) { csrf = r.body.csrf_token; company = r.body.active_company_id; } return r; });
     },
-    setCompany: function (id) { company = id; }
+    setCompany: function (id) { company = id; },
+    setCsrf: function (t) { csrf = t; }
   };
   return c;
 }
@@ -48,13 +49,13 @@ t('auth: login ok sets an HttpOnly cookie, returns the profile (no password), va
     ok(/HttpOnly/i.test(r.headers.get('set-cookie')) && /SameSite=Lax/i.test(r.headers.get('set-cookie')), 'cookie flags');
     return client().req('POST', 'auth/login', { email: 'admin@mock.test', password: 'wrong-wrong' });
   }).then(function (r) {
-    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password.');
+    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password');
     return client().req('POST', 'auth/login', { email: 'nobody@mock.test', password: 'whatever1' });
   }).then(function (r) {
-    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password.', 'unknown user must look the same');
+    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password', 'unknown user must look the same');
     return client().req('POST', 'auth/login', { email: 'inactive@mock.test', password: 'mock-inactive-pass-1' });
   }).then(function (r) {
-    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password.', 'inactive user must look the same');
+    eq(r.status, 401); eq(r.body.error, 'Incorrect email or password', 'inactive user must look the same');
     return client().req('POST', 'auth/login', { email: 'not-an-email', password: 'x' });
   }).then(function (r) { eq(r.status, 400); ok(r.body.fields && r.body.fields.email, 'field error'); });
 });
@@ -77,13 +78,13 @@ t('auth: me, logout (cookie cleared, session dead), change-password (wrong curre
     eq(r.status, 401);
     return c.req('POST', 'auth/change-password', { current_password: 'mock-user-pass-1', new_password: 'short' });
   }).then(function (r) {
-    eq(r.status, 400); ok(r.body.fields.new_password);
+    eq(r.status, 400); ok(/8 to 72/.test(r.body.error));
     return c.req('POST', 'auth/change-password', { current_password: 'mock-user-pass-1', new_password: 'mock-user-pass-1' });
   }).then(function (r) {
     eq(r.status, 400);
     return c.req('POST', 'auth/change-password', { current_password: 'mock-user-pass-1', new_password: 'new-password-1' });
   }).then(function (r) {
-    eq(r.status, 200);
+    eq(r.status, 200); ok(typeof r.body.csrf_token === 'string' && r.body.csrf_token.length > 8, 'a new CSRF token comes with the new session'); c.setCsrf(r.body.csrf_token);
     return client().req('POST', 'auth/login', { email: 'user@mock.test', password: 'new-password-1' });
   }).then(function (r) {
     eq(r.status, 200, 'new password');
@@ -162,7 +163,7 @@ t('cost routes: user gets 403 on prices and on writes to masters; sell-prices is
     }).then(function (r) { eq(r.status, 403); });
   });
 });
-t('users: admin only; create needs a password; exists_in_auth then link_existing; own admin removal refused (sole admin = last admin 409; with 2 admins 400: tests/users-ui.test.js)', function () {
+t('users: admin only; create needs a password; exists_in_auth then link_existing; own admin removal refused', function () {
   var c;
   return as('manager').then(function (m) { return m.req('GET', 'users'); }).then(function (r) { eq(r.status, 403); return as('admin'); }).then(function (cc) {
     c = cc; return c.req('GET', 'users');
@@ -187,7 +188,7 @@ t('users: admin only; create needs a password; exists_in_auth then link_existing
   }).then(function (r) {
     var me = r.body.filter(function (u) { return u.email === 'admin@mock.test'; })[0];
     return c.req('PATCH', 'users/' + me.id, { role: 'manager' });
-  }).then(function (x) { eq(x.status, 409, 'the only admin cannot demote themself: last active admin'); ok(/last active administrator/.test(x.body.error)); });
+  }).then(function (x) { eq(x.status, 400, 'own admin removal'); });
 });
 t('settings: GET for all, PATCH admin with the lock (stale 409 code stale), field errors 400', function () {
   var c, s;
@@ -311,7 +312,7 @@ t('failure injection: x-mock-fail 503 / 422, one-shot /_mock/fail with times, de
     .then(function () { return fetch(base + '/api/_mock/expire', { method: 'POST' }); })
     .then(function () { return c.req('GET', 'customers'); }).then(function (r) { eq(r.status, 401, 'after expire'); });
 });
-t('requests: bad JSON 400, non-JSON content type 400, unknown route 404, wrong method 405, log records calls', function () {
+t('requests: bad JSON 400, non-JSON content type 415, unknown route 404, wrong method 405, log records calls', function () {
   var c;
   return as('admin').then(function (cc) {
     c = cc;
@@ -320,7 +321,7 @@ t('requests: bad JSON 400, non-JSON content type 400, unknown route 404, wrong m
     eq(res.status, 400);
     return c.f(base + '/api/customers', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Requested-With': 'XMLHttpRequest', 'X-Estimator-Company': '1' }, body: 'name=x' });
   }).then(function (res) {
-    eq(res.status, 400);
+    eq(res.status, 415, 'the real API answers 415 for a non-JSON body');
     return c.req('GET', 'nothing/here');
   }).then(function (r) { eq(r.status, 404); return c.req('DELETE', 'bootstrap'); })
     .then(function (r) { eq(r.status, 405); return fetch(base + '/api/_mock/log').then(function (x) { return x.json(); }); })
