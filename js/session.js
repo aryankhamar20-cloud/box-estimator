@@ -216,6 +216,7 @@
       + '</div><div id="cp-err" class="sl-err" role="alert" hidden></div>'
       + '<div class="notice" style="margin-top:10px">This is the same password you use for MySolar 360: changing it here changes it there too.</div>',
       function () { saveChangePassword(); });
+    scrubOnClose = true;
   }
   function cpErr(text) { var e = $('cp-err'); if (!e) { toast(text, 'warning'); return; } e.textContent = text || ''; if (text) e.removeAttribute('hidden'); else e.setAttribute('hidden', ''); }
   function saveChangePassword() {
@@ -256,7 +257,7 @@
      is shown once; it is never stored, never written to a log or to localStorage and is removed from the page when its dialog closes.
      ══════════════════════════════════════════════════════════════════ */
   var usersCache = [];
-  var secretText = '', secretOpen = false;
+  var secretText = '', scrubOnClose = false;
   function selfId() { return String((CURRENT_USER && CURRENT_USER.id) || ''); }
   function numId(id) { return /^[1-9]\d{0,17}$/.test(String(id)) ? Number(id) : id; }
   function fmtWhen(iso) {
@@ -270,7 +271,7 @@
     e.textContent = text || '';
     if (text) e.removeAttribute('hidden'); else e.setAttribute('hidden', '');
   }
-  /* a strong random password for the admin to hand over (never Math.random: without a secure source the field stays empty and the admin types one) */
+  /* a strong random password for the admin to hand over (only crypto.getRandomValues: without a secure source the field stays empty and the admin types one) */
   var PW_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
   function genPassword() {
     var c = (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') ? crypto : null;
@@ -291,7 +292,7 @@
 
   /* ── the one-time password dialog ───────────────────────────────── */
   function showSecret(heading, who, secret) {
-    secretText = secret; secretOpen = true;
+    secretText = secret; scrubOnClose = true;
     var body = Safe.html`<div class="notice">Give this password to <b>${who}</b> in person or over a private channel. It is shown only now and is not saved anywhere.</div>
       <code id="srv-secret" class="srv-secret" aria-label="Temporary password"></code>
       <div class="srv-acct"><button type="button" class="bA" onclick="srvCopySecret()">Copy password</button></div>
@@ -308,9 +309,13 @@
       else fail();
     } catch (e) { fail(); }
   }
+  var PW_FIELDS = ['ua-pw', 'rp-pw', 'srv-secret', 'cp-cur', 'cp-new', 'cp-new2'];
   function scrubSecret() {
     secretText = '';
-    if (secretOpen) { secretOpen = false; var b = $('mo-b'); if (b) b.textContent = ''; }      /* nothing of the password stays in the page after the dialog closes */
+    if (!scrubOnClose) return;
+    scrubOnClose = false;
+    PW_FIELDS.forEach(function (id) { var e = $(id); if (e) { e.value = ''; e.textContent = ''; } });
+    var b = $('mo-b'); if (b) b.textContent = '';                    /* nothing of a password stays in the page after its dialog closes */
   }
   var origCloseMo = window.closeMo;
   if (typeof origCloseMo === 'function') window.closeMo = function () { var r = origCloseMo.apply(this, arguments); scrubSecret(); return r; };
@@ -393,6 +398,7 @@
         <div class="srv-hint">At least 8 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
       </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
+    scrubOnClose = true;
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Add user';
   }
   function srvAddUserSave(link) {
@@ -503,6 +509,7 @@
       <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">At least 8 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
+    scrubOnClose = true;
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Reset password';
   }
   function srvResetSave() {
