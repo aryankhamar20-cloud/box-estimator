@@ -5,6 +5,7 @@
  *   node tools/bench-masters.js                       2,000 products x 30 brands, then 59 brands
  *   node tools/bench-masters.js --products 2000 --brands 59
  *   node tools/bench-masters.js --root <folder with js/>      time another copy of the code (for a before / after comparison)
+ *   node tools/bench-masters.js --only "Price Matrix page|Products"   only the rows whose name contains one of these words
  *   node tools/bench-masters.js --json                machine-readable
  *
  * The REAL js files run in a vm context with a tiny fake DOM (tests/lib-env.js). Every number is the time the HTML builders need in
@@ -23,6 +24,7 @@ function parseArgs(argv) {
     else if (a === '--root') o.root = path.resolve(argv[++i]);
     else if (a === '--json') o.json = true;
     else if (a === '--density') o.density = +argv[++i];
+    else if (a === '--only') o.only = String(argv[++i]).split('|');      // only rows whose name contains one of these words
   }
   return o;
 }
@@ -53,7 +55,9 @@ function runOne(opts, nBrands) {
   env.sb.__d = JSON.stringify(d);
   env.run("(function(){ var d = JSON.parse(__d); DB.brands = d.brands; DB.products = d.products; DB.prices = d.prices; DB.boms = d.boms; DB.customers = d.customers; DB.product_cats = d.cats.slice(); DB.units = ['Nos','Mtr','Set']; DB.bomGroups = ['DCDB']; })();");
   var rows = [];
-  function add(name, kind, fn) { var r = ms(fn); rows.push({ name: name, kind: kind, ms: Math.round(r.ms * 10) / 10, chars: typeof r.out === 'string' ? r.out.length : null }); }
+  function add(name, kind, fn) {
+    if (opts.only && !opts.only.some(function (w) { return name.indexOf(w) >= 0; })) return;
+    var r = ms(fn); rows.push({ name: name, kind: kind, ms: Math.round(r.ms * 10) / 10, chars: typeof r.out === 'string' ? r.out.length : null }); }
   function call(code) { return function () { return env.run(code); }; }
 
   add('Price Matrix page', 'page', call('rPrice()'));
