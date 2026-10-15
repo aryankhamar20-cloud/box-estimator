@@ -216,8 +216,9 @@
     return Store.list('sellPrices').then(function (r) { var m = {}; r.rows.forEach(function (x) { m[x.brand_id + '_' + x.product_id] = num(x.sell_rate); }); SS.sell = m; });
   };
   SS.loadAll = function () {
-    SS.dash = null; SS.pv = null; SS.lastFresh = {};
+    SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
     return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity(), SS.loadSellPrices()]).then(function () {
+      SS.ready = true;
       try { if (typeof _seedUid === 'function') _seedUid(); if (typeof _updateCounts === 'function') _updateCounts(); } catch (e) { /* cosmetic */ }
     });
   };

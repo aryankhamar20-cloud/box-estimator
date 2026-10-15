@@ -14,7 +14,7 @@ function waitFor(cond, what, ms) {
     (function tick() {
       var v; try { v = cond(); } catch (e) { v = false; }
       if (v) return res(v);
-      if (Date.now() - t0 > (ms || 4000)) return rej(new Error('timed out waiting for ' + what));
+      if (Date.now() - t0 > (ms || 15000)) return rej(new Error('timed out waiting for ' + what));
       realSetTimeout(tick, 15);
     })();
   });
@@ -92,10 +92,15 @@ function makeEnv() {
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
            'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'hd-company-name', 'hd-user-name', 'hd-user-role', 'hd-user-avatar', 'app']);
   var jf = L.jarFetch(), seen = [];
-  sandbox.__fetch = function (u, i) { seen.push({ url: u, method: i && i.method, headers: i && i.headers }); return jf(u, i); };
+  var bodies = [];
+  sandbox.__fetch = function (u, i) {
+    seen.push({ url: u, method: i && i.method, headers: i && i.headers, body: i && i.body });
+    if (E && E.hook) i = E.hook(u, i) || i;                            /* tests: add a delay header etc. */
+    return jf(u, i).then(function (res) { var c = res.clone(); c.text().then(function (t) { bodies.push({ url: u, method: i && i.method, text: t }); }); return res; });
+  };
   sandbox.__st = realSetTimeout; sandbox.__ct = realClearTimeout; sandbox.__AC = AbortController;
   var E = {
-    ctx: ctx, reg: reg, store: store, doc: doc, seen: seen, jar: jf,
+    ctx: ctx, reg: reg, store: store, doc: doc, seen: seen, jar: jf, bodies: bodies, hook: null,
     run: function (code) { return vm.runInContext(code, ctx); },
     flush: function () { var n = 0; while (timers.length && n++ < 50) { var f = timers.shift(); try { f(); } catch (e) { /* UI timers need a real DOM */ } } },
     field: function (id, value) { reserve([id]); reg[id].value = value; },

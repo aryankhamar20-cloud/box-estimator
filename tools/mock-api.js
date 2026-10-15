@@ -2,7 +2,7 @@
 /*
  * Box Estimator - in-memory MOCK of the Phase 3 API (docs/phase3/API_CONTRACT.md).        DEV TOOL, never shipped.
  *
- *   node tools/mock-api.js [port]        default 8816
+ *   node tools/mock-api.js [port] [host]  default 8816 on 127.0.0.1 (another loopback address such as 127.0.0.2 gives the browser its own cookie jar)
  *   then open  http://127.0.0.1:8816/?api=1   (the app and the API share ONE origin, so the session cookie works)
  *
  * No dependencies, no database, no files written: everything lives in memory and is re-seeded by POST /api/_mock/reset.
@@ -328,9 +328,9 @@ function start(port, opts) {
   return new Promise(function (resolve, reject) {
     var m = createServer(opts);
     m.server.on('error', reject);
-    m.server.listen(port || 0, '127.0.0.1', function () {
+    m.server.listen(port || 0, (opts && opts.host) || '127.0.0.1', function () {
       var actual = m.server.address().port;
-      resolve({ port: actual, url: 'http://127.0.0.1:' + actual, server: m.server, state: m.state, routes: m.routes, close: function () { return new Promise(function (r) { m.server.closeAllConnections && m.server.closeAllConnections(); m.server.close(function () { r(); }); }); } });
+      resolve({ port: actual, url: 'http://' + ((opts && opts.host) || '127.0.0.1') + ':' + actual, server: m.server, state: m.state, routes: m.routes, close: function () { return new Promise(function (r) { m.server.closeAllConnections && m.server.closeAllConnections(); m.server.close(function () { r(); }); }); } });
     });
   });
 }
@@ -339,7 +339,7 @@ module.exports = { start: start, createServer: createServer, PASSWORDS: PASSWORD
 
 if (require.main === module) {
   var port = parseInt(process.argv[2], 10) || 8816;
-  start(port).then(function (m) {
+  start(port, { host: process.argv[3] || undefined }).then(function (m) {
     console.log('Box Estimator mock API on ' + m.url + '   (app: ' + m.url + '/?api=1)   ' + m.routes().length + ' routes');
     console.log('accounts (fake): admin@mock.test / mock-admin-pass-1 , manager@mock.test / mock-manager-pass-1 , user@mock.test / mock-user-pass-1');
   }, function (e) { console.error('Cannot start on port ' + port + ': ' + e.message); process.exit(1); });

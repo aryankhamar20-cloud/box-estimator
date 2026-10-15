@@ -31,7 +31,7 @@ async function browser(who) {
   var E = H.serverEnv();
   await H.signIn(E, who);
   await H.shim(E);
-  await waitFor(function () { return E.run('SrvSales.dash') !== null && E.run('SrvSales.dash') !== undefined; }, 'sales data loaded');
+  await waitFor(function () { return E.run('SrvSales.ready') === true; }, 'sales data loaded');
   E.run('toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __went.push(p); }; var __went = [];');
   return E;
 }
@@ -188,7 +188,7 @@ t('status, invoice, payments, reversal, void, restore (admin only), purchase ord
   E.run('loadAllNow = 1');
   await E.run('SrvSales.loadAll()');
   E.run('voidQuote(' + JSON.stringify(id) + ')'); E.field('reason-txt', 'Customer cancelled'); E.run('moOk()');
-  await waitFor(function () { return qs(E, id).status === 'void'; }, 'quote void');
+  await waitFor(function () { return qs(E, id).status === 'void' && E.run('DB.invoices.every(function (i) { return i.void; }) && DB.purchases.every(function (p) { return p.void; })'); }, 'quote void with invoice and purchase list');
   eq(E.run('DB.invoices.every(function (i) { return i.void; })'), true, 'the invoice went with it');
   eq(E.run('DB.purchases.every(function (p) { return p.void; })'), true, 'the purchase list went with it');
   eq(E.run('_canSalesAdmin()') && E.run('_isAdmin()'), false);
