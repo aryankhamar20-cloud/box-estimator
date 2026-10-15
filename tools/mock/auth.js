@@ -6,8 +6,12 @@
  *   - a deactivated account, a wrong password and an unknown email all answer the same vague 401 "Incorrect email or password"
  *   - a correct password with NO active company still signs in: active_company_id is the first allowed company (an archived one is opened
  *     read-only) or null; scoped routes then answer 403 "You have not been given access to any company yet" (core)
- *   - the answer is the profile: {id,email,full_name,name,role,can_see_cost,permissions,active_company_id,csrf_token}
- *   - change-password: 200 {ok, csrf_token} with a NEW session id and CSRF token (the old ones stop working); 401 wrong current
+ *   - the answer is the profile: {id,email,full_name,name,role,can_see_cost,permissions,active_company_id,must_change_password,csrf_token}
+ *   - must_change_password (users.js sets it on a created user with a temporary password and on a reset by ANOTHER admin): while it is set EVERY route
+ *     except auth/login, auth/me, auth/logout, auth/change-password answers 403 {error, code:'must_change_password'} (the real index.php gate; here it is
+ *     applied to every route registered by a plugin that loads after this one, i.e. all of them)
+ *   - change-password: 200 {ok, csrf_token} with a NEW session id and CSRF token (the old ones stop working); 401 wrong current;
+ *     it clears must_change_password (state.mockClearFails > 0 makes that step fail once: the answer then carries must_change_password: true)
  *   - last_sign_in_at is kept in state for the Users page only when state.exposeLastSignIn is set (the real list does not carry it yet)
  */
 var crypto = require('crypto');
@@ -23,6 +27,20 @@ module.exports.register = function register(api) {
       HttpErr = api.HttpErr,
       stampNow = api.stampNow;
   var state = api.state;
+  /* the profile carries the flag (core profileOf does not know it); plugins that load later read api.profileOf, so they get this one */
+  var coreProfileOf = api.profileOf;
+  api.profileOf = function (u, sess) { var o = coreProfileOf(u, sess); o.must_change_password = u.must_change_password === true; return o; };
+  profileOf = api.profileOf;
+  /* the gate: every route a LATER plugin registers is wrapped (this plugin's own auth routes are registered with the unwrapped functions) */
+  function gated(handler) {
+    return function (c, p, res) {
+      if (c.user && c.user.must_change_password === true) throw new HttpErr(403, 'Choose a new password before you continue.', { code: 'must_change_password' });
+      return handler(c, p, res);
+    };
+  }
+  var coreRoute = api.route, coreOpenRoute = api.openRoute;
+  api.route = function (method, pattern, handler) { return coreRoute(method, pattern, gated(handler)); };
+  api.openRoute = function (method, pattern, handler) { return coreOpenRoute(method, pattern, gated(handler)); };
   var WINDOW = 15 * 60 * 1000;
   function begin(email, ip) {                                    /* login_throttle_begin: counts this attempt, answers the wait in seconds (0 = go on) */
     var cut = Date.now() - WINDOW;
@@ -85,10 +103,17 @@ module.exports.register = function register(api) {
     if (cur !== u.password) throw new HttpErr(401, 'Your current password is not correct');
     u.password = np;
     clear(u.email);
+    var lockStays = false;
+    if (u.must_change_password === true) {
+      if (state.mockClearFails > 0) { state.mockClearFails--; lockStays = true; }
+      else u.must_change_password = false;
+    }
     var old = state.sessions[c.sess.sid], sid = crypto.randomBytes(24).toString('hex');         /* a fresh session id and CSRF token */
     delete state.sessions[c.sess.sid];
     state.sessions[sid] = { userId: old.userId, companyId: old.companyId, csrf: crypto.randomBytes(16).toString('hex') };
     res.cookie = 'estimator_session=' + sid + '; Path=/; HttpOnly; SameSite=Lax';
-    return { ok: true, csrf_token: state.sessions[sid].csrf };
+    var out = { ok: true, csrf_token: state.sessions[sid].csrf };
+    if (lockStays) out.must_change_password = true;
+    return out;
   });
 };

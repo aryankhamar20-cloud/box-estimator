@@ -501,7 +501,7 @@ function _updateHeaderCompany() { _updateHeaderUser(); }
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
-  ['users','companies','settings','purchase','invoices','price','masters','pricelist'].forEach(function(pg){
+  ['users','companies','settings','purchase','invoices','price','masters','pricelist','profile'].forEach(function(pg){
     var ok = _pageAllowed(pg);
     document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o-app[data-app="'+pg+'"], .o-menu-item[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
@@ -905,6 +905,7 @@ function _pageAllowed(pg) {
     if (SalesUtils.ADMIN_PAGES.hasOwnProperty(pg)) return _userCan('manage_users');
     if (SalesUtils.STAFF_PAGES.hasOwnProperty(pg)) return _userCan('sales_admin');
     if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
+    if (pg === 'profile') return _userCan('edit_profile');       // Company Profile: the server grants edit_profile to admins only (a user and a manager never see it)
     return true;
   }
   if (!SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg)) return false;

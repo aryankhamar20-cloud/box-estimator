@@ -15,7 +15,7 @@ t('login answers the profile and a CSRF token, never a token or key', function (
         $r = $c->login(Env::email($who), Env::PASSWORDS[$who]);
         T::status($r, 200, "$who login");
         $j = $r->json();
-        T::eq(array_keys($j), ['id', 'email', 'full_name', 'name', 'role', 'can_see_cost', 'permissions', 'active_company_id', 'csrf_token'], "$who answer has exactly these keys");
+        T::eq(array_keys($j), ['id', 'email', 'full_name', 'name', 'role', 'can_see_cost', 'permissions', 'active_company_id', 'must_change_password', 'csrf_token'], "$who answer has exactly these keys");
         T::eq($j['active_company_id'], 1, "$who starts in company 1");
         T::eq([$j['role'], $j['can_see_cost'], $j['id']], [$role, $cost, Env::UID[$who]], "$who role and cost flag");
         T::ok(strlen((string) $j['csrf_token']) >= 32, 'csrf token present');
@@ -225,7 +225,7 @@ t('a token Supabase rejects ends the session with 401', function () {
     Env::ctl('expire_tokens', []);
     $r = $c->get('bootstrap');
     T::status($r, 401, 'rejected token');
-    T::contains($r->error(), 'Sign in again', 'asks to sign in again');
+    T::eq($r->error(), 'Your session has ended. Please sign in again.', 'says the session has ended');
     T::status($c->get('auth/me'), 401, 'session destroyed');
 });
 

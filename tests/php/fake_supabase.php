@@ -293,6 +293,7 @@ function insert_row(array &$s, string $table, array $row, array $who): array
         $row['id'] = $row['id'] ?? next_id($s, $table);
     }
     if (in_array($table, ['profiles', 'companies', 'brands', 'products', 'customers', 'pricelists'], true)) { $row += ['is_active' => true]; }
+    if ($table === 'profiles') { $row += ['must_change_password' => false]; }
     $now = stamp($s);
     $row += ['created_at' => $now, 'created_by' => $who['uid'], 'updated_at' => $now, 'updated_by' => $who['uid']];
     if ($table === 'audit_log') {
@@ -479,6 +480,18 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             foreach ($a['p_ids'] as $cid) { if (find_row($s, 'companies', (int) $cid) === null) { throw pt(400, 'PT400', 'One of those companies does not exist.'); } }
             $s['tables']['user_companies'] = array_values(array_filter($s['tables']['user_companies'] ?? [], static fn ($m) => $m['user_id'] !== $a['p_user']));
             foreach (array_unique($a['p_ids']) as $cid) { $s['tables']['user_companies'][] = ['user_id' => $a['p_user'], 'company_id' => (int) $cid]; }
+            return null;
+        case 'set_must_change_password':      // admin: force (or lift) the "choose a new password" lock of one person
+            if ($who['role'] !== 'admin') { throw pt(403, 'PT403', 'Only an administrator can do that.'); }
+            $hit = false;
+            foreach ($s['tables']['profiles'] as &$p) { if ($p['user_id'] === $a['p_user_id']) { $p['must_change_password'] = (bool) $a['p_value']; $hit = true; } }
+            unset($p);
+            if (!$hit) { throw pt(404, 'PT404', 'That login has no Box Estimator access yet.'); }
+            return null;
+        case 'clear_must_change_password':    // self: lifts the caller's own lock (the API calls it right after a successful change)
+            if ($who['role'] === null) { throw pt(403, 'PT403', 'You do not have permission for that.'); }
+            foreach ($s['tables']['profiles'] as &$p) { if ($p['user_id'] === $who['uid']) { $p['must_change_password'] = false; } }
+            unset($p);
             return null;
         case 'create_company':
             if ($who['role'] !== 'admin') { throw new FakeError(403, '42501', 'Only an administrator can create a company.'); }

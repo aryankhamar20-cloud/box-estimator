@@ -155,6 +155,7 @@ final class Guard
             'can_see_cost'      => $role !== self::USER,
             'permissions'       => self::permissions(),
             'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
+            'must_change_password' => ($user['must_change_password'] ?? false) === true,
             'csrf_token'        => Session::csrfToken(),
         ];
     }

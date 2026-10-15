@@ -311,7 +311,7 @@ t('session expiry (401 mid-work): back to the login screen with the reason, the 
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out on 401');
   }).then(function () {
     var h = E.html('login-screen');
-    ok(/Your session ended/.test(h) && /kept as a draft/.test(h), 'reason shown: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 220));
+    ok(/Your session has ended/.test(h) && /kept as a draft/.test(h), 'reason shown: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 220));
     ok(/sl-email/.test(h) && !/PIN/i.test(h));
     eq(E.run('document.getElementById("app").style.display'), 'none');
     var key = 'ms_c1_draft_u' + uid; ok(E.store[key], 'draft slot ' + key + ' missing: ' + Object.keys(E.store).join(','));
@@ -332,7 +332,7 @@ t('session expiry while on the login screen already (second 401) does nothing; a
     E.run('Store.list("companies").catch(function () {}); Store.list("companies").catch(function () {});');
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out');
   }).then(function () {
-    var h = E.html('login-screen'); ok(/Your session ended/.test(h) && !/kept as a draft/.test(h), 'no draft was made: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 120));
+    var h = E.html('login-screen'); ok(/Your session has ended/.test(h) && !/kept as a draft/.test(h), 'no draft was made: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 120));
     var first = h; E.run('onSessionExpired()'); eq(E.html('login-screen'), first, 'second expiry event must not redraw');
   });
 });
@@ -381,7 +381,7 @@ t('change password when the session died in the meantime: back to the login scre
   }).then(function () {
     E.run('moOk()');
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'login screen after expiry');
-  }).then(function () { ok(/Your session ended/.test(E.html('login-screen'))); });
+  }).then(function () { ok(/Your session has ended/.test(E.html('login-screen'))); });
 });
 t('boot: no session = login screen; a live session (page reload) goes straight in; server down = "Cannot reach the server" page, Retry works', function () {
   var E = serverEnv();

@@ -206,7 +206,7 @@ t('API: sign-in rules - X-Requested-With needed, JSON only (415), email shape, t
     eq(r.status, 400); eq(r.body.error, 'Enter your password');
     return c.login('user');
   }).then(function (r) {
-    eq(r.status, 200); eq(Object.keys(r.body).sort(), ['active_company_id', 'can_see_cost', 'csrf_token', 'email', 'full_name', 'id', 'name', 'permissions', 'role']);
+    eq(r.status, 200); eq(Object.keys(r.body).sort(), ['active_company_id', 'can_see_cost', 'csrf_token', 'email', 'full_name', 'id', 'must_change_password', 'name', 'permissions', 'role']);
     eq(r.body.permissions, ['view', 'quote']); eq(r.body.name, 'Uma User');
     var bad = function () { return c.req('POST', 'auth/login', { email: 'manager@mock.test', password: 'wrong-wrong-1' }, { noCompany: true }); };
     return bad().then(bad).then(bad).then(bad);                                     // 4 failures

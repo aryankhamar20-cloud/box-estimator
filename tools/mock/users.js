@@ -11,7 +11,9 @@
  *     admin cannot lose the role (409 {code:'last_admin'}, the database trigger: unreachable through one admin's own call, kept for the race);
  *     the profile is written first, then the memberships (a bad company list leaves the profile change in place, as the real two-step does);
  *     NO "at least one company" rule on PATCH (the SQL allows an empty list)
- *   - reset-password {password 8..72}: sets the shared Auth password; 404 "No such user"; open sessions of that user are NOT ended
+ *   - a NEW login created with a temporary password gets must_change_password = true (not a linked login: it keeps its own password); reset-password sets it
+ *     for the target unless the admin resets their OWN password; the gate itself is in auth.js
+ *   - reset-password {password 8..72}: sets the shared Auth password; 404 "No such user"; open sessions of that user are NOT ended (they are gated at their next call)
  *   - audit rows (create_user, update_user, reset_password) are global (company_id null) and never hold a password
  */
 var ROLES = ['admin', 'manager', 'user'];
@@ -115,7 +117,7 @@ module.exports.register = function register(api) {
       password = state.authOnly[email];
     } else password = vPassword(b.password, 'The new login\'s password', 'password');
     if (cos.some(function (id) { return !state.companies.some(function (co) { return co.id === id; }); })) throw bad('One of those companies does not exist.');
-    var u = { id: uuid(), email: email, full_name: name, role: role, is_active: true, companies: cos, password: password, created_at: stampNow(), last_sign_in_at: null };
+    var u = { id: uuid(), email: email, full_name: name, role: role, is_active: true, companies: cos, password: password, created_at: stampNow(), last_sign_in_at: null, must_change_password: !inAuth };
     state.users.push(u);
     auditGlobal(c, 'create_user', u.id, { email: email, role: role, linked: inAuth });
     return { _status: 201, body: userOut(u) };
@@ -143,13 +145,14 @@ module.exports.register = function register(api) {
     return { ok: true };
   });
   route('POST', 'users/{id}/reset-password', function (c, p) {
-    needAdmin(c);
+    var admin = needAdmin(c);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) throw bad('User id is not valid');
     checkKeys(c.body, ['password']);
     var pw = vPassword(c.body.password, 'The new password', null);
     var u = state.users.filter(function (x) { return x.id === p.id; })[0];
     if (!u) throw notFound('No such user');
     u.password = pw;
+    if (u.id !== admin.id) u.must_change_password = true;                   /* the admin knows it now: the person must replace it (not for the admin's own reset) */
     auditGlobal(c, 'reset_password', p.id, null);                           /* never the password */
     return { ok: true };
   });

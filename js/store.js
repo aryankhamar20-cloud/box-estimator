@@ -11,7 +11,7 @@
  *   Store.upload(entity, id, name, formData, {method, expectStale})   multipart POST (logo, documents): Store.upload('settings', null, 'logo', fd)
  *   Store.preview(quote, {quoteId, reprice})                      server totals (role without cost); latest call wins
  *   Store.useServer(['customers'])  flip entities from the local blob to the server (default: none)
- *   Store.on('busy' | 'error' | 'unauth' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
+ *   Store.on('busy' | 'error' | 'unauth' | 'mustchange' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
  *   Store.guard(buttonOrKey, fn)    disables the button while fn runs; a second click while it runs is ignored
  *   Store.installUI({toast})        global progress bar + error toast (DOM + the app's toast helper)
  *
@@ -21,7 +21,11 @@
  *   - saves of the same record run one after the other; at most 6 requests in flight; an identical save that is already
  *     in flight returns the same promise (a double click cannot create two records)
  *   - only GET is retried (network error / timeout / 502-504); a write that failed is never repeated silently
- *   - a 401 anywhere (except auth/login) ends the session: the 'unauth' event returns the app to the login screen
+ *   - a 401 anywhere (except auth/login) ends the session: the 'unauth' event returns the app to the login screen, with ONE sentence
+ *     (SESSION_ENDED) whatever text the server sent; a 403 is "forbidden" (the server's sentence), a 409 company_changed is "company"
+ *   - a 403 with code must_change_password (a temporary or reset password) emits 'mustchange': the app shows a blocking
+ *     "Choose a new password" dialog; session.mustChange stays true until Store.changePassword succeeds
+ *   - the CSRF token lives ONLY in S.session.csrf (memory): it is never written to localStorage, sessionStorage, a cookie or the URL
  *   - no key of any kind is ever held here: the session cookie is HttpOnly and set by the server
  */
 (function (root, factory) {
@@ -52,6 +56,9 @@
 
   function SupersededError() { ApiError.call(this, -1, 'Replaced by a newer request.'); this.name = 'SupersededError'; this.kind = 'superseded'; }
   SupersededError.prototype = Object.create(ApiError.prototype); SupersededError.prototype.constructor = SupersededError;
+
+  var SESSION_ENDED = 'Your session has ended. Please sign in again.';
+  var MUST_CHANGE = 'must_change_password';
 
   function LocalError(message) { ApiError.call(this, -2, message); this.name = 'LocalError'; this.kind = 'local'; }
   LocalError.prototype = Object.create(ApiError.prototype); LocalError.prototype.constructor = LocalError;
@@ -94,6 +101,7 @@
   /* state                                                                */
   /* ------------------------------------------------------------------ */
   var S = { mode: 'local', apiBase: '/api' };
+  S.SESSION_ENDED = SESSION_ENDED;     /* the one sentence for an ended session (js/session.js shows it on the login screen) */
   var env = {};                 /* injected: fetch, setTimeout, clearTimeout, AbortController, document, toast, local */
   var cfg = { maxInflight: 6, getTimeout: 20000, writeTimeout: 30000, retries: 2, retryDelay: 250 };
   var listeners = {};
@@ -209,6 +217,9 @@
   S.messageFor = function (e) {
     if (!e) return 'Something went wrong.';
     if (e.kind === 'stale') return 'Someone else changed this: reload.';
+    if (e.kind === 'unauth' && e.sessionEnded) return SESSION_ENDED;
+    if (e.kind === 'mustchange') return 'Choose a new password before you continue.';
+    if (e.kind === 'company') return (e.message && e.message !== 'Request failed.') ? e.message : 'You switched company in another tab or window. Reload this page.';
     if (e.kind === 'timeout') return e.write ? 'The server took too long to answer. Your change may not have been saved: reload and check.' : 'The server took too long to answer. Try again.';
     if (e.kind === 'network') return e.write ? 'Cannot reach the server. Your change was not saved.' : 'Cannot reach the server. Check the connection and try again.';
     if (e.status >= 500) return 'The server had a problem. Try again in a moment.';
@@ -267,7 +278,7 @@
     var e = new ApiError(status, msg || (status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Request failed.'), extra);
     if (status === 400 || status === 422) e.kind = 'validation';
     else if (status === 401) e.kind = 'unauth';
-    else if (status === 403) e.kind = 'forbidden';
+    else if (status === 403) e.kind = code === MUST_CHANGE ? 'mustchange' : 'forbidden';
     else if (status === 404) e.kind = 'notfound';
     else if (status === 409) e.kind = /switched company|another tab/i.test(msg) || code === 'company_changed' ? 'company' : 'conflict';
     else if (status === 429) e.kind = 'ratelimit';
@@ -341,7 +352,12 @@
     }).then(function (r) { setBusy(-1); return r; }, function (e) {
       setBusy(-1);
       if (e instanceof SupersededError) throw e;
-      if (e.status === 401 && !o.noAuthEvent) { S.session = null; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
+      if (e.status === 401 && !o.noAuthEvent) { S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
+      else if (e.kind === 'mustchange') {
+        e.toasted = true;                                  /* no red toast: the blocking dialog says it */
+        if (S.session) S.session.mustChange = true;
+        emit('mustchange', { error: e, path: path });        /* every gated call says so; the dialog opens once and ignores the rest */
+      }
       else if (!o.quiet && e.status !== 401) {
         e.toasted = true;
         if (e.kind === 'stale') emit('conflict', { error: e, path: path });
@@ -683,6 +699,7 @@
     }
     return {
       profile: { id: profile.id, email: profile.email || '', full_name: profile.full_name || profile.email || '', role: role },
+      mustChange: !!(profile && profile.must_change_password === true),
       role: role, canSeeCost: canSee, permissions: perms,
       companies: nc.list, activeCompanyId: activeId, canManageCompanies: nc.canManage, csrf: csrf
     };
@@ -732,7 +749,14 @@
     });
   };
   S.changePassword = function (current, next) {
-    return request('POST', 'auth/change-password', { body: { current_password: current, new_password: next }, noCompany: true, noAuthEvent: true, quiet: true })   /* a 401 here = wrong current password, not an expired session */.then(function (r) { return r.data; });
+    return request('POST', 'auth/change-password', { body: { current_password: current, new_password: next }, noCompany: true, noAuthEvent: true, quiet: true })   /* a 401 here = wrong current password, not an expired session */.then(function (r) {
+      var d = r.data || {};
+      if (S.session) {
+        if (typeof d.csrf_token === 'string' && d.csrf_token) S.session.csrf = d.csrf_token;               /* the session id and CSRF token were renewed; memory only */
+        S.session.mustChange = d.must_change_password === true;                                   /* true again = the server could not lift the lock */
+      }
+      return d;
+    });
   };
   S.clearSession = function () { S.session = null; S.boot = null; };
   S.can = function (perm) { return !!(S.session && S.session.permissions.indexOf(perm) >= 0); };

@@ -604,7 +604,8 @@ final class Supabase
         if (preg_match('/^[a-z_][a-z0-9_]*\z/', $function) !== 1) {
             throw new InvalidArgumentException('Not a database function name');
         }
-        $response = self::send('POST', self::base() . '/rest/v1/rpc/' . $function, $args, self::dataHeaders('POST', $token));
+        // A function with no arguments takes an empty JSON OBJECT; json_encode([]) would send an array, which PostgREST refuses.
+        $response = self::send('POST', self::base() . '/rest/v1/rpc/' . $function, $args === [] ? '{}' : $args, self::dataHeaders('POST', $token));
         if ($response['status'] >= 400) {
             self::throwFrom($response);
         }
@@ -677,7 +678,7 @@ final class Supabase
         if ($code === 'PT409') { throw new ConflictError($own ?? 'That conflicts with the current state. Reload and try again.', $own !== null && stripos($own, 'deactivate') !== false ? 'in_use' : ''); }
 
         if ($status === 401 && $code !== '42501') {
-            throw new AuthExpired('Your session has ended. Sign in again.');
+            throw new AuthExpired(Session::ENDED);
         }
         if ($status === 403 || $code === '42501' || str_contains($message, 'row-level security')) {
             throw new PermissionDenied('You do not have permission for that.');
