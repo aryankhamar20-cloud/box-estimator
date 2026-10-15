@@ -1,0 +1,472 @@
+#!/usr/bin/env node
+/* Server-mode login, session and menus (js/session.js + the hooks in js/app.js and js/shell.js), against the mock API.
+   Plain Node:   node tests/login-ui.test.js
+   Same approach as tests/company-access.test.js: the real scripts in one vm context with a small stub browser; the stub parses ids out of
+   innerHTML so the form fields exist after the login screen is drawn. Network calls are REAL (fetch with a cookie jar -> tools/mock-api.js).
+   Covered: login markup (escaped, labels, no PIN), inline errors, show/hide + caps lock, roles x permissions x pages, permission list
+   from the server wins over the role, no PIN / no local user list in server mode, user menu (Change password, Sign out), company switch
+   (last used company, refused companies), session expiry keeps the unsaved estimate and returns to the login screen, sign out,
+   change password, boot (no session / live session / server down + Retry), hostile server data, local mode unchanged. */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+var L = require('./lib-mock.js');
+var ROOT = path.join(__dirname, '..');
+
+setTimeout(function () { console.log('login-ui.test.js: TIMED OUT after 180 s (a hung request?)'); process.exit(1); }, 180000).unref();
+var pass = 0, failed = [], cases = [];
+function t(name, fn) { cases.push({ name: name, fn: fn }); }
+function where() { var l = (new Error().stack || '').split('\n').filter(function (x) { return x.indexOf('login-ui.test.js') >= 0 && x.indexOf('where') < 0 && x.indexOf(' ok ') < 0 && x.indexOf(' eq ') < 0; })[0] || ''; var m = /login-ui\.test\.js:(\d+)/.exec(l); return m ? ' (line ' + m[1] + ')' : ''; }
+function ok(c, m) { if (!c) throw new Error((m || 'assertion failed') + where()); }
+function eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || 'not equal') + where() + '\n      got:      ' + JSON.stringify(a) + '\n      expected: ' + JSON.stringify(b)); }
+var realSetTimeout = setTimeout, realClearTimeout = clearTimeout;
+function sleep(ms) { return new Promise(function (r) { realSetTimeout(r, ms); }); }
+function waitFor(cond, what, ms) {
+  var t0 = Date.now();
+  return new Promise(function (res, rej) {
+    (function tick() {
+      var v; try { v = cond(); } catch (e) { v = false; }
+      if (v) return res(v);
+      if (Date.now() - t0 > (ms || 4000)) return rej(new Error('timed out waiting for ' + what));
+      realSetTimeout(tick, 15);
+    })();
+  });
+}
+
+var base;
+/* ── stub browser ─────────────────────────────────────────────────── */
+function makeEnv() {
+  var reg = {}, timers = [], store = {};
+  function makeEl(id, tag) {
+    var attrs = {};
+    var el = {
+      id: id || '', textContent: '', value: '', checked: false, className: '', title: '', type: '', tagName: String(tag || 'div').toUpperCase(),
+      style: { cssText: '', setProperty: function () {}, removeProperty: function () {} },
+      dataset: {}, children: [], childNodes: [], firstChild: null, firstElementChild: null, parentNode: null,
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+      setAttribute: function (k, v) { attrs[k] = String(v); }, getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      removeAttribute: function (k) { delete attrs[k]; }, hasAttribute: function (k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+      appendChild: function (c) { el.children.push(c); if (c && c.id) reg[c.id] = c; return c; }, removeChild: function () {}, insertBefore: function (c) { return c; },
+      addEventListener: function () {}, removeEventListener: function () {},
+      querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+      closest: function () { return null; }, contains: function () { return false; },
+      focus: function () { doc.activeElement = el; }, blur: function () {}, select: function () {}, click: function () {}
+    };
+    var html = '';
+    Object.defineProperty(el, 'innerHTML', {
+      get: function () { return html; },
+      set: function (v) {
+        html = v == null ? '' : String(v);
+        var re = /<([a-z0-9]+)\b[^>]*?\sid="([^"]+)"[^>]*>/gi, m;      /* ids written by a renderer become elements, fresh like a real re-render */
+        while ((m = re.exec(html))) {
+          var e = makeEl(m[2], m[1]); reg[m[2]] = e;
+          if (/\shidden(\s|>|=|\/)/.test(m[0])) e.setAttribute('hidden', '');
+          var ty = /\stype="([^"]+)"/.exec(m[0]); if (ty) e.type = ty[1];
+        }
+      }, enumerable: true
+    });
+    return el;
+  }
+  function reserve(ids) { ids.forEach(function (i) { if (!reg[i]) reg[i] = makeEl(i); }); }
+  var doc = {
+    readyState: 'loading', title: '',
+    body: makeEl('body'), documentElement: makeEl('html'), head: makeEl('head'), activeElement: null,
+    getElementById: function (i) { return reg[i] || null; },
+    createElement: function (tag) { return makeEl(null, tag); },
+    createTextNode: function (s) { return { textContent: s }; },
+    querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+    addEventListener: function () {}, removeEventListener: function () {}
+  };
+  var sandbox = {
+    console: { log: function () {}, warn: function () {}, error: function () {}, info: function () {} },
+    document: doc,
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; },
+      key: function (i) { return Object.keys(store)[i] || null; }, get length() { return Object.keys(store).length; }
+    },
+    location: { hostname: 'example.test', href: 'http://example.test/', search: '', hash: '' },
+    navigator: { userAgent: 'node' },
+    setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
+    setInterval: function () { return 1; }, clearInterval: function () {},
+    requestAnimationFrame: function (f) { timers.push(f); return 1; },
+    getComputedStyle: function () { return { display: 'block' }; },
+    Image: function () { return {}; }, FileReader: function () { return {}; },
+    URL: { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} },
+    Blob: function () {}, HTMLElement: function () {}, MutationObserver: undefined, open: null,
+    __storeAutoInit: false, addEventListener: function () {}, removeEventListener: function () {}
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  sandbox.askConfirm = function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } if (y) y(); };
+  sandbox.askPrompt = function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); };
+  var ctx = vm.createContext(sandbox);
+  ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'app.js',
+   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'shell.js'].forEach(function (f) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
+  });
+  reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
+           'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'hd-company-name', 'hd-user-name', 'hd-user-role', 'hd-user-avatar', 'app']);
+  var jf = L.jarFetch(), seen = [];
+  sandbox.__fetch = function (u, i) { seen.push({ url: u, method: i && i.method, headers: i && i.headers }); return jf(u, i); };
+  sandbox.__st = realSetTimeout; sandbox.__ct = realClearTimeout; sandbox.__AC = AbortController;
+  var E = {
+    ctx: ctx, reg: reg, store: store, doc: doc, seen: seen, jar: jf,
+    run: function (code) { return vm.runInContext(code, ctx); },
+    flush: function () { var n = 0; while (timers.length && n++ < 50) { var f = timers.shift(); try { f(); } catch (e) { /* UI timers need a real DOM */ } } },
+    field: function (id, value) { reserve([id]); reg[id].value = value; },
+    html: function (id) { return reg[id] ? reg[id].innerHTML : ''; },
+    text: function (id) { return reg[id] ? reg[id].textContent : ''; },
+    hidden: function (id) { return !reg[id] || reg[id].hasAttribute('hidden'); },
+    toasts: function () { return E.run('__toasts.slice()'); },
+    server: function (apiBase) {
+      sandbox.__base = apiBase || (base + '/api');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 });');
+    }
+  };
+  E.run('var __toasts = []; toast = function (m) { __toasts.push(String(m)); }; go = function () {}; checkDraftRestore = checkDraftRestore;');
+  return E;
+}
+function serverEnv() { var E = makeEnv(); E.server(); E.run('wireServerSession()'); return E; }
+function signIn(E, who) {
+  E.run('showLoginScreen()');
+  E.field('sl-email', L.ACCOUNTS[who].email); E.field('sl-pass', L.ACCOUNTS[who].password);
+  E.run('doServerLogin()');
+  return waitFor(function () { return E.run('CURRENT_USER') !== null; }, 'login of ' + who);
+}
+function mockPost(p, body) { return fetch(base + '/api/_mock/' + p, { method: 'POST', body: JSON.stringify(body || {}) }); }
+
+/* ====================================================================== */
+t('login screen: email + password form in markup, labelled, escaped message, NO PIN, no account cards', function () {
+  var E = serverEnv();
+  E.run('showLoginScreen()');
+  var h = E.html('login-screen');
+  ok(/<label[^>]*for="sl-email"[^>]*>Email<\/label>/.test(h) && /<label[^>]*for="sl-pass"[^>]*>Password<\/label>/.test(h), 'labels');
+  ok(/id="sl-email"[^>]*type="email"/.test(h) || /type="email"[^>]*id="sl-email"/.test(h), 'email input');
+  ok(/autocomplete="username"/.test(h) && /autocomplete="current-password"/.test(h), 'autocomplete hints for password managers');
+  ok(/Sign in/.test(h) && /Forgot password\?/.test(h) && /Show/.test(h), 'buttons and link text');
+  ok(!/PIN/i.test(h) && !/login-pin/.test(h) && !/lu-card/.test(h) && !/Choose your account/.test(h), 'PIN prototype elements in the server login');
+  ok(E.hidden('sl-caps') && E.hidden('sl-err') && E.hidden('sl-msg'), 'hints start hidden');
+  E.run('showServerLogin("<img src=x onerror=alert(1)> & \\"quoted\\"")');
+  h = E.html('login-screen');
+  ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('&quot;quoted&quot;') >= 0, 'message not escaped: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 160));
+  ok(!E.hidden('sl-msg'), 'message shown');
+  eq(E.run('document.getElementById("app").style.display'), 'none');
+  return Promise.resolve();
+});
+t('login errors: empty email / password stay on the form with the sentence; wrong password = the vague server sentence, password cleared, email kept; 429 shows the wait', function () {
+  var E = serverEnv();
+  E.run('showLoginScreen()');
+  E.field('sl-email', ''); E.field('sl-pass', ''); E.run('doServerLogin()');
+  eq(E.text('sl-err'), 'Enter your email address.'); ok(!E.hidden('sl-err'));
+  E.field('sl-email', 'nobody-at-all'); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your email address.');
+  E.field('sl-email', 'admin@mock.test'); E.field('sl-pass', ''); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your password.');
+  eq(E.seen.length, 0, 'no request for an incomplete form');
+  E.field('sl-pass', 'definitely-wrong-1'); E.run('doServerLogin()');
+  return waitFor(function () { return E.text('sl-err') === 'Incorrect email or password.'; }, 'wrong password message').then(function () {
+    eq(E.reg['sl-pass'].value, '', 'password must be cleared'); eq(E.reg['sl-email'].value, 'admin@mock.test'); eq(E.run('CURRENT_USER'), null);
+    eq(E.text('sl-submit'), 'Sign in', 'button label restored');
+    var p = Promise.resolve();
+    for (var i = 0; i < 5; i++) p = p.then(function () { E.field('sl-pass', 'wrong-again-12'); E.run('doServerLogin()'); return sleep(120); });
+    return p;
+  }).then(function () {
+    E.field('sl-pass', L.ACCOUNTS.admin.password); E.run('doServerLogin()');
+    return waitFor(function () { return /Too many/.test(E.text('sl-err')); }, '429 message');
+  }).then(function () { eq(E.run('CURRENT_USER'), null, 'a throttled login must not sign in'); });
+});
+t('password field: Show/Hide toggles type, label and aria-pressed; caps-lock hint follows the key state; Forgot password explains how to reset', function () {
+  var E = serverEnv();
+  E.run('showLoginScreen()');
+  eq(E.reg['sl-pass'].type, 'password');
+  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'text'); eq(E.text('sl-toggle'), 'Hide'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'true'); eq(E.reg['sl-toggle'].getAttribute('aria-label'), 'Hide password');
+  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'password'); eq(E.text('sl-toggle'), 'Show'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'false');
+  E.ctx.__capsOn = { getModifierState: function (k) { return k === 'CapsLock'; } }; E.ctx.__capsOff = { getModifierState: function () { return false; } };
+  E.run('slCaps(__capsOn)'); ok(!E.hidden('sl-caps'), 'caps hint should show'); ok(/id="sl-caps"[^>]*>Caps Lock is on\./.test(E.html('login-screen')), 'caps hint text');
+  E.run('slCaps(__capsOff)'); ok(E.hidden('sl-caps'), 'caps hint should hide');
+  eq(E.run('slForgot({ preventDefault: function () {} })'), false);
+  ok(/administrator/i.test(E.text('sl-err')) && !E.hidden('sl-err'));
+  return Promise.resolve();
+});
+t('sign in as each role: CURRENT_USER from the server (no PIN, no local user list), companies from the server, home opened, nothing written to web storage', function () {
+  var roles = [['admin', 2, ['manage_users', 'view_cost']], ['manager', 2, ['view_cost']], ['user', 1, []]];
+  var p = Promise.resolve();
+  roles.forEach(function (r) {
+    p = p.then(function () {
+      var E = serverEnv();
+      return signIn(E, r[0]).then(function () {
+        eq(E.run('CURRENT_USER.role'), r[0]); eq(E.run('CURRENT_USER.server'), true); eq(E.run('CURRENT_USER.email'), L.ACCOUNTS[r[0]].email);
+        eq(E.run('COMPANIES.length'), r[1], 'companies from the server'); eq(E.run('CURRENT_COMPANY_ID'), '1');
+        ok(E.run('Array.isArray(CURRENT_USER.permissions)'), 'permission list');
+        eq(E.run('_userCan("view_cost")'), r[0] !== 'user'); eq(E.run('_userCan("manage_users")'), r[0] === 'admin');
+        eq(E.run('USERS.length'), 0, 'no local user list'); eq(E.run('_usersState'), 'server');
+        eq(E.run('document.getElementById("login-screen").style.display'), 'none'); eq(E.run('document.getElementById("app").style.display'), '');
+        eq(E.text('hd-user-name'), r[0] === 'admin' ? 'Asha Admin' : r[0] === 'manager' ? 'Manoj Manager' : 'Uma User');
+        eq(Object.keys(E.store).filter(function (k) { return /^ms_(users|session|companies)$/.test(k); }), [], 'user/session/company lists must not be written in server mode');
+        ok(E.toasts().some(function (m) { return /Welcome/.test(m); }));
+        eq(E.reg['sl-pass'].value, '', 'password cleared after sign-in');
+        ok(E.seen.filter(function (s) { return /auth\/login/.test(s.url); }).length === 1);
+        ok(!JSON.stringify(E.store).match(/mock-.*-pass/), 'password found in web storage');
+      });
+    });
+  });
+  return p;
+});
+t('pages and menus follow the role AND the server permission list (a list beats the role; a missing permission fails closed)', function () {
+  var E = serverEnv();
+  return signIn(E, 'user').then(function () {
+    ['invoices', 'purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E.run('_pageAllowed("' + pg + '")'), false, 'user: ' + pg); });
+    ['dash', 'build', 'quotes', 'customers'].forEach(function (pg) { eq(E.run('_pageAllowed("' + pg + '")'), true, 'user: ' + pg); });
+    E.run('CURRENT_USER.permissions = ["view", "quote", "edit_masters", "view_cost"]');          // the server grants more than the role matrix
+    eq(E.run('_pageAllowed("masters")'), true); eq(E.run('_pageAllowed("price")'), true); eq(E.run('_pageAllowed("users")'), false); eq(E.run('_pageAllowed("invoices")'), false);
+    E.run('CURRENT_USER.permissions = ["view", "quote", "sales_admin"]'); eq(E.run('_pageAllowed("invoices")'), true); eq(E.run('_pageAllowed("masters")'), false);
+    E.run('CURRENT_USER.role = "admin"; CURRENT_USER.permissions = ["view"]');                  // role says admin, the list says no
+    eq(E.run('_userCan("manage_users")'), false); eq(E.run('_userCan("view_cost")'), false); eq(E.run('_pageAllowed("users")'), false);
+  }).then(function () {
+    var E2 = serverEnv();
+    return signIn(E2, 'admin').then(function () {
+      ['invoices', 'purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist', 'profile'].forEach(function (pg) { eq(E2.run('_pageAllowed("' + pg + '")'), true, 'admin: ' + pg); });
+      eq(E2.run('_userCan("edit_profile") && _userCan("delete_company") && _userCan("delete_masters")'), true);
+    });
+  }).then(function () {
+    var E3 = serverEnv();
+    return signIn(E3, 'manager').then(function () {
+      ['users', 'companies', 'settings'].forEach(function (pg) { eq(E3.run('_pageAllowed("' + pg + '")'), false, 'manager: ' + pg); });
+      ['invoices', 'purchase', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E3.run('_pageAllowed("' + pg + '")'), true, 'manager: ' + pg); });
+      eq(E3.run('_userCan("edit_profile")'), false); eq(E3.run('_userCan("delete_masters")'), false);
+    });
+  });
+});
+t('server mode has no PIN anywhere: createFirstAdmin / doLogin / selectLoginUser / restore do nothing, the users page has no PIN column and cannot add or delete', function () {
+  var E = serverEnv();
+  E.run('showLoginScreen()');
+  E.field('fr-name', 'Intruder'); E.field('fr-pin', '1234'); E.field('fr-pin2', '1234');
+  E.run('createFirstAdmin(); doLogin(); selectLoginUser("x"); restoreUsersFromSafetyCopy();');
+  eq(E.run('USERS.length'), 0); eq(E.run('CURRENT_USER'), null); eq(E.store.ms_users, undefined, 'a user list was created');
+  return signIn(E, 'admin').then(function () {
+    E.run('openAddUser(); openEditUser("x"); _openUserModal(null); deleteUser("x");');
+    eq(E.run('_moOk'), null, 'user dialog opened in server mode');
+    ok(E.toasts().filter(function (m) { return /managed on the server/.test(m); }).length >= 3, E.toasts().join('|'));
+  }).then(function () {
+    E.run('PAGE = "users"');
+    var h = E.run('rManageUsers()'); E.reg.cnt.innerHTML = h;
+    ok(!/PIN/.test(h) && /User Management/.test(h) && /srv-users/.test(h), 'read-only users page');
+    return waitFor(function () { return /manager@mock\.test/.test(E.html('srv-users')); }, 'users list from the server');
+  }).then(function () {
+    var h = E.html('srv-users');
+    ok(/Asha Admin/.test(h) && /Uma User/.test(h) && !/password|PIN/i.test(h), 'rows: ' + h.slice(0, 200));
+    var c = E.run('rManageCompanies()');
+    ok(c.indexOf('openAddCompanyForm') < 0 && c.indexOf('openEditCompany') < 0 && c.indexOf('removeCompany') < 0 && c.indexOf('switchCompany') >= 0, 'companies page is read only + switch');
+    E.run('openAddCompany(); removeCompany("2"); restoreCompany("2"); addCompany("X");');
+    eq(E.run('COMPANIES.length'), 2); eq(E.run('_moOk'), null);
+    ok(E.run('_companyDropdownHTML()').indexOf('co-dd-add') < 0, 'no + Add Company in server mode');
+  });
+});
+t('user menu in server mode: name, role + email, Change password, Sign out (no "Log out"); hostile names stay text', function () {
+  var E = serverEnv();
+  return signIn(E, 'manager').then(function () {
+    E.run('CURRENT_USER.name = "<img src=x onerror=1>"');
+    E.run('toggleUserMenu()');
+    var h = E.html('user-menu');
+    ok(/onclick="openChangePassword\(\)">Change password</.test(h) && /onclick="userLogout\(\)">Sign out</.test(h), h.slice(-300));
+    ok(h.indexOf('Log out') < 0, 'old label'); ok(h.indexOf('manager@mock.test') >= 0, 'email'); ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'name not escaped');
+  });
+});
+t('company switch: the server accepts first, then the screen follows; the last used company is opened at sign-in when allowed; a company the user cannot open is refused before any request', function () {
+  var E = serverEnv();
+  E.store.ms_last_company = '2';
+  return signIn(E, 'manager').then(function () {
+    eq(E.run('CURRENT_COMPANY_ID'), '2', 'last used company'); eq(E.run('Store.session.activeCompanyId'), '2');
+    ok(E.seen.some(function (s) { return /companies\/switch$/.test(s.url); }), 'the switch went through the server');
+    eq(E.text('hd-company-name'), 'Mock Power Co');
+    E.seen.length = 0; E.run('switchCompany("1")');
+    return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '1'; }, 'switch back');
+  }).then(function () {
+    eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, '1'); eq(E.text('hd-company-name'), 'Mock Solar Pvt Ltd', 'header follows the switch');
+    ok(E.toasts().some(function (m) { return /Switched to: Mock Solar/.test(m); }));
+    return signIn(serverEnv(), 'user');
+  }).then(function () {
+    var U = serverEnv(); U.store.ms_last_company = '2';
+    return signIn(U, 'user').then(function () {
+      eq(U.run('CURRENT_COMPANY_ID'), '1', 'a stored company the user may not open is ignored'); U.seen.length = 0;
+      U.run('switchCompany("2")');
+      eq(U.seen.length, 0, 'no request for a company that is not theirs'); eq(U.run('CURRENT_COMPANY_ID'), '1');
+      ok(U.toasts().some(function (m) { return /do not have access/.test(m); }));
+    });
+  });
+});
+t('session expiry (401 mid-work): back to the login screen with the reason, the unsaved estimate is kept as a draft and offered again after signing in', function () {
+  var E = serverEnv();
+  var uid;
+  return signIn(E, 'manager').then(function () {
+    uid = E.run('CURRENT_USER.id');
+    E.run('BLD.boms = [{id: 1, name: "DCDB", qty: 1, items: [{id: 1, pid: "p1", bid: "b1", qty: 2}]}]; BLD.title = "Roof job";');
+    ok(E.run('_bldDirty()'), 'builder should be dirty');
+    return mockPost('expire');
+  }).then(function () {
+    E.run('Store.list("companies").catch(function () {})');                  // any server call after the session died
+    return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out on 401');
+  }).then(function () {
+    var h = E.html('login-screen');
+    ok(/Your session ended/.test(h) && /kept as a draft/.test(h), 'reason shown: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 220));
+    ok(/sl-email/.test(h) && !/PIN/i.test(h));
+    eq(E.run('document.getElementById("app").style.display'), 'none');
+    var key = 'ms_c1_draft_u' + uid; ok(E.store[key], 'draft slot ' + key + ' missing: ' + Object.keys(E.store).join(','));
+    ok(JSON.parse(E.store[key]).bld.boms[0].items.length === 1, 'draft content');
+    eq(E.run('Store.session'), null);
+    E.run('_draftChecked = false');
+    E.field('sl-email', L.ACCOUNTS.manager.email); E.field('sl-pass', L.ACCOUNTS.manager.password); E.run('doServerLogin()');
+    return waitFor(function () { return E.run('CURRENT_USER') !== null; }, 'sign-in again');
+  }).then(function () {
+    eq(E.run('CURRENT_USER.id'), uid, 'same person, same draft slot');
+    E.run('checkDraftRestore()');
+    eq(E.text('mo-h'), 'Unsaved draft found'); ok(/Roof job|1 BOM/.test(E.html('mo-b')), 'draft offered: ' + E.html('mo-b').slice(0, 160));
+  });
+});
+t('session expiry while on the login screen already (second 401) does nothing; a 401 with a clean builder says nothing about a draft', function () {
+  var E = serverEnv();
+  return signIn(E, 'user').then(function () { return mockPost('expire'); }).then(function () {
+    E.run('Store.list("companies").catch(function () {}); Store.list("companies").catch(function () {});');
+    return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out');
+  }).then(function () {
+    var h = E.html('login-screen'); ok(/Your session ended/.test(h) && !/kept as a draft/.test(h), 'no draft was made: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 120));
+    var first = h; E.run('onSessionExpired()'); eq(E.html('login-screen'), first, 'second expiry event must not redraw');
+  });
+});
+t('sign out: the session ends on the server, the login screen returns, an unsaved estimate is kept as a draft', function () {
+  var E = serverEnv();
+  return signIn(E, 'admin').then(function () {
+    E.run('BLD.boms = [{id: 1, name: "B", qty: 1, items: [{id: 1, pid: "p1", bid: "b1", qty: 1}]}]');
+    E.run('userLogout()');
+    eq(E.run('CURRENT_USER'), null); ok(/sl-email/.test(E.html('login-screen')));
+    return waitFor(function () { return E.seen.some(function (s) { return /auth\/logout$/.test(s.url); }); }, 'logout request');
+  }).then(function () { return sleep(60); }).then(function () {
+    ok(Object.keys(E.store).some(function (k) { return /^ms_c1_draft_u/.test(k); }), 'draft kept');
+    return E.run('Store.me()');
+  }).then(function (me) { eq(me, null, 'the cookie must be dead'); });
+});
+t('change password: validation in the dialog, wrong current password stays signed in with an inline sentence, success closes the dialog and the new password works', function () {
+  var E = serverEnv();
+  E.run('var __closed = 0; var __closeMo = closeMo; closeMo = function () { __closed++; };');
+  return signIn(E, 'user').then(function () {
+    E.run('openChangePassword()');
+    eq(E.text('mo-h'), 'Change password'); ok(/id="cp-cur"/.test(E.html('mo-b')) && /MySolar 360/.test(E.html('mo-b')));
+    E.field('cp-cur', ''); E.field('cp-new', 'abcdefgh'); E.field('cp-new2', 'abcdefgh'); E.run('moOk()'); eq(E.text('cp-err'), 'Enter your current password.');
+    E.field('cp-cur', 'x'); E.field('cp-new', 'short'); E.field('cp-new2', 'short'); E.run('moOk()'); ok(/at least 8/.test(E.text('cp-err')));
+    E.field('cp-new', 'longenough1'); E.field('cp-new2', 'longenough2'); E.run('moOk()'); ok(/do not match/.test(E.text('cp-err')));
+    E.field('cp-cur', L.ACCOUNTS.user.password); E.field('cp-new', L.ACCOUNTS.user.password); E.field('cp-new2', L.ACCOUNTS.user.password); E.run('moOk()'); ok(/different/.test(E.text('cp-err')));
+    eq(E.seen.filter(function (s) { return /change-password/.test(s.url); }).length, 0, 'invalid input must not reach the server');
+    E.field('cp-cur', 'not-my-password'); E.field('cp-new', 'brand-new-pass-1'); E.field('cp-new2', 'brand-new-pass-1'); E.run('moOk()');
+    return waitFor(function () { return /current password is not correct/.test(E.text('cp-err')); }, 'wrong current message');
+  }).then(function () {
+    ok(E.run('CURRENT_USER') !== null && E.run('Store.session') !== null, 'wrong current password must not sign the user out'); eq(E.run('__closed'), 0);
+    E.field('cp-cur', L.ACCOUNTS.user.password); E.run('moOk()');
+    return waitFor(function () { return E.run('__closed') === 1; }, 'dialog closed');
+  }).then(function () {
+    ok(E.toasts().some(function (m) { return /Password changed/.test(m); }));
+    eq(E.reg['cp-new'].value, '', 'fields cleared');
+    return fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'user@mock.test', password: 'brand-new-pass-1' }) });
+  }).then(function (r) { eq(r.status, 200, 'the new password works'); });
+});
+t('change password when the session died in the meantime: back to the login screen, not "wrong password"', function () {
+  var E = serverEnv();
+  E.run('closeMo = function () {};');
+  return signIn(E, 'user').then(function () {
+    E.run('openChangePassword()');
+    E.field('cp-cur', L.ACCOUNTS.user.password); E.field('cp-new', 'brand-new-pass-1'); E.field('cp-new2', 'brand-new-pass-1');
+    return mockPost('expire');
+  }).then(function () {
+    E.run('moOk()');
+    return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'login screen after expiry');
+  }).then(function () { ok(/Your session ended/.test(E.html('login-screen'))); });
+});
+t('boot: no session = login screen; a live session (page reload) goes straight in; server down = "Cannot reach the server" page, Retry works', function () {
+  var E = serverEnv();
+  E.run('_initApp()');
+  return waitFor(function () { return /sl-email/.test(E.html('login-screen')); }, 'login screen after boot').then(function () {
+    eq(E.run('CURRENT_USER'), null); eq(E.run('document.getElementById("boot-screen").style.display'), 'none');
+    ok(E.seen.some(function (s) { return /auth\/me$/.test(s.url); }), 'asked the server about the session');
+    ok(!E.seen.some(function (s) { return /bootstrap$/.test(s.url); }));
+    // log in with the same cookie jar, then "reload" = a new page with the same jar
+    return E.run('Store.login("manager@mock.test", "mock-manager-pass-1")');
+  }).then(function () {
+    var R = makeEnv();
+    R.jar = E.jar;
+    R.ctx.__fetch = function (u, i) { R.seen.push({ url: u }); return E.jar(u, i); };
+    R.server();
+    R.run('_initApp()');
+    return waitFor(function () { return R.run('CURRENT_USER') !== null; }, 'reload with a live session').then(function () {
+      eq(R.run('CURRENT_USER.role'), 'manager'); ok(!R.seen.some(function (s) { return /auth\/login/.test(s.url); }), 'no second sign-in');
+      eq(R.run('document.getElementById("boot-screen").style.display'), 'none');
+    });
+  }).then(function () {
+    var D = makeEnv(); D.server('http://127.0.0.1:1/api');                  // nothing listens on port 1
+    D.run('_initApp()');
+    return waitFor(function () { return /Cannot reach the server/.test(D.html('boot-screen')); }, 'server-down page').then(function () {
+      var h = D.html('boot-screen');
+      ok(/id="boot-retry"/.test(h) && />Retry</.test(h) && /internet connection/.test(h), h.slice(0, 300));
+      eq(D.run('document.getElementById("app").style.display'), 'none');
+      D.server();                                                               // the server is back
+      D.run('bootRetry()');
+      return waitFor(function () { return /sl-email/.test(D.html('login-screen')); }, 'login screen after Retry');
+    });
+  });
+});
+t('hostile server data (company, person) is shown as text everywhere: dropdown, header, user menu, users page, companies page, login message', function () {
+  var P = '<img src=x onerror="window.__xss=1">';
+  var E = serverEnv();
+  return signIn(E, 'admin').then(function () {
+    E.ctx.__P = P;
+    E.run('COMPANIES[0].name = __P; CURRENT_USER.name = __P; CURRENT_USER.email = __P; _updateHeaderUser(); toggleUserMenu();');
+    var dd = E.run('_companyDropdownHTML()'), um = E.html('user-menu'), cp = E.run('rManageCompanies()');
+    [dd, um, cp].forEach(function (h) { ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'not escaped: ' + h.slice(0, 160)); });
+    eq(E.reg['hd-company-name'].textContent, P, 'header uses textContent');
+    E.run('showServerLogin(__P)'); ok(E.html('login-screen').indexOf('<img') < 0);
+    eq(E.ctx.__xss, undefined);
+  });
+});
+t('local mode is unchanged: the PIN account list is the login screen, server hooks stay out of the way', function () {
+  var E = makeEnv();
+  E.run('Store.reset(); Store.init({ mode: "local" }); COMPANIES=[{id:"c1",name:"Alpha"}]; USERS=[{id:"ua",name:"Admin",role:"admin",pin:"4821",companyIds:["c1"]}]; _usersState="ok";');
+  E.field('login-screen', ''); E.field('login-users', ''); E.field('login-pin-section', '');
+  E.run('showLoginScreen()');
+  var h = E.html('login-users'); ok(/lu-card/.test(h) && h.indexOf('4821') < 0, 'local account cards: ' + h.slice(0, 100));
+  eq(E.run('_serverMode()'), false);
+  E.run('CURRENT_USER = USERS[0]; CURRENT_COMPANY_ID = "c1"');
+  eq(E.run('_userCan("manage_users")'), true); eq(E.run('_pageAllowed("users")'), true);
+  eq(E.run('_companyDropdownHTML()').indexOf('co-dd-add') >= 0, true, 'admin keeps + Add Company in local mode');
+  E.run('toggleUserMenu()'); ok(/Log out/.test(E.html('user-menu')) && !/Change password/.test(E.html('user-menu')), 'local user menu');
+  return Promise.resolve();
+});
+t('mode wiring: with window.ESTIMATOR_API or on a release (no dev hooks) the page is in server mode; without Store the prototype runs as before', function () {
+  var E = makeEnv();
+  E.run('Store.reset(); Store.init(Store.detectMode({ config: window.ESTIMATOR_API, dev: !!window.__dev, search: "", stored: null }));');
+  eq(E.run('Store.mode'), 'server'); eq(E.run('_serverMode()'), true, 'no config.js and no dev hooks = server');
+  E.run('window.__dev = {}; Store.init(Store.detectMode({ config: window.ESTIMATOR_API, dev: !!window.__dev, search: "", stored: null }));');
+  eq(E.run('Store.mode'), 'local');
+  var N = makeEnv(); N.run('delete window.Store;');
+  eq(N.run('_serverMode()'), false, 'no Store at all = prototype');
+  return Promise.resolve();
+});
+t('source rules: session.js never writes the password or a session to web storage; app.js/session.js/shell.js keep CR-free LF files', function () {
+  var s = fs.readFileSync(path.join(ROOT, 'js', 'session.js'), 'utf8');
+  ok(!/localStorage\.setItem|sessionStorage|document\.cookie/.test(s), 'web storage / cookie access in session.js');
+  ok(s.indexOf('\r') < 0);
+  ['app.js', 'shell.js', 'store.js'].forEach(function (f) { ok(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').indexOf('\r') < 0, f + ' has CR'); });
+  ok(!/innerHTML\s*=\s*[^S\n'`"]/.test(s.replace(/innerHTML = Safe\.html/g, '')), 'innerHTML assigned from something other than Safe.html');
+  return Promise.resolve();
+});
+
+/* ------------------------------------------------------------------ */
+L.startMock().then(function (m) {
+  base = m.url;
+  var chain = Promise.resolve();
+  cases.forEach(function (c) {
+    chain = chain.then(function () { return fetch(base + '/api/_mock/reset', { method: 'POST' }).then(function () { return c.fn(); }); })
+      .then(function () { pass++; }, function (e) { failed.push(c.name + ': ' + (e && e.message)); });
+  });
+  return chain.then(function () { return m.close(); });
+}).then(function () {
+  if (failed.length) { console.log('login-ui.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED'); failed.forEach(function (f) { console.log('  FAIL ' + f); }); process.exit(1); }
+  console.log('login-ui.test.js: ' + pass + ' passed, 0 failed');
+  process.exit(0);
+}, function (e) { console.error(e); process.exit(1); });

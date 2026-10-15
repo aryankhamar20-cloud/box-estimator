@@ -14,6 +14,7 @@ function icon(name, cls) {
 // ── COMPANIES MANAGEMENT PAGE ──────────────────────────────────────
 function rManageCompanies() {
   if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
+  var srv=_serverMode();                   // server mode: the list comes from the server and is read only for now (switching works)
   var cards=COMPANIES.map(function(c){
     var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=SafeUI.initials(c.name);
@@ -24,15 +25,15 @@ function rManageCompanies() {
         +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(c.archived?'<button class="sm bA" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>':(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
-        +'<button class="sm" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>'
-        +(!c.archived&&activeCompanies().length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
+        +(c.archived?(srv?'':'<button class="sm bA" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +(srv?'':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>')
+        +(!srv&&!c.archived&&activeCompanies().length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="flex ic jb mb4">'
       +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
-      +'<button class="bA" onclick="openAddCompanyForm()">+ Add Company</button>'
+      +(srv?'':'<button class="bA" onclick="openAddCompanyForm()">+ Add Company</button>')
     +'</div>'
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'<div class="card" style="padding:14px 16px;background:var(--Alt);border-color:var(--Amd);margin-bottom:16px">'
@@ -44,6 +45,7 @@ function rManageCompanies() {
 function openAddCompanyForm() { _openCompanyModal(null); }
 function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===cid;})||null; _openCompanyModal(c); }
 function _openCompanyModal(c) {
+  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
   openMo('co-mo', c?'Edit Company':'Add Company',
     '<div class="mo-field-group">'
@@ -77,6 +79,8 @@ function _openCompanyModal(c) {
 }
 
 // ── MULTI-COMPANY + MULTI-USER SYSTEM ─────────────────────────────
+/* Server mode (Phase 3): real login + the /api server (js/store.js, js/session.js). In local mode (developer PC) the PIN prototype below is used. */
+function _serverMode() { return typeof Store !== 'undefined' && Store && Store.mode === 'server'; }
 var COMPANIES = [];
 var USERS     = [];
 var CURRENT_COMPANY_ID = '';
@@ -92,7 +96,7 @@ function activeCompanies() { return COMPANIES.filter(function(c){return !c.archi
 /* Optional development extension point: js/dev-hooks.js defines window.__dev on a developer PC only; it is never deployed, so in production every
    hook is absent (no sample data, no dev administrator). */
 function _devHook(name) { try { var d = window.__dev; return d && typeof d[name] === 'function' ? d[name].bind(d) : null; } catch (e) { return null; } }
-function _saveCompanies() { return lsWrite('ms_companies', JSON.stringify(COMPANIES), 'the company list'); }
+function _saveCompanies() { if (_serverMode()) return true; return lsWrite('ms_companies', JSON.stringify(COMPANIES), 'the company list'); }   // server mode: the list belongs to the server
 function _loadCompanies() {
   var res = readJSONKey('ms_companies');
   if (res.ok && Array.isArray(res.value)) COMPANIES = res.value.filter(function(c){ return c && typeof c==='object' && SU.isSafeId(c.id) && c.name; });
@@ -106,7 +110,7 @@ function _loadCompanies() {
   /* the "last company" memory may point at a company that no longer exists (e.g. the company list was rebuilt): forget it */
   try { var _lc=localStorage.getItem('ms_last_company'); if(_lc && !act.some(function(c){return c.id===_lc;})) localStorage.removeItem('ms_last_company'); } catch(e){}
 }
-function _saveUsers() { return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
+function _saveUsers() { if (_serverMode()) return true; return lsWrite('ms_users', JSON.stringify(USERS), 'the user list'); }
 /* Why USERS looks the way it does:  absent = ms_users was never written (first run) | ok | empty = the list exists but holds
    no usable user | bad = unparsable / not a list / storage unreadable.  Only "absent" may show the create-administrator form. */
 var _usersState = 'absent';
@@ -137,6 +141,7 @@ function _restoreSidebarState(){
 function _allowedCompanyIds(user) {
   if (!user || typeof user!=='object') return [];
   var act = activeCompanies().map(function(c){return c.id;});
+  if (user.server===true) { var srv = Array.isArray(user.companyIds) ? user.companyIds : []; return act.filter(function(id){ return srv.indexOf(id)>=0; }); }   // server: the list the server sent (an admin gets every company in it)
   if (SafeUI.role(user.role)==='admin') return act;
   var mine = Array.isArray(user.companyIds) ? user.companyIds : [];
   return act.filter(function(id){ return mine.indexOf(id)>=0; });
@@ -166,14 +171,17 @@ function _closeOverlays() {
 function switchCompany(cid) {
   if (cid===CURRENT_COMPANY_ID) { closeCompanyDropdown(); return; }
   var target = COMPANIES.find(function(c){return c.id===cid;});
-  if (!target || target.archived) { toast('That company is archived.', 'warning'); return; }
+  if (!target) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }      // unknown here = not one of this user's companies
+  if (target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
   if (persistDB()===false || persistCO()===false) {
-    askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _doSwitchCompany(cid); });
+    askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _switchNow(cid); });
     return;
   }
-  _doSwitchCompany(cid);
+  _switchNow(cid);
 }
+/* server mode: the server must accept the switch first (it holds the active company of the session), then the screen follows */
+function _switchNow(cid) { if (_serverMode() && typeof serverSwitchCompany === 'function') serverSwitchCompany(cid); else _doSwitchCompany(cid); }
 function _doSwitchCompany(cid) {
   _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
@@ -183,6 +191,7 @@ function _doSwitchCompany(cid) {
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
   resetPageState();                        // nor its list filters and selections
   _draftChecked = false; setTimeout(checkDraftRestore, 600);   // offer this company's own saved draft, if any
+  _updateHeaderUser();                     // the company name in the header and the tick in the switcher follow the switch
   go('dash'); closeCompanyDropdown();
   var cn=(COMPANIES.find(function(c){return c.id===cid;})||{}).name||cid;
   toast('Switched to: '+cn + (_kept ? ' (unsaved estimate kept as a draft in the previous company)' : ''), _kept ? 4500 : 2000);
@@ -233,12 +242,14 @@ function persistCO() {
   return _saveLogoIfChanged() && ok;
 }
 function addCompany(name,tagline) {
+  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return null; }
   if(!_userCan('delete_company')){toast('Only an admin can add a company.','warning');return null;}
   var id=SU.uuid();
   var c={id:id,name:name||'New Company',tagline:tagline||'',address:'',phone:'',email:'',gstin:'',logoData:''};
   COMPANIES.push(c); _saveCompanies(); return c;
 }
 function removeCompany(cid) {
+  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
   if(!_userCan('delete_company')){toast('Only an admin can remove a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   if (activeCompanies().length<=1 && !c.archived) { toast('Cannot remove the last company.','warning'); return; }
@@ -260,6 +271,7 @@ function removeCompany(cid) {
     }, { ok:'Archive company', width:'480px', tall:false });
 }
 function restoreCompany(cid) {
+  if(_serverMode()){ toast('Companies are managed on the server: this screen is read only for now.','warning'); return; }
   if(!_userCan('delete_company')){toast('Only an admin can restore a company.','warning');return;}
   var c = COMPANIES.find(function(x){return x.id===cid;}); if (!c) return;
   var back=[];
@@ -276,7 +288,7 @@ function toggleCompanyDropdown() {
   var vis=d.style.display==='block'; d.style.display=vis?'none':'block';
   if(!vis){setTimeout(function(){document.addEventListener('click',function _cdd(){d.style.display='none';document.removeEventListener('click',_cdd);},{once:true});},10);}
 }
-function _saveSession() { try{localStorage.setItem('ms_session',JSON.stringify({uid:(CURRENT_USER||{}).id,cid:CURRENT_COMPANY_ID}));}catch(e){} }
+function _saveSession() { if (_serverMode()) return; try{localStorage.setItem('ms_session',JSON.stringify({uid:(CURRENT_USER||{}).id,cid:CURRENT_COMPANY_ID}));}catch(e){} }   // server mode: the session is the server's HttpOnly cookie, nothing is kept here
 function _loadSession() {
   var sess=null, lc='';
   try { var raw=localStorage.getItem('ms_session'); if(raw){ var p=Safe.parseJSON(raw,null); if(p && typeof p==='object') sess=p; } } catch(e){}
@@ -292,6 +304,7 @@ function _loadSession() {
 }
 function _userCan(action) {
   if(!CURRENT_USER) return false;
+  if(CURRENT_USER.server===true && Array.isArray(CURRENT_USER.permissions)) return CURRENT_USER.permissions.indexOf(action)>=0;   // server mode: the server's own list decides (fails closed)
   var role=CURRENT_USER.role||'user';
   if(action==='view_cost') return role==='admin'||role==='manager';
   if(role==='admin') return true;
@@ -307,6 +320,7 @@ function userLogout() {
   _closeOverlays();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
+  if (_serverMode() && typeof serverSignOut === 'function') serverSignOut();      // tell the server (the session cookie dies there)
   var app=document.getElementById('app'); if(app) app.style.display='none';
   showLoginScreen();
 }
@@ -317,6 +331,7 @@ function toggleUserMenu() {
 }
 function showLoginScreen() {
   var app=document.getElementById('app'); if(app) app.style.display='none';
+  if (_serverMode() && typeof showServerLogin === 'function') { showServerLogin(''); return; }     // real email + password login (js/session.js); no PIN in server mode
   var ls=document.getElementById('login-screen');
   if(ls){ls.style.display='flex';_renderLoginUsers();return;}
   var el=document.createElement('div'); el.id='login-screen';
@@ -383,6 +398,7 @@ function _salvageUsers(text) {
   return found;
 }
 function restoreUsersFromSafetyCopy() {
+  if (_serverMode()) return;
   var er=document.getElementById('fr-err');
   function bad(m){ if(er){er.textContent=m;er.style.display='block';} else toast(m,6000,'error'); }
   var copies=_usersSafetyCopies();
@@ -401,6 +417,7 @@ function restoreUsersFromSafetyCopy() {
   bad('No usable administrator was found in the safety copies.');
 }
 function createFirstAdmin() {
+  if (_serverMode()) return;                  // server mode: the first administrator is created by the owner in the database, never in the browser
   var name=((document.getElementById('fr-name')||{}).value||'').trim(), pin=(document.getElementById('fr-pin')||{}).value||'', pin2=(document.getElementById('fr-pin2')||{}).value||'';
   var er=document.getElementById('fr-err');
   function bad(m){ if(er){er.textContent=m;er.style.display='block';} }
@@ -427,6 +444,7 @@ function _renderLoginUsers() {
   }).join('');
 }
 function selectLoginUser(uid) {
+  if (_serverMode()) return;
   _loginSelectedUser=USERS.find(function(u){return u.id===uid;})||null; if(!_loginSelectedUser) return;
   document.querySelectorAll('.lu-card').forEach(function(c){ var on=c.dataset.uid===uid; c.classList.toggle('sel',on); c.setAttribute('aria-pressed',String(on)); });   // selected account highlight
   if(!_loginSelectedUser.pin){_completeLogin(_loginSelectedUser);return;}
@@ -436,6 +454,7 @@ function selectLoginUser(uid) {
   if(pi){pi.value='';pi.focus();} if(er) er.style.display='none';
 }
 function doLogin() {
+  if (_serverMode()) return;
   if(!_loginSelectedUser){toast('Select a user first.','warning');return;}
   var pin=(document.getElementById('login-pin')||{}).value||'';
   if(_loginSelectedUser.pin&&pin!==_loginSelectedUser.pin){
@@ -498,7 +517,7 @@ function _companyDropdownHTML() {
     html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="co-dd-item'+(ia?' on':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
         +'<span class="co-nm">'+esc(c.name)+'</span>'+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
   });
-  if(_userCan('delete_company')){
+  if(_userCan('delete_company') && !_serverMode()){      // server mode: companies are added in the users/companies step
     html+='<div class="dd-sep" role="separator"></div>'
         +'<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
   }
@@ -510,6 +529,7 @@ function openAddCompany() {
   _openCompanyModal(null);        // the same dialog as Companies > Add Company
 }
 function rManageUsers() {
+  if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // read-only list from the server
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">'+svgIcon('lock',32)+'</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
     var ini = SafeUI.initials(u.name);
@@ -545,7 +565,7 @@ function rManageUsers() {
     '</div>'+
   '</div>';
 }
-function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
+function _needAdmin(msg) { if (_serverMode()) { toast('Users are managed on the server: this screen is read only for now.','warning'); return false; } if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }
 function openAddUser(){ if(!_needAdmin()) return; _openUserModal(null);}
 function openEditUser(uid){ if(!_needAdmin()) return; var u=USERS.find(function(u){return u.id===uid;})||null;_openUserModal(u);}
 function _openUserModal(u) {
@@ -862,6 +882,12 @@ function _needSalesAdmin() {
 // Price Matrix, Masters (brands, products, BOM templates) and Price List show cost: admin + manager only (CEO decision 1, 2026-10-14)
 var MASTERS_PAGES = { price: 1, masters: 1, pricelist: 1 };
 function _pageAllowed(pg) {
+  if (CURRENT_USER && CURRENT_USER.server===true && Array.isArray(CURRENT_USER.permissions)) {     // server mode: pages follow the server's permission list
+    if (SalesUtils.ADMIN_PAGES.hasOwnProperty(pg)) return _userCan('manage_users');
+    if (SalesUtils.STAFF_PAGES.hasOwnProperty(pg)) return _userCan('sales_admin');
+    if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
+    return true;
+  }
   if (!SalesUtils.roleCanOpenPage(CURRENT_USER ? CURRENT_USER.role : 'user', pg)) return false;
   if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
   return true;
@@ -5385,6 +5411,16 @@ function _bcRender() {
 
 
 function _initApp() {
+  if (_serverMode() && typeof serverBoot === 'function') {
+    /* server mode: no local user list, no session in the browser. The page shows the loading screen, asks the server whether a session
+       exists, then the login screen or the home menu (js/session.js). The company data is loaded by _completeLogin. */
+    loadUIPrefs();
+    _applyBaseMasters();
+    if (typeof _loadRecent==='function') _loadRecent();
+    if (typeof _restoreSidebarState==='function') _restoreSidebarState();
+    wireServerSession();                                  // progress bar + error toasts + "session ended" -> login screen (js/session.js)
+    serverBoot();
+  } else {
   _loadCompanies();
   _loadUsers();
   _loadSession();
@@ -5399,6 +5435,7 @@ function _initApp() {
   newQuote(true);
   if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
   _updateHeaderCompany();
+  }
   /* the Customer boxes of steps 2 and 3 keep BLD.customerId in step with the typed name (their own handler sets BLD.customer first) */
   document.addEventListener('input', function(e){ var t=e.target; if (t && (t.id==='b-cust' || t.id==='s3-cust')) _custSyncLink(); });
   setTimeout(checkDraftRestore, 800);

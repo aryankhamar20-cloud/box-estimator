@@ -40,7 +40,7 @@ var cp = require('child_process');
 /* Rules (edit here, nowhere else)                                      */
 /* ------------------------------------------------------------------ */
 var INCLUDE_DIRS = ['css', 'js', 'icons', 'img', 'images', 'fonts', 'assets', 'api'];
-var INCLUDE_ROOT_FILES = ['index.html', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
+var INCLUDE_ROOT_FILES = ['index.html', 'config.js', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
 var REQUIRED_FILES = ['index.html'];
 var ALLOWED_EXT = ['.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.txt', '.webmanifest'];
 var ALLOWED_EXT_API = ['.php'];                       /* only below api/ */
