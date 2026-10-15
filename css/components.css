@@ -984,3 +984,5 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
 @media (pointer: coarse), (max-width: 768px) {
   .bA, .sm, .bG, .bT, .bB, .bR, .btn-danger { min-width: 40px; }
 }
+/* a field the server or the form refused (customers editor, aria-invalid set by js/customers.js) */
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 1px 0 0 var(--err); }

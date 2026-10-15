@@ -176,7 +176,7 @@
   function checkFile(file) {
     if (!file) return Promise.resolve({ ok: false, reason: 'Choose a file to attach.' });
     if (!file.size) return Promise.resolve({ ok: false, reason: 'This file is empty.' });
-    if (file.size > MAX_DOC) return Promise.resolve({ ok: false, reason: 'This file is ' + (Math.round(file.size / 104857.6) / 10) + ' MB. The limit is 5 MB.' });
+    if (file.size > MAX_DOC) return Promise.resolve({ ok: false, reason: 'This file is ' + (file.size / 1048576).toFixed(2) + ' MB. The limit is 5 MB.' });
     return head(file).then(function (b) {
       var mime = sniff(b);
       return mime ? { ok: true, mime: mime } : { ok: false, reason: 'Only real PDF, JPG, PNG or WebP files can be attached. This file is something else.' };

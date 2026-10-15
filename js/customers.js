@@ -261,7 +261,7 @@ function _custAfterRender() {
   if (_cwErr && _cwErr.fields) {
     Object.keys(_cwErr.fields).forEach(function (k) {
       var f = _custFieldEl(k), el = f && document.getElementById(f.id);
-      if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err'); if (el.style) el.style.borderColor = 'var(--err)'; }
+      if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err'); }
     });
   }
   if (_cwRO) {
