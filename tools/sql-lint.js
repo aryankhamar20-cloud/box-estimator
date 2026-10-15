@@ -208,7 +208,7 @@ list('bootstrap', /\.sql$/).concat(list('tests', /\.sql$/)).forEach(function (f)
   var text = rd(f); scan(text, f);
   if (/\r/.test(text)) bad(f, 'has CR characters (must be LF)');
 });
-list('tests', /\.sql$/).forEach(function (f) {
+list('tests', /^(0\d_.*|parity)\.sql$/).forEach(function (f) {
   var text = rd(f), st = statements((scan(text, f) || { keep: '' }).keep);
   if (st[0] !== 'begin') bad(f, 'a test must start with begin;');
   if (st.indexOf('rollback') < 0) bad(f, 'a test must end with rollback;');

@@ -41,7 +41,7 @@ M = [
  ("rounding by truncation (parity)", "quotes", "v_unit_sell := round(v_unit_cost * (100 + v_applied) / 100, 2);", "v_unit_sell := trunc(v_unit_cost * (100 + v_applied) / 100, 2);", "parity"),
  ("GST rate 0 turned into 18 (parity)", "quotes", "v_gst_rate := coalesce(v_set.gst_rate, 18);\n  end if;", "v_gst_rate := coalesce(nullif(v_set.gst_rate, 0), 18);\n  end if;", "parity"),
  ("a voided quote number is reused", "core", "do update set last_value = estimator.number_counters.last_value + 1, updated_at = clock_timestamp()\n  returning last_value into v;\n  return v;", "do update set last_value = estimator.number_counters.last_value + 0, updated_at = clock_timestamp()\n  returning last_value into v;\n  return v;", "02"),
- ("anon may call functions", "core", "revoke all on function estimator.auth_role(), estimator.is_active_user(), estimator.is_admin(),\n  estimator.can_manage(), estimator.can_see_cost() from public, anon;", "", "01"),
+ ("anon may call functions (revoke and final sweep removed)", "core", "revoke all on function estimator.people() from public, anon;", "", "01", ("dashboard", "revoke execute on all functions in schema estimator from public, anon;", "")),
  ("one live invoice per quote not enforced", "invoices_pos", "create unique index if not exists est_invoices_live_quote_key on estimator.invoices (quote_id) where void_at is null;", "", "03"),
  ("audit forging allowed", "core", "and action <> all (array['insert', 'update', 'delete', 'create_quote'", "and action <> all (array['zzz', 'create_quote_zzz'", "04"),
  ("user can read other users drafts", "quotes", "r_member || ' and user_id = auth.uid()',", "r_member,", "01"),
@@ -56,7 +56,9 @@ def main():
     migs = sorted(glob.glob(os.path.join(DB, "migrations", "2*.sql")))
     bad = 0
     try:
-        for n, (name, part, old, new, test) in enumerate(M):
+        for n, ent in enumerate(M):
+            name, part, old, new, test = ent[:5]
+            extra = ent[5] if len(ent) > 5 else None
             if flt and flt not in name:
                 continue
             c = dbl.fresh_db(srv, f"mut{n}")
@@ -64,6 +66,8 @@ def main():
             hit = False
             for m in migs:
                 text = dbl.read(m)
+                if extra and extra[0] in os.path.basename(m) and extra[1] in text:
+                    text = text.replace(extra[1], extra[2])
                 if part in os.path.basename(m) and old in text:
                     text = text.replace(old, new)
                     hit = True
