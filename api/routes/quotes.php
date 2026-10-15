@@ -189,10 +189,8 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['expected_updated_at', 'status', 'reason']);
         $status = V::enum($body['status'] ?? null, ['draft', 'sent', 'won', 'lost', 'void'], 'Status');
-        $reason = array_key_exists('reason', $body) ? V::text($body['reason'], 'Reason', 300, $status === 'void') : null;
-        if ($status === 'void' && ($reason === null || $reason === '')) {
-            throw new InvalidArgumentException('Reason is required to void a quote');
-        }
+        $reason = array_key_exists('reason', $body) ? V::text($body['reason'], 'Reason', 300) : null;
+        $reason = $reason === '' ? null : $reason;          // a missing reason for a void is refused by the function with its own sentence
         Http::json(Supabase::rpcJson('set_quote_status', [
             'p_company' => $company, 'p_quote_id' => $id, 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
             'p_status' => $status, 'p_reason' => $reason,

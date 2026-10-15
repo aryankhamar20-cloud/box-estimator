@@ -38,6 +38,7 @@ final class Config
         'APP_ENV',               // 'production' (default) or 'development'
         'ALLOWED_ORIGINS',       // optional, comma list of extra host names accepted as Origin/Referer of a write (behind a proxy)
         'PAGE_SIZE',             // rows per request when a long list is fetched page by page (default 1000 = Supabase's usual cap)
+        'USE_V_PRICELISTS',      // '1': pricelist headers come from estimator.v_pricelists (price_count NULL for a user); off = embedded count fallback
         'USE_V_CUSTOMERS',       // '1' once estimator.v_customers exists (customers + quote_count, doc_count): lists and gets read from it
         'SESSION_IDLE_MINUTES',  // optional: sign a person out after this many minutes without a request (1..1440)
     ];

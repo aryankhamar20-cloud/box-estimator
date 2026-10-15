@@ -26,7 +26,7 @@ return function (Router $r): void {
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . $company, 'limit' => (string) $limit, 'offset' => (string) $offset,
-              'select' => 'id,quote_id,qno,invoice_no,fy,invoice_date,due_date,customer_id,customer_name,title,amount,paid_amount,balance,status,is_overdue,void_at,void_reason,voided_with_quote,updated_at',
+              'select' => 'id,quote_id,qno,invoice_no,fy,seq,invoice_date,due_date,customer_id,customer_name,title,subtotal,freight,other_charges,discount_amount,taxable,gst_rate,gst_amount,grand_total,round_off,amount,quote_saved_at,note,paid_amount,balance,status,is_overdue,overdue_days,void_at,void_reason,voided_with_quote,created_at,updated_at',
               'order' => 'invoice_date.desc,id.desc'];
         if (Http::query('status') !== null) { $f['status'] = 'eq.' . V::enum(Http::query('status'), $statuses, 'Status'); }
         if (Http::query('overdue') === '1') { $f['is_overdue'] = 'is.true'; }

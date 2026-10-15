@@ -307,7 +307,20 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
 {
     $prefer = $_SERVER['HTTP_PREFER'] ?? '';
     $select = $q['select'] ?? null;
-    if ($table === 'v_customers') {          // customers + read-only counters, as the SQL view will be
+    if ($table === 'v_pricelists') {          // pricelists + price_count (NULL for role user), as the SQL view
+        if ($method !== 'GET') { throw new FakeError(405, '42809', 'read-only view'); }
+        $virtual = [];
+        foreach ($s['tables']['pricelists'] ?? [] as $pl) {
+            $pl['price_count'] = can_cost($who) ? count(array_filter($s['tables']['pricelist_prices'] ?? [], static fn ($x) => $x['pricelist_id'] === $pl['id'])) : null;
+            $virtual[] = $pl;
+        }
+        $rows = $virtual;
+        $table = 'pricelists';
+    } elseif ($table === 'v_invoices') {      // the invoices with their derived columns (the seeded rows carry them)
+        if ($method !== 'GET') { throw new FakeError(405, '42809', 'read-only view'); }
+        $rows = $s['tables']['invoices'] ?? [];
+        $table = 'invoices';
+    } elseif ($table === 'v_customers') {          // customers + read-only counters, as the SQL view will be
         if ($method !== 'GET') { throw new FakeError(405, '42809', 'read-only view'); }
         $virtual = [];
         foreach ($s['tables']['customers'] ?? [] as $cu) {
@@ -588,9 +601,11 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 $q = null;
                 foreach ($s['tables']['quotes'] ?? [] as $i => $row) {
                     if ($row['id'] === (int) $a['p_quote_id'] && $row['company_id'] === (int) $a['p_company']) {
-                        if (stale((string) $row['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this quote. Reload it and try again.'); }
-                        if (!in_array($row['status'], ['draft', 'sent'], true)) { throw pt(409, 'PT409', 'A ' . $row['status'] . ' quote cannot be edited.'); }
-                        if ($who['role'] === 'user' && $row['created_by'] !== $who['uid']) { throw pt(403, 'PT403', 'You can edit only your own quotes.'); }
+                        if ($who['role'] === 'user' && $row['created_by'] !== $who['uid']) { throw pt(403, 'PT403', 'You can only change quotes you created.'); }
+                        if (stale((string) $row['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this quote. Reload it and apply your edit again.'); }
+                        if ($row['status'] === 'void') { throw pt(409, 'PT409', 'A void quote cannot be edited. An administrator can restore it first.'); }
+                        if ($row['status'] === 'invoiced') { throw pt(409, 'PT409', 'This quote has an invoice. Void the invoice first, then edit the quote.'); }
+                        if ($who['role'] === 'user' && $row['status'] !== 'draft') { throw pt(403, 'PT403', 'A ' . $row['status'] . ' quote can only be changed by a manager.'); }
                         $s['tables']['quotes'][$i] = array_merge($row, ['_input' => $in, 'title' => $in['title'] ?? $row['title'], 'revision' => $row['revision'] + 1, 'updated_at' => stamp($s)]);
                         $q = $s['tables']['quotes'][$i];
                     }
@@ -604,12 +619,14 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             return null;
         case 'set_quote_status':
             need_member($who, (int) $a['p_company']);
-            $ok = ['draft' => ['sent', 'won', 'lost', 'void'], 'sent' => ['draft', 'won', 'lost', 'void'], 'won' => ['sent', 'void'], 'lost' => ['sent', 'void'], 'invoiced' => [], 'void' => []];
+
             foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
                 if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
                 if (stale((string) $q['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this quote. Reload it and try again.'); }
-                if ($who['role'] === 'user' && !($q['created_by'] === $who['uid'] && $q['status'] === 'draft' && $a['p_status'] === 'sent')) { throw pt(403, 'PT403', 'You can only send your own draft.'); }
-                if (!in_array($a['p_status'], $ok[$q['status']] ?? [], true)) { throw pt(409, 'PT409', 'A ' . $q['status'] . ' quote cannot become ' . $a['p_status'] . '.'); }
+                $valid = in_array($q['status'], ['draft', 'sent', 'won', 'lost'], true) ? $a['p_status'] !== $q['status'] : ($q['status'] === 'invoiced' && $a['p_status'] === 'void');
+                if (!$valid) { throw pt(409, 'PT409', 'This quote is ' . $q['status'] . ' and cannot be changed to ' . $a['p_status'] . '.'); }
+                if ($who['role'] === 'user' && !($q['status'] === 'draft' && in_array($a['p_status'], ['sent', 'void'], true) && $q['created_by'] === $who['uid'])) { throw pt(403, 'PT403', 'Only a manager can change the status of this quote.'); }
+                if ($a['p_status'] === 'void' && ($a['p_reason'] ?? null) === null) { throw pt(400, 'PT400', 'Give a reason for voiding the quote.'); }
                 $s['tables']['quotes'][$i]['status'] = $a['p_status']; $s['tables']['quotes'][$i]['updated_at'] = stamp($s);
                 return quote_json($s, $s['tables']['quotes'][$i], $who);
             }
