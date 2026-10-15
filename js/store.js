@@ -10,7 +10,7 @@
  *   Store.remove(entity, id, {reason, expectedUpdatedAt})        Store.action(entity, id, name, payload, {method})
  *   Store.preview(quote, {quoteId, reprice})                      server totals (role without cost); latest call wins
  *   Store.useServer(['customers'])  flip entities from the local blob to the server (default: none)
- *   Store.on('busy' | 'error' | 'unauth' | 'conflict' | 'offline' | 'saved' | 'removed', fn)  ->  returns an off() function
+ *   Store.on('busy' | 'error' | 'unauth' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
  *   Store.guard(buttonOrKey, fn)    disables the button while fn runs; a second click while it runs is ignored
  *   Store.installUI({toast})        global progress bar + error toast (DOM + the app's toast helper)
  *
@@ -410,7 +410,7 @@
   };
   function localTable(entity) {
     var c = entityCfg(entity);
-    if (!c.local) throw new LocalError('"' + entity + '" is stored on the server only.');
+    if (!c.local) throw new LocalError('Data of type ' + entity + ' is stored on the server only.');
     var db = local.db();
     if (!db) throw new LocalError('The local data is not loaded.');
     if (!Array.isArray(db[c.local])) db[c.local] = [];
@@ -485,7 +485,7 @@
   S.get = function (entity, id) {
     var c = entityCfg(entity);
     if (!S.usesServer(entity)) return viaLocal(function () {
-      if (c.singleton) throw new LocalError('"' + entity + '" is stored on the server only.');
+      if (c.singleton) throw new LocalError('Data of type ' + entity + ' is stored on the server only.');
       var rec = localTable(entity).find(function (r) { return sameId(r.id, id); });
       if (!rec) throw new ApiError(404, 'Not found.', { kind: 'notfound' });
       return rec;
@@ -564,7 +564,7 @@
   S.action = function (entity, id, name, payload, opts) {
     opts = opts || {};
     var c = entityCfg(entity);
-    if (!S.usesServer(entity)) return Promise.reject(new LocalError('"' + name + '" needs the server (entity ' + entity + ' is still local).'));
+    if (!S.usesServer(entity)) return Promise.reject(new LocalError('The action ' + name + ' needs the server, and data of type ' + entity + ' is still local.'));
     var method = (opts.method || 'POST').toUpperCase();
     var path = pathOf(c, id, name);
     if (method === 'GET') return getShared(path, { query: payload, quiet: opts.quiet }).then(function (r) { return stampAll(unwrap(r.data, c.wrap)); });
@@ -653,7 +653,8 @@
     });
   };
   S.logout = function () {
-    var done = function () { S.session = null; S.boot = null; };
+    var mine = S.session;
+    var done = function () { if (S.session === mine) { S.session = null; S.boot = null; } };      /* a new sign-in that already happened is not wiped */
     return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(done, done);
   };
   S.me = function () {
@@ -666,8 +667,8 @@
       throw e;
     });
   };
-  S.bootstrap = function () {
-    return request('GET', 'bootstrap', { noCompany: true, noShare: true }).then(function (r) {
+  S.bootstrap = function (opts) {
+    return request('GET', 'bootstrap', { noCompany: true, noShare: true, quiet: !!(opts && opts.quiet) }).then(function (r) {
       var d = r.data || {};
       var profile = d.profile || d.me || {};
       var csrf = S.session && S.session.csrf;
@@ -685,6 +686,7 @@
       var nc = normCompanies(r.data, String(id));
       if (S.session) { if (nc.list.length) S.session.companies = nc.list; S.session.activeCompanyId = nc.active !== null ? nc.active : String(id); }
       gets = {};
+      emit('company', { id: S.session ? S.session.activeCompanyId : String(id) });
       return S.session;
     });
   };

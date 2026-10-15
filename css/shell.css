@@ -271,6 +271,36 @@ kbd, .cmd-kbd { display: inline-block; font-family: var(--ft); font-size: var(--
 .o-login-foot { text-align: center; margin-top: 24px; font-size: var(--odoo-fs-small); color: var(--o-text3); }
 .o-login-foot b { color: var(--A); font-weight: 500; }
 
+/* ═════════════ SERVER MODE: sign in, loading screen, progress bar (js/session.js, js/store.js) ═════════════ */
+.sl-form .finp { width: 100%; }
+.sl-gap { margin-top: 16px; }
+.sl-pw { position: relative; }
+.sl-pw .finp { padding-right: 64px; }
+.sl-eye { position: absolute; right: 0; top: 0; bottom: 0; min-width: 56px; padding: 0 12px; background: transparent; border: 0; color: var(--o-action); font-size: 13px; font-weight: 500; cursor: pointer; }
+.sl-eye:hover { text-decoration: underline; }
+.sl-caps { margin-top: 6px; font-size: var(--odoo-fs-small); color: var(--o-text3); }
+.sl-err { margin-top: 8px; font-size: 13px; color: var(--err); line-height: 1.4; }
+.sl-msg { margin-bottom: 16px; padding: 8px 12px; font-size: 13px; line-height: 1.4; color: var(--o-text); background: var(--o-action-lt); border: 1px solid var(--o-border); border-radius: var(--r3); }
+.sl-msg.warn { border-color: var(--o-action); }
+.sl-go { width: 100%; margin-top: 16px; }
+.sl-foot { text-align: center; margin-top: 16px; font-size: 13px; }
+.sl-link { color: var(--o-action); text-decoration: none; }
+.sl-link:hover { text-decoration: underline; }
+[hidden].sl-err, [hidden].sl-caps, [hidden].sl-msg { display: none; }
+.boot-screen { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; background: var(--o-bg); padding: var(--safe-t) 16px var(--safe-b); }
+.boot-card { width: min(380px, 100%); text-align: center; background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); padding: 32px; }
+.boot-title { margin-top: 12px; font-size: var(--odoo-fs-h2); font-weight: 500; color: var(--o-heading); }
+.boot-msg { margin: 8px 0 16px; font-size: 14px; color: var(--o-text3); line-height: 1.4; }
+.boot-ico { color: var(--err); display: flex; justify-content: center; }
+.boot-spin { display: inline-block; width: 28px; height: 28px; border: 3px solid var(--o-border); border-top-color: var(--o-action); border-radius: 50%; animation: bootSpin .8s linear infinite; }
+@keyframes bootSpin { to { transform: rotate(360deg); } }
+.st-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100001; background: var(--o-action); transform: scaleX(0); transform-origin: left center; opacity: 0; pointer-events: none; }
+.st-bar.on { opacity: 1; animation: stBar 1.4s ease-in-out infinite; }
+@keyframes stBar { 0% { transform: scaleX(.05); transform-origin: left center; } 50% { transform: scaleX(.7); transform-origin: left center; } 100% { transform: scaleX(1); transform-origin: right center; opacity: .3; } }
+button.is-busy { opacity: .65; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } .st-bar.on { animation: none; transform: scaleX(1); } }
+@media (max-width: 480px) { .o-login { padding: 24px 20px 20px; } .boot-card { padding: 24px 20px; } }
+
 /* ═════════════ RESPONSIVE SHELL ═════════════ */
 @media (max-width: 1199.98px) { .hd-company-chip span { max-width: 140px; } }
 @media (max-width: 991.98px) {

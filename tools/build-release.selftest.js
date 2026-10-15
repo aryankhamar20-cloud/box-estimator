@@ -56,6 +56,26 @@ function has(res, text) { return res.errors.concat(res.warnings).some(function (
 
 console.log('build-release self-test');
 
+/* 0. config.js (runtime config written by the deploy) is shipped when index.html loads it; a missing one is refused */
+(function () {
+  var d = project(function (d) {
+    w(d, 'index.html', '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Box Estimator</title></head><body>\n<script src="config.js"></script>\n<script src="js/app.js"></script>\n</body></html>\n');
+    w(d, 'config.js', 'window.ESTIMATOR_API = { base: "/api" };\n');
+  });
+  var r = run(d);
+  ok(r.ok && r.files.indexOf('config.js') >= 0, 'config.js is in the release when index.html loads it');
+  var html = fs.readFileSync(path.join(d, 'dist', 'index.html'), 'utf8');
+  ok(/config\.js\?v=[0-9a-f]{10}/.test(html), 'config.js is cache-stamped');
+  var d2 = project(function (d) { w(d, 'index.html', '<html><head></head><body><script src="config.js"></script></body></html>'); });
+  ok(!run(d2).ok, 'index.html loading a config.js that is not there is refused');
+  var d3 = project(function (d) {
+    w(d, 'index.html', '<html><head></head><body><script src="config.js"></script></body></html>');
+    w(d, 'config.js', 'window.ESTIMATOR_API = { base: "http://127.0.0.1:8816/api" };\n');
+  });
+  ok(!run(d3).ok, 'a local address inside config.js is refused');
+})();
+
+
 /* 1. clean project builds */
 (function () {
   var d = project();

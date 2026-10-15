@@ -436,9 +436,10 @@
       var u = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
       var ini = SafeUI.initials(u.name);
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var srvMode = typeof _serverMode === 'function' && _serverMode();         // server mode: Change password + Sign out (js/session.js)
       m.innerHTML =
         '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
-        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div></div></div>' +
+        '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + (srvMode && u.email ? ' &middot; ' + escH(u.email) : '') + '</div></div></div>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
@@ -447,7 +448,8 @@
         '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
         '<div class="dd-sep" role="separator"></div>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">Log out</button>';
+        (srvMode ? '<button type="button" class="dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
+        '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
     }
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };
