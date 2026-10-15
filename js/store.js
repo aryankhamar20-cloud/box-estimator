@@ -76,7 +76,10 @@
     users:          { path: 'users', serverOnly: true },
     companies:      { path: 'companies', serverOnly: true },
     settings:       { path: 'settings', singleton: true, serverOnly: true },
-    drafts:         { path: 'drafts', update: 'PUT', keyed: true, serverOnly: true }
+    drafts:         { path: 'drafts', update: 'PUT', keyed: true, serverOnly: true },
+    dashboard:      { path: 'dashboard', singleton: true, serverOnly: true },
+    activity:       { path: 'activity', serverOnly: true },
+    sellPrices:     { path: 'sell-prices', serverOnly: true }
   };
   var SERVER_KEYS = ['id', 'created_at', 'created_by', 'updated_at', 'updated_by'];   /* never sent back with a save */
   var ROLE_PERMS = {

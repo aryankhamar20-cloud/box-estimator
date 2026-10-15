@@ -1005,7 +1005,7 @@ function _updateCounts() {
   var ic = document.getElementById('icnt');       if (ic) ic.textContent = _liveInvoices().length;
 }
 
-const gP   = (bid, pid) => { if(!bid||!pid) return 0; var v=DB.prices[bid+'_'+pid]; return (v!==undefined&&!isNaN(+v))?+v:0; };
+const gP   = (bid, pid) => { if(!bid||!pid) return 0; var v=DB.prices[bid+'_'+pid]; if(v===undefined && typeof SrvSales!=='undefined' && SrvSales.on() && !_canViewCost()){ var sr=SrvSales.sellRate(bid,pid); return sr!==undefined?sr:0; } return (v!==undefined&&!isNaN(+v))?+v:0; };
 const gB   = id => DB.brands.find(b => b.id === id);
 const gPr  = id => DB.products.find(p => p.id === id);
 const gBom = id => DB.boms.find(b => b.id === id);
@@ -1056,10 +1056,11 @@ function numOr(v, d) {
   return isFinite(n) ? n : d;
 }
 /* Default markup % for new quotes (CO.marginDefault is the stored name; 0 is valid). */
-function coMarkupDefault() { return Math.max(0, numOr(CO.marginDefault, 20)); }
+function coMarkupDefault() { if (typeof SrvSales!=='undefined' && SrvSales.on() && !_canViewCost()) return 0; return Math.max(0, numOr(CO.marginDefault, 20)); }
 
 /* Activity log entry: ISO time + user name; the newest 1000 are kept (QA 2, Q2-M6). */
 function log(msg) {
+  if (_serverMode()) return;                    // server mode: the database writes the audit trail (the Activity log reads it)
   if (!Array.isArray(DB.activity)) DB.activity = [];
   SalesUtils.pushLog(DB.activity, SalesUtils.logEntry(msg, CURRENT_USER && CURRENT_USER.name));
 }
@@ -1209,6 +1210,7 @@ function go(pg) {
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
   _afterRender(pg);
+  if (_prevPage !== pg && !_osbFiring && typeof SrvSales !== 'undefined' && SrvSales.on()) setTimeout(function(){ SrvSales.enter(pg); }, 0);   // another person's work shows up
 
   // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
   // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
@@ -1349,7 +1351,7 @@ function rDash() {
   var viewCost = _canViewCost();
   // All dashboard numbers come from one pure function (js/sales-utils.js, tested in tests/sales.test.js):
   // void quotes are ignored, won = won + invoiced, pipeline = draft + sent, markup is weighted.
-  var D  = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
+  var D  = _dashStats();                         // server mode: the figures come from the database (dashboard)
   var St = D.byStatus;
   var invLive = _liveInvoices();
   var invTotal = invLive.reduce(function(s,i){return s+(+i.amount||0);},0);
@@ -1357,6 +1359,8 @@ function rDash() {
   var receivedAmt = invLive.reduce(function(s,i){return s+SalesUtils.invoicePaid(i);},0);
   var overdueList = invLive.filter(function(i){ return _invView(i).overdue; });
   var overdueAmt = overdueList.reduce(function(s,i){return s+SalesUtils.invoiceBalance(i);},0);
+  var invCount = invLive.length;
+  if (_serverMode() && typeof SrvSales !== 'undefined') { var _di = SrvSales.dashInv(); invTotal = _di.total; pendingAmt = _di.pending; receivedAmt = _di.received; overdueAmt = _di.overdueAmt; overdueList = {length:_di.overdueCount}; invCount = _di.count; }
   var showPay = _pageAllowed('invoices');      // admin / manager: the money KPIs come from the invoices
   var ab   = aB();
   var filled = Object.keys(DB.prices).length;
@@ -1368,7 +1372,7 @@ function rDash() {
     {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     cls:'tB'},
     {k:'won',      l:'Won (not yet invoiced)', c:St.won.count,      v:St.won.value,      cls:'tT'},
     {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     cls:'tR'},
-    {k:'invoiced', l:'Invoiced', c:invLive.length,    v:invTotal,          cls:'tP'}
+    {k:'invoiced', l:'Invoiced', c:invCount,    v:invTotal,          cls:'tP'}
   ];
   var recent = _liveQuotes().slice().sort(function(a,b){
     var x = String(b.updatedAt||b.savedAt||b.date||''), y = String(a.updatedAt||a.savedAt||a.date||'');
@@ -1418,7 +1422,7 @@ function rDash() {
     <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="All live invoices">
       <div class="kpi-l">Invoiced (live invoices)</div>
       <div class="kpi-v lg">₹${fmt(invTotal)}</div>
-      <div class="kpi-s"><span class="stat-chip">${invLive.length} invoice${invLive.length!==1?'s':''}</span></div>
+      <div class="kpi-s"><span class="stat-chip">${invCount} invoice${invCount!==1?'s':''}</span></div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
       <div class="kpi-l">Payments pending</div>
@@ -1577,7 +1581,7 @@ function rDash() {
           <canvas id="cv-monthly" width="260" height="150" role="img" aria-label="Won revenue for the last 6 months, bar chart"></canvas>
         </div>
         ${_chartDataBlock('monthly','Won, last 6 months',['Month','Won ₹'],
-          SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), 6, _wonDateOf).map(function(m){
+          _monthsWon(6).map(function(m){
             return [new Date(m.year, m.month, 1).toLocaleString('en-IN',{month:'short', year:'numeric'}), '₹'+fmt(m.value)]; }))}
       </div>
     </div>
@@ -1737,7 +1741,7 @@ function rQuotes() {
     if (canAdmin && q.status==='won') al.push({i:'invoice',l:'Create invoice',f:'createInv',c:'bB'});
     if (q.status==='invoiced' && _pageAllowed('invoices')) al.push({i:'invoice',l:'View invoice',f:'viewQuoteInvoice',c:'bB'});
     if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'bR'});
-    if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:'Delete my draft',f:'hardDeleteDraft',c:'bR'});
+    if (!canAdmin && _canDeleteDraft(q) && !_serverMode()) al.push({i:'void',l:'Delete my draft',f:'hardDeleteDraft',c:'bR'});   // server mode: numbers stay gapless, a draft is voided by a manager
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
     return '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
@@ -1805,6 +1809,7 @@ function updQSt(id, st) {
   }
   var oldSt = q.status;
   if (oldSt === st) return;
+  if (_serverMode()) { SrvSales.setStatus(id, st); return; }
   q.status = st;
   if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
   q.updatedAt = _nowIso();
@@ -1846,7 +1851,7 @@ function voidQuote(id) {
   if (!_needSalesAdmin()) return;
   var q = _byId(DB.quotes, id);
   if (!q || q.status === 'void') return;
-  var chk = SalesUtils.quoteVoidCheck(q, DB.invoices, DB.purchases);      // rules are in js/sales-utils.js (tested)
+  var chk = _serverMode() ? SrvSales.voidPlan(q) : SalesUtils.quoteVoidCheck(q, DB.invoices, DB.purchases);      // rules are in js/sales-utils.js (tested); server mode: the database decides (409 with the reason)
   if (!chk.ok && chk.reason === 'paid') {
     var paid = chk.invoice;
     _infoDialog('Cannot void ' + q.qno,
@@ -1864,7 +1869,7 @@ function voidQuote(id) {
   if (!chk.ok) return;
   var invs = chk.invoices, purs = chk.purchases;
   var neverInvoiced = _quoteInvoices(q).length === 0;
-  var canDelete = q.status === 'draft' && neverInvoiced && !purs.length;
+  var canDelete = q.status === 'draft' && neverInvoiced && !purs.length && !_serverMode();    // server mode: drafts are voided, never deleted
   var intro = 'Void quote <b>' + esc(q.qno) + '</b> (' + esc(q.customer || 'no customer') + ', ₹' + fmt(invoiceAmountFor(q)) + ')?<br>' +
     'It stays in the list marked <i>void</i>, and the number is never reused.' +
     (invs.length ? '<br>Its unpaid invoice <b>' + Safe.raw(invs.map(function(i){return esc(i.no);}).join(', ')) + '</b> will be voided too.' : '') +
@@ -1880,6 +1885,7 @@ function _voidInvoiceRec(inv, reason) {
   inv.status = 'void'; inv.updatedAt = _nowIso();
 }
 function _doVoidQuote(q, reason) {
+  if (_serverMode()) { SrvSales.voidQuote(q, reason); return; }
   q.prevStatus = q.status;        // Restore puts the quote back to this status
   q.status = 'void'; q.voidReason = reason; q.voidedAt = _nowIso(); q.voidedBy = _userName(); q.updatedAt = _nowIso();
   // records voided together with the quote carry voidedWithQuote, so Restore brings back exactly those
@@ -1897,6 +1903,7 @@ function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
 function restoreQuote(id) {
   if (!_isAdmin()) { toast('Only an administrator can restore a voided quote', 'warning'); return; }
   var q = _byId(DB.quotes, id); if (!q) return;
+  if (_serverMode()) { askConfirm('Restore ' + q.qno + '? It goes back to the status it had, with its invoice and purchase lists that were voided with it.', {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ SrvSales.restoreQuote(q); }); return; }
   var plan = SalesUtils.restoreQuotePlan(q, DB.invoices, DB.purchases);
   if (!plan.ok) { toast(plan.error, 'warning'); return; }
   var also = (plan.invoice ? ' Invoice ' + plan.invoice.no + ' comes back too.' : '') + (plan.purchases.length ? ' ' + plan.purchases.length + ' purchase list' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
@@ -1918,6 +1925,7 @@ function _doRestoreQuote(q, plan) {
 function restoreInvoice(id) {
   if (!_isAdmin()) { toast('Only an administrator can restore a voided invoice', 'warning'); return; }
   var inv = _byId(DB.invoices, id); if (!inv) return;
+  if (_serverMode()) { askConfirm('Restore invoice ' + inv.no + '? Its quote becomes "invoiced" again.', {title:'Restore invoice', okLabel:'Restore invoice', danger:true}, function(){ SrvSales.restoreInvoice(inv); }); return; }
   var q = _byId(DB.quotes, inv.qid);
   var chk = SalesUtils.restoreInvoiceCheck(inv, q, DB.invoices);
   if (!chk.ok) { toast(chk.error, 'warning'); return; }
@@ -1934,6 +1942,7 @@ function _doRestoreInvoice(inv, q) {
 }
 // Only a DRAFT that never had an invoice (and no purchase list) can be removed completely.
 function hardDeleteDraft(id) {
+  if (_serverMode()) { voidQuote(id); return; }          // server mode: a draft is voided with a reason (numbers stay gapless), never deleted
   var q = _byId(DB.quotes, id);
   if (!q) return;
   if (!_canSalesAdmin() && !_canDeleteDraft(q)) { toast('You can delete only draft quotes you created', 'warning'); return; }
@@ -1966,6 +1975,7 @@ function genPur(qid) {
 function _genPurGo(q) {
   var qid = q.id;
   if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Purchase list exists for '+q.qno); go('purchase'); return; }
+  if (_serverMode()) { SrvSales.createPO(q); return; }
   /* Quantity to buy = item qty x BOM qty (x5 boxes needs 5x the parts). Cost rate comes from the quote's
      frozen snapshot (cr override or frozen rate), not today's price matrix. Same product+brand+rate lines merge. */
   var boms = (q.boms && q.boms.length) ? q.boms : [{qty:1, items:(q.items||[])}];
@@ -2078,7 +2088,7 @@ function rPurchase() {
       '<div class="pur-card-hdr">'+
         '<div class="f1">'+
           '<div class="flex ic g2 mb1">'+
-            '<span class="mono fw6 tA">'+esc(pur.qno)+'</span>'+
+            '<span class="mono fw6 tA">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':'')+
             '<span class="tag">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+
           '</div>'+
@@ -2133,6 +2143,7 @@ function markPoReviewed(id) {
   if (!_needSalesAdmin()) return;
   var pur = _byId(DB.purchases, id);
   if (!pur || pur.void || !pur.quoteChanged) return;
+  if (_serverMode()) { SrvSales.reviewed(pur); return; }
   delete pur.quoteChanged; delete pur.quoteChangedAt;
   pur.reviewedAt = _nowIso(); pur.reviewedBy = _userName();
   pur.updatedAt = _nowIso();
@@ -2151,6 +2162,7 @@ function setPurRcvd(id, ii, val) {
   n = qtyIsDecimal(it.pid) ? round2(n) : Math.round(n);
   var ordered = +it.qty || 0;
   if (n > ordered) { n = ordered; toast('Received cannot be more than ordered (' + ordered + ')', 'warning'); }
+  if (_serverMode()) { SrvSales.setReceived(pur, ii, n); return; }
   it.rcvd = n;
   pur.updatedAt = _nowIso();
   persistDB(); go('purchase');
@@ -2171,6 +2183,7 @@ function voidPurchase(id) {
     intro: 'Void the purchase list for <b>' + esc(pur.qno) + '</b> (' + esc(pur.customer||'—') + ')? It stays on record, marked void.',
     okLabel: 'Void purchase list',
     onOk: function(reason) {
+      if (_serverMode()) { SrvSales.voidPO(pur, reason); return; }
       pur.void = true; pur.voidReason = reason; pur.voidedAt = _nowIso(); pur.updatedAt = _nowIso();
       log('Voided purchase list ' + pur.qno + ' — ' + reason);
       _updateCounts(); persistDB(); go('purchase');
@@ -2181,7 +2194,11 @@ function voidPurchase(id) {
 
 function printPO(id) {
   if (!_needPage('purchase')) return;
+  if (_serverMode()) { Store.get('purchaseOrders', id).then(function(raw){ _printPODoc(SrvSales.mapPO(raw)); }, function(e){ SrvSales.fail(e); }); return; }   // printed from the SAVED record
   const pur = DB.purchases.find(p=>p.id==id); if(!pur) return;
+  _printPODoc(pur);
+}
+function _printPODoc(pur) {
   function line(it){ return round2((+it.qty||0)*(+(it.pRate!==undefined?it.pRate:it.rate)||0)); }
   const tot = round2(pur.items.reduce((s,i)=>s+line(i),0));
   const rows = pur.items.map((it,i)=>{
@@ -2225,6 +2242,7 @@ function createInv(qid) {
   if (q.status !== 'won') { toast('Mark the quote as Won before invoicing', 'warning'); return; }
   var amount = invoiceAmountFor(q);
   if (!(amount > 0)) { toast('The quote total is ₹0 — nothing to invoice', 'warning'); return; }
+  if (_serverMode()) { SrvSales.createInvoice(q); return; }      // the server allocates INV/<FY>/<seq> and freezes the amount
   // Number: INV/<financial year>/<seq>. Counter lives with the company data, only grows, void keeps its number.
   _ensureCounters();
   var date = today();
@@ -2435,7 +2453,11 @@ function _invDetailHtml(inv) {
 }
 function openInvoice(id) {
   if (!_needPage('invoices')) return;
+  if (_serverMode()) { SrvSales.openInvoice(id, _openInvoiceDlg); return; }       // the whole invoice with its payments, fresh from the server
   var inv = _byId(DB.invoices, id); if (!inv) return;
+  _openInvoiceDlg(inv);
+}
+function _openInvoiceDlg(inv) {
   _openInvId = inv.id;
   var canAdmin = _canSalesAdmin();
   openMo('Invoice ' + inv.no, _invDetailHtml(inv), null);
@@ -2446,7 +2468,7 @@ function openInvoice(id) {
   setTimeout(function(){ setMoSize('md'); }, 30);
 }
 function _refreshInvoiceViews(inv) {
-  persistDB();
+  if (!_serverMode()) persistDB();
   _updateCounts();
   if (_openInvId !== null && _eqId(_openInvId, inv.id) && document.getElementById('mo').classList.contains('on')) {
     var b = document.getElementById('mo-b'); if (b) b.innerHTML = _invDetailHtml(inv);
@@ -2463,6 +2485,10 @@ function addInvPayment(id) {
   var note = String((document.getElementById('pay-note')||{}).value || '').trim();
   var chk  = SalesUtils.checkPayment(inv, amt);
   if (!chk.ok) { toast(chk.error + (chk.balance !== undefined ? ' (₹' + fmt2(chk.balance) + ')' : ''), 'warning'); return; }
+  if (_serverMode()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today() || date < String(inv.date || '')) { toast('The payment date must be between the invoice date and today', 'warning'); return; }
+    SrvSales.addPayment(inv, {paid_on: date, amount: amt, mode: mode, note: note.slice(0, 300)}); return;
+  }
   inv.payments = inv.payments || [];
   inv.payments.push({ id:SalesUtils.nextPaymentId(inv), date:date, amount:amt, mode:mode, note:note, by:_userName() });   // id unique inside the invoice
   _syncInv(inv);
@@ -2486,6 +2512,7 @@ function reversePayment(id, pid) {
     onOk: function(note) {
       var r = SalesUtils.buildReversal(inv, pid, note, today(), _userName());
       if (!r.ok) { toast(r.error, 'warning'); openInvoice(inv.id); return; }
+      if (_serverMode()) { SrvSales.reversePayment(inv, pid, note); return; }
       inv.payments.push(r.entry);
       _syncInv(inv);
       log('Payment reversed on ' + inv.no + ': ₹' + fmt2(p.amount) + ' — ' + r.entry.note);
@@ -2500,6 +2527,7 @@ function markInvoicePaid(id) {
   var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
   var bal = SalesUtils.invoiceBalance(inv);
   if (!(bal > 0)) { toast('Invoice is already paid'); return; }
+  if (_serverMode()) { SrvSales.addPayment(inv, {paid_on: today(), amount: bal, mode: 'Other', note: 'Marked paid'}); return; }
   inv.payments = inv.payments || [];
   inv.payments.push({ id:SalesUtils.nextPaymentId(inv), date:today(), amount:bal, mode:'Other', note:'Marked paid', by:_userName() });
   _syncInv(inv);
@@ -2511,6 +2539,8 @@ function setInvDue(id, val) {
   if (!_needSalesAdmin()) return;
   var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) { toast('Pick a valid due date', 'warning'); return; }
+  if (val < String(inv.date || '')) { toast('The due date cannot be before the invoice date', 'warning'); _refreshInvoiceViews(inv); return; }
+  if (_serverMode()) { SrvSales.setDue(inv, val); return; }
   inv.dueDate = val; inv.updatedAt = _nowIso();
   _refreshInvoiceViews(inv);
 }
@@ -2526,6 +2556,7 @@ function voidInvoice(id) {
     intro: 'Void invoice <b>' + esc(inv.no) + '</b> (' + esc(inv.customer||'—') + ', ₹' + fmt(inv.amount) + ')? The number stays on record and is never reused. The quote goes back to Won.',
     okLabel: 'Void invoice',
     onOk: function(reason) {
+      if (_serverMode()) { SrvSales.voidInvoice(inv, reason); return; }
       _voidInvoiceRec(inv, reason);
       var q = _byId(DB.quotes, inv.qid);
       if (q && q.status === 'invoiced' && !_invFor(q)) { q.status = 'won'; q.updatedAt = _nowIso(); }
@@ -2541,8 +2572,17 @@ function voidInvoice(id) {
    Falls back to the linked quote's snapshot; never reads live cost rates or today's price matrix. */
 function printInv(id) {
   if (!_needPage('invoices')) return;
+  if (_serverMode()) {                      // printed from the SAVED invoice and its saved quote
+    Store.get('invoices', id).then(function(raw){
+      var inv = SrvSales.mapInvoice(raw);
+      return Store.get('quotes', inv.qid).then(function(sq){ var q = SrvSales.putQuote(sq); if (Math.abs(invoiceAmountFor(q) - inv.amount) > 0.004) q = null; _printInvDoc(inv, q); }, function(){ _printInvDoc(inv, null); });
+    }, function(e){ SrvSales.fail(e); });
+    return;
+  }
   var inv = DB.invoices.find(function(i){return i.id==id;}); if(!inv) return;
-  var q   = _byId(DB.quotes, inv.qid);
+  _printInvDoc(inv, _byId(DB.quotes, inv.qid));
+}
+function _printInvDoc(inv, q) {
 
   var boms = null, T = null;
   if (inv.boms && inv.boms.length && inv.totals) { boms = inv.boms; T = inv.totals; }
@@ -3110,6 +3150,7 @@ function bomsForTotals(boms) {
 }
 function calcQuoteTotals(src) {
   src = src || BLD || {};
+  if (src === BLD && typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) { var _pv = SrvSales.previewTotals(); if (_pv) return _pv; }   // role without cost: the server's figure when it has arrived
   return computeTotals(bomsForTotals(src.boms), totalsOpts(src));
 }
 function calcAllBoms() {
@@ -3167,6 +3208,7 @@ function setBomMargin(idx,val){
   if(BLD.boms[idx]){
     var blank=(val===''||val===null||val===undefined||isNaN(+val));
     var n=blank?null:Math.max(0,Math.min(100,+val));
+    if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
     if(!blank&&n!==+val){ _showClamped(n); toast('Markup is limited to 0-100%','warning'); }
   }
@@ -3176,8 +3218,9 @@ function setBomMargin(idx,val){
 function setBomQty(idx, val, fromInput) {
   if (!BLD.boms[idx]) return;
   if (fromInput && (val === '' || isNaN(+val) || +val < 1)) return;   /* wait until a valid number is typed */
-  var newQty = Math.min(QTY_MAX, Math.max(1, Math.round(+val) || 1));
-  if (!fromInput && +val !== newQty) { _showClamped(newQty); if (+val > QTY_MAX) toast('Maximum quantity is 1,000,000', 'warning'); }
+  var _bqMax = _serverMode() ? 10000 : QTY_MAX;
+  var newQty = Math.min(_bqMax, Math.max(1, Math.round(+val) || 1));
+  if (!fromInput && +val !== newQty) { _showClamped(newQty); if (+val > _bqMax) toast('Maximum number of boxes is ' + fmt(_bqMax), 'warning'); }
   bldSnapDebounced('Set BOM qty');
   BLD.boms[idx].qty = newQty;
   // Sync the DOM input value so +/- buttons show correct number (not while typing)
@@ -3288,6 +3331,7 @@ function applyRefreshPrices(clearOverrides){
   var costBefore=calcQuoteTotals(BLD).cost;
   bldSnap('Refresh prices');
   plan.changes.forEach(function(c){c.it.cr=c.cr;c.it.rate=c.rate;});
+  if (_serverMode() && _canViewCost()) BLD._reprice = true;      // saved with the "re-price" action: the server re-reads the matrix for the rows without a hand-typed rate
   var costAfter=calcQuoteTotals(BLD).cost;
   go('build');
   var parts=[plan.changed+' row'+(plan.changed===1?' now uses':'s now use')+' a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
@@ -3609,6 +3653,13 @@ function s1Preview(tmplId){
 /* ═══════════════════════════════════════════════════════════
    STEP 2: BOM EDITOR (MULTI-BOM)
 ═══════════════════════════════════════════════════════════ */
+/* Quote No. box: local mode as before. Server mode: the server numbers the quote at the first save; admin / manager may type a number on a NEW quote; a saved number is fixed. */
+function _qnoAttrs() {
+  if (!_serverMode()) return '';
+  var saved = BLD._origId !== undefined && BLD._origId !== null;
+  if (saved || !_userCan('sales_admin')) return ' readonly placeholder="Auto (set when saved)" title="The number is given by the server when the quote is saved"';
+  return ' placeholder="Auto (set when saved)" maxlength="40" title="Leave empty for the next number. A typed number never moves the counter."';
+}
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
   if(!BLD.boms||!BLD.boms.length){
@@ -3644,9 +3695,9 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var iMgn=(r.mr!==null&&r.mr!==undefined)?r.mr:bomMgn;
     var rowSell=r.sell;
     // Build brand opts with price-awareness
-    var pricedB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]!==undefined;});
-    var otherB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]===undefined;});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
+    var pricedB=ab.filter(function(b){return _hasPrice(b.id,r.pid);});
+    var otherB=ab.filter(function(b){return !_hasPrice(b.id,r.pid);});
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,r.pid)+'</option>';}).join('')+'</optgroup>':'')+
       (otherB.length?'<optgroup label="No price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
@@ -3702,7 +3753,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="card p4 mb3">'+
         '<div class="lbl mb2">Quotation Details</div>'+
         '<div class="gr3 g2 mb2 bld-hdr-grid">'+
-          '<div><label class="lbl" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'" oninput="BLD.qno=this.value"></div>'+
+          '<div><label class="lbl" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
           '<div><label class="lbl" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
             '<div class="field-hint" id="b-dt-fmt">'+esc(fmtDate(BLD.date))+'</div></div>'+
           '<div><label class="lbl" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
@@ -3717,7 +3768,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           bomTabsHtml()+
         '</div>'+
         '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>'+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
@@ -3765,6 +3816,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
 /* ═══════════════════════════════════════════════════════════
    STEP 3: PRICING & TERMS (FIXED FOR MULTI-BOM)
 ═══════════════════════════════════════════════════════════ */
+function _hasCostUI() { return !(_serverMode() && !_canViewCost()); }     // server mode: re-pricing needs the price matrix, which a role without cost does not hold
 function bldGstRate() { return totalsOpts(BLD).gstRate; }
 function gstLabel() { return 'Add GST @ ' + bldGstRate() + '%'; }
 /* Text under the GST checkbox. The rate is FROZEN on the quote when it is saved; if the company rate is different now, say so (QA 1, Q1-6). */
@@ -3778,7 +3830,7 @@ function _gstRateNote() {
   var el = document.getElementById('s3-gst-note'); if (!el) return;
   el.textContent = gstNoteText();
   var co = coGstRate();
-  if (bldGstRate() === co) return;
+  if (bldGstRate() === co || _serverMode()) return;
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'sm'; b.id = 's3-gst-use'; b.style.marginLeft = '8px';
   b.textContent = 'Use ' + co + '%';
@@ -3989,7 +4041,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<span>NET PAYABLE</span>'+
           '<span class="mono net-pay-v" id="sf">\u20b9'+fmtm(T.payable)+'</span>'+
         '</div>'+
-        '<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>'+
+        (_hasCostUI()?'<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>':'')+
         '<div class="step-foot">'+
           '<button type="button" class="sm" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
@@ -4005,6 +4057,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 /* Charges / discount setters: update the numbers only - never re-render rows or touch the focused input. */
 function setCharge(key, val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
+  if (_serverMode()) n = Math.min(9999999999.99, round2(n));          // the database refuses more than 2 decimals
   if (BLD[key] !== n) bldSnapDebounced('Set ' + key);         // before the change, so Ctrl+Z brings back what was typed over; the change event after typing changes nothing and adds no step
   BLD[key] = n;
   autoSaveSchedule();
@@ -4017,6 +4070,7 @@ function setCharge(key, val, commit) {
 function setDiscount(val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
   if (BLD.discType !== 'amount') n = Math.min(n, 100);
+  if (_serverMode()) n = Math.min(9999999999.99, round2(n));
   if (BLD.discount !== n) bldSnapDebounced('Set discount');
   BLD.discount = n;
   autoSaveSchedule();
@@ -4119,7 +4173,7 @@ function rStep4() {
           '<div class="tx-sm tx-m">'+esc(CO.tagline)+' \u00b7 '+esc((CO.address||'').split(',')[0])+'</div></div>'+
         '<div class="tx-r">'+
           '<div class="s4-doc">QUOTATION</div>'+
-          '<div class="mono tA">'+esc(BLD.qno)+'</div>'+
+          '<div class="mono tA">'+esc(BLD.qno||'(new)')+'</div>'+
           '<div class="tx-sm tx-m">'+esc(fmtDate(BLD.date))+'</div>'+
         '</div>'+
       '</div>'+
@@ -4190,6 +4244,7 @@ function refreshPerBomPrices() { updSum(); }
 /* Live totals refresh. Only changes TEXT / visibility of elements that already exist (no re-render), so typing
    in Freight / Other / Discount / BOM qty / markup never loses focus. All numbers come from computeTotals. */
 function updSum() {
+  if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) SrvSales.schedulePreview();     // newest request wins; the figure below is provisional until it arrives
   var all = calcAllBoms();
   var T = all.totals;
   var R = function (n) { return '₹' + fmtm(n); };
@@ -4264,6 +4319,7 @@ function onQty(id,val){
   }
   var clamped=false;
   if(n>QTY_MAX){ n=QTY_MAX; clamped=true; }
+  if(_serverMode()&&n>999999.999){ n=999999.999; clamped=true; }
   if(it.qty!==normQty(it.pid,n)) bldSnapDebounced('Set qty');
   it.qty=normQty(it.pid,n);
   if(qe&&+qe.value!==it.qty)qe.value=it.qty;    // show the value that is really used
@@ -4307,6 +4363,7 @@ function onRate(id,val){
     return;
   }
   val = Math.max(0, +raw);  // clamp: no negative rates
+  if (_serverMode()) val = Math.min(999999999.99, round2(val));       // the database refuses more than 2 decimals
   if(it.cr!==val) bldSnapDebounced('Set rate');
   it.cr=val;
   if(re){ re.classList.add('cr'); if(+re.value!==val) re.value=val; }
@@ -4348,7 +4405,7 @@ function _confirmDiscardBld(what, onYes, onNo) {
 
 // the empty estimate; _cid = the company it belongs to (saveQuote refuses to write it into another company)
 function _freshBld() {
-  var an = autoQno();
+  var an = _serverMode() ? '' : autoQno();               // server mode: the number is allocated by the server at the first save
   return {
     step:1, qno:an, _autoQno:an, date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
@@ -4371,6 +4428,7 @@ function _stashBuilder() {
 // Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
 function _resetBuilder() {
   clearTimeout(_autoSaveT); _autoSaveDirty = false;
+  if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   undoReset();
   BLD = _freshBld();
   _bldMarkClean();
@@ -4487,6 +4545,11 @@ function viewQuotePurchase(qid) {
 }
 function openQuoteView(id) {
   var q = _byId(DB.quotes, id); if (!q) return;
+  if (_serverMode()) { SrvSales.openFresh(id, _showQuoteView, {notes: true}); return; }     // the whole saved quote and its notes
+  _showQuoteView(q);
+}
+function _showQuoteView(q) {
+  var id = q.id;
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin();
   var locked = SalesUtils.quoteLock(q, DB.invoices).locked;
   var qid = esc(q.id);
@@ -4507,7 +4570,13 @@ function editQ(id){
   if (!_canEditQuote(q)) { toast(q.status!=='draft' ? 'Your role can edit draft quotes only' : 'You can edit only the draft quotes you created', 'warning'); return; }
   var lock = SalesUtils.quoteLock(q, DB.invoices);          // a live invoice locks the quote: void the invoice first, or Clone
   if (lock.locked) { _infoDialog(q.qno + ' is locked', esc(lock.message)); return; }
-  _confirmDiscardBld('open ' + q.qno, function(){ _openQuoteInBuilder(q); });
+  _confirmDiscardBld('open ' + q.qno, function(){
+    if (!_serverMode()) { _openQuoteInBuilder(q); return; }
+    SrvSales.openFresh(id, function(fq){        // the latest saved version, with its lock stamp
+      if (fq.status === 'void' || fq.status === 'invoiced' || !_canEditQuote(fq) || SalesUtils.quoteLock(fq, DB.invoices).locked) { openQuoteView(id); return; }
+      _openQuoteInBuilder(fq);
+    });
+  });
 }
 function _openQuoteInBuilder(q){
   undoReset();
@@ -4521,7 +4590,8 @@ function _openQuoteInBuilder(q){
     gstRate:(q.gstRate!==undefined&&q.gstRate!==null&&!isNaN(+q.gstRate))?+q.gstRate:18,   // quotes saved before this field always used 18
     discount:Math.max(0,numOr(q.discount,0)),discType:q.discType==='amount'?'amount':'percent',
     terms:q.terms||CO.termsDefault,delivery:q.delivery||CO.deliveryDefault,validity:q.validity||CO.validityDefault,
-    _origId:q.id, _cid:CURRENT_COMPANY_ID};
+    _origId:q.id, _cid:CURRENT_COMPANY_ID, _v:q._v};
+  if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   _bldMarkClean();
   go('build');
 }
@@ -4557,6 +4627,7 @@ function _saveQuoteStep2(){
   if(!BLD.customer||!BLD.customer.trim()){
     toast('Tip: add customer name before sharing', 3000);
   }
+  if (_serverMode()) { SrvSales.saveQuote(); return; }       // the server numbers, prices, freezes and locks; the screen takes its answer
   _ensureCounters();
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast("This estimate belongs to another company. Switch back to save it, or start a new estimate.", 5000, "error"); return; }
   var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
@@ -4725,10 +4796,11 @@ function detailHtml(boms, T, title){
       '</tr></thead><tbody>';
     b.items.forEach(function(it, ii){
       var p=gPr(it.pid), br=gB(it.bid), li=L.items[ii];
+      var pnm = it._pn ? it._pn : (p ? p.n : it.pid), psp = it._pn ? it._sp : (p ? p.spec : ''), bnm = it._bn ? it._bn : (br ? br.n : '');      // a saved quote prints the names it was saved with
       out+='<tr style="border-bottom:1px solid #ede8e0">'+
         '<td style="color:#bbb;font-size:10.5px;text-align:center">'+(ii+1)+'</td>'+
-        '<td><b style="font-size:12.5px">'+(p?esc(p.n):esc(it.pid))+'</b>'+(p&&p.spec?'<br><span style="font-size:10.5px;color:#9a8a78">'+esc(p.spec)+'</span>':'')+'</td>'+
-        '<td style="font-size:12px;color:#5a4a30">'+(br?esc(br.n):'&mdash;')+'</td>'+
+        '<td><b style="font-size:12.5px">'+esc(pnm)+'</b>'+(psp?'<br><span style="font-size:10.5px;color:#9a8a78">'+esc(psp)+'</span>':'')+'</td>'+
+        '<td style="font-size:12px;color:#5a4a30">'+(bnm?esc(bnm):'&mdash;')+'</td>'+
         '<td style="text-align:center;font-weight:700">'+esc(String(li.qty))+'</td>'+
         '<td style="text-align:right;font-family:monospace;font-size:12px">₹'+fmtm(li.unitSell)+'</td>'+
         '<td style="text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:#1a7040">₹'+fmtm(li.amount)+'</td>'+
@@ -4743,6 +4815,7 @@ function detailHtml(boms, T, title){
 
 /* BOM Print Selector.  view = a quoteView(); with no argument the wizard's current draft is printed. */
 function printWithBOMSelector(view) {
+  if (!view && _serverMode()) { SrvSales.printFromBuilder(); return; }      // a printout is made from the SAVED quote
   view = view || quoteView(BLD);
   var n = view.boms.length;
   if (n === 0) { toast('No BOM data to print', 'warning'); return; }
@@ -4985,6 +5058,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
 /* Print a SAVED quote from the list: uses the stored snapshot, not the wizard and not today's prices. */
 function printQ(id){
   var q=DB.quotes.find(function(q){return String(q.id)===String(id);});if(!q)return;
+  if(_serverMode()){ SrvSales.openFresh(id, function(fq){ printWithBOMSelector(quoteView(fq,{useStored:true})); }); return; }   // printed from the SAVED server record
   printWithBOMSelector(quoteView(q,{useStored:true}));
 }
 function onProd(sel, id) {
@@ -4995,16 +5069,16 @@ function onProd(sel, id) {
   var pid = sel.value;
   bldSnap('Set product');
   it.pid = pid; it.cr = null;
-  var bf = aB().filter(function(b){ return DB.prices[b.id+'_'+pid] !== undefined; });
+  var bf = aB().filter(function(b){ return _hasPrice(b.id,pid); });
   if (bf.length) it.bid = bf[0].id;
   it.rate = gP(it.bid, pid);
   it.qty = normQty(pid, it.qty);
   var bs = document.getElementById('bbr'+id);
   if (bs) {
-    var pB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]!==undefined; });
-    var oB = aB().filter(function(b){ return DB.prices[b.id+'_'+pid]===undefined; });
+    var pB = aB().filter(function(b){ return _hasPrice(b.id,pid); });
+    var oB = aB().filter(function(b){ return !_hasPrice(b.id,pid); });
     bs.innerHTML = (pB.length ? '<optgroup label="Has price">' +
-      pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' ₹'+fmt(DB.prices[b.id+'_'+pid])+'</option>'; }).join('') +
+      pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,pid)+'</option>'; }).join('') +
       '</optgroup>' : '') +
       (oB.length ? '<optgroup label="No price">' +
       oB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>'; }).join('') +
@@ -5018,6 +5092,14 @@ function onProd(sel, id) {
   updSum();
 }
 
+
+/* Does this brand have a price for this product? A role without cost asks the sell prices (server mode), the others the price matrix.
+   The option text carries the cost price only for a role that may see cost (QA 1, Q1-1). */
+function _hasPrice(bid, pid) {
+  if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) return SrvSales.sellRate(bid, pid) !== undefined;
+  return DB.prices[bid+'_'+pid] !== undefined;
+}
+function _brandPriceTxt(bid, pid) { return _canViewCost() ? ' \u20b9' + fmt(DB.prices[bid+'_'+pid]) : ''; }
 
 // Add product_cats to DB if missing
 var DEFAULT_PRODUCT_CATS = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];
@@ -5662,7 +5744,7 @@ function drawPipelineBar() {
   if (!cv) return;
   var c = _chartPrep(cv, 160), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
-  var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
+  var D = _dashStats();
   var statuses = ['draft','sent','won','lost','invoiced'];
   var colors   = [T.draft, T.sent, T.won, T.lost, T.invoiced];
   var labels   = ['Draft','Sent','Won','Lost','Invoiced'];
@@ -5694,7 +5776,7 @@ function drawWinRateDonut() {
   if (!cv) return;
   var c = _chartPrep(cv, 160, true), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
-  var D = SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis);
+  var D = _dashStats();
   var won = D.wonCount, lost = D.lostCount;       // won includes invoiced
   var total = won + lost;
   var cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 10;
@@ -5719,6 +5801,9 @@ function drawWinRateDonut() {
   ctx.fillText('Win Rate', cx, cy+18);
 }
 
+/* dashboard numbers: the database's in server mode, js/sales-utils.js over the local quotes otherwise */
+function _dashStats() { return (_serverMode() && typeof SrvSales !== 'undefined') ? SrvSales.dashD() : SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis); }
+function _monthsWon(n) { return (_serverMode() && typeof SrvSales !== 'undefined') ? SrvSales.monthsWon(n) : SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), n, _wonDateOf); }
 function _wonDateOf(q) {
   // date the quote was won; older records without wonAt fall back to the invoice date, then the quote date
   if (q.wonAt) return q.wonAt;
@@ -5730,7 +5815,7 @@ function drawMonthlyBar() {
   if (!cv) return;
   var c = _chartPrep(cv, 160), ctx = c.ctx, W = c.W, H = c.H;
   var T = _chartTheme();
-  var months = SalesUtils.monthlyWon(DB.quotes, invoiceAmountFor, today(), 6, _wonDateOf);
+  var months = _monthsWon(6);
   var vals = months.map(function(m){ return m.value; });
   if (!vals.some(function(v){ return v > 0; })) { _chartEmpty(ctx, W, H, 'No won quotes yet'); return; }
   var max = Math.max.apply(null,vals)||1;
@@ -5938,10 +6023,14 @@ function rActivityLog() {
 }
 
 function showActivityLog() {
+  if (_serverMode() && typeof SrvSales !== 'undefined') { SrvSales.loadActivity().then(_showActivityNow, _showActivityNow); return; }
+  _showActivityNow();
+}
+function _showActivityNow() {
   openMo('Activity Log', rActivityLog(), null);
   setTimeout(function(){
     setMoSize('sm');
-    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
+    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()&&!_serverMode()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
   },30);
 }
 /* Only an administrator may clear the log (QA 2, Q2-M6); the clearing itself is the first entry of the new log. */
@@ -6092,7 +6181,9 @@ function autoSaveNow() {
   if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; }) || !_bldDirty()) return false;
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
   try {
-    localStorage.setItem(_ckey('draft'), JSON.stringify({bld: BLD, ts: new Date().toISOString()}));
+    var _dts = new Date().toISOString();
+    localStorage.setItem(_ckey('draft'), JSON.stringify({bld: BLD, ts: _dts}));
+    if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.saveDraftNow(false, _dts);
     var dot = document.getElementById('autosave-dot');
     if (dot) { dot.className = 'saved'; setTimeout(function(){ dot.className=''; }, 2000); }
     _autoSaveDirty = false;
@@ -6110,20 +6201,25 @@ function autoSaveSchedule() {
 function autoSaveClear() {
   clearTimeout(_autoSaveT); _autoSaveDirty = false;      // a pending autosave of the discarded estimate must not fire later
   try { localStorage.removeItem(_ckey('draft')); } catch(e) {}
+  if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.dropDrafts();
   var dot = document.getElementById('autosave-dot');
   if (dot) dot.className = '';
 }
 // "Unsaved draft found" dialog: shown once per page load, only when an autosaved draft is newer than the
 // last save of the same quote and holds real work. (The old prompt used the removed #toast element.)
 var _draftChecked = false;
+var _draftPending = null;
 function checkDraftRestore() {
   if (_draftChecked) return;
   if (!CURRENT_USER) return;            // login screen is showing; _completeLogin calls this again
   _draftChecked = true;
+  var local = null;
+  try { var raw = localStorage.getItem(_ckey('draft')); if (raw) local = Safe.parseJSON(raw, null); } catch(e) {}
+  if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.readDraft(local, _offerDraft); else _offerDraft(local);
+}
+function _offerDraft(d) {
   try {
-    var raw = localStorage.getItem(_ckey('draft'));
-    if (!raw) return;
-    var d = Safe.parseJSON(raw, null);
+    if (!d) return;
     var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
     if (!hasItems) { autoSaveClear(); return; }
     var dt = new Date(d.ts);
@@ -6139,6 +6235,7 @@ function checkDraftRestore() {
     else if (mins < 1440) label = Math.round(mins/60) + ' h ago';
     else if (mins < 10080)label = Math.round(mins/1440) + ' days ago';
     else                  label = Math.round(mins/10080) + ' weeks ago';
+    _draftPending = d;
     var nItems = d.bld.boms.reduce(function(n,b){ return n + (b.items||[]).length; }, 0);
     openMo('Unsaved draft found',
       '<div class="dlg-text">An estimate you were working on was not saved ('+esc(label)+').<br>'+
@@ -6149,10 +6246,11 @@ function checkDraftRestore() {
 }
 function restoreDraft() {
   try {
-    var raw = localStorage.getItem(_ckey('draft'));
-    if (!raw) { closeMo(); return; }
-    var d = Safe.parseJSON(raw, null);
-    if (!d || !d.bld || typeof d.bld !== 'object' || !Array.isArray(d.bld.boms)) { closeMo(); return; }
+    var d = _draftPending;
+    if (!d) { var raw = localStorage.getItem(_ckey('draft')); d = raw ? Safe.parseJSON(raw, null) : null; }
+    _draftPending = null;
+    if (!d) { closeMo(); return; }
+    if (!d.bld || typeof d.bld !== 'object' || !Array.isArray(d.bld.boms)) { closeMo(); return; }
     _confirmDiscardBld('restore the saved draft', function(){      // (clears the autosave slot of the estimate that was discarded)
       try {
         closeMo();
@@ -6168,6 +6266,7 @@ function restoreDraft() {
   } catch(e) { toast('Could not restore draft', 'error'); }
 }
 function discardDraft() {
+  _draftPending = null;
   autoSaveClear();
   closeMo();
   toast('Draft discarded');
@@ -6181,6 +6280,7 @@ var _notesQid = null;
 function openNotes(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
+  if (_serverMode()) { SrvSales.openNotes(qid); return; }
   _notesQid = q.id;
   q.notes = q.notes || [];
   var pan = document.getElementById('qnotes-pan');
@@ -6215,6 +6315,7 @@ function deleteNote(idx) {
   if(!_notesQid) return;
   var q=_byId(DB.quotes,_notesQid);
   if(!q||!q.notes) return;
+  if (_serverMode()) { SrvSales.deleteNote(q, idx); return; }
   q.notes.splice(idx,1);
   q.updatedAt=_nowIso();
   persistDB();
@@ -6225,6 +6326,7 @@ function addNote() {
   if (!ta || !ta.value.trim() || !_notesQid) return;
   var q = _byId(DB.quotes,_notesQid);
   if (!q) return;
+  if (_serverMode()) { var _nt = ta.value.trim().slice(0, 600); ta.value = ''; SrvSales.addNote(q, _nt); return; }
   q.notes = q.notes || [];
   q.notes.unshift({text: ta.value.trim(), ts: new Date().toISOString(), author: _userName()});
   q.updatedAt = _nowIso();
@@ -6344,6 +6446,7 @@ function updateMO(val) {
 function cloneQuote(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
+  if (_serverMode()) { newQuote(false, function(){ SrvSales.openFresh(qid, function(fq){ _cloneInto(fq); }); }); return; }
   newQuote(false, function(){ _cloneInto(q); });     // fresh number, today's date, nothing carried over except the content
 }
 function _cloneInto(q) {
@@ -6367,10 +6470,11 @@ function _cloneInto(q) {
   BLD.boms.forEach(function(b){ b.id = uid(); b.specs = b.specs||''; b.qty = (+b.qty>=1)?Math.round(+b.qty):1; b.items = (b.items||[]).map(function(it){ return Object.assign({}, it, {id: uid()}); }); });
   BLD.activeBom  = 0;
   BLD.step       = (BLD.boms.length > 0) ? 2 : 1;
+  if (_serverMode()) BLD.boms.forEach(function(b){ delete b.sid; (b.items||[]).forEach(function(i){ delete i.sid; delete i._o; }); });   // a clone is a NEW quote: no line of the old one is carried
   undoReset();
   go('build');
   log('Cloned '+q.qno+' → '+BLD.qno);
-  toast('Cloned '+q.qno+' → '+BLD.qno+' (not saved yet; rates copied from the saved quote, use Refresh prices to re-read the Price Matrix)', 5000);
+  toast('Cloned '+q.qno+' → '+(BLD.qno||'a new number')+' (not saved yet; rates copied from the saved quote, use Refresh prices to re-read the Price Matrix)', 5000);
 }
 
 /* ── DYNAMIC UI ENHANCER ─────────────────────────────────────── */
