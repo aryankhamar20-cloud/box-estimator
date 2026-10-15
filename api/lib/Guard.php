@@ -207,18 +207,30 @@ final class Guard
      *
      * A read is checked against X-Estimator-Company as a write is
      * (requireWritableCompany): a tab showing another company than the session's
-     * would otherwise load that company's data under its own name. GET
-     * bootstrap and GET companies are sent without the header (they are how a
-     * page learns its company); without it nothing changes.
+     * would otherwise load that company's data under its own name. The header is
+     * REQUIRED here; GET bootstrap and GET companies do not use this method (they
+     * are how a page learns its company).
      */
     public static function companyId(): int
     {
         $id = self::sessionCompanyId();
-        $shown = Http::header('X-Estimator-Company');
-        if ($shown !== null && $shown !== (string) $id) {
-            throw new ConflictError('You switched company in another tab or window. Reload this page.', 'company_changed');
-        }
+        self::checkShown($id, 'Reload this page.');
         return $id;
+    }
+
+    /**
+     * Every call that works inside a company must name the company the page is showing. Missing = 400 (a client
+     * bug), different from the session's = 409 (another tab switched). It never chooses the company.
+     */
+    private static function checkShown(int $id, string $advice): void
+    {
+        $shown = Http::header('X-Estimator-Company');
+        if ($shown === null || $shown === '') {
+            throw new InvalidArgumentException('The page did not say which company it is showing (header X-Estimator-Company). Reload the page.');
+        }
+        if ($shown !== (string) $id) {
+            throw new ConflictError('You switched company in another tab or window. ' . $advice, 'company_changed');
+        }
     }
 
     private static function sessionCompanyId(): int
@@ -239,10 +251,7 @@ final class Guard
     public static function requireWritableCompany(): int
     {
         $id = self::sessionCompanyId();
-        $shown = Http::header('X-Estimator-Company');
-        if ($shown !== null && $shown !== (string) $id) {
-            throw new ConflictError('You switched company in another tab or window. Reload this page before saving.', 'company_changed');
-        }
+        self::checkShown($id, 'Reload this page before saving.');
         if ((self::membership($id)['is_active'] ?? false) !== true) {
             throw new PermissionDenied('This company is archived. It can be viewed but not changed.');
         }

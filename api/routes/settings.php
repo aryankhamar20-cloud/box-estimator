@@ -86,6 +86,13 @@ return function (Router $r): void {
             throw new InvalidArgumentException('Nothing to update');
         }
 
+        // Both stamps are checked BEFORE anything is written, so a stale page never saves half of its form.
+        if ($set !== [] && $markup !== null) {
+            $now = Supabase::select('company_settings', ['company_id' => 'eq.' . $company, 'select' => 'updated_at'], Session::token())[0]['updated_at'] ?? null;
+            if ($now !== null && !Supabase::sameInstant((string) $now, $expected)) {
+                throw new ConflictError('Someone else changed this while you were editing it. Reload it and try again.', 'stale');
+            }
+        }
         // The cost-side row first: a stale stamp there stops everything before any change is made.
         if ($markup !== null) {
             Supabase::updateLocked('company_cost_settings', ['company_id' => 'eq.' . $company], (string) $markupExpected,

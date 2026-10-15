@@ -45,6 +45,7 @@ t('GET auth/me and GET bootstrap hand the token to a page that reloaded', functi
     $token = $c->csrf;
     $fresh = new Client(Env::$apiBase);
     $fresh->cookie = $c->cookie;
+    $fresh->company = 1;
     $me = $fresh->get('auth/me')->json();
     T::eq($me['csrf_token'], $token, 'auth/me returns the session token');
     T::eq($fresh->get('bootstrap')->json()['profile']['csrf_token'], $token, 'bootstrap too');

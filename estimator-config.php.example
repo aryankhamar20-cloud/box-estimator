@@ -1,0 +1,37 @@
+<?php
+/*
+ * Box Estimator - server configuration, EXAMPLE with placeholders only.
+ *
+ * Copy this file to  estimator-config.php  and fill in the real values. The real file:
+ *   - is NEVER committed (.gitignore ignores estimator-config.php; this .example file is the only one in git),
+ *   - is NEVER inside the web root or the api/ folder (the API refuses a config file it could serve),
+ *   - is never pasted into chat, tickets or logs.
+ *
+ * Where the real file lives
+ *   on a developer machine : outside the repository, for example  C:\secrets\estimator-config.php
+ *                            start the API with   ESTIMATOR_CONFIG=C:\secrets\estimator-config.php php -S 127.0.0.1:8814 -t api
+ *   on the Contabo server  : /www/estimator/estimator-config.php   (owner www, mode 640, outside /www/wwwroot/...)
+ *                            nginx passes its path to PHP with  fastcgi_param ESTIMATOR_CONFIG /www/estimator/estimator-config.php;
+ *   Without ESTIMATOR_CONFIG the API looks for  estimator-config.php  one folder ABOVE the site folder (the folder that holds api/).
+ *
+ * Every key can also be set as an environment variable of the same name; the environment wins.
+ */
+return [
+    // ── Supabase (the project that also holds MySolar 360; the Estimator uses its schema "estimator") ──
+    'SUPABASE_URL'         => 'https://YOUR-PROJECT.supabase.co',
+    'SUPABASE_ANON_KEY'    => 'paste-the-anon-key-here',       // Settings > API > anon / publishable key. Used with the signed-in person's own token.
+    'SUPABASE_SERVICE_KEY' => 'paste-the-service-key-here',    // ONLY for: Auth admin API (create login, reset password), sign-in audit events, sign-in throttle.
+                                                               // Never for business data. Rotate it if it ever appeared in a chat or a log.
+
+    // ── Mode ──
+    'APP_ENV'              => 'production',                    // 'production' (default if missing) or 'development'.
+                                                               // 'development' ONLY on your own machine over plain http: it lets the session cookie travel without "Secure".
+
+    // ── Optional ──
+    'ALLOWED_ORIGINS'      => '',                              // extra host names (comma separated, no scheme) accepted as Origin/Referer of a write,
+                                                               // for example when a proxy changes the Host header. Empty = only the site's own Host.
+    'PAGE_SIZE'            => '1000',                          // rows per request when a long list is read page by page. 100..10000. MUST NOT be larger than the
+                                                               // Supabase project's "max rows" setting (Settings > API), or rows are silently lost. Default 1000.
+    'SESSION_IDLE_MINUTES' => '',                              // sign a person out after this many minutes without any request (1..1440). Empty = only PHP's session lifetime.
+                                                               // Session cookie name, lifetime and folder are set in the PHP-FPM pool (session.save_path, session.gc_maxlifetime >= 28800).
+];

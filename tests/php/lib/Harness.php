@@ -202,6 +202,7 @@ final class Client
             }
         }
         $res = new Res($status, $resHeaders, (string) $raw, $cookies);
+        if ($path === 'companies/switch' && $status === 200) { $j = $res->json(); $this->company = is_array($j) && is_int($j['active'] ?? null) ? $j['active'] : $this->company; }      // like the Store: it names the company it now shows
         Env::capture($method, $path, $res);
         return $res;
     }
@@ -218,6 +219,7 @@ final class Client
         $r = $this->post('auth/login', ['email' => $email, 'password' => $password]);
         $j = $r->json();
         $this->csrf = is_array($j) ? ($j['csrf_token'] ?? null) : null;
+        $this->company = is_array($j) && is_int($j['active_company_id'] ?? null) ? $j['active_company_id'] : null;      // the Store sends X-Estimator-Company on every call
         return $r;
     }
 
@@ -329,6 +331,22 @@ return [
         self::$apiExtra[$mode] = "http://127.0.0.1:$port";
         self::waitFor(self::$apiExtra[$mode]);
         return self::$apiExtra[$mode];
+    }
+
+    /** An extra API server with more config keys (PAGE_SIZE, ALLOWED_ORIGINS, SESSION_IDLE_MINUTES ...). Returns its base URL. */
+    public static function apiWith(string $label, array $extra): string
+    {
+        if (isset(self::$apiExtra[$label])) { return self::$apiExtra[$label]; }
+        $port = self::freePort();
+        $cfg = self::$tmp . "/estimator-config-$label.php";
+        file_put_contents($cfg, "<?php
+return " . var_export(['SUPABASE_URL' => self::$fakeBase, 'SUPABASE_ANON_KEY' => 'test-anon-key', 'SUPABASE_SERVICE_KEY' => 'test-service-key', 'APP_ENV' => 'development'] + $extra, true) . ";
+");
+        self::spawn("api-$label", ['-S', "127.0.0.1:$port", '-t', self::$apiDir, '-d', 'display_errors=0', '-d', 'log_errors=1',
+            '-d', 'error_log=' . self::$tmp . '/api-error.log', '-d', 'session.save_path=' . self::$tmp . '/sessions'], ['ESTIMATOR_CONFIG' => $cfg]);
+        self::$apiExtra[$label] = "http://127.0.0.1:$port";
+        self::waitFor(self::$apiExtra[$label]);
+        return self::$apiExtra[$label];
     }
 
     /** A third API whose Supabase is unreachable (a closed port) or whose config has no keys. Returns its base URL. */

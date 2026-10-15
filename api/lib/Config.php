@@ -36,6 +36,9 @@ final class Config
         'SUPABASE_ANON_KEY',
         'SUPABASE_SERVICE_KEY',  // Auth admin API, sign-in audit events, sign-in throttle. Never business data.
         'APP_ENV',               // 'production' (default) or 'development'
+        'ALLOWED_ORIGINS',       // optional, comma list of extra host names accepted as Origin/Referer of a write (behind a proxy)
+        'PAGE_SIZE',             // rows per request when a long list is fetched page by page (default 1000 = Supabase's usual cap)
+        'SESSION_IDLE_MINUTES',  // optional: sign a person out after this many minutes without a request (1..1440)
     ];
 
     public static function load(): void
@@ -117,6 +120,30 @@ final class Config
     public static function isConfigured(): bool
     {
         return self::get('SUPABASE_URL') !== null && self::get('SUPABASE_ANON_KEY') !== null;
+    }
+
+    /** Page size for long lists: the project's max-rows setting at most. 100..10000, default 1000. */
+    public static function pageSize(): int
+    {
+        $v = self::get('PAGE_SIZE');
+        return $v !== null && preg_match('/^[1-9]\d{2,4}\z/', $v) === 1 && (int) $v <= 10000 ? (int) $v : 1000;
+    }
+
+    /** Idle sign-out in minutes, or 0 for none. */
+    public static function idleMinutes(): int
+    {
+        $v = self::get('SESSION_IDLE_MINUTES');
+        return $v !== null && preg_match('/^[1-9]\d{0,3}\z/', $v) === 1 && (int) $v <= 1440 ? (int) $v : 0;
+    }
+
+    /** @return array<int,string> lower-case host names */
+    public static function allowedOrigins(): array
+    {
+        $v = self::get('ALLOWED_ORIGINS');
+        if ($v === null) {
+            return [];
+        }
+        return array_values(array_filter(array_map(static fn (string $h): string => strtolower(trim($h)), explode(',', $v)), static fn (string $h): bool => preg_match('/^[a-z0-9.-]{1,253}\z/', $h) === 1));
     }
 
     public static function isProduction(): bool
