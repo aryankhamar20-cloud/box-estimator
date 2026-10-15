@@ -202,6 +202,7 @@ final class Session
             'full_name' => (string) ($profile['full_name'] ?? ''),
             'role'      => (string) ($profile['role'] ?? 'user'),
             'is_active' => ($profile['is_active'] ?? false) === true,
+            'must_change_password' => ($profile['must_change_password'] ?? false) === true,
         ];
         if ($current === $next) {
             return;
@@ -364,7 +365,7 @@ final class Session
         $read = Supabase::selectMany([
             'profile'   => ['profiles', [
                 'user_id' => 'eq.' . $tokens['user']['id'],
-                'select'  => 'user_id,email,full_name,role,is_active',
+                'select'  => 'user_id,email,full_name,role,is_active,must_change_password',
             ]],
             'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
         ], $tokens['access_token']);
@@ -383,6 +384,7 @@ final class Session
                 'full_name' => (string) ($profile['full_name'] ?? ''),
                 'role'      => (string) ($profile['role'] ?? 'user'),
                 'is_active' => true,
+                'must_change_password' => ($profile['must_change_password'] ?? false) === true,
             ];
             // A new sign-in starts from its own companies, never a previous login's.
             unset($_SESSION[self::KEY_COMPANIES], $_SESSION[self::KEY_COMPANY], $_SESSION[self::KEY_IMPORT]);

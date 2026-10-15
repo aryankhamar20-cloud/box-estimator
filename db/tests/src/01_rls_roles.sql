@@ -11,7 +11,8 @@ declare r record; v_bad text := '';
      'sell_prices','save_price_cells','set_pricelist_customers','master_usage','delete_master','save_bom_template',
      'compute_quote','get_quote','save_quote','set_quote_status','restore_quote',
      'get_invoice','create_invoice_from_quote','update_invoice','record_payment','void_payment','void_invoice','restore_invoice',
-     'get_purchase_order','create_po_from_quote','void_purchase_order','po_mark_reviewed','dashboard','file_company','file_customer'];
+     'get_purchase_order','create_po_from_quote','void_purchase_order','po_mark_reviewed','dashboard','file_company','file_customer',
+     'set_must_change_password','clear_must_change_password'];
 begin
   perform estimator_test.as_owner();
   perform estimator_test.ok(not has_schema_privilege('anon', 'estimator', 'usage'), 'anon has no USAGE on schema estimator');

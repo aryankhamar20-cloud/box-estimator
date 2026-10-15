@@ -837,6 +837,75 @@ t('local mode is unchanged: no server calls, the local number counter, the local
 });
 
 /* ------------------------------------------------------------------ */
+t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by the server when a purchase order exists; a sent quote is the manager\'s (view only, forced save 403); the number is never reused', async function () {
+  var m = await browser('manager'), u = await browser('user');
+  var d1 = await savedQuote(u);
+  ok(u.run('rQuotes()').indexOf('Void my draft') >= 0, 'row action for an own draft');
+  ok(u.run('rQuotes()').indexOf('Delete my draft') < 0 && u.run('rQuotes()').indexOf('Void quote') < 0);
+  u.run('hardDeleteDraft(' + d1.id + ')');
+  eq(u.run('document.getElementById("mo-h").textContent'), 'Void my draft');
+  ok(u.run('document.getElementById("mo-f").innerHTML').indexOf('Delete permanently') < 0);
+  u.field('reason-txt', 'Made by mistake'); u.run('moOk()');
+  await waitFor(function () { return qs(u, d1.id).status === 'void'; }, 'own draft void');
+  eq(M.state().data[1].quotes.length, 1, 'kept, void: the number stays used');
+  // a purchase order exists: the server refuses (the user cannot see POs)
+  var d2 = await savedQuote(u); eq(d2.qno, 'Q-0002');
+  await m.run('SrvSales.loadAll()');
+  m.run('genPur(' + d2.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO made by the manager');
+  u.run('voidQuote(' + d2.id + ')'); u.field('reason-txt', 'x'); u.run('moOk()');
+  await waitFor(function () { return u.toasts().some(function (x) { return /purchase order was made from this quote/i.test(x); }); }, 'server sentence');
+  eq(M.state().data[1].quotes[1].status, 'draft');
+  // sent: a manager's quote now
+  var d3 = await savedQuote(u);
+  await u.run('Store.action("quotes", ' + d3.id + ', "status", { expected_updated_at: _byId(DB.quotes, ' + d3.id + ')._v, status: "sent" })');
+  await u.run('SrvSales.loadAll()');
+  eq(u.run('_canEditQuote(_byId(DB.quotes, ' + d3.id + '))'), false);
+  u.run('openQuote(' + d3.id + ')');
+  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'read-only view of a sent quote');
+  await u.run('Store.get("quotes", ' + d3.id + ').then(function (r) { SrvSales.putQuote(r); })');
+  u.run('_openQuoteInBuilder(_byId(DB.quotes, ' + d3.id + '))'); u.run('BLD.title = "forced"'); u.run('saveQuote()');
+  await waitFor(function () { return u.toasts().some(function (x) { return /A sent quote can only be changed by a manager/.test(x); }); }, 'the SQL sentence');
+  eq(M.state().data[1].quotes.filter(function (q) { return q.id === d3.id; })[0].title, 'Roof job');
+  var n4 = await savedQuote(u); eq(n4.qno, 'Q-0004', 'numbers never reused');
+});
+
+t('final SQL, invoices: the flat invoice JSON is mapped (list, view, print), a payment always carries paid_on and mode, a due-date change keeps the note, template fixed rates are applied by the server', async function () {
+  var m = await browser('manager');
+  M.state().data[1]['bom-templates'][0].items[1].fixed_rate = true;                 // template line 2: rate_override 900 fixed
+  await m.run('MastersSrv.load()');
+  var q = await savedQuote(m);
+  var posted = m.seen.filter(function (s) { return s.method === 'POST' && /\/quotes$/.test(s.url); })[0].body;
+  ok(!/unit_cost_override/.test(posted), 'a fixed template rate is applied by the server, not sent as a manual override: ' + posted.slice(0, 300));
+  var sv = M.state().data[1].quotes[0].boms[0].items;
+  eq(sv[1]._c.rate_source, 'template'); eq(sv[1]._c.unit_cost, 900);
+  m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
+  m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
+  var inv = m.run('JSON.parse(JSON.stringify(DB.invoices[0]))');
+  eq(inv.totals.payable, inv.amount); eq(inv.totals.subtotal, qs(m, q.id).totals.subtotal); eq(inv.totals.gstRate, 18); ok(inv.customerId !== undefined, 'customer link kept'); eq(inv.seq, 1);
+  ok(inv.totals.gst > 0 && inv.totals.roundOff !== undefined);
+  M.state().data[1].invoices[0].note = 'keep this note';
+  await m.run('SrvSales.loadAll()');
+  m.run('openInvoice(' + inv.id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'dialog');
+  m.run('setInvDue(' + inv.id + ', "2099-01-01")'); await sleep(300);
+  eq(M.state().data[1].invoices[0].note, 'keep this note', 'the due-date change did not clear the note');
+  eq(M.state().data[1].invoices[0].due_date, '2099-01-01');
+  m.field('pay-date', m.run('today()')); m.field('pay-amt', '10'); m.field('pay-mode', 'UPI'); m.field('pay-note', 'ref');
+  m.run('addInvPayment(' + inv.id + ')'); await waitFor(function () { return m.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv.id + '))') === 10; }, 'payment');
+  var pb = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
+  ok(pb.paid_on && pb.mode === 'UPI' && pb.amount === 10, JSON.stringify(pb));
+  m.run('markInvoicePaid(' + inv.id + ')'); await waitFor(function () { return m.run('_byId(DB.invoices, ' + inv.id + ').status') === 'paid'; }, 'marked paid');
+  var pb2 = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
+  ok(pb2.paid_on && pb2.mode === 'Other', 'Marked paid sends a mode: ' + JSON.stringify(pb2));
+  // print from the saved invoice (flat) shows the quote's one number
+  m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
+  m.run('printInv(' + inv.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'print');
+  ok(m.run('window.__print[0]').indexOf(m.run('fmtm(' + inv.amount + ')')) >= 0);
+  // activity wording carries the quote number and the customer
+  await m.run('SrvSales.loadActivity()');
+  ok(/Invoice created: .*Q-0001/.test(m.run('DB.activity.map(function (a) { return a.msg; }).join("\\n")')), m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")'));
+});
+
+/* ------------------------------------------------------------------ */
 L.startMock().then(function (m) {
   M = m; base = m.url; H.setBase(base);
   var chain = Promise.resolve();

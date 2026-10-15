@@ -86,7 +86,7 @@ return function (Router $r): void {
     $r->get('auth/me', function (array $params): void {
         $user = Guard::signedIn();
         $rows = Supabase::selectMany([
-            'profile'   => ['profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => 'user_id,email,full_name,role,is_active']],
+            'profile'   => ['profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => 'user_id,email,full_name,role,is_active,must_change_password']],
             'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
         ], Session::token());
         $profile = $rows['profile'][0] ?? null;
