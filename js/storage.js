@@ -8,8 +8,11 @@
      ms_c<company>_co        company profile (logo is '__ref__')
      ms_c<company>_co_logo   logo data URL
      ms_c<company>_draft     estimate auto-save (owned by Sales)
-   A blob that cannot be parsed is copied to <key>_corrupt_<timestamp> and the
-   user is told; it is never silently overwritten.
+   A blob that cannot be parsed (or has the wrong shape) is MOVED to <key>_corrupt_<timestamp>
+   (an identical copy is reused, so there is exactly one) and the user is told; it is never
+   silently overwritten.
+   Two tabs: every save carries a revision (_rev). A tab whose loaded revision is no longer the
+   stored one does NOT write; it shows a persistent "Reload" banner (no merge).
    Pure logic lives in js/store-utils.js (tested in tests/storage.test.js).
 ═══════════════════════════════════════════════════════════════════ */
 var SU = window.StoreUtils;
@@ -20,6 +23,9 @@ var _recHash = {};             // collection -> id -> JSON (for updatedAt)
 var _lastToast = {};
 var _lastDocJson = null;
 var _lastPersistOk = true;
+var _loadedKey = null;         // db key the revision below belongs to
+var _loadedStamp = null;       // revision of the blob this tab loaded, or last wrote
+var _tabStale = false;         // another tab saved newer data: this tab must not write
 
 function _isTransient(k) { return k === 'cats' || k.charAt(0) === '_'; }
 function _oneToast(id, msg, type, ms) {
@@ -27,6 +33,14 @@ function _oneToast(id, msg, type, ms) {
   if (_lastToast[id] && now - _lastToast[id] < (ms || 4000)) return;
   _lastToast[id] = now;
   toast(msg, 7000, type || 'error');
+}
+
+/* Role check for a mutating function or an export (the UI hides the buttons, this is the real guard).
+   action: 'edit_masters' (admin, manager) | 'delete_masters' (admin) | 'view_cost' | 'manage_users' (admin). Fails closed. */
+function _need(action, what) {
+  if (typeof _userCan === 'function' && _userCan(action)) return true;
+  if (typeof toast === 'function') toast(what ? what : (action === 'delete_masters' || action === 'manage_users' ? 'Only an administrator can do this.' : 'Your role cannot do this.'), 'warning');
+  return false;
 }
 
 /* ── low-level read / write with visible errors ─────────────────── */
@@ -46,25 +60,36 @@ function lsWrite(key, text, what) {
 }
 
 var _BAD_JSON = {};            // sentinel for Safe.parseJSON
-/* Read + parse. Corrupt JSON is copied aside, never overwritten.  -> {missing, ok, value} */
-function readJSONKey(key) {
+/* Move a damaged blob aside: exactly ONE copy (an identical one is reused), then the original is removed so the next load
+   does not copy it again. When the copy cannot be written the original stays and saving is disabled for that key. */
+function quarantineBlob(key, raw) {
+  var keys = [], plan;
+  try { for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* ignore */ }
+  plan = SU.quarantinePlan(key, raw, keys, function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, Date.now());
+  try {
+    if (!plan.reuse) localStorage.setItem(plan.copyKey, raw);
+    /* company data is MOVED (the next load starts clean). The global lists (ms_users, ms_companies) stay where they are:
+       a missing user list means "first run", a damaged one must show the restore message instead (M9). */
+    if (/^ms_c/.test(key)) localStorage.removeItem(key);
+    setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged. A copy was kept as ' + SU.qt(plan.copyKey) + ' (Settings > Data). Starting with empty data.', 12000, 'error'); }, 600);
+    return plan.copyKey;
+  } catch (e2) {
+    _storageBlocked[key] = true;
+    setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged and could not be backed up. Saving is disabled for it.', 12000, 'error'); }, 600);
+    return null;
+  }
+}
+/* Read + parse. shape: 'object' | 'array' | undefined. Corrupt JSON (or the wrong shape: [] where an object belongs, null)
+   is moved aside, never overwritten.  -> {missing, ok, value, raw, corrupt} */
+function readJSONKey(key, shape) {
   var raw = null;
   try { raw = localStorage.getItem(key); } catch (e) { return { missing: true, ok: false }; }
   if (raw === null || raw === undefined) return { missing: true, ok: false };
   /* Safe.parseJSON: no __proto__ / constructor / prototype keys at any depth. Unparseable (or the literal null) = damaged. */
   var parsed = Safe.parseJSON(raw, _BAD_JSON);
-  if (parsed !== _BAD_JSON) return { missing: false, ok: true, value: parsed };
-  {
-    var copy = key + '_corrupt_' + Date.now();
-    try {
-      localStorage.setItem(copy, raw);
-      setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged. A copy was kept as ' + SU.qt(copy) + ' (Settings > Data). Starting with empty data.', 12000, 'error'); }, 600);
-    } catch (e2) {
-      _storageBlocked[key] = true;
-      setTimeout(function () { toast('Saved data ' + SU.qt(key) + ' is damaged and could not be backed up. Saving is disabled for it.', 12000, 'error'); }, 600);
-    }
-    return { missing: false, ok: false, corrupt: true };
-  }
+  if (parsed !== _BAD_JSON && SU.isShape(parsed, shape)) return { missing: false, ok: true, value: parsed, raw: raw };
+  quarantineBlob(key, raw);
+  return { missing: false, ok: false, corrupt: true };
 }
 
 function listStoredSideCopies() {
@@ -125,7 +150,7 @@ function _resetDBCollections() {
 
 /* After any load: fill the fields older data does not have. */
 function _migrateDB() {
-  var unitsLc = {};
+  var unitsLc = Object.create(null);
   if (!Array.isArray(DB.units) || !DB.units.length) DB.units = SU.DEFAULT_UNITS.slice();
   DB.units.forEach(function (u) { unitsLc[u.toLowerCase()] = 1; });
   DB.products.forEach(function (p) {
@@ -136,6 +161,8 @@ function _migrateDB() {
     if (p.on === undefined) p.on = 1;
   });
   DB.product_cats = DB.product_cats || [];
+  /* a product with no category would be invisible in the Price Matrix / Add Price: it goes to "Uncategorised" */
+  DB.products.forEach(function (p) { if (typeof p.cat !== 'string' || !p.cat.trim()) p.cat = SU.UNCAT; });
   DB.products.forEach(function (p) { if (p.cat && DB.product_cats.indexOf(p.cat) < 0) DB.product_cats.push(p.cat); });
   if (!Array.isArray(DB.bomGroups) || !DB.bomGroups.length) DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
   DB.boms.forEach(function (b) {
@@ -174,8 +201,53 @@ function _stampRecords(now, prime) {
   });
 }
 
+/* ── two tabs: the stale tab stops writing and says so ──────────── */
+function _storedStamp(key) {
+  var raw = null;
+  try { raw = localStorage.getItem(key); } catch (e) { return null; }
+  return SU.blobStamp(raw);
+}
+function _showStaleBanner() {
+  try {
+    if (document.getElementById('tab-stale-banner')) return;
+    var b = document.createElement('div');
+    b.id = 'tab-stale-banner'; b.setAttribute('role', 'alert');
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#FFF3CD;color:#664D03;border-bottom:1px solid #FFE69C;font-size:13px;font-weight:600';
+    var t = document.createElement('span');
+    t.textContent = 'Data changed in another tab. Reload to continue - changes made in this tab since then are NOT saved.';
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.textContent = 'Reload'; btn.className = 'bA sm';
+    btn.addEventListener('click', function () { location.reload(); });
+    b.appendChild(t); b.appendChild(btn);
+    (document.body || document.documentElement).appendChild(b);
+  } catch (e) { /* the block below still stops the write */ }
+}
+function _markTabStale() { _tabStale = true; _showStaleBanner(); }
+function _clearTabStale() {
+  _tabStale = false;
+  try { var b = document.getElementById('tab-stale-banner'); if (b && b.parentNode) b.parentNode.removeChild(b); } catch (e) { /* ignore */ }
+}
+function isTabStale() { return _tabStale; }
+/* true = a newer save from another tab exists (or just arrived): no write may happen from this tab */
+function tabConflictNow() {
+  if (_tabStale) return true;
+  var key = _ckey('db');
+  if (_loadedKey === null || _loadedKey !== key) return false;      // nothing loaded for this key in this tab
+  if (SU.tabConflict(_loadedStamp, _storedStamp(key))) { _markTabStale(); return true; }
+  return false;
+}
+/* storage event: another tab wrote (or cleared) this company's data */
+function _onStorageEvent(e) {
+  if (!e || _loadedKey === null) return;
+  if (e.key !== null && e.key !== _loadedKey) return;                // some other key (another company, users, ...)
+  var stamp = (e.key === null) ? null : SU.blobStamp(e.newValue);
+  if (SU.tabConflict(_loadedStamp, stamp)) _markTabStale();
+}
+try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', _onStorageEvent); } catch (e) { /* ignore */ }
+
 /* ── save ───────────────────────────────────────────────────────── */
 function persistDB() {
+  if (tabConflictNow()) { _lastPersistOk = false; return false; }
   try {
     var now = new Date().toISOString();
     SU.linkQuotesToCustomers(DB.customers || [], DB.quotes || []);
@@ -196,7 +268,8 @@ function persistDB() {
       return slim;
     });
     snap.activity = (DB.activity || []).slice(0, 100);
-    snap._v = 2; snap._savedAt = now;
+    var rev = SU.newRev(now);
+    snap._v = 2; snap._savedAt = now; snap._rev = rev;     // _rev last: SU.blobStamp reads the tail of the text
 
     var docJson = JSON.stringify(docStore);
     if (docJson !== _lastDocJson) {
@@ -205,6 +278,7 @@ function persistDB() {
     }
     var json = JSON.stringify(snap);
     if (!lsWrite(_ckey('db'), json, 'your data')) { _lastPersistOk = false; return false; }
+    _loadedKey = _ckey('db'); _loadedStamp = rev;
     _lastPersistOk = true;
     if (storageUsage() > 4.2 * 1024 * 1024) _oneToast('near', 'Browser storage is almost full (' + (storageUsage() / 1048576).toFixed(1) + ' of about 5 MB). Export a backup and remove large customer documents.', 'warning', 60000);
     return true;
@@ -217,12 +291,18 @@ function persistDB() {
 }
 
 /* ── load ───────────────────────────────────────────────────────── */
+/* own property only: an id such as "toString" or "name" must not read inherited members */
+function _own(o, k) { return (o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k)) ? o[k] : undefined; }
 function _isPlain(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
 
 function restoreDB() {
   _resetDBCollections();
   var now = new Date().toISOString();
-  var res = readJSONKey(_ckey('db'));
+  _clearTabStale();
+  _loadedKey = _ckey('db'); _loadedStamp = null;
+  var res = readJSONKey(_ckey('db'), 'object');
+  if (res.ok) _loadedStamp = SU.blobStamp(res.raw);
+  else if (res.corrupt) _loadedStamp = _storedStamp(_loadedKey);     // a blob that could not be moved stays: not "another tab" 
   if (res.missing && _devCustomers && CURRENT_COMPANY_ID === _devSeedCompany) DB.customers = _clone(_devCustomers);
   if (!res.ok) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return !res.corrupt; }
   var snap = res.value;
@@ -241,16 +321,17 @@ function restoreDB() {
     (snap.brands_custom || []).forEach(function (cb) { if (cb && cb.id && !DB.brands.find(function (b) { return b.id === cb.id; })) DB.brands.push(cb); });
   }
   // customer documents: new store { customerId: { docId: dataURL } }, with fallbacks for the two older layouts
-  var dres = readJSONKey(_ckey('docs')), store = (dres.ok && _isPlain(dres.value)) ? dres.value : {};
+  var dres = readJSONKey(_ckey('docs'), 'object'), store = (dres.ok && _isPlain(dres.value)) ? dres.value : {};
   var oldStore = {};
   try { var r2 = localStorage.getItem('ms_docs'); if (r2) oldStore = Safe.parseJSON(r2, {}); } catch (e) { oldStore = {}; }
+  if (!_isPlain(oldStore)) oldStore = {};
   DB.customers.forEach(function (c) {
     (c.documents || []).forEach(function (d, i) {
       if (d.data && typeof d.data === 'string' && d.data.indexOf('__docref__:') === 0) d.data = null;
       if (!d.id) d.id = SU.genId('d');
-      var v = store[c.id] && store[c.id][d.id];
-      if (!v && (d.hasData || d.data === null)) v = (store[c.id + '_' + i]) || oldStore[c.id + '_' + i];
-      if (v) d.data = v;
+      var v = _own(_own(store, c.id), d.id);
+      if (!v && (d.hasData || d.data === null)) v = _own(store, c.id + '_' + i) || _own(oldStore, c.id + '_' + i);
+      if (v && typeof v === 'string') d.data = v;
       delete d.hasData;
     });
   });
@@ -262,7 +343,7 @@ function restoreDB() {
   return true;
 }
 function _docStoreOf(customers) {
-  var s = {};
+  var s = Object.create(null);
   (customers || []).forEach(function (c) { (c.documents || []).forEach(function (d) { if (d.data) (s[c.id] = s[c.id] || {})[d.id] = d.data; }); });
   return s;
 }
@@ -344,15 +425,22 @@ function importDataJSON() {
 
 var _pendingImport = null;
 function processImportText(text, fname) {
+  if (!_adminOnly()) return;
   var res = SU.validateBackup(text, { validateMasters: (typeof validateMasters === 'function') ? validateMasters : null, currentMasterIssues: _currentMasterIssues() });
   if (!res.ok) { _showImportReport('Import blocked - nothing was changed', res.errors, res.warnings, null); return; }
   _pendingImport = res.data;
   var c = res.counts;
+  var mm = SU.companyMismatch(res.data.meta, CURRENT_COMPANY_ID, CO.name);
   var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length };
   var lines = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].map(function (k) {
     return '<tr><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(cur[k] != null ? cur[k] : DB[k] ? DB[k].length : 0) + '</td><td class="td-r"><b>' + Safe.num(c[k]) + '</b></td></tr>';
   }).join('');
-  var body = '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+  var meta = res.data.meta || {};
+  var body = '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+    '<table class="mod-table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
+      '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +
+      '<tr><td>You are in</td><td><b>' + Safe.esc(CO.name || '') + '</b></td><td>' + Safe.esc(CURRENT_COMPANY_ID || '-') + '</td></tr></tbody></table>' +
+    (mm.differs ? '<div class="notice" style="margin-bottom:10px"><b>This backup belongs to a different company.</b> Importing it replaces the data and the profile (name, address, bank, GSTIN) of ' + Safe.esc(CO.name || '') + ' with those of ' + Safe.esc(meta.companyName || 'the other company') + '. You will be asked to confirm once more.</div>' : '') +
     '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th></tr></thead><tbody>' + lines + '</tbody></table>' +
     _issueList('Warnings', res.warnings);
   openDlg('Import backup', body, function () { _applyImportPending(fname); }, { ok: 'Replace all data', width: '560px' });
@@ -371,9 +459,13 @@ function preImportBackup(tag) {
   var b = buildBackup();
   var text = JSON.stringify(b);
   downloadFile('BoxEstimator_before-' + tag + '_' + safeFileName(b.companyName) + '_' + today() + '.json', text, 'application/json');
-  if (!lsWrite(_ckey('backup_pre_import'), text, 'the safety copy')) toast('Safety copy could not be kept in the browser; use the downloaded file if you need to go back.', 8000, 'warning');
+  /* the download is the real safety copy; a second copy in the browser is kept only while storage stays under ~45% of the quota */
+  var existing = 0; try { existing = (localStorage.getItem(_ckey('backup_pre_import')) || '').length * 2; } catch (e) { /* ignore */ }
+  if (!SU.safetyCopyFits(storageUsage() - existing, text.length)) toast('Not enough browser storage for a second safety copy; use the downloaded file if you need to go back.', 6000, 'warning');
+  else if (!lsWrite(_ckey('backup_pre_import'), text, 'the safety copy')) toast('Safety copy could not be kept in the browser; use the downloaded file if you need to go back.', 8000, 'warning');
   return true;
 }
+function dropSafetyCopy() { try { localStorage.removeItem(_ckey('backup_pre_import')); } catch (e) { /* ignore */ } }
 
 /* Sales' own normaliser (statuses, inv.no, payments array, counters caught up with the numbers in use) is part of an
    import: if it cannot run, the import fails and the caller rolls back, instead of leaving half-normalised data. */
@@ -385,23 +477,32 @@ function _applyBackupData(data) {
   var d = data.db;
   _resetDBCollections();
   Object.keys(d).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k] && !_isTransient(k)) DB[k] = d[k]; });
-  /* company profile first: the quote-number prefix (CO.quotePrefx) is what the counters are caught up against */
-  if (data.company) { Object.keys(data.company).forEach(function (k) { if (!SU.DANGEROUS_KEYS[k]) CO[k] = data.company[k]; }); }
-  if (data.logo) CO.logoData = data.logo;
+  /* company profile first (REPLACED, not overlaid): the quote-number prefix (CO.quotePrefx) is what the counters are caught up against */
+  if (data.company) {
+    var uiKeys = (typeof CO_UI_KEYS !== 'undefined') ? CO_UI_KEYS : [];
+    var fresh = SU.replaceProfile(CO, window._CO_DEFAULTS || {}, data.company, uiKeys);
+    Object.keys(CO).forEach(function (k) { if (uiKeys.indexOf(k) < 0 && !(k in fresh)) { if (typeof CO[k] === 'string') CO[k] = ''; else delete CO[k]; } });
+    Object.keys(fresh).forEach(function (k) { CO[k] = fresh[k]; });
+    CO.logoData = data.logo || '';
+  } else if (data.logo) CO.logoData = data.logo;
   _migrateDB();
   _normaliseSalesDataStrict();
   _stampRecords(new Date().toISOString(), true);
   _seedUidSafe();
 }
 function _applyImportPending(fname) {
+  if (!_adminOnly()) { _pendingImport = null; return; }
   var data = _pendingImport; _pendingImport = null;
   if (!data) return;
+  var mm = SU.companyMismatch(data.meta, CURRENT_COMPANY_ID, CO.name);
+  if (mm.differs && !confirm('This backup is from "' + ((data.meta && data.meta.companyName) || 'another company') + '" (' + ((data.meta && data.meta.companyId) || 'no id') + '), but you are in "' + (CO.name || '') + '".\n\nImporting REPLACES the data AND the company profile of "' + (CO.name || '') + '".\n\nReplace anyway?')) { closeMo(); toast('Import cancelled - nothing was changed.', 4000, 'info'); return; }
   var before = buildBackup(), prevLogo = CO.logoData;
   preImportBackup('import');
   try {
     _applyBackupData(data);
     if (!persistDB()) throw new Error('storage rejected the data');
     persistCO();
+    dropSafetyCopy();                                  // the import worked: the safety copy in the browser is not needed any more
   } catch (err) {
     // roll back to exactly what was there
     var restored = true;
@@ -409,6 +510,8 @@ function _applyImportPending(fname) {
       _applyBackupData({ db: before.db, company: before.company, logo: before.logo });
       CO.logoData = prevLogo;
       persistDB();
+      persistCO();
+      dropSafetyCopy();
     } catch (e2) { restored = false; console.error('rollback failed:', e2); }
     closeMo();
     toast(restored ? 'Import failed (' + err.message + '). Your previous data was restored.'
@@ -427,6 +530,7 @@ var _mastersCsvPending = null;
 function _mastersState() { return { brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units }; }
 
 function exportMastersCSV(kind) {
+  if (!_need('edit_masters')) return;
   var st = _mastersState(), d = today();
   if (kind === 'brands') downloadCSV('Brands_' + d + '.csv', [SU.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
   else if (kind === 'products') downloadCSV('Products_' + d + '.csv', [SU.csvTemplate('products')[0], ['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
@@ -434,6 +538,7 @@ function exportMastersCSV(kind) {
   else if (kind === 'boms') downloadCSV('BOM_Templates_' + d + '.csv', [SU.csvTemplate('boms')[0]].concat(SU.bomsToRows(st)));
 }
 function downloadMastersTemplate(kind) {
+  if (!_need('edit_masters')) return;
   var rows;
   if (kind === 'prices') {
     rows = SU.pricesToRows({ brands: DB.brands, products: DB.products, prices: {} });
@@ -442,7 +547,7 @@ function downloadMastersTemplate(kind) {
 }
 
 function importMastersCSV(kind) {
-  if (!_adminOnly()) return;
+  if (!_need('edit_masters')) return;
   var inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain';
   inp.onchange = function (e) {
@@ -455,6 +560,7 @@ function importMastersCSV(kind) {
   inp.click();
 }
 function _previewMastersCsv(kind, text, fname) {
+  if (!_need('edit_masters')) return;
   var fn = { brands: SU.importBrandsCSV, products: SU.importProductsCSV, prices: SU.importPricesCSV, boms: SU.importBomsCSV }[kind];
   if (!fn) return;
   var out = fn(text, _mastersState()), rep = out.report, next = out.next;
@@ -481,6 +587,7 @@ function _previewMastersCsv(kind, text, fname) {
   openDlg('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }
 function _applyMastersCsv() {
+  if (!_need('edit_masters')) { _mastersCsvPending = null; return; }
   var p = _mastersCsvPending; _mastersCsvPending = null;
   if (!p) return;
   var before = _clone({ brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units });
@@ -490,10 +597,12 @@ function _applyMastersCsv() {
   if (!persistDB()) {
     Object.keys(before).forEach(function (k) { DB[k] = before[k]; });
     persistDB();
+    dropSafetyCopy();
     closeMo();
     toast('Could not save the imported data; previous masters restored.', 8000, 'error');
     return;
   }
+  dropSafetyCopy();
   closeMo();
   log('CSV import: ' + p.kind);
   toast('Import applied.', 4000, 'success');
@@ -534,11 +643,15 @@ function rDataSettings() {
       }).join('') + '</div>' : '');
 }
 function downloadSideCopy(key) {
+  if (!_adminOnly()) return;
+  if (!/_(corrupt_\d+|backup_pre_import)$/.test(String(key))) return;
   var raw = ''; try { raw = localStorage.getItem(key) || ''; } catch (e) { /* ignore */ }
   if (!raw) return;
   downloadFile(safeFileName(key) + '.json', raw, 'application/json');
 }
 function deleteSideCopy(key) {
+  if (!_adminOnly()) return;
+  if (!/_(corrupt_\d+|backup_pre_import)$/.test(String(key))) return;      // only the safety copies listed in Settings > Data
   if (!confirm('Delete this safety copy permanently?')) return;
   try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
   go(PAGE);
