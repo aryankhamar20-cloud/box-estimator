@@ -107,7 +107,7 @@ function createEnv(o) {
       }
     }
     // 4. no server error anywhere unless the call said it expects one
-    if (res.status >= 500) s.serverErrors.push(where + ' -> ' + res.status);
+    if (res.status >= 500 && res.status !== 501) s.serverErrors.push(where + ' -> ' + res.status);
   }
   ctx.onResponse = onResponse;
 

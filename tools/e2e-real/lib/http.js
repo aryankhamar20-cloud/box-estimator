@@ -145,6 +145,8 @@ Client.prototype.put = function (p, json, o) { return this.request('PUT', p, Obj
 Client.prototype.patch = function (p, json, o) { return this.request('PATCH', p, Object.assign({ json: json === undefined ? {} : json }, o || {})); };
 Client.prototype.del = function (p, json, o) { return this.request('DELETE', p, Object.assign(json === undefined ? {} : { json: json }, o || {})); };
 
+Client.prototype.delete = Client.prototype.del;
+
 /** Signs in like the browser: keeps the cookie and the CSRF token and names the active company (the Store sends it on every call). */
 Client.prototype.login = function (email, password, o) {
   var self = this;
