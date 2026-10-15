@@ -163,7 +163,7 @@
   /* tests: back to a clean state */
   S.reset = function () {
     listeners = {}; serverEntities = {}; busyCount = 0; running = 0; waiters = []; chains = {}; inflight = {}; gets = {};
-    previewCtl = null; S.session = null; S.boot = null; env = {};
+    previewCtl = null; S.session = null; S.boot = null; env = {}; loaders = {};
     cfg = { maxInflight: 6, getTimeout: 20000, writeTimeout: 30000, retries: 2, retryDelay: 250 };
     S.mode = 'local'; S.apiBase = '/api';
   };
@@ -179,6 +179,24 @@
     return !!(c && (c.serverOnly || serverEntities[entity]));
   };
   S.entities = function () { return Object.keys(ENTITIES); };
+
+  /* Data loaders. Each screen job registers how the entities it moved to the server are read into DB.* ; the app calls
+     Store.loadAll() after login and after every company switch (js/app.js _loadServerData). Loaders run in parallel; a failure of one does not stop the others. */
+  var loaders = {};
+  S.registerLoader = function (name, fn) { if (name && typeof fn === 'function') loaders[String(name)] = fn; return S; };
+  S.loaders = function () { return Object.keys(loaders).sort(); };
+  S.loadAll = function (opts) {
+    if (S.mode !== 'server') return Promise.resolve([]);
+    var names = S.loaders();
+    return Promise.all(names.map(function (n) {
+      return Promise.resolve().then(function () { return loaders[n](opts || {}); })
+        .then(function () { return { name: n, ok: true }; }, function (e) { return { name: n, ok: false, error: e }; });
+    })).then(function (res) {
+      var bad = res.filter(function (r) { return !r.ok; });
+      if (bad.length) { var err = new Error('Could not load: ' + bad.map(function (b) { return b.name; }).join(', ')); err.failed = bad; err.kind = 'load'; emit('error', err); }
+      return res;
+    });
+  };
 
   /* ------------------------------------------------------------------ */
   /* messages                                                             */
