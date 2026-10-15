@@ -836,10 +836,10 @@ function invoiceAmountFor(q) {
 // cost / sell basis for markup maths (ex-GST). Uses the saved totals when present, else cost and sell.
 function quoteMarkupBasis(q) {
   var t = q && q.totals;
-  /* taxable = sell after discount, before GST: (taxable - cost) / cost is the markup that was really earned (QA 2, Q2-L3) */
-  if (t && isFinite(+t.cost) && isFinite(+t.taxable)) return { cost: +t.cost, sell: +t.taxable };
+  /* CEO decision (Fix-A follow-up): average markup = (subtotal - discount - cost) / cost. Freight, other charges and GST are NOT part of it
+     (taxable includes freight and other charges, so it is not used). Old records: q.sell = subtotal + freight + other. */
   if (t && isFinite(+t.cost) && isFinite(+t.subtotal)) return { cost: +t.cost, sell: +t.subtotal - (+t.discount || 0) };
-  return { cost: +(q && q.cost), sell: +(q && q.sell) - (+(q && q.discAmt) || 0) };
+  return { cost: +(q && q.cost), sell: +(q && q.sell) - (+(q && q.freight) || 0) - (+(q && q.other) || 0) - (+(q && q.discAmt) || 0) };
 }
 /* Quotes: admin / manager edit any quote that is not void; role "user" only its own DRAFTS (createdBy). Old quotes without an owner: admin / manager only. */
 function _canEditQuote(q) { return SalesUtils.canEditQuote(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q); }
@@ -2033,6 +2033,7 @@ function rPurchase() {
           '</div>'+
         '</div>'+
         '<div class="act-btns shrink">'+
+          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="sm" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
           (viewCost?'<button class="sm" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'bR'):'')+
         '</div>'+
@@ -2070,6 +2071,19 @@ function rPurchase() {
   return '<div class="mod-wrap">'+toolbar+cards+'</div>';
 }
 
+/* "Quote changed" flag: admin / manager confirm they checked the list against the changed quote (Fix-A follow-up, CEO decision). */
+function markPoReviewed(id) {
+  if (!_needSalesAdmin()) return;
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void || !pur.quoteChanged) return;
+  delete pur.quoteChanged; delete pur.quoteChangedAt;
+  pur.reviewedAt = _nowIso(); pur.reviewedBy = _userName();
+  pur.updatedAt = _nowIso();
+  log('Purchase list ' + pur.qno + ': quote change reviewed');
+  persistDB();
+  toast('Marked as reviewed', 2000);
+  go('purchase');
+}
 function setPurRcvd(id, ii, val) {
   if (!_needSalesAdmin()) { go('purchase'); return; }
   var pur = _byId(DB.purchases, id);

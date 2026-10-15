@@ -560,10 +560,11 @@ t('saving a quote with different items flags its PO "Quote changed"; saving only
 /* ====================================================================== */
 /* Q2-L3 markup basis / L8 / L13 CSV                                       */
 /* ====================================================================== */
-t('average markup uses (taxable - cost) / cost', function () {
+t('average markup uses (subtotal - discount - cost) / cost: freight, other charges and GST are left out', function () {
   var E = fresh();
-  var b = E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100,taxable:1000}})'); eq(b, { cost: 800, sell: 1000 });
+  var b = E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100,freight:50,other:30,taxable:1080,gst:194,payable:1274}})'); eq(b, { cost: 800, sell: 1000 }, 'taxable (with freight / other) is not used');
   eq(E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100}})'), { cost: 800, sell: 1000 });
+  eq(E.run('quoteMarkupBasis({cost:800,sell:1180,freight:50,other:30,discAmt:100})'), { cost: 800, sell: 1000 }, 'old record: sell holds freight and other');
   eq(E.run('quoteMarkupBasis({cost:800,sell:1100,discAmt:100})'), { cost: 800, sell: 1000 });
   E.run('DB.quotes=[{id:1,status:"sent",totals:{cost:800,subtotal:1100,discount:100,taxable:1000,payable:1000}}]');
   eq(E.run('Math.round(SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis).avgMarkup)'), 25);
