@@ -1,0 +1,126 @@
+<?php
+declare(strict_types=1);
+
+// Defence in depth: .htaccess is not honoured by every server (nginx, or
+// Apache with AllowOverride off). Reaching this file directly by URL yields
+// a 404 rather than anything useful.
+if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
+
+/**
+ * Configuration, read from ONE file kept OUTSIDE the web root.
+ *
+ * The first of these that exists wins:
+ *   1. getenv('ESTIMATOR_CONFIG')   an explicit absolute path (production: set in the
+ *                                   PHP-FPM pool; development: your shell). If it is set but
+ *                                   cannot be read, the search STOPS and the server reports
+ *                                   itself "not configured": a typo must never fall back
+ *                                   to a different file.
+ *   2. <parent of the site folder>/estimator-config.php
+ *                                   i.e. one level above the folder that contains api/
+ *                                   (api/lib -> api -> site -> parent).
+ * A file that lives INSIDE the api/ folder (which is served) is never used.
+ *
+ * Then each of KEYS set in the environment overrides the file's value.
+ * The file returns an array, see docs/API_NOTES.md (placeholders only).
+ * This class never prints, logs or returns a value to a caller that would
+ * send it to the browser; routes never read the keys at all.
+ */
+final class Config
+{
+    private static ?array $values = null;
+
+    private const FILE_NAME = 'estimator-config.php';
+
+    private const KEYS = [
+        'SUPABASE_URL',
+        'SUPABASE_ANON_KEY',
+        'SUPABASE_SERVICE_KEY',  // Auth admin API, sign-in audit events, sign-in throttle. Never business data.
+        'APP_ENV',               // 'production' (default) or 'development'
+    ];
+
+    public static function load(): void
+    {
+        if (self::$values !== null) {
+            return;
+        }
+        $values = [];
+
+        $file = self::findFile();
+        if ($file !== null) {
+            $loaded = (static function (string $__file) {
+                return require $__file;
+            })($file);
+            if (is_array($loaded)) {
+                $values = $loaded;
+            }
+        }
+
+        foreach (self::KEYS as $key) {
+            $fromEnv = getenv($key);
+            if ($fromEnv !== false && $fromEnv !== '') {
+                $values[$key] = $fromEnv;
+            }
+        }
+
+        self::$values = $values;
+    }
+
+    /** The config file to load, or null for none. */
+    private static function findFile(): ?string
+    {
+        $explicit = getenv('ESTIMATOR_CONFIG');
+        if (is_string($explicit) && $explicit !== '') {
+            if (self::readable($explicit) && !self::insideApiFolder($explicit)) {
+                return $explicit;
+            }
+            error_log('[estimator][config] ESTIMATOR_CONFIG is set but cannot be used (missing, unreadable or inside api/); no other config file will be used.');
+            return null;
+        }
+        $file = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . self::FILE_NAME;
+        return self::readable($file) && !self::insideApiFolder($file) ? $file : null;
+    }
+
+    /** open_basedir turns a look outside the permitted folders into a warning; a warning must never reach a response. */
+    private static function readable(string $file): bool
+    {
+        return @is_file($file) && @is_readable($file);
+    }
+
+    /** The api/ folder is served by the web server: a key file there could be downloaded. */
+    private static function insideApiFolder(string $file): bool
+    {
+        $real = @realpath($file);
+        $api  = @realpath(dirname(__DIR__));
+        if ($real === false || $api === false) {
+            return false;
+        }
+        $api = rtrim($api, '/\\') . DIRECTORY_SEPARATOR;
+        return strncasecmp($real, $api, strlen($api)) === 0;
+    }
+
+    public static function get(string $key, ?string $default = null): ?string
+    {
+        self::load();
+        $value = self::$values[$key] ?? $default;
+        return is_string($value) && $value !== '' ? $value : $default;
+    }
+
+    public static function require(string $key): string
+    {
+        $value = self::get($key);
+        if ($value === null) {
+            throw new RuntimeException("Missing configuration: {$key}");
+        }
+        return $value;
+    }
+
+    public static function isConfigured(): bool
+    {
+        return self::get('SUPABASE_URL') !== null && self::get('SUPABASE_ANON_KEY') !== null;
+    }
+
+    public static function isProduction(): bool
+    {
+        return self::get('APP_ENV', 'production') !== 'development';
+    }
+}
