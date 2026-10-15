@@ -48,6 +48,27 @@ function events(names) {
 }
 
 /* ------------------------------------------------------------------ */
+t('loaders: registered loaders run only in server mode, in parallel; one failing loader does not stop the others and emits an error', function () {
+  Store.reset();
+  var ran = [];
+  Store.registerLoader('a', function () { ran.push('a'); });
+  Store.registerLoader('b', function () { ran.push('b'); return Promise.reject(new Error('boom')); });
+  Store.registerLoader('c', function () { ran.push('c'); return Promise.resolve(); });
+  Store.registerLoader('', function () { ran.push('never'); }); Store.registerLoader('d', 'not a function');
+  eq(Store.loaders(), ['a', 'b', 'c']);
+  var errs = [];
+  Store.on('error', function (e) { errs.push(e); });
+  return Store.loadAll().then(function (r) {
+    eq(r, [], 'local mode: nothing is loaded'); eq(ran, []);
+    Store.mode = 'server';
+    return Store.loadAll();
+  }).then(function (r) {
+    eq(ran.sort(), ['a', 'b', 'c']);
+    eq(r.map(function (x) { return x.name + ':' + x.ok; }), ['a:true', 'b:false', 'c:true']);
+    eq(errs.length, 1); eq(errs[0].kind, 'load'); ok(/Could not load: b/.test(errs[0].message), errs[0].message);
+    Store.reset(); eq(Store.loaders(), [], 'reset clears the loaders');
+  });
+});
 t('detectMode: config wins; no dev hooks = server (fail closed); dev PC = local unless ?api=1 / ms_api_mode / config; ?api=0 forces local', function () {
   var d = Store.detectMode;
   eq(d({ config: { base: '/x/api' }, dev: true }), { mode: 'server', apiBase: '/x/api' });

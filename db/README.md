@@ -1,0 +1,41 @@
+# db/ - the database of Box Estimator (schema `estimator`)
+
+| Folder | What |
+|---|---|
+| `migrations/` | the 7 final migration files, in file-name order. One transaction each, safe to run twice, only schema `estimator` (+ the private bucket `estimator-files`). Applied **only by the owner** in the Supabase SQL editor, see `docs/PHASE3_OWNER_STEPS.md`. Never edit a file after it was applied to a real project: a change is a new file. |
+| `rollback/` | one rollback per migration (run newest first) and `drop_estimator_all.sql`. Big warnings in each. |
+| `bootstrap/first_admin.sql` | template: links the owner's existing Supabase login as admin of the first company. |
+| `tests/` | the attack / behaviour tests (plain SQL, rolled back) and `cleanup.sql`; `README.md` says how to run them. |
+| `local/00_supabase_stub.sql` | stand-in for Supabase on a throw-away local PostgreSQL. **Never** applied to the project. |
+
+Tools (repo root `tools/`): `db-local-test.py` (everything on a local PostgreSQL 16), `db-local-concurrency.py`, `db-local-mutation.py`, `sql-lint.js`, `sql-parse.py`, `gen-db-tests.js`, `gen-totals-fixtures.js`.
+
+## The SQL interface the API calls (PostgREST `POST /rpc/<name>` with the user's JWT, `Content-Profile: estimator`)
+
+Errors: `PT400` bad input, `PT403` not allowed, `PT404` not found, `PT409` conflict / lock / rule (PostgREST answers with that HTTP status; the message is a plain sentence to show). Other: `23503` still used, `23505` already exists, `23514` out of range, `42501` refused by RLS / privilege.
+`Prefer: return=minimal` on every insert into `audit_log` (a request may not read the log back).
+
+| Function | Who | Notes |
+|---|---|---|
+| `compute_quote(p_company, p_quote_id, p_input jsonb, p_reprice bool)` | any member | preview, no write; cost keys only for admin/manager |
+| `save_quote(p_company, p_quote_id, p_expected timestamptz, p_input jsonb, p_reprice bool)` | any member; user: own draft/sent; manager: also won/lost without invoice | create when `p_quote_id` is null (`p_expected` null); returns `{quote, warnings}`; key `qno` in the input = hand-typed number (manager/admin, create only) |
+| `get_quote(p_company, p_id)` | any member | `null` when not found / other company |
+| `set_quote_status(p_company, p_quote_id, p_expected, p_status, p_reason)` | manager/admin; user: own draft -> sent | status draft/sent/won/lost/void; void needs a reason and takes the unpaid invoice and POs with it |
+| `restore_quote(p_company, p_quote_id, p_expected)` | admin | back to `prev_status` |
+| `create_invoice_from_quote(p_company, p_quote_id, p_expected_quote, p_invoice_date, p_due_date, p_note)` | manager/admin | quote must be won; number `INV/<FY>/0001` |
+| `update_invoice(p_company, p_id, p_expected, p_due_date, p_note)` / `void_invoice(p_company, p_id, p_expected, p_reason)` / `restore_invoice(p_company, p_id, p_expected)` | manager/admin (restore: admin) | `get_invoice(p_company, p_id)` reads one with `payments[]` |
+| `record_payment(p_company, p_invoice_id, p_paid_on, p_amount, p_mode, p_reference, p_note)` / `void_payment(p_company, p_payment_id, p_reason)` | manager/admin | `void_payment` adds a reversal line |
+| `create_po_from_quote(p_company, p_quote_id)` / `void_purchase_order(p_company, p_id, p_expected, p_reason)` / `po_mark_reviewed(p_company, p_id, p_expected)` / `get_purchase_order(p_company, p_id)` | manager/admin | received quantities: `PATCH po_items` (`received_qty, vendor, po_note, note`) |
+| `sell_prices(p_company, p_pricelist)` | any member | no cost |
+| `save_price_cells(p_company, p_pricelist or null, p_cells jsonb)` | manager/admin | `[{brand_id, product_id, unit_cost or null}]`, <= 1000 |
+| `set_pricelist_customers(p_company, p_pricelist, p_customer_ids bigint[])` | manager/admin | |
+| `save_bom_template(p_company, p_id, p_expected, p_header jsonb, p_items jsonb)` | manager/admin | items: `product_id, brand_id, qty, note, rate_override, fixed_rate, markup_pct` |
+| `delete_master(p_company, p_kind, p_id)` / `master_usage(p_kind, p_id)` | manager/admin | kinds brand, product, unit, category, bom_group |
+| `dashboard(p_company)` | any member | cost / invoice parts only for the roles that may |
+| `create_company(p_name)`, `set_user_companies(p_user, p_ids)`, `admin_set_counter(p_company, p_series, p_period, p_value)`, `people()` | admin (people: any) | counter period: the prefix for quotes, `2026-27` for invoices / po |
+| `login_throttle_begin(p_email, p_ip)` / `login_throttle_clear(p_email)` | **service_role only** | |
+
+Internal, not callable by any API role: `next_number`, `_compute_quote_full`, `_req_num`, `_req_text`, `_req_date`, `_std_rls`, `_stamp_and_audit`, `_quote_sig`, `_flag_po_quote_changed`, the trigger functions. Tables other than `quote_drafts`, `quote_notes`, `customers`, `customer_documents` (insert / limited update), masters (manager write), `profiles`, `user_companies`, `company_settings`, `company_cost_settings`, `audit_log` (insert) and `po_items` / `purchase_orders` (limited update) are read-only for every API role: `quotes`, `quote_*`, `invoices`, `invoice_payments` are written only by the functions above.
+
+Optimistic lock on a plain table PATCH: send `?id=eq.N&updated_at=eq.<value read, verbatim>`; zero rows back = someone else changed it (409). Text round trip of `updated_at` is exact (microseconds); the tests prove it.
+Two behaviours the API must know: (1) `INSERT ... RETURNING` on `audit_log` fails for role `user` (cannot read the log): use `return=minimal`; (2) reading quotes for a manager/admin returns the cost parts only through `get_quote` / the `quote_*_costs` tables; the user gets zero rows from those tables.

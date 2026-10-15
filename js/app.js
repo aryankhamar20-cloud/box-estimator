@@ -188,6 +188,7 @@ function _doSwitchCompany(cid) {
   CURRENT_COMPANY_ID = cid;
   try { localStorage.setItem('ms_last_company',cid); } catch(e){}
   loadCoFromCompany(cid); restoreDB();
+  _loadServerData();                       // server mode: read the new company's server data
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
   resetPageState();                        // nor its list filters and selections
   _draftChecked = false; setTimeout(checkDraftRestore, 600);   // offer this company's own saved draft, if any
@@ -462,6 +463,14 @@ function doLogin() {
   }
   _completeLogin(_loginSelectedUser);
 }
+/* Server mode: after restoreDB() put the local blob in place, Store.loadAll() reads every entity a job moved to the server into DB.*
+   (loaders are registered with Store.registerLoader), then the open list page is drawn again. Local mode: nothing to do. */
+function _loadServerData() {
+  if (typeof Store === 'undefined' || Store.mode !== 'server' || typeof Store.loadAll !== 'function') return Promise.resolve();
+  return Store.loadAll().then(function () {
+    if (CURRENT_USER && typeof go === 'function' && typeof PAGE === 'string' && PAGE && PAGE !== 'build') { try { go(PAGE); } catch (e) { /* the page redraws on the next navigation */ } }
+  }).catch(function () { /* the store already showed the error */ });
+}
 function _completeLogin(user) {
   if(!user || typeof user!=='object') return;
   user.role=SafeUI.role(user.role);                          // an unknown role value is a plain user
@@ -473,6 +482,7 @@ function _completeLogin(user) {
   CURRENT_USER=user;
   _saveSession();
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
+  _loadServerData();                         // server mode: the entities moved to the server are read now (Store.registerLoader)
   _resetBuilder();
   var ls=document.getElementById('login-screen'); if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';

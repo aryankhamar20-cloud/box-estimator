@@ -1,0 +1,360 @@
+'use strict';
+/* quotes plugin (API_CONTRACT 3.9 + section 2):
+ *   GET quotes (filters, paging) . GET quotes/{id} . POST quotes/preview . POST quotes . PUT quotes/{id}
+ *   POST quotes/{id}/status (draft|sent|won|lost|void) . POST quotes/{id}/restore
+ *   GET/POST quotes/{id}/notes . DELETE quotes/{id}/notes/{noteId} . GET/PUT/DELETE drafts/{key}
+ * Money is computed with js/totals.js (the app's own function) and frozen on the quote: cost, markup and rate source per line, the GST
+ * rate and the default markup per quote, a customer snapshot. Number Q-0001 per prefix comes from js/sales-utils.js (counters in
+ * bucket.counters.quoteBy) and is allocated at the first save. Void / restore use quoteVoidCheck / restoreQuotePlan (cascade to the invoice
+ * and the purchase order, exactly the rules of the app). Role user: never sends or receives cost, markup or rate source, edits only its own
+ * DRAFT (SalesUtils.canEditQuote), discount limited by settings.max_discount_pct_user.
+ * Bucket: quotes (rows), notes, drafts {userId:key -> {payload, updated_at}}, counters.quoteBy.
+ * Provides: quoteLocal(q) (the app's own quote shape for sales-utils), quoteOut(q, user), quoteSig(q).
+ */
+module.exports.register = function register(api) {
+  var SU = api.lib.SalesUtils, TT = api.lib.Totals;
+  var route = api.route, needUser = api.needUser, needMgr = api.needMgr, data = api.data, cid = api.cid, bad = api.bad, field = api.field;
+  var forbidden = api.forbidden, notFound = api.notFound, conflict = api.conflict, str = api.str, clone = api.clone, isObj = api.isObj;
+
+  var QUOTE_KEYS = ['title', 'customer_id', 'customer_name', 'project', 'site', 'quote_date', 'terms', 'delivery', 'validity', 'note', 'pricelist_id', 'freight',
+    'other_charges', 'discount_type', 'discount_value', 'discount_base', 'gst_enabled', 'default_markup_pct', 'boms'];
+  var BOM_KEYS = ['id', 'name', 'template_id', 'qty', 'specs', 'markup_pct', 'items'];
+  var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'markup_pct', 'unit_cost_override'];
+  var STATUSES = ['draft', 'sent', 'won', 'lost', 'void'];
+  var NEXT = { draft: ['sent', 'won', 'lost', 'void'], sent: ['won', 'lost', 'draft', 'void'], won: ['sent', 'void'], lost: ['sent', 'void'], invoiced: ['void'], 'void': [] };
+
+  api.seedCompany(function (bucket) {
+    bucket.quotes = []; bucket.notes = []; bucket.drafts = {};
+    (bucket.counters = bucket.counters || {}).quoteBy = {};
+  });
+
+  /* ---------------- small validators ---------------- */
+  function num(v, name, opt) {
+    opt = opt || {};
+    if (v === undefined || v === null) return opt.def === undefined ? 0 : opt.def;
+    if (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v)) v = Number(v);
+    if (typeof v !== 'number' || !isFinite(v)) throw bad(name + ' must be a number.', field(name, 'Must be a number.'));
+    if (v < (opt.min || 0)) throw bad(name + ' cannot be negative.', field(name, 'Cannot be negative.'));
+    if (opt.max !== undefined && v > opt.max) throw bad(name + ' is too large.', field(name, 'At most ' + opt.max + '.'));
+    var k = Math.pow(10, opt.dec === undefined ? 2 : opt.dec);
+    if (Math.abs(v * k - Math.round(v * k)) > 1e-6) throw bad(name + ' has too many decimals.', field(name, 'Too many decimals.'));
+    return v;
+  }
+  function dateOf(v, name, def) {
+    if (v === undefined || v === null || v === '') return def;
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || SU.addDays(v, 0) !== v) throw bad(name + ' must be a date (YYYY-MM-DD).', field(name, 'Must be a date.'));
+    return v;
+  }
+  function byId(list, id) { return list.filter(function (x) { return String(x.id) === String(id); })[0] || null; }
+  function findQuote(c, id) { return byId(api.list(c, 'quotes'), id); }
+  function mustQuote(c, p) { var q = findQuote(c, p.id); if (!q) throw notFound('No such quote.'); return q; }
+
+  /* the app's own shapes, for js/sales-utils.js */
+  function quoteLocal(q) {
+    return { id: q.id, qno: q.qno, status: q.status, prevStatus: q.prev_status, createdBy: q.created_by, savedAt: q.saved_at,
+      totals: { subtotal: q.subtotal, freight: q.freight, other: q.other_charges, discount: q.discount_amount, taxable: q.taxable, gstRate: q.gst_rate, gst: q.gst_amount,
+        roundOff: q.round_off, payable: q.payable, cost: q._c.cost_total } };
+  }
+  function quoteSig(q) {
+    return SU.quoteItemsSig({ boms: q.boms.map(function (b) { return { qty: b.qty, items: b.items.map(function (i) { return { pid: i.product_id, bid: i.brand_id, qty: i.qty, cr: i._c.rate_source === 'manual' ? i._c.unit_cost : null, rate: null }; }) }; }) });
+  }
+  function invLocals(c) { return api.list(c, 'invoices').map(api.get('invoiceLocal')); }
+  function poLocals(c) { return api.list(c, 'purchases').map(api.get('poLocal')); }
+
+  /* ---------------- output: contract section 2 ---------------- */
+  function quoteOut(q, u) {
+    var costRole = api.canCost(u), o = clone(q);
+    o.boms.forEach(function (b, bi) {
+      var qb = q.boms[bi];
+      b.items.forEach(function (it, ii) {
+        var c0 = qb.items[ii]._c;
+        if (costRole) it.cost = { unit_cost: c0.unit_cost, markup_pct: c0.markup_pct, markup_applied: c0.markup_applied, cost: c0.cost, rate_source: c0.rate_source };
+        delete it._c;
+      });
+      if (costRole) b.cost = { markup_pct: qb._c.markup_pct, markup_applied: qb._c.markup_applied, unit_cost: qb._c.unit_cost, cost: qb._c.cost };
+      delete b._c;
+    });
+    if (costRole) o.cost = { cost_total: q._c.cost_total, default_markup_pct: q._c.default_markup_pct };
+    delete o._c; delete o.saved_at; delete o.prev_status;
+    return o;
+  }
+  function listRow(q) {
+    return { id: q.id, qno: q.qno, revision: q.revision, status: q.status, title: q.title, customer_id: q.customer_id, customer_name: q.customer_name, quote_date: q.quote_date,
+      freight: q.freight, discount_amount: q.discount_amount, gst_amount: q.gst_amount, payable: q.payable, won_at: q.won_at, sent_at: q.sent_at, void_at: q.void_at,
+      created_by: q.created_by, created_at: q.created_at, updated_at: q.updated_at };
+  }
+
+  /* ---------------- pricing: the heart of POST/PUT/preview ---------------- */
+  function build(c, u, body, existing, reprice) {
+    var costRole = api.canCost(u), b = data(c), set = b.settings, warnings = [];
+    if (!isObj(body)) throw bad('Send the quote.');
+    api.checkKeys(body, QUOTE_KEYS);
+    var boms = body.boms;
+    if (!Array.isArray(boms)) throw bad('boms must be a list.', field('boms', 'Must be a list.'));
+    if (boms.length > 50) throw bad('Too many BOMs.', field('boms', 'At most 50.'));
+    if (!costRole) {
+      var touches = body.default_markup_pct !== undefined || boms.some(function (x) {
+        return isObj(x) && (x.markup_pct !== undefined || (Array.isArray(x.items) && x.items.some(function (i) { return isObj(i) && (i.markup_pct !== undefined || i.unit_cost_override !== undefined); }))); });
+      if (touches) throw forbidden('Markup and cost are set by an admin or manager.');
+    }
+    var exItems = {}, exBoms = {};
+    if (existing) existing.boms.forEach(function (eb) { exBoms[eb.id] = eb; eb.items.forEach(function (ei) { exItems[ei.id] = ei; }); });
+
+    var customer = null;
+    if (body.customer_id !== undefined && body.customer_id !== null) {
+      customer = byId(api.list(c, 'customers'), body.customer_id);
+      if (!customer) throw bad('No such customer.', field('customer_id', 'No such customer.'));
+    }
+    var pricelist = null;
+    if (body.pricelist_id !== undefined && body.pricelist_id !== null) {
+      pricelist = byId(api.list(c, 'pricelists'), body.pricelist_id);
+      if (!pricelist) throw bad('No such price list.', field('pricelist_id', 'No such price list.'));
+    }
+    var defMk;
+    if (costRole && body.default_markup_pct !== undefined && body.default_markup_pct !== null) defMk = num(body.default_markup_pct, 'default_markup_pct', { max: 1000 });
+    else defMk = existing ? existing._c.default_markup_pct : b.costSettings.default_markup_pct;
+
+    var outBoms = [], calc = [];
+    boms.forEach(function (bom, bi) {
+      var bp = 'boms[' + bi + ']';
+      if (!isObj(bom)) throw bad(bp + ' must be an object.');
+      api.checkKeys(bom, BOM_KEYS);
+      if (!Array.isArray(bom.items)) throw bad(bp + '.items must be a list.', field(bp + '.items', 'Must be a list.'));
+      if (bom.items.length > 300) throw bad('Too many lines in ' + bp + '.');
+      var eb = bom.id !== undefined && bom.id !== null ? exBoms[bom.id] : null;
+      var tpl = null;
+      if (bom.template_id !== undefined && bom.template_id !== null) { tpl = byId(api.list(c, 'bom-templates'), bom.template_id); if (!tpl) throw bad('No such BOM template.', field(bp + '.template_id', 'No such template.')); }
+      var bmk = null;
+      if (costRole && bom.markup_pct !== undefined) bmk = bom.markup_pct === null ? null : num(bom.markup_pct, bp + '.markup_pct', { max: 1000 });
+      else if (eb) bmk = eb._c.markup_pct;
+      var ob = { id: null, line_no: bi + 1, name: str(bom.name, bp + '.name', 120, false) || ('BOM ' + (bi + 1)), template_id: tpl ? tpl.id : null, template_name: tpl ? tpl.name : null,
+        qty: num(bom.qty === undefined ? 1 : bom.qty, bp + '.qty', { min: 1, max: 100000, dec: 0 }), specs: str(bom.specs, bp + '.specs', 500, false), unit_sell: 0, amount: 0, items: [], _c: { markup_pct: bmk } };
+      var cb = { name: ob.name, qty: ob.qty, markup: bmk === null ? undefined : bmk, items: [] };
+      bom.items.forEach(function (it, ii) {
+        var ip = bp + '.items[' + ii + ']';
+        if (!isObj(it)) throw bad(ip + ' must be an object.');
+        api.checkKeys(it, ITEM_KEYS);
+        var prod = byId(api.list(c, 'products'), it.product_id), brand = byId(api.list(c, 'brands'), it.brand_id);
+        if (!prod) throw bad('No such product.', field(ip + '.product_id', 'No such product.'));
+        if (!brand) throw bad('No such brand.', field(ip + '.brand_id', 'No such brand.'));
+        var qty = num(it.qty, ip + '.qty', { max: 1000000, dec: 3 });
+        var ex = it.id !== undefined && it.id !== null ? exItems[it.id] : null;
+        if (ex && !(ex.product_id === prod.id && ex.brand_id === brand.id)) ex = null;
+        var cst = { unit_cost: 0, rate_source: 'missing', markup_pct: null };
+        var priceMissing = false;
+        if (ex && !reprice) { cst.unit_cost = ex._c.unit_cost; cst.rate_source = ex._c.rate_source; cst.markup_pct = ex._c.markup_pct; }
+        else {
+          var cell = null;
+          if (pricelist && Array.isArray(pricelist.prices)) { cell = pricelist.prices.filter(function (p) { return p.brand_id === brand.id && p.product_id === prod.id; })[0]; if (cell) cst.rate_source = 'pricelist'; }
+          if (!cell) { cell = b.prices.filter(function (p) { return p.brand_id === brand.id && p.product_id === prod.id; })[0]; if (cell) cst.rate_source = 'matrix'; }
+          cst.unit_cost = cell ? cell.unit_cost : 0;
+          if (costRole && it.unit_cost_override !== undefined && it.unit_cost_override !== null) { cst.unit_cost = num(it.unit_cost_override, ip + '.unit_cost_override', { max: 10000000 }); cst.rate_source = 'manual'; }
+          if (ex) cst.markup_pct = ex._c.markup_pct;
+        }
+        if (costRole && it.markup_pct !== undefined) cst.markup_pct = it.markup_pct === null ? null : num(it.markup_pct, ip + '.markup_pct', { max: 1000 });
+        if (cst.rate_source === 'missing') { priceMissing = true; warnings.push({ bom: bi + 1, line: ii + 1, code: 'no_price', text: 'No price for ' + brand.name + ' x ' + prod.name + '.' }); }
+        else if (!(cst.unit_cost > 0)) warnings.push({ bom: bi + 1, line: ii + 1, code: 'zero_price', text: 'The price for ' + brand.name + ' x ' + prod.name + ' is 0.' });
+        var unit = byId(api.list(c, 'units'), prod.unit_id);
+        ob.items.push({ id: null, line_no: ii + 1, product_id: prod.id, brand_id: brand.id, product_name: prod.name, brand_name: brand.name, spec: prod.spec || '', size: prod.size || '',
+          unit: unit ? unit.name : '', qty: qty, unit_sell: 0, amount: 0, price_missing: priceMissing, note: str(it.note, ip + '.note', 300, false), _c: cst });
+        cb.items.push({ qty: qty, rate: cst.unit_cost, markup: cst.markup_pct === null ? undefined : cst.markup_pct });
+      });
+      outBoms.push(ob); calc.push(cb);
+    });
+
+    var discType = body.discount_type === undefined ? (existing ? existing.discount_type : 'percent') : body.discount_type;
+    if (discType !== 'percent' && discType !== 'amount') throw bad('discount_type must be percent or amount.', field('discount_type', 'percent or amount.'));
+    var discBase = body.discount_base === undefined ? (existing ? existing.discount_base : 'subtotal') : body.discount_base;
+    if (discBase !== 'subtotal' && discBase !== 'gross') throw bad('discount_base must be subtotal or gross.', field('discount_base', 'subtotal or gross.'));
+    var discVal = num(body.discount_value === undefined && existing ? existing.discount_value : body.discount_value, 'discount_value', { max: 100000000 });
+    var gstOn = body.gst_enabled === undefined ? (existing ? existing.gst_enabled : !!set.gst_default_on) : !!body.gst_enabled;
+    var gstRate = existing ? existing.gst_rate : set.gst_rate;
+    var freight = num(body.freight === undefined && existing ? existing.freight : body.freight, 'freight', { max: 100000000 });
+    var other = num(body.other_charges === undefined && existing ? existing.other_charges : body.other_charges, 'other_charges', { max: 100000000 });
+    var T = TT.computeTotals(calc, { defaultMarkup: defMk, freight: freight, other: other, discount: discVal, discountType: discType, discountBase: discBase, gst: gstOn, gstRate: gstRate });
+    if (!costRole && T.discountPct > (+set.max_discount_pct_user || 0) + 1e-9) throw forbidden('That discount is above the limit for your role (' + (+set.max_discount_pct_user || 0) + '%). Ask an admin or manager.');
+
+    var ctot = 0;
+    outBoms.forEach(function (ob, bi) {
+      var line = T.lines[bi];
+      ob.unit_sell = line.unitSell; ob.amount = line.amount; ob._c.markup_applied = line.markup; ob._c.unit_cost = line.unitCost; ob._c.cost = line.cost;
+      ob.items.forEach(function (oi, ii) { var li = line.items[ii]; oi.unit_sell = li.unitSell; oi.amount = li.amount; oi._c.markup_applied = li.markup; oi._c.cost = li.cost; });
+      ctot += line.cost;
+    });
+    var snap = null;
+    if (customer) snap = { name: customer.name, gstin: customer.gstin || '', address: [customer.address, customer.city, customer.state].filter(Boolean).join(', ') };
+    else if (existing && existing.customer_id === null && body.customer_id === undefined) snap = existing.customer_snapshot;
+    var out = {
+      title: body.title === undefined && existing ? existing.title : str(body.title, 'title', 200, false),
+      customer_id: customer ? customer.id : null,
+      customer_name: customer ? customer.name : (body.customer_name === undefined && existing ? existing.customer_name : str(body.customer_name, 'customer_name', 200, false)),
+      customer_snapshot: snap || { name: body.customer_name === undefined ? '' : str(body.customer_name, 'customer_name', 200, false), gstin: '', address: '' },
+      project: textOr(body, 'project', existing, 200), site: textOr(body, 'site', existing, 200), quote_date: dateOf(body.quote_date === undefined && existing ? existing.quote_date : body.quote_date, 'quote_date', api.today()),
+      terms: textOr(body, 'terms', existing, 2000), delivery: textOr(body, 'delivery', existing, 500), validity: textOr(body, 'validity', existing, 100), note: textOr(body, 'note', existing, 2000),
+      pricelist_id: pricelist ? pricelist.id : null, freight: T.freight, other_charges: T.other, discount_type: T.discountType, discount_value: discVal, discount_base: discBase, discount_amount: T.discount,
+      gst_enabled: gstOn, gst_rate: gstRate, subtotal: T.subtotal, taxable: T.taxable, gst_amount: T.gst, grand_total: T.grand, round_off: T.roundOff, payable: T.payable, totals_version: 1,
+      boms: outBoms, _c: { default_markup_pct: defMk, cost_total: TT.round2(ctot) }
+    };
+    return { quote: out, warnings: warnings };
+  }
+  function textOr(body, key, existing, max) { return body[key] === undefined && existing ? existing[key] : str(body[key], key, max, false); }
+  function issueIds(c, q) {
+    q.boms.forEach(function (b) { b.id = api.nextId(c, 'quote_boms'); b.items.forEach(function (i) { i.id = api.nextId(c, 'quote_items'); }); });
+  }
+
+  /* ---------------- routes ---------------- */
+  route('GET', 'quotes', function (c) {
+    needUser(c);
+    var rows = api.list(c, 'quotes').slice();
+    if (c.q.status) {
+      var st = String(c.q.status).split(',');
+      st.forEach(function (s) { if (SU.QUOTE_STATUSES.indexOf(s) < 0) throw bad('Unknown status: ' + s); });
+      rows = rows.filter(function (q) { return st.indexOf(q.status) >= 0; });
+    }
+    if (c.q.q) { var n = String(c.q.q).toLowerCase(); rows = rows.filter(function (q) { return (q.qno + ' ' + q.title + ' ' + q.customer_name).toLowerCase().indexOf(n) >= 0; }); }
+    if (c.q.customer_id) rows = rows.filter(function (q) { return String(q.customer_id) === String(c.q.customer_id); });
+    if (c.q.from) { dateOf(c.q.from, 'from'); rows = rows.filter(function (q) { return q.quote_date >= c.q.from; }); }
+    if (c.q.to) { dateOf(c.q.to, 'to'); rows = rows.filter(function (q) { return q.quote_date <= c.q.to; }); }
+    var sorts = { qno: function (a, b) { return SU.compareQuoteNo(a.qno, b.qno); }, quote_date: function (a, b) { return a.quote_date < b.quote_date ? -1 : a.quote_date > b.quote_date ? 1 : 0; },
+      payable: function (a, b) { return a.payable - b.payable; }, status: function (a, b) { return a.status < b.status ? -1 : a.status > b.status ? 1 : 0; }, created_at: function (a, b) { return a.id - b.id; } };
+    var key = c.q.sort || 'created_at';
+    if (!sorts[key]) throw bad('Cannot sort by ' + key + '.');
+    rows.sort(sorts[key]); if ((c.q.dir || 'desc') === 'desc') rows.reverse();
+    var total = rows.length, lim = Math.min(200, Math.max(1, parseInt(c.q.limit, 10) || 50)), off = Math.max(0, parseInt(c.q.offset, 10) || 0);
+    return { rows: rows.slice(off, off + lim).map(listRow), total: total };
+  });
+  route('GET', 'quotes/{id}', function (c, p) { var u = needUser(c); return quoteOut(mustQuote(c, p), u); });
+
+  route('POST', 'quotes/preview', function (c) {
+    var u = needUser(c);
+    api.checkKeys(c.body, ['quote', 'quote_id', 'reprice']);
+    var ex = c.body.quote_id !== undefined && c.body.quote_id !== null ? findQuote(c, c.body.quote_id) : null;
+    if (c.body.quote_id !== undefined && c.body.quote_id !== null && !ex) throw notFound('No such quote.');
+    if (c.body.reprice && !api.canCost(u)) throw forbidden('Only an admin or manager can re-price.');
+    var r = build(c, u, c.body.quote, ex, !!c.body.reprice), o = quoteOut(r.quote, u);
+    var header = {};
+    ['subtotal', 'freight', 'other_charges', 'discount_amount', 'taxable', 'gst_rate', 'gst_amount', 'grand_total', 'round_off', 'payable', 'totals_version'].forEach(function (k) { header[k] = o[k]; });
+    if (o.cost) header.cost = o.cost;
+    return { header: header, boms: o.boms, warnings: r.warnings };
+  });
+
+  route('POST', 'quotes', function (c) {
+    var u = needUser(c);
+    api.checkKeys(c.body, ['quote']);
+    var r = build(c, u, c.body.quote, null, false), q = r.quote, b = data(c), set = b.settings, now = api.stampNow();
+    var counters = SU.migrateQuoteCounters(b.counters, set.quote_prefix);
+    var n = SU.nextQuoteNo(counters.quoteBy[SU.prefixKey(set.quote_prefix)], b.quotes.map(function (x) { return { id: x.id, qno: x.qno }; }), set.quote_prefix);
+    SU.noteQuoteSaved(counters, b.quotes.map(function (x) { return { id: x.id, qno: x.qno }; }), set.quote_prefix, n.no, null, false);
+    Object.assign(q, { id: api.nextId(c, 'quotes'), qno: n.no, revision: 1, status: 'draft', prev_status: null, sent_at: null, won_at: null, lost_at: null, lost_reason: null, void_at: null, void_reason: null,
+      created_at: now, created_by: u.id, updated_at: now, updated_by: u.id, saved_at: now });
+    issueIds(c, q);
+    b.quotes.push(q);
+    api.audit(c, 'create_quote', 'quote', q.id, { qno: q.qno, payable: q.payable });
+    return { _status: 201, body: { quote: quoteOut(q, u), warnings: r.warnings } };
+  });
+
+  route('PUT', 'quotes/{id}', function (c, p) {
+    var u = needUser(c), q = mustQuote(c, p);
+    api.checkKeys(c.body, ['expected_updated_at', 'quote', 'reprice']);
+    if (c.body.reprice && !api.canCost(u)) throw forbidden('Only an admin or manager can re-price.');
+    if (!SU.canEditQuote(u.role, u.id, { status: q.status, createdBy: q.created_by })) throw forbidden(u.role === 'user' ? 'You can edit only your own drafts.' : 'This quote cannot be edited.');
+    api.checkLock(q, c.body);
+    if (q.status !== 'draft' && q.status !== 'sent') throw conflict('A ' + q.status + ' quote cannot be edited.', 'not_editable');
+    var lock = SU.quoteLock(quoteLocal(q), invLocals(c));
+    if (lock.locked) throw conflict(lock.message, 'locked');
+    var r = build(c, u, c.body.quote, q, !!c.body.reprice), n = r.quote, now = api.stampNow(), before = q.payable, oldSig = quoteSig(q);
+    ['id', 'qno', 'status', 'prev_status', 'sent_at', 'won_at', 'lost_at', 'lost_reason', 'void_at', 'void_reason', 'created_at', 'created_by'].forEach(function (k) { n[k] = q[k]; });
+    n.revision = q.revision + 1; n.updated_at = now; n.updated_by = u.id; n.saved_at = now;
+    issueIds(c, n);
+    var i = data(c).quotes.indexOf(q); data(c).quotes[i] = n;
+    if (quoteSig(n) !== oldSig) api.list(c, 'purchases').forEach(function (po) { if (po.quote_id === n.id && !po.void_at) { po.quote_changed = true; po.quote_changed_at = now; } });
+    api.audit(c, 'save_quote', 'quote', n.id, { qno: n.qno, payable_before: before, payable_after: n.payable });
+    return { quote: quoteOut(n, u), warnings: r.warnings };
+  });
+
+  /* ---- status ---- */
+  route('POST', 'quotes/{id}/status', function (c, p) {
+    var u = needUser(c), q = mustQuote(c, p), b = c.body;
+    api.checkKeys(b, ['expected_updated_at', 'status', 'reason']);
+    if (STATUSES.indexOf(b.status) < 0) throw bad('status must be one of ' + STATUSES.join(', ') + '.', field('status', 'Choose a status.'));
+    if (u.role === 'user' && !(b.status === 'sent' && q.status === 'draft' && q.created_by === u.id)) throw forbidden('You can only send your own draft.');
+    api.checkLock(q, b);
+    var from = q.status, to = b.status, now = api.stampNow();
+    if (from === 'invoiced' && to !== 'void') throw conflict('This quote has an invoice: void the invoice first.', 'invoiced');
+    if (from === 'void') throw conflict('A void quote can only be restored.', 'void');
+    if (NEXT[from].indexOf(to) < 0) throw conflict('A ' + from + ' quote cannot become ' + to + '.', 'transition');
+    if (to === 'void') {
+      var reason = str(b.reason, 'reason', 300, true);
+      var ql = quoteLocal(q), invs = invLocals(c), pos = poLocals(c), chk = SU.quoteVoidCheck(ql, invs, pos);
+      if (!chk.ok) {
+        if (chk.reason === 'paid') throw conflict('Invoice ' + (chk.invoice.no || '') + ' has payments: it cannot be voided. Reverse the payments first.', 'paid');
+        if (chk.reason === 'received') throw conflict('Goods were already received on the purchase order (' + chk.received + ' units).', 'received');
+        throw conflict('This quote cannot be voided.', chk.reason);
+      }
+      chk.invoices.forEach(function (li) { voidRec(api.list(c, 'invoices').filter(function (x) { return x.id === li.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
+      chk.purchases.forEach(function (lp) { voidRec(api.list(c, 'purchases').filter(function (x) { return x.id === lp.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
+      q.prev_status = from; q.void_at = now; q.void_reason = reason;
+    } else {
+      if (to === 'sent' && !q.sent_at) q.sent_at = now;
+      if (to === 'won') q.won_at = api.today();
+      if (to === 'lost') { q.lost_at = api.today(); q.lost_reason = b.reason === undefined ? null : str(b.reason, 'reason', 300, false); }
+    }
+    q.status = to; q.updated_at = now; q.updated_by = u.id;
+    api.audit(c, 'quote_status', 'quote', q.id, { from: from, to: to, reason: b.reason || null });
+    return quoteOut(q, u);
+  });
+  function voidRec(rec, q, now, why) { if (rec) { rec.void_at = now; rec.void_reason = why; rec.voided_with_quote = q.id; rec.voided_at = now; rec.updated_at = api.stampNow(); } }
+
+  route('POST', 'quotes/{id}/restore', function (c, p) {
+    var u = needMgr(c), q = mustQuote(c, p);
+    api.checkKeys(c.body, ['expected_updated_at']);
+    api.checkLock(q, c.body);
+    var plan = SU.restoreQuotePlan(quoteLocal(q), invLocals(c), poLocals(c));
+    if (!plan.ok) throw conflict(plan.error, 'restore');
+    var now = api.stampNow();
+    function unvoid(rec) { if (rec) { rec.void_at = null; rec.void_reason = null; rec.voided_with_quote = null; rec.voided_at = null; rec.updated_at = api.stampNow(); } }
+    if (plan.invoice) unvoid(api.list(c, 'invoices').filter(function (x) { return x.id === plan.invoice.id; })[0]);
+    plan.purchases.forEach(function (lp) { unvoid(api.list(c, 'purchases').filter(function (x) { return x.id === lp.id; })[0]); });
+    q.status = plan.status; q.prev_status = null; q.void_at = null; q.void_reason = null; q.updated_at = now; q.updated_by = u.id;
+    api.audit(c, 'restore_quote', 'quote', q.id, { status: q.status });
+    return quoteOut(q, u);
+  });
+
+  /* ---- notes ---- */
+  route('GET', 'quotes/{id}/notes', function (c, p) {
+    needUser(c); var q = mustQuote(c, p);
+    return api.list(c, 'notes').filter(function (n) { return n.quote_id === q.id && !n.void_at; }).map(function (n) { return { id: n.id, note: n.note, author_name: n.author_name, created_at: n.created_at, created_by: n.created_by }; });
+  });
+  route('POST', 'quotes/{id}/notes', function (c, p) {
+    var u = needUser(c), q = mustQuote(c, p);
+    api.checkKeys(c.body, ['note']);
+    var text = str(c.body.note, 'note', 2000, true);
+    var n = { id: api.nextId(c, 'notes'), quote_id: q.id, note: text, author_name: u.full_name, created_at: api.stampNow(), created_by: u.id, void_at: null };
+    api.list(c, 'notes').push(n);
+    return { _status: 201, body: { id: n.id, note: n.note, author_name: n.author_name, created_at: n.created_at, created_by: n.created_by } };
+  });
+  route('DELETE', 'quotes/{id}/notes/{noteId}', function (c, p) {
+    var u = needUser(c), q = mustQuote(c, p);
+    var n = api.list(c, 'notes').filter(function (x) { return x.quote_id === q.id && String(x.id) === p.noteId && !x.void_at; })[0];
+    if (!n) throw notFound('No such note.');
+    if (u.role === 'user' && n.created_by !== u.id) throw forbidden('You can remove only your own notes.');
+    n.void_at = api.stampNow();
+    return { _status: 204 };
+  });
+
+  /* ---- wizard drafts (private to the person) ---- */
+  route('GET', 'drafts/{key}', function (c, p) {
+    var u = needUser(c); var d = data(c).drafts[u.id + ':' + p.key]; if (!d) throw notFound(); return clone(d);
+  });
+  route('PUT', 'drafts/{key}', function (c, p) {
+    var u = needUser(c);
+    if (!/^(new|q\d+)$/.test(p.key)) throw bad('Bad draft key.');
+    api.checkKeys(c.body, ['payload', 'expected_updated_at']);
+    if (JSON.stringify(c.body.payload === undefined ? null : c.body.payload).length > 1048576) throw bad('The draft is too large.');
+    data(c).drafts[u.id + ':' + p.key] = { payload: c.body.payload, updated_at: api.stampNow() };
+    return { ok: true };
+  });
+  route('DELETE', 'drafts/{key}', function (c, p) { var u = needUser(c); delete data(c).drafts[u.id + ':' + p.key]; return { _status: 204 }; });
+
+  api.provide('quoteLocal', quoteLocal); api.provide('quoteOut', quoteOut); api.provide('quoteSig', quoteSig); api.provide('findQuote', findQuote);
+};

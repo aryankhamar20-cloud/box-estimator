@@ -271,6 +271,21 @@ function _onStorageEvent(e) {
 try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', _onStorageEvent); } catch (e) { /* ignore */ }
 
 /* ── save ───────────────────────────────────────────────────────── */
+/* DB key -> Store entity. When an entity is served by the server (Store.useServer), its DB.<key> is only a read cache: it is never
+   written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
+var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', invoices: 'invoices', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
+                     boms: 'bomTemplates', prices: 'prices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups' };
+function _isServerKey(k) {
+  try { return typeof Store !== 'undefined' && Store.mode === 'server' && Object.prototype.hasOwnProperty.call(_SERVER_KEYS, k) && Store.usesServer(_SERVER_KEYS[k]); }
+  catch (e) { return false; }
+}
+function _blankServerKeys() {
+  Object.keys(_SERVER_KEYS).forEach(function (k) {
+    if (!_isServerKey(k)) return;
+    DB[k] = (k === 'prices') ? {} : [];
+  });
+}
+
 function persistDB() {
   _persistSeq++;
   if (tabConflictNow()) { _lastPersistOk = false; return false; }
@@ -281,8 +296,8 @@ function persistDB() {
     _stampRecords(now, false);
 
     var snap = {}, docStore = {}, docBytes = 0;
-    Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) snap[k] = DB[k]; });
-    snap.customers = (DB.customers || []).map(function (c) {
+    Object.keys(DB).forEach(function (k) { if (!_isTransient(k) && !_isServerKey(k)) snap[k] = DB[k]; });
+    if (!_isServerKey('customers')) snap.customers = (DB.customers || []).map(function (c) {
       if (!c.documents || !c.documents.length) return c;
       var slim = Object.assign({}, c);
       slim.documents = c.documents.map(function (d) {
@@ -370,6 +385,7 @@ function restoreDB() {
     });
   });
   if (badDocs) setTimeout(function () { toast(badDocs + ' customer document file' + (badDocs === 1 ? ' was' : 's were') + ' removed when loading: not a real PDF, PNG, JPEG or WebP (or too large). The document entr' + (badDocs === 1 ? 'y' : 'ies') + ' stay without a file.', 10000, 'warning'); }, 600);
+  _blankServerKeys();                  // entities served by the server are read from it (Store loaders), never from this local blob
   _migrateDB();
   _normaliseSalesDataSafe();
   _stampRecords(snap._savedAt || now, true);
