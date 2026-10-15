@@ -940,7 +940,8 @@ function go(pg) {
   _bcRender();
 
   // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
-  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+cls+'"'+(id?' id="'+id+'"':'')+(click?' onclick="'+click+'"':'')+'>'+svgIcon(icon)+label+'</button>'; };
+  // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
+  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+esc(label)+'</button>'; };
   const acts = {
     dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','exportQuotesCSV()','download','CSV')+_tb('sm','showActivityLog()','activity','Activity')+_tb('sm','exportAllDataJSON()','download','Backup')+_tb('sm','importDataJSON()','upload','Restore'),
     build:    _tb('sm no-print','saveQuote()','save','Save')+_tb('sm no-print','showMarginOptimizer()','gear','Optimize')+_tb('sm no-print','printWithBOMSelector()','print','Print'),
@@ -1024,7 +1025,7 @@ function _osbHtml(cfg) {
   var sortItems = (cfg.sortBys||[]).map(function(s) {
     return '<div class="osb-row" onclick="'+Safe.raw(s.action)+'">'+
       '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M6 10h8M8 14h4"/></svg>'+
-      '<span>'+esc(s.label)+'</span>'+(s.active?'<span style="color:var(--A);font-size:11px">'+(s.dir==='asc'?'↑':'↓')+'</span>':'')+
+      '<span>'+esc(s.label)+'</span>'+(s.active?'<span class="osb-dir">'+(s.dir==='asc'?'↑':'↓')+'</span>':'')+
     '</div>';
   }).join('');
   var dropdown = (filterItems||groupItems||sortItems) ? 
@@ -1034,18 +1035,18 @@ function _osbHtml(cfg) {
       (groupItems?'<div class="osb-dd-section"><div class="osb-dd-title">Group By</div>'+groupItems+'</div>':'') +
       (sortItems?(filterItems||groupItems?'<div class="osb-sep"></div>':'')+'<div class="osb-dd-section"><div class="osb-dd-title">Sort By</div>'+sortItems+'</div>':'') +
     '</div>' : '';
-  return '<div class="act-filter-wrap" style="flex:1;min-width:200px">'+
+  return '<div class="act-filter-wrap grow">'+
     (afs.length?'<div class="act-filters mb2">'+pills+'</div>':'')+
     '<div class="osb-wrap" id="'+esc(id)+'">'+
-      '<svg style="margin-left:9px;flex-shrink:0;color:var(--o-text3)" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
+      '<svg class="osb-lens" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
       '<input placeholder="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
         'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+Safe.raw(cfg.onInput)+'}).call(_e);})" '+
         'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+Safe.raw(cfg.onClear)+'}" '+
         'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
         'onblur="setTimeout(function(){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'none\'},200)" '+
       '>'+
-      (val?'<button class="osb-btn" style="padding:0 8px" title="Clear" onclick="'+Safe.raw(cfg.onClear)+'">×</button>':'') +
-      (dropdown?'<div class="osb-divider"></div><button class="osb-btn" id="'+esc(id)+'-dd-btn" '+
+      (val?'<button type="button" class="osb-btn osb-btn-x" title="Clear" aria-label="Clear search" onclick="'+Safe.raw(cfg.onClear)+'">×</button>':'') +
+      (dropdown?'<div class="osb-divider"></div><button type="button" class="osb-btn" id="'+esc(id)+'-dd-btn" '+
         'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
         'onclick="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=dd.style.display===\'none\'?\'block\':\'none\'">'+
         '<svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M6 10h8M9 14h2"/></svg> Filters'+
@@ -1473,9 +1474,9 @@ function _moFooter(html) {
 }
 function _reasonDialog(o) {
   openMo(o.title,
-    '<div style="font-size:13px;line-height:1.55;margin-bottom:10px">'+Safe.raw(o.intro)+'</div>'+   /* markup built by the callers: every name inside went through esc() */
+    '<div class="dlg-text mb3">'+Safe.raw(o.intro)+'</div>'+   /* markup built by the callers: every name inside went through esc() */
     '<label class="lbl" for="reason-txt">'+esc(o.label||'Reason (required)')+'</label>'+
-    '<textarea id="reason-txt" rows="3" maxlength="300" style="width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:6px;font-family:inherit;font-size:13px;background:var(--s0);color:var(--t0)" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
+    '<textarea id="reason-txt" class="finp" rows="3" maxlength="300" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
     function() {
       var r = String((document.getElementById('reason-txt')||{}).value || '').trim();
       if (!r) { toast('Please enter a reason', 'warning'); return; }
@@ -1485,7 +1486,7 @@ function _reasonDialog(o) {
   _moFooter('<button class="sm" onclick="'+Safe.raw(o.cancelAction||'closeMo()')+'">Cancel</button>'+Safe.raw(o.extra||'')+'<button class="bA" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
 }
 function _infoDialog(title, html) {
-  openMo(title, '<div style="font-size:13px;line-height:1.6">'+html+'</div>', null);
+  openMo(title, '<div class="dlg-text">'+html+'</div>', null);
   _moFooter('<button class="bA" onclick="closeMo()">Close</button>');
 }
 function _quoteInvoices(q) { return (DB.invoices||[]).filter(function(i){ return _eqId(i.qid, q.id); }); }
@@ -2504,7 +2505,8 @@ function removeLogo() {
 function rProfile() {
   var logoPreview = _logoImg('profile') || _noLogoHtml();
   var _card = function(title, body) {
-    return '<div class="card"><div class="card-hdr"><div class="card-hdr-title">'+title+'</div></div><div class="card-body flex col g3">'+body+'</div></div>';
+    // title: constant text; body: markup built from pFld() / literals below (every value went through esc() there)
+    return '<div class="card"><div class="card-hdr"><div class="card-hdr-title">'+Safe.raw(title)+'</div></div><div class="card-body flex col g3">'+Safe.raw(body)+'</div></div>';
   };
 
   return '<div class="profile-wrap">'+
@@ -2653,8 +2655,8 @@ function syncCOFromForm() {
   Object.keys(num).forEach(function(id){
     var el=document.getElementById(id); if(!el) return;
     var v=SU.parsePrice(el.value);
-    if(v===null||isNaN(v)){ el.style.borderColor='var(--err,#d9534f)'; return; }
-    el.style.borderColor='';
+    if(v===null||isNaN(v)){ el.classList.add('is-invalid'); return; }
+    el.classList.remove('is-invalid');
     var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
     if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; }
     else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
@@ -3212,8 +3214,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     // Build brand opts with price-awareness
     var pricedB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]!==undefined;});
     var otherB=ab.filter(function(b){return DB.prices[b.id+'_'+r.pid]===undefined;});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected style="color:var(--t3)">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
-      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\u2713 Has Price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+' \u20b9'+fmt(DB.prices[b.id+'_'+r.pid])+'</option>';}).join('')+'</optgroup>':'')+
+      (otherB.length?'<optgroup label="No Price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
@@ -4344,7 +4346,7 @@ function onProd(sel, id) {
       pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+' ₹'+fmt(DB.prices[b.id+'_'+pid])+'</option>'; }).join('') +
       '</optgroup>' : '') +
       (oB.length ? '<optgroup label="No Price">' +
-      oB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+' style="color:var(--t3)">'+esc(b.n)+'</option>'; }).join('') +
+      oB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>'; }).join('') +
       '</optgroup>' : '');
     bs.value = it.bid;
   }
@@ -5335,18 +5337,18 @@ var CMD_ACTIONS = [
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   run:function(){ go('customers'); }},
   {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   run:function(){ go('purchase'); }},
   {ico:'', label:'Invoices',               sub:'Billing & payments',              key:'',   run:function(){ go('invoices'); }},
-  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  run:function(){ go('price'); }},
-  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   run:function(){ go('masters'); }},
+  {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  needs:'edit_masters', run:function(){ go('price'); }},
+  {ico:'',  label:'Masters',               sub:'Products, brands, templates',     key:'',   needs:'edit_masters', run:function(){ go('masters'); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   run:function(){ go('profile'); }},
   {ico:'', label:'Change Theme',           sub:'Switch color theme',              key:'T',  run:function(){ go('settings'); }},
   {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
   {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  run:function(){ saveQuote(); }},
   {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   run:function(){ printWithBOMSelector(); }},
-  {ico:'↓',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   run:function(){ exportQuotesCSV(); }},
-  {ico:'↓',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   run:function(){ exportPriceCSV(); }},
+  {ico:'',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   run:function(){ exportQuotesCSV(); }},
+  {ico:'',  label:'Export Price CSV',       sub:'Download price matrix',           key:'',   needs:'edit_masters', run:function(){ exportPriceCSV(); }},
   {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   run:function(){ showActivityLog(); }},
   {ico:'', label:'How to Use',             sub:'Open usage guide',                key:'',   run:function(){ showHowTo(); }},
-  {ico:'⌨', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  run:function(){ showKeyboardShortcuts(); }},
+  {ico:'', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  run:function(){ showKeyboardShortcuts(); }},
 ];
 
 function openCmdPal() {
@@ -5389,7 +5391,7 @@ function renderCmdResults(q) {
   }
 
   // entries that open a page the role may not use are not offered
-  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || ''); return !m || _pageAllowed(m[1]); });
+  matched = matched.filter(function(a) { var m = /^go\('([a-z]+)'\)$/.exec(a.fn || ''); return (!m || _pageAllowed(m[1])) && (!a.needs || _userCan(a.needs)); });   // needs: permission the entry requires (masters pages / price export are not for role "user")
   if (!matched.length) {
     el.innerHTML = '<div id="cmd-empty">No results for "' + esc(q) + '"</div>';
     _cmdItems = [];
@@ -5399,8 +5401,8 @@ function renderCmdResults(q) {
   el.innerHTML = (q ? '' : '<div class="cmd-section">Quick Actions</div>') +
     matched.map(function(a, i) {
       return '<div class="cmd-item' + (i===_cmdIdx?' active':'') + '" data-idx="'+i+'" onclick="execCmdItem('+i+')">'+
-        '<div class="cmd-ico2" style="font-size:11px;font-weight:700">'+esc((String(a.label||'?')).charAt(0).toUpperCase())+'</div>'+
-        '<div style="flex:1;min-width:0">'+
+        '<div class="cmd-ico2">'+esc((String(a.label||'?')).charAt(0).toUpperCase())+'</div>'+
+        '<div class="grow">'+
           '<div class="cmd-label">'+esc(a.label)+'</div>'+
           '<div class="cmd-sub">'+esc(a.sub)+'</div>'+
         '</div>'+
@@ -5491,7 +5493,7 @@ function checkDraftRestore() {
     else                  label = Math.round(mins/10080) + ' weeks ago';
     var nItems = d.bld.boms.reduce(function(n,b){ return n + (b.items||[]).length; }, 0);
     openMo('Unsaved draft found',
-      '<div style="font-size:13.5px;line-height:1.6">An estimate you were working on was not saved ('+esc(label)+').<br>'+
+      '<div class="dlg-text">An estimate you were working on was not saved ('+esc(label)+').<br>'+
       '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+Safe.num(d.bld.boms.length,0)+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+Safe.num(nItems,0)+' item'+(nItems!==1?'s':'')+'.<br>'+
       '<span class="tx-m">Restore it, or discard it and start fresh.</span></div>', null);
     _moFooter('<button class="sm" onclick="discardDraft()">Discard</button><button class="bA" onclick="restoreDraft()">Restore draft</button>');
