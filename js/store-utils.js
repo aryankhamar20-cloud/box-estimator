@@ -1118,7 +1118,9 @@
       k = keys[i];
       if (typeof k === 'string' && k.indexOf(prefix) === 0 && /^\d+$/.test(k.slice(prefix.length)) && getRaw(k) === raw) return { reuse: k, copyKey: k };
     }
-    return { reuse: null, copyKey: prefix + nowMs };
+    var n = Number(nowMs) || 0;                                          // two different damaged blobs in the same millisecond never overwrite each other
+    while ((keys || []).indexOf(prefix + n) >= 0) n++;
+    return { reuse: null, copyKey: prefix + n };
   };
 
   /* Keep the pre-import safety copy in the browser only when storage stays under ~45% of the quota afterwards. */
