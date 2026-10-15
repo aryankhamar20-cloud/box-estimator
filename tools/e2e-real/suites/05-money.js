@@ -190,7 +190,7 @@ module.exports = {
     var fq = await mkQuote(m, qbody('frozen', boms1, opt1), 'frozen');
     var oldHeader = headerOf(fq);
     var cell = async function (c, p, b) { return (await m.put('prices', { cells: [{ brand_id: b, product_id: p, unit_cost: c }] })); };
-    s.status(await cell(200, P1, B1), 200, 'the price of product 1 / brand 1 goes from 137.31 to 200'); ctx.costNumbers.add(200);
+    s.status(await cell(200.37, P1, B1), 200, 'the price of product 1 / brand 1 goes from 137.31 to 200.37 (not a round number: a sell figure of exactly 200 must not look like a leaked cost)'); ctx.costNumbers.add(200.37);
     await setGst(5);
     var fqNow = (await m.get('quotes/' + fq.id)).json;
     s.eq(headerOf(fqNow), oldHeader, 'a saved quote does not move when prices and GST change');
@@ -201,7 +201,7 @@ module.exports = {
     s.eq(headerOf(pvKeep.json.header), oldHeader, 'a preview of the saved quote also keeps the frozen numbers');
     var rep = await m.put('quotes/' + fq.id, { expected_updated_at: save0.json.quote.updated_at, reprice: true, quote: restate(save0.json.quote) });
     s.status(rep, 200, 're-price');
-    var tNew = oracle([{ qty: 2, items: [{ qty: 4, rate: 200 }, { qty: 10, rate: COSTS.p2b1 }] }], { defaultMarkup: COSTS.markup, freight: 150.5, other: 20, discount: 5, gst: true, gstRate: 5 });
+    var tNew = oracle([{ qty: 2, items: [{ qty: 4, rate: 200.37 }, { qty: 10, rate: COSTS.p2b1 }] }], { defaultMarkup: COSTS.markup, freight: 150.5, other: 20, discount: 5, gst: true, gstRate: 5 });
     s.eq(headerOf(rep.json.quote), expectedHeader(tNew), 're-price uses the new price (200) and the new GST rate (5%)');
     s.status(await usr.put('quotes/' + uq.id, { expected_updated_at: uq.updated_at, reprice: true, quote: restate(uq) }), 403, 'a user cannot re-price');
     var newer = await mkQuote(m, qbody('after the price change', boms1, opt1), 'new quote after the change');
@@ -244,11 +244,14 @@ module.exports = {
     s.status(await admin.post('quotes/' + st.id + '/restore', { expected_updated_at: st.updated_at }), 409, 'restore of a quote that is not void');
     // users
     var ud = await mkQuote(usr, qbody('user draft', [box('B', 1, [line(P1, B1, 1)])]), 'user draft');
+    var ue = await usr.put('quotes/' + ud.id, { expected_updated_at: ud.updated_at, quote: restate(ud, { note: 'edited by the owner' }) });
+    s.status(ue, 200, 'a user edits their own DRAFT'); ud = ue.json.quote;
     var us = await status(usr, ud, 'sent'); s.status(us, 200, 'a user sends their own draft'); ud = us.json;
     s.status(await status(usr, ud, 'won'), 403, 'a user cannot mark a quote won');
     s.status(await status(usr, sm, 'sent'), [403, 409], 'a user cannot change a manager\'s quote');
-    var ue = await usr.put('quotes/' + ud.id, { expected_updated_at: ud.updated_at, quote: restate(ud, { note: 'edited by the owner' }) });
-    s.status(ue, 200, 'a user edits their own sent quote'); ud = ue.json.quote;
+    var sentEdit = await usr.put('quotes/' + ud.id, { expected_updated_at: ud.updated_at, quote: restate(ud, { note: 'edit after sending' }) });
+    s.status(sentEdit, 403, 'a user cannot edit their own quote once it is sent (it is the manager\'s)');
+    s.eq(sentEdit.json && sentEdit.json.error, 'A sent quote can only be changed by a manager.', 'the sentence of the database');
     s.status(await usr.put('quotes/' + man.id, { expected_updated_at: man.updated_at, quote: restate(man) }), [403, 409], 'a user cannot edit a quote they did not make');
     var wq = await status(m, ud, 'won'); s.status(wq, 200, 'the manager marks the user\'s quote won'); ud = wq.json;
     s.status(await usr.put('quotes/' + ud.id, { expected_updated_at: ud.updated_at, quote: restate(ud) }), [403, 409], 'the user can no longer edit it once it is won');
