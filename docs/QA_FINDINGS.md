@@ -20,3 +20,34 @@ VERIFIED OK: screen = saved = printed NET PAYABLE = invoice amount in every case
 | Q1-11 | LOW | Draft autosave only via setters calling autoSaveSchedule (customer, project, quote no., terms do not) | All wizard inputs mark dirty and schedule autosave |
 | Q1-12 | note | Partial-BOM print keeps full freight/other/amount discount/GST, so its NET differs from the quote total | By design: label the print "Partial quotation: BOM 1 and 3 of 3" |
 Not reached by QA 1: real mouse clicks (pane hidden), phone/dark mode, Step 4 Print button on an unsaved draft, void/restore/payments (QA 2), customers/profile/masters CRUD (QA 3).
+
+## QA 2 - Sales documents and roles (snapshot f057ed3, BEFORE Masters-fix/Later/Sweep merges)
+VERIFIED OK (hand-checked): quote totals (1,594 / 7,751 / 3,772 / 16,815), dashboard figures vs data, invoice KPIs, PO quantities, quote-number clashes (Q-0003/Q003/q-3), per-prefix counters, FY numbering across 31 Mar -> 1 Apr (INV/2026-27/0003 -> INV/2027-28/0001), void numbers never reused, overdue starts the day after due date, overpayment/0/negative refused, reversals need a note, void/restore cascades and blocks, role-user direct calls to ~20 sales functions change nothing, role-user cost hiding on builder steps/quotes/dashboard/prints/CSV, CSV injection neutralised, company isolation (quotes, invoices, counters, customers, masters, drafts, settings), archive rules, persistence across reload, console clean on 13 pages for 3 roles.
+
+| # | Sev | Finding | Status / decision |
+|---|---|---|---|
+| Q2-H1 | HIGH | Role user could open/edit Price Matrix, Masters, Price List, Company Profile (cost visible/editable; profile save with Default Markup/UPI persisted) | Masters-fix (merged) blocks price/masters/pricelist; RE-TEST. NEW: Company Profile page and `saveCoProfile` need admin-only (`edit_profile`); Default Markup visible only to view_cost roles |
+| Q2-H2 | HIGH | gSearch "Prices" chip and palette "Export Price CSV" expose cost to role user; palette filter reads `a.fn` but entries use `run`, so nothing is filtered (user is offered Purchase/Invoices/Change Theme) | Sweep got the gSearch item; ADD: palette entries filtered by role/page permission (`run` entries carry `page`/`perm`); remove "Change Theme" |
+| Q2-H3 | HIGH | Role escalation by direct call: user creates company and switches into unassigned company; manager deletes users, edits self to admin, deletes brands/customers | "Later" job covers company access/add; ADD to it: `deleteUser`, `openAddUser`/`openEditUser`/save handler, role change need admin; manager cannot change own role; verify manager cannot delete brands/customers (Masters-fix `_need`: RE-TEST) |
+| Q2-H4 | HIGH | Two tabs: last writer wins, duplicate quote number from stale counter | Masters-fix (merged) adds revision check + banner: RE-TEST incl. that the stale tab cannot allocate numbers |
+| Q2-H5 | HIGH | Restoring a voided invoice after its quote was edited gives an invoice with the OLD amount/snapshot while the quote is locked at the new total | `restoreInvoice` must compare the invoice snapshot with the quote's current `totals`/`updatedAt`: if different, block with "Quote changed after this invoice: create a new invoice" (or re-sync snapshot, admin confirm); add to SalesUtils.restoreInvoiceCheck + tests |
+| Q2-M1 | MED | Changing a saved quote to another existing customer keeps the old `customerId` | Masters-fix claims fixed: RE-TEST (edit customer to another existing one) |
+| Q2-M2 | MED | Add Company ignores Quote Prefix/website; edits to a non-current company ignored on switch (loadCoFromCompany copies only some keys) | "Later" task 2 (COMPANIES single source): ADD prefix + website to the list of keys |
+| Q2-M3 | MED | Mistyped far-ahead manual number (Q-9999) raises the counter permanently once another quote is saved (`lastQuoteSeq` includes the live Q-9999) | Counter follows the highest number created by the AUTO generator only: store `counters.quoteBy` from auto allocation; manual numbers never raise it; test |
+| Q2-M4 | MED | Purchase received qty not fractional (parseInt, no step) | same as Q1-10 |
+| Q2-M5 | MED | Switching company leaves the other company's dialog open | `switchCompany`/logout call `closeMo()` and close panels/overlays |
+| Q2-M6 | MED | Activity log: no year, no user, capped 100; role user can Clear it; Backup/Restore buttons shown to user/manager | log entries get ISO time + user name; keep up to 1000; Clear admin-only; hide Backup/Restore buttons for non-admin |
+| Q2-L1 | LOW | Part-received PO shows "Pending" 0% | status "partial" from received/ordered quantity |
+| Q2-L2 | LOW | Pipeline "Won" tile (won only) differs from "Won Revenue" (won+invoiced, incl. GST) | label tiles clearly ("Won (not invoiced)" / "Won revenue incl. invoiced"); say incl. GST |
+| Q2-L3 | LOW | Average markup uses pre-discount sell, overstating for discounted quotes | use (taxable - cost)/cost |
+| Q2-L4 | LOW | "Payments pending" KPI branch unreachable; dashboard has no payments KPI | add Payments pending/received KPIs for admin/manager |
+| Q2-L5 | LOW | gSearch: `status:won` also returns templates/products; `status:overdue` never matches; Prices chip shown when hidden; user sees "Invoices (0)" chip | filter by entity; derive overdue; hide chips by role |
+| Q2-L6 | LOW | "Valid till 31 Dec" read as 31 days | parse validity text: days/weeks/months or an explicit date; unknown = no expiry |
+| Q2-L7 | LOW | Palette: Enter does nothing until arrow pressed; missing customer matches "undefined" | select first result on Enter; guard undefined |
+| Q2-L8 | LOW | exportPurchaseCSV total unrounded | round2 per line |
+| Q2-L9 | LOW | Role user can edit any draft (no owner field) and cannot delete own mistaken draft | add `createdBy` (user id) on quotes; user edits/deletes only own drafts |
+| Q2-L10 | LOW | Draft slot is per company: next user after logout sees the previous user's estimate | draft key includes user id |
+| Q2-L11 | LOW | Stored profile still carries showGST/roundTotals | drop on migrate |
+| Q2-L12 | LOW | PO not flagged after its quote was edited | mark PO "quote changed" badge until refreshed |
+| Q2-L13 | LOW | Quote CSV "Sub-Total" includes freight/other | split columns: subtotal, freight, other, discount, taxable, GST, round-off, payable |
+Not tested by QA 2: manager vs admin Settings content, real downloads, phone width.
