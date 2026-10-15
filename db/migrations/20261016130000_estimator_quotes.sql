@@ -263,6 +263,21 @@ grant select, insert on estimator.quote_notes to authenticated;
 grant update (void_at) on estimator.quote_notes to authenticated;
 grant select, insert, update, delete on estimator.quote_drafts to authenticated;
 
+-- ── v_customers: the customers list with two read-only counters ─────────────
+-- customers.* plus quote_count (non-void quotes of that customer in the same company) and doc_count (non-void
+-- documents). security_invoker: the caller's RLS on customers / quotes / customer_documents applies exactly as on the
+-- tables, so a user sees the rows and the counts of the own companies only. SELECT only: the API reads the list and
+-- one customer from this view and writes to the table `customers`. (It lives in this file because it needs
+-- the quotes table; the customers migration comes first.)
+create or replace view estimator.v_customers with (security_invoker = on) as
+select c.*,
+       (select count(*) from estimator.quotes q
+         where q.company_id = c.company_id and q.customer_id = c.id and q.status <> 'void')::integer as quote_count,
+       (select count(*) from estimator.customer_documents d
+         where d.company_id = c.company_id and d.customer_id = c.id and d.void_at is null)::integer as doc_count
+  from estimator.customers c;
+grant select on estimator.v_customers to authenticated;
+
 -- ── Signature of a quote's order content (for the "quote changed" flag on purchase orders) ──
 -- Same idea as SalesUtils.quoteItemsSig: BOM quantities, product, brand, quantity and frozen cost per line.
 create or replace function estimator._quote_sig(p_quote bigint)
