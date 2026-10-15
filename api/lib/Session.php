@@ -1,0 +1,414 @@
+<?php
+declare(strict_types=1);
+
+// Defence in depth: .htaccess is not honoured by every server (nginx, or
+// Apache with AllowOverride off). Reaching this file directly by URL yields
+// a 404 rather than anything useful.
+if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
+
+/**
+ * The signed-in user (fork of MySolar 360's Session, see API_CONTRACT 1.1).
+ *
+ * The browser holds only a PHP session cookie (`estimator_session`: HttpOnly,
+ * Secure, SameSite=Lax, host-only). Supabase tokens stay on the server, so a
+ * stolen cookie cannot be replayed against the database directly, and the
+ * browser never receives a database key of any kind. The cookie of this app is
+ * not valid on MySolar 360's site and vice versa (decision E3).
+ *
+ * The session also carries the CSRF token (a header the browser must echo on
+ * every state-changing call, checked in index.php).
+ */
+final class Session
+{
+    private const COOKIE      = 'estimator_session';
+    private const KEY_USER    = 'estimator_user';
+    private const KEY_ACCESS  = 'estimator_access_token';
+    private const KEY_REFRESH = 'estimator_refresh_token';
+    private const KEY_EXPIRES = 'estimator_expires_at';
+    private const KEY_TOUCHED = 'estimator_touched_at';
+    private const KEY_COMPANIES = 'estimator_companies';
+    private const KEY_COMPANY   = 'estimator_company_id';
+    private const KEY_IMPORT    = 'estimator_import';
+    private const KEY_CSRF      = 'estimator_csrf';
+
+    private static bool $started = false;
+
+    /**
+     * Reads the session and releases it at once.
+     *
+     * PHP's file sessions hold an exclusive lock from session_start() until the
+     * script ends, so two requests from the same browser would run one after the
+     * other. Almost no request changes the session, so it is read and closed
+     * here; $_SESSION stays readable in memory, and the few places that change
+     * it take the lock again for just that moment, through write().
+     */
+    public static function start(): void
+    {
+        if (self::$started) {
+            return;
+        }
+        self::$started = true;
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path'     => '/',
+            'httponly' => true,
+            'secure'   => self::secureCookie(),
+            'samesite' => 'Lax',
+        ]);
+        session_name(self::COOKIE);
+        session_cache_limiter('');         // index.php sets Cache-Control: no-store; PHP must not replace it
+        if (!isset($_COOKIE[self::COOKIE])) {
+            return;      // a visitor with no session cookie: nothing to read, and no cookie or file is created for them
+        }
+        session_start(['read_and_close' => true, 'use_only_cookies' => '1']);
+        self::keepAlive();
+    }
+
+    /**
+     * Keeps a signed-in session from being garbage-collected while it is used:
+     * a session in use is written back -- briefly under the lock -- at most once
+     * per gc_maxlifetime / 4 (and at most every 5 minutes).
+     */
+    private static function keepAlive(): void
+    {
+        if (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS])) {
+            return;   // nothing worth keeping, and no file to create for a visitor
+        }
+        $every   = min(300, max(1, intdiv((int) ini_get('session.gc_maxlifetime'), 4)));
+        $touched = $_SESSION[self::KEY_TOUCHED] ?? 0;
+        if (is_int($touched) && time() - $touched < $every) {
+            return;
+        }
+        try {
+            self::write(static function (): void {
+                // write() stamps KEY_TOUCHED; the write-back is what matters.
+            });
+        } catch (Throwable $e) {
+            error_log('[estimator] session keep-alive failed: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Re-opens the session under its lock, re-reads it, applies $change and
+     * writes it back. Every change to $_SESSION goes through here: an
+     * assignment made outside it would be lost, because the session was
+     * closed for writing in start(). Re-reading matters: another request may
+     * have refreshed the tokens since this one started.
+     */
+    private static function write(callable $change): mixed
+    {
+        self::start();
+        if (!session_start(['use_only_cookies' => '1'])) {
+            // Carrying on would change $_SESSION in memory only: a refreshed
+            // token would be lost while its refresh token was already spent.
+            throw new RuntimeException('The session could not be saved.');
+        }
+        try {
+            if ($_SESSION !== []) {
+                $_SESSION[self::KEY_TOUCHED] = time();
+            }
+            return $change();
+        } finally {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+        }
+    }
+
+    private static function isHttps(): bool
+    {
+        if (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off') {
+            return true;
+        }
+        return str_starts_with(strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''), 'https');
+    }
+
+    /** Secure unless this server was told it is a development machine (APP_ENV=development, plain http). */
+    private static function secureCookie(): bool
+    {
+        return self::isHttps() || Config::isProduction();
+    }
+
+    /**
+     * The profile, or null if signed out: {user_id, email, full_name, role, is_active}.
+     * `companies` (the companies this login may open: [{id, name, is_active}]) and
+     * `company_id` (the active one, or null) come from the session: Guard reads
+     * them, and they are never part of the profile sent to the browser.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function user(): ?array
+    {
+        self::start();
+        $user = $_SESSION[self::KEY_USER] ?? null;
+        if (!is_array($user)) {
+            return null;
+        }
+        $user['companies']  = $_SESSION[self::KEY_COMPANIES] ?? [];
+        $user['company_id'] = $_SESSION[self::KEY_COMPANY] ?? null;
+        return $user;
+    }
+
+    public static function requireUser(): array
+    {
+        $user = self::user();
+        if ($user === null) {
+            throw new PermissionDenied('Please sign in.');
+        }
+        return $user;
+    }
+
+    /**
+     * The CSRF token of this session. Created with the session at sign-in; a
+     * session that has none (it predates this code) gets one here.
+     */
+    public static function csrfToken(): string
+    {
+        self::start();
+        $token = $_SESSION[self::KEY_CSRF] ?? null;
+        if (is_string($token) && strlen($token) >= 32) {
+            return $token;
+        }
+        return (string) self::write(static function (): string {
+            $t = $_SESSION[self::KEY_CSRF] ?? null;
+            if (!is_string($t) || strlen($t) < 32) {
+                $t = bin2hex(random_bytes(24));
+                $_SESSION[self::KEY_CSRF] = $t;
+            }
+            return $t;
+        });
+    }
+
+    /**
+     * Keeps the role and name in the session in step with what the database
+     * says now (called by GET auth/me and GET bootstrap).
+     *
+     * @param array<string,mixed> $profile
+     */
+    public static function refreshProfile(array $profile): void
+    {
+        self::start();
+        $current = $_SESSION[self::KEY_USER] ?? null;
+        $next = [
+            'user_id'   => (string) ($profile['user_id'] ?? ''),
+            'email'     => (string) ($profile['email'] ?? ''),
+            'full_name' => (string) ($profile['full_name'] ?? ''),
+            'role'      => (string) ($profile['role'] ?? 'user'),
+            'is_active' => ($profile['is_active'] ?? false) === true,
+        ];
+        if ($current === $next) {
+            return;
+        }
+        self::write(static function () use ($next): void {
+            $_SESSION[self::KEY_USER] = $next;
+        });
+    }
+
+    /**
+     * Stores the companies this login may open, as Row Level Security just
+     * returned them (an admin sees every company, anyone else their memberships),
+     * and decides the active one: $active when given and in the list, else the
+     * current one if it still is, else the first active company, else the first
+     * one, else none. Writes the session only when something changed.
+     *
+     * @param array<int,array<string,mixed>> $rows
+     * @return array{companies:array<int,array{id:int,name:string,is_active:bool}>, company_id:?int}
+     */
+    public static function setCompanies(array $rows, ?int $active = null): array
+    {
+        self::start();
+        $list = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && is_numeric($row['id'] ?? null)) {
+                $list[] = [
+                    'id'        => (int) $row['id'],
+                    'name'      => (string) ($row['name'] ?? ''),
+                    'is_active' => ($row['is_active'] ?? false) === true,
+                ];
+            }
+        }
+        usort($list, static fn (array $a, array $b): int => $a['id'] <=> $b['id']);
+        $ids = array_column($list, 'id');
+
+        $current = $_SESSION[self::KEY_COMPANY] ?? null;
+        $chosen  = null;
+        foreach ([$active, $current] as $candidate) {
+            if (is_int($candidate) && in_array($candidate, $ids, true)) {
+                $chosen = $candidate;
+                break;
+            }
+        }
+        if ($chosen === null) {
+            foreach ($list as $company) {
+                if ($company['is_active']) {
+                    $chosen = $company['id'];
+                    break;
+                }
+            }
+            $chosen ??= $ids[0] ?? null;
+        }
+
+        if (($_SESSION[self::KEY_COMPANIES] ?? null) !== $list || $current !== $chosen) {
+            self::write(static function () use ($list, $chosen): void {
+                $_SESSION[self::KEY_COMPANIES] = $list;
+                $_SESSION[self::KEY_COMPANY]   = $chosen;
+            });
+        }
+        return ['companies' => $list, 'company_id' => $chosen];
+    }
+
+    /**
+     * Keeps the import a preview prepared (its token and what it is bound to)
+     * until the commit. One per session; a new preview replaces it.
+     *
+     * @param array<string,mixed> $pending
+     */
+    public static function putImport(array $pending): void
+    {
+        self::write(static function () use ($pending): void {
+            $_SESSION[self::KEY_IMPORT] = $pending;
+        });
+    }
+
+    /**
+     * Reads AND removes the pending import, under the session lock, so a token
+     * is used once: of two commits sent together, only one finds it.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function takeImport(): ?array
+    {
+        return self::write(static function (): ?array {
+            $pending = $_SESSION[self::KEY_IMPORT] ?? null;
+            unset($_SESSION[self::KEY_IMPORT]);
+            return is_array($pending) ? $pending : null;
+        });
+    }
+
+    /** The access token for Supabase calls, refreshed under the session lock if it has < 60 s left. */
+    public static function token(): ?string
+    {
+        self::start();
+
+        if (self::expiring()) {
+            // Under the lock, and checked again: several requests can find the
+            // token expiring at once. The first refreshes it; the rest wait on
+            // the lock, then see the new expiry and use its token. Spending the
+            // refresh token twice would fail (Supabase rotates it).
+            $ok = self::write(static function (): bool {
+                if (!self::expiring()) {
+                    return true;   // another request refreshed it meanwhile
+                }
+                $refreshToken = $_SESSION[self::KEY_REFRESH] ?? null;
+                if (!is_string($refreshToken)) {
+                    return true;
+                }
+                $refreshed = Supabase::refresh($refreshToken);
+                if ($refreshed === null) {
+                    return false;
+                }
+                self::storeTokens($refreshed);
+                return true;
+            });
+            if (!$ok) {
+                self::destroy();
+                return null;
+            }
+        }
+        return $_SESSION[self::KEY_ACCESS] ?? null;
+    }
+
+    private static function expiring(): bool
+    {
+        $expiresAt = $_SESSION[self::KEY_EXPIRES] ?? 0;
+        return $expiresAt > 0 && $expiresAt - 60 < time();
+    }
+
+    /** Call only inside write(). */
+    private static function storeTokens(array $tokens): void
+    {
+        $_SESSION[self::KEY_ACCESS]  = $tokens['access_token'] ?? null;
+        $_SESSION[self::KEY_REFRESH] = $tokens['refresh_token'] ?? null;
+        $_SESSION[self::KEY_EXPIRES] = time() + (int) ($tokens['expires_in'] ?? 3600);
+    }
+
+    /**
+     * Signs in and loads the profile. Returns null on bad credentials, on a
+     * login that has no Box Estimator profile (for example a MySolar 360 login
+     * nobody has granted access), or on a deactivated account: one answer for all.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function signIn(string $email, string $password): ?array
+    {
+        $tokens = Supabase::signIn($email, $password);
+        if ($tokens === null || !isset($tokens['access_token'], $tokens['user']['id'])) {
+            return null;
+        }
+
+        self::write(static function () use ($tokens): void {
+            session_regenerate_id(true);   // defeats session fixation
+            $_SESSION[self::KEY_CSRF] = bin2hex(random_bytes(24));
+            self::storeTokens($tokens);
+        });
+
+        // The profile and the companies this login may open, in one parallel
+        // batch. Row Level Security decides which companies come back.
+        $read = Supabase::selectMany([
+            'profile'   => ['profiles', [
+                'user_id' => 'eq.' . $tokens['user']['id'],
+                'select'  => 'user_id,email,full_name,role,is_active',
+            ]],
+            'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
+        ], $tokens['access_token']);
+
+        $profile = $read['profile'][0] ?? null;
+        if ($profile === null || ($profile['is_active'] ?? false) !== true) {
+            self::destroy();
+            return null;
+        }
+
+        $profile['email'] = (string) ($profile['email'] ?? '') !== '' ? $profile['email'] : ($tokens['user']['email'] ?? $email);
+        self::write(static function () use ($profile): void {
+            $_SESSION[self::KEY_USER] = [
+                'user_id'   => (string) $profile['user_id'],
+                'email'     => (string) $profile['email'],
+                'full_name' => (string) ($profile['full_name'] ?? ''),
+                'role'      => (string) ($profile['role'] ?? 'user'),
+                'is_active' => true,
+            ];
+            // A new sign-in starts from its own companies, never a previous login's.
+            unset($_SESSION[self::KEY_COMPANIES], $_SESSION[self::KEY_COMPANY], $_SESSION[self::KEY_IMPORT]);
+        });
+        self::setCompanies($read['companies']);
+        return $profile;
+    }
+
+    public static function destroy(): void
+    {
+        self::start();
+        // Audit rows are written at the end of the request with the token they
+        // were recorded under, and signOut() below revokes that token: write
+        // any already queued first, or they would be refused.
+        if (class_exists('Audit', false)) {
+            Audit::flushNow();
+        }
+        $token = $_SESSION[self::KEY_ACCESS] ?? null;
+        if (is_string($token)) {
+            try {
+                Supabase::signOut($token);
+            } catch (Throwable) {
+                // Signing out locally matters more than telling Supabase.
+            }
+        }
+        // session_destroy() needs an open session, so it runs under the lock.
+        self::write(static function (): void {
+            $_SESSION = [];
+            session_destroy();
+        });
+        $_SESSION = [];
+        if (ini_get('session.use_cookies') && !headers_sent()) {
+            setcookie(self::COOKIE, '', ['expires' => time() - 42000, 'path' => '/', 'httponly' => true, 'secure' => self::secureCookie(), 'samesite' => 'Lax']);
+        }
+    }
+}
