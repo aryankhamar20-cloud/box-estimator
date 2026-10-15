@@ -106,6 +106,12 @@ t('sign-in with a temporary password opens the blocking dialog first; nothing el
   ok(key && key.cap === true, 'a capturing keydown guard is installed');
   var calls = [];
   var ev = function (k, extra) { return Object.assign({ key: k, target: {}, ctrlKey: false, metaKey: false, altKey: false, preventDefault: function () { calls.push('prevent:' + k); }, stopPropagation: function () { calls.push('stop:' + k); } }, extra || {}); };
+  E.reg['mcp-screen'].contains = function (t) { return !!(t && t.inside); };       /* the stub DOM: a target flagged inside is inside the dialog */
+  key.f(ev('Escape', { target: { inside: true } }));
+  ok(calls.indexOf('prevent:Escape') >= 0 && calls.indexOf('stop:Escape') >= 0, 'Escape typed INSIDE the dialog is swallowed too (nothing of the page behind may close anything): ' + calls.join(','));
+  calls.length = 0;
+  key.f(ev('a', { target: { inside: true } }));
+  ok(calls.length === 0, 'ordinary typing inside the dialog is left alone: ' + calls.join(','));
   key.f(ev('Escape'));
   key.f(ev('k', { ctrlKey: true }));
   key.f(ev('Tab'));
@@ -154,6 +160,7 @@ t('choosing a new password lifts the lock and the sign-in carries on into the ap
 t('Sign out in the dialog ends the session, shows the login screen and frees the sign-in button', async function () {
   await newPerson('newbie@mock.test');
   var E = H.serverEnv();
+  E.run('var __gp = []; var __g = Store.guard; Store.guard = function (t, w) { var p = __g.call(Store, t, w); __gp.push(p); return p; };');
   typeLogin(E, 'newbie@mock.test', TEMP);
   await waitFor(function () { return /Choose a new password/.test(E.html('mcp-screen')); }, 'dialog');
   E.run('mcpSignOut()');
@@ -163,6 +170,8 @@ t('Sign out in the dialog ends the session, shows the login screen and frees the
   eq(E.reg['app'].hasAttribute('inert'), false);
   var logout = seenPaths(E).filter(function (p) { return p === 'POST auth/logout'; });
   eq(logout.length, 1, 'the server was told');
+  var settled = await Promise.race([E.run('__gp[0]').then(function () { return 'settled'; }, function () { return 'settled'; }), H.sleep(400).then(function () { return 'pending'; })]);
+  eq(settled, 'settled', 'the waiting sign-in ended (nothing is left hanging behind the dialog)');
   /* the sign-in guard was released: another sign-in works at once */
   E.field('sl-email', 'user@mock.test'); E.field('sl-pass', 'mock-user-pass-1'); E.run('doServerLogin()');
   await waitFor(function () { return E.run('CURRENT_USER') !== null; }, 'a second sign-in is not stuck behind the first');

@@ -38,25 +38,8 @@ Tests: `php tests/php/run.php` (about 5 minutes; `--only=TEXT` runs part, `--api
 
 ## 3. nginx
 
-Replace the placeholder API block of `deploy/nginx/estimator.mysolarhome.net.conf` (not edited here) with:
-
-```nginx
-# only index.php is ever executed; lib/ and routes/ are code, never URLs
-location ~* ^/api/(lib|routes)(/|$) { return 404; }
-location = /api/index.php {
-    include fastcgi_params;
-    fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
-    fastcgi_param HTTPS           on;                                   # the session cookie is Secure
-    fastcgi_param HTTP_PROXY      "";                                   # httpoxy
-    fastcgi_param ESTIMATOR_CONFIG /www/estimator/estimator-config.php; # the variable is ESTIMATOR_CONFIG (the placeholder said MYSOLAR_CONFIG)
-    fastcgi_pass  unix:/tmp/php-cgi-82.sock;
-    fastcgi_read_timeout 60s;
-    client_max_body_size 7m;                                            # logo 1 MB, documents 5 MB + form overhead; JSON bodies are capped at 1 MB by PHP
-}
-location /api/ { try_files $uri /api/index.php$is_args$args; }
-location = /api { try_files $uri /api/index.php$is_args$args; }
-```
-PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 7M`, `session.gc_maxlifetime` at least 28800.
+The final text is in `deploy/nginx/` (checked by `node tools/nginx-lint.js`): the vhost has `location ^~ /api/ { include snippets/estimator-php.conf; }` with a nested `location ~ ^/api/(settings/logo|customers/[0-9]+/documents)/?$ { client_max_body_size 8m; ... }` (1m everywhere else), and the snippet `deploy/nginx/snippets/estimator-php.conf` hands EVERY `/api/*` request to `api/index.php` with `fastcgi_param ESTIMATOR_CONFIG /www/estimator/estimator-config.php` (the variable is ESTIMATOR_CONFIG; the old placeholder said MYSOLAR_CONFIG). nginx owns `Cache-Control`, `X-Content-Type-Options` and `Referrer-Policy` (`fastcgi_hide_header`); the headers and CSP live in `snippets/estimator-security-headers.conf`. Runbook: `docs/DEPLOY_PLAN.md`.
+PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 7M`, `session.gc_maxlifetime` at least 28800 (`deploy/aapanel/estimator.user.ini`).
 
 ## 4. How a request is checked (in this order)
 
@@ -67,7 +50,11 @@ PHP-FPM pool: own `session.save_path`, `upload_max_filesize 6M`, `post_max_size 
 5. Every JSON answer passes `Guard::scrub()`: for a signed-in role `user` all cost keys (`cost unit_cost markup_pct markup_applied rate_override rate_source default_markup_pct avg_markup_pct cost_total prices ...`) are removed, whatever the database returned. The database stays the first line (zero rows from cost tables).
 6. Errors: `{"error": "..."}` (+ `code` on 409, + `fields` on 400). Unknown/internal errors are a generic 500 with a reference; the detail goes to the PHP error log only.
 
-Cookie: `estimator_session`, HttpOnly, SameSite=Lax, Secure (unless APP_ENV=development on plain http), host-only, id regenerated at sign-in. Sign-in throttle 5 per email / 20 per IP / 15 min through the service-key rpc functions (fails open and logs `[estimator][throttle-unavailable]`); `auth/change-password` uses the same counter. `REMOTE_ADDR` only, never `X-Forwarded-For`.
+Cookie: `estimator_session`, HttpOnly, SameSite=Lax, Secure (unless APP_ENV=development on plain http), host-only, id regenerated at sign-in. Session-only (no Expires), path `/`.
+
+Session lifetime (S14): the clocks are checked in `Session::start()`, which `index.php` calls on EVERY request that carries a cookie, before any route. **Absolute**: `SESSION_MAX_HOURS` (default 12) after sign-in (or after the last password change, which signs in again); use never extends it. **Idle**: `SESSION_IDLE_MINUTES` (default 120) since the last request (the stamp is written back at most every `min(5 min, idle/4)`). A session found over is destroyed (file deleted, Supabase token revoked, cookie cleared) and the call answers `401 "Your session has ended. Please sign in again."` (a stranger without a cookie gets "Please sign in."; a token Supabase refuses gets the same ended sentence). A value that makes no sense falls back to the default, never to "off". A password reset by an admin does not end the person's open sessions (PHP cannot list another user's sessions); these two clocks bound them. `Cache-Control: no-store` is sent on every answer; the Supabase refresh token never leaves PHP.
+
+Must-change-password (S14): `users` (create with a password, not a linked login) and `users/{id}/reset-password` (not one's own) call `estimator.set_must_change_password(p_user_id, true)` with the admin's token. Sign-in, `auth/me` and `bootstrap` read `profiles.must_change_password` into the session; every answer's profile carries `must_change_password`. While it is set, EVERY route except `auth/login`, `auth/me`, `auth/logout`, `auth/change-password` answers `403 {error: "Choose a new password before you continue.", code: "must_change_password"}` (checked in `index.php` before the router). A successful `auth/change-password` signs in again with the new password (new session id, new CSRF token, new absolute clock) and calls `estimator.clear_must_change_password()`; if that call fails the answer carries `must_change_password: true` and the lock stays. An open session picks the flag up at its next `auth/me` / `bootstrap`. Sign-in throttle 5 per email / 20 per IP / 15 min through the service-key rpc functions (fails open and logs `[estimator][throttle-unavailable]`); `auth/change-password` uses the same counter. `REMOTE_ADDR` only, never `X-Forwarded-For`.
 
 ## 5. Routes as implemented (94: the contract's 91 + 3 that the final SQL and the mock added)
 
