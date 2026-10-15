@@ -520,6 +520,8 @@ begin
   perform estimator_test.eq(estimator_test.affected(format('update storage.objects set name = name where name = %L', v_path1)), 0::bigint, 'objects cannot be updated');
   perform estimator_test.eq(estimator_test.affected(format('delete from storage.objects where name = %L', v_path1)), 0::bigint, 'a user cannot delete a file');
   perform estimator_test.as_user(estimator_test.u('admin'));
+  -- the company in the path must exist and be active/writable (a path under a company that does not exist, or an archived one)
+  perform estimator_test.fails(format('insert into storage.objects (bucket_id, name) values (''estimator-files'', %L)', '999999999/logo/' || gen_random_uuid() || '.png'), '42501', null);
   insert into storage.objects (bucket_id, name) values ('estimator-files', v_logo);
   perform estimator_test.eq(estimator_test.affected(format('delete from storage.objects where name = %L', v_logo)), 1::bigint, 'the admin may delete a logo');
   perform estimator_test.eq(estimator_test.affected(format('delete from storage.objects where name = %L', v_path1)), 0::bigint, 'not even the admin deletes a customer document');

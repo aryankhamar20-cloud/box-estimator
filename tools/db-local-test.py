@@ -158,6 +158,63 @@ def main():
                 fails += 1
                 print(err)
 
+        if a.only in (None, "cleanup"):
+            print("== cleanup.sql after a test that was not rolled back")
+            c5 = fresh_db(srv, "est_clean")
+            for m in migs:
+                run_file(c5, m)
+            tmpt = os.path.join(tempfile.gettempdir(), "test_no_rollback.sql")
+            with open(tmpt, "w", encoding="utf-8") as fh:
+                fh.write(read(os.path.join(DB, "tests", "03_invoices_payments_po.sql")).replace(chr(10) + "rollback;" + chr(10), chr(10) + "commit;" + chr(10)))
+            ok, last, _, err = run_file(c5, tmpt)
+            n1 = c5.execute("select (select count(*) from estimator.companies), (select count(*) from auth.users)").fetchone()
+            ok2, _, _, err2 = run_file(c5, os.path.join(DB, "tests", "cleanup.sql"))
+            n2 = c5.execute("select (select count(*) from estimator.companies), (select count(*) from auth.users), (select count(*) from estimator.audit_log), (select count(*) from estimator.profiles)").fetchone()
+            good = ok and ok2 and n1[0] >= 2 and tuple(n2) == (0, 0, 0, 0)
+            print(f"  leftovers before {tuple(n1)}, after cleanup {tuple(n2)} (want 0,0,0,0): " + ("ok" if good else "FAIL " + err + err2))
+            fails += 0 if good else 1
+
+        if a.only in (None, "bootstrap"):
+            print("== bootstrap/first_admin.sql")
+            c4 = fresh_db(srv, "est_boot")
+            for m in migs:
+                run_file(c4, m)
+            c4.execute("insert into auth.users (id, email) values (gen_random_uuid(), 'Owner@Boot.test')")
+            tpl = read(os.path.join(DB, "bootstrap", "first_admin.sql"))
+
+            def snap():
+                return c4.execute("select (select count(*) from estimator.profiles), (select count(*) from estimator.companies), "
+                                  "(select count(*) from estimator.company_settings), (select count(*) from estimator.number_counters)").fetchone()
+            tmpf = os.path.join(tempfile.gettempdir(), "first_admin_test.sql")
+            def run_sql(sql):
+                with open(tmpf, "w", encoding="utf-8") as fh:
+                    fh.write(sql)
+                return run_file(c4, tmpf)
+            ok, _, _, err = run_sql(tpl)
+            print("  unreplaced placeholders refused: " + ("ok" if (not ok and "Replace __ADMIN_EMAIL__" in err and snap() == (0, 0, 0, 0)) else "FAIL " + err))
+            fails += 0 if (not ok and snap() == (0, 0, 0, 0)) else 1
+            ok, _, _, err = run_sql(tpl.replace("__ADMIN_EMAIL__", "nobody@boot.test").replace("__COMPANY_NAME__", "Boot Co"))
+            good = (not ok) and "no Supabase login" in err and snap() == (0, 0, 0, 0)
+            print("  unknown e-mail refused, nothing changed: " + ("ok" if good else "FAIL " + err))
+            fails += 0 if good else 1
+            sql = tpl.replace("__ADMIN_EMAIL__", "owner@boot.test").replace("__COMPANY_NAME__", "Boot Co")
+            ok, rows, _, err = run_sql(sql)
+            s1 = snap()
+            good = ok and s1 == (1, 1, 1, 3)
+            print(f"  first run: ok={ok} profiles/companies/settings/counters={s1} (want 1,1,1,3) " + ("ok" if good else "FAIL " + err))
+            fails += 0 if good else 1
+            ok, rows, _, err = run_sql(sql)
+            good = ok and snap() == s1
+            print("  second run changes nothing: " + ("ok" if good else "FAIL " + err))
+            fails += 0 if good else 1
+            role = c4.execute("select role, is_active from estimator.profiles").fetchone()
+            print(f"  profile {role} (want admin, True)")
+            fails += 0 if tuple(role) == ("admin", True) else 1
+            ok, rows, _, err = run_sql(tpl.replace("__ADMIN_EMAIL__", "OWNER@boot.test").replace("__COMPANY_NAME__", "boot co"))
+            good = ok and snap() == s1
+            print("  other spelling of the same e-mail / company name changes nothing: " + ("ok" if good else "FAIL " + err))
+            fails += 0 if good else 1
+
         if a.only in (None, "concurrency"):
             sys.path.insert(0, os.path.dirname(__file__))
             import importlib.util

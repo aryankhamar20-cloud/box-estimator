@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""
+Mutation check for the SQL attack tests (360 rule 24: a permission test only counts once it has been SEEN TO FAIL
+with its rule removed). For each mutation below, a rule is removed or weakened in a copy of the migration text, the
+migrations are applied to a throw-away local PostgreSQL, and the named test file MUST then fail.
+
+  UV_SYSTEM_CERTS=1 uv run --with pgserver --with tzdata --with "psycopg[binary]" python tools/db-local-mutation.py [name-filter]
+
+Nothing touches Supabase. The mutated text exists only in memory.
+"""
+import glob, os, shutil, sys, tempfile, time
+
+import pgserver
+import psycopg
+
+sys.path.insert(0, os.path.dirname(__file__))
+import importlib.util
+spec = importlib.util.spec_from_file_location("dbl", os.path.join(os.path.dirname(__file__), "db-local-test.py"))
+dbl = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(dbl)
+
+DB = dbl.DB
+
+# (name, migration file part, old text, new text, test that must fail)
+M = [
+ ("cost tables readable by user", "masters", "r_cost   constant text := 'estimator.can_see_cost() and", "r_cost   constant text := 'estimator.is_active_user() and", "01"),
+ ("user may edit any quote", "quotes", "if v_role = 'user' and v_q.created_by is distinct from v_uid then", "if false and v_q.created_by is distinct from v_uid then", "02"),
+ ("stale updated_at accepted by save_quote", "quotes", "    if p_expected is distinct from v_q.updated_at then\n      raise exception 'Someone else changed this quote. Reload it and apply your edit again.'", "    if false then\n      raise exception 'Someone else changed this quote. Reload it and apply your edit again.'", "02"),
+ ("next_number executable by authenticated", "core", "revoke all on function estimator.next_number(bigint, text, text) from public, anon, authenticated, service_role;", "revoke all on function estimator.next_number(bigint, text, text) from public, anon, authenticated, service_role;\ngrant execute on function estimator.next_number(bigint, text, text) to authenticated;", "01"),
+ ("compute_quote ignores the company", "quotes", "  if not estimator.is_active_user() or not (p_company = any (estimator.my_company_ids())) then\n    raise exception 'You do not have access to this company.' using errcode = 'PT403';\n  end if;\n  if p_input is null", "  if p_input is null", "01"),
+ ("audit log can be edited", "core", "  raise exception 'The audit log cannot be changed or deleted.';", "  return case when tg_op = 'DELETE' then old else new end;", "04"),
+ ("overpayment accepted", "invoices_pos", "  if v_paid + p_amount > v.amount then", "  if false then", "03"),
+ ("financial year starts in May", "core", "select case when extract(month from p_date) >= 4", "select case when extract(month from p_date) >= 5", "03"),
+ ("authenticated may delete quotes", "quotes", "grant select on estimator.quotes, estimator.quote_boms,", "grant select, delete on estimator.quotes, estimator.quote_boms,", "01"),
+ ("user edits any customer", "customers", "(estimator.can_manage() or (estimator.is_active_user() and created_by = auth.uid()))", "(estimator.is_active_user())", "01"),
+ ("companies readable across companies", "core", "using (estimator.is_active_user() and id in (select unnest(estimator.my_company_ids())));", "using (estimator.is_active_user());", "01"),
+ ("storage insert not fenced by company", "storage", "and estimator.file_company(name) in (select unnest(estimator.my_writable_company_ids()))\n           and name ~", "and name ~", "01"),
+ ("invoice voided with money in", "invoices_pos", "  if v_paid > 0 then\n    raise exception 'This invoice has money received", "  if false then\n    raise exception 'This invoice has money received", "03"),
+ ("user discount cap off", "quotes", "    if v_pct > v_cap then", "    if false then", "02"),
+ ("quote cost tables readable by user", "quotes", "r_cost   constant text := 'estimator.can_see_cost() and", "r_cost   constant text := 'estimator.is_active_user() and", "01"),
+ ("rounding by truncation (parity)", "quotes", "v_unit_sell := round(v_unit_cost * (100 + v_applied) / 100, 2);", "v_unit_sell := trunc(v_unit_cost * (100 + v_applied) / 100, 2);", "parity"),
+ ("GST rate 0 turned into 18 (parity)", "quotes", "v_gst_rate := coalesce(v_set.gst_rate, 18);\n  end if;", "v_gst_rate := coalesce(nullif(v_set.gst_rate, 0), 18);\n  end if;", "parity"),
+ ("a voided quote number is reused", "core", "do update set last_value = estimator.number_counters.last_value + 1, updated_at = clock_timestamp()\n  returning last_value into v;\n  return v;", "do update set last_value = estimator.number_counters.last_value + 0, updated_at = clock_timestamp()\n  returning last_value into v;\n  return v;", "02"),
+ ("anon may call functions", "core", "revoke all on function estimator.auth_role(), estimator.is_active_user(), estimator.is_admin(),\n  estimator.can_manage(), estimator.can_see_cost() from public, anon;", "", "01"),
+ ("one live invoice per quote not enforced", "invoices_pos", "create unique index if not exists est_invoices_live_quote_key on estimator.invoices (quote_id) where void_at is null;", "", "03"),
+ ("audit forging allowed", "core", "and action <> all (array['insert', 'update', 'delete', 'create_quote'", "and action <> all (array['zzz', 'create_quote_zzz'", "04"),
+ ("user can read other users drafts", "quotes", "r_member || ' and user_id = auth.uid()',", "r_member,", "01"),
+]
+
+
+def main():
+    flt = sys.argv[1] if len(sys.argv) > 1 else ""
+    dbl.ensure_timezone_files()
+    tmp = tempfile.mkdtemp(prefix="est-mut-")
+    srv = pgserver.get_server(os.path.join(tmp, "data"), cleanup_mode="delete")
+    migs = sorted(glob.glob(os.path.join(DB, "migrations", "2*.sql")))
+    bad = 0
+    try:
+        for n, (name, part, old, new, test) in enumerate(M):
+            if flt and flt not in name:
+                continue
+            c = dbl.fresh_db(srv, f"mut{n}")
+            applied_ok = True
+            hit = False
+            for m in migs:
+                text = dbl.read(m)
+                if part in os.path.basename(m) and old in text:
+                    text = text.replace(old, new)
+                    hit = True
+                try:
+                    c.execute(text)
+                except Exception as e:  # noqa: BLE001
+                    applied_ok = False
+                    try:
+                        c.execute("rollback")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    print(f"  ?? {name}: mutated migration did not apply: {str(e).splitlines()[0]}")
+                    break
+            if not hit:
+                print(f"  ?? {name}: the text to mutate was not found - update tools/db-local-mutation.py")
+                bad += 1
+                continue
+            if not applied_ok:
+                bad += 1
+                continue
+            t = glob.glob(os.path.join(DB, "tests", test + "*.sql"))[0]
+            ok, last, dt, err = dbl.run_file(c, t)
+            failed = (not ok) or not (last and str(last[0][0]).startswith("PASS"))
+            print(("  caught  " if failed else "  MISSED  ") + name + f"  (test {test}: " + ((err.splitlines()[0][:90] if err else "no PASS row")) + ")")
+            if not failed:
+                bad += 1
+            c.close()
+    finally:
+        try:
+            srv.cleanup()
+        except Exception:  # noqa: BLE001
+            pass
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("\nMUTATION RESULT: " + ("every removed rule was caught by its test" if not bad else f"{bad} mutation(s) NOT caught"))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

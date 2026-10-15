@@ -283,12 +283,12 @@ grant execute on function estimator.sell_prices(bigint, bigint) to authenticated
 
 -- ── Bulk price save (matrix or one pricelist) ───────────────────────────────
 -- p_cells: [{"brand_id":1,"product_id":2,"unit_cost":"12.50"}, ... "unit_cost": null clears the cell]
--- One transaction, <= 1000 cells, no duplicate cell. Security invoker: the RLS of
--- prices / pricelist_prices decides (admin and manager only); the old value of
--- every changed matrix cell goes to the audit log through the row trigger.
+-- One transaction, <= 1000 cells, no duplicate cell. Security definer with its own gate
+-- (admin and manager of an active company, like the RLS of prices / pricelist_prices);
+-- the old value of every changed matrix cell goes to the audit log through the row trigger.
 create or replace function estimator.save_price_cells(p_company bigint, p_pricelist bigint, p_cells jsonb)
 returns jsonb
-language plpgsql volatile security invoker set search_path = estimator, pg_temp
+language plpgsql volatile security definer set search_path = estimator, pg_temp
 as $$
 declare c jsonb; v_b bigint; v_p bigint; v_cost numeric; v_saved int := 0; v_cleared int := 0; v_seen text[] := '{}'; v_key text;
 begin

@@ -697,7 +697,7 @@ declare
   v_q estimator.quotes%rowtype;
   v_set estimator.company_settings%rowtype;
   v_calc jsonb; v_h jsonb;
-  v_id bigint; v_qno text; v_n integer; v_manual boolean := false; v_typed text; v_prefix text;
+  v_id bigint; v_qno text; v_n integer; v_try integer; v_manual boolean := false; v_typed text; v_prefix text;
   v_cust estimator.customers%rowtype; v_cust_id bigint; v_cust_name text; v_snap jsonb;
   v_date date; v_today date := estimator.today_ist();
   b jsonb; i jsonb; v_bom_id bigint; v_item_id bigint;
@@ -786,11 +786,15 @@ begin
       v_qno := v_typed; v_manual := true;
     else
       v_prefix := upper(v_set.quote_prefix);
-      loop
+      for v_try in 1 .. 1000 loop
         v_n := estimator.next_number(p_company, 'quote', v_prefix);
         v_qno := estimator.format_doc_no('quote', v_set.quote_prefix, '', v_n);
         exit when not exists (select 1 from estimator.quotes where company_id = p_company and lower(qno) = lower(v_qno));   -- skip numbers typed by hand
+        v_qno := null;
       end loop;
+      if v_qno is null then
+        raise exception 'No free quote number was found after 1000 tries. Ask an administrator to check the number counter.' using errcode = 'PT409';
+      end if;
     end if;
     insert into estimator.quotes (company_id, qno, qno_manual, status, title, customer_id, customer_name, customer_snapshot, project, site, quote_date,
         terms, delivery, validity, note, pricelist_id, freight, other_charges, discount_type, discount_value, discount_base,
