@@ -469,6 +469,29 @@ t('Company Profile page in server mode: the server-only fields are drawn (escape
     ok(!/co-ipfx|co-gst-on/.test(E2.run('rProfile()')), 'local mode unchanged');
   });
 });
+t('bank on the profile: two fields (bank name -> bank_name, account / UPI -> bank_account, 40 chars), printed on two lines; an older single "bank" value becomes the bank name in local mode', function () {
+  return resetMock().then(function () { return signIn('admin'); }).then(function (E) {
+    E.run('PAGE = "profile"; CO.bankName = "HDFC Bank, Limbdi"; CO.bank = "A/C 123456789"; CO.ifsc = "HDFC0001234"');
+    return E.run('MastersSrv.saveProfile()').then(function (okk) {
+      eq(okk, true); var s = M.state().data[1].settings;
+      eq([s.bank_name, s.bank_account, s.ifsc], ['HDFC Bank, Limbdi', 'A/C 123456789', 'HDFC0001234']);
+      var f = E.run('printFooter()');
+      ok(f.indexOf('HDFC Bank, Limbdi<br>A/C 123456789 &nbsp;|&nbsp; IFSC: HDFC0001234') >= 0, f);
+      var pf = E.run('rProfile()'); ok(pf.indexOf('id="co-bankname"') >= 0 && pf.indexOf('Account No. / UPI') >= 0);
+      E.run('CO.bank = new Array(42).join("9")');
+      return E.run('MastersSrv.saveProfile()');
+    }).then(function (okk) { eq(okk, false, 'the 40 character limit of bank_account comes back as an error'); eq(M.state().data[1].settings.bank_account, 'A/C 123456789'); });
+  }).then(function () {
+    var E = makeEnv(); E.run('Store.reset(); Store.init({ mode: "local" });');
+    E.run('COMPANIES = [{id:"c1", name:"Old Co"}]; CURRENT_COMPANY_ID = "c1";');
+    E.store['ms_cc1_co'] = JSON.stringify({ bank: 'HDFC Bank A/C 12345', ifsc: 'X1' });
+    E.run('loadCoFromCompany("c1")');
+    eq(E.run('[CO.bankName, CO.bank, CO.ifsc]'), ['HDFC Bank A/C 12345', '', 'X1']);
+    E.store['ms_cc1_co'] = JSON.stringify({ bankName: 'B', bank: 'ACC', ifsc: 'X1' });
+    E.run('loadCoFromCompany("c1")');
+    eq(E.run('[CO.bankName, CO.bank]'), ['B', 'ACC'], 'a profile that already has both is not touched');
+  });
+});
 t('settings: only an admin writes (manager and user are refused by the browser and by the server); the Settings page sends the GST rate on its own', function () {
   return resetMock().then(function () { return signIn('manager'); }).then(function (E) {
     E.run('PAGE = "profile"; CO.tagline = "x"');

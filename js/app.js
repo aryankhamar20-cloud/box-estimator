@@ -201,7 +201,7 @@ function loadCoFromCompany(cid) {
   var c=COMPANIES.find(function(c){return c.id===cid;})||{};
   if (!window._CO_DEFAULTS) window._CO_DEFAULTS = JSON.parse(JSON.stringify(CO));
   Object.keys(window._CO_DEFAULTS).forEach(function(k){ CO[k]=window._CO_DEFAULTS[k]; });   // nothing of the previous company survives
-  ['website','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
+  ['website','bankName','bank','ifsc','upi','city','gstin','logoData'].forEach(function(k){ CO[k]=''; });
   CO.name=c.name||'Company'; CO.tagline=c.tagline||''; CO.address=c.address||'';
   CO.phone=c.phone||''; CO.email=c.email||''; CO.gstin=c.gstin||''; CO.logoData=c.logoData||'';
   /* server mode (js/srv-masters.js): the profile is the company's settings on the server (+ browser-only display preferences); the local ms_c<id>_co blob is not used */
@@ -214,6 +214,8 @@ function loadCoFromCompany(cid) {
       if (SU.DANGEROUS_KEYS[k] || k==='logoData') return;
       CO[k]=res.value[k];
     });
+    /* an older profile has ONE bank field (name and account together): it becomes the bank name, the account field starts empty */
+    if (typeof res.value.bankName!=='string' && typeof res.value.bank==='string' && res.value.bank) { CO.bankName=res.value.bank; CO.bank=''; }
     /* migrate: the stored profile loses the settings that were removed (once; the rest of the blob is written back unchanged) */
     if (_stale && cid===CURRENT_COMPANY_ID && !Array.isArray(res.value)) {
       CO_REMOVED_KEYS.forEach(function(k){ delete res.value[k]; });
@@ -2692,7 +2694,8 @@ var CO = {
   email: 'info@mysolarhome.in',
   website: 'mysolarhome.in',
   gstin: '',
-  bank: '',
+  bankName: '',        // bank name (the old single "bank" field was name + account together)
+  bank: '',            // account number / UPI
   ifsc: '',
   logoData: '',        // base64 data URL
   logoPos: 'left',     // left | right | center
@@ -2823,7 +2826,7 @@ function rProfile() {
           Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
             var sc=0;
             if(CO.name)sc++;if(CO.address)sc++;if(CO.phone)sc++;
-            if(CO.gstin)sc++;if(CO.bank)sc++;if(CO.logoData)sc++;
+            if(CO.gstin)sc++;if(CO.bank||CO.bankName)sc++;if(CO.logoData)sc++;
             if(CO.email)sc++;if(CO.upi)sc++;
             var pct=Math.round(sc/8*100);
             return '<div class="prog prog-90"><div class="prog-fill '+(pct>=80?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
@@ -2853,7 +2856,8 @@ function rProfile() {
             pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
 
         _card('Bank &amp; Payment',
-            pFld('Bank Name &amp; Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. HDFC Bank A/C: 12345678901234')+
+            pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
+            pFld('Account No. / UPI','co-bank',CO.bank,"CO.bank=this.value",'e.g. A/C 12345678901234')+
             '<div class="gr2 g2">'+
               pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
               pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad, Gujarat')+
@@ -2929,7 +2933,7 @@ function rProfile() {
 /* Profile text field. label is our own constant markup (may contain &amp;); onchange is either 'syncCOFromForm()' or
    'CO.<field>=this.value': the second form is turned into data-k + coField(this), so no code string is ever copied
    into the page from the caller. */
-var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1,pan:1,state:1,pin:1,invoicePrefix:1,poPrefix:1};
+var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website:1,bankName:1,bank:1,ifsc:1,city:1,upi:1,quotePrefx:1,termsDefault:1,deliveryDefault:1,pan:1,state:1,pin:1,invoicePrefix:1,poPrefix:1};
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
@@ -2946,7 +2950,7 @@ function logoPos(val, label, current) {
 
 function syncCOFromForm() {
   var m={'co-name':'name','co-tag':'tagline','co-gst':'gstin','co-addr':'address',
-         'co-ph':'phone','co-em':'email','co-web':'website','co-bank':'bank',
+         'co-ph':'phone','co-em':'email','co-web':'website','co-bankname':'bankName','co-bank':'bank',
          'co-ifsc':'ifsc','co-upi':'upi','co-city':'city',
          'co-qpfx':'quotePrefx',
          'co-pan':'pan','co-state':'state','co-pin':'pin','co-ipfx':'invoicePrefix','co-popfx':'poPrefix',      // server-only fields (js/srv-masters.js draws them); absent on the page = untouched
@@ -4934,8 +4938,9 @@ function printFooter(){
       '<div>' +
         '<div style="font-weight:700;font-size:12.5px;color:#3e3a30;margin-bottom:4px">' + esc(CO.name || 'MY SOLAR') + '</div>' +
         esc(CO.address || '') + '<br>' + esc(CO.phone || '') +
-        (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') + '<br>' +
-        (CO.bank ? esc(CO.bank) + (CO.ifsc ? ' &nbsp;|&nbsp; IFSC: ' + esc(CO.ifsc) : '') : '') +
+        (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') +
+        (CO.bankName ? '<br>' + esc(CO.bankName) : '') +
+        ((CO.bank || CO.ifsc) ? '<br>' + (CO.bank ? esc(CO.bank) : '') + (CO.ifsc ? (CO.bank ? ' &nbsp;|&nbsp; ' : '') + 'IFSC: ' + esc(CO.ifsc) : '') : '') +
       '</div>' +
       '<div class="sig">Authorised Signatory<div class="sig-ln">' + esc(CO.name || 'MY SOLAR') + '</div></div>' +
     '</div>' +

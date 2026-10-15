@@ -361,10 +361,10 @@ t('M1: editing the current company persists name, tagline, address, phone, email
 t('M1: a stale profile blob never wins over the company list', function () {
   var E = makeEnv();
   E.run('COMPANIES=[{id:"c1",name:"Fresh Name",tagline:"fresh",address:"A1",phone:"P1",email:"e@x.in",gstin:"G1",website:"w.in",quotePrefx:"FQ"}]; CURRENT_COMPANY_ID="c1";');
-  E.store['ms_c' + 'c1' + '_co'] = JSON.stringify({ name: 'STALE', tagline: 'old', address: 'old', phone: 'old', email: 'old@x.in', gstin: 'OLD', website: 'old.in', quotePrefx: 'OLD', bank: 'Kept Bank', termsDefault: 'Kept terms' });
+  E.store['ms_c' + 'c1' + '_co'] = JSON.stringify({ name: 'STALE', tagline: 'old', address: 'old', phone: 'old', email: 'old@x.in', gstin: 'OLD', website: 'old.in', quotePrefx: 'OLD', bankName: 'Kept Bank', bank: 'Kept Acc', termsDefault: 'Kept terms' });
   E.run('loadCoFromCompany("c1")');
   eq(E.run('[CO.name,CO.tagline,CO.address,CO.phone,CO.email,CO.gstin,CO.website,CO.quotePrefx]'), ['Fresh Name', 'fresh', 'A1', 'P1', 'e@x.in', 'G1', 'w.in', 'FQ']);
-  eq(E.run('[CO.bank,CO.termsDefault]'), ['Kept Bank', 'Kept terms'], 'profile-only fields must still come from the blob');
+  eq(E.run('[CO.bankName,CO.bank,CO.termsDefault]'), ['Kept Bank', 'Kept Acc', 'Kept terms'], 'profile-only fields must still come from the blob');
   // an older company record without website / prefix keeps the blob values
   E.run('COMPANIES=[{id:"c1",name:"Only Name"}]; loadCoFromCompany("c1")');
   eq(E.run('[CO.name,CO.website,CO.quotePrefx]'), ['Only Name', 'old.in', 'OLD']);
