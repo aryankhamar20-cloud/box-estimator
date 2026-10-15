@@ -124,7 +124,9 @@ t('the profile reads carry must_change_password (the password routes of P3C use 
     $login = $c->login(Env::email('user'), Env::PASSWORDS['user']);
     T::eq($login->json()['must_change_password'], true, 'sign-in answer');
     T::eq($c->get('auth/me')->json()['must_change_password'], true, 'auth/me');
-    T::eq($c->get('bootstrap')->json()['profile']['must_change_password'], true, 'bootstrap profile');
+    $gated = $c->get('bootstrap');         // the S14 gate: a locked login cannot load anything else (see mustchange_test.php); bootstrap itself is checked with an unlocked one below
+    T::eq([$gated->status, $gated->json()['code'] ?? null], [403, 'must_change_password'], 'bootstrap is gated for a locked login');
+    T::eq(Env::as('manager')->get('bootstrap')->json()['profile']['must_change_password'], false, 'bootstrap profile of an unlocked login carries the field');
     $reads = array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/profiles' && $e['m'] === 'GET');
     foreach ($reads as $e) { T::contains((string) ($e['q']['select'] ?? ''), 'must_change_password', 'the profiles read asks for the column'); }
     T::ok(count($reads) >= 3, 'three reads checked');
