@@ -1873,6 +1873,7 @@ function _doRestoreQuote(q, plan) {
   log('Restored quote ' + q.qno + ' as ' + plan.status + (was ? ' (was void: ' + was + ')' : ''));
   _updateCounts(); persistDB();
   toast(q.qno + ' restored (' + plan.status + ')', 3000);
+  closeMo();                                   // a read-only quote view may still be open on the old (void) state
   go('quotes');
 }
 // Restore a voided invoice (admin only) when its quote is live and has no other live invoice. The number is kept.
@@ -4374,7 +4375,7 @@ function _quoteViewHtml(q) {
   var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built here (esc() on every value)
   var h = '<div class="flex ic g3 wrap mb3"><span class="mono inv-no">'+esc(q.qno)+'</span>'+stBadge('quote', q.status)+Safe.raw(isVoid?'':expiryBadge(q))+'</div>';
   if (isVoid) {
-    h += '<div class="card p3 mb3"><div class="fw6">Void</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
+    h += '<div class="card p3 mb3"><div class="fw6">Reason for voiding</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
       (q.voidedBy||q.voidedAt?' &middot; '+esc(q.voidedBy||'')+(q.voidedAt?' '+esc(fmtDate(String(q.voidedAt).slice(0,10))):''):'')+'</div></div>';
   } else if (lock.locked) {
     h += '<div class="card p3 mb3 tx-sm">'+esc(lock.message)+'</div>';

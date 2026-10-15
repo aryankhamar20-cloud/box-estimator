@@ -161,6 +161,7 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 /* ═════════════ DASHBOARD / KPI ═════════════ */
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
 .kpi-grid.kpi-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 768px) { .kpi-grid.kpi-grid-3 { grid-template-columns: 1fr 1fr; } .kpi-grid.kpi-grid-3 > :last-child { grid-column: span 2; } }
 .kpi, .kpi-card, .kpi-box { position: relative; display: flex; flex-direction: column; padding: 16px; cursor: pointer; background: var(--o-surface);
   border: 1px solid var(--o-border); border-radius: var(--r3); transition: border-color var(--dur); }
 .kpi:hover, .kpi-card:hover, .kpi-box:hover { border-color: var(--odoo-gray-400); }

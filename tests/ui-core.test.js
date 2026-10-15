@@ -171,7 +171,7 @@ t('quote view: header, BOM table, totals chain, linked invoice and notes (admin)
 t('quote view: void quote shows the reason and the admin gets Restore; the manager does not', function () {
   seed('Plain Customer');
   run('openQuoteView("q3")'); var d = dlg();
-  ok(/Void/.test(d.body) && /Customer left/.test(d.body), 'void reason');
+  ok(/Reason for voiding/.test(d.body) && /Customer left/.test(d.body), 'void reason');
   ok(/Restore/.test(d.foot) && !/Void quote/.test(d.foot), 'admin: Restore, no Void');
   seed('Plain Customer', 'manager');
   run('openQuoteView("q3")'); d = dlg();
