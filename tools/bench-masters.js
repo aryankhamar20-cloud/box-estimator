@@ -74,7 +74,7 @@ function runOne(opts, nBrands) {
   env.run("_plView = 'list';");
   add('Price list (list view)', 'page', call("plRefresh(); document.getElementById('pl-body').innerHTML"));
   env.run("_plView = 'pivot'; _plLimit = 1e9;");
-  add('Price list (pivot, ALL rows)', 'page', call("plRefresh(); document.getElementById('pl-body').innerHTML"));
+  add('Price list (pivot, ALL rows: info only)', 'info', call("plRefresh(); document.getElementById('pl-body').innerHTML"));
   env.run("_plView = 'pivot'; _plLimit = typeof PL_PAGE === 'undefined' ? 1e9 : PL_PAGE;");
   add('Price list (pivot, first page; old code has no paging)', 'page', call("plRefresh(); document.getElementById('pl-body').innerHTML"));
   env.run("_plFilter = 'mcb 12';");
