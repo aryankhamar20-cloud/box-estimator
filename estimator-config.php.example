@@ -32,7 +32,7 @@ return [
                                                                // for example when a proxy changes the Host header. Empty = only the site's own Host.
     'PAGE_SIZE'            => '1000',                          // rows per request when a long list is read page by page. 100..10000. MUST NOT be larger than the
                                                                // Supabase project's "max rows" setting (Settings > API), or rows are silently lost. Default 1000.
-    'USE_V_CUSTOMERS'      => '',                              // set to '1' when the SQL view estimator.v_customers has been applied (customers + quote_count, doc_count).
+    'USE_V_CUSTOMERS'      => '1',                             // set to '1' when the SQL view estimator.v_customers has been applied (customers + quote_count, doc_count).
     'SESSION_IDLE_MINUTES' => '',                              // sign a person out after this many minutes without any request (1..1440). Empty = only PHP's session lifetime.
                                                                // Session cookie name, lifetime and folder are set in the PHP-FPM pool (session.save_path, session.gc_maxlifetime >= 28800).
 ];
