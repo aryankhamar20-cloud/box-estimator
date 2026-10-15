@@ -78,7 +78,7 @@
     settings:       { path: 'settings', singleton: true, serverOnly: true },
     drafts:         { path: 'drafts', update: 'PUT', keyed: true, serverOnly: true }
   };
-  var SERVER_KEYS = ['id', 'created_at', 'created_by', 'updated_at', 'updated_by'];   /* never sent back with a save */
+  var SERVER_KEYS = ['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'quote_count', 'doc_count'];   /* never sent back with a save (quote_count / doc_count: read-only counters on a customer row) */
   var ROLE_PERMS = {
     admin:   ['view', 'quote', 'view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company', 'edit_profile', 'sales_admin'],
     manager: ['view', 'quote', 'view_cost', 'edit_masters', 'sales_admin'],
