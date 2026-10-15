@@ -81,7 +81,7 @@ function expSeed(): void
             $row(1, ['quote_item_id' => 2, 'unit_cost' => 51.43, 'markup_pct' => null, 'markup_applied' => 20, 'cost' => 540, 'rate_source' => 'manual']),
         ],
         'quote_notes' => [$row(1, ['id' => 1, 'quote_id' => 1, 'note' => 'Called the customer', 'author_name' => 'Manager', 'void_at' => null])],
-        'v_invoices' => [
+        'invoices' => [
             $row(1, ['id' => 1, 'quote_id' => 1, 'qno' => 'Q-0001', 'invoice_no' => 'INV/2026-27/0001', 'fy' => '2026-27', 'seq' => 1, 'invoice_date' => '2026-10-05', 'due_date' => '2026-10-20', 'customer_id' => 1,
                 'customer_name' => 'Seeded Customer', 'customer_snapshot' => [], 'title' => 'Roof plant', 'amount' => 1298, 'grand_total' => 1298, 'paid_amount' => 500, 'balance' => 798, 'status' => 'partial', 'is_overdue' => false,
                 'overdue_days' => 0, 'note' => '']),
