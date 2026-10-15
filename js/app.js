@@ -142,12 +142,12 @@ function _allowedCompanies() { var ids=_allowedCompanyIds(CURRENT_USER); return 
 function resetPageState() {
   if (typeof pmFilter!=='undefined') pmFilter='';
   if (typeof pmBrand!=='undefined') pmBrand='';
-  if (typeof pmOnlyMissing!=='undefined') pmOnlyMissing=false;
-  if (typeof brandSearch!=='undefined') { brandSearch=''; brandCatFilter=''; prodSearch=''; prodCatFilter=''; }
+  if (typeof pmOnlyMissing!=='undefined') { pmOnlyMissing=false; pmCat=null; pmLimit=PM_PAGE; }
+  if (typeof brandSearch!=='undefined') { brandSearch=''; brandCatFilter=''; prodSearch=''; prodCatFilter=''; prodLimit=PROD_PAGE; }
   if (typeof _bomTagFilter!=='undefined') _bomTagFilter='';
   if (typeof bomSearch!=='undefined') bomSearch='';
   if (typeof tmplSearch!=='undefined') tmplSearch='';
-  if (typeof _plFilter!=='undefined') { _plFilter=''; _plCat=''; _plBrand=''; _plPriceMin=''; _plPriceMax=''; _plSel=new Set(); }
+  if (typeof _plFilter!=='undefined') { _plFilter=''; _plCat=''; _plBrand=''; _plPriceMin=''; _plPriceMax=''; _plSel=new Set(); _plLimit=PL_PAGE; }
   if (typeof custSearch!=='undefined') { custSearch=''; custTypeFilter=''; custShowArchived=false; }
   if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; }
   if (typeof qShowVoid!=='undefined') qShowVoid=false;
@@ -1335,7 +1335,7 @@ function rDash() {
       </div>
       ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
-        var act=priceCoverage()[cat]||0;      // computed once per render in masters.js (O(prices)), not once per category x price x product
+        var act=Safe.num(priceCoverage()[cat],0);      // computed once per render in masters.js (O(prices)), not once per category x price x product
         var tot=pr.length*ab.length;
         var pct=tot?(act/tot*100):0;
         return '<div class="mb3">'+
@@ -3102,7 +3102,7 @@ function applyRefreshPrices(clearOverrides){
   plan.changes.forEach(function(c){c.it.cr=c.cr;c.it.rate=c.rate;});
   var costAfter=calcQuoteTotals(BLD).cost;
   go('build');
-  var parts=[plan.changed+' row'+(plan.changed===1?'':'s')+' now use a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
+  var parts=[plan.changed+' row'+(plan.changed===1?' now uses':'s now use')+' a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
   if(plan.cleared) parts.push(plan.cleared+' hand-typed rate'+(plan.cleared===1?'':'s')+' cleared');
   if(plan.kept) parts.push(plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept');
   if(plan.noPrice) parts.push(plan.noPrice+' row'+(plan.noPrice===1?' has':'s have')+' no matrix price and '+(plan.noPrice===1?'was':'were')+' left as '+(plan.noPrice===1?'it was':'they were'));
@@ -3573,7 +3573,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
 function bldGstRate() { return totalsOpts(BLD).gstRate; }
 function gstLabel() { return 'Add GST @ ' + bldGstRate() + '%'; }
 function setGst(on) {
-  bldSnapDebounced('Set GST');            // the snapshot is taken BEFORE the change
+  if (!!BLD.gst !== !!on) bldSnapDebounced('Set GST');            // the snapshot is taken BEFORE the change (and only when something changes)
   BLD.gst = !!on;
   autoSaveSchedule();
   updSum();
@@ -3791,7 +3791,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 /* Charges / discount setters: update the numbers only - never re-render rows or touch the focused input. */
 function setCharge(key, val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
-  bldSnapDebounced('Set ' + key);         // before the change, so Ctrl+Z brings back what was typed over
+  if (BLD[key] !== n) bldSnapDebounced('Set ' + key);         // before the change, so Ctrl+Z brings back what was typed over; the change event after typing changes nothing and adds no step
   BLD[key] = n;
   autoSaveSchedule();
   if (commit) {
@@ -3803,7 +3803,7 @@ function setCharge(key, val, commit) {
 function setDiscount(val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
   if (BLD.discType !== 'amount') n = Math.min(n, 100);
-  bldSnapDebounced('Set discount');
+  if (BLD.discount !== n) bldSnapDebounced('Set discount');
   BLD.discount = n;
   autoSaveSchedule();
   if (commit) {
@@ -3813,7 +3813,7 @@ function setDiscount(val, commit) {
   updSum();
 }
 function setDiscType(t) {
-  bldSnapDebounced('Set discount type');
+  if (BLD.discType !== ((t === 'amount') ? 'amount' : 'percent')) bldSnapDebounced('Set discount type');
   BLD.discType = (t === 'amount') ? 'amount' : 'percent';
   BLD.discount = 0;
   var di = document.getElementById('s3-discount');
@@ -4031,7 +4031,7 @@ function updSum() {
 ═══════════════════════════════════════════════════════════ */
 function onQty(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
-  bldSnapDebounced('Set qty');
+  if(it.qty!==normQty(it.pid,val)) bldSnapDebounced('Set qty');
   it.qty=normQty(it.pid,val);
   var qe=document.getElementById('bqt'+id);if(qe&&+qe.value!==it.qty)qe.value=it.qty;
   updSum();
@@ -4060,7 +4060,7 @@ function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _
 function onRate(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   val = Math.max(0, +val || 0);  // clamp: no negative rates
-  bldSnapDebounced('Set rate');
+  if(it.cr!==val) bldSnapDebounced('Set rate');
   it.cr=val;
   var re=document.getElementById('brt'+id);if(re)re.classList.add('cr');
   updSum();

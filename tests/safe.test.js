@@ -238,6 +238,19 @@ t('csvCell: normal values untouched', function () {
   eq(Safe.csvCell(new Date(Date.UTC(2026, 9, 14))), '2026-10-14T00:00:00.000Z');
   eq(Safe.csvCell(new Date('x')), '');
 });
+t('csvCell: phone numbers keep their leading + (Q3-13f), real formulas are still neutralised', function () {
+  eq(Safe.csvCell('+91 98765 43210'), '+91 98765 43210');
+  eq(Safe.csvCell('+91-22-1234 5678'), '+91-22-1234 5678');
+  eq(Safe.csvCell('+1 (555) 010 999'), '+1 (555) 010 999');
+  eq(Safe.csvCell('+91.98765.43210'), '+91.98765.43210');
+  eq(Safe.csvCell('+ 91 98765'), '+ 91 98765');
+  // not phone numbers: a letter, an operator, a bracket right after the sign, a function call, a second formula after the number
+  ['+SUM(A1)', '+cmd|calc', '+(1+1)', '+91+1', '+91 x', '+1*2', '+91;=1', '+', '+a', '+91\n=1+1', '-91 98765', '-cmd', '-2+3', '=1+1', '@SUM(A1)', '\t+91 98'].forEach(function (v) {
+    var out = Safe.csvCell(v);
+    ok(out.charAt(0) === "'" || out.slice(0, 2) === '"\'', 'not neutralised: ' + JSON.stringify(v) + ' -> ' + JSON.stringify(out));
+  });
+  eq(Safe.csv([['phone'], ['+91 98765 43210'], ['=1+1']]), "phone\r\n+91 98765 43210\r\n'=1+1");
+});
 t('csvCell: quoting', function () {
   eq(Safe.csvCell('a,b'), '"a,b"');
   eq(Safe.csvCell('say "x"'), '"say ""x"""');

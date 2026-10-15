@@ -33,7 +33,7 @@ function grabBlock(src, start, end) {
 }
 
 var APP_LINES = ['const _DEV_HOST', 'const esc ', 'const fmt ', 'const fmtm ', 'const fd ', 'const gP ', 'const gB ', 'const gPr ', 'const gBom ', 'const aB ', 'const today '];
-var APP_FNS_BASE = ['_numOk', 'catTag', 'coGstRate', 'numOr', 'coMarkupDefault', '_ckey', '_ensureCounters', '_normaliseSalesData'];
+var APP_FNS_BASE = ['_numOk', 'catTag', 'coGstRate', 'numOr', 'coMarkupDefault', '_ckey', '_ensureCounters', '_normaliseSalesData', 'tmplRate', 'tmplCost'];
 
 function makeEnv(opts) {
   opts = opts || {};
@@ -95,9 +95,10 @@ function makeEnv(opts) {
   run(read('js/totals.js'), 'totals.js');
   run(read('js/sales-utils.js'), 'sales-utils.js');
   var fns = APP_FNS_BASE.concat(opts.app || []);
-  var lines = APP_LINES.map(function (l) { return grabLine(app, l); });
+  if (app.indexOf('function tmplSource(') >= 0) fns.push('tmplSource');
+  var lines = APP_LINES.concat(opts.lines || []).map(function (l) { return grabLine(app, l); });
   run(lines.concat(fns.map(function (f) { return grabFn(app, f); }),
-    [grabLine(app, 'var DEFAULT_PRODUCT_CATS'), grabLine(app, 'let PAGE = ').replace(/^let /, 'var ')]).join('\n'), 'app-extract');
+    [grabLine(app, 'var DEFAULT_PRODUCT_CATS'), grabLine(app, 'function _quotePrefix'), grabBlock(app, 'var ML = {', '\n};'), grabLine(app, 'let PAGE = ').replace(/^let /, 'var ')]).join('\n'), 'app-extract');
   run([
     "var DB = { brands: [], products: [], boms: [], prices: {}, quotes: [], customers: [], invoices: [], purchases: [], pricelists: [], activity: [], counters: { quote: 0, invoice: {} }, cats: [] };",
     "var CO = { name: 'Test Co', address: '', quotePrefx: 'Q', csvSep: ',', confirmDelete: false, dateFormat: 'DD/MM/YYYY' };",

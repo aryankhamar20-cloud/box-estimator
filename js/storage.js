@@ -541,7 +541,7 @@ function processImportText(text, fname) {
   var meta = res.data.meta || {};
   _pendingImportRisk = risk.needs ? risk : null;
   var riskBox = !risk.needs ? '' : '<div class="notice" style="margin-bottom:10px;border-color:#B42318;background:#FEF3F2;color:#7A271A"><b>This file would remove data.</b> ' +
-    risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ') +
+    Safe.raw(risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ')) +      /* REVIEW triaged: every part is escaped or numeric */
     (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
     '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div>';
   var body = riskBox + '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +

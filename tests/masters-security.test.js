@@ -210,7 +210,7 @@ function makeEnv() {
   run([
     grabLine(app, 'const _DEV_HOST'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
-    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
+    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),
     grabFn(app, '_ckey'), grabLine(app, 'var DEFAULT_PRODUCT_CATS'),
     grabLine(app, 'let PAGE = ').replace(/^let /, 'var '),
@@ -1207,6 +1207,264 @@ t('safety copy: removed after a successful import, kept out of the browser when 
   env.reset(); openUp(env); env.run("DB.brands=[{id:'b1',n:'A',cat:'Primary',on:1}]; DB.products=[]; DB.product_cats=[]; DB.units=['Nos'];");
   csvPreview(env, 'brands', 'name\nNew brand\n'); env.run('moOk()');
   assert.strictEqual(env.sb.__store[SAFE], undefined); assert.strictEqual(env.db().brands.length, 2);
+});
+
+/* ------------------------------------------------------------------ */
+/* Fix-B: Q3-6 commit(), Q3-11 / Q3-12 backups and damaged data, Q3-13 details */
+/* ------------------------------------------------------------------ */
+console.log('Q3-6: a refused save (storage full) puts the change back; the dialog stays open');
+function stateOf(env) {   // the data without the stamps persistDB writes before it finds out the save failed
+  return JSON.stringify(canon(JSON.parse(JSON.stringify(env.run('(function(){ var o = {}; Object.keys(DB).forEach(function (k) { if (k !== "activity") o[k] = DB[k]; }); return o; })()'), function (k, v) { return k === 'updatedAt' ? undefined : v; }))));
+}
+function setFields(env, map) { Object.keys(map).forEach(function (id) { env.getEl(id).value = map[id]; }); }
+function C(n, o) { o.n = n; return o; }
+var FAIL_CASES = [
+  C('setPrice', { after: "__r = setPrice('b1','p1','55')", verify: '__r === false' }),
+  C('pmCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '77', closest: function () { return null; } }; pmCellChange(__el)", verify: '__el.value === 100' }),
+  C('brandEdit name', { after: "__el = { value: 'Renamed' }; brandEdit('b1', 'n', 'Renamed', __el)", verify: "__el.value === 'Used brand'" }),
+  C('brandEdit active box', { after: "__el = { checked: false }; brandEdit('b2', 'on', 0, __el)", verify: '__el.checked === true' }),
+  C('addBrand', { call: 'addBrand()', dlg: true, fields: { 'nb-name': 'New brand', 'nb-cat': 'Primary', 'nb-note': '' } }),
+  C('addCat', { call: 'addCat()', dlg: true, fields: { 'nc-name': 'New cat' } }),
+  C('addUnit', { call: 'addUnit()', dlg: true, fields: { 'nu-name': 'Box' } }),
+  C('addProduct', { call: 'addProduct()', dlg: true, fields: { 'np-name': 'New product', 'np-cat': 'AC', 'np-unit': 'Nos', 'np-spec': '', 'np-size': '' } }),
+  C('catRename', { after: "__el = { dataset: { old: 'Spare cat' }, value: 'Renamed cat' }; catRename(__el)", verify: "__el.value === 'Spare cat'" }),
+  C('unitRename', { after: "__el = { dataset: { old: 'Kg' }, value: 'Kilo' }; unitRename(__el)", verify: "__el.value === 'Kg'" }),
+  C('prodEdit new category', { after: "__el = { value: 'Brand new cat' }; prodEdit('p2', 'cat', 'Brand new cat', __el)", verify: "__el.value === 'Spare cat'" }),
+  C('prodEdit name', { after: "__el = { value: 'Renamed' }; prodEdit('p2', 'n', 'Renamed', __el)", verify: "__el.value === 'Spare prod'" }),
+  C('delBrand', { after: "delBrand('b2')" }),
+  C('delProd', { after: "delProd('p2')" }),
+  C('delCat', { after: "delCat('Empty cat')" }),
+  C('delCat with products', { call: "delCat('Spare cat')", dlg: true, fields: { 'dc-target': 'AC' } }),
+  C('delUnit', { after: "delUnit('Spare unit')" }),
+  C('cloneBom', { after: "cloneBom('t1')" }),
+  C('delBomTmpl', { after: "delBomTmpl('t1')" }),
+  C('bomGroupAdd', { fields: { 'gg-new': 'New group' }, after: 'bomGroupAdd()' }),
+  C('bomGroupRename', { after: "__el = { dataset: { i: '1' }, value: 'Renamed group' }; bomGroupRename(__el)", verify: "__el.value === 'Spare group'" }),
+  C('bomGroupDelete', { after: 'bomGroupDelete(1)' }),
+  C('saveBomTemplate (edit)', { call: "openBomBuilder('t1')", dlg: true, fields: { 'bb-name': 'Tmpl renamed', 'bb-cat': 'DCDB', 'bb-specs': 's', 'bb-tags': '' } }),
+  C('saveBomTemplate (new)', { call: 'openBomBuilder(null)', dlg: true, fields: { 'bb-name': 'Fresh template', 'bb-cat': 'DCDB', 'bb-specs': '', 'bb-tags': '' } }),
+  C('saveBomAsTemplate', { pre: "activeBOM = function () { return { name: 'B', specs: '', items: [{ pid: 'p1', bid: 'b1', qty: 1, cr: 9 }] }; }; bomCostOf = function () { return 1; }; fmtm = function (n) { return String(n); };", call: 'saveBomAsTemplate()', dlg: true, fields: { 'st-n': 'From quote', 'st-cat': 'Brand new group', 'st-sp': '' } }),
+  C('plCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '12' }; plCellChange(__el)", verify: '__el.value === 100' }),
+  C('plBulkSetPrice', { pre: "_plSel = new Set(['p1', 'p2']); prompt = function () { return '10'; };", after: 'plBulkSetPrice()' }),
+  C('plBulkClearPrices', { pre: "_plSel = new Set(['p1']);", after: 'plBulkClearPrices()' }),
+  C('openAddProductMo', { call: 'openAddProductMo(null)', dlg: true, fields: { 'np-name': 'Zed product', 'np-newcat': 'Zed category', 'np-cat': '', 'np-spec': '', 'np-size': '', 'np-unit': 'Nos' } }),
+  C('savePricelistTpl', { call: 'savePricelistTpl()', dlg: true, fields: { 'spl-name': 'Saved list', 'spl-type': 'Standard', 'spl-from': '', 'spl-to': '', 'spl-notes': '' } }),
+  C('editPricelistTpl', { call: "editPricelistTpl('pl1')", dlg: true, fields: { 'epl-name': 'List renamed', 'epl-type': 'Standard', 'epl-status': 'active', 'epl-from': '', 'epl-to': '', 'epl-notes': 'x' } }),
+  C('deletePricelistTpl', { after: "deletePricelistTpl('pl1')" }),
+  C('loadPricelistTpl', { call: "loadPricelistTpl('pl1')", dlg: true }),
+  C('add customer', { call: 'openAddCustomer()', dlg: true, fields: { 'c-name': 'New customer' } }),
+  C('edit customer', { call: "openEditCustomer('c1')", dlg: true, fields: { 'c-name': 'Cust renamed' } }),
+  C('deleteCustomer', { after: "deleteCustomer('c1')" }),
+  C('restore archived customer', { pre: "DB.customers[0].archived = true;", after: "deleteCustomer('c1')" }),
+  C('assign pricelist', { call: "openEditCustomer('c1'); custTab(3)", fields: { 'c-pl-assign': 'pl1' }, after: 'custAssignPl()' })
+];
+t('every mutator: with storage refusing writes nothing changes, the dialog stays open, the user is told; after space is back the same click works', function () {
+  FAIL_CASES.forEach(function (c) {
+    seedMasters(env); openUp(env); env.run('CO.confirmDelete = false; var __el, __r;');
+    if (c.pre) env.run(c.pre);
+    var before = stateOf(env);
+    env.sb.__quotaFail = true;
+    try {
+      if (c.call) env.run(c.call);
+      if (c.fields) setFields(env, c.fields);
+      if (c.dlg) env.run('moOk()');
+      if (c.after) env.run(c.after);
+    } catch (e) { env.sb.__quotaFail = false; assert.fail(c.n + ': ' + e.message); }
+    env.sb.__quotaFail = false;
+    assert.strictEqual(stateOf(env), before, c.n + ': data changed although the save was refused');
+    if (c.dlg) assert.ok(env.dlg() !== null, c.n + ': the dialog closed although nothing was saved');
+    if (c.verify) assert.ok(env.run(c.verify), c.n + ': screen not put back (' + c.verify + ')');
+    assert.ok(env.toasts.some(function (m) { return /Not saved|NOT saved/.test(m); }), c.n + ': no message (' + env.toasts.join(' | ') + ')');
+    /* storage is back: the same action now works */
+    env.toasts.length = 0;
+    if (c.dlg) env.run('moOk()'); else if (c.after) env.run(c.after); else env.run(c.call);
+    assert.notStrictEqual(stateOf(env), before, c.n + ': second try changed nothing: ' + env.toasts.join(' | '));
+    if (c.dlg) assert.strictEqual(env.dlg(), null, c.n + ': dialog still open after a good save');
+    env.run('activeBOM = function () { return { name: "x", items: [] }; };');
+  });
+});
+t('"Save again says already exists" cannot happen: after a refused add the name is still free', function () {
+  seedMasters(env); openUp(env);
+  env.run('addBrand()'); setFields(env, { 'nb-name': 'Zeta', 'nb-cat': 'Primary', 'nb-note': '' });
+  env.sb.__quotaFail = true; env.run('moOk()'); env.sb.__quotaFail = false;
+  assert.strictEqual(env.db().brands.length, 2);
+  env.toasts.length = 0; env.run('moOk()');
+  assert.strictEqual(env.db().brands.length, 3); assert.ok(!env.toasts.some(function (m) { return /already exists/.test(m); }), env.toasts.join('|'));
+});
+t('a refused delete of a brand puts its prices back as well', function () {
+  seedMasters(env); openUp(env); env.run('CO.confirmDelete = false;');
+  env.run("DB.prices.b2_p1 = 7;");
+  var prices = JSON.stringify(canon(env.db().prices));
+  env.sb.__quotaFail = true; env.run("delBrand('b2')"); env.sb.__quotaFail = false;
+  assert.strictEqual(JSON.stringify(canon(env.db().prices)), prices); assert.strictEqual(env.db().brands.length, 2);
+});
+
+console.log('Q3-12: valid JSON with rubbish entries');
+var PAGE_BUILDERS = ['rMBrands()', 'rMProds()', 'rMCats()', 'rMUnits()', 'rMBoms()', 'rPrice()', 'rCustomers()', "plRefresh()", "_plView = 'pivot'; plRefresh()", "_plView = 'list'"];
+t('null / number / empty-object entries are dropped, counted, a copy is kept, and every master page renders', function () {
+  env.reset(); openUp(env);
+  seedStore(env, KEY1, JSON.stringify({
+    brands: [null, 5, {}, 'x', [], { id: 'b1', n: 'Good brand', cat: 'Primary', on: 1 }, { id: 'a b', n: 'bad id' }],
+    products: [null, { id: 'p1', n: 'Good prod', cat: 'AC', unit: 'Nos', on: 1 }, 7],
+    boms: [null, { id: 't1', n: 'T', cat: 'DCDB', items: [null, 3, { pid: 'p1', bid: 'b1', qty: 1 }] }, { id: 't2', n: 'T2', cat: 'DCDB', items: 5 }],
+    customers: [null, { id: 'c1', name: 'Cust', documents: [null, 4, { id: 'd1', name: 'doc' }] }], quotes: [null, 1, { id: 5, qno: 'Q-1', boms: [null, { name: 'x', items: [null] }] }],
+    invoices: [null], purchases: [7], pricelists: [null, { id: 'pl1', name: 'L', prices: {} }], activity: [null, { msg: 'm', ts: 't' }, 3],
+    units: ['Nos', null, 4], product_cats: ['AC', null], bomGroups: ['DCDB', {}], prices: { b1_p1: 10 }, _v: 2, _savedAt: 'T0'
+  }));
+  var ok = env.run('restoreDB()'); assert.strictEqual(ok, true);
+  var d = env.db();
+  assert.deepStrictEqual(d.brands.map(function (b) { return b.id; }), ['b1']);
+  assert.deepStrictEqual(d.products.map(function (b) { return b.id; }), ['p1']);
+  assert.deepStrictEqual(d.boms.map(function (b) { return b.id; }), ['t1', 't2']);
+  assert.strictEqual(d.boms[0].items.length, 1); assert.deepStrictEqual(d.boms[1].items, []);
+  assert.strictEqual(d.customers.length, 1); assert.strictEqual(d.customers[0].documents.length, 1);
+  assert.deepStrictEqual(d.units, ['Nos']); assert.ok(d.product_cats.indexOf('AC') >= 0 && d.product_cats.every(function (c) { return typeof c === 'string'; }));
+  assert.deepStrictEqual(d.invoices, []); assert.deepStrictEqual(d.purchases, []);
+  var rep = env.run('_lastSanitised');
+  assert.ok(rep && rep.dropped >= 12, 'dropped count: ' + JSON.stringify(rep));
+  assert.ok(rep.copyKey && /^ms_cc1_db_corrupt_\d+$/.test(rep.copyKey), 'quarantine copy key: ' + rep.copyKey);
+  assert.ok(JSON.parse(env.sb.__store[rep.copyKey]).brands.length === 7, 'the copy is the untouched original');
+  for (var fi = 0; fi < 40; fi++) env.flush();
+  assert.ok(env.toasts.some(function (m) { return /damaged entr/.test(m) && /left out when loading/.test(m); }), env.toasts.join('|'));
+  PAGE_BUILDERS.forEach(function (code) { var out = env.run(code); if (typeof out === 'string') assert.ok(out.length > 0, code); });
+  assert.ok(env.run('persistDB()'), 'saving works afterwards');
+});
+t('a clean blob is not touched: no copy, no message', function () {
+  env.reset(); openUp(env);
+  seedStore(env, KEY1, { brands: [{ id: 'b1', n: 'A', cat: 'Primary', on: 1 }], products: [], _v: 2, _savedAt: 'T0' });
+  env.run('_lastSanitised = null; restoreDB()'); for (var fk = 0; fk < 40; fk++) env.flush();
+  assert.strictEqual(env.run('_lastSanitised'), null); assert.ok(!Object.keys(env.sb.__store).some(function (k) { return /corrupt/.test(k); }));
+});
+t('stored customer files that are not PDF / PNG / JPEG / WebP are dropped on load', function () {
+  env.reset(); openUp(env);
+  seedStore(env, KEY1, { customers: [{ id: 'c1', name: 'C', documents: [{ id: 'd1', name: 'html', data: 'data:text/html;base64,PHNjcmlwdD4=' }, { id: 'd2', name: 'pdf', data: PDF }] }], brands: [], products: [], _v: 2, _savedAt: 'T0' });
+  env.run('restoreDB()'); for (var fj = 0; fj < 40; fj++) env.flush();
+  var docs = env.db().customers[0].documents;
+  assert.ok(!docs[0].data, 'html file kept'); assert.strictEqual(docs[1].data, PDF);
+  assert.ok(env.toasts.some(function (m) { return /customer document file was removed/.test(m); }), env.toasts.join('|'));
+});
+
+console.log('Q3-11: what a backup file must carry, and what it would erase');
+function goodDbCounts() { var d = goodDb(); return d; }
+t('no app marker, or a marker without a version, is refused with a clear message and nothing changes', function () {
+  seedMasters(env); openUp(env);
+  var before = snapshot(env);
+  importText(env, JSON.stringify({ db: goodDb() })); assert.ok(/does not carry the Box Estimator marker/.test(env.dlg().body), env.dlg().body); env.run('closeMo()');
+  importText(env, JSON.stringify({ app: 'box-estimator', db: { quotes: [], customers: [] } })); assert.ok(/no version/.test(env.dlg().body), env.dlg().body); env.run('closeMo()');
+  importText(env, JSON.stringify({ app: 'box-estimator', format: 2, db: { quotes: [], customers: [] } }));      // a stub WITH marker and version is a valid file ...
+  assert.ok(/imp-risk-ok/.test(env.dlg().body), '... but it would erase masters: the red box is shown');
+  assert.strictEqual(snapshot(env), before);
+});
+t('the dialog shows the count per entity, in the file against now', function () {
+  seedMasters(env); openUp(env);
+  importText(env, JSON.stringify(backupOf(goodDb())));
+  var body = env.dlg().body;
+  ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (k) { assert.ok(body.indexOf('<td>' + k + '</td>') >= 0, k + ' row missing'); });
+  assert.ok(/<th class="td-r">Now<\/th><th class="td-r">In file<\/th><th class="td-r">Change<\/th>/.test(body));
+  env.run('closeMo()');
+});
+t('a file that would erase more than half of an entity (or all masters) needs the red tick; without it nothing is replaced', function () {
+  seedMasters(env); openUp(env);
+  var before = snapshot(env);
+  importText(env, JSON.stringify(backupOf({ brands: [], products: [], boms: [], prices: {}, quotes: [], customers: [] })));
+  var body = env.dlg().body;
+  assert.ok(/This file would remove data/.test(body) && /id="imp-risk-ok"/.test(body) && /NO brands, products, boms, prices/.test(body), body);
+  env.run('moOk()');                                                   // not ticked
+  assert.strictEqual(snapshot(env), before, 'nothing may be replaced without the tick'); assert.ok(env.dlg() !== null, 'dialog stays open');
+  assert.ok(env.toasts.some(function (m) { return /Tick the red box/.test(m); }));
+  env.getEl('imp-risk-ok').checked = true; env.run('moOk()');
+  assert.deepStrictEqual(env.db().brands, []); assert.ok(env.dlg() === null);
+});
+t('a normal restore of a similar file shows no red box', function () {
+  seedMasters(env); openUp(env);
+  var cur = env.db();
+  importText(env, JSON.stringify(backupOf({ brands: cur.brands, products: cur.products, boms: cur.boms, prices: cur.prices, customers: cur.customers, quotes: [], pricelists: cur.pricelists })));
+  assert.ok(!/imp-risk-ok/.test(env.dlg().body), env.dlg().body);
+  env.run('closeMo()');
+});
+t('importRisk: more than 50% fewer records, or none of the masters', function () {
+  var r = U.importRisk({ brands: 10, products: 100, quotes: 4, customers: 0 }, { brands: 5, products: 49, quotes: 2, customers: 0 });
+  assert.deepStrictEqual(r.shrink.map(function (x) { return x.key; }), ['products']); assert.ok(r.needs);
+  assert.ok(!U.importRisk({ brands: 10 }, { brands: 5 }).needs, 'exactly half is allowed');
+  assert.deepStrictEqual(U.importRisk({ brands: 2, prices: 5 }, { brands: 2, prices: 0 }).zero, ['prices']);
+  assert.ok(!U.importRisk({}, {}).needs);
+});
+
+console.log('Q3-13: CSV phone numbers, pricelist checks, customer delete');
+t('customers CSV keeps a leading + in phone numbers, still neutralises formulas', function () {
+  seedMasters(env); openUp(env);
+  env.run("DB.customers = [{ id: 'c1', name: 'A', phone: '+91 98765 43210', phone2: '+91-22-1234 5678', notes: '=1+1', city: '+SUM(A1)', email: '-2+3' }]");
+  env.run('exportCustomersCSV()');
+  var text = env.lastBlob().text;
+  var rows = U.parseCSV(text), hdr = rows[0], r = rows[1];
+  assert.strictEqual(r[hdr.indexOf('Phone')], '+91 98765 43210'); assert.strictEqual(r[hdr.indexOf('Phone2')], '+91-22-1234 5678');
+  assert.ok(text.indexOf("'+SUM(A1)") >= 0 && text.indexOf("'=1+1") >= 0 && text.indexOf("'-2+3") >= 0, 'formulas stay neutralised: ' + text);
+  assert.ok(text.indexOf("'+91") < 0, 'a phone number must not get an apostrophe');
+});
+t('pricelist: valid-from after valid-to, an empty price matrix and archived customers are handled', function () {
+  seedMasters(env); openUp(env);
+  env.run('savePricelistTpl()'); setFields(env, { 'spl-name': 'X', 'spl-type': 'Standard', 'spl-from': '2026-12-01', 'spl-to': '2026-01-01', 'spl-notes': '' }); env.run('moOk()');
+  assert.ok(/later than valid to/.test(env.toasts[env.toasts.length - 1]), env.toasts.join('|')); assert.strictEqual(env.db().pricelists.length, 1);
+  env.run('DB.prices = {}'); setFields(env, { 'spl-from': '', 'spl-to': '' }); env.run('moOk()');
+  assert.ok(/no prices to save/.test(env.toasts[env.toasts.length - 1]), env.toasts.join('|')); assert.strictEqual(env.db().pricelists.length, 1);
+  env.run('closeMo()');
+  env.run("DB.prices = { b1_p1: 5 }; DB.customers = [{ id: 'c1', name: 'Live one' }, { id: 'c2', name: 'Archived one', archived: true }]");
+  env.run('openCustomerPricelist()'); var body = env.dlg().body;
+  assert.ok(/Live one/.test(body) && !/Archived one/.test(body), 'archived customer offered');
+  env.run('closeMo()');
+  env.run('editPricelistTpl("pl1")'); setFields(env, { 'epl-name': 'List', 'epl-type': 'Standard', 'epl-status': 'active', 'epl-from': '2026-05-01', 'epl-to': '2026-04-01', 'epl-notes': '' }); env.run('moOk()');
+  assert.ok(/later than valid to/.test(env.toasts[env.toasts.length - 1]));
+});
+t('deleting a customer clears BLD.customerId when that customer is open in the wizard', function () {
+  seedMasters(env); openUp(env); env.run('CO.confirmDelete = false;');
+  env.run("BLD = { customerId: 'c1', customerName0: 'Cust One', boms: [] }");
+  env.run("deleteCustomer('c1')");
+  assert.strictEqual(env.run("BLD.customerId"), undefined); assert.strictEqual(env.db().customers.length, 0);
+  env.run("DB.customers = [{ id: 'c9', name: 'Other' }]; BLD = { customerId: 'c1', boms: [] }; deleteCustomer('c9')");
+  assert.strictEqual(env.run("BLD.customerId"), 'c1', 'another customer deleted: the link stays');
+});
+
+console.log('Q3-13a: Price Matrix pages its rows, one category at a time');
+t('the matrix shows one category (or 150 rows) at a time with a "show more" button; the search looks in all categories', function () {
+  env.reset(); openUp(env);
+  var prods = [], prices = {};
+  for (var i = 0; i < 400; i++) { prods.push({ id: 'p' + i, n: 'Prod ' + i, cat: i < 300 ? 'Big cat' : 'Small cat', unit: 'Nos', on: 1 }); prices['b1_p' + i] = 5; }
+  env.sb.__pr = JSON.stringify({ products: prods, prices: prices });
+  env.run("var __d = JSON.parse(__pr); DB.brands = [{ id: 'b1', n: 'A', cat: 'Primary', on: 1 }]; DB.products = __d.products; DB.prices = __d.prices; DB.product_cats = ['Big cat', 'Small cat']; pmCat = null; pmFilter = ''; pmBrand = ''; pmLimit = PM_PAGE;");
+  var html = env.run('_pmBodyHtml()');
+  var rows = (html.match(/<input type="text"/g) || []).length;
+  assert.strictEqual(rows, 150, 'first page = 150 rows x 1 brand'); assert.ok(/Show 150 more/.test(html) && /Showing 150 of 300/.test(html));
+  assert.ok(/Big cat \(300\)/.test(html) && /Small cat \(100\)/.test(html) && !/>Small cat</.test(html.replace(/Small cat \(100\)/, '')), 'only the first category is rendered');
+  env.run('pmMore()'); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 300);
+  env.run("pmCatSet('Small cat')"); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 100);
+  env.run("pmCat = null; pmLimit = PM_PAGE; pmFilter = 'prod 399'"); var s = env.run('_pmBodyHtml()');
+  assert.strictEqual((s.match(/<input type="text"/g) || []).length, 1, 'a search without a chosen category looks everywhere'); assert.ok(/Small cat/.test(s));
+  env.run("pmFilter = ''; pmCatSet('*')"); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 150);
+  env.run("pmCat = null; pmFilter = ''; pmLimit = PM_PAGE;");
+});
+t('a price pair used by a template keeps data-used even when it has a price, so clearing the price brings the red outline back', function () {
+  seedMasters(env); openUp(env);
+  env.run("pmCat = null; pmFilter = ''; pmBrand = ''; pmLimit = PM_PAGE;");
+  var html = env.run('_pmBodyHtml()');
+  assert.ok(/<td class="pm-cell has" data-used="1">/.test(html), 'priced and used: attribute missing'); // b1_p1 is priced AND used by t1
+  var td = { className: '', style: {}, _a: { 'data-used': '1' }, getAttribute: function (k) { return this._a[k] || null; } };
+  var inp = { dataset: { b: 'b1', p: 'p1' }, value: '', closest: function () { return td; } };
+  env.sb.__inp = inp; env.run("delete DB.prices['b1_p1']; _pmSync(__inp)");
+  assert.ok(/inset 0 0 0 1\.5px/.test(td.style.boxShadow), 'outline after clearing'); assert.strictEqual(td.className, 'pm-cell miss');
+  env.run("DB.prices['b1_p1'] = 100; _pmSync(__inp)"); assert.strictEqual(td.style.boxShadow, '');
+});
+t('price parser with prefix index = the old scan on every kind of key (underscored ids, orphans, ambiguity)', function () {
+  var brands = ['b', 'b_1', 'b_1_x', 'z'], prods = ['p', '1_x_p', 'x_p', 'q_r'];
+  var keys = ['b_p', 'b_1_x_p', 'b_1_x_x_p', 'b_1_x_1_x_p', 'b_x_p', 'z_q_r', 'z_q', 'b_', '_b', 'nobrand_p', 'b_1_x_', 'b_1_1_x_p'];
+  function old(key) {                                     // the previous implementation, verbatim in behaviour
+    var best = null; brands.forEach(function (b) {
+      if (key.length <= b.length + 1 || key.indexOf(b + '_') !== 0) return;
+      var rest = key.slice(b.length + 1), cand = { bid: b, pid: rest, orphan: prods.indexOf(rest) < 0 };
+      if (!best) { best = cand; return; } if (best.orphan && !cand.orphan) { best = cand; return; } if (!best.orphan && cand.orphan) return; if (b.length > best.bid.length) best = cand;
+    }); return best;
+  }
+  var parse = U.makePriceParser(brands, prods);
+  keys.forEach(function (k) { assert.deepStrictEqual(parse(k), old(k), k); assert.deepStrictEqual(U.parsePriceKey(k, brands, prods), old(k), k); });
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

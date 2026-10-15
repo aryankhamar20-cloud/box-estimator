@@ -174,7 +174,7 @@ function _pmBodyHtml() {
       cols.map(function (b) { return '<th class="pm-hd">' + Safe.esc(b.n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       ps.map(function (p) {
         return '<tr><td style="position:sticky;left:0;background:var(--o-surface,#fff)"><div class="fw6 tx-sm">' + Safe.esc(p.n) + ' <span class="tag" style="font-size:10px">/ ' + Safe.esc(p.unit || 'Nos') + '</span></div><div class="tx-xs tx-m">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div></td>' +
-          cols.map(function (b) { return _pmCell(b, p, used); }).join('') + '</tr>';
+          Safe.raw(cols.map(function (b) { return _pmCell(b, p, used); }).join('')) + '</tr>';      /* REVIEW triaged: _pmCell escapes every value */
       }).join('') + '</tbody></table></div></div>';
   });
   if (rows < total) {

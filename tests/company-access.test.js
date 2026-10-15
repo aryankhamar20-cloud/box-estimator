@@ -554,6 +554,101 @@ t('hostile company names / ids: dropdown, login and company dialog write them as
   eq(E.ctx.__xss, undefined);
 });
 
+/* ====================================================================== */
+/* Fix-B: Q3-12 damaged data, Q3-13e/f profile, logo, company restore       */
+/* ====================================================================== */
+function profileEnv() {
+  var E = makeEnv();
+  E.run('COMPANIES=[{id:"c1",name:"A"}]; CURRENT_COMPANY_ID="c1"; CURRENT_USER={id:"u",role:"admin",companyIds:["c1"]}; PAGE="profile"; refreshProfileStatus=function(){}; coHeaderPreview=function(){return "";}; __toasts.length=0;');
+  return E;
+}
+t('Q3-13e: company name is trimmed, 1-80 characters; quote prefix is [A-Za-z0-9-]{1,8}; nothing is saved when one is wrong', function () {
+  var E = profileEnv();
+  function tryProfile(name, prefix) { E.run('__toasts.length=0; CO.name=' + JSON.stringify(name) + '; CO.quotePrefx=' + JSON.stringify(prefix) + '; CO.gstin=""; saveCoProfile();'); return toasts(E); }
+  ok(tryProfile('', 'Q').some(function (m) { return /name is required/.test(m); }), 'empty name');
+  ok(tryProfile('     ', 'Q').some(function (m) { return /name is required/.test(m); }), 'blanks only');
+  ok(tryProfile('x'.repeat(5000), 'Q').some(function (m) { return /at most 80/.test(m); }), '5,000 characters');
+  ok(tryProfile('x'.repeat(81), 'Q').some(function (m) { return /at most 80/.test(m); }), '81 characters');
+  ['<b>', '', 'ABCDEFGHI', 'A B', 'Q/1', 'Q"'].forEach(function (p) { ok(tryProfile('Good', p).some(function (m) { return /Quote prefix/.test(m); }), 'prefix ' + JSON.stringify(p)); });
+  ok(!E.store.ms_cc1_co, 'nothing may be stored after a refused save');
+  var m = tryProfile('  Spaced   Name  ', 'MS-2'); ok(m.some(function (x) { return /Company Profile saved/.test(x); }), m.join('|'));
+  eq(E.run('CO.name'), 'Spaced Name'); eq(E.run('CO.quotePrefx'), 'MS-2'); eq(E.run('COMPANIES[0].name'), 'Spaced Name');
+  ok(E.store.ms_cc1_co, 'stored');
+  tryProfile('x'.repeat(80), 'Q'); eq(E.run('CO.name.length'), 80);
+});
+t('Q3-13e: a GSTIN that does not look right gets a warning (not a block), a good one none', function () {
+  var E = profileEnv();
+  E.run('CO.name="Good"; CO.quotePrefx="Q"; CO.gstin="1234"; saveCoProfile();'); E.flush();
+  ok(toasts(E).some(function (m) { return /Please check the GSTIN/.test(m); }), toasts(E).join('|'));
+  ok(toasts(E).some(function (m) { return /Company Profile saved/.test(m); }), 'saved anyway');
+  E.run('__toasts.length=0; CO.gstin="24aaaaa0000a1z5"; saveCoProfile();'); E.flush();
+  ok(!toasts(E).some(function (m) { return /GSTIN/.test(m); }), toasts(E).join('|')); eq(E.run('CO.gstin'), '24AAAAA0000A1Z5');
+});
+function logoEnv() {
+  var E = profileEnv();
+  E.run("FileReader = function () { var self = this; this.readAsDataURL = function (f) { self.onload({ target: { result: f.__data } }); }; };" +
+        "Image = function () { var self = this; Object.defineProperty(this, 'src', { set: function (v) { if (/iVBOR/.test(v)) { self.naturalWidth = self.width = 40; self.naturalHeight = self.height = 20; self.onload(); } else if (/EMPTY/.test(v)) { self.naturalWidth = 0; self.naturalHeight = 0; self.onload(); } else self.onerror(); } }); };" +
+        "var __ce = document.createElement; document.createElement = function (t) { var e = __ce.call(document, t); if (t === 'canvas') { e.getContext = function () { return { drawImage: function () {} }; }; e.toDataURL = function () { return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=='; }; } return e; };");
+  return E;
+}
+t('Q3-13e: a logo is accepted only after it decodes to a real picture with width and height', function () {
+  var E = logoEnv();
+  function upload(type, data) { E.run('__toasts.length=0; CO.logoData=""; uploadLogo({ files: [{ type: ' + JSON.stringify(type) + ', size: 100, __data: ' + JSON.stringify(data) + ' }] });'); return E.run('CO.logoData'); }
+  ok(upload('image/png', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==').indexOf('data:image/png;base64,') === 0, 'a real PNG is accepted (and re-drawn as PNG)');
+  eq(upload('image/png', 'data:image/png;base64,SGVsbG8gdGhpcyBpcyBqdXN0IHRleHQ='), '', 'a text file renamed .png');
+  ok(toasts(E).some(function (m) { return /could not be read as an image/.test(m); }), toasts(E).join('|'));
+  eq(upload('image/png', 'data:image/png;base64,EMPTY'), '', 'decodes but has no width / height');
+  ok(toasts(E).some(function (m) { return /no width or height/.test(m); }), toasts(E).join('|'));
+  eq(upload('text/plain', 'data:text/plain;base64,SGk='), '', 'not an image type'); ok(toasts(E).some(function (m) { return /image file/.test(m); }));
+  eq(upload('image/svg+xml', 'data:image/svg+xml;base64,PHN2Zy8+'), '', 'an svg that does not decode here is refused as well');
+});
+t('Q3-13e: the profile page hints say what is true (SVG is converted)', function () {
+  var E = profileEnv(); var h = E.run('rProfile()');
+  ok(/PNG, JPG, WebP; SVG is converted/.test(h), 'upload label'); ok(!/PNG, JPG, SVG/.test(h), 'old text'); ok(/an SVG is converted to PNG/.test(h), 'tip');
+});
+t('Q3-13f: archiving a company remembers its users; Restore gives them access again', function () {
+  var E = fresh();
+  E.run('go = function () {}; persistDB = function () { return true; }; persistCO = function () { return true; }; switchCompany = function () {};');
+  asUser(E, 'ua');
+  E.run('removeCompany("c2")'); E.field('rc-confirm', 'Beta Power'); E.run('moOk()');
+  eq(E.run('COMPANIES[1].archived'), true);
+  eq(E.run('USERS.filter(function(u){return u.companyIds.indexOf("c2")>=0;}).length'), 0, 'removed from the users');
+  eq(E.run('COMPANIES[1].archivedMembers.slice().sort()'), ['um', 'uu']);
+  E.run('__toasts.length=0; restoreCompany("c2")');
+  eq(E.run('COMPANIES[1].archived'), false); ok(!E.run('("archivedMembers" in COMPANIES[1])'), 'marker cleared');
+  eq(E.run('USERS.filter(function(u){return u.companyIds.indexOf("c2")>=0;}).map(function(u){return u.id;}).sort()'), ['um', 'uu']);
+  ok(toasts(E).some(function (m) { return /2 users got access again/.test(m); }), toasts(E).join('|'));
+  ok(JSON.parse(E.store.ms_users).filter(function (u) { return u.companyIds.indexOf('c2') >= 0; }).length === 2, 'users saved');
+  // a deleted user is simply skipped
+  E.run('removeCompany("c2")'); E.field('rc-confirm', 'Beta Power'); E.run('moOk()');
+  E.run('USERS = USERS.filter(function(u){return u.id !== "uu";}); __toasts.length=0; restoreCompany("c2")');
+  eq(E.run('USERS.filter(function(u){return u.companyIds.indexOf("c2")>=0;}).map(function(u){return u.id;})'), ['um']);
+});
+t('Q3-13f: a "last company" that does not exist any more is forgotten', function () {
+  var E = fresh();
+  E.store.ms_last_company = 'ghost'; E.run('_loadCompanies()'); ok(E.store.ms_last_company === undefined, 'stale value kept');
+  E.store.ms_last_company = 'c2'; E.run('_loadCompanies()'); eq(E.store.ms_last_company, 'c2');
+  E.store.ms_last_company = 'c3'; E.run('_loadCompanies()'); ok(E.store.ms_last_company === undefined, 'an archived company is not a valid last company');
+});
+t('Q3-12: valid JSON with null / number entries loads and EVERY page renders (dashboard, quotes, masters, price, pricelist, customers, purchase, invoices)', function () {
+  var E = makeEnv();
+  E.run('COMPANIES=[{id:"c1",name:"A"}]; CURRENT_COMPANY_ID="c1"; CURRENT_USER={id:"u",role:"admin",companyIds:["c1"]}; go=go; __toasts.length=0;');
+  E.store.ms_cc1_db = JSON.stringify({
+    brands: [null, 5, {}, { id: 'b1', n: 'Brand', cat: 'Primary', on: 1 }], products: [null, { id: 'p1', n: 'Prod', cat: 'AC', unit: 'Nos', on: 1 }, 'x'],
+    boms: [null, { id: 't1', n: 'T', cat: 'DCDB', items: [null, { pid: 'p1', bid: 'b1', qty: 1 }] }],
+    customers: [null, { id: 'c1', name: 'Cust' }], quotes: [null, 3, { id: 1, qno: 'Q-1', customer: 'Cust', status: 'draft', boms: [null, { name: 'B', items: [null, { pid: 'p1', bid: 'b1', qty: 1, rate: 5 }] }], final: 10 }],
+    invoices: [null, 1], purchases: [null], pricelists: [null], activity: [null, 2], prices: { b1_p1: 5 }, _v: 2, _savedAt: 'T0'
+  });
+  E.run('restoreDB()');
+  eq(E.run('DB.brands.length'), 1); eq(E.run('DB.quotes.length'), 1);
+  ['dash', 'quotes', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'customers', 'companies', 'settings'].forEach(function (pg) {
+    E.reg.cnt = E.reg.cnt || { innerHTML: '' };
+    try { E.run('go(' + JSON.stringify(pg) + ')'); } catch (e) { throw new Error('page ' + pg + ' does not render: ' + e.message); }
+  });
+  ['brands', 'cats', 'products', 'units', 'boms'].forEach(function (tab) { E.run('mTab = ' + JSON.stringify(tab) + '; rMasters()'); });
+});
+
+
 if (failed.length) {
   console.log('company-access.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED');
   failed.forEach(function (f) { console.log('  FAIL ' + f); });
