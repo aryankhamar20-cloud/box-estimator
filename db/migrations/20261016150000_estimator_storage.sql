@@ -70,7 +70,8 @@ begin
            and (split_part(name, '/', 2) <> 'logo' or (estimator.is_admin() and name ~ '\.(png|jpg|webp)$'))
            and (split_part(name, '/', 2) <> 'customers'
                 or exists (select 1 from estimator.customers c
-                            where c.id = estimator.file_customer(name) and c.company_id = estimator.file_company(name))));
+                            where c.id = estimator.file_customer(objects.name)   -- objects.name: inside the subquery a bare `name` would be customers.name
+                              and c.company_id = estimator.file_company(objects.name))));
 
   -- no update policy: objects are immutable
 

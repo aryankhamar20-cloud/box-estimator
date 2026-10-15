@@ -321,7 +321,8 @@ declare
   v_warn     jsonb := '[]'::jsonb;
   v_subtotal numeric := 0; v_cost_total numeric := 0;
   v_base numeric; v_discount numeric; v_taxable numeric; v_gst numeric; v_grand numeric; v_payable numeric;
-  rb record; ri record; v_t record;
+  rb record; ri record;
+  v_t_note text; v_t_rate numeric; v_t_fixed boolean; v_t_mk numeric;
   v_ob estimator.quote_boms%rowtype; v_obc estimator.quote_bom_costs%rowtype;
   v_oi estimator.quote_items%rowtype; v_oic estimator.quote_item_costs%rowtype;
   v_bom_mk numeric; v_bom_qty integer; v_bom_unit_sell numeric; v_bom_unit_cost numeric; v_items jsonb;
@@ -447,7 +448,7 @@ begin
       if v_lines > 2000 then
         raise exception 'A quote can have at most 2000 lines.' using errcode = 'PT400';
       end if;
-      v_oi := null; v_oic := null; v_found := false; v_tfound := false; v_t := null;
+      v_oi := null; v_oic := null; v_found := false; v_tfound := false; v_t_note := null; v_t_rate := null; v_t_fixed := false; v_t_mk := null;
       v_pid := estimator._req_num(ri.j->'product_id', 'Product', 1, 9223372036854775807, 0)::bigint;
       v_bid := estimator._req_num(ri.j->'brand_id', 'Brand', 1, 9223372036854775807, 0)::bigint;
       v_qty := estimator._req_num(ri.j->'qty', 'Quantity', 0, 999999.999, 3);
@@ -476,8 +477,8 @@ begin
 
       -- the matching line of the BOM's template (fixed rate, markup, note)
       if v_tmpl_id is not null then
-        select ti.note as t_note, tc.rate_override, coalesce(tc.fixed_rate, false) as fixed_rate, tc.markup_pct
-          into v_t
+        select ti.note, tc.rate_override, coalesce(tc.fixed_rate, false), tc.markup_pct
+          into v_t_note, v_t_rate, v_t_fixed, v_t_mk
           from estimator.bom_template_items ti
           left join estimator.bom_template_item_costs tc on tc.item_id = ti.id and tc.company_id = ti.company_id
          where ti.template_id = v_tmpl_id and ti.company_id = p_company and ti.product_id = v_pid and ti.brand_id = v_bid
@@ -498,7 +499,7 @@ begin
       elsif v_found then
         v_item_mk := v_oic.markup_pct;   -- carried
       elsif v_tfound then
-        v_item_mk := v_t.markup_pct;     -- from the template line
+        v_item_mk := v_t_mk;     -- from the template line
       else
         v_item_mk := null;
       end if;
@@ -511,8 +512,8 @@ begin
       elsif v_found and not v_reprice then
         v_unit_cost := v_oic.unit_cost; v_src := v_oic.rate_source;
       else
-        if v_tfound and v_t.fixed_rate and v_t.rate_override > 0 then
-          v_unit_cost := v_t.rate_override; v_src := 'template';
+        if v_tfound and v_t_fixed and v_t_rate > 0 then
+          v_unit_cost := v_t_rate; v_src := 'template';
         end if;
         if v_unit_cost is null and v_pl is not null then
           select pp.unit_cost into v_unit_cost from estimator.pricelist_prices pp
@@ -524,8 +525,8 @@ begin
            where pr.company_id = p_company and pr.brand_id = v_bid and pr.product_id = v_pid;
           if found then v_src := 'matrix'; end if;
         end if;
-        if v_unit_cost is null and v_tfound and v_t.rate_override > 0 then
-          v_unit_cost := v_t.rate_override; v_src := 'template';
+        if v_unit_cost is null and v_tfound and v_t_rate > 0 then
+          v_unit_cost := v_t_rate; v_src := 'template';
         end if;
         if v_unit_cost is null then
           v_unit_cost := 0; v_src := 'missing';
@@ -534,11 +535,11 @@ begin
       if v_src = 'missing' or v_unit_cost = 0 then
         v_warn := v_warn || jsonb_build_array(jsonb_build_object(
           'bom', rb.n, 'line', ri.n, 'code', case when v_src = 'missing' then 'no_price' else 'zero_price' end,
-          'text', format('No price for %s x %s: this line is %s.', v_bname, v_pname, case when v_src = 'missing' then 'priced at 0' else 'free' end)));
+          'text', format('No price for %s x %s: this line is %s.', v_bname, v_pname, case when v_src = 'missing' then 'priced at zero' else 'free' end)));
       end if;
 
       v_note := estimator._req_text(ri.j->'note', 'Line note', 300, true,
-                  case when not v_found and v_tfound then coalesce(v_t.t_note, '') else '' end);
+                  case when not v_found and v_tfound then coalesce(v_t_note, '') else '' end);
       v_applied := coalesce(v_item_mk, v_bom_mk, v_defmk);
       v_unit_sell := round(v_unit_cost * (100 + v_applied) / 100, 2);
       v_amount := round(v_unit_sell * v_qty, 2);
@@ -578,7 +579,7 @@ begin
     v_cap := coalesce(v_set.max_discount_pct_user, 0);
     v_pct := case when v_dtype = 'percent' then v_dval when v_base > 0 then v_discount / v_base * 100 when v_dval > 0 then 101 else 0 end;
     if v_pct > v_cap then
-      raise exception 'You can give a discount of at most % percent. Ask a manager for more.', v_cap using errcode = 'PT403';
+      raise exception 'You can give a discount of at most % percent. Ask a manager for more.', trim_scale(v_cap) using errcode = 'PT403';
     end if;
   end if;
   v_taxable := greatest(0, v_subtotal + v_freight + v_other - v_discount);
@@ -809,8 +810,8 @@ begin
     end if;
     v_id := p_quote_id;
     update estimator.quotes set
-        revision = revision + 1, saved_at = now(),
-        priced_at = case when (v_h->>'repriced')::boolean then now() else priced_at end,
+        revision = revision + 1, saved_at = clock_timestamp(),
+        priced_at = case when (v_h->>'repriced')::boolean then clock_timestamp() else priced_at end,
         title = v_title, customer_id = v_cust_id, customer_name = v_cust_name, customer_snapshot = v_snap,
         project = v_project, site = v_site, quote_date = v_date,
         terms = v_terms, delivery = v_delivery, validity = v_validity, note = v_note,

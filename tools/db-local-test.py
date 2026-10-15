@@ -4,7 +4,7 @@ Run the Box Estimator SQL (db/migrations, db/rollback, db/tests) on a THROW-AWAY
 PostgreSQL started by `pgserver` in a temporary folder. Nothing here touches Supabase or any
 remote server: the database listens on 127.0.0.1 only and is deleted at the end.
 
-  UV_SYSTEM_CERTS=1 uv run --with pgserver --with "psycopg[binary]" python tools/db-local-test.py [options]
+  UV_SYSTEM_CERTS=1 uv run --with pgserver --with tzdata --with "psycopg[binary]" python tools/db-local-test.py [options]
 
 Options
   --keep          do not stop at the first failing step (report all)
@@ -18,6 +18,22 @@ import psycopg
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DB = os.path.join(ROOT, "db")
+
+
+def ensure_timezone_files():
+    """The Windows build inside pgserver ships no time zone database; copy the one of the `tzdata` package.
+    (Real Supabase has it. Only needed for this local throw-away server.)"""
+    share = os.path.join(os.path.dirname(pgserver.__file__), "pginstall", "share", "postgresql")
+    dst = os.path.join(share, "timezone")
+    if os.path.isdir(dst) and os.path.exists(os.path.join(dst, "Asia", "Kolkata")):
+        return
+    try:
+        import tzdata
+    except ImportError:
+        print("note: package tzdata missing; time zone dependent checks will fail (uv run --with tzdata)")
+        return
+    src = os.path.join(os.path.dirname(tzdata.__file__), "zoneinfo")
+    shutil.copytree(src, dst, dirs_exist_ok=True)
 
 
 def read(p):
@@ -83,6 +99,7 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--test")
     a = ap.parse_args()
+    ensure_timezone_files()
     tmp = tempfile.mkdtemp(prefix="est-pg-")
     srv = pgserver.get_server(os.path.join(tmp, "data"), cleanup_mode="delete")
     fails = 0
