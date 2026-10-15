@@ -50,6 +50,10 @@ $mutations[] = ['NULL price_count of the view sent to a user', 'routes/pricelist
 $mutations[] = ['company header made optional again', 'lib/Guard.php', "if (\$shown === null || \$shown === '') {", "if (false) {", 'REQUIRED on every company route'];
 $mutations[] = ['Accept-Profile / Content-Profile header dropped', 'lib/Supabase.php', "? 'Accept-Profile: ' . self::SCHEMA", "? 'X-Accept-Profile: ' . self::SCHEMA", 'names the schema'];
 
+foreach (glob(__DIR__ . '/mutations/*.php') ?: [] as $extra) {      // one file per track, so tracks do not edit the same lines
+    $mutations = array_merge($mutations, require $extra);
+}
+
 function copyTree(string $from, string $to): void
 {
     mkdir($to, 0777, true);

@@ -289,6 +289,7 @@ kbd, .cmd-kbd { display: inline-block; font-family: var(--ft); font-size: var(--
 .sl-link { color: var(--o-action); text-decoration: none; }
 .sl-link:hover { text-decoration: underline; }
 [hidden].sl-err, [hidden].sl-caps, [hidden].sl-msg { display: none; }
+.sl-title { margin: 0 0 12px; text-align: center; font-size: var(--odoo-fs-h2); font-weight: 500; color: var(--o-heading); line-height: 1.2; }
 .sl-note { text-align: center; margin-top: 8px; font-size: 13px; color: var(--o-text-muted, var(--o-text)); }
 /* Users page (server mode): one-time password box + small helpers */
 .srv-secret { display: block; margin: 8px 0; padding: 10px 12px; font: 600 17px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; word-break: break-all; user-select: all; background: var(--o-action-lt); border: 1px dashed var(--o-action); border-radius: var(--r3); }

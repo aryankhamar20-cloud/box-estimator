@@ -120,6 +120,11 @@ return function (Router $r): void {
                 'created_by' => Session::requireUser()['user_id'],
             ]], Session::token(), 'user_id');
             Supabase::rpc('set_user_companies', ['p_user' => $userId, 'p_ids' => $companies], Session::token());
+            if ($created) {
+                // The admin typed a temporary password and will tell the person: it must be replaced at the first sign-in.
+                // (A linked MySolar 360 login keeps its own password, so nothing is forced on it.)
+                Supabase::rpc('set_must_change_password', ['p_user_id' => $userId, 'p_value' => true], Session::token());
+            }
         } catch (Throwable $e) {
             if ($created) {
                 // do not leave a login nobody can use behind
@@ -132,7 +137,7 @@ return function (Router $r): void {
         }
 
         Audit::record('create_user', 'profiles', $userId, ['email' => $address, 'role' => $role, 'linked' => !$created]);
-        Http::json($userOut(['user_id' => $userId, 'email' => $address, 'full_name' => $name, 'role' => $role, 'is_active' => true], $companies), 201);
+        Http::json($userOut(['user_id' => $userId, 'email' => $address, 'full_name' => $name, 'role' => $role, 'is_active' => true, 'must_change_password' => $created], $companies), 201);
     });
 
     // ── PATCH users/{id} ─ admin. audit: db + api ────────────────────────────
@@ -188,6 +193,11 @@ return function (Router $r): void {
         $res = Supabase::serviceRequest('PUT', '/auth/v1/admin/users/' . $id, ['password' => $password]);
         if ($res['status'] >= 400) {
             throw new InvalidArgumentException('The password was rejected.');
+        }
+        // The admin knows the new password, so the person must replace it at the next sign-in. Not for the admin's own reset.
+        // An open session of that person keeps working until its idle/absolute limit or its next auth/me (documented: PHP cannot list their sessions).
+        if ($id !== (string) Session::requireUser()['user_id']) {
+            Supabase::rpc('set_must_change_password', ['p_user_id' => $id, 'p_value' => true], Session::token());
         }
         Audit::record('reset_password', 'profiles', $id);   // never the password itself
         Http::json(['ok' => true]);

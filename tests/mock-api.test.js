@@ -168,7 +168,7 @@ t('users: admin only; create needs a password; exists_in_auth then link_existing
   return as('manager').then(function (m) { return m.req('GET', 'users'); }).then(function (r) { eq(r.status, 403); return as('admin'); }).then(function (cc) {
     c = cc; return c.req('GET', 'users');
   }).then(function (r) {
-    eq(r.status, 200); eq(r.body.length, 4); ok(!/password/i.test(r.text), 'password in the list');
+    eq(r.status, 200); eq(r.body.length, 4); ok(!/password/i.test(r.text.replace(/must_change_password/g, "")), 'password in the list');
     return c.req('POST', 'users', { email: 'new@mock.test', role: 'user', companies: [1] });
   }).then(function (r) {
     eq(r.status, 400); ok(r.body.fields.password);

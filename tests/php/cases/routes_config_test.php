@@ -76,15 +76,7 @@ t('ALLOWED_ORIGINS: extra hosts accepted as Origin of a write, nothing else', fu
     T::status($plain->req('POST', 'brands', ['name' => 'Not listed'], ['Origin' => 'https://app.example.test']), 403, 'the normal server does not list it');
 });
 
-t('SESSION_IDLE_MINUTES: a person idle for longer is signed out; activity keeps the session', function () {
-    $c = new Client(Env::apiWith('idle', ['SESSION_IDLE_MINUTES' => '1']));
-    $c->login(Env::email('manager'), Env::PASSWORDS['manager']);
-    sleep(32); T::status($c->get('auth/me'), 200, 'active after 32 s');
-    sleep(32); T::status($c->get('auth/me'), 200, 'still signed in after 64 s because the person kept working (limit 1 minute)');
-    sleep(63);
-    T::status($c->get('auth/me'), 401, 'idle for 63 s with a 1-minute limit');
-    T::status($c->get('bootstrap'), 401, 'and stays signed out');
-});
+// SESSION_IDLE_MINUTES / SESSION_MAX_HOURS: see session_test.php (the clocks are tested by ageing the session file, no sleeping).
 
 // ── the two writes that are not one transaction ─────────────────────────────
 

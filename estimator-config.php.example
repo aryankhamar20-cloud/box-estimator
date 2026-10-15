@@ -34,6 +34,8 @@ return [
                                                                // Supabase project's "max rows" setting (Settings > API), or rows are silently lost. Default 1000.
     'USE_V_CUSTOMERS'      => '1',                             // set to '1' when the SQL view estimator.v_customers has been applied (customers + quote_count, doc_count).
     'USE_V_PRICELISTS'     => '1',                             // '1': pricelists are read from estimator.v_pricelists (pricelists + price_count, NULL for role user). Empty = the embedded-count fallback.
-    'SESSION_IDLE_MINUTES' => '',                              // sign a person out after this many minutes without any request (1..1440). Empty = only PHP's session lifetime.
-                                                               // Session cookie name, lifetime and folder are set in the PHP-FPM pool (session.save_path, session.gc_maxlifetime >= 28800).
+    'SESSION_IDLE_MINUTES' => '',                              // sign a person out after this many minutes without any request (1..1440). Empty = 120.
+    'SESSION_MAX_HOURS'    => '',                              // a session ends this many hours after sign-in however busy the person is (1..72). Empty = 12.
+                                                               // Both clocks are checked on every request (api/lib/Session.php); PHP's own session lifetime
+                                                               // (session.gc_maxlifetime, deploy/aapanel/estimator.user.ini) must be at least as long.
 ];

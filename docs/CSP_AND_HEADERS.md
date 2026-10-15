@@ -1,7 +1,7 @@
 # CSP and security headers - Box Estimator
 
-Status: DRAFT plan (Wave 2, branch `prep-sec`). Nothing here is applied to any server.
-Companion file: `deploy/nginx-security-headers.conf` (the headers as nginx directives).
+Status: FINAL TEXT for the first deploy, NOT applied to any server (refreshed 2026-10-16, Phase 3 wave C, S14). The headers as nginx directives: `deploy/nginx/snippets/estimator-security-headers.conf` (installed), checked by `node tools/nginx-lint.js` (also compares the hash below with `index.html`). `deploy/nginx-security-headers.conf` only keeps the stage variants as comments.
+Current policy = **stage 2, enforced**: the app has no `eval()` any more; the CEO keeps `script-src-attr 'unsafe-inline'` (inline `on*=` handlers) and `style-src 'unsafe-inline'`; `frame-src 'self' blob:` (documents open from `blob:` URLs); HSTS starts at `max-age=300` WITHOUT includeSubDomains; the API answers carry the same headers plus `Cache-Control: no-store`.
 Sources: `AUDIT.md` section 5 (S2, S3, S5, S6) and section 7 (CSP, cache, deploy); counts from `node tools/scan-unsafe.js`.
 
 ## 1. What the app looks like to a browser (facts the policy is built on)

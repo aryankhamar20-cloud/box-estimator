@@ -48,10 +48,11 @@ function project(mut) {
   return d;
 }
 function run(d, extra) {
-  var o = { src: d, out: path.join(d, 'dist'), releaseId: 'T-1', quiet: true, allowDevHook: false, noGit: true };
+  var o = { src: d, out: path.join(d, 'dist'), releaseId: 'T-1', quiet: true, allowDevHook: false, noGit: true, requireApi: false };      /* the fake projects have no API unless a case says so */
   Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
   return builder.build(o);
 }
+var GUARD = "<?php\nif (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }\n";
 function has(res, text) { return res.errors.concat(res.warnings).some(function (e) { return e.indexOf(text) >= 0; }); }
 
 console.log('build-release self-test');
@@ -143,11 +144,61 @@ console.log('build-release self-test');
   ok(!run(d3).ok, 'a JWT literal is refused');
   var d4 = project(function (d) { w(d, 'api/index.php', '<?php // x\n'); w(d, 'api/mysolar-config.php', '<?php return [];\n'); });
   ok(!run(d4).ok, 'mysolar-config.php inside api/ is refused');
-  var d5 = project(function (d) { w(d, 'api/index.php', '<?php echo 1;\n'); w(d, 'api/lib/Http.php', '<?php // lib\n'); });
+  var d5 = project(function (d) { w(d, 'api/index.php', '<?php echo 1;\n'); w(d, 'api/lib/Http.php', GUARD + '// lib\n'); });
   var r5 = run(d5);
   ok(r5.ok && r5.files.indexOf('api/index.php') >= 0 && r5.files.indexOf('api/lib/Http.php') >= 0, 'api/*.php files are shipped (Phase 3)');
   var d6 = project(function (d) { w(d, 'js/data.sql', 'select 1;\n'); });
   ok(!run(d6).ok, 'a .sql file inside js/ is refused (it would be public)');
+})();
+
+/* 4b. the PHP API in a release (Phase 3 hardening) */
+(function () {
+  function api(extra) {
+    return project(function (d) {
+      w(d, 'index.html', '<html><head></head><body><script src="config.js"></script><script src="js/app.js"></script></body></html>');
+      w(d, 'config.js', '/* dev copy: comment only */\n');
+      w(d, 'api/index.php', "<?php\ndefine('ESTIMATOR_APP', true);\n");
+      w(d, 'api/lib/Session.php', GUARD + '// session\n');
+      w(d, 'api/routes/auth.php', GUARD + '// auth\n');
+      w(d, 'api/tests/leak_test.php', '<?php // never shipped\n');
+      w(d, 'estimator-config.php.example', "<?php return ['SUPABASE_URL' => 'https://YOUR-PROJECT.supabase.co'];\n");
+      w(d, 'estimator-config.php', "<?php return ['SUPABASE_URL' => 'x'];\n");
+      if (extra) extra(d);
+    });
+  }
+  var d = api();
+  var r = run(d, { requireApi: true });
+  ok(r.ok, 'a release with the API builds: ' + r.errors.join('; '));
+  ok(['api/index.php', 'api/lib/Session.php', 'api/routes/auth.php'].every(function (f) { return r.files.indexOf(f) >= 0; }), 'all api/*.php files are in the release');
+  ok(!r.files.some(function (f) { return /api\/tests\/|leak_test/.test(f); }), 'api tests are not in the release');
+  ok(!r.files.some(function (f) { return /estimator-config/.test(f); }) && !fs.existsSync(path.join(d, 'dist', 'estimator-config.php')) && !fs.existsSync(path.join(d, 'dist', 'estimator-config.php.example')),
+    'neither estimator-config.php nor the .example documentation file is in the release');
+  var cfg = fs.readFileSync(path.join(d, 'dist', 'config.js'), 'utf8');
+  ok(/window\.ESTIMATOR_API = '\/api';/.test(cfg) && !/localhost|127\.0\.0\.1/.test(cfg), "config.js of the release says window.ESTIMATOR_API = '/api'");
+  var html = fs.readFileSync(path.join(d, 'dist', 'index.html'), 'utf8');
+  var cfgHash = sha(fs.readFileSync(path.join(d, 'dist', 'config.js'))).slice(0, 10);
+  ok(html.indexOf('config.js?v=' + cfgHash) >= 0, 'the stamp of config.js is the hash of the file that is shipped');
+  var man = fs.readFileSync(path.join(d, 'dist', 'MANIFEST.txt'), 'utf8');
+  ok(/api\/index\.php/.test(man) && !/estimator-config/.test(man), 'MANIFEST.txt lists api/ and no config file');
+
+  var none = project(function (d) { w(d, 'js/app.js', 'var a = 1;\n'); });
+  var rn = run(none, { requireApi: true });
+  ok(!rn.ok && has(rn, 'api/index.php'), 'a release without api/index.php is refused');
+  var naked = api(function (d) { w(d, 'api/lib/Stray.php', '<?php echo "reachable by URL";\n'); });
+  var rs = run(naked, { requireApi: true });
+  ok(!rs.ok && has(rs, 'ESTIMATOR_APP guard'), 'an api/ file without the ESTIMATOR_APP guard is refused');
+  var inside = api(function (d) { w(d, 'api/estimator-config.php', "<?php return ['SUPABASE_SERVICE_KEY' => 'x'];\n"); });
+  var ri = run(inside, { requireApi: true });
+  ok(!ri.ok && has(ri, 'Forbidden file'), 'estimator-config.php inside api/ is refused');
+  var key = api(function (d) { w(d, 'api/lib/Keys.php', GUARD + "$k = 'eyJ" + 'a'.repeat(30) + ".eyJ" + 'b'.repeat(30) + "." + 'c'.repeat(20) + "';\n"); });
+  ok(!run(key, { requireApi: true }).ok, 'a JWT literal inside a PHP file is refused');
+  var loc = api(function (d) { w(d, 'api/lib/Dev.php', GUARD + "$u = 'http://127.0.0.1:54321';\n"); });
+  ok(!run(loc, { requireApi: true }).ok, 'a local address inside a PHP file is refused');
+  var cfg2 = project(function (d) {
+    w(d, 'index.html', '<html><head></head><body><script src="config.js"></script></body></html>');
+    w(d, 'config.js', 'window.ESTIMATOR_API = { base: "/api" };\n');
+  });
+  ok(/window\.ESTIMATOR_API = '\/api';/.test((function () { run(cfg2); return fs.readFileSync(path.join(cfg2, 'dist', 'config.js'), 'utf8'); })()), 'the release config.js replaces whatever the repository copy says');
 })();
 
 /* 5. integrity */

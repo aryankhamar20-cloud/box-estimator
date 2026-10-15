@@ -136,7 +136,7 @@ return function (Router $r): void {
         Audit::record('change_password', 'auth', (string) ($user['user_id'] ?? ''));
         Audit::flushNow();                                                       // while the old token is still valid
         $before = $user['company_id'] ?? null;
-        $profile = Session::signIn($address, $next);                             // the refresh token rotated; also a fresh session id and CSRF token
+        $profile = Session::signIn($address, $next);                             // the refresh token rotated; also a fresh session id (the old one is deleted), a fresh CSRF token and a fresh absolute-lifetime clock
         if ($profile === null) {
             Session::destroy();
             Http::fail(401, 'Your password was changed. Please sign in again.');
@@ -144,6 +144,19 @@ return function (Router $r): void {
         if (is_int($before)) {
             Session::setCompanies(Guard::companies(), $before);                  // stay in the company that was open
         }
-        Http::json(['ok' => true, 'csrf_token' => Session::csrfToken()]);
+        // A temporary or reset password has now been replaced: lift the lock (the person's own call, with the new session's token).
+        $out = ['ok' => true];
+        if (($profile['must_change_password'] ?? false) === true) {
+            try {
+                Supabase::rpc('clear_must_change_password', [], Session::token());
+                $profile['must_change_password'] = false;
+                Session::refreshProfile($profile);
+            } catch (Throwable $e) {
+                error_log('[estimator] clear_must_change_password failed: ' . $e->getMessage());
+                $out['must_change_password'] = true;                            // the browser keeps the dialog open and says so
+            }
+        }
+        $out['csrf_token'] = Session::csrfToken();
+        Http::json($out);
     });
 };

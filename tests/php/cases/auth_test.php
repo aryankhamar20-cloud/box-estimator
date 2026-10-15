@@ -225,7 +225,7 @@ t('a token Supabase rejects ends the session with 401', function () {
     Env::ctl('expire_tokens', []);
     $r = $c->get('bootstrap');
     T::status($r, 401, 'rejected token');
-    T::contains($r->error(), 'Sign in again', 'asks to sign in again');
+    T::eq($r->error(), 'Your session has ended. Please sign in again.', 'says the session has ended');
     T::status($c->get('auth/me'), 401, 'session destroyed');
 });
 

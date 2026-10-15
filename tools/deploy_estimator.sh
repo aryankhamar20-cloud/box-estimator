@@ -25,10 +25,12 @@
 #   --allow-branch       deploy from a branch other than main (normally refused).
 #   --allow-dirty        deploy with uncommitted changes in index.html css js api (normally refused).
 #
-# What it never does: touch the config file (/www/estimator/*), the site's
-# .user.ini, .well-known/ (certificate renewal), the nginx vhost, or any other
-# site (sales, catalog, wap, server). Database changes are NOT part of this
-# script: new files in supabase/migrations/ are run by the owner first (Phase 3+).
+# What it deploys: the static app (index.html, css/, js/, config.js with window.ESTIMATOR_API = '/api') AND the PHP API (api/).
+# What it never does: touch the config file (/www/estimator/*, the keys), the site's
+# .user.ini, .well-known/ (certificate renewal), the nginx vhost and snippets, or any other
+# site (sales, catalog, wap, server). Database changes are NOT part of this script: the SQL files in db/migrations/
+# are run by the owner in the Supabase SQL editor BEFORE the API that needs them goes live (docs/GO_LIVE_CHECKLIST.md).
+# The repository's estimator-config.php.example is documentation and is never uploaded.
 #
 # Values marked CONFIRM must be checked against the live server before the first
 # real run (docs/DEPLOY_PLAN.md section 1).
@@ -148,56 +150,85 @@ echo "restored."
 REMOTE_LIST='ls -1t "$BACKUP_DIR"/estimator-site-backup-*.tar.gz 2>/dev/null | head -n 20 || true'
 
 # ---- live smoke check ------------------------------------------------------
-# Returns 0 when the live site is what we just uploaded.
+# Returns 0 when the live site is what we just uploaded AND the server is configured as designed.
+#   $FILE_FAILS : the files on the server are not the release (the backup is restored on failure)
+#   $CFG_FAILS  : nginx / PHP-FPM / headers are not as designed (restoring the files would not help: fix the server, with the owner's OK)
+FILE_FAILS=0; CFG_FAILS=0
+ok()   { say "  OK   $*"; }
+bad()  { say "  FAIL $*"; }
 smoke() {
-  local rel=$1 fails=0 code body tmp
+  local rel=$1 code body tmp hdr
+  FILE_FAILS=0; CFG_FAILS=0
   tmp=$(mktemp)
   step "Live smoke check: $URL"
   code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/" || echo 000)
-  if [ "$code" = 200 ] && grep -q "$MARKER" "$tmp" && grep -q "name=\"release\" content=\"$rel\"" "$tmp"; then say "  OK   /  -> 200, contains '$MARKER' and release $rel"
-  else say "  FAIL /  -> $code (expected 200 with '$MARKER' and release $rel)"; fails=$((fails+1)); fi
+  if [ "$code" = 200 ] && grep -q "$MARKER" "$tmp" && grep -q "name=\"release\" content=\"$rel\"" "$tmp"; then ok "/  -> 200, contains '$MARKER' and release $rel"
+  else bad "/  -> $code (expected 200 with '$MARKER' and release $rel)"; FILE_FAILS=$((FILE_FAILS+1)); fi
 
   code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/version.json" || echo 000)
-  if [ "$code" = 200 ] && grep -q "\"release\":\"$rel\"" "$tmp"; then say "  OK   /version.json -> 200, release $rel"
-  else say "  FAIL /version.json -> $code"; fails=$((fails+1)); fi
+  if [ "$code" = 200 ] && grep -q "\"release\":\"$rel\"" "$tmp"; then ok "/version.json -> 200, release $rel"
+  else bad "/version.json -> $code"; FILE_FAILS=$((FILE_FAILS+1)); fi
 
-  # the app files the page loads, with the stamped ?v=, and byte-identical to the release
-  local f u want got
+  # the app files the page loads, with the stamped ?v=, and byte-identical to the release (config.js included)
+  local f want got
   while read -r f; do
     [ -n "$f" ] || continue
     code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/$f" || echo 000)
     want=$(sha256sum "$DIST/${f%%\?*}" | cut -d' ' -f1)
     got=$(sha256sum "$tmp" | cut -d' ' -f1)
-    if [ "$code" = 200 ] && [ "$want" = "$got" ]; then say "  OK   /$f -> 200, same sha256 as the release"
-    else say "  FAIL /$f -> $code (sha256 differs or file missing)"; fails=$((fails+1)); fi
-  done < <(grep -oE '(src|href)="(css|js)/[^"]+"' "$DIST/index.html" | sed -E 's/^(src|href)="//; s/"$//')
+    if [ "$code" = 200 ] && [ "$want" = "$got" ]; then ok "/$f -> 200, same sha256 as the release"
+    else bad "/$f -> $code (sha256 differs or file missing)"; FILE_FAILS=$((FILE_FAILS+1)); fi
+  done < <(grep -oE '(src|href)="(css/|js/|config\.js)[^"]*"' "$DIST/index.html" | sed -E 's/^(src|href)="//; s/"$//')
+  grep -q "window.ESTIMATOR_API = '/api'" "$DIST/config.js" && ok "config.js says window.ESTIMATOR_API = '/api'" || { bad "config.js of the release does not point at /api"; FILE_FAILS=$((FILE_FAILS+1)); }
 
-  # things that must NOT be public
-  for u in js/dev-seed.js .release/MANIFEST.txt .git/config; do
+  # things that must NOT be public: development files, the repository, SQL, the keys, the PHP source (404; 403 is also fine)
+  local u
+  for u in js/dev-seed.js js/dev-hooks.js .release/MANIFEST.txt .git/config db/ db/README.md tools/ tools/deploy_estimator.sh tests/ docs/ deploy/ \
+           estimator-config.php estimator-config.php.example api/estimator-config.php api/lib/Session.php api/routes/auth.php .user.ini; do
     code=$(net_curl -o /dev/null -w '%{http_code}' "$URL/$u" || echo 000)
-    if [ "$code" = 404 ] || [ "$code" = 403 ]; then say "  OK   /$u -> $code (not public)"
-    else say "  FAIL /$u -> $code (must be 404/403)"; fails=$((fails+1)); fi
+    if [ "$code" = 404 ] || [ "$code" = 403 ]; then ok "/$u -> $code (not public)"
+    else bad "/$u -> $code (must be 404/403)"; FILE_FAILS=$((FILE_FAILS+1)); fi
   done
 
-  # security headers (warning only: nginx owns them)
-  local hdr; hdr=$(net_curl -sI "$URL/" || true)
-  for h in x-content-type-options content-security-policy strict-transport-security; do
-    echo "$hdr" | grep -qi "^$h:" && say "  OK   header $h present" || say "  WARN header $h missing"
+  # headers of the page (nginx owns them: a problem here is a server problem, not a file problem)
+  hdr=$(net_curl -sI "$URL/" | tr -d '\r' || true)
+  local h
+  for h in x-content-type-options x-frame-options referrer-policy permissions-policy content-security-policy strict-transport-security cross-origin-opener-policy; do
+    if echo "$hdr" | grep -qi "^$h:"; then ok "header $h present"; else bad "header $h missing (nginx snippet estimator-security-headers.conf not installed?)"; CFG_FAILS=$((CFG_FAILS+1)); fi
   done
+  echo "$hdr" | grep -i "^content-security-policy:" | grep -qi "unsafe-eval" && { bad "the CSP allows 'unsafe-eval'"; CFG_FAILS=$((CFG_FAILS+1)); }
+  echo "$hdr" | grep -i "^strict-transport-security:" | grep -qi "includeSubDomains" && { bad "HSTS has includeSubDomains (the client's other sub-domains!)"; CFG_FAILS=$((CFG_FAILS+1)); }
+  echo "$hdr" | grep -qi "^server: nginx/" && { bad "the nginx version is advertised (server_tokens off missing)"; CFG_FAILS=$((CFG_FAILS+1)); }
+  echo "$hdr" | grep -qi "^cache-control: .*no-cache" && ok "html is no-cache" || { bad "html Cache-Control is not no-cache"; CFG_FAILS=$((CFG_FAILS+1)); }
+  # a stamped asset is cached for a year
+  f=$(grep -oE 'src="js/app\.js\?v=[0-9a-f]+"' "$DIST/index.html" | head -n 1 | sed -E 's/^src="//; s/"$//')
+  if [ -n "$f" ]; then
+    net_curl -sI "$URL/$f" | tr -d '\r' | grep -qi "^cache-control: .*immutable" && ok "/$f is cached for a year (immutable)" || { bad "/$f is not immutable"; CFG_FAILS=$((CFG_FAILS+1)); }
+  fi
 
   # http -> https
   code=$(net_curl -o /dev/null -w '%{http_code}' "http://${URL#https://}/" || echo 000)
-  [ "$code" = 301 ] && say "  OK   http -> 301 to https" || say "  WARN http:// answered $code (expected 301)"
+  if [ "$code" = 301 ]; then ok "http -> 301 to https"; else bad "http:// answered $code (expected 301)"; CFG_FAILS=$((CFG_FAILS+1)); fi
 
-  # API only when this release has one (Phase 3): must answer, must not crash (no 5xx)
+  # the API: a stranger gets 401 as JSON, never cached, with the same security headers
   if [ -d "$DIST/api" ]; then
-    code=$(net_curl -o /dev/null -w '%{http_code}' "$URL/api/auth/me" || echo 000)   # CONFIRM route name in Phase 3
-    if [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 500 ]; then say "  OK   /api/auth/me -> $code (401 = fine, not signed in)"
-    else say "  FAIL /api/auth/me -> $code (5xx or no answer)"; fails=$((fails+1)); fi
+    code=$(net_curl -D "$tmp.h" -o "$tmp" -w '%{http_code}' "$URL/api/auth/me" || echo 000)
+    if [ "$code" = 401 ] && grep -qi "^content-type: application/json" "$tmp.h" && grep -q '"error"' "$tmp"; then ok "/api/auth/me -> 401 JSON (not signed in)"
+    else bad "/api/auth/me -> $code (expected 401 with a JSON {error}; 503 = config file or Supabase keys missing, 5xx = PHP or nginx problem)"; CFG_FAILS=$((CFG_FAILS+1)); fi
+    grep -qi "^cache-control: .*no-store" "$tmp.h" && ok "/api/ answers are no-store" || { bad "/api/auth/me is not Cache-Control: no-store"; CFG_FAILS=$((CFG_FAILS+1)); }
+    grep -qi "^x-content-type-options: nosniff" "$tmp.h" && ok "/api/ answers carry nosniff" || { bad "/api/ answer without nosniff"; CFG_FAILS=$((CFG_FAILS+1)); }
+    [ "$(grep -ci '^x-content-type-options:' "$tmp.h")" = 1 ] && ok "no duplicated security header from PHP" || { bad "a security header is sent twice (fastcgi_hide_header missing?)"; CFG_FAILS=$((CFG_FAILS+1)); }
+    code=$(net_curl -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$URL/api/auth/login" || echo 000)
+    if [ "$code" = 403 ] || [ "$code" = 400 ] || [ "$code" = 415 ]; then ok "POST /api/auth/login without X-Requested-With -> $code (refused)"
+    else bad "POST /api/auth/login without X-Requested-With -> $code (expected 403)"; CFG_FAILS=$((CFG_FAILS+1)); fi
+    code=$(net_curl -o /dev/null -w '%{http_code}' "$URL/api/no-such-route" || echo 000)
+    if [ "$code" = 401 ] || [ "$code" = 404 ]; then ok "/api/no-such-route -> $code (JSON from PHP, not an nginx page)"
+    else bad "/api/no-such-route -> $code"; CFG_FAILS=$((CFG_FAILS+1)); fi
+    rm -f "$tmp.h"
   fi
 
   rm -f "$tmp"
-  [ "$fails" = 0 ]
+  [ "$FILE_FAILS" = 0 ] && [ "$CFG_FAILS" = 0 ]
 }
 
 # ============================== ACTIONS =====================================
@@ -245,6 +276,14 @@ done
 [ "$T" = 0 ] && say "  (no tests/*.test.js in this checkout)"
 say "  node tools/build-release.selftest.js"
 node tools/build-release.selftest.js | tail -n 1 | sed 's/^/    /'
+if [ -f tools/nginx-lint.js ]; then
+  say "  node tools/nginx-lint.js   (deploy/nginx/*: braces, required and forbidden directives, CSP hash)"
+  node tools/nginx-lint.js | sed 's/^/    /'
+fi
+if [ -f tools/check_no_service_key.py ] && command -v python >/dev/null; then
+  say "  python tools/check_no_service_key.py   (no key in anything the browser can fetch)"
+  python tools/check_no_service_key.py | tail -n 2 | sed 's/^/    /'
+fi
 if [ -d api ]; then
   if command -v php >/dev/null; then
     say "  php -l on api/**/*.php"
@@ -294,8 +333,10 @@ remote "remove stale files of the previous release, set owner $FILE_OWNER (not .
 if [ "$DRY" = 1 ]; then
   step "6. Live smoke check (would run after the upload)"
   say "  [dry-run] would check $URL/ -> 200 + '$MARKER' + release $RELEASE; /version.json; css/js files with their ?v= and same sha256;"
-  say "            /js/dev-seed.js, /.release/MANIFEST.txt, /.git/config -> 404/403; security headers; http -> 301; /api/ (only if the release has api/)"
-  say "  [dry-run] on failure: automatic rollback to the backup just made (unless --no-auto-rollback)"
+  say "            config.js = window.ESTIMATOR_API '/api'; 404/403 for /js/dev-seed.js /.release/ /.git/ /db/ /tools/ /tests/ /docs/ /deploy/ /estimator-config.php (+ .example) /api/lib/ /api/routes/;"
+  say "            the 7 security headers, CSP without unsafe-eval, HSTS without includeSubDomains, html no-cache, ?v= assets immutable, http -> 301;"
+  say "            /api/auth/me -> 401 JSON + no-store + nosniff (once), POST /api/auth/login without X-Requested-With -> refused, /api/no-such-route -> JSON 404"
+  say "  [dry-run] on a FILE failure: automatic rollback to the backup just made (unless --no-auto-rollback); on a SERVER-CONFIG failure the files are kept and the owner is told what to fix"
   echo
   say "DRY RUN finished. Nothing was sent to any server."
   say "  Release folder: $DIST/   (release $RELEASE)"
@@ -314,8 +355,11 @@ if smoke "$RELEASE"; then
   say "Record release $RELEASE (commit $COMMIT) in docs/STATUS.md / TRACKER.md."
 else
   echo >&2
-  warn "the live smoke check FAILED for release $RELEASE"
-  if [ "$AUTO_ROLLBACK" = 1 ]; then
+  warn "the live smoke check FAILED for release $RELEASE (file failures: $FILE_FAILS, server-config failures: $CFG_FAILS)"
+  if [ "$FILE_FAILS" = 0 ]; then
+    warn "the uploaded FILES are right; what fails is the server set-up (nginx snippets, PHP-FPM, config file, certificate). Restoring the files would not help."
+    warn "Read the FAIL lines above, fix the server with the owner's OK (docs/GO_LIVE_CHECKLIST.md), then run this script again with the same release (identical files are simply copied again)."
+  elif [ "$AUTO_ROLLBACK" = 1 ]; then
     warn "restoring the backup made a moment ago ($STAMP)"
     ROLLBACK_STAMP=$STAMP
     remote "restore backup $STAMP" "$REMOTE_ROLLBACK"

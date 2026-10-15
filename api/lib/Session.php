@@ -30,8 +30,14 @@ final class Session
     private const KEY_COMPANY   = 'estimator_company_id';
     private const KEY_IMPORT    = 'estimator_import';
     private const KEY_CSRF      = 'estimator_csrf';
+    private const KEY_CREATED   = 'estimator_created_at';   // when this login began: the absolute lifetime counts from here and use never extends it
+
+    /** The one sentence for a session that ended by the clock (idle or absolute) or by Supabase refusing its token. */
+    public const ENDED = 'Your session has ended. Please sign in again.';
 
     private static bool $started = false;
+    /** 'idle' or 'absolute' when THIS request found its session over; null otherwise. */
+    private static ?string $endedBecause = null;
 
     /**
      * Reads the session and releases it at once.
@@ -57,17 +63,46 @@ final class Session
         ]);
         session_name(self::COOKIE);
         session_cache_limiter('');         // index.php sets Cache-Control: no-store; PHP must not replace it
+        // PHP's default garbage collection (24 minutes) would end a session long before the idle limit. Only ever raised.
+        $keep = Config::idleMinutes() * 60 + 600;
+        if ((int) ini_get('session.gc_maxlifetime') < $keep) {
+            @ini_set('session.gc_maxlifetime', (string) $keep);
+        }
         if (!isset($_COOKIE[self::COOKIE])) {
             return;      // a visitor with no session cookie: nothing to read, and no cookie or file is created for them
         }
         session_start(['read_and_close' => true, 'use_only_cookies' => '1']);
-        $idle = Config::idleMinutes();
-        $seen = $_SESSION[self::KEY_TOUCHED] ?? null;
-        if ($idle > 0 && is_int($seen) && time() - $seen > $idle * 60) {
-            self::destroy();       // idle too long (SESSION_IDLE_MINUTES): the next call is a 401
-            return;
+        $signedIn = isset($_SESSION[self::KEY_USER]) || isset($_SESSION[self::KEY_ACCESS]);
+        if ($signedIn) {
+            // Two clocks, checked on EVERY request that carries a session (index.php starts it before routing):
+            //   absolute: SESSION_MAX_HOURS (12) after sign-in, however busy the person is;
+            //   idle:     SESSION_IDLE_MINUTES (120) without any request.
+            // A session without a creation stamp predates this rule and is not trusted.
+            $created = $_SESSION[self::KEY_CREATED] ?? null;
+            if (!is_int($created) || time() - $created > Config::absoluteHours() * 3600) {
+                self::end('absolute');
+                return;
+            }
+            $seen = $_SESSION[self::KEY_TOUCHED] ?? null;
+            if (is_int($seen) && time() - $seen > Config::idleMinutes() * 60) {
+                self::end('idle');
+                return;
+            }
         }
         self::keepAlive();
+    }
+
+    /** Ends a session that ran out of time: destroyed here and at Supabase, and the answer says why (ended()). */
+    private static function end(string $because): void
+    {
+        self::$endedBecause = $because;
+        self::destroy();
+    }
+
+    /** True when the session of this request was found over by the clock (the caller answers 401 with ENDED). */
+    public static function ended(): bool
+    {
+        return self::$endedBecause !== null;
     }
 
     /**
@@ -154,6 +189,14 @@ final class Session
         $user['companies']  = $_SESSION[self::KEY_COMPANIES] ?? [];
         $user['company_id'] = $_SESSION[self::KEY_COMPANY] ?? null;
         return $user;
+    }
+
+    /** True while the signed-in person must choose a new password before anything else (temporary or reset password). */
+    public static function mustChangePassword(): bool
+    {
+        self::start();
+        $user = $_SESSION[self::KEY_USER] ?? null;
+        return is_array($user) && ($user['must_change_password'] ?? false) === true;
     }
 
     public static function requireUser(): array
@@ -355,8 +398,9 @@ final class Session
         }
 
         self::write(static function () use ($tokens): void {
-            session_regenerate_id(true);   // defeats session fixation
+            session_regenerate_id(true);   // defeats session fixation; the old id is deleted
             $_SESSION[self::KEY_CSRF] = bin2hex(random_bytes(24));
+            $_SESSION[self::KEY_CREATED] = time();
             self::storeTokens($tokens);
         });
 
