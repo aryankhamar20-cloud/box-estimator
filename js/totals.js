@@ -9,7 +9,7 @@
  *  1. Every money value is rounded to 2 decimals (round2, half away from zero)
  *     at the line where it is created. Nothing is rounded twice.
  *  2. Item:   unitCost = rate (cost price per unit)
- *             unitSell = round2(unitCost x (1 + markup/100))   -> "sell rate"
+ *             unitSell = exact round2(unitCost x (100 + markup) / 100)   -> "sell rate"  (mulR2: integer maths, no float error)
  *             amount   = round2(unitSell x qty)                -> item line
  *             cost     = round2(unitCost x qty)
  *     Markup is the cost-plus percentage (sell = cost x (1 + m/100)); it is
@@ -71,6 +71,21 @@
     return out === 0 ? 0 : out;
   }
 
+  /* Exact a x b / d rounded to 2 decimals, half away from zero. Both factors are scaled to integers (6 decimals)
+     and multiplied with BigInt, so there is no binary-float error (50 x 133.33% = 66.665 -> 66.67, not 66.66).
+     Falls back to round2 when BigInt is missing or a factor is not finite. */
+  function mulR2(a, b, d) {
+    d = d || 1;
+    a = +a; b = +b;
+    if (typeof BigInt !== 'function' || !isFinite(a) || !isFinite(b)) return round2(a * b / d);
+    var neg = (a < 0) !== (b < 0);
+    var A = BigInt(Math.round(Math.abs(a) * 1e6)), B = BigInt(Math.round(Math.abs(b) * 1e6));
+    var num = A * B * 100n, den = 1000000000000n * BigInt(d);
+    var q = (num * 2n + den) / (2n * den);              /* round half up on the absolute value */
+    var out = Number(q) / 100;
+    return out === 0 ? 0 : (neg ? -out : out);
+  }
+
   /* number or fallback (NaN, null, '' and non-finite use the fallback). */
   function num(v, fallback) {
     if (v === null || v === undefined || v === '') return fallback;
@@ -98,15 +113,15 @@
         var qty = nonNeg(it.qty);
         var rate = nonNeg(it.rate);
         var mk = Math.max(0, num(it.markup, bomMk));
-        var uSell = round2(rate * (1 + mk / 100));
-        var amount = round2(uSell * qty);
-        var cost = round2(rate * qty);
+        var uSell = mulR2(rate, 100 + mk, 100);
+        var amount = mulR2(uSell, qty);
+        var cost = mulR2(rate, qty);
         items.push({ qty: qty, unitCost: rate, markup: mk, unitSell: uSell, amount: amount, cost: cost });
         unitSell = round2(unitSell + amount);
         unitCost = round2(unitCost + cost);
       });
-      var amountBom = round2(unitSell * bomQty);
-      var costBom = round2(unitCost * bomQty);
+      var amountBom = mulR2(unitSell, bomQty);
+      var costBom = mulR2(unitCost, bomQty);
       lines.push({
         index: bi, name: bom.name === undefined ? '' : bom.name, qty: bomQty,
         unitSell: unitSell, amount: amountBom, unitCost: unitCost, cost: costBom,
@@ -125,7 +140,7 @@
     var discountPct = 0, discount = 0;
     if (dType === 'percent') {
       discountPct = Math.min(dRaw, 100);
-      discount = round2(dBase * discountPct / 100);
+      discount = mulR2(dBase, discountPct, 100);
     } else {
       discount = round2(dRaw);
       discountPct = dBase > 0 ? round2(Math.min(discount, dBase) / dBase * 100) : 0;
@@ -138,7 +153,7 @@
     var gstEnabled = !!opts.gst;
     var gstRate = num(opts.gstRate, 18);          /* 0 is valid */
     if (gstRate < 0) gstRate = 0;
-    var gst = gstEnabled ? round2(taxable * gstRate / 100) : 0;
+    var gst = gstEnabled ? mulR2(taxable, gstRate, 100) : 0;
 
     var grand = round2(taxable + gst);
     var payable = Math.round(grand);
@@ -165,5 +180,5 @@
     return out;
   }
 
-  return { computeTotals: computeTotals, round2: round2 };
+  return { computeTotals: computeTotals, round2: round2, mulR2: mulR2 };
 });

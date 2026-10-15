@@ -219,5 +219,27 @@ eq(t.taxBreakup && t.taxBreakup.half, 90, 'taxBreakup from hook');
 t = computeTotals([bom(1000, 1, 0)], {});
 eq(t.taxBreakup, undefined, 'no taxBreakup without hook');
 
+section('exact decimal rounding (QA 1: half-paisa errors)');
+t = computeTotals([bom(50, 1, 33.33)], {});
+eq(t.lines[0].unitSell, 66.67, '50 at 33.33% markup = 66.665 -> 66.67 (not 66.66)');
+t = computeTotals([bom(0.5, 3, 0)], {});
+eq(t.subtotal, 1.5, '0.5 x 3');
+t = computeTotals([bom(1.005, 1, 0)], {});
+eq(t.subtotal, 1.01, '1.005 rounds half up');
+/* independent exact-decimal oracle (BigInt, integer micro-units) against the engine on 3000 random lines */
+function oracleSell(rate, mk) {
+  var A = BigInt(Math.round(rate * 1e6)), B = BigInt(Math.round((100 + mk) * 1e6));
+  var num = A * B * 100n, den = 1000000000000n * 100n;
+  return Number((num * 2n + den) / (2n * den)) / 100;
+}
+var seed = 12345; function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+var bad = 0;
+for (var i = 0; i < 3000; i++) {
+  var rate = Math.round(rnd() * 500000) / 100, mk = Math.round(rnd() * 6000) / 100;
+  var got = computeTotals([bom(rate, 1, mk)], {}).lines[0].unitSell;
+  if (got !== oracleSell(rate, mk)) bad++;
+}
+eq(bad, 0, 'engine unit sell equals the exact oracle on 3000 random rate/markup pairs');
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
