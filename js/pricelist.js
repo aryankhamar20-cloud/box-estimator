@@ -57,7 +57,7 @@ function rPricelist() {
   var brandList = ab.slice(); var cur = brand ? gB(brand) : null; if (cur && brandList.indexOf(cur) < 0) brandList.push(cur);
   return '<div class="fin pl-page" style="max-width:1200px"><div id="pl-kpis"></div>' +
     '<div id="pl-tpls"></div>' +
-    '<div class="pl-filters">' +
+    '<div class="pl-filters flex">' +
       '<input id="pl-search" aria-label="Search products" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" style="width:190px" autocomplete="off">' +
       '<select aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
       '<select aria-label="Brand" onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</select>' +

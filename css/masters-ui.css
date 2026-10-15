@@ -17,9 +17,9 @@ table.cards tr.empty-row { grid-template-columns: none; }
 /* Price Matrix: readable cells, sticky product column, no clipped numbers */
 .pm-table .pm-prodh, .pm-table .pm-prodc { position: sticky; left: 0; z-index: 1; background: var(--o-surface); min-width: 200px; text-align: left; font-weight: 400; }
 .pm-table th.pm-prodh { font-weight: 500; }
-.pm-table td.pm-cell { min-width: 88px; }
+.pm-table td.pm-cell { min-width: 104px; }
 .pm-table .pm-i { min-width: 72px; width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
-.pm-table th.pm-hd { min-width: 88px; white-space: nowrap; }
+.pm-table th.pm-hd { min-width: 104px; white-space: nowrap; }
 
 /* BOM templates list */
 tr.bom-row { cursor: pointer; }
@@ -91,6 +91,7 @@ tr.cust-arch td { color: var(--o-text3); }
   /* inputs inside a card get a visible box */
   table.cards td input:not([type=checkbox]):not([type=radio]), table.cards td select { width: 100%; border: 1px solid var(--o-border-input, var(--o-border)) !important; border-radius: var(--r) !important; padding: 4px 8px; background: var(--o-surface); }
   table.cards td input.pl-in { text-align: right; }
+  table.cards td.mc-on { text-align: left !important; }
 
   /* Masters: brands */
   table.m-brands tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm ac" "ct ct" "nt nt" "on pc"; align-items: center; }
