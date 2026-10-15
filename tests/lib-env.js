@@ -107,7 +107,7 @@ function makeEnv(opts) {
     "var CO = { name: 'Test Co', address: '', quotePrefx: 'Q', csvSep: ',', confirmDelete: false, dateFormat: 'DD/MM/YYYY' };",
     "var COMPANIES = [{ id: 'c1', name: 'Test Co' }], CURRENT_COMPANY_ID = 'c1', CURRENT_USER = { id: 'u1', name: 'Admin', role: 'admin' };",
     "var _uidN = 5000; function uid() { return ++_uidN; } function _seedUid() {} function log(m) { DB.activity.unshift({ msg: String(m), ts: 'now' }); }",
-    "function persistCO() { return true; } function _userCan() { return true; }",
+    "function persistCO() { return true; } function _userCan() { return true; } function _serverMode() { return false; }",
     "var __go = [], __dlg = null, _moOk = null;",
     "function go(p) { __go.push(p); }",
     "function openMo(a, b, c, d) { var title = (d !== undefined) ? b : a, body = (d !== undefined) ? c : b, ok = (d !== undefined) ? d : c; __dlg = { title: title, body: body }; document.getElementById('mo-b').innerHTML = body; _moOk = ok || null; }",

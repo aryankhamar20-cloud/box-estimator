@@ -232,7 +232,7 @@ function makeEnv() {
     "function moOk() { if (_moOk) _moOk(); }",
     "function toast(m) { window.__toasts.push(String(m)); }",
     "function newQuote() { return true; } function newBomEntry(n) { return { name: n, items: [] }; } function loadTmpl() {} function activeBOM() { return { name: 'x', items: [] }; } function effRate() { return 0; }",
-    "var BLD = {};"
+    "var BLD = {}; function _serverMode() { return false; }"
   ].join('\n'), 'stubs');
   run(read('js/storage.js'), 'storage.js');
   run(read('js/masters.js'), 'masters.js');

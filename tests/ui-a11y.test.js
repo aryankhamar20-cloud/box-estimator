@@ -267,7 +267,7 @@ t('dates follow the company date format in lists, dialogs, notes and the share t
 });
 t('no emoji or dingbat glyph in the templates (print windows excluded)', function () {
   // static: every function of app.js / shell.js / index.html except the print documents
-  var skip = { printPO: 1, printInv: 1, printQuote: 1, printQ: 1, printCss: 1, printCoHeader: 1, printFooter: 1, _openPrintWindow: 1, printWithBOMSelector: 1, _doPrint: 1, cloneQuote: 1 };
+  var skip = { printPO: 1, _printPODoc: 1, printInv: 1, _printInvDoc: 1, printQuote: 1, printQ: 1, printCss: 1, printCoHeader: 1, printFooter: 1, _openPrintWindow: 1, printWithBOMSelector: 1, _doPrint: 1, cloneQuote: 1 };
   ['app.js', 'shell.js'].forEach(function (f) {
     var lines = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').split('\n'), fn = '', bad = [];
     lines.forEach(function (l, i) {

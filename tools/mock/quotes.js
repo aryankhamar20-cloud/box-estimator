@@ -80,10 +80,17 @@ module.exports.register = function register(api) {
     delete o._c;
     return o;
   }
-  function listRow(q) {
-    return { id: q.id, qno: q.qno, revision: q.revision, status: q.status, title: q.title, customer_id: q.customer_id, customer_name: q.customer_name, quote_date: q.quote_date,
+  /* DEVIATION from API_CONTRACT 3.9 (to tell the CEO): the list row carries the whole header (money columns, terms, validity, project, site; cost parts for cost roles only),
+     so the list, the search, the CSV export and the expiry badge need no per-quote request. No BOMs. */
+  function listRow(q, u) {
+    var r = { id: q.id, qno: q.qno, revision: q.revision, status: q.status, title: q.title, customer_id: q.customer_id, customer_name: q.customer_name, quote_date: q.quote_date,
       freight: q.freight, discount_amount: q.discount_amount, gst_amount: q.gst_amount, payable: q.payable, won_at: q.won_at, sent_at: q.sent_at, void_at: q.void_at,
-      created_by: q.created_by, created_at: q.created_at, updated_at: q.updated_at, project: q.project, site: q.site };
+      created_by: q.created_by, created_at: q.created_at, updated_at: q.updated_at, project: q.project, site: q.site,
+      saved_at: q.saved_at, prev_status: q.prev_status, qno_manual: !!q.qno_manual, void_reason: q.void_reason, lost_at: q.lost_at, terms: q.terms, delivery: q.delivery, validity: q.validity, note: q.note,
+      subtotal: q.subtotal, other_charges: q.other_charges, taxable: q.taxable, grand_total: q.grand_total, round_off: q.round_off, gst_enabled: q.gst_enabled, gst_rate: q.gst_rate,
+      discount_type: q.discount_type, discount_value: q.discount_value, discount_base: q.discount_base };
+    if (u && api.canCost(u)) r.cost = { cost_total: q._c.cost_total, default_markup_pct: q._c.default_markup_pct };
+    return r;
   }
 
   /* ---------------- pricing: the heart of POST/PUT/preview ---------------- */
@@ -117,13 +124,14 @@ module.exports.register = function register(api) {
     if (costRole && body.default_markup_pct !== undefined && body.default_markup_pct !== null) defMk = num(body.default_markup_pct, 'default_markup_pct', { max: 1000 });
     else defMk = existing ? existing._c.default_markup_pct : b.costSettings.default_markup_pct;
 
-    var outBoms = [], calc = [];
+    var outBoms = [], calc = [], totalLines = 0;
     boms.forEach(function (bom, bi) {
       var bp = 'boms[' + bi + ']';
       if (!isObj(bom)) throw bad(bp + ' must be an object.');
       api.checkKeys(bom, BOM_KEYS);
       if (!Array.isArray(bom.items)) throw bad(bp + '.items must be a list.', field(bp + '.items', 'Must be a list.'));
-      if (bom.items.length > 300) throw bad('Too many lines in ' + bp + '.');
+      if (bom.items.length > 500) throw bad('BOM ' + (bi + 1) + ' needs a list of at most 500 lines.');
+      totalLines += bom.items.length; if (totalLines > 2000) throw bad('A quote can have at most 2000 lines.');
       var eb = bom.id !== undefined && bom.id !== null ? exBoms[bom.id] : null;
       var tpl = null;
       if (bom.template_id !== undefined && bom.template_id !== null) { tpl = byId(api.list(c, 'bom-templates'), bom.template_id); if (!tpl) throw bad('No such BOM template.', field(bp + '.template_id', 'No such template.')); }
@@ -208,7 +216,7 @@ module.exports.register = function register(api) {
 
   /* ---------------- routes ---------------- */
   route('GET', 'quotes', function (c) {
-    needUser(c);
+    var u0 = needUser(c);
     var rows = api.list(c, 'quotes').slice();
     if (c.q.status) {
       var st = String(c.q.status).split(',');
@@ -225,7 +233,7 @@ module.exports.register = function register(api) {
     if (!sorts[key]) throw bad('Cannot sort by ' + key + '.');
     rows.sort(sorts[key]); if ((c.q.dir || 'desc') === 'desc') rows.reverse();
     var total = rows.length, lim = Math.min(200, Math.max(1, parseInt(c.q.limit, 10) || 50)), off = Math.max(0, parseInt(c.q.offset, 10) || 0);
-    return { rows: rows.slice(off, off + lim).map(listRow), total: total };
+    return { rows: rows.slice(off, off + lim).map(function (q) { return listRow(q, u0); }), total: total };
   });
   route('GET', 'quotes/{id}', function (c, p) { var u = needUser(c); return quoteOut(mustQuote(c, p), u); });
 
@@ -252,7 +260,7 @@ module.exports.register = function register(api) {
     if (typed) {
       if (u.role === 'user') throw forbidden('Only a manager can type a quote number.');
       if (!/^[A-Za-z0-9][A-Za-z0-9 /_.#-]{0,39}$/.test(typed)) throw bad('A quote number can use letters, digits and - / _ . # only.', field('qno', 'Letters, digits and - / _ . # only.'));
-      if (SU.findQuoteNoClash(flat, typed)) throw conflict('Quote number ' + typed + ' is already used.', 'qno_used');
+      if (SU.findQuoteNoClash(flat, typed)) throw conflict('Quote number ' + typed + ' is already used.');
       no = typed; manual = true;
       SU.noteQuoteSaved(counters, flat, set.quote_prefix, no, null, true);        /* a hand-typed number never raises the counter */
     } else {
@@ -275,8 +283,8 @@ module.exports.register = function register(api) {
     /* db save_quote order: owner (403), stale (409), void (409), invoiced (409), role + status (403). Manager / admin: draft, sent, won, lost. User: own quote while draft or sent. */
     if (u.role === 'user' && q.created_by !== u.id) throw forbidden('You can only change quotes you created.');
     api.checkLock(q, c.body);
-    if (q.status === 'void') throw conflict('A void quote cannot be edited. An administrator can restore it first.', 'void');
-    if (q.status === 'invoiced') throw conflict('This quote has an invoice. Void the invoice first, then edit the quote.', 'locked');
+    if (q.status === 'void') throw conflict('A void quote cannot be edited. An administrator can restore it first.');
+    if (q.status === 'invoiced') throw conflict('This quote has an invoice. Void the invoice first, then edit the quote.');
     if (u.role === 'user' && q.status !== 'draft' && q.status !== 'sent') throw forbidden('A ' + q.status + ' quote can only be changed by a manager.');
     if (c.body.quote && c.body.quote.qno !== undefined && c.body.quote.qno !== null && c.body.quote.qno !== '' && String(c.body.quote.qno) !== q.qno) throw bad('The quote number cannot be changed after the first save.', field('qno', 'Fixed after the first save.'));
     var r = build(c, u, c.body.quote, q, !!c.body.reprice), n = r.quote, now = api.stampNow(), before = q.payable, oldSig = quoteSig(q);
@@ -296,15 +304,15 @@ module.exports.register = function register(api) {
     if (STATUSES.indexOf(b.status) < 0) throw bad('status must be one of ' + STATUSES.join(', ') + '.', field('status', 'Choose a status.'));
     api.checkLock(q, b);
     var from = q.status, to = b.status, now = api.stampNow();
-    if (from === 'void' || NEXT[from].indexOf(to) < 0) throw conflict('This quote is ' + from + ' and cannot be changed to ' + to + '.', from === 'void' ? 'void' : 'transition');
+    if (from === 'void' || NEXT[from].indexOf(to) < 0) throw conflict('This quote is ' + from + ' and cannot be changed to ' + to + '.');
     if (u.role === 'user' && !(to === 'sent' && from === 'draft' && q.created_by === u.id)) throw forbidden('Only a manager can change the status of this quote.');
     if (to === 'void') {
       var reason = str(b.reason, 'reason', 300, true);
       var ql = quoteLocal(q), invs = invLocals(c), pos = poLocals(c), chk = SU.quoteVoidCheck(ql, invs, pos);
       if (!chk.ok) {
-        if (chk.reason === 'paid') throw conflict('Invoice ' + (chk.invoice.no || '') + ' has payments. Reverse the payments and void the invoice first.', 'paid');
-        if (chk.reason === 'received') throw conflict('Goods were already received on a purchase order of this quote, so it cannot be voided.', 'received');
-        throw conflict('This quote cannot be voided.', chk.reason);
+        if (chk.reason === 'paid') throw conflict('Invoice ' + (chk.invoice.no || '') + ' has payments. Reverse the payments and void the invoice first.');
+        if (chk.reason === 'received') throw conflict('Goods were already received on a purchase order of this quote, so it cannot be voided.');
+        throw conflict('This quote cannot be voided.');
       }
       chk.invoices.forEach(function (li) { voidRec(api.list(c, 'invoices').filter(function (x) { return x.id === li.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
       chk.purchases.forEach(function (lp) { voidRec(api.list(c, 'purchases').filter(function (x) { return x.id === lp.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
@@ -327,7 +335,7 @@ module.exports.register = function register(api) {
     api.checkKeys(c.body, ['expected_updated_at']);
     api.checkLock(q, c.body);
     var plan = SU.restoreQuotePlan(quoteLocal(q), invLocals(c), poLocals(c));
-    if (!plan.ok) throw conflict(plan.error, 'restore');
+    if (!plan.ok) throw conflict(plan.error);
     var now = api.stampNow();
     function unvoid(rec) { if (rec) { rec.void_at = null; rec.void_reason = null; rec.voided_with_quote = null; rec.voided_at = null; rec.updated_at = api.stampNow(); } }
     if (plan.invoice) unvoid(api.list(c, 'invoices').filter(function (x) { return x.id === plan.invoice.id; })[0]);
