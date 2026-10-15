@@ -1,0 +1,323 @@
+<?php
+declare(strict_types=1);
+
+// Route file: api/routes/masters.php
+if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
+
+/**
+ * Masters: units, product categories, BOM groups, brands, products, the price
+ * matrix and BOM templates (DESIGN E4, E7, E10).
+ *
+ * Read: any member (cost-side data only for admin/manager, by RLS and by Guard).
+ * Write: manager/admin of an ACTIVE company (Guard::requireManage + requireWritableCompany).
+ * Update: optimistic lock -- the body carries `expected_updated_at`, the row
+ * is changed only if its updated_at still equals it (Supabase::updateLocked ->
+ * 409 "someone else changed this" otherwise).
+ * Delete: only an unused record, via rpc delete_master (409 "deactivate it
+ * instead" when a quote or template line uses it). Prices of a deleted brand
+ * or product go with it, and only those.
+ * The prototype's string ids (thelex, dc_spd ...) survive as `code`.
+ */
+
+return function (Router $r): void {
+
+    // ── The three simple lists: units, product-categories, bom-groups ───────
+    $lists = [
+        'units'              => ['table' => 'units',              'kind' => 'unit',      'label' => 'Unit',      'max' => 20],
+        'product-categories' => ['table' => 'product_categories', 'kind' => 'category',  'label' => 'Category',  'max' => 80],
+        'bom-groups'         => ['table' => 'bom_groups',         'kind' => 'bom_group', 'label' => 'BOM group', 'max' => 80],
+    ];
+    $listCols = 'id,name,sort_order,updated_at';
+    foreach ($lists as $path => $def) {
+        $r->get($path, function (array $params) use ($def, $listCols): void {
+            Guard::signedIn();
+            Http::json(Supabase::selectAll($def['table'], [
+                'company_id' => 'eq.' . Guard::companyId(), 'select' => $listCols, 'order' => 'sort_order.asc,name.asc,id.asc',
+            ], Session::token()));
+        });
+        $r->post($path, function (array $params) use ($def, $listCols): void {
+            Guard::requireManage();
+            $company = Guard::requireWritableCompany();
+            $body = Http::body();
+            V::only($body, ['name', 'sort_order']);
+            $row = ['company_id' => $company, 'name' => V::name($body['name'] ?? null, $def['label'], $def['max']),
+                    'sort_order' => V::int($body['sort_order'] ?? 0, 0, 9999, 'Order')];
+            $saved = Supabase::insert($def['table'], [$row], Session::token(), $listCols)[0] ?? [];
+            Audit::record('create', $def['table'], (int) ($saved['id'] ?? 0), ['name' => $row['name']]);
+            Http::json($saved, 201);
+        });
+        $r->patch($path . '/{id}', function (array $params) use ($def, $listCols): void {
+            Guard::requireManage();
+            $company = Guard::requireWritableCompany();
+            $id = V::pathId($params, 'id', $def['label']);
+            $body = Http::body();
+            $expected = V::stamp($body['expected_updated_at'] ?? null);
+            unset($body['expected_updated_at']);
+            V::only($body, ['name', 'sort_order']);
+            $set = [];
+            if (array_key_exists('name', $body))       { $set['name'] = V::name($body['name'], $def['label'], $def['max']); }
+            if (array_key_exists('sort_order', $body)) { $set['sort_order'] = V::int($body['sort_order'], 0, 9999, 'Order'); }
+            if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
+            $saved = Supabase::updateLocked($def['table'], ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $set, Session::token(), $listCols);
+            Audit::record('update', $def['table'], $id, $set);
+            Http::json($saved);
+        });
+        $r->delete($path . '/{id}', function (array $params) use ($def): void {
+            Guard::requireManage();
+            $company = Guard::requireWritableCompany();
+            $id = V::pathId($params, 'id', $def['label']);
+            Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => $def['kind'], 'p_id' => $id], Session::token());
+            Audit::record('delete', $def['table'], $id);
+            Http::noContent();
+        });
+    }
+
+    // ── Brands ───────────────────────────────────────────────────────────────
+    $brandCols = 'id,code,name,category,note,is_active,sort_order,updated_at';
+    $brandAllowed = ['code', 'name', 'category', 'note', 'is_active', 'sort_order'];
+    $brandBody = static function (array $body, bool $full): array {
+        $set = [];
+        if ($full || array_key_exists('name', $body))       { $set['name'] = V::name($body['name'] ?? null, 'Brand name', 120); }
+        if (array_key_exists('code', $body))                { $set['code'] = ($body['code'] === null || $body['code'] === '') ? null : V::name($body['code'], 'Code', 60); }
+        if (array_key_exists('category', $body))            { $set['category'] = V::name($body['category'], 'Category', 40, false); }
+        if (array_key_exists('note', $body))                { $set['note'] = V::name($body['note'], 'Note', 300, false); }
+        if (array_key_exists('is_active', $body))           { $set['is_active'] = V::bool($body['is_active'], 'Active'); }
+        if (array_key_exists('sort_order', $body))          { $set['sort_order'] = V::int($body['sort_order'], 0, 9999, 'Order'); }
+        return $set;
+    };
+    $r->get('brands', function (array $params) use ($brandCols): void {
+        Guard::signedIn();
+        Http::json(Supabase::selectAll('brands', ['company_id' => 'eq.' . Guard::companyId(), 'select' => $brandCols, 'order' => 'sort_order.asc,name.asc,id.asc'], Session::token()));
+    });
+    $r->post('brands', function (array $params) use ($brandCols, $brandBody, $brandAllowed): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        V::only($body, $brandAllowed);
+        $row = ['company_id' => $company] + $brandBody($body, true);
+        $saved = Supabase::insert('brands', [$row], Session::token(), $brandCols)[0] ?? [];
+        Audit::record('create', 'brands', (int) ($saved['id'] ?? 0), ['name' => $row['name']]);
+        Http::json($saved, 201);
+    });
+    $r->patch('brands/{id}', function (array $params) use ($brandBody, $brandAllowed, $brandCols): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Brand');
+        $body = Http::body();
+        $expected = V::stamp($body['expected_updated_at'] ?? null);
+        unset($body['expected_updated_at']);
+        V::only($body, $brandAllowed);
+        $set = $brandBody($body, false);
+        if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
+        $saved = Supabase::updateLocked('brands', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $set, Session::token(), $brandCols);
+        Audit::record('update', 'brands', $id, $set);
+        Http::json($saved);
+    });
+    $r->delete('brands/{id}', function (array $params): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Brand');
+        Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => 'brand', 'p_id' => $id], Session::token());
+        Audit::record('delete', 'brands', $id);
+        Http::noContent();
+    });
+
+    // ── Products ─────────────────────────────────────────────────────────────
+    $productCols = 'id,code,name,category_id,spec,size,unit_id,is_active,sort_order,updated_at';
+    $productAllowed = ['code', 'name', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order'];
+    $productBody = static function (array $body, bool $full): array {
+        $set = [];
+        if ($full || array_key_exists('name', $body)) { $set['name'] = V::name($body['name'] ?? null, 'Product name', 160); }
+        if (array_key_exists('code', $body))          { $set['code'] = ($body['code'] === null || $body['code'] === '') ? null : V::name($body['code'], 'Code', 60); }
+        if (array_key_exists('category_id', $body))   { $set['category_id'] = V::idOrNull($body['category_id'], 'Category'); }
+        if (array_key_exists('unit_id', $body))       { $set['unit_id'] = V::idOrNull($body['unit_id'], 'Unit'); }
+        if (array_key_exists('spec', $body))          { $set['spec'] = V::name($body['spec'], 'Specification', 300, false); }
+        if (array_key_exists('size', $body))          { $set['size'] = V::name($body['size'], 'Size', 100, false); }
+        if (array_key_exists('is_active', $body))     { $set['is_active'] = V::bool($body['is_active'], 'Active'); }
+        if (array_key_exists('sort_order', $body))    { $set['sort_order'] = V::int($body['sort_order'], 0, 9999, 'Order'); }
+        return $set;
+    };
+    $r->get('products', function (array $params) use ($productCols): void {
+        Guard::signedIn();
+        Http::json(Supabase::selectAll('products', ['company_id' => 'eq.' . Guard::companyId(), 'select' => $productCols, 'order' => 'sort_order.asc,name.asc,id.asc'], Session::token()));
+    });
+    $r->post('products', function (array $params) use ($productCols, $productBody, $productAllowed): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        V::only($body, $productAllowed);
+        $row = ['company_id' => $company] + $productBody($body, true);
+        $saved = Supabase::insert('products', [$row], Session::token(), $productCols)[0] ?? [];
+        Audit::record('create', 'products', (int) ($saved['id'] ?? 0), ['name' => $row['name']]);
+        Http::json($saved, 201);
+    });
+    $r->patch('products/{id}', function (array $params) use ($productBody, $productAllowed, $productCols): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Product');
+        $body = Http::body();
+        $expected = V::stamp($body['expected_updated_at'] ?? null);
+        unset($body['expected_updated_at']);
+        V::only($body, $productAllowed);
+        $set = $productBody($body, false);
+        if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
+        $saved = Supabase::updateLocked('products', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $set, Session::token(), $productCols);
+        Audit::record('update', 'products', $id, $set);
+        Http::json($saved);
+    });
+    $r->delete('products/{id}', function (array $params): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Product');
+        Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => 'product', 'p_id' => $id], Session::token());
+        Audit::record('delete', 'products', $id);
+        Http::noContent();
+    });
+
+    // ── Price matrix (cost side: admin/manager only, by RLS and by Guard) ───
+    $r->get('prices', function (array $params): void {
+        Guard::requireCost();
+        Http::json(Supabase::selectAll('prices', [
+            'company_id' => 'eq.' . Guard::companyId(), 'select' => 'brand_id,product_id,unit_cost,updated_at', 'order' => 'product_id.asc,brand_id.asc',
+        ], Session::token()));
+    });
+
+    // Sell rates for everyone (no cost): {brand_id, product_id, sell_rate}; ?pricelist_id= applies that pricelist first.
+    $r->get('sell-prices', function (array $params): void {
+        Guard::signedIn();
+        $args = ['p_company' => (string) Guard::companyId(), 'order' => 'brand_id.asc,product_id.asc'];
+        if (Http::query('pricelist_id') !== null) {
+            $args['p_pricelist'] = (string) V::id(Http::query('pricelist_id'), 'Pricelist');
+        }
+        Http::json(Supabase::selectManyAll(['rows' => ['rpc/sell_prices', $args]], Session::token())['rows']);
+    });
+
+    // PUT prices {cells:[{brand_id, product_id, unit_cost|null}]}  null clears the price. audit: db (prices trigger) + api
+    $r->put('prices', function (array $params): void {
+        Guard::requireCost();
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        V::only($body, ['cells']);
+        [$set, $clear] = V::priceCells($body['cells'] ?? null);
+        // One database transaction (rpc save_price_cells, matrix = no pricelist): all cells or none.
+        $cells = array_merge($set, array_map(static fn (array $bp): array => ['brand_id' => $bp[0], 'product_id' => $bp[1], 'unit_cost' => null], $clear));
+        $done = Supabase::rpcJson('save_price_cells', ['p_company' => $company, 'p_pricelist' => null, 'p_cells' => $cells], Session::token());
+        Audit::record('update_prices', 'prices', '', ['set' => count($set), 'cleared' => count($clear)]);
+        Http::json(['saved' => (int) ($done['saved'] ?? 0), 'cleared' => (int) ($done['cleared'] ?? 0)]);
+    });
+
+    // ── BOM templates ────────────────────────────────────────────────────────
+    $loadTemplates = static function (int $company, ?int $only): array {
+        $f = ['company_id' => 'eq.' . $company];
+        $tf = $f + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at', 'order' => 'name.asc,id.asc'];
+        $itf = $f + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note', 'order' => 'template_id.asc,line_no.asc,id.asc'];
+        if ($only !== null) { $tf['id'] = 'eq.' . $only; $itf['template_id'] = 'eq.' . $only; }
+        $reads = ['t' => ['bom_templates', $tf], 'i' => ['bom_template_items', $itf]];
+        if (Guard::canSeeCost()) {
+            $cf = $f + ['select' => 'item_id,rate_override,fixed_rate,markup_pct', 'order' => 'item_id.asc'];
+            $reads['c'] = ['bom_template_item_costs', $cf];
+        }
+        $got = Supabase::selectManyAll($reads, Session::token());
+        $over = [];
+        foreach ($got['c'] ?? [] as $c) { $over[(int) $c['item_id']] = ['rate_override' => $c['rate_override'], 'fixed_rate' => $c['fixed_rate'] ?? false, 'markup_pct' => $c['markup_pct'] ?? null]; }
+        $byT = [];
+        foreach ($got['i'] as $i) { $byT[(int) $i['template_id']][] = $i; }
+        return array_map(static function (array $t) use ($byT, $over): array {
+            $t['items'] = array_map(static function (array $i) use ($over): array {
+                if (isset($over[(int) $i['id']])) { $i += $over[(int) $i['id']]; }     // rate_override, fixed_rate, markup_pct: only ever non-empty for cost roles
+                return $i;
+            }, $byT[(int) $t['id']] ?? []);
+            return $t;
+        }, $got['t']);
+    };
+
+    $r->get('bom-templates', function (array $params) use ($loadTemplates): void {
+        Guard::signedIn();
+        Http::json($loadTemplates(Guard::companyId(), null));
+    });
+    $r->get('bom-templates/{id}', function (array $params) use ($loadTemplates): void {
+        Guard::signedIn();
+        $one = $loadTemplates(Guard::companyId(), V::pathId($params, 'id', 'Template'))[0] ?? null;
+        $one === null ? Http::fail(404, 'No such template') : Http::json($one);
+    });
+
+    $shape = static function (array $body): array {
+        V::only($body, ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items']);
+        $tags = $body['tags'] ?? [];
+        if (!is_array($tags) || !array_is_list($tags) || count($tags) > 20) {
+            throw new InvalidArgumentException('Tags must be a list of at most 20');
+        }
+        $header = [
+            'code'      => ($body['code'] ?? null) === null || $body['code'] === '' ? '' : V::name($body['code'], 'Code', 60),
+            'name'      => V::name($body['name'] ?? null, 'Template name', 160),
+            'group_id'  => V::idOrNull($body['group_id'] ?? null, 'Group'),
+            'specs'     => V::name($body['specs'] ?? '', 'Specs', 300, false),
+            'tags'      => array_map(static fn ($t) => V::name($t, 'Tag', 40), $tags),
+            'is_active' => array_key_exists('is_active', $body) ? V::bool($body['is_active'], 'Active') : true,
+        ];
+        $items = $body['items'] ?? null;
+        if (!is_array($items) || !array_is_list($items) || count($items) > 500) {
+            throw new InvalidArgumentException('A template needs a list of at most 500 lines');
+        }
+        $clean = [];
+        foreach ($items as $i) {
+            if (!is_array($i)) { throw new InvalidArgumentException('Each template line must be an object'); }
+            V::only($i, ['id', 'product_id', 'brand_id', 'qty', 'note', 'rate_override', 'fixed_rate', 'markup_pct']);
+            $line = ['product_id' => V::id($i['product_id'] ?? null, 'Product'), 'brand_id' => V::id($i['brand_id'] ?? null, 'Brand'),
+                     'qty' => V::qty($i['qty'] ?? null, 'Quantity'), 'note' => V::name($i['note'] ?? '', 'Note', 300, false),
+                     'rate_override' => null, 'fixed_rate' => false, 'markup_pct' => null];
+            if (($i['rate_override'] ?? null) !== null) {
+                Guard::requireCost();
+                $line['rate_override'] = V::money($i['rate_override'], 'Cost price');
+            }
+            if (array_key_exists('fixed_rate', $i)) {
+                $line['fixed_rate'] = V::bool($i['fixed_rate'], 'Fixed rate');
+                if ($line['fixed_rate'] && $line['rate_override'] === null) { throw new InvalidArgumentException('A fixed rate needs a cost price.'); }
+            }
+            if (($i['markup_pct'] ?? null) !== null) {
+                Guard::requireCost();
+                $line['markup_pct'] = V::percent($i['markup_pct'], 'Markup', 1000.0);
+            }
+            $clean[] = $line;
+        }
+        return [$header, $clean];
+    };
+
+    // POST bom-templates / PUT bom-templates/{id} {expected_updated_at, name, ..., items:[...]}. audit: db (header) + api
+    $r->post('bom-templates', function (array $params) use ($shape): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        if (array_key_exists('expected_updated_at', $body)) { throw new InvalidArgumentException('Not allowed here: expected_updated_at'); }
+        [$header, $items] = $shape($body);
+        $saved = Supabase::rpcJson('save_bom_template', ['p_company' => $company, 'p_id' => null, 'p_expected' => null,
+            'p_header' => $header, 'p_items' => $items], Session::token());
+        Audit::record('create', 'bom_templates', (int) ($saved['id'] ?? 0), ['name' => $header['name'], 'lines' => count($items)]);
+        Http::json($saved, 201);
+    });
+    $r->put('bom-templates/{id}', function (array $params) use ($shape): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Template');
+        $body = Http::body();
+        $expected = V::stamp($body['expected_updated_at'] ?? null);
+        [$header, $items] = $shape($body);
+        $saved = Supabase::rpcJson('save_bom_template', ['p_company' => $company, 'p_id' => $id, 'p_expected' => $expected,
+            'p_header' => $header, 'p_items' => $items], Session::token());
+        Audit::record('update', 'bom_templates', $id, ['name' => $header['name'], 'lines' => count($items)]);
+        Http::json($saved);
+    });
+    // A template is only a starting point (quotes keep their own copy), so it may be deleted; deactivate is the softer way.
+    $r->delete('bom-templates/{id}', function (array $params): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Template');
+        $gone = Supabase::delete('bom_templates', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], Session::token());
+        if ($gone === []) {
+            Http::fail(404, 'No such template');
+        }
+        Audit::record('delete', 'bom_templates', $id);
+        Http::noContent();
+    });
+};
