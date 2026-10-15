@@ -459,6 +459,16 @@ t('settings: the new fields (invoice / PO prefix, due days, user discount limit,
     }).then(function (okk) { eq(okk, false, 'prefix rule'); eq(M.state().data[1].settings.invoice_prefix, 'TAX-1'); });
   });
 });
+t('Company Profile page in server mode: the server-only fields are drawn (escaped), local mode draws none of them', function () {
+  return resetMock().then(function () { return signIn('admin'); }).then(function (E) {
+    E.run('CO.state = "<b>Guj</b>"; CO.invoicePrefix = "TX"');
+    var h = E.run('rProfile()');
+    ok(/id="co-ipfx"/.test(h) && /id="co-due-days"/.test(h) && /id="co-gst-on"/.test(h) && /id="co-pan"/.test(h), 'server-only fields');
+    ok(h.indexOf('<b>Guj') < 0 && h.indexOf('&lt;b&gt;Guj') >= 0, 'escaped');
+    var E2 = makeEnv(); E2.run('Store.reset(); Store.init({ mode: "local" }); CURRENT_USER = {id:"u", role:"admin", name:"A"};');
+    ok(!/co-ipfx|co-gst-on/.test(E2.run('rProfile()')), 'local mode unchanged');
+  });
+});
 t('settings: only an admin writes (manager and user are refused by the browser and by the server); the Settings page sends the GST rate on its own', function () {
   return resetMock().then(function () { return signIn('manager'); }).then(function (E) {
     E.run('PAGE = "profile"; CO.tagline = "x"');

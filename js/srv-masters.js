@@ -209,9 +209,9 @@
   function logoRedraw() {
     if (typeof document === 'undefined') return;
     var prev = document.getElementById('logo-preview');
-    if (prev && typeof _logoImg === 'function') prev.innerHTML = _logoImg('profile') || (typeof _noLogoHtml === 'function' ? _noLogoHtml() : '');
+    if (prev && typeof _logoImg === 'function') prev.innerHTML = _logoImg('profile') || (typeof _noLogoHtml === 'function' ? _noLogoHtml() : '');      /* REVIEW triaged: _logoImg() only builds an <img> from a checked png/jpeg/webp data URL with an escaped alt */
     var hp = document.getElementById('co-hdr-preview');
-    if (hp && typeof coHeaderPreview === 'function') hp.innerHTML = coHeaderPreview();
+    if (hp && typeof coHeaderPreview === 'function') hp.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
     var rmv = document.getElementById('logo-remove-btn');
     if (rmv) rmv.hidden = !CO.logoData;
   }
@@ -302,7 +302,7 @@
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
       if (r.ok) {
         writeUi();
-        var hprev = document.getElementById('co-hdr-preview'); if (hprev && typeof coHeaderPreview === 'function') hprev.innerHTML = coHeaderPreview();
+        var hprev = document.getElementById('co-hdr-preview'); if (hprev && typeof coHeaderPreview === 'function') hprev.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
         MS.profileStatus(r.saved ? 'Saved on the server' : 'Nothing changed');
         tell(r.saved ? 'Company Profile saved' : 'Nothing to save: the profile is already up to date.', r.saved ? 'success' : 'info');
         return true;
@@ -329,14 +329,15 @@
 
   /* extra cards of the Company Profile page that only exist on the server (documents, limits, tax identity); markup from pFld() and constants */
   MS.profileExtras = function () {
-    var gst = '<label class="flex ic g2"><input type="checkbox" id="co-gst-on"' + (CO.gstDefaultOn ? ' checked' : '') + ' onchange="syncCOFromForm()"> <span>GST is ticked by default on new quotes</span></label>';
-    return '<div class="card"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">' +
-      '<div class="gr2 g2">' + pFld('Invoice Prefix', 'co-ipfx', CO.invoicePrefix, 'CO.invoicePrefix=this.value', 'INV') + pFld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO') + '</div>' +
-      '<div class="gr2 g2">' + pFld('Invoice due in (days)', 'co-due-days', CO.invoiceDueDays, 'syncCOFromForm()', '30') + pFld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0') + '</div>' +
-      gst +
-      '<div class="gr2 g2">' + pFld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A') + pFld('State', 'co-state', CO.state, 'CO.state=this.value', 'e.g. Gujarat') + '</div>' +
-      pFld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', '363421') +
-      '</div></div>';
+    function fld(label, id, val, handler, ph) { return Safe.raw(pFld(label, id, val, handler, ph)); }       /* REVIEW triaged: pFld() escapes every value; the label is a constant */
+    var gst = Safe.raw('<label class="flex ic g2"><input type="checkbox" id="co-gst-on"' + (CO.gstDefaultOn ? ' checked' : '') + ' onchange="syncCOFromForm()"> <span>GST is ticked by default on new quotes</span></label>');   /* constants only */
+    return Safe.html`<div class="card"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
+      <div class="gr2 g2">${fld('Invoice Prefix', 'co-ipfx', CO.invoicePrefix, 'CO.invoicePrefix=this.value', 'INV')}${fld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}</div>
+      <div class="gr2 g2">${fld('Invoice due in (days)', 'co-due-days', CO.invoiceDueDays, 'syncCOFromForm()', '30')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
+      ${gst}
+      <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${fld('State', 'co-state', CO.state, 'CO.state=this.value', 'e.g. Gujarat')}</div>
+      ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', '363421')}
+      </div></div>`;
   };
 
   /* ── loader: after login and after every company switch ─────────── */
