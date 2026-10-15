@@ -1,5 +1,8 @@
 # Box Estimator - Phase 3 test plan (case lists, no code)
 
+> 2026-10-16: the SQL cases (T0-T8, T13) are now implemented as plain SQL files in `db/tests/` (see `db/tests/README.md`: run in the SQL editor, rolled back; locally `tools/db-local-test.py`, `tools/db-local-concurrency.py` for T5-03/T5-04, `tools/db-local-mutation.py` for "seen to fail with the rule removed"). T4 parity: `tests/fixtures/totals-fixtures.json` + `tests/totals-fixtures.test.js` + `db/tests/parity.sql`. The API/JS/UI cases stay with their tracks.
+
+
 Method (same as MySolar 360): `uv run pytest` against a throw-away PostgreSQL (`pgserver`) with a stub of the Supabase `auth` objects; PHP routes against a fake Supabase; node for pure JS; the built-in browser for screens. Never against the real project. A permission test counts only after it has been **seen to fail with its rule removed** (360 rule 24) - mark each such test "attack" below.
 Roles used: **A** admin, **M** manager, **U** user. Companies: **C1**, **C2** (U and M belong to C1 only; A opens both). **X** = a login with a valid Auth user but no Estimator profile.
 Layers: `SQL` pytest; `API` PHP + fake Supabase; `JS` node; `UI` browser; `OPS` scripts/manual rehearsal.
