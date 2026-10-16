@@ -81,10 +81,10 @@ t('one purple primary per area: the page header (app.js) carries it, the cards c
   seed();
   var pages = pageMarkup();
   Object.keys(pages).forEach(function (k) {
-    assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, pages[k]), 0, k + ': a purple .bA inside the page');
+    assert.strictEqual(count(/class="[^"]*\b(bA|btn-primary)\b/g, pages[k]), 0, k + ': a purple .bA inside the page');
   });
-  run("openAddCustomer()"); assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer dialog body: the only primary is the footer button');
-  ['Documents', 'Pricelist'].forEach(function (_, i) { run("custTab(" + (i + 2) + ")"); assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer tab ' + (i + 2)); });
+  run("openAddCustomer()"); assert.strictEqual(count(/class="[^"]*\b(bA|btn-primary)\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer dialog body: the only primary is the footer button');
+  ['Documents', 'Pricelist'].forEach(function (_, i) { run("custTab(" + (i + 2) + ")"); assert.strictEqual(count(/class="[^"]*\b(bA|btn-primary)\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer tab ' + (i + 2)); });
 });
 
 t('Masters tabs: role=tablist / tab / tabpanel, one aria-selected, roving tabindex', function () {
@@ -245,7 +245,7 @@ t('Price Matrix cells: Indian grouping on screen, plain numbers stored, 72px min
 t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM rows are buttons with aria-expanded', function () {
   seed();
   var c = run('rCustomers()'); assert.ok(/<tr data-id="c1" tabindex="0" role="link"[^>]*onclick="openEditCustomer\(this\.dataset\.id\)"/.test(c));
-  assert.strictEqual(count(/class="kpi[^"]*" tabindex="0" role="link"/g, c), 4);
+  assert.strictEqual(count(/class="o_kpi[^"]*" tabindex="0" role="link"/g, c), 4);
   assert.ok(!/<tr[^>]*onclick[^>]*>/.test(run('rMasters()').replace(/<tr class="bom-row"[^>]*>/g, '')) , 'no other clickable rows without keyboard support');
   run("mTab = 'boms'"); var b = run('rMasters()');
   assert.ok(/<tr class="bom-row" id="btr-main-0" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-0"/.test(b));
@@ -255,9 +255,9 @@ t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM r
 t('phone card rows: the tables carry the cards pattern (class + labelled cells + actions menu through rowActions)', function () {
   seed();
   var pages = pageMarkup();
-  assert.ok(/<table class="iet cards m-brands"/.test(pages['masters-brands']) && /<table class="iet cards m-prods"/.test((run("mTab='products'"), run('rMasters()'))));
-  assert.ok(/<table class="cards m-boms"/.test(pages['masters-boms']));
-  assert.ok(/<table class="mod-table cards cust-table"/.test(pages.customers)); assert.ok(/<table class="cards pl-list/.test(pages['pl-body']));
+  assert.ok(/<table class="o_list_table iet cards m-brands"/.test(pages['masters-brands']) && /<table class="o_list_table iet cards m-prods"/.test((run("mTab='products'"), run('rMasters()'))));
+  assert.ok(/<table class="o_list_table cards m-boms"/.test(pages['masters-boms']));
+  assert.ok(/<table class="o_list_table cards cust-table"/.test(pages.customers)); assert.ok(/<table class="o_list_table cards pl-list/.test(pages['pl-body']));
   [pages['masters-brands'], pages.customers, pages['pl-body']].forEach(function (h) { assert.ok(/class="row-menu"/.test(h) && /class="row-acts"/.test(h), 'row actions: icons + menu'); });
   var css = read('css/masters-ui.css');
   ['m-brands', 'm-prods', 'm-boms', 'pl-list', 'cust-table'].forEach(function (k) { assert.ok(new RegExp('table\\.' + k + ' tr[ ,.{]').test(css) || new RegExp('table\\.' + k + '\\.[\\w-]+ tr').test(css) || new RegExp('table\\.' + k + ' tr\\.').test(css), 'card grid for ' + k); });
