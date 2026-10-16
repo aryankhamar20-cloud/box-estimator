@@ -76,15 +76,15 @@ t('one purple primary per area: the page header (app.js) carries it, the cards c
   ['masters', 'pricelist', 'customers'].forEach(function (k) {
     var line = app.split('\n').filter(function (l) { return new RegExp('^\\s+' + k + ':\\s*_tb\\(').test(l); })[0];
     assert.ok(line, 'acts entry for ' + k);
-    assert.strictEqual(count(/_tb\('bA/g, line), 1, k + ': exactly one bA in the page header');
+    assert.strictEqual(count(/_tb\('btn btn-primary/g, line), 1, k + ': exactly one bA in the page header');
   });
   seed();
   var pages = pageMarkup();
   Object.keys(pages).forEach(function (k) {
-    assert.strictEqual(count(/class="[^"]*\bbA\b/g, pages[k]), 0, k + ': a purple .bA inside the page');
+    assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, pages[k]), 0, k + ': a purple .bA inside the page');
   });
-  run("openAddCustomer()"); assert.strictEqual(count(/class="[^"]*\bbA\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer dialog body: the only primary is the footer button');
-  ['Documents', 'Pricelist'].forEach(function (_, i) { run("custTab(" + (i + 2) + ")"); assert.strictEqual(count(/class="[^"]*\bbA\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer tab ' + (i + 2)); });
+  run("openAddCustomer()"); assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer dialog body: the only primary is the footer button');
+  ['Documents', 'Pricelist'].forEach(function (_, i) { run("custTab(" + (i + 2) + ")"); assert.strictEqual(count(/class="[^"]*\bbtn-primary\b/g, String(env.getEl('mo-b').innerHTML)), 0, 'customer tab ' + (i + 2)); });
 });
 
 t('Masters tabs: role=tablist / tab / tabpanel, one aria-selected, roving tabindex', function () {

@@ -18,7 +18,7 @@
 
 /* 3. top toolbar rows in pages (search + filter buttons + counts) sit on the page like a control-panel row */
 #cnt .fin > .flex.ic.g2.mb3:first-child, #cnt .fin > .flex.ic.jb.mb3:first-child { margin-bottom: 16px; }
-#cnt .fin > .flex.ic.g2.mb3 .sm { height: 32.3px; }
+#cnt .fin > .flex.ic.g2.mb3 .btn { height: 32.3px; }
 
 /* 4. wizard step content fades in */
 #cnt .step-content { animation: fadeIn .18s var(--ease-out) both; }

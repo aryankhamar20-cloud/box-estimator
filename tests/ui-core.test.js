@@ -7,7 +7,7 @@
        no cost / markup words for a role without view_cost; hostile data stays inert
      - openQuote routes void / locked / not-yours quotes to the view and editable ones to the builder
      - purchase list "Mark as reviewed" clears the flag, logs and persists (admin / manager only)
-     - Profile and Settings pages: one purple .bA on Profile, none on Settings, no duplicated ids, no embedded settings block,
+     - Profile and Settings pages: one purple .btn-primary on Profile, none on Settings, no duplicated ids, no embedded settings block,
        cards with .card-hdr, storage usage with a warning from 70 %
      - dashboard KPI labels and the Payments pending / received maths
      - wizard step 2 / 3 button groups keep Review next to Save
@@ -231,8 +231,8 @@ t('purchase list: "Mark as reviewed" clears quoteChanged, logs, persists (admin 
 t('Profile page: one purple button, no embedded settings, no duplicated ids; Settings: no purple button, cards', function () {
   seed('Plain Customer');
   var p = page('rProfile()'), s = page('_rAppSettings()');
-  eq(countClass(p, 'bA'), 1, 'Profile .bA count');
-  eq(countClass(s, 'bA'), 0, 'Settings .bA count');
+  eq(countClass(p, 'btn-primary'), 1, 'Profile .btn-primary count');
+  eq(countClass(s, 'btn-primary'), 0, 'Settings .btn-primary count');
   ['co-date-fmt', 'co-csv-sep', 'co-toast-dur', 'co-gst-rate', 'co-autosave', 'co-confirm-del', 'Export all data', 'Import CSV'].forEach(function (x) { ok(p.indexOf(x) < 0, 'Profile still embeds ' + x); });
   var ids = (p.match(/\sid="([^"]+)"/g) || []);
   eq(ids.length, new Set(ids).size, 'duplicate ids on Profile');
@@ -241,8 +241,8 @@ t('Profile page: one purple button, no embedded settings, no duplicated ids; Set
   ok(countClass(s, 'card-hdr') >= 5, 'Settings uses cards with .card-hdr'); ok(s.indexOf('appl-group') < 0 && s.indexOf('appl-section-hdr') < 0, 'grey section headers are gone');
   ok(s.indexOf('Sidebar Mode') < 0 && s.indexOf('Density') < 0, 'dead rows');
   var exportBtn = tags(s, 'button').filter(function (b) { return /exportAllDataJSON/.test(b); })[0];
-  ok(exportBtn && hasClass(exportBtn, 'sm') && !hasClass(exportBtn, 'bA'), 'Export all data is a secondary button');
-  tags(s, 'button').filter(function (b) { return /importMastersCSV/.test(b); }).forEach(function (b) { ok(!hasClass(b, 'bA'), 'Import CSV is purple'); });
+  ok(exportBtn && (hasClass(exportBtn, 'sm') || hasClass(exportBtn, 'btn-secondary')) && !hasClass(exportBtn, 'bA') && !hasClass(exportBtn, 'btn-primary'), 'Export all data is a secondary button');
+  tags(s, 'button').filter(function (b) { return /importMastersCSV/.test(b); }).forEach(function (b) { ok(!hasClass(b, 'bA') && !hasClass(b, 'btn-primary'), 'Import CSV is purple'); });
   ok(countClass(p, 'card-hdr') >= 4, 'Profile cards');
 });
 t('Settings > Data: storage usage with a warning from 70 %', function () {
@@ -279,7 +279,7 @@ t('dashboard: clear KPI labels, Payments pending / received from the invoices', 
 });
 t('dashboard toolbar keeps one purple button', function () {
   seed('Plain Customer'); run('PAGE="dash"; go("dash")');
-  eq(countClass(env.reg['tbar-acts'].innerHTML, 'bA'), 1);
+  eq(countClass(env.reg['tbar-acts'].innerHTML, 'btn-primary'), 1);
 });
 
 /* ====================================================================== */

@@ -6,7 +6,7 @@
      - sortable headers are a button inside the th with aria-sort, every th has a scope, no th[onclick]
      - tab strips have role=tablist / role=tab / aria-selected (one selected), arrow-key helper exists in shell.js
      - KPI / pipeline / chart tiles that have a click handler are keyboard reachable links
-     - one purple primary (.bA) per page including the control-panel buttons; no Backup / Restore / CSV on the dashboard
+     - one purple primary (.btn-primary) per page including the control-panel buttons; no Backup / Restore / CSV on the dashboard
      - long and hostile names: ellipsis class + title attribute, escaped
      - dates follow the company date format (lists, dashboard, dialogs, notes); ISO only in data attributes / inputs
      - no emoji / dingbat glyphs in the templates (print windows excluded: they belong to the print work)
@@ -195,21 +195,21 @@ t('dashboard: KPI, pipeline and chart tiles are keyboard links; chart data table
   ok(/<canvas[^>]*role="img"[^>]*aria-label="[^"]+"/.test(h), 'canvas without a label');
   ok(h.indexOf('₹') > 0, 'rupee amounts');
 });
-t('one purple primary (.bA) per page, counting the control-panel buttons; the dashboard has no Backup / Restore / CSV', function () {
+t('one purple primary (.btn-primary) per page, counting the control-panel buttons; the dashboard has no Backup / Restore / CSV', function () {
   seed('Customer');
   var pages = { dash: 'rDash()', quotes: 'rQuotes()', invoices: 'rInvoices()', purchase: 'rPurchase()' };
   Object.keys(pages).forEach(function (pg) {
-    var n = countClass(page(pages[pg]), 'bA') + countClass(toolbar(pg), 'bA');
+    var n = countClass(page(pages[pg]), 'btn-primary') + countClass(toolbar(pg), 'btn-primary');
     ok(n <= 1, pg + ' has ' + n + ' purple buttons');
   });
   var dash = toolbar('dash');
-  eq(countClass(dash, 'bA'), 1, 'New Estimate is the one purple button on the dashboard');
+  eq(countClass(dash, 'btn-primary'), 1, 'New Estimate is the one purple button on the dashboard');
   ['Backup', 'Restore', 'CSV', 'exportAllDataJSON', 'importDataJSON', 'exportQuotesCSV'].forEach(function (w) { ok(dash.indexOf(w) < 0, 'dashboard toolbar still has ' + w); });
-  ok(page('rDash()').indexOf('Generate BOM') > 0 && !/<button class="bA[^"]*"[^>]*>[^<]*<svg[^>]*>.*Generate BOM/.test(page('rDash()')), '"Generate BOM & Start" must not be purple');
+  ok(page('rDash()').indexOf('Generate BOM') > 0 && !/<button class="btn btn-primary[^"]*"[^>]*>[^<]*<svg[^>]*>.*Generate BOM/.test(page('rDash()')), '"Generate BOM & Start" must not be purple');
   // wizard: every step
   [1, 2, 3, 4].forEach(function (st) {
     seed('Customer'); run('BLD.step=' + st + '; PAGE="build"');
-    var n = countClass(page('rBuild()'), 'bA') + countClass(toolbar('build'), 'bA');
+    var n = countClass(page('rBuild()'), 'btn-primary') + countClass(toolbar('build'), 'btn-primary');
     ok(n <= 1, 'wizard step ' + st + ' has ' + n + ' purple buttons');
   });
 });
@@ -238,7 +238,7 @@ t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date 
   var s1 = page('rBuild()');
   ok(s1.indexOf('class="s1-grid"') >= 0 && s1.indexOf('class="s1-side"') >= 0, 'step 1 layout classes (single column on phones)');
   ok(s1.indexOf('grid-template-columns:1fr 300px') < 0, 'inline two-column grid is still there');
-  ok(/class="tc-btn-cost sm"/.test(s1), 'cost button class');
+  ok(/class="tc-btn-cost btn btn-secondary"/.test(s1), 'cost button class');
   run('BLD.step=2');
   var s2 = page('rBuild()');
   ok(/<div class="bom-tabs" role="tablist"/.test(s2), 'bom tabs have no tablist');
