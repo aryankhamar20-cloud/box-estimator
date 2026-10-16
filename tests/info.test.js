@@ -24,6 +24,12 @@ eq(Info.count() - before, 2, 'empty and non-string tips are ignored');
 Info.add({ 'unit gst @ #%': 'Rate tip.' });
 eq(Info.lookup('Unit GST @ 18%', ''), 'Rate tip.', 'numbers fall back to the # key');
 eq(Info.lookup('Unit GST @ 5.5%', 'x'), 'Rate tip.', 'a decimal number too');
+Info.add({ 'Unit Cost Label': 'Cost plus markup.', 'nocost|Unit Cost Label': 'The selling price.', 'nocost|unitpage|Unit Cost Label': 'The selling price on this page.' });
+eq(Info.lookup('unit cost label', ''), 'Cost plus markup.', 'a role with cost reads the full tip');
+eq(Info.lookup('unit cost label', '', true), 'The selling price.', 'a role without cost reads the nocost variant');
+eq(Info.lookup('unit cost label', 'unitpage', true), 'The selling price on this page.', 'the page variant of the nocost tip wins');
+eq(Info.lookup('unit test label', '', true), 'A plain tip.', 'no nocost variant: the plain tip');
+delete Info._tips['unit cost label']; delete Info._tips['nocost|unit cost label']; delete Info._tips['nocost|unitpage|unit cost label'];
 delete Info._tips['unit gst @ #%'];
 delete Info._tips['unit test label']; delete Info._tips['unitpage|unit test label'];
 
