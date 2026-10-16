@@ -3,7 +3,7 @@
  * seeded quotes / invoices / purchase orders, the wizard steps 1-4, quote view, dialogs. Also numeric checks of the QA findings.
  *   node tools/mock-api.js 8881      (another shell; fictional data only; this tool resets it and seeds it with --seed)
  *   node tools/css-probe-a.js --port 8881 [--as admin|manager|user] [--seed] [--states dash,quotes,...] [--widths 1280,390] [--detail] [--shot dir]
- * States: dash quotes invoices purchase wiz1 wiz2 wiz3 wiz4 quoteview invview activity status tmpl
+ * States: dash quotes invoices purchase wiz1 wiz1b wiz2 wiz3 wiz4 quoteview invview activity status tmpl
  * Also reports: horizontal page scroll at 360, console errors, and the QA numbers (column widths, slider heights, NET PAYABLE wrap). DEV TOOL, never shipped. */
 'use strict';
 var fs = require('fs'), path = require('path');
@@ -69,6 +69,7 @@ async function seed() {
     invoices: function () { return ev("go('invoices')"); },
     purchase: function () { return ev("go('purchase')"); },
     wiz1: function () { return ev("BLD={};try{newQuote(true)}catch(e){};go('build')"); },
+    wiz1b: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("BLD.step=1;go('build')"); },
     wiz2: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); },
     wiz3: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("stepNext(2)"); },
     wiz4: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("stepNext(2)"); await sleep(400); await ev("stepNext(3)"); },
@@ -78,7 +79,7 @@ async function seed() {
     tmpl: function () { return ev("openTmplPicker()"); }
   };
   async function run(label, w) {
-    await page.setViewport({ width: w, height: 900 }); await sleep(500);
+    await page.setViewport({ width: w, height: 900, deviceScaleFactor: opt.shot ? 0.5 : 1 }); await sleep(500);
     var r = JSON.parse(await page.evaluate('(async()=>{return await eval(' + JSON.stringify(PROBE) + ')})()'));
     var off = ['offColors', 'offRadii', 'offShadows', 'offFonts', 'offSizes'].map(function (k) { return k.slice(3, 4).toLowerCase() + ':' + (r[k] ? r[k].length : '?'); }).join(' ');
     var legacy = r.legacy ? Object.keys(r.legacy).filter(function (k) { return r.legacy[k]; }).length : 0;

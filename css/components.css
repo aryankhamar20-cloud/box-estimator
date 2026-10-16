@@ -1000,3 +1000,27 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .tbar-acts > :not(.bA) { font-size: var(--odoo-fs-base); gap: 0; }
   .tbar-acts > :not(.bA) .tbar-lbl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* ═════════════ SWEEP A: inline style="" of js/app.js templates moved to classes (tokens only, no !important) ═════════════ */
+.card-iso { margin-bottom: 16px; padding: 12px 16px; background: var(--odoo-primary-active-bg); border-color: var(--odoo-primary-bg-subtle); }
+.iso-ttl { margin-bottom: 4px; font-size: var(--odoo-fs-small); font-weight: 500; color: var(--odoo-primary); }
+.iso-txt { font-size: var(--odoo-fs-small); color: var(--o-text2); }
+.fr-err { margin-top: 6px; font-size: var(--odoo-fs-small); color: var(--err-text); }
+.co-opt { display: flex; align-items: center; gap: 8px; font-size: var(--odoo-fs-small); }
+.co-btn { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.co-btn.on { border-color: var(--odoo-dark); }
+/* wizard step 1: "Added to quote" panel */
+.ad-lbl { margin: 0; font-size: 12px; }
+.ad-cnt { min-width: 22px; justify-content: center; }
+.ad-list { display: flex; flex-direction: column; gap: 4px; }
+.ad-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--odoo-gray-100); border: 1px solid var(--o-border); border-radius: var(--r); }
+.ad-num { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--odoo-primary); color: var(--odoo-light); font-size: 12px; font-weight: 500; }
+.ad-row .ad-name { flex: 1; width: 0; min-width: 0; min-height: 0; padding: 0; font-size: var(--odoo-fs-small); font-weight: 500; text-overflow: ellipsis; overflow: hidden; border-bottom-color: transparent; }
+.ad-meta { font-size: 12px; color: var(--o-text2); white-space: nowrap; }
+.ad-sep { font-size: 12px; color: var(--o-text3); }
+.ad-row .ad-in { min-height: 0; padding: 2px 4px; font-size: 12px; text-align: center; border: 1px solid var(--o-border-btn); border-radius: var(--r); background: var(--o-surface); }
+.ad-row .ad-qty { width: 36px; }
+.ad-row .ad-mk { width: 48px; text-align: right; }
+.ad-del { padding: 0 4px; border: 0; background: none; cursor: pointer; font-size: var(--odoo-fs-small); color: var(--err-text); }
+.ad-actions { display: flex; gap: 8px; margin-top: 12px; }
+.s1-tip { padding: 12px; font-size: 12px; line-height: 1.5; color: var(--o-text2); background: var(--odoo-gray-100); border-radius: var(--r3); }
