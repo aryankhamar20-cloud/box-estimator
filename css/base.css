@@ -2,7 +2,7 @@
    BASE: what the shared package (css/mysolar-ui.css) does not already do.
    The package gives: box-sizing, root 16px, body 14/21, h1-h6 sizes, links, hr, [hidden], focus ring, reduced motion.
    Here: the margin/padding reset the old templates rely on, scrollbars, the app frame, the helper classes used by the
-   templates, print. Tokens only, no !important.
+   templates, print. Tokens only, no important flags.
    ═══════════════════════════════════════════════════════════════════ */
 * { margin: 0; padding: 0; }
 html, body { height: 100%; }
@@ -39,7 +39,7 @@ h1, h2, h3, h4, h5, h6 { margin: 0; }
 body.o-login-open .skip-link { visibility: hidden; }
 
 /* ═════════════ UTILITIES (names used by the app templates) ═════════════ */
-.flex { display: flex; } .col, .flex-col { flex-direction: column; } .flex-col { display: flex; } .row { flex-direction: row; }
+.flex { display: flex; } .col { flex-direction: column; }  .row { flex-direction: row; }
 .ic { align-items: center; } .jb, .between { justify-content: space-between; } .jc { justify-content: center; } .je { justify-content: flex-end; }
 .center { align-items: center; justify-content: center; }
 .wrap { flex-wrap: wrap; } .grow { flex: 1; min-width: 0; } .shrink, .shrink-0 { flex-shrink: 0; } .block { display: block; }
@@ -53,24 +53,24 @@ html .mb0 { margin-bottom: 0; } .mb1 { margin-bottom: 4px; } .mb2 { margin-botto
 .ml1 { margin-left: 4px; } .ml2 { margin-left: 8px; } .mr1 { margin-right: 4px; } .mr2 { margin-right: 8px; } .mh-auto { margin-left: auto; }
 .p1 { padding: 4px; } .p2 { padding: 8px; } .p3 { padding: 12px; } .p4 { padding: 16px; }
 .px1 { padding-left: 4px; padding-right: 4px; } .px2 { padding-left: 8px; padding-right: 8px; }
-.tx-xs { font-size: 12px; } .tx-sm { font-size: var(--odoo-fs-small); } .tx-md { font-size: 14px; } .tx-lg { font-size: var(--odoo-fs-h5); }
-.tx-xl { font-size: var(--odoo-fs-h3); } .tx-xxl { font-size: var(--odoo-fs-h2); }
+.tx-xs { font-size: 12px; } .tx-sm { font-size: var(--odoo-fs-small); } .tx-md { font-size: 14px; } 
+ 
 .tx-m { color: var(--o-text3); } .tx-r { text-align: right; }
-.fw5, .fw6, .fw7, .fw { font-weight: 500; } .fw8 { font-weight: 700; }
+.fw5, .fw6, .fw7 { font-weight: 500; } .fw8 { font-weight: 700; }
 .tA, .tx-A { color: var(--A); } .tT, .tx-T { color: var(--ok-text); } .tB { color: var(--info-text); } .tR { color: var(--err-text); }
 .tP { color: var(--A); } .or { color: var(--warn-text); } .up { color: var(--ok-text); }
 .lg { font-size: var(--odoo-fs-h2); font-weight: 500; }
 /* "mono" was a monospace font for numbers; Odoo uses the UI font with tabular figures */
-.mono, .td-num.mono, .data-mono, .kpi-v.mono { font-family: var(--ft); font-variant-numeric: tabular-nums; }
+.mono, .td-num.mono, .kpi-v.mono { font-family: var(--ft); font-variant-numeric: tabular-nums; }
 .truncate, .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.w-full { width: 100%; } .mw-full { max-width: 100%; } .no-overflow { overflow: hidden; } .no-wrap { white-space: nowrap; } .op60 { opacity: .6; }
+.w-full { width: 100%; }   .no-wrap { white-space: nowrap; } .op60 { opacity: .6; }
 .cursor { cursor: pointer; } html .hl { background: var(--Alt); }
 .act-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.data-value { font-size: 14px; color: var(--o-text); } .data-muted { font-size: var(--odoo-fs-small); color: var(--o-text3); }
-.data-price { font-weight: 500; color: var(--o-text); font-variant-numeric: tabular-nums; } .data-price.tA { color: var(--A); } .data-price.tT { color: var(--ok-text); }
+ 
+  
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.stagger-in { animation: staggerIn .2s var(--ease-out) both; } .fade-in, .step-content { animation: fadeIn .18s var(--ease-out) both; }
+.stagger-in { animation: staggerIn .2s var(--ease-out) both; } .step-content { animation: fadeIn .18s var(--ease-out) both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes staggerIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }

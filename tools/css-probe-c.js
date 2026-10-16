@@ -34,7 +34,7 @@ var STATES = {
   ask:       ['dash', "askConfirm('Delete this estimate? This cannot be undone.', {title:'Please confirm', danger:true, okLabel:'Yes, delete'}, function(){})"],
   adduser:   ['users', "openAddUser()"],
   edituser:  ['users', "var r=document.querySelector('#srv-users tr[data-uid]'); if(r) r.click()"],
-  resetpw:   ['users', "var r=document.querySelector('#srv-users tr[data-uid]'); if(r) openEditUser(r.dataset.uid); setTimeout(function(){var b=document.querySelector('[onclick*=srvResetPassword]'); if(b) b.click();},400)"],
+  resetpw:   ['users', "var r=document.querySelector('#srv-users tr[data-uid]'); if(r) srvResetPassword(r.dataset.uid)"],
   changepw:  ['dash', "openChangePassword()"],
   addcompany:['companies', "openAddCompanyForm()"],
   mustchange:['dash', "showMustChange(null)"],
