@@ -692,7 +692,7 @@
   }
   function serverCompaniesPage() {
     loadCompanies();
-    return '<div class="fin"><div class="flex ic jb mb4"><div><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
+    return '<div class="fin"><div class="flex ic jb mb4 wrap g3"><div><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
       + '<button class="bA" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="card" style="padding:14px 16px;background:var(--Alt);border-color:var(--Amd);margin-bottom:16px"><div style="font-weight:600;font-size:13px;color:var(--A);margin-bottom:5px">Complete Data Isolation</div>'

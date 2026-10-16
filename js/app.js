@@ -1336,7 +1336,7 @@ function _osbHtml(cfg) {
     (afs.length?'<div class="act-filters mb2">'+pills+'</div>':'')+
     '<div class="osb-wrap" id="'+esc(id)+'">'+
       '<svg class="osb-lens" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
-      '<input placeholder="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
+      '<input placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
         'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+Safe.raw(cfg.onInput)+'}).call(_e);})" '+
         'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+Safe.raw(cfg.onClear)+'}" '+
         'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
@@ -2730,8 +2730,20 @@ function closeMo() {
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');
   if(_moov) _moov.setAttribute('aria-hidden','true');
-  if(_moTrigger && typeof _moTrigger.focus==='function') _moTrigger.focus();
+  _focusAfterDialog(_moTrigger);
   _moTrigger=null;
+}
+/* Back to the control that opened the dialog. A control that is gone or hidden (an item of the name menu closes its menu when pressed, a list row was redrawn)
+   cannot take the focus: use the button of the menu it was in, else the page content, instead of dropping the keyboard user at the top of the page. */
+function _focusAfterDialog(t) {
+  try {
+    if (t && document.body.contains(t) && t.getClientRects().length > 0 && typeof t.focus === 'function') { t.focus(); return; }
+    var host = t && t.closest ? t.closest('#user-menu, #co-dd, #help-menu, #recent-dd') : null;
+    var map = { 'user-menu': '.hd-user-chip', 'co-dd': '.hd-company-chip', 'help-menu': '#sftr-help-btn', 'recent-dd': '.hd-btn[aria-haspopup]' };
+    var alt = host && map[host.id] ? document.querySelector(map[host.id]) : null;
+    if (!alt) alt = document.getElementById('cnt');
+    if (alt) alt.focus({preventScroll: true});
+  } catch (e) { /* focus is a convenience: the dialog is closed either way */ }
 }
 function _closeMo(e) { if (e.target === document.getElementById('mo')) closeMo(); }
 function moOk() { if (_moOk) _moOk(); }
@@ -2794,14 +2806,14 @@ var ML = {
 
 function _rAppSettings() {
   if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div></div>';
-  function _ssel(id, val, opts) {
-    return '<select id="'+esc(id)+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
+  function _ssel(id, val, opts, label) {
+    return '<select id="'+esc(id)+'" class="finp" style="width:auto"'+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
       opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
     '</select>';
   }
   // syncCOFromForm() reads every checkbox by id, so the handler is a constant (no code is passed in)
-  function _stgl(id, val) {
-    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
+  function _stgl(id, val, label) {
+    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
   }
   // label and desc are plain text (escaped); ctrl is markup built right here from constants and numbers (Safe.raw)
   function _srow(label, desc, ctrl) {
@@ -2814,7 +2826,7 @@ function _rAppSettings() {
   return '<div class="settings-wrap">' +
     settingsCard('App behaviour', 'Controls and workflow preferences',
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...)',
-        _stgl('co-confirm-del', CO.confirmDelete!==false)) +
+        _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
       _srow('Auto-save interval', 'How often to auto-save your draft estimate (seconds)',
         '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
     settingsCard('Quote defaults', 'Applied to every new estimate',
@@ -2828,16 +2840,16 @@ function _rAppSettings() {
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
-        ])) +
+        ], 'Date format')) +
       _srow('Toast duration', 'How long notification messages stay visible',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ]))) +
+        ], 'Toast duration'))) +
     settingsCard('Export', 'CSV and report export preferences',
       _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
-        ]))) +
+        ], 'CSV separator'))) +
     rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
   '</div>';
 }
@@ -2932,7 +2944,7 @@ function rProfile() {
               pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Default Note on Quotation</span>'+
+              '<label class="lbl" for="co-note">Default Note on Quotation</label>'+
               '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
         (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
@@ -2994,7 +3006,7 @@ var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
-  return '<div><span class="lbl">'+Safe.raw(label)+'</span>' +
+  return '<div><label class="lbl" for="'+esc(id)+'">'+Safe.raw(label)+'</label>' +
     '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'">'+
     '</div>';
 }
