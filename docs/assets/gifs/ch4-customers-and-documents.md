@@ -23,6 +23,7 @@ What you will learn: how to add a customer, find one with the search box, open i
 
 ## Tips
 
+- A small round **(i)** next to a tile, a column heading or a field explains it (for example **GSTIN** or **Rating**). Hover over it or press it; Esc closes the note. Pressing an (i) in a heading does not sort the list; press the heading word for that.
 - Enter the phone number and city early: they make the search and the quote easier.
 - If a customer with the same name already exists, the app asks "Save anyway?" before it creates a second one. Two customers with one name are confusing in the quotes list.
 - Use the round archive button instead of deleting. An archived customer disappears from the list (tick **Archived** to see it again) but its quotes stay.

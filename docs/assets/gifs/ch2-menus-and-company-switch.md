@@ -22,6 +22,7 @@ What you will learn: what each top menu holds, what the round icons do, and how 
 
 - If the company list has only one name, you work in one company only and nothing needs switching.
 - Check the company name in the top bar before you save an estimate or add a price. Work saved in the wrong company is easy to make and hard to notice.
+- A small round **(i)** next to a menu heading or a label explains it. Hover over it or press it; Esc closes the note.
 - Ctrl+K opens search and the Command palette from any screen, so you rarely need to hunt through menus.
 - On a phone the menus sit behind the three-line button at the top left.
 
@@ -37,4 +38,4 @@ What you will learn: what each top menu holds, what the round icons do, and how 
 - **A menu is missing.** Your role does not allow it. Ask your Admin if you need it.
 - **Only one company is listed.** You have not been given access to another one. Ask your Admin.
 - **The page looks narrower.** On a small screen the top menus collapse into the three-line button.
-- **A newer version may have extra items** in the Help menu or the name menu. The menus above are the ones in this demo.
+- **A newer version may have extra items** in the Help menu. The menus above are the ones in this demo.

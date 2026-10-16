@@ -8,7 +8,7 @@ const U = require('./_util-b1');
   try {
     await r.caption('Step 1: open the Products menu and choose Brands, Products & BOMs');
     await U.menu(r, 'Products', 'Brands, Products & BOMs', { holdMenu: 1100, hold: 1300 });
-    await r.caption('Step 2: the tabs Brands, Categories, Products, Units and BOM Templates are the building blocks of every estimate');
+    await r.caption('Step 2: the tabs Brands, Categories, Products, Units and BOM Templates are the building blocks of every estimate. A small (i) explains each heading');
     await r.hold(2600);
     await r.caption('Step 3: on Brands, press Add Brand (top left)');
     await r.click('#m-addbtn', { hold: 900 });

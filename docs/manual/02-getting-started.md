@@ -16,6 +16,10 @@ Your name button, at the far right, opens the personal menu: help, dark mode, Ch
 
 <!-- gif:ch2-name-menu-and-password -->
 
+Next to many labels, tiles, column headings and boxes you will see a small round (i). It is a built-in help note. Hover over it with the mouse, press or tap it, or move to it with the Tab key, and a short note says what the label means. Press Esc, click elsewhere or scroll to close the note. Pressing an (i) in a table heading only explains: it never sorts the list. The (i) icons are for the screen only and are not printed.
+
+<!-- gif:ch2-info-icons -->
+
 Good habits from day one:
 
 - Never share your password, and never send it in a message.
