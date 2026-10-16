@@ -389,6 +389,19 @@ t('stale tab: after the company is switched elsewhere, calls get a 409 of kind "
     return rejects(Store.switchCompany(99), function (e) { eq(e.status, 403); });
   }).then(function () { eq(Store.session.activeCompanyId, '2', 'a refused switch must not move the header'); });
 });
+t('switchCompany drops the bootstrap snapshot of the old company (settings and lists), so nothing of it can be reused for the new one (QA-1 2026-10-16)', function () {
+  return setup('admin').then(function () {
+    ok(Store.boot && Store.boot.settings && Store.boot.raw && Array.isArray(Store.boot.raw.brands) && Store.boot.raw.brands.length > 0, 'the bootstrap holds company 1: ' + JSON.stringify(Object.keys(Store.boot || {})));
+    eq(Store.boot.activeCompanyId, '1');
+    return Store.switchCompany(2);
+  }).then(function () {
+    eq(Store.session.activeCompanyId, '2');
+    eq(Store.boot.activeCompanyId, '2', 'the snapshot now says which company it is for');
+    eq(Store.boot.settings, null, 'the settings of company 1 are gone');
+    eq(Store.boot.raw, null, 'so are its brands, prices and templates');
+    return Store.switchCompany(1);
+  }).then(function () { eq(Store.boot.settings, null, 'switching back does not bring the old snapshot back'); });
+});
 t('a user cannot switch into a company that is not theirs (403, session unchanged)', function () {
   return setup('user').then(function () { return rejects(Store.switchCompany(2), function (e) { eq(e.status, 403); }); }).then(function () { eq(Store.session.activeCompanyId, '1'); });
 });

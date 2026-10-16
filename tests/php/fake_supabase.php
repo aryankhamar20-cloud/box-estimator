@@ -227,9 +227,9 @@ function caller(array &$s): array
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     $token = str_starts_with($auth, 'Bearer ') ? substr($auth, 7) : '';
     if ($apikey === SERVICE && ($token === '' || $token === SERVICE)) {
-        return ['kind' => 'service', 'uid' => null, 'role' => 'service', 'companies' => [], 'token' => ''];
+        return ['kind' => 'service', 'uid' => null, 'role' => 'service', 'companies' => [], 'writable' => [], 'token' => ''];
     }
-    if ($token === '') { return ['kind' => 'anon', 'uid' => null, 'role' => null, 'companies' => [], 'token' => '']; }
+    if ($token === '') { return ['kind' => 'anon', 'uid' => null, 'role' => null, 'companies' => [], 'writable' => [], 'token' => '']; }
     $t = $s['tokens'][$token] ?? null;
     if ($t === null) { throw new FakeError(401, 'PGRST301', 'JWT expired'); }
     $uid = $t['uid'];
@@ -239,7 +239,10 @@ function caller(array &$s): array
     $companies = [];
     if ($role === 'admin') { foreach ($s['tables']['companies'] ?? [] as $c) { $companies[] = $c['id']; } }
     elseif ($role !== null) { foreach ($s['tables']['user_companies'] ?? [] as $m) { if ($m['user_id'] === $uid) { $companies[] = $m['company_id']; } } }
-    return ['kind' => 'user', 'uid' => $uid, 'role' => $role, 'companies' => $companies, 'token' => $token];
+    $active = [];
+    foreach ($s['tables']['companies'] ?? [] as $c) { if (($c['is_active'] ?? false) === true) { $active[] = $c['id']; } }
+    // like estimator.my_writable_company_ids(): an ARCHIVED company is read-only for everybody, the admin included
+    return ['kind' => 'user', 'uid' => $uid, 'role' => $role, 'companies' => $companies, 'writable' => array_values(array_intersect($companies, $active)), 'token' => $token];
 }
 
 function can_cost(array $who): bool { return in_array($who['role'], ['admin', 'manager'], true); }
@@ -271,6 +274,7 @@ function writable(string $table, array $who, ?array $row, string $op): bool
     if ($table === 'customer_documents' && $op === 'update' && $who['role'] === 'user') { return false; }
     if ($table === 'quote_notes' && $op === 'update' && $who['role'] === 'user' && ($row['created_by'] ?? null) !== $who['uid']) { return false; }
     if ($row !== null && array_key_exists('company_id', $row) && !in_array($row['company_id'], $who['companies'], true) && $table !== 'audit_log') { return false; }
+    if ($row !== null && array_key_exists('company_id', $row) && !in_array($row['company_id'], $who['writable'], true) && !in_array($table, ['audit_log', 'user_companies'], true)) { return false; }      // archived company: read-only (RLS uses my_writable_company_ids())
     return true;
 }
 
@@ -377,6 +381,10 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
             if (!writable($table, $who, $new, 'insert')) {
                 throw new FakeError(403, '42501', 'new row violates row-level security policy for table "' . $table . '"');
             }
+            if ($table === 'quote_notes') {          // foreign key (quote_id, company_id) -> quotes (id, company_id)
+                $q = find_row($s, 'quotes', (int) ($new['quote_id'] ?? 0));
+                if ($q === null || $q['company_id'] !== (int) ($new['company_id'] ?? 0)) { throw new FakeError(409, '23503', 'insert or update on table "quote_notes" violates foreign key constraint "quote_notes_quote_id_company_id_fkey"'); }
+            }
             if ($table === 'audit_log' && $who['kind'] !== 'service' && isset($new['company_id']) && !in_array($new['company_id'], $who['companies'], true)) {
                 throw new FakeError(403, '42501', 'new row violates row-level security policy for table "audit_log"');
             }
@@ -467,6 +475,12 @@ function need_member(array $who, int $company): void
     if (!in_array($company, $who['companies'], true)) { throw pt(403, 'PT403', 'You do not have access to that company.'); }
 }
 
+function need_writable(array $who, int $company): void
+{
+    need_member($who, $company);
+    if (!in_array($company, $who['writable'], true)) { throw pt(403, 'PT403', 'You do not have access to that company.'); }
+}
+
 function stale(string $a, string $b): bool { return cmp_vals($a, $b, 'updated_at') !== 0; }
 
 function rpc_call(array &$s, string $fn, array $a, array $who): mixed
@@ -520,7 +534,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             return $rows;
         case 'save_price_cells': case 'set_pricelist_customers':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change prices.'); }
             $company = (int) $a['p_company'];
             if ($fn === 'set_pricelist_customers') {
@@ -555,7 +569,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             return ['saved' => $saved, 'cleared' => $cleared];
         case 'delete_master':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             $table = ['unit' => 'units', 'category' => 'product_categories', 'bom_group' => 'bom_groups', 'brand' => 'brands', 'product' => 'products'][$a['p_kind']] ?? null;
             $target = $table === null ? null : find_row($s, $table, (int) $a['p_id']);
@@ -569,7 +583,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             if ($field !== null) { $s['tables']['prices'] = array_values(array_filter($s['tables']['prices'] ?? [], static fn ($r) => $r[$field] !== (int) $a['p_id'])); }
             return null;
         case 'save_bom_template':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             $h = $a['p_header'];
             foreach ($s['tables']['bom_templates'] ?? [] as $t) {
@@ -595,7 +609,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             return ['id' => $row['id'], 'updated_at' => $row['updated_at']];
         case 'compute_quote': case 'save_quote':
-            need_member($who, (int) $a['p_company']);
+            need_member($who, (int) $a['p_company']); if ($fn === 'save_quote') { need_writable($who, (int) $a['p_company']); }
             $in = $a['p_input'];
             $costy = isset($in['default_markup_pct']);
             foreach ($in['boms'] ?? [] as $b) { $costy = $costy || array_key_exists('markup_pct', $b); foreach ($b['items'] ?? [] as $it) { $costy = $costy || array_key_exists('markup_pct', $it) || array_key_exists('unit_cost_override', $it); } }
@@ -631,7 +645,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             foreach ($s['tables']['quotes'] ?? [] as $q) { if ($q['id'] === (int) $a['p_id'] && $q['company_id'] === (int) $a['p_company']) { return quote_json($s, $q, $who); } }
             return null;
         case 'set_quote_status':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
 
             foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
                 if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
@@ -645,7 +659,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'No such quote.');
         case 'create_invoice_from_quote':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
                 if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
@@ -659,7 +673,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'No such quote.');
         case 'restore_quote':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if ($who['role'] !== 'admin') { throw pt(403, 'PT403', 'Only an administrator can restore a voided quote.'); }
             foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
                 if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
@@ -670,7 +684,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'That quote no longer exists.');
         case 'restore_invoice': case 'po_mark_reviewed':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             $isInv = $fn === 'restore_invoice';
             if ($isInv ? $who['role'] !== 'admin' : !can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to do that.'); }
             $tbl = $isInv ? 'invoices' : 'purchase_orders';
@@ -684,7 +698,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'That record no longer exists.');
         case 'get_invoice': case 'update_invoice': case 'record_payment': case 'void_invoice':
-            need_member($who, (int) $a['p_company']);
+            need_member($who, (int) $a['p_company']); if ($fn !== 'get_invoice') { need_writable($who, (int) $a['p_company']); }
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to see invoices.'); }
             $id = (int) ($a['p_id'] ?? $a['p_invoice_id'] ?? 0);
             foreach ($s['tables']['invoices'] ?? [] as $i => $inv) {
@@ -704,11 +718,11 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'No such invoice.');
         case 'void_payment':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             foreach ($s['tables']['invoices'] ?? [] as $i => $inv) {
                 foreach ($inv['payments'] as $pi => $p) {
-                    if ($p['id'] === (int) $a['p_payment_id']) {
+                    if ($p['id'] === (int) $a['p_payment_id'] && $inv['company_id'] === (int) $a['p_company']) {
                         if (isset($p['void_at'])) { throw pt(409, 'PT409', 'That payment is already void.'); }
                         $s['tables']['invoices'][$i]['payments'][$pi]['void_at'] = stamp($s);
                         return $s['tables']['invoices'][$i];
@@ -717,7 +731,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'No such payment.');
         case 'create_po_from_quote':
-            need_member($who, (int) $a['p_company']);
+            need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
             foreach ($s['tables']['quotes'] ?? [] as $q) {
                 if ($q['id'] === (int) $a['p_quote_id'] && $q['company_id'] === (int) $a['p_company']) {
@@ -728,7 +742,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             throw pt(404, 'PT404', 'No such quote.');
         case 'get_purchase_order': case 'void_purchase_order':
-            need_member($who, (int) $a['p_company']);
+            need_member($who, (int) $a['p_company']); if ($fn === 'void_purchase_order') { need_writable($who, (int) $a['p_company']); }
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to see purchase orders.'); }
             foreach ($s['tables']['purchase_orders'] ?? [] as $i => $po) {
                 if ($po['id'] === (int) $a['p_id'] && $po['company_id'] === (int) $a['p_company']) {
@@ -742,7 +756,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             return $fn === 'get_purchase_order' ? null : throw pt(404, 'PT404', 'No such purchase order.');
         case 'dashboard':
             need_member($who, (int) $a['p_company']);
-            $d = ['today' => '2026-10-14', 'quotes' => ['total' => count($s['tables']['quotes'] ?? []), 'open_count' => 0, 'pipeline_value' => 0, 'won_count' => 0, 'won_value' => 0]];
+            $d = ['today' => '2026-10-14', 'quotes' => ['total' => count(array_filter($s['tables']['quotes'] ?? [], static fn ($q) => $q['company_id'] === (int) $a['p_company'] && ($q['status'] ?? '') !== 'void')), 'open_count' => 0, 'pipeline_value' => 0, 'won_count' => 0, 'won_value' => 0]];
             if (can_cost($who) || ($s['cfg']['leak_cost'] ?? false)) { $d['avg_markup_pct'] = 20; $d['invoices'] = ['count' => 0]; }
             return $d;
     }

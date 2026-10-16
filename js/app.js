@@ -6266,6 +6266,8 @@ function _offerDraft(d) {
     if (!d) return;
     var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
     if (!hasItems) { autoSaveClear(); return; }
+    /* an estimate typed in another company never shows here (its customer, prices and ids belong to that company); it is left alone */
+    if (d.bld._cid !== undefined && d.bld._cid !== null && String(d.bld._cid) !== String(CURRENT_COMPANY_ID)) return;
     var dt = new Date(d.ts);
     if (isNaN(dt)) { autoSaveClear(); return; }
     // newer than the last save? (a draft of a quote that was saved afterwards is stale)

@@ -562,7 +562,7 @@
     var cur = inflight[key];
     if (cur && cur.sig === sig) return cur.promise;           /* the same save is already on its way */
     var p = serial(key, function () {
-      return request(method, path, { body: body, quiet: opts.quiet }).then(function (r) {
+      return request(method, path, { body: body, quiet: opts.quiet, headers: opts.headers }).then(function (r) {
         var out = stamp(unwrap(r.data, c.wrap));
         if (isObj(out) && !hasOwn(out, 'id') && hasId) out.id = record.id;
         emit('saved', { entity: entity, record: out, created: isNew, raw: r.data });
@@ -743,6 +743,9 @@
     return request('POST', 'companies/switch', { body: { company_id: isFinite(id) ? Number(id) : id }, noCompany: true }).then(function (r) {
       var nc = normCompanies(r.data, String(id));
       if (S.session) { if (nc.list.length) S.session.companies = nc.list; S.session.activeCompanyId = nc.active !== null ? nc.active : String(id); }
+      /* the bootstrap snapshot (settings, brands, prices, templates ...) is company 1's: it must not be reused for company 2, and a later write of the
+         settings must not be filed under the old company id */
+      if (S.boot && S.session) { S.boot.activeCompanyId = S.session.activeCompanyId; S.boot.settings = null; S.boot.raw = null; if (nc.list.length) S.boot.companies = nc.list; }
       gets = {};
       emit('company', { id: S.session ? S.session.activeCompanyId : String(id) });
       return S.session;
