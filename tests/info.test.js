@@ -21,6 +21,10 @@ eq(Info.lookup('Unit test label *', 'unitpage'), 'The page tip.', 'the page pref
 eq(Info.lookup('unit test label', 'otherpage'), 'A plain tip.', 'another page falls back to the plain key');
 eq(Info.lookup('nothing here', 'x'), null, 'unknown text');
 eq(Info.count() - before, 2, 'empty and non-string tips are ignored');
+Info.add({ 'unit gst @ #%': 'Rate tip.' });
+eq(Info.lookup('Unit GST @ 18%', ''), 'Rate tip.', 'numbers fall back to the # key');
+eq(Info.lookup('Unit GST @ 5.5%', 'x'), 'Rate tip.', 'a decimal number too');
+delete Info._tips['unit gst @ #%'];
 delete Info._tips['unit test label']; delete Info._tips['unitpage|unit test label'];
 
 // lint of the tip files (each registers through a fake Info that records the maps)

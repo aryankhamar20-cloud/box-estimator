@@ -32,7 +32,10 @@
     if (!k) return null;
     var p = page ? norm(page) : '';
     if (p && TIPS[p + '|' + k]) return TIPS[p + '|' + k];
-    return TIPS[k] || null;
+    if (TIPS[k]) return TIPS[k];
+    var g = k.replace(/\d+(?:[.,]\d+)?/g, '#');            // "GST @ 18%" -> "gst @ #%", "Discount (5%)" -> "discount (#%)": one tip serves every number
+    if (g !== k) { if (p && TIPS[p + '|' + g]) return TIPS[p + '|' + g]; if (TIPS[g]) return TIPS[g]; }
+    return null;
   }
   function labelOf(el) {
     // visible text without our own button and without hidden helper text
@@ -41,7 +44,7 @@
     for (var i = 0; i < drop.length; i++) drop[i].parentNode.removeChild(drop[i]);
     return (c.textContent || '').replace(/\s+/g, ' ').trim();
   }
-  function currentPage() { try { return typeof root.PAGE === 'string' ? root.PAGE : ''; } catch (e) { return ''; } }
+  function currentPage() { try { return typeof PAGE === 'string' ? PAGE : (typeof root.PAGE === 'string' ? root.PAGE : ''); } catch (e) { return ''; } }   // PAGE is a top-level let of js/app.js (not a window property)
 
   function decorate(scope) {
     if (!root.document) return 0;
@@ -114,7 +117,7 @@
     }, true);
     root.addEventListener('scroll', function () { if (openBtn) hide(); }, true);
     root.addEventListener('resize', hide);
-    var run = function () { scheduled = 0; decorate(d.body); };
+    var run = function () { scheduled = 0; if (openBtn && !d.body.contains(openBtn)) hide(); decorate(d.body); };   // a re-render may have removed the icon whose tip is open
     var obs = new root.MutationObserver(function (muts) {
       for (var i = 0; i < muts.length; i++) {
         var a = muts[i].addedNodes;
