@@ -64,6 +64,8 @@ input[type=tel], input[type=search], input[type=url], input[type=datetime-local]
 /* hover / focus line: :where() keeps these rules at the lowest specificity, so .is-invalid and the table-cell inputs win without any important flag */
 :where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):hover { border-bottom-color: var(--odoo-gray-400); }
 :where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
+/* the package's boxed fields (sign-in, forced new password: class form-control) keep the Odoo box; the flat line above is for the app's own screens */
+input.form-control, textarea.form-control { min-height: 0; padding: 4px 10px; background-color: var(--odoo-light); border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
 .finp:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 textarea { resize: vertical; min-height: 72px; padding: 3px 0; }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 20px;
