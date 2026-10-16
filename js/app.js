@@ -3253,6 +3253,8 @@ function setBomMargin(idx,val){
     if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
     if(!blank&&n!==+val){ _showClamped(n); toast('Markup is limited to 0-100%','warning'); }
+    var s2Mk=document.getElementById('s2-bom-mk');              // the box must show what is used, also after Tab/click moved the focus (QA-2)
+    if(s2Mk&&idx===BLD.activeBom&&!blank&&+s2Mk.value!==n) s2Mk.value=n;
   }
   updSum();refreshPerBomPrices();autoSaveSchedule();
 }
@@ -3270,8 +3272,8 @@ function setBomQty(idx, val, fromInput) {
   if (!fromInput && qEl && +qEl.value !== newQty) qEl.value = newQty;
   // Sync Step 2 qty inputs if currently on build page
   if (idx === BLD.activeBom && typeof PAGE !== 'undefined' && PAGE === 'build') {
-    var s2Inputs = document.querySelectorAll('[id^="bom-qty-"]');
-    if (s2Inputs.length > idx && +s2Inputs[idx].value !== newQty) s2Inputs[idx].value = newQty;
+    var s2In = document.getElementById('s2-bom-qty');          // Step 2 shows the active BOM only: it must show the quantity that is really used (QA-2)
+    if (s2In && !fromInput && +s2In.value !== newQty) s2In.value = newQty;
   }
   updSum();
   refreshPerBomPrices();
@@ -3809,7 +3811,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+

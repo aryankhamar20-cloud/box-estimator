@@ -1029,6 +1029,28 @@ test('O1-wizard-money-matches-server', async function () {
 });
 
 /* ======================================================================================================== */
+/* A2. what the box shows is what is used (QA-2 finding: Step 2 BOM qty / markup kept the typed text after the clamp)  */
+test('A2-step2-box-shows-what-is-used', async function () {
+  await reset();
+  var page = await newPage('admin');
+  await wizard(page);
+  var cases = [
+    ['input[aria-label="BOM quantity"]', '2.5', function () { return BLD.boms[0].qty; }],
+    ['input[aria-label="BOM quantity"]', '-1', function () { return BLD.boms[0].qty; }],
+    ['input[aria-label="BOM quantity"]', '1e9', function () { return BLD.boms[0].qty; }],
+    ['input[aria-label="BOM markup percent"]', '1e9', function () { return BLD.boms[0].margin; }],
+    ['input[aria-label="BOM markup percent"]', '-4', function () { return BLD.boms[0].margin; }],
+    ['input[aria-label="BOM markup percent"]', '1.005', function () { return BLD.boms[0].margin; }]
+  ];
+  for (var c of cases) {
+    await typeInto(page, c[0], c[1]);
+    var shown = await page.$eval(c[0], function (e) { return e.value; }), used = await page.evaluate(c[2]);
+    check(+shown === used, 'Step 2 ' + c[0].split('"')[1] + ': typed ' + c[1] + ', box shows ' + shown + ', quote uses ' + used, 'box ' + shown + ' vs used ' + used);
+  }
+  await closePage(page);
+});
+
+/* ======================================================================================================== */
 async function main() {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 180000, args: ['--no-sandbox'] });
   var started = Date.now();
