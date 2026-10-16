@@ -15,7 +15,7 @@
   var TIPS = Object.create(null);
   var LABELS = '.kpi-l, .sh-title, th, .mo-field-lbl, .o-login-lbl, label, legend, h2, h3, .lbl, .flbl, .stat-l, [data-info]';
   function addSelectors(sel) { if (typeof sel === 'string' && sel.trim() && LABELS.indexOf(sel.trim()) < 0) LABELS += ', ' + sel.trim(); }   // a tip file may add the label-like classes of its own screens
-  var pop = null, openBtn = null, hoverTimer = null, scheduled = 0;
+  var pop = null, openBtn = null, hoverTimer = null, scheduled = 0, refocusing = false;
 
   function norm(t) {
     return String(t == null ? '' : t).replace(/ /g, ' ').replace(/\s+/g, ' ').replace(/[\s:*?]+$/, '').replace(/^[\s*]+/, '').trim().toLowerCase();
@@ -50,7 +50,9 @@
     }
     return out.replace(/\s+/g, ' ').trim();
   }
-  function currentPage() { try { return typeof PAGE === 'string' ? PAGE : (typeof root.PAGE === 'string' ? root.PAGE : ''); } catch (e) { return ''; } }   // PAGE is a top-level let of js/app.js (not a window property)
+  function currentPage() {
+    try { var lf = root.document && root.document.getElementById('sl-form'); if (lf && lf.getBoundingClientRect().width > 0) return 'login'; } catch (e) { /* ignore */ }   // the sign-in / forced-new-password screens keep the old PAGE value
+    try { return typeof PAGE === 'string' ? PAGE : (typeof root.PAGE === 'string' ? root.PAGE : ''); } catch (e) { return ''; } }   // PAGE is a top-level let of js/app.js (not a window property)
 
   function decorate(scope) {
     if (!root.document) return 0;
@@ -117,9 +119,13 @@
       var b = onBtn(e.target); if (!b) return;
       root.clearTimeout(hoverTimer); if (b === openBtn) hoverTimer = root.setTimeout(hide, 120);
     });
-    d.addEventListener('focusin', function (e) { var b = onBtn(e.target); if (b) show(b); else if (openBtn && !(e.target.closest && e.target.closest('.info-pop'))) hide(); });
+    d.addEventListener('focusin', function (e) {
+      var b = onBtn(e.target);
+      if (b) { var kb = true; try { kb = b.matches(':focus-visible'); } catch (x) { kb = true; } if (kb && !refocusing) show(b); }   // a script that focuses the icon (after Esc) or a dialog that focuses its first control must not pop a tip
+      else if (openBtn && !(e.target.closest && e.target.closest('.info-pop'))) hide();
+    });
     d.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && openBtn) { var b = openBtn; hide(); try { b.focus(); } catch (x) { /* gone */ } e.stopPropagation(); }
+      if (e.key === 'Escape' && openBtn) { var b = openBtn; hide(); refocusing = true; try { b.focus(); } catch (x) { /* gone */ } refocusing = false; e.stopPropagation(); }
     }, true);
     root.addEventListener('scroll', function () { if (openBtn) hide(); }, true);
     root.addEventListener('resize', hide);

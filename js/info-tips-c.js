@@ -33,7 +33,7 @@
     'password': 'Your own password. Use Show to check what you typed. If you forgot it, ask your administrator to reset it. You are signed out after 12 hours, or 120 minutes without use.',
     'choose a new password': 'Your administrator gave you a temporary password. Choose your own now: at least 8 characters. You cannot use the system until you do.',
     'temporary password': 'The password your administrator gave you. You only need it once, to prove it is you.',
-    'users|temporary password': 'The first password you give the person. Use Generate for a strong one. At least 8 characters. They must replace it when they first sign in.',
+    'users|temporary password': 'The first password you give the person. Use Generate for a strong one. 8 to 72 characters. They must replace it when they first sign in.',
 
     /* ---------- name menu and Change password ---------- */
     'change password': 'Change the password you sign in with. It is the same password as MySolar 360, so it changes there too.',
@@ -62,7 +62,7 @@
     'edit user': 'Change a person\'s name, role and companies, reset their password or deactivate them. Users are never deleted.',
     'users|account': 'Reset password gives the person a new temporary password. Deactivate stops them from signing in; their quotes and history stay.',
     'reset password': 'Give the person a new temporary password, shown to you once. They must replace it when they sign in. It also changes their MySolar 360 password.',
-    'users|new password': 'The new temporary password for this person. Use Generate for a strong one. At least 8 characters. You will see it once after saving.',
+    'users|new password': 'The new temporary password for this person. Use Generate for a strong one. 8 to 72 characters. You will see it once after saving.',
     'user created': 'The person can now sign in. The temporary password is shown only now and is not saved anywhere, so pass it on privately.',
     'password reset': 'The new temporary password is shown only now and is not saved anywhere, so pass it on privately.',
 

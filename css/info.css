@@ -16,3 +16,6 @@ th .info-i { margin-left: 4px; }
 [data-theme="dark"] .info-i:hover, [data-theme="dark"] .info-i:focus-visible, [data-theme="dark"] .info-i[aria-expanded="true"] { color: #fff; border-color: #fff; background: rgba(255, 255, 255, .14); }
 .net-pay .info-i, .sum-total .info-i { color: #fff; border-color: rgba(255, 255, 255, .85); }
 @media print { .info-i, .info-pop { display: none !important; } }
+
+.net-pay-v, .sum-v, .net-pay .mono { white-space: nowrap; }
+.net-pay .info-i, .sum-total .info-i { margin-left: 4px; }

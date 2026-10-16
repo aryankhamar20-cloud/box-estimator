@@ -2713,7 +2713,7 @@ function openMo(a, b, c, d) {
   _okBtn.style.display = ok ? '' : 'none';
   _okBtn.textContent = 'Save';                    // a dialog that wants another label (Add user, Reset password) sets it after openMo; never keep the last dialog's label
   setTimeout(function(){
-    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
+    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not(.info-i):not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
     if(el)el.focus();
   },60);
 }
