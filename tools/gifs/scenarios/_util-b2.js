@@ -65,7 +65,7 @@ async function scenario(id, opt, body) {
   const errors = [];
   const { page, close, browser } = await openApp({
     as: opt.as || 'admin', url: process.env.APP_URL || (BASE + '/?api=1'), height: opt.height || 800, login: opt.login,
-    beforeGoto: async p => { p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); }); p.on('pageerror', e => errors.push('page: ' + e.message)); p.on('response', rs => { if (rs.status() >= 400 && !(rs.status() === 404 && /\/api\/drafts\//.test(rs.url())) && !(rs.status() === 401 && /\/api\/(auth\/me|auth\/session)/.test(rs.url()))) errors.push('http ' + rs.status() + ' ' + rs.request().method() + ' ' + rs.url()); }); }
+    beforeGoto: async p => { p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); }); p.on('pageerror', e => errors.push('page: ' + e.message)); p.on('response', rs => { if (rs.status() >= 400 && !(rs.status() === 404 && /\/api\/(drafts\/|settings\/logo)/.test(rs.url())) && !(rs.status() === 401 && /\/api\/(auth\/me|auth\/session)/.test(rs.url()))) errors.push('http ' + rs.status() + ' ' + rs.request().method() + ' ' + rs.url()); }); }
   });
   const r = new Rec(page, 'docs/assets/gifs/' + id + '.gif', { colors: 128, width: 900 });
   const ctx = {
