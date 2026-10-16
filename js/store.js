@@ -767,6 +767,7 @@
       return d;
     });
   };
+  S.invalidate = function () { epoch++; gets = {}; };        /* the page is being wiped (sign-out): answers of reads still on the way must not refill it */
   S.clearSession = function () { S.session = null; S.boot = null; epoch++; };
   S.can = function (perm) { return !!(S.session && S.session.permissions.indexOf(perm) >= 0); };
 

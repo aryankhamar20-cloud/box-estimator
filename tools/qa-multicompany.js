@@ -505,6 +505,165 @@ test('manager-without-company-2', async function () {
   await s.ctx.close();
 });
 
+
+/* save the estimate in the builder of the company that is open and return the number the server gave it */
+async function saveEstimateIn(page, cid) {
+  await startEstimateIn(page, cid);
+  await page.evaluate(function () { saveQuote(); });
+  await page.waitForFunction('BLD._origId !== undefined && BLD._origId !== null', { timeout: 15000 });
+  await settle(page, 300);
+  var q = await page.evaluate(function () { var q = _byId(DB.quotes, BLD._origId); return { qno: q.qno, id: q.id }; });
+  await page.evaluate(function () { newQuote(true); autoSaveClear(); });
+  return q;
+}
+
+/* 7 ─ profile, logo and numbering follow the company ---------------------------------------------------------------------- */
+test('profile-logo-numbering', async function () {
+  var s = await launchAs('admin'), p = s.page;
+  for (var round = 0; round < 2; round++) {
+    for (var c of [1, 2]) {
+      if ((await active(p)).ui !== String(c)) await uiSwitch(p, c);
+      await showPage(p, 'profile');
+      var pr = await p.evaluate(function () {
+        var vals = Array.prototype.map.call(document.querySelectorAll('#cnt input, #cnt textarea'), function (e) { return e.value; });
+        var imgs = Array.prototype.filter.call(document.querySelectorAll('#cnt img'), function (e) { return /^data:image/.test(e.getAttribute('src') || ''); }).length;
+        return { vals: vals.join(' | '), logoInPage: imgs, coName: CO.name, coTag: CO.tagline, logoData: (CO.logoData || '').length, hdr: document.getElementById('hd-company-name').textContent.trim() };
+      });
+      var other = c === 1 ? 'ZZC2' : 'ZZC1';
+      check('settings/profile', 'company ' + c + ' (round ' + (round + 1) + '): the profile shows its own tagline "ZZC' + c + ' Tagline" and nothing of ' + other, pr.vals.indexOf('ZZC' + c + ' Tagline') >= 0 && pr.vals.indexOf(other) < 0 && String(pr.coTag).indexOf(other) < 0, JSON.stringify(pr).slice(0, 300));
+      check('files', 'company ' + c + ': the logo is ' + (c === 1 ? 'present' : 'absent') + ' (CO.logoData ' + pr.logoData + ' chars, ' + pr.logoInPage + ' logo images on the page)', c === 1 ? pr.logoData > 0 : (pr.logoData === 0 && pr.logoInPage === 0), JSON.stringify(pr).slice(0, 200));
+    }
+  }
+  // numbering: each company's next quote carries ITS prefix and continues ITS own series
+  var n1 = await (async function () { await uiSwitch(p, 1); return saveEstimateIn(p, 1); })();
+  var n2 = await (async function () { await uiSwitch(p, 2); return saveEstimateIn(p, 2); })();
+  var n1b = await (async function () { await uiSwitch(p, 1); return saveEstimateIn(p, 1); })();
+  check('numbering', 'company 1 (prefix AAA, the 2 older quotes were made under Q): the next quotes are AAA-0001 then AAA-0002, one counter per prefix: got ' + n1.qno + ' then ' + n1b.qno, n1.qno === 'AAA-0001' && n1b.qno === 'AAA-0002', n1.qno + ' ' + n1b.qno);
+  check('numbering', 'company 2 (prefix BBB) starts its own series at BBB-0001 although company 1 is at AAA-0002: got ' + n2.qno, n2.qno === 'BBB-0001', n2.qno);
+  check('UI switch', 'no page error', p.__errors.length === 0, p.__errors.join(' | '));
+  await s.ctx.close();
+});
+
+/* 8 ─ a company made through the screen is empty, numbers on its own, and can be archived and restored ----------------------- */
+test('new-company-and-archive', async function () {
+  var s = await launchAs('admin'), p = s.page;
+  var mgr = await launchWith('manager@mock.test', 'mock-manager-pass-1');           // a manager of 1 + 2 who has the app open meanwhile
+  // create through the dropdown
+  await p.evaluate(function () { var b = document.querySelector('.hd-company-chip'); if (b) b.click(); }); await sleep(150);
+  var clicked = await p.evaluate(function () { var b = document.querySelector('#co-dd .co-dd-add'); if (!b) return false; b.click(); return true; });
+  check('new company', 'the admin sees "+ Add Company" in the switcher', clicked, 'no button');
+  await p.waitForSelector('#cof-name', { visible: true, timeout: 8000 });
+  await p.type('#cof-name', 'ZZC3 New Company');
+  await p.evaluate(function () { moOk(); }); await sleep(900); await settle(p);
+  var lst = await p.evaluate(function () { return COMPANIES.map(function (c) { return c.id + ':' + c.name + (c.archived ? ':archived' : ''); }); });
+  check('new company', 'the new company is in the list: ' + JSON.stringify(lst), lst.length === 3 && /ZZC3 New Company/.test(lst[2]), JSON.stringify(lst));
+  await uiSwitch(p, 3);
+  var ids = await p.evaluate(function () { return CURRENT_COMPANY_ID; });
+  // empty on every page
+  var problems = await tour(p, 3, 'new company ZZC3', { aspect: 'new company' });
+  var counts = await p.evaluate(function () {
+    return { customers: DB.customers.length, quotes: DB.quotes.length, invoices: DB.invoices.length, purchases: DB.purchases.length, pricelists: DB.pricelists.length, templates: DB.boms.length,
+      brands: DB.brands.length, products: DB.products.length, prices: Object.keys(DB.prices || {}).length, activity: DB.activity.length, units: DB.units.length, dashTotal: SrvSales.dash && SrvSales.dash.quotes && SrvSales.dash.quotes.total };
+  });
+  var allZero = ['customers', 'quotes', 'invoices', 'purchases', 'pricelists', 'templates', 'brands', 'products', 'prices'].every(function (k) { return counts[k] === 0; }) && (counts.dashTotal === 0);
+  check('new company', 'the new company starts EMPTY: ' + JSON.stringify(counts), allZero, JSON.stringify(counts));
+  await showPage(p, 'profile');
+  var prof = await p.evaluate(function () { return { vals: Array.prototype.map.call(document.querySelectorAll('#cnt input, #cnt textarea'), function (e) { return e.value; }).join(' | '), logo: (CO.logoData || '').length }; });
+  check('new company', 'its profile has no tagline, address or logo of another company (only its own name)', !/ZZC[12]/.test(prof.vals) && prof.logo === 0, JSON.stringify(prof).slice(0, 250));
+  // masters for it through the API, then the first estimate in the UI
+  var adm = await apiAs('admin', 3);
+  var brand = (await adm.req('POST', 'brands', { name: 'ZZC3 Brand' })).body, prod = (await adm.req('POST', 'products', { name: 'ZZC3 Product' })).body;
+  await adm.req('PUT', 'prices', { cells: [{ brand_id: brand.id, product_id: prod.id, unit_cost: '300' }] });
+  await reloadApp(p);
+  check('new company', 'after a reload the browser is still in the new company and it still shows only its own data', (await active(p)).ui === '3' && foreign(await dumpAll(p), 3).length === 0, JSON.stringify(await active(p)));
+  var first = await saveEstimateIn(p, 3);
+  check('numbering', 'the first quote of the new company is Q-0001 (its own prefix and counter; got ' + first.qno + ')', first.qno === 'Q-0001', first.qno);
+  // the manager (companies 1 + 2) never sees it
+  await reloadApp(mgr.page);
+  var mi = await mgr.page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }); });
+  check('users and roles', 'the manager of companies 1 + 2 does not see the new company in the switcher: ' + JSON.stringify(mi), mi.length === 2 && !mi.some(function (t) { return /ZZC3/.test(t); }), JSON.stringify(mi));
+  // archive it from the Companies page while the admin is inside it
+  await showPage(p, 'companies');
+  await p.evaluate(function () { removeCompany('3'); }); await sleep(500);
+  var dlg = await dialogInfo(p);
+  check('archived', 'archiving asks first (' + dlg.title + ')', dlg.open && dlg.kind === 'ask', JSON.stringify(dlg).slice(0, 200));
+  await askPress(p, 'ok'); await sleep(1500); await settle(p);
+  var st = await p.evaluate(function () { return { cid: CURRENT_COMPANY_ID, items: Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }), archived: COMPANIES.filter(function (c) { return c.archived; }).map(function (c) { return c.name; }) }; });
+  check('archived', 'the archived company disappears from the switcher and the admin who was inside it moves to an active company: ' + JSON.stringify(st), st.cid !== '3' && !st.items.some(function (t) { return /ZZC3/.test(t); }) && st.archived.length === 1, JSON.stringify(st));
+  // read-only: opened directly it can be viewed but not written (server), and the screen drops the write permissions
+  var ro = await p.evaluate(async function () {
+    var r = await Store.switchCompany(3); await Store.me();
+    var perms = Store.session.permissions.slice();
+    var w = await fetch('/api/customers', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': Store.session.csrf, 'X-Estimator-Company': '3' }, body: JSON.stringify({ name: 'ZZC3 write into archived' }) });
+    var rd = await fetch('/api/customers', { credentials: 'same-origin', headers: { 'X-Estimator-Company': '3' } });
+    await Store.switchCompany(1);
+    return { perms: perms, write: w.status, read: rd.status };
+  });
+  check('archived', 'an archived company is read-only: reading works (' + ro.read + '), a write is refused (' + ro.write + '), "quote" and "edit_masters" are gone from the permissions', ro.read === 200 && ro.write === 403 && ro.perms.indexOf('quote') < 0 && ro.perms.indexOf('edit_masters') < 0, JSON.stringify(ro));
+  // restore
+  await uiSwitch(p, 1);
+  await showPage(p, 'companies');
+  await p.evaluate(function () { restoreCompany('3'); }); await sleep(1500); await settle(p);
+  var back = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }).filter(function (t) { return /ZZC3/.test(t); }).length; });
+  check('archived', 'a restored company is in the switcher again', back === 1, back);
+  await uiSwitch(p, 3);
+  var again = await p.evaluate(function () { return { quotes: DB.quotes.map(function (q) { return q.qno; }), writeOk: _userCan('quote') }; });
+  check('archived', 'restored: its data (Q-0001) is still there and it can be written again', again.quotes.length === 1 && again.quotes[0] === 'Q-0001' && again.writeOk === true, JSON.stringify(again));
+  check('UI switch', 'no page error', p.__errors.length === 0 && mgr.page.__errors.length === 0, p.__errors.concat(mgr.page.__errors).join(' | '));
+  await s.ctx.close(); await mgr.ctx.close();
+});
+
+
+/* 9 ─ sign out, sign in as somebody else: nothing is left over --------------------------------------------------------------- */
+async function signOutUi(page) {
+  await page.evaluate(function () { userLogout(); });
+  await page.waitForSelector('#sl-email', { visible: true, timeout: 15000 });
+  await sleep(500);
+}
+test('signout-signin', async function () {
+  var ctx = await newContext(), p = await openPage(ctx);
+  await signIn(p, ACC.admin[0], ACC.admin[1]);
+  await uiSwitch(p, 2);
+  await tour(p, 2, 'admin in company 2 before signing out', { aspect: 'storage' });
+  await startEstimateIn(p, 2);
+  await signOutUi(p);
+  var d = await dumpAll(p);
+  var onLogin = await p.evaluate(function () { return { app: document.getElementById('app').style.display, user: CURRENT_USER }; });
+  check('storage', 'after sign-out the login screen is up, nobody is signed in, the app area is hidden', onLogin.app === 'none' && onLogin.user === null, JSON.stringify(onLogin));
+  check('storage', 'after sign-out localStorage and sessionStorage hold no company data (' + d.lsKeys.join(',') + ')', !/ZZC/.test(d.ls + d.ss), (d.ls + d.ss).match(/.{0,60}ZZC.{0,40}/g));
+  var mem = await p.evaluate(function () { var o = []; Object.keys(DB).forEach(function (k) { if (/ZZC/.test(JSON.stringify(DB[k]))) o.push('DB.' + k); }); if (/ZZC/.test(JSON.stringify(BLD))) o.push('BLD'); if (/ZZC/.test(JSON.stringify(CO))) o.push('CO'); if (typeof SrvSales !== 'undefined' && /ZZC/.test(JSON.stringify(SrvSales.dash))) o.push('SrvSales.dash'); if (Store.boot) o.push('Store.boot'); return o.join(','); });
+  check('storage', 'after sign-out the page memory is wiped (DB, builder, profile, dashboard figures, bootstrap): leftovers = [' + mem + ']', mem === '', mem);
+  // sign in as the plain user (company 1 only) on the same page and watch the first seconds
+  await p.type('#sl-email', ACC.user[0]); await p.type('#sl-pass', ACC.user[1]); await p.keyboard.press('Enter');
+  var seen = {}, t0 = Date.now();
+  while (Date.now() - t0 < 4000) {
+    var snap = await p.evaluate(function () { var m = ''; try { m = JSON.stringify({ DB: DB, CO: CO, d: SrvSales.dash }); } catch (e) { m = ''; } return { text: document.body.innerText, memory: m, html: (document.getElementById('cnt') || {}).innerHTML || '' }; });
+    ['ZZC2'].forEach(function (t) { ['text', 'memory', 'html'].forEach(function (k) { if (snap[k].indexOf(t) >= 0) seen[t + ' in ' + k] = true; }); });
+    await sleep(40);
+  }
+  await settle(p);
+  check('storage', 'while the next person (a plain user of company 1) signs in nothing of the previous session (company 2) appears on screen or in memory: ' + Object.keys(seen).join(', '), Object.keys(seen).length === 0, Object.keys(seen).join(', '));
+  var u = await dumpAll(p), au = await active(p);
+  check('storage', 'the user is in company 1 and sees company 1 only', au.ui === '1' && foreign(u, 1).length === 0, JSON.stringify(au) + foreign(u, 1).join(','));
+  await signOutUi(p);
+  // a manager of 1 + 2 signs in after an admin who last worked in company 2: starts from the manager's own choice (first company), not the admin's
+  await p.type('#sl-email', ACC.manager[0]); await p.type('#sl-pass', ACC.manager[1]); await p.keyboard.press('Enter');
+  await p.waitForFunction('typeof CURRENT_USER !== "undefined" && CURRENT_USER && SrvSales.ready === true', { timeout: 30000 }); await settle(p);
+  var am = await active(p);
+  check('storage', 'a second person (manager of 1 + 2) does not start in the company the previous person (admin) used last (started in ' + am.ui + ')', am.ui === '1', JSON.stringify(am));
+  // the same person gets their own last company back
+  await uiSwitch(p, 2);
+  await signOutUi(p);
+  await p.type('#sl-email', ACC.manager[0]); await p.type('#sl-pass', ACC.manager[1]); await p.keyboard.press('Enter');
+  await p.waitForFunction('typeof CURRENT_USER !== "undefined" && CURRENT_USER && SrvSales.ready === true', { timeout: 30000 }); await settle(p);
+  var am2 = await active(p);
+  check('storage', 'the same person signing in again returns to the company they used last (' + am2.ui + ')', am2.ui === '2', JSON.stringify(am2));
+  var d9 = await dumpAll(p);
+  check('storage', 'the recently-viewed list holds page names only', !/ZZC/.test(d9.ls) && foreign(d9, 2).length === 0, foreign(d9, 2).join(','));
+  check('UI switch', 'no page error', p.__errors.length === 0, p.__errors.join(' | '));
+  await ctx.close();
+});
+
 /* ---------------------------------------------------------------- run */
 (async function () {
   var started = Date.now();
