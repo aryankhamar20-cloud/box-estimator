@@ -435,7 +435,6 @@
     if (m) {
       var u = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
       var ini = SafeUI.initials(u.name);
-      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       var srvMode = typeof _serverMode === 'function' && _serverMode();         // server mode: Change password + Sign out (js/session.js)
       m.innerHTML =
         '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
@@ -447,7 +446,6 @@
         '<div class="dd-sep" role="separator"></div>' +
         (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
         (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
-        '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
         '<div class="dd-sep" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
         '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';

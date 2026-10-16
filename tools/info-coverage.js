@@ -20,12 +20,12 @@ var SCAN = function () {
   var SEL = window.Info ? window.Info.labels() : 'label, th';
   var seen = [], withTip = 0, without = [];
   document.querySelectorAll(SEL).forEach(function (el) {
-    if (el.closest('.info-pop') || el.closest('[hidden]')) return;
+    if (el.closest('.o_info_pop') || el.closest('[hidden]')) return;
     var r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
-    var c = el.cloneNode(true); c.querySelectorAll('.info-i, .sr-only, input, select, textarea, svg, kbd').forEach(function (x) { x.remove(); });
+    var c = el.cloneNode(true); c.querySelectorAll('.o_info_btn, .sr-only, input, select, textarea, svg, kbd').forEach(function (x) { x.remove(); });
     var t = (c.textContent || '').replace(/\s+/g, ' ').trim();
     if (!t || t.length > 80) return;
-    if (el.querySelector(':scope > .info-i')) withTip++; else without.push(t);
+    if (el.querySelector(':scope > .o_info_btn')) withTip++; else without.push(t);
   });
   return { withTip: withTip, without: without };
 };

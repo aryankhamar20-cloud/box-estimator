@@ -116,7 +116,7 @@ t('sign-in with a temporary password opens the blocking dialog first; nothing el
   key.f(ev('k', { ctrlKey: true }));
   key.f(ev('Tab'));
   ok(calls.indexOf('prevent:Escape') >= 0 && calls.indexOf('prevent:k') >= 0 && calls.indexOf('prevent:Tab') >= 0, 'Escape, Ctrl+K and Tab from outside are stopped: ' + calls.join(','));
-  eq(E.reg['mcp-screen'].style.display, 'flex', 'still open');
+  eq(E.reg['mcp-screen'].style.display, 'grid', 'still open');
 });
 
 t('the dialog checks the three fields before any request, and a wrong temporary password keeps it open', async function () {
@@ -132,7 +132,7 @@ t('the dialog checks the three fields before any request, and a wrong temporary 
   eq(E.seen.length, before, 'no request for any of them');
   typeNew(E, 'not-the-temporary-1', MINE); E.run('doMustChange()');
   await waitFor(function () { return /not correct/.test(E.text('mcp-err')); }, 'wrong temporary password');
-  eq(E.reg['mcp-screen'].style.display, 'flex', 'still open');
+  eq(E.reg['mcp-screen'].style.display, 'grid', 'still open');
   eq(E.reg['mcp-cur'].value, '', 'fields are emptied after a try');
   eq(E.run('CURRENT_USER'), null, 'still not in');
 });
@@ -165,7 +165,7 @@ t('Sign out in the dialog ends the session, shows the login screen and frees the
   await waitFor(function () { return /Choose a new password/.test(E.html('mcp-screen')); }, 'dialog');
   E.run('mcpSignOut()');
   await waitFor(function () { return E.reg['mcp-screen'].style.display === 'none'; }, 'dialog closed');
-  await waitFor(function () { return /sl-email/.test(E.html('login-screen')); }, 'login screen');
+  await waitFor(function () { return /sl-email/.test(E.html('auth-screen')); }, 'login screen');
   eq(E.run('Store.session'), null, 'the browser session is gone');
   eq(E.reg['app'].hasAttribute('inert'), false);
   var logout = seenPaths(E).filter(function (p) { return p === 'POST auth/logout'; });
@@ -208,7 +208,7 @@ t('the lock coming up in the middle of a session (any call answered 403 must_cha
   var shell = E.reg['mcp-screen'];
   await E.run('Store.list("customers")').catch(function () {});
   eq(E.run('__mc.length'), 2, 'every gated call raises the event');
-  ok(E.reg['mcp-screen'] === shell && shell.style.display === 'flex', 'the same single dialog');
+  ok(E.reg['mcp-screen'] === shell && shell.style.display === 'grid', 'the same single dialog');
   typeNew(E, TEMP, MINE); E.run('doMustChange()');
   await waitFor(function () { return E.reg['mcp-screen'].style.display === 'none'; }, 'closed after the change');
   eq(E.run('Store.session.mustChange'), false);
@@ -225,7 +225,7 @@ t('if the server could not lift the lock, the dialog says so and stays', async f
   await waitFor(function () { return /Choose a new password/.test(E.html('mcp-screen')); }, 'dialog');
   typeNew(E, TEMP, MINE); E.run('doMustChange()');
   await waitFor(function () { return /could not be unlocked/.test(E.text('mcp-err')); }, 'the honest message');
-  eq(E.reg['mcp-screen'].style.display, 'flex', 'still open');
+  eq(E.reg['mcp-screen'].style.display, 'grid', 'still open');
   eq(E.run('Store.session.mustChange'), true);
 });
 
@@ -237,7 +237,7 @@ t('when the session ends while the dialog is open, the login screen takes over',
   await fetch(base + '/api/_mock/expire', { method: 'POST' });
   typeNew(E, TEMP, MINE); E.run('doMustChange()');
   await waitFor(function () { return E.reg['mcp-screen'].style.display === 'none'; }, 'dialog closed');
-  await waitFor(function () { return /Your session has ended\. Please sign in again\./.test(E.html('login-screen')); }, 'login screen with the sentence');
+  await waitFor(function () { return /Your session has ended\. Please sign in again\./.test(E.html('auth-screen')); }, 'login screen with the sentence');
 });
 
 /* ── CSRF token: memory only ───────────────────────────────────────── */
@@ -299,7 +299,7 @@ t('Store sentences: session ended, forbidden, company changed', async function (
   var gone = await E.run('Store.list("customers")').then(function () { return null; }, function (e) { return { kind: e.kind, status: e.status, message: e.message, shown: E.ctx.Store.messageFor(e) }; });
   eq([gone.kind, gone.status, gone.message, gone.shown], ['unauth', 401, 'Your session has ended. Please sign in again.', 'Your session has ended. Please sign in again.'], 'session ended');
   eq(E.run('CURRENT_USER'), null, 'back to the login screen');
-  ok(E.html('login-screen').indexOf('Your session has ended. Please sign in again.') >= 0, 'the login screen carries the sentence');
+  ok(E.html('auth-screen').indexOf('Your session has ended. Please sign in again.') >= 0, 'the login screen carries the sentence');
   eq(E.run('Store.SESSION_ENDED'), 'Your session has ended. Please sign in again.');
 });
 

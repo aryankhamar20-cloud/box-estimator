@@ -8,7 +8,7 @@ async function hoverInfo(r, page, needle, ms, scope) {
   const h = await page.evaluateHandle((n, sc) => {
     const root = sc ? document.querySelector(sc) || document : document;
     const vis = e => { const b = e.getBoundingClientRect(); return b.width > 2 && b.height > 2 && b.top >= 0 && b.bottom <= innerHeight; };
-    return [...root.querySelectorAll('.info-i')].filter(e => vis(e) && (e.getAttribute('aria-label') || '').toLowerCase().includes(String(n).toLowerCase()))[0] || null;
+    return [...root.querySelectorAll('.o_info_btn')].filter(e => vis(e) && (e.getAttribute('aria-label') || '').toLowerCase().includes(String(n).toLowerCase()))[0] || null;
   }, needle, scope || null);
   if (!h.asElement()) throw new Error('no visible (i) icon for: ' + needle);
   await r.hover(h.asElement(), ms || 3200);

@@ -1,13 +1,6 @@
-/* Demo & instructions page (manual.html), built by tools/build-manual.js. Odoo 20 look: tokens come from css/odoo-tokens.css (loaded first).
-   Light by default; dark follows the app (data-theme set by js/manual.js from the app's ms_theme key) or the system (prefers-color-scheme).
+/* Demo & instructions page (manual.html), built by tools/build-manual.js. Odoo 20 look: tokens come from css/mysolar-ui.css (the shared package, loaded first). Light theme only.
    Everything here is a plain file: the live Content-Security-Policy has no inline script. */
 :root { --m-note: var(--odoo-info-bg-subtle); --m-tip: var(--odoo-success-bg-subtle); --m-warn: var(--odoo-warning-bg-subtle); --m-panel: #fff; --m-soft: #f3ecf1; --m-code: #f1f3f5; --m-btn: var(--odoo-primary); --m-btn-hover: var(--odoo-primary-hover); --m-brand: var(--odoo-primary); --m-hd: var(--odoo-heading-color); --m-tint: var(--odoo-teal-tint); color-scheme: light dark; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { color-scheme: dark; --odoo-link: #02C7B5; --odoo-link-hover: #5FE0D3; --odoo-teal-tint: rgba(2,199,181,.16); --odoo-body-color: #E4E6EB; --odoo-heading-color: #FFFFFF; --odoo-body-bg: #1D1F24; --odoo-border-color: #3C4048; --odoo-input-border-color: #3C4048; --odoo-gray-100: #2E3138; --odoo-gray-200: #353941; --odoo-gray-300: #3C4048; --odoo-gray-600: #9DA3AD;
-    --odoo-secondary-color: #B7BDC6; --m-panel: #262930; --m-soft: #34293a; --m-code: #2E3138; --m-note: #14282a; --m-tip: #15291a; --m-warn: #2e2012; --m-btn: #6B3E66; --m-btn-hover: #7B4775; --m-brand: #D3B2CA; }
-}
-:root[data-theme="dark"] { color-scheme: dark; --odoo-link: #02C7B5; --odoo-link-hover: #5FE0D3; --odoo-teal-tint: rgba(2,199,181,.16); --odoo-body-color: #E4E6EB; --odoo-heading-color: #FFFFFF; --odoo-body-bg: #1D1F24; --odoo-border-color: #3C4048; --odoo-input-border-color: #3C4048; --odoo-gray-100: #2E3138; --odoo-gray-200: #353941; --odoo-gray-300: #3C4048; --odoo-gray-600: #9DA3AD;
-  --odoo-secondary-color: #B7BDC6; --m-panel: #262930; --m-soft: #34293a; --m-code: #2E3138; --m-note: #14282a; --m-tip: #15291a; --m-warn: #2e2012; --m-btn: #6B3E66; --m-btn-hover: #7B4775; --m-brand: #D3B2CA; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }

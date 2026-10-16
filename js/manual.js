@@ -6,8 +6,6 @@
   var root = document.documentElement;
   root.classList.add('js');
 
-  /* theme: the app keeps the choice under ms_theme ("dark" / "light"); without it the system setting decides (css/manual.css) */
-  try { var th = localStorage.getItem('ms_theme'); if (th === 'dark' || th === 'light') root.setAttribute('data-theme', th); } catch (e) { /* storage blocked: follow the system */ }
 
   function init() {
     var q = function (s, c) { return (c || document).querySelector(s); };

@@ -56,11 +56,11 @@ fs.unlinkSync(path.join(TMP, 'docs/manual/09-bad.md'));
 /* ---------- 3. the committed page and the live CSP ---------- */
 const cspConf = fs.readFileSync(path.join(REPO, 'deploy/nginx/snippets/estimator-security-headers.conf'), 'utf8');
 const CSP = (/add_header Content-Security-Policy "([^"]+)"/.exec(cspConf) || [])[1];
-check('the live Content-Security-Policy is found (no unsafe-inline for scripts, img-src self data: blob:)', !!CSP && /script-src 'self' 'sha256-/.test(CSP) && !/(^|; )script-src [^;]*unsafe-inline/.test(CSP) && /img-src 'self' data: blob:/.test(CSP));
+check('the live Content-Security-Policy is found (no unsafe-inline for scripts, img-src self data: blob:)', !!CSP && /script-src 'self';/.test(CSP) && !/(^|; )script-src [^;]*unsafe-inline/.test(CSP) && /img-src 'self' data: blob:/.test(CSP));
 const real = fs.existsSync(path.join(REPO, 'manual.html')) ? fs.readFileSync(path.join(REPO, 'manual.html'), 'utf8') : '';
 check('the committed manual.html exists, has no inline script and no leftover marker', real.length > 1000 && (real.match(/<script\b/g) || []).length === 1 && !/<[a-z][^>]*\son[a-z]+\s*=/i.test(real) && !/<!--\s*(gif|gallery)/.test(real));
 const sha1 = f => require('crypto').createHash('sha1').update(fs.readFileSync(path.join(REPO, f))).digest('hex').slice(0, 8);
-const stale = ['css/odoo-tokens.css', 'css/manual.css', 'js/manual.js'].filter(f => real.indexOf(f + '?v=' + sha1(f)) < 0);
+const stale = ['css/mysolar-ui.css', 'css/manual.css', 'js/manual.js'].filter(f => real.indexOf(f + '?v=' + sha1(f)) < 0);
 check('the committed manual.html carries the current ?v= stamps of its css/js (else run: node tools/build-manual.js)', !stale.length, stale.join(', '));
 const jsText = fs.readFileSync(path.join(REPO, 'js/manual.js'), 'utf8');
 check('js/manual.js uses no eval / new Function / document.write / fetch (it calls no API)', !/\beval\s*\(|new Function|document\.write|\bfetch\s*\(|XMLHttpRequest/.test(jsText));
@@ -173,13 +173,11 @@ async function browserChecks() {
       check(L + 'no console errors, no failed requests, no CSP violation', msgs.length === 0, msgs.slice(0, 3).join(' | '));
       await ctx.close();
     }
-    /* light and dark: the app's own choice (ms_theme) and the system setting */
-    const colour = async (opts) => { const { p, msgs, ctx } = await openPage(b, base, 1280, opts); const c = await p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, ink: getComputedStyle(document.body).color, theme: document.documentElement.getAttribute('data-theme') })); await ctx.close(); return Object.assign(c, { msgs }); };
-    const light = await colour({ scheme: 'light' }), dark = await colour({ theme: 'dark', scheme: 'light' }), sys = await colour({ scheme: 'dark' }), forcedLight = await colour({ theme: 'light', scheme: 'dark' });
+    /* light theme only: the page background is the Odoo grey whatever the system setting says */
+    const colour = async (opts) => { const { p, ctx } = await openPage(b, base, 1280, opts); const c = await p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor })); await ctx.close(); return c; };
+    const light = await colour({ scheme: 'light' }), sysDark = await colour({ scheme: 'dark' });
     check('light: page background is the Odoo grey', light.bg === 'rgb(248, 249, 250)', light.bg);
-    check('dark by the app (ms_theme=dark) wins over a light system', dark.theme === 'dark' && dark.bg === 'rgb(29, 31, 36)', dark.bg);
-    check('dark by the system setting when the app has no choice', sys.bg === 'rgb(29, 31, 36)' && sys.theme === null, sys.bg);
-    check('light chosen in the app wins over a dark system', forcedLight.theme === 'light' && forcedLight.bg === 'rgb(248, 249, 250)', forcedLight.bg);
+    check('light only: a dark system setting does not darken the page', sysDark.bg === 'rgb(248, 249, 250)', sysDark.bg);
     /* print */
     const pr = await openPage(b, base, 1280);
     await pr.p.emulateMediaType('print');

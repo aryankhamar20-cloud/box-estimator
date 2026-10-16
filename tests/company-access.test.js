@@ -91,7 +91,7 @@ function makeEnv() {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'login-users', 'login-pin-section', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
-           'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'hd-company-name', 'hd-user-name', 'hd-user-role', 'hd-user-avatar', 'app', 'login-screen']);
+           'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'hd-company-name', 'hd-user-name', 'hd-user-role', 'hd-user-avatar', 'app', 'auth-screen']);
   var E = {
     ctx: ctx, reg: reg, store: store, doc: doc, checked: checked,
     run: function (code) { return vm.runInContext(code, ctx); },

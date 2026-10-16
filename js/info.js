@@ -42,7 +42,7 @@
     var out = '', w = root.document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */, null), n;
     while ((n = w.nextNode())) {
       var p = n.parentElement;
-      if (!p || (p.closest && p.closest('.info-i, .sr-only, select, textarea, svg, kbd'))) continue;
+      if (!p || (p.closest && p.closest('.o_info_btn, .sr-only, select, textarea, svg, kbd'))) continue;
       var cs = root.getComputedStyle(p);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       var hid = false; for (var q = p; q && q !== el; q = q.parentElement) { var s2 = root.getComputedStyle(q); if (s2.display === 'none' || s2.visibility === 'hidden') { hid = true; break; } }
@@ -61,8 +61,8 @@
     if (scope && scope.matches && scope.matches(LABELS)) { list = [scope].concat([].slice.call(list)); }
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
-      if (el.__infoDone === true && el.querySelector(':scope > .info-i')) continue;
-      if (el.closest('.info-pop') || el.querySelector(':scope > .info-i')) { el.__infoDone = true; continue; }
+      if (el.__infoDone === true && el.querySelector(':scope > .o_info_btn')) continue;
+      if (el.closest('.o_info_pop') || el.querySelector(':scope > .o_info_btn')) { el.__infoDone = true; continue; }
       var explicit = el.getAttribute('data-info');
       if (explicit === '') { el.__infoDone = true; continue; }
       var label = labelOf(el);
@@ -70,8 +70,8 @@
       var tip = lookup(explicit != null ? explicit : label, page);
       if (!tip) continue;
       var b = root.document.createElement('button');
-      b.type = 'button'; b.className = 'info-i'; b.setAttribute('aria-label', 'About ' + label); b.setAttribute('aria-expanded', 'false');
-      b.setAttribute('data-tip', tip); b.textContent = 'i';
+      b.type = 'button'; b.className = 'o_info_btn'; b.setAttribute('aria-label', 'About ' + label); b.setAttribute('aria-expanded', 'false');
+      b.setAttribute('data-tip', tip);
       el.appendChild(b); el.__infoDone = true; made++;
     }
     return made;
@@ -80,7 +80,7 @@
   function ensurePop() {
     if (pop) return pop;
     pop = root.document.createElement('div');
-    pop.id = 'info-pop'; pop.className = 'info-pop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
+    pop.id = 'info-pop'; pop.className = 'o_info_pop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
     root.document.body.appendChild(pop);
     return pop;
   }
@@ -89,7 +89,7 @@
     if (openBtn && openBtn !== btn) openBtn.setAttribute('aria-expanded', 'false');
     openBtn = btn;
     p.textContent = btn.getAttribute('data-tip') || '';
-    p.hidden = false; p.style.left = '0px'; p.style.top = '0px';
+    p.hidden = false; p.style.position = 'fixed'; p.style.left = '0px'; p.style.top = '0px';
     btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'info-pop');
     var r = btn.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, vw = root.innerWidth, vh = root.innerHeight, m = 8;
     var left = Math.max(m, Math.min(r.left + r.width / 2 - w / 2, vw - w - m));
@@ -101,7 +101,7 @@
     if (openBtn) { openBtn.setAttribute('aria-expanded', 'false'); openBtn.removeAttribute('aria-describedby'); }
     openBtn = null;
   }
-  function onBtn(t) { return t && t.closest ? t.closest('.info-i') : null; }
+  function onBtn(t) { return t && t.closest ? t.closest('.o_info_btn') : null; }
 
   function wire() {
     var d = root.document;
@@ -109,7 +109,7 @@
     d.addEventListener('click', function (e) {
       var b = onBtn(e.target);
       if (b) { e.stopPropagation(); e.preventDefault(); if (openBtn === b && pop && !pop.hidden) hide(); else show(b); return; }
-      if (pop && !pop.hidden && !(e.target.closest && e.target.closest('.info-pop'))) hide();
+      if (pop && !pop.hidden && !(e.target.closest && e.target.closest('.o_info_pop'))) hide();
     }, true);
     d.addEventListener('mouseover', function (e) {
       var b = onBtn(e.target); if (!b) return;
@@ -122,7 +122,7 @@
     d.addEventListener('focusin', function (e) {
       var b = onBtn(e.target);
       if (b) { var kb = true; try { kb = b.matches(':focus-visible'); } catch (x) { kb = true; } if (kb && !refocusing) show(b); }   // a script that focuses the icon (after Esc) or a dialog that focuses its first control must not pop a tip
-      else if (openBtn && !(e.target.closest && e.target.closest('.info-pop'))) hide();
+      else if (openBtn && !(e.target.closest && e.target.closest('.o_info_pop'))) hide();
     });
     d.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && openBtn) { var b = openBtn; hide(); refocusing = true; try { b.focus(); } catch (x) { /* gone */ } refocusing = false; e.stopPropagation(); }
@@ -133,7 +133,7 @@
     var obs = new root.MutationObserver(function (muts) {
       for (var i = 0; i < muts.length; i++) {
         var a = muts[i].addedNodes;
-        for (var j = 0; j < a.length; j++) { var n = a[j]; if (n.nodeType === 1 && !(n.classList && (n.classList.contains('info-i') || n.classList.contains('info-pop')))) { if (!scheduled) scheduled = root.setTimeout(run, 120); return; } }
+        for (var j = 0; j < a.length; j++) { var n = a[j]; if (n.nodeType === 1 && !(n.classList && (n.classList.contains('o_info_btn') || n.classList.contains('o_info_pop')))) { if (!scheduled) scheduled = root.setTimeout(run, 120); return; } }
       }
     });
     obs.observe(d.body, { childList: true, subtree: true });

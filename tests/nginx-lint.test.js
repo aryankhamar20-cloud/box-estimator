@@ -26,9 +26,9 @@ var MUT = [
   ['HSTS with includeSubDomains', 'headers', 'max-age=300"', 'max-age=300; includeSubDomains"', 'includeSubDomains'],
   ['HSTS with preload', 'headers', 'max-age=300"', 'max-age=300; preload"', 'preload'],
   ['HSTS gone', 'headers', 'add_header Strict-Transport-Security "max-age=300" always;', '', 'Strict-Transport-Security is missing'],
-  ["CSP with 'unsafe-eval'", 'headers', "script-src 'self' 'sha256", "script-src 'self' 'unsafe-eval' 'sha256", "unsafe-eval"],
-  ["CSP with 'unsafe-inline' in script-src", 'headers', "script-src 'self' 'sha256", "script-src 'self' 'unsafe-inline' 'sha256", "script-src must not have"],
-  ['CSP with a stale hash', 'headers', "sha256-699w", "sha256-AAAA", 'inline script'],
+  ["CSP with 'unsafe-eval'", 'headers', "script-src 'self';", "script-src 'self' 'unsafe-eval';", "unsafe-eval"],
+  ["CSP with 'unsafe-inline' in script-src", 'headers', "script-src 'self';", "script-src 'self' 'unsafe-inline';", "script-src must not have"],
+  ['CSP with a hash for a script that does not exist', 'headers', "script-src 'self';", "script-src 'self' 'sha256-AAAA';", 'inline script'],
   ['CSP without frame-ancestors', 'headers', " frame-ancestors 'none';", '', 'frame-ancestors'],
   ['CSP without object-src', 'headers', " object-src 'none';", '', 'object-src'],
   ['CSP with an external origin', 'headers', "font-src 'self'; connect-src 'self';", "font-src 'self'; connect-src 'self' https://evil.example;", 'connect-src'],
@@ -81,9 +81,9 @@ MUT.forEach(function (m) {
   });
 });
 
-t('the CSP hash follows index.html: an edited inline script is noticed', function () {
-  var html = real.indexHtml.replace("setAttribute('data-theme',t)", "setAttribute('data-theme', t)");
-  ok(html !== real.indexHtml, 'the inline script text changed in this test');
+t('the CSP hash follows index.html: an inline script that appears is noticed (index.html has none now)', function () {
+  var html = real.indexHtml.replace('</head>', '<script>window.x=1;</script></head>');
+  ok(html !== real.indexHtml, 'an inline script was added in this test');
   var f = lint.lint(real.files, { indexHtml: html });
   ok(f.some(function (x) { return /inline script|stale hash/.test(x); }), 'a changed inline script must be reported: ' + f.join(' | '));
 });

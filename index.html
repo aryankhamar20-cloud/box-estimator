@@ -1,25 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F8F9FA" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1D1F24" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F8F9FA">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Box Estimator — MY SOLAR</title>
-<script>(function(){try{var t=localStorage.getItem('ms_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <meta name="description" content="MY SOLAR Box Estimator 360 &mdash; Solar ACDB/DCDB box quoting and BOM management">
-<link rel="stylesheet" href="css/odoo-tokens.css?v=849a1606">
-<link rel="stylesheet" href="css/theme.css?v=6904d678">
+<link rel="stylesheet" href="css/mysolar-ui.css?v=8316929a">
+<link rel="stylesheet" href="css/app-estimator.css?v=bf8d74c3">
 <link rel="stylesheet" href="css/base.css?v=a4caebde">
-<link rel="stylesheet" href="css/shell.css?v=e879e159">
+<link rel="stylesheet" href="css/shell.css?v=8a6ef883">
 <link rel="stylesheet" href="css/components.css?v=72d64ef6">
 <link rel="stylesheet" href="css/overrides.css?v=e307a6f6">
 <link rel="stylesheet" href="css/dialogs.css?v=5ee3c2d3">
 <link rel="stylesheet" href="css/masters-ui.css?v=22b1ddac">
-<link rel="stylesheet" href="css/info.css?v=200f98f3">
 </head>
 <body>
 <div id="app">
@@ -66,7 +63,6 @@
       <button class="hd-btn" onclick="toggleRecentPanel()" title="Recently viewed" aria-label="Recently viewed" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3 3v3.5h3.5"/><path d="M10 6.5V10l2.5 1.5"/></svg></button>
       <div id="recent-dd" role="menu" aria-label="Recently viewed"></div>
     </div>
-    <button class="hd-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/></svg></button>
     <div class="o-hide-m">
       <button class="hd-btn" id="sftr-help-btn" onclick="toggleHelp(event)" title="Help" aria-label="Help" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.3"/><path d="M10 14.2v.3"/></svg></button>
       <div id="help-menu" role="menu" aria-label="Help">
@@ -209,18 +205,18 @@
 <script src="js/store.js?v=2cf6dcf1"></script>
 <script src="js/totals.js?v=a6b4677f"></script>
 <script src="js/sales-utils.js?v=3ddff86e"></script>
-<script src="js/app.js?v=123debe3"></script>
+<script src="js/app.js?v=a26b37d7"></script>
 <script src="js/storage.js?v=865bc824"></script>
 <script src="js/masters.js?v=b0e557f4"></script>
 <script src="js/pricelist.js?v=b2a03b65"></script>
 <script src="js/customers.js?v=379c52d4"></script>
-<script src="js/session.js?v=172d3080"></script>
+<script src="js/session.js?v=df4ea5b3"></script>
 <script src="js/srv-customers.js?v=65516145"></script>
 <script src="js/srv-masters.js?v=1c9d67a1"></script>
 <script src="js/srv-sales.js?v=15596300"></script>
 <script src="js/srv-export.js?v=0f56dffe"></script>
-<script src="js/shell.js?v=144c8b97"></script>
-<script src="js/info.js?v=593e6e21"></script>
+<script src="js/shell.js?v=26f4f0cd"></script>
+<script src="js/info.js?v=77f8fe63"></script>
 <script src="js/info-tips-a.js?v=de4f6ce6"></script>
 <script src="js/info-tips-b.js?v=3eb9deb3"></script>
 <script src="js/info-tips-c.js?v=de7a5499"></script>

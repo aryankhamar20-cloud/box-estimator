@@ -77,7 +77,7 @@ module.exports = async function (page, visit) {
   // the screens that exist only before sign-in (the page behind them is hidden by the app itself)
   await closeAll();
   await state('sign-in screen', function () { showServerLogin(''); });
-  await ev(function () { var l = document.getElementById('login-screen'); if (l) l.style.display = 'none'; var a = document.getElementById('app'); if (a) a.style.display = ''; document.body.classList.remove('o-login-open'); });
+  await ev(function () { var l = document.getElementById('auth-screen'); if (l) l.style.display = 'none'; var a = document.getElementById('app'); if (a) a.style.display = ''; document.body.classList.remove('o-login-open'); });
   await state('forced new password', function () { showMustChange(function () {}, function () {}); });
   await ev(function () { closeMustChange(false); var a = document.getElementById('app'); if (a) a.style.display = ''; });
 };

@@ -7,7 +7,7 @@ async function infoIcon(page, text, scope) {
   const h = await page.evaluateHandle((t, sc) => {
     const want = t.toLowerCase(), root = sc ? document.querySelector(sc) : document;
     if (!root) return null;
-    return [...root.querySelectorAll('.info-i')].find(b => {
+    return [...root.querySelectorAll('.o_info_btn')].find(b => {
       const r = b.getBoundingClientRect();
       return r.width > 2 && r.height > 2 && (b.getAttribute('aria-label') || '').toLowerCase().includes(want);
     });

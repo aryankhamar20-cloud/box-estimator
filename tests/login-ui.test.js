@@ -140,7 +140,7 @@ function mockPost(p, body) { return fetch(base + '/api/_mock/' + p, { method: 'P
 t('login screen: email + password form in markup, labelled, escaped message, NO PIN, no account cards', function () {
   var E = serverEnv();
   E.run('showLoginScreen()');
-  var h = E.html('login-screen');
+  var h = E.html('auth-screen');
   ok(/<label[^>]*for="sl-email"[^>]*>Email<\/label>/.test(h) && /<label[^>]*for="sl-pass"[^>]*>Password<\/label>/.test(h), 'labels');
   ok(/id="sl-email"[^>]*type="email"/.test(h) || /type="email"[^>]*id="sl-email"/.test(h), 'email input');
   ok(/autocomplete="username"/.test(h) && /autocomplete="current-password"/.test(h), 'autocomplete hints for password managers');
@@ -148,7 +148,7 @@ t('login screen: email + password form in markup, labelled, escaped message, NO 
   ok(!/PIN/i.test(h) && !/login-pin/.test(h) && !/lu-card/.test(h) && !/Choose your account/.test(h), 'PIN prototype elements in the server login');
   ok(E.hidden('sl-caps') && E.hidden('sl-err') && E.hidden('sl-msg'), 'hints start hidden');
   E.run('showServerLogin("<img src=x onerror=alert(1)> & \\"quoted\\"")');
-  h = E.html('login-screen');
+  h = E.html('auth-screen');
   ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('&quot;quoted&quot;') >= 0, 'message not escaped: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 160));
   ok(!E.hidden('sl-msg'), 'message shown');
   eq(E.run('document.getElementById("app").style.display'), 'none');
@@ -181,7 +181,7 @@ t('password field: Show/Hide toggles type, label and aria-pressed; caps-lock hin
   E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'text'); eq(E.text('sl-toggle'), 'Hide'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'true'); eq(E.reg['sl-toggle'].getAttribute('aria-label'), 'Hide password');
   E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'password'); eq(E.text('sl-toggle'), 'Show'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'false');
   E.ctx.__capsOn = { getModifierState: function (k) { return k === 'CapsLock'; } }; E.ctx.__capsOff = { getModifierState: function () { return false; } };
-  E.run('slCaps(__capsOn)'); ok(!E.hidden('sl-caps'), 'caps hint should show'); ok(/id="sl-caps"[^>]*>Caps Lock is on\./.test(E.html('login-screen')), 'caps hint text');
+  E.run('slCaps(__capsOn)'); ok(!E.hidden('sl-caps'), 'caps hint should show'); ok(/id="sl-caps"[^>]*>Caps Lock is on\./.test(E.html('auth-screen')), 'caps hint text');
   E.run('slCaps(__capsOff)'); ok(E.hidden('sl-caps'), 'caps hint should hide');
   eq(E.run('slForgot({ preventDefault: function () {} })'), false);
   ok(/administrator/i.test(E.text('sl-err')) && !E.hidden('sl-err'));
@@ -199,7 +199,7 @@ t('sign in as each role: CURRENT_USER from the server (no PIN, no local user lis
         ok(E.run('Array.isArray(CURRENT_USER.permissions)'), 'permission list');
         eq(E.run('_userCan("view_cost")'), r[0] !== 'user'); eq(E.run('_userCan("manage_users")'), r[0] === 'admin');
         eq(E.run('USERS.length'), 0, 'no local user list'); eq(E.run('_usersState'), 'server');
-        eq(E.run('document.getElementById("login-screen").style.display'), 'none'); eq(E.run('document.getElementById("app").style.display'), '');
+        eq(E.run('document.getElementById("auth-screen").style.display'), 'none'); eq(E.run('document.getElementById("app").style.display'), '');
         eq(E.text('hd-user-name'), r[0] === 'admin' ? 'Asha Admin' : r[0] === 'manager' ? 'Manoj Manager' : 'Uma User');
         eq(Object.keys(E.store).filter(function (k) { return /^ms_(users|session|companies)$/.test(k); }), [], 'user/session/company lists must not be written in server mode');
         ok(E.toasts().some(function (m) { return /Welcome/.test(m); }));
@@ -310,7 +310,7 @@ t('session expiry (401 mid-work): back to the login screen with the reason, the 
     E.run('Store.list("companies").catch(function () {})');                  // any server call after the session died
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out on 401');
   }).then(function () {
-    var h = E.html('login-screen');
+    var h = E.html('auth-screen');
     ok(/Your session has ended/.test(h) && /kept as a draft/.test(h), 'reason shown: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 220));
     ok(/sl-email/.test(h) && !/PIN/i.test(h));
     eq(E.run('document.getElementById("app").style.display'), 'none');
@@ -332,8 +332,8 @@ t('session expiry while on the login screen already (second 401) does nothing; a
     E.run('Store.list("companies").catch(function () {}); Store.list("companies").catch(function () {});');
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'sign-out');
   }).then(function () {
-    var h = E.html('login-screen'); ok(/Your session has ended/.test(h) && !/kept as a draft/.test(h), 'no draft was made: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 120));
-    var first = h; E.run('onSessionExpired()'); eq(E.html('login-screen'), first, 'second expiry event must not redraw');
+    var h = E.html('auth-screen'); ok(/Your session has ended/.test(h) && !/kept as a draft/.test(h), 'no draft was made: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 120));
+    var first = h; E.run('onSessionExpired()'); eq(E.html('auth-screen'), first, 'second expiry event must not redraw');
   });
 });
 t('sign out: the session ends on the server, the login screen returns, an unsaved estimate is kept as a draft', function () {
@@ -341,7 +341,7 @@ t('sign out: the session ends on the server, the login screen returns, an unsave
   return signIn(E, 'admin').then(function () {
     E.run('BLD.boms = [{id: 1, name: "B", qty: 1, items: [{id: 1, pid: "p1", bid: "b1", qty: 1}]}]');
     E.run('userLogout()');
-    eq(E.run('CURRENT_USER'), null); ok(/sl-email/.test(E.html('login-screen')));
+    eq(E.run('CURRENT_USER'), null); ok(/sl-email/.test(E.html('auth-screen')));
     return waitFor(function () { return E.seen.some(function (s) { return /auth\/logout$/.test(s.url); }); }, 'logout request');
   }).then(function () { return sleep(60); }).then(function () {
     ok(Object.keys(E.store).some(function (k) { return /^ms_c1_draft_u/.test(k); }), 'draft kept');
@@ -381,12 +381,12 @@ t('change password when the session died in the meantime: back to the login scre
   }).then(function () {
     E.run('moOk()');
     return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'login screen after expiry');
-  }).then(function () { ok(/Your session has ended/.test(E.html('login-screen'))); });
+  }).then(function () { ok(/Your session has ended/.test(E.html('auth-screen'))); });
 });
 t('boot: no session = login screen; a live session (page reload) goes straight in; server down = "Cannot reach the server" page, Retry works', function () {
   var E = serverEnv();
   E.run('_initApp()');
-  return waitFor(function () { return /sl-email/.test(E.html('login-screen')); }, 'login screen after boot').then(function () {
+  return waitFor(function () { return /sl-email/.test(E.html('auth-screen')); }, 'login screen after boot').then(function () {
     eq(E.run('CURRENT_USER'), null); eq(E.run('document.getElementById("boot-screen").style.display'), 'none');
     ok(E.seen.some(function (s) { return /auth\/me$/.test(s.url); }), 'asked the server about the session');
     ok(!E.seen.some(function (s) { return /bootstrap$/.test(s.url); }));
@@ -411,7 +411,7 @@ t('boot: no session = login screen; a live session (page reload) goes straight i
       eq(D.run('document.getElementById("app").style.display'), 'none');
       D.server();                                                               // the server is back
       D.run('bootRetry()');
-      return waitFor(function () { return /sl-email/.test(D.html('login-screen')); }, 'login screen after Retry');
+      return waitFor(function () { return /sl-email/.test(D.html('auth-screen')); }, 'login screen after Retry');
     });
   });
 });
@@ -424,14 +424,14 @@ t('hostile server data (company, person) is shown as text everywhere: dropdown, 
     var dd = E.run('_companyDropdownHTML()'), um = E.html('user-menu');
     [dd, um].forEach(function (h) { ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'not escaped: ' + h.slice(0, 160)); });
     eq(E.reg['hd-company-name'].textContent, P, 'header uses textContent');
-    E.run('showServerLogin(__P)'); ok(E.html('login-screen').indexOf('<img') < 0);
+    E.run('showServerLogin(__P)'); ok(E.html('auth-screen').indexOf('<img') < 0);
     eq(E.ctx.__xss, undefined);
   });
 });
 t('local mode is unchanged: the PIN account list is the login screen, server hooks stay out of the way', function () {
   var E = makeEnv();
   E.run('Store.reset(); Store.init({ mode: "local" }); COMPANIES=[{id:"c1",name:"Alpha"}]; USERS=[{id:"ua",name:"Admin",role:"admin",pin:"4821",companyIds:["c1"]}]; _usersState="ok";');
-  E.field('login-screen', ''); E.field('login-users', ''); E.field('login-pin-section', '');
+  E.field('auth-screen', ''); E.field('login-users', ''); E.field('login-pin-section', '');
   E.run('showLoginScreen()');
   var h = E.html('login-users'); ok(/lu-card/.test(h) && h.indexOf('4821') < 0, 'local account cards: ' + h.slice(0, 100));
   eq(E.run('_serverMode()'), false);

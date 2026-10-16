@@ -339,22 +339,22 @@ function toggleUserMenu() {
 function showLoginScreen() {
   var app=document.getElementById('app'); if(app) app.style.display='none';
   if (_serverMode() && typeof showServerLogin === 'function') { showServerLogin(''); return; }     // real email + password login (js/session.js); no PIN in server mode
-  var ls=document.getElementById('login-screen');
-  if(ls){ls.style.display='flex';_renderLoginUsers();return;}
-  var el=document.createElement('div'); el.id='login-screen';
-  el.style.cssText='position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--o-bg);z-index:9999;';
-  el.innerHTML='<div class="o-login">'
-    +'<div class="o-login-logo"><span class="o-login-mark">'+Safe.raw(window.O_SOLAR_MARK||'')+'</span>'  /* constant SVG built in js/shell.js, no stored data */
-    +'<div class="o-login-word">'+((typeof esc==='function')?esc(CO.name||'MY SOLAR'):'MY SOLAR')+'</div><div class="o-login-sub">Box Estimator 360</div></div>'
-    +'<span class="o-login-lbl">Choose your account</span>'
+  var ls=document.getElementById('auth-screen');
+  if(ls){ls.style.display='grid';_renderLoginUsers();return;}
+  var el=document.createElement('div'); el.id='auth-screen'; el.className='o_auth';
+  el.style.cssText='position:fixed;inset:0;z-index:9999;overflow:auto;';
+  el.innerHTML='<div class="o_auth_card">'
+    +'<div class="o_auth_brand"><span class="o_auth_logo">'+Safe.raw(window.O_SOLAR_MARK||'')+'</span>'  /* constant SVG built in js/shell.js, no stored data */
+    +'<h1 class="o_auth_app">'+((typeof esc==='function')?esc(CO.name||'MY SOLAR'):'MY SOLAR')+'</h1><p class="o_auth_sub">Box Estimator 360</p></div>'
+    +'<span class="form-label">Choose your account</span>'
     +'<div id="login-users" role="group" aria-label="Choose your account"></div>'
     +'<div id="login-pin-section" style="display:none">'
-    +'<label class="o-login-lbl" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
-    +'<input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="finp" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
-    +'<div id="login-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none">Incorrect PIN.</div>'
-    +'<button class="bA" onclick="doLogin()">Log in</button>'
+    +'<label class="form-label" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
+    +'<div class="o_auth_field"><input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="form-control" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
+    +'<div id="login-err" class="invalid-feedback" style="display:none">Incorrect PIN.</div></div>'
+    +'<button class="btn btn-primary" onclick="doLogin()">Log in</button>'
     +'</div>'
-    +'<div class="o-login-foot">Powered by <b>MY SOLAR</b> &#183; v6</div>'
+    +'<p class="o_auth_foot">Powered by <b>MY SOLAR</b> &#183; v6</p>'
     +'</div>';
   document.body.appendChild(el);
   _renderLoginUsers();
@@ -490,7 +490,7 @@ function _completeLogin(user) {
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
   _loadServerData();                         // server mode: the entities moved to the server are read now (Store.registerLoader)
   _resetBuilder();
-  var ls=document.getElementById('login-screen'); if(ls) ls.style.display='none';
+  var ls=document.getElementById('auth-screen'); if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';
   _updateHeaderUser(); go('dash');
   toast('Welcome, '+user.name, 2200, 'success');
@@ -695,44 +695,6 @@ function _timeAgo(ts) {
    Ported from MY SOLAR EMS v9 to Box Estimator 360
 ══════════════════════════════════════════════════════ */
 
-// ── Dark Mode ──────────────────────────────────────────
-function toggleDarkMode() {
-  var cur = document.documentElement.getAttribute('data-theme');
-  var next = cur === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  var btn = document.getElementById('themeToggleBtn');
-  // icon preserved - only update aria-label
-  if (btn) btn.setAttribute('title', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-  try { localStorage.setItem('ms_theme', next); } catch(e){}
-  _syncThemeColor(next);
-  if (document.getElementById('cv-pipeline') || document.getElementById('cv-donut') || document.getElementById('cv-monthly')) drawDashCharts();   // canvases do not follow CSS: repaint with the new theme colours
-}
-/* The browser bar colour follows the in-app toggle, not only the system setting (QA 4, Q4-25).
-   index.html ships two <meta name="theme-color"> tags (light / dark by media query): once the user chose a theme there is one tag with one colour. */
-function _syncThemeColor(theme) {
-  try {
-    var color = theme === 'dark' ? '#1D1F24' : theme === 'light' ? '#F8F9FA' : '';
-    if (!color) return;
-    var metas = document.querySelectorAll('meta[name="theme-color"]');
-    if (!metas || !metas.length) return;
-    metas[0].removeAttribute('media');
-    metas[0].setAttribute('content', color);
-    for (var i = 1; i < metas.length; i++) if (metas[i].parentNode) metas[i].parentNode.removeChild(metas[i]);
-  } catch(e) {}
-}
-
-function _initDarkMode() {
-  try {
-    var saved = localStorage.getItem('ms_theme');
-    if (saved) {
-      document.documentElement.setAttribute('data-theme', saved);
-      var btn = document.getElementById('themeToggleBtn');
-      if (btn) btn.setAttribute('title', saved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-      _syncThemeColor(saved);
-    }
-  } catch(e){}
-}
-
 // ── Global Spotlight Search (EMS openOdooSearch ported) ─
 function openOdooSearch() {
   closeCmdPal();
@@ -780,9 +742,8 @@ function _initGlobalKeys() {
 /* showActivityLog: see original BE engine below */
 
 
-// ── Init: dark mode + global keyboard shortcuts ─────────
+// ── Init: global keyboard shortcuts ─────────
 function _emsInit() {
-  _initDarkMode();
   _initGlobalKeys();
   _initWizardAutosave();
 }
@@ -1657,7 +1618,7 @@ function rBreak(rows) {
   rows.forEach(r => { const p=gPr(r.pid); const c=p?p.cat:'Other'; cats[c]=(cats[c]||0)+r.tot; });
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
   if (!tot) return '';
-  // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so dark mode follows
+  // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so they follow the shared Odoo palette
   return `<div class="dv"></div><div class="tx-xs fw6 tx-m mb2">COST BREAKDOWN</div>
   ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>`<div class="br-r">
     <span class="br-dot chbg-${i%6}"></span>
@@ -2713,7 +2674,7 @@ function openMo(a, b, c, d) {
   _okBtn.style.display = ok ? '' : 'none';
   _okBtn.textContent = 'Save';                    // a dialog that wants another label (Add user, Reset password) sets it after openMo; never keep the last dialog's label
   setTimeout(function(){
-    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not(.info-i):not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
+    var el=document.querySelector('#mo-b input,#mo-b select,#mo-b textarea,#mo-b button:not(.o_info_btn):not([style*="display:none"])') || document.querySelector('#mo .mo-close');   // read-only dialogs (help, activity): the close button
     if(el)el.focus();
   },60);
 }
@@ -5461,7 +5422,7 @@ function _overlayOpen() {
   function on(id, cls) { var el = document.getElementById(id); return !!el && el.classList.contains(cls || 'open'); }
   if (on('osearchOverlay') || on('osearchPanel') || on('cmd-ov') || on('qnotes-pan') || on('mo', 'on')) return true;
   if (document.body.classList.contains('o-home-open')) return true;
-  var ls = document.getElementById('login-screen');
+  var ls = document.getElementById('auth-screen');
   return !!ls && ls.style.display !== 'none';
 }
 // true when the key press belongs to a text field (typing, native undo, etc.)
@@ -5756,7 +5717,7 @@ function drawDashCharts() {
 }
 
 // Chart values come from the same helper as the KPI cards: payable total (final), void quotes left out.
-// Chart colours and font come from the theme (--ch1..--ch14, --o-text, --o-text3, body font), so dark mode and the Odoo palette apply.
+// Chart colours and font come from the theme (--ch1..--ch14, --o-text, --o-text3, body font), so the shared Odoo palette applies.
 function _chartTheme() {
   var cs = getComputedStyle(document.documentElement);
   function v(n) { return cs.getPropertyValue(n).trim() || 'currentColor'; }

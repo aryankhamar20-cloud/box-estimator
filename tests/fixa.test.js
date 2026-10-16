@@ -92,7 +92,7 @@ function makeEnv() {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'toast-container', 'breadcrumb', 'cmd-results', 'osearchResults', 'osearch-filters',
-           'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'app', 'login-screen']);
+           'tbt', 'tbs', 'tbar-acts', 'tbar-wrap', 'app', 'auth-screen']);
   var E = {
     ctx: ctx, reg: reg, store: store, opened: opened, csv: csv, timers: timers, metas: metas, makeEl: makeEl,
     run: function (code) { return vm.runInContext(code, ctx); },
@@ -653,20 +653,6 @@ t('toast timing: errors 8 s, success 3.2 s; hover / focus pauses, leaving resume
   ok(E.timers.some(function (x) { return x.ms === 3200; }), 'warning: 3.2 s');
   var close = toastEl(E).querySelector('.o-notif-msg'); ok(close, 'message node');
 });
-t('theme-color follows the in-app toggle: one tag, one colour, no media query', function () {
-  var E = fresh();
-  var m1 = E.makeEl('m1'), m2 = E.makeEl('m2');
-  m1.setAttribute('content', '#F8F9FA'); m1.setAttribute('media', '(prefers-color-scheme: light)');
-  m2.setAttribute('content', '#1D1F24'); m2.setAttribute('media', '(prefers-color-scheme: dark)');
-  var head = E.makeEl('head2'); head.appendChild(m1); head.appendChild(m2);
-  E.metas.push(m1, m2);
-  E.run('document.documentElement.setAttribute("data-theme", "light"); toggleDarkMode();');       // light -> dark
-  eq(m1.getAttribute('content'), '#1D1F24'); eq(m1.getAttribute('media'), null); eq(head.children.length, 1, 'the second tag is gone');
-  E.run('toggleDarkMode();');
-  eq(m1.getAttribute('content'), '#F8F9FA');
-  E.run('_syncThemeColor("")'); eq(m1.getAttribute('content'), '#F8F9FA', 'no stored theme: left alone');
-});
-
 /* ====================================================================== */
 /* hygiene                                                                 */
 /* ====================================================================== */

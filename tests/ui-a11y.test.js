@@ -330,7 +330,7 @@ t('dialogs and overlays: focus goes to the close button of read-only dialogs; Es
   ok(/oCloseHome\(true\); focusEl\(\$\('o-home-toggle'\)\)/.test(shell), 'home menu Esc focus');
 });
 t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scroll hints, tab fade', function () {
-  var css = ['components.css', 'shell.css', 'theme.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
+  var css = ['components.css', 'shell.css', 'app-estimator.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
   ok(/@media \(pointer: coarse\), \(max-width: 768px\)/.test(css), 'touch target media query');
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
   ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px !important/.test(css) && /border-radius: 3\.5px !important/.test(css), 'visible 14px checkbox with radius 3.5');
@@ -344,26 +344,21 @@ t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scr
   ok(/\.s1-grid \{ display: grid/.test(css) && /\.tc-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(css), 'wizard step 1 single column on phones');
   ok(/overflow-wrap: anywhere/.test(css), 'long words wrap inside cards');
 });
-t('contrast: text-safe tokens reach 4.5:1 on page, card and tinted backgrounds (light and dark)', function () {
-  var theme = fs.readFileSync(path.join(ROOT, 'css', 'theme.css'), 'utf8'), comps = fs.readFileSync(path.join(ROOT, 'css', 'components.css'), 'utf8');
+t('contrast: the package badge / status text colours reach 4.5:1 on page, card and their own tinted fills (light theme only)', function () {
+  var pkg = fs.readFileSync(path.join(ROOT, 'css', 'mysolar-ui.css'), 'utf8');
   function hex(s) { var m = /#([0-9a-f]{6})/i.exec(s); return m ? [0, 2, 4].map(function (i) { return parseInt(m[1].substr(i, 2), 16); }) : null; }
   function lum(c) { var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
   function ratio(f, b) { var l1 = lum(f), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
   function over(f, a, b) { return f.map(function (v, i) { return v * a + b[i] * (1 - a); }); }
-  function tok(name, scope) { var cut = theme.indexOf('\n[data-theme="dark"] {'); var blk = scope === 'dark' ? theme.slice(cut) : theme.slice(0, cut); var m = new RegExp(name + ':\\s*(#[0-9a-fA-F]{6})').exec(blk); return m ? hex(m[1]) : null; }
-  var light = { page: [248, 249, 250], card: [255, 255, 255] }, dark = { page: hex('#1D1F24'), card: hex('#272A30') };
-  ['--warn-text', '--ok-text', '--err-text', '--info-text'].forEach(function (n) {
-    var c = tok(n, 'light'); ok(c, n + ' missing'); ok(ratio(c, light.page) >= 4.5 && ratio(c, light.card) >= 4.5, n + ' light ' + ratio(c, light.card).toFixed(2));
-    var d = tok(n, 'dark'); ok(d, n + ' dark missing'); ok(ratio(d, dark.page) >= 4.5 && ratio(d, dark.card) >= 4.5, n + ' dark ' + ratio(d, dark.card).toFixed(2));
+  function tok(name) { var m = new RegExp(name + ':[ 	]*(#[0-9a-fA-F]{6})').exec(pkg); return m ? hex(m[1]) : null; }
+  var page = [248, 249, 250], card = [255, 255, 255];
+  var fills = { success: [0, 169, 69], warning: [245, 158, 11], danger: [239, 68, 68], info: [23, 162, 184] };
+  Object.keys(fills).forEach(function (k) {
+    var c = tok('--odoo-badge-' + k + '-text'); ok(c, '--odoo-badge-' + k + '-text is a hex colour in the package');
+    if (!c) return;
+    ok(ratio(c, page) >= 4.5 && ratio(c, card) >= 4.5, k + ' text on page and card ' + ratio(c, card).toFixed(2));
+    ok(ratio(c, over(fills[k], 0.15, card)) >= 4.5, k + ' text on its 15% fill ' + ratio(c, over(fills[k], 0.15, card)).toFixed(2));
   });
-  // soft red fill (15% red over white) with the text-safe red: the expiry badge
-  var errFill = over([239, 68, 68], 0.15, light.card), errText = tok('--err-text', 'light');
-  ok(ratio(errText, errFill) >= 4.5, 'expiry badge text on its fill: ' + ratio(errText, errFill).toFixed(2));
-  var okFill = over([0, 169, 69], 0.15, light.card), okText = tok('--ok-text', 'light');
-  ok(ratio(okText, okFill) >= 4.5, 'total pill: ' + ratio(okText, okFill).toFixed(2));
-  var star = /--star-on: (#[0-9a-fA-F]{6})/.exec(comps); ok(star && ratio(hex(star[1]), light.card) >= 4.5, 'star colour (light)');
-  var amber = hex('#F59E0B'); ok(ratio(amber, light.card) < 3, 'sanity: the old amber really was low contrast');
-  var alertBg = hex('#FCDADA'); ok(ratio(hex('#9F2420'), alertBg) >= 4.5, 'expiry text on the red alert');
 });
 
 console.log('\nui-a11y.test.js: ' + pass + ' passed, ' + failed.length + ' failed');

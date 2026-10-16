@@ -215,13 +215,13 @@ const nav = filled.map(c => '<li class="nv-ch" data-ch="' + c.id + '"><a href="#
   (c.subs.length ? '<ul>' + c.subs.map(s => '<li><a href="#' + s.id + '">' + esc(s.title) + '</a></li>').join('') + '</ul>' : '') + '</li>').join('\n');
 
 /* ---------- 7. the page ---------- */
-const cssFile = path.join(TOOL_ROOT, 'css/manual.css'), jsFile = path.join(TOOL_ROOT, 'js/manual.js'), tokFile = path.join(TOOL_ROOT, 'css/odoo-tokens.css');
+const cssFile = path.join(TOOL_ROOT, 'css/manual.css'), jsFile = path.join(TOOL_ROOT, 'js/manual.js'), tokFile = path.join(TOOL_ROOT, 'css/mysolar-ui.css');
 const stamp = (rel, f) => rel + (fs.existsSync(f) ? '?v=' + sha8(f) : '');
 const html = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<meta name="color-scheme" content="light dark"><meta name="robots" content="noindex">' +
+  '<meta name="color-scheme" content="light"><meta name="robots" content="noindex">' +
   '<title>Demo &amp; instructions - Box Estimator</title>' +
   '<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">' +
-  '<link rel="stylesheet" href="' + stamp('css/odoo-tokens.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/manual.css', cssFile) + '">' +
+  '<link rel="stylesheet" href="' + stamp('css/mysolar-ui.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/manual.css', cssFile) + '">' +
   '<script src="' + stamp('js/manual.js', jsFile) + '"></script></head><body>' +
   '<a class="skip" href="#main">Skip to the text</a>' +
   '<header class="top"><button id="menubtn" class="btn o" type="button" aria-label="Show the chapters" aria-expanded="false" aria-controls="side">&#9776;</button>' +

@@ -508,7 +508,7 @@ t('session expiry in the middle of an edit: the estimate is kept as a local draf
   await mockPost('expire');
   m.run('Store.list("quotes")');                              // any request: 401 -> onSessionExpired
   await waitFor(function () { return m.run('CURRENT_USER') === null; }, 'signed out');
-  ok(/kept as a draft/.test(m.html('login-screen')), 'login message');
+  ok(/kept as a draft/.test(m.html('auth-screen')), 'login message');
   ok(Object.keys(m.store).some(function (k) { return /_draft_u/.test(k); }), 'local copy exists');
   m.field('sl-email', L.ACCOUNTS.manager.email); m.field('sl-pass', L.ACCOUNTS.manager.password); m.run('doServerLogin()');
   await waitFor(function () { return m.run('CURRENT_USER') !== null; }, 'signed in again');
