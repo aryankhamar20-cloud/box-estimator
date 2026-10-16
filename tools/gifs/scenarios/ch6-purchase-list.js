@@ -1,5 +1,6 @@
 /* GIF ch6-purchase-list: node tools/gifs/scenarios/ch6-purchase-list.js  (from the repository root; mock on 8843) */
 const { scenario, makeQuote, setStatus, quoteBody } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch6-purchase-list', {
   as: 'admin', height: 800,
   setup: async api => { const q = await makeQuote(api, { qty: 2 }); await setStatus(api, q, 'won'); }
@@ -51,6 +52,11 @@ scenario('ch6-purchase-list', {
   await r.hold(1600);
   /* a mouse click on Filters opens and at once closes the menu (found while recording; reported): the menu is opened with the keyboard focus, as Tab would */
   await r.hover('#pur-osb-dd-btn', 300); await page.focus('#pur-osb-dd-btn'); await sleep(400); await r.hold(1200);
-  await r.clickText('Show void', { hold: 1200 });
+  /* not clickText('Show void'): the caption of this step contains the same words and would be picked */
+  const sv = (await page.evaluateHandle(() => [...document.querySelectorAll('button, a, li, div, span, label')].filter(e => e.id !== '__cap' && /^Show void \(\d+\)$/.test((e.innerText || '').trim()) && e.getBoundingClientRect().width > 2).sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0])).asElement();
+  await r.click(sv, { hold: 1200 });
   await r.hold(2500);
+  await r.caption('Step 13: the small (i) next to a heading explains it: here Rcvd (quantity received)');
+  await hoverInfo(r, page, 'Rcvd', 3400);
+  await closeInfo(r, page);
 });
