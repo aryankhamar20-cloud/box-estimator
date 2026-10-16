@@ -538,7 +538,7 @@ t('a part-received PO shows Partial with its percentage, not Pending 0%; filter 
   E.run('DB.purchases[0].items[0].rcvd = 10;');             // 10 of 40 units
   var h = E.run('rPurchase()');
   ok(/Partial \(25%\)/.test(h), 'Partial text missing');
-  ok(h.indexOf('Pending') < 0 || h.indexOf('badge-neu">Pending') < 0, 'still shows Pending');
+  ok(h.indexOf('Pending') < 0 || h.indexOf('badge-secondary">Pending') < 0, 'still shows Pending');
   eq(E.run('_purStatus(DB.purchases[0])'), 'partial');
   E.run('DB.purchases[0].items.forEach(function (i) { i.rcvd = i.qty; });'); ok(/Complete/.test(E.run('rPurchase()')));
   E.run('DB.purchases[0].items.forEach(function (i) { i.rcvd = 0; });'); ok(/Pending/.test(E.run('rPurchase()')));

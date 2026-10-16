@@ -13,33 +13,33 @@ function icon(name, cls) {
 
 // ── COMPANIES MANAGEMENT PAGE ──────────────────────────────────────
 function rManageCompanies() {
-  if(!_userCan('manage_users')) return '<div class="fin"><div class="empty-state"><div class="empty-state-title">Admin access required</div></div></div>';
+  if(!_userCan('manage_users')) return '<div class="fin"><div class="o_view_nocontent"><div class="o_view_nocontent_title">Admin access required</div></div></div>';
   if(_serverMode() && typeof serverCompaniesPage==='function') return serverCompaniesPage();      // server mode: list, create, rename, archive, restore, switch (js/session.js)
   var srv=false;
   var cards=COMPANIES.map(function(c){
     var isA=c.id===CURRENT_COMPANY_ID && !c.archived;
     var ini=SafeUI.initials(c.name);
-    return '<div class="company-card'+(isA?' active':'')+'" data-cid="'+esc(c.id)+'"'+(c.archived?' style="opacity:.6"':'')+'>'
+    return '<div class="company-card'+(isA?' active':'')+(c.archived?' op60':'')+'" data-cid="'+esc(c.id)+'">'
       +'<div class="company-avatar">'+esc(ini)+'</div>'
       +'<div style="flex:1;min-width:0">'
         +'<div class="fw7 tx-md">'+esc(c.name)+'</div>'
-        +'<div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
+        +'<div class="tx-xs tx-m">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(c.archived?(srv?'':'<button class="sm bA" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Active</span>':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
-        +(srv?'':'<button class="sm" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>')
-        +(!srv&&!c.archived&&activeCompanies().length>1?'<button class="sm btn-danger" style="font-size:11px" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
+        +(c.archived?(srv?'':'<button class="btn btn-primary" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="badge badge-primary">Active</span>':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +(srv?'':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>')
+        +(!srv&&!c.archived&&activeCompanies().length>1?'<button class="btn btn-secondary btn-text-danger" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="flex ic jb mb4">'
       +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
-      +(srv?'':'<button class="bA" onclick="openAddCompanyForm()">+ Add Company</button>')
+      +(srv?'':'<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>')
     +'</div>'
     +'<div style="margin-bottom:16px">'+cards+'</div>'
-    +'<div class="card" style="padding:14px 16px;background:var(--Alt);border-color:var(--Amd);margin-bottom:16px">'
-      +'<div style="font-weight:600;font-size:13px;color:var(--A);margin-bottom:5px">&#x1F512; Complete Data Isolation</div>'
-      +'<div style="font-size:12.5px;color:var(--t2)">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
+    +'<div class="card card-iso">'
+      +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
+      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
     +'</div>'
     +'</div>';
 }
@@ -263,7 +263,7 @@ function removeCompany(cid) {
   var affected = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cid)>=0; }).length;
   window._rcId = cid;
   openDlg('Archive company "'+c.name+'"',
-    '<div class="notice">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
+    '<div class="alert alert-info">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
     '<div style="margin-top:12px"><span class="lbl">Type the company name to confirm</span><input id="rc-confirm" class="finp" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
     function(){
       var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
@@ -362,24 +362,24 @@ function showLoginScreen() {
 var _loginSelectedUser=null;
 function _renderFirstRun(c) {
   var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
-  c.innerHTML='<div class="notice" style="margin-bottom:10px">First-time setup: create the administrator account. Choose a PIN of 4 to 8 digits and keep it safe.</div>'
+  c.innerHTML='<div class="alert alert-info" style="margin-bottom:10px">First-time setup: create the administrator account. Choose a PIN of 4 to 8 digits and keep it safe.</div>'
     +'<label class="o-login-lbl" for="fr-name">Your name</label><input id="fr-name" class="finp" autocomplete="off" maxlength="60">'
     +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
     +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
-    +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>'
-    +'<button type="button" class="bA" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
+    +'<div id="fr-err" class="fr-err" style="display:none"></div>'
+    +'<button type="button" class="btn btn-primary" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
 }
 /* The user list exists in this browser but cannot be used (damaged, unreadable or emptied). Never offer a new administrator here:
    that would let anybody who can break the list take over the app. Offer the safety copy instead. */
 function _renderUsersUnreadable(c) {
   var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
   var n=_usersSafetyCopies().length;
-  c.innerHTML='<div class="notice" style="margin-bottom:10px"><b>User list could not be read.</b> '
+  c.innerHTML='<div class="alert alert-info" style="margin-bottom:10px"><b>User list could not be read.</b> '
     +'The saved list of users in this browser is damaged or empty, so nobody can log in. No new administrator can be created here.'
     +(n?' A safety copy of the damaged list was kept ('+Safe.num(n,0)+' found).':' No safety copy was found in this browser.')+'</div>'
-    +(n?'<button type="button" class="bA" style="width:100%" onclick="restoreUsersFromSafetyCopy()">Restore from safety copy</button>'
+    +(n?'<button type="button" class="btn btn-primary" style="width:100%" onclick="restoreUsersFromSafetyCopy()">Restore from safety copy</button>'
         :'<div class="tx-sm tx-m">Ask the administrator or the developer to restore the user list. Do not clear the site data of this browser.</div>')
-    +'<div id="fr-err" style="color:var(--err);font-size:13px;margin-top:6px;display:none"></div>';
+    +'<div id="fr-err" class="fr-err" style="display:none"></div>';
 }
 /* the copies readJSONKey (js/storage.js) made of a damaged list: ms_users_corrupt_<time>, newest first */
 function _usersSafetyCopies() {
@@ -445,7 +445,7 @@ function _renderLoginUsers() {
   c.innerHTML=USERS.map(function(u){
     var ini=SafeUI.initials(u.name), col=Safe.css(u.color);
     return '<button type="button" class="lu-card" data-uid="'+esc(u.id)+'" onclick="selectLoginUser(this.dataset.uid)">'
-      +'<span class="lu-av"'+(col?' style="background:'+col+'"':'')+'>'+esc(ini)+'</span>'
+      +'<span class="lu-av"'+(col?' data-parity-allow style="background:'+col+'"':'')+'>'+esc(ini)+'</span>'
       +'<span class="lu-name">'+esc(u.name)+'</span>'
       +'<span class="lu-role">'+esc(SafeUI.role(u.role))+'</span></button>';
   }).join('');
@@ -547,19 +547,17 @@ function openAddCompany() {
 }
 function rManageUsers() {
   if (_serverMode() && _userCan('manage_users') && typeof serverUsersPage === 'function') return serverUsersPage();    // server mode: the user list and its dialogs (js/session.js)
-  if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-ico">'+svgIcon('lock',32)+'</div><div class="empty-title">Admin Access Required</div><div class="empty-sub">Only users with manage_users permission can access this section.</div></div>';
+  if (!_userCan('manage_users')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin Access Required</div><div class="o_nocontent_help">Only users with manage_users permission can access this section.</div></div>';
   var rows = USERS.map(function(u){
     var ini = SafeUI.initials(u.name);
     var role = SafeUI.role(u.role);                               // only admin | manager | user is ever shown or used
-    var roleColors = {Admin:'var(--A)',Manager:'var(--info)',Sales:'var(--ok)',Viewer:'var(--o-text3)'};   // (keys never match the lower-case roles: same grey badge as before)
-    var rc = Safe.css(Object.prototype.hasOwnProperty.call(roleColors,role)?roleColors[role]:'')||'var(--o-text3)';
     return '<tr tabindex="0" role="link" onclick="'+Safe.call('openEditUser',u.id)+'" style="cursor:pointer">'+
-      '<td><div class="user-avatar" style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
+      '<td><div class="user-avatar" data-parity-allow style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
       '<td><div class="fw7">'+esc(u.name)+'</div>'+(u.email?'<div class="tx-xs tx-m">'+esc(u.email)+'</div>':'')+
       '</td>'+
-      '<td><span class="badge" style="background:'+rc+'22;color:'+rc+';border-color:'+rc+'44">'+esc(role)+'</span></td>'+
-      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="tag">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
-      '<td class="td-c ph-hide"><span class="badge '+(u.pin?'badge-ok':'badge-neu')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
+      '<td><span class="badge">'+esc(role)+'</span></td>'+
+      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="badge badge-secondary">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
+      '<td class="td-c ph-hide"><span class="badge '+(u.pin?'badge-success':'badge-secondary')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
       '<td onclick="event.stopPropagation()" class="td-actions">'+
         '<button class="xs bG" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">Edit</button> '+
         (USERS.length>1?'<button class="xs bR" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">Del</button>':'')+
@@ -569,15 +567,15 @@ function rManageUsers() {
   return '<div class="mod-wrap">'+
     '<div class="flex ic jb mb3">'+
       '<div><div class="pgt">User Management</div><div class="pgt-sub">'+USERS.length+' user'+(USERS.length!==1?'s':'')+' · manage access & roles</div></div>'+
-      '<button class="bA" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>'+
+      '<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>'+
     '</div>'+
     '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
-      '<table class="mod-table compact"><thead><tr>'+
+      '<table class="mod-table compact o_list_table"><thead><tr>'+
         '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
         '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
-    '<div class="notice" style="margin-top:10px"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
+    '<div class="alert alert-info" style="margin-top:10px"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
       'Click any row to edit user. PIN protects login. Admin role has full access.'+
     '</div>'+
   '</div>';
@@ -588,11 +586,11 @@ function openEditUser(uid){ if(!_needAdmin()) return; if(_serverMode()){ if(type
 function _openUserModal(u) {
   if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
   if(_serverMode()){ if(u && typeof serverEditUser==='function') serverEditUser(u.id); else if(typeof serverAddUser==='function') serverAddUser(); return; }     // this dialog has a PIN: server mode uses the server dialogs (js/session.js)
-  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
+  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label class="co-opt"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
-    return '<span class="co-btn" data-col="'+Safe.attr(c)+'" style="display:inline-block;width:22px;height:22px;border-radius:50%;background:'+Safe.css(c)+';cursor:pointer;border:2.5px solid '+(isSel?'#000':'transparent')+'"></span>';
+    return '<span class="co-btn'+(isSel?' on':'')+'" data-col="'+Safe.attr(c)+'" data-parity-allow style="background:'+Safe.css(c)+'"></span>';
   }).join('');
   openMo('user-mo',u?'Edit User':'Add User',
     '<div class="mo-field-group">'
@@ -627,7 +625,7 @@ function _openUserModal(u) {
     }
   );
 
-  setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.style.borderColor='transparent';});el.style.borderColor='#000';});});},50);}
+  setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.classList.remove('on');});el.classList.add('on');});});},50);}
 function deleteUser(uid) {
   if(!_needAdmin('Only an admin can delete users.')) return;
   if(_serverMode()){ toast('Users are not deleted. Open the user and choose Deactivate instead.','warning'); return; }
@@ -959,13 +957,14 @@ function rowActions(id, list, label) {
 }
 
 // One status helper for every badge (soft look: tint + dark text, existing classes only)
-var QUOTE_ST_CLASS = {draft:'st-draft', sent:'st-sent', won:'st-won', lost:'st-lost', invoiced:'st-invoiced', void:'badge-neu'};
-var INV_ST_CLASS   = {unpaid:'badge-warn', partial:'badge-info', paid:'badge-ok', overdue:'badge-err', void:'badge-neu'};
+var QUOTE_ST_CLASS = {draft:'st-draft', sent:'st-sent', won:'st-won', lost:'st-lost', invoiced:'st-invoiced', void:'badge-secondary'};
+var INV_ST_CLASS   = {unpaid:'badge-warning', partial:'badge-info', paid:'badge-success', overdue:'badge-danger', void:'badge-secondary'};
+var QUOTE_BADGE_CLASS = {draft:'badge-secondary', sent:'badge-info', won:'badge-success', lost:'badge-danger', invoiced:'badge-primary', void:'badge-secondary'};
 function stLabel(s) { s = String(s||''); return s.charAt(0).toUpperCase() + s.slice(1); }
 function stBadge(kind, status) {
-  var map = kind === 'invoice' ? INV_ST_CLASS : QUOTE_ST_CLASS;
+  var map = kind === 'invoice' ? INV_ST_CLASS : QUOTE_BADGE_CLASS;
   var st = kind === 'invoice' ? String(status||'unpaid') : SalesUtils.normStatus(status);
-  return '<span class="'+(kind==='invoice'?'badge ':'tag ')+Safe.attr(Object.prototype.hasOwnProperty.call(map,st)?map[st]:'badge-neu')+'">'+esc(stLabel(st))+'</span>';
+  return '<span class="badge '+Safe.attr(Object.prototype.hasOwnProperty.call(map,st)?map[st]:'badge-secondary')+'">'+esc(stLabel(st))+'</span>';
 }
 // live (not void) records
 function _liveQuotes() { return (DB.quotes||[]).filter(function(q){ return q.status !== 'void'; }); }
@@ -1047,12 +1046,12 @@ function toast(msg, durOrType, type) {
 
 function catTag(c) {
   const m = {
-    'DCDB':'tB', 'ACDB':'tT', 'ACDB+NVR':'tA',
-    'COMBINER':'tG', 'SMB':'tG', 'JB':'tP',
-    'HYBRID':'tA', 'SOLAR':'tA', 'DC':'tB', 'AC':'tT'
+    'DCDB':'o_tag_color_4', 'ACDB':'o_tag_color_10', 'ACDB+NVR':'o_tag_color_5',
+    'COMBINER':'o_tag_color_7', 'SMB':'o_tag_color_7', 'JB':'o_tag_color_5',
+    'HYBRID':'o_tag_color_5', 'SOLAR':'o_tag_color_5', 'DC':'o_tag_color_4', 'AC':'o_tag_color_10'
   };
   const key = Object.keys(m).find(k => c && c.toUpperCase().includes(k.toUpperCase()));
-  return '<span class="tag '+Safe.attr(key?m[key]:'tA')+'">'+esc(c)+'</span>';
+  return '<span class="o_tag '+Safe.attr(key?m[key]:'o_tag_color_5')+'">'+esc(c)+'</span>';
 }
 
 /* ══════════════════════════════════════════════════════
@@ -1185,17 +1184,17 @@ function go(pg) {
 
   // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
   // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
-  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+esc(label)+'</button>'; };
+  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
   const acts = {
-    dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','showActivityLog()','activity','Activity'),
-    build:    _tb('sm no-print','saveQuote()','save','Save')+_tb('sm no-print','showMarginOptimizer()','gear','Optimize')+_tb('sm no-print','printWithBOMSelector()','print','Print'),
-    quotes:   _tb('bA sm','newQuote()','plus','New Quote')+_tb('sm','openTmplPicker()','template','Template')+_tb('sm','exportQuotesCSV()','download','Export CSV'),
-    purchase: _tb('sm','exportPurchaseCSV()','download','Export CSV'),
-    invoices: _tb('sm','exportInvoicesCSV()','download','Export CSV'),
-    price:    _tb('bA sm','addPriceMo()','plus','Add Price')+_tb('sm','exportPriceCSV()','download','Export CSV'),
-    pricelist:_tb('bA sm','printPricelist()','print','Print')+_tb('sm','exportPricelistCSV()','download','CSV')+_tb('sm','openAddProductMo(null)','product','Add Product')+_tb('sm','openCustomerPricelist()','list','Customer'),
-    masters:  _tb('bA sm','','plus','Add','m-addbtn'),
-    customers:_tb('bA sm','openAddCustomer()','plus','Add Customer')+_tb('sm','exportCustomersCSV()','download','Export CSV'),
+    dash:     _tb('btn btn-primary bA','newQuote()','plus','New Estimate')+_tb('btn btn-secondary','showActivityLog()','activity','Activity'),
+    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tb('btn btn-secondary no-print','showMarginOptimizer()','gear','Optimize')+_tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print'),
+    quotes:   _tb('btn btn-primary bA','newQuote()','plus','New Quote')+_tb('btn btn-secondary','openTmplPicker()','template','Template')+_tb('btn btn-secondary','exportQuotesCSV()','download','Export CSV'),
+    purchase: _tb('btn btn-secondary','exportPurchaseCSV()','download','Export CSV'),
+    invoices: _tb('btn btn-secondary','exportInvoicesCSV()','download','Export CSV'),
+    price:    _tb('btn btn-primary bA','addPriceMo()','plus','Add Price')+_tb('btn btn-secondary','exportPriceCSV()','download','Export CSV'),
+    pricelist:_tb('btn btn-primary bA','printPricelist()','print','Print')+_tb('btn btn-secondary','exportPricelistCSV()','download','CSV')+_tb('btn btn-secondary','openAddProductMo(null)','product','Add Product')+_tb('btn btn-secondary','openCustomerPricelist()','list','Customer'),
+    masters:  _tb('btn btn-primary bA','','plus','Add','m-addbtn'),
+    customers:_tb('btn btn-primary bA','openAddCustomer()','plus','Add Customer')+_tb('btn btn-secondary','exportCustomersCSV()','download','Export CSV'),
   };
     var _ta = document.getElementById('tbar-acts');
   if (_ta) { _ta.innerHTML = Safe.raw(Object.prototype.hasOwnProperty.call(acts, pg) ? acts[pg] : ''); }   // constant toolbar buttons defined above
@@ -1352,58 +1351,58 @@ function rDash() {
 
   return `
   <!-- KPI ROW -->
-  <div class="gr4 kpi-grid stagger-in">
-    <div class="kpi" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="View all quotes">
-      <div class="kpi-l">Total Quotes</div>
-      <div class="kpi-v lg">${Safe.num(D.total,0)}</div>
-      <div class="kpi-s">
-        <span class="stat-chip">${St.sent.count} sent</span>
-        <span class="stat-chip up">${Safe.num(D.wonCount,0)} won</span>
+  <div class="o_scorecard_grid stagger-in mb4">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="View all quotes">
+      <div class="o_scorecard_label" data-info="Total Quotes">Total Quotes</div>
+      <div class="o_scorecard_value">${Safe.num(D.total,0)}</div>
+      <div class="o_scorecard_sub">
+        <span class="badge badge-secondary">${St.sent.count} sent</span>
+        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won</span>
       </div>
     </div>
-    <div class="kpi" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="Draft and sent quotes">
-      <div class="kpi-l">Pipeline value (draft + sent)</div>
-      <div class="kpi-v tT">₹${fmt(D.pipelineValue)}</div>
-      <div class="kpi-s">
-        <span class="stat-chip">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="qFilter='all';go('quotes')" title="Draft and sent quotes">
+      <div class="o_scorecard_label" data-info="Pipeline value (draft + sent)">Pipeline value (draft + sent)</div>
+      <div class="o_scorecard_value is-pos">₹${fmt(D.pipelineValue)}</div>
+      <div class="o_scorecard_sub">
+        <span class="badge badge-secondary">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
       </div>
     </div>
-    <div class="kpi" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
-      <div class="kpi-l">Won revenue (incl. invoiced, incl. GST)</div>
-      <div class="kpi-v tT">₹${fmt(D.wonValue)}</div>
-      <div class="kpi-s">
-        <span class="stat-chip up">${Safe.num(D.wonCount,0)} order${D.wonCount!==1?'s':''}</span>
-        <span class="stat-chip${D.winRate>=50?' up':' down'}">${Safe.num(D.winRate,0)}% win</span>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
+      <div class="o_scorecard_label" data-info="Won revenue (incl. invoiced, incl. GST)">Won revenue (incl. invoiced, incl. GST)</div>
+      <div class="o_scorecard_value is-pos">₹${fmt(D.wonValue)}</div>
+      <div class="o_scorecard_sub">
+        <span class="badge badge-success">${Safe.num(D.wonCount,0)} order${D.wonCount!==1?'s':''}</span>
+        <span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>
       </div>
     </div>
     ${viewCost ? `
-    <div class="kpi" tabindex="0" role="link" onclick="go('quotes')" title="Weighted markup on cost: sent, won and invoiced quotes">
-      <div class="kpi-l">Avg. Markup</div>
-      <div class="kpi-v lg">${avgM===null?'—':fd(avgM,1)+'%'}</div>
-      <div class="prog mt3"><div class="prog-fill pf-ok" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="go('quotes')" title="Weighted markup on cost: sent, won and invoiced quotes">
+      <div class="o_scorecard_label" data-info="Avg. Markup">Avg. Markup</div>
+      <div class="o_scorecard_value">${avgM===null?'—':fd(avgM,1)+'%'}</div>
+      <div class="o_scorecard_sub"><div class="progress"><div class="progress-bar bg-success" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div></div>
     </div>` : `
-    <div class="kpi" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
-      <div class="kpi-l">Waiting for answer</div>
-      <div class="kpi-v lg">${St.sent.count}</div>
-      <div class="kpi-s"><span class="stat-chip">sent quotes</span></div>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="qFilter='sent';go('quotes')" title="Quotes sent and waiting for an answer">
+      <div class="o_scorecard_label" data-info="Waiting for answer">Waiting for answer</div>
+      <div class="o_scorecard_value">${St.sent.count}</div>
+      <div class="o_scorecard_sub"><span class="badge badge-secondary">sent quotes</span></div>
     </div>`}
   </div>
   ${showPay ? `
-  <div class="gr4 kpi-grid kpi-grid-3" id="pay-kpis">
-    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="All live invoices">
-      <div class="kpi-l">Invoiced (live invoices)</div>
-      <div class="kpi-v lg">₹${fmt(invTotal)}</div>
-      <div class="kpi-s"><span class="stat-chip">${invCount} invoice${invCount!==1?'s':''}</span></div>
+  <div class="o_scorecard_grid mb4" id="pay-kpis">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="go('invoices')" title="All live invoices">
+      <div class="o_scorecard_label" data-info="Invoiced (live invoices)">Invoiced (live invoices)</div>
+      <div class="o_scorecard_value">₹${fmt(invTotal)}</div>
+      <div class="o_scorecard_sub"><span class="badge badge-secondary">${invCount} invoice${invCount!==1?'s':''}</span></div>
     </div>
-    <div class="kpi" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
-      <div class="kpi-l">Payments pending</div>
-      <div class="kpi-v lg or" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
-      <div class="kpi-s"><span class="stat-chip">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
+      <div class="o_scorecard_label" data-info="Payments pending">Payments pending</div>
+      <div class="o_scorecard_value" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
+      <div class="o_scorecard_sub"><span class="badge badge-secondary">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
     </div>
-    <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
-      <div class="kpi-l">Payments received</div>
-      <div class="kpi-v lg tT" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
-      <div class="kpi-s"><span class="stat-chip">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
+      <div class="o_scorecard_label" data-info="Payments received">Payments received</div>
+      <div class="o_scorecard_value is-pos" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
+      <div class="o_scorecard_sub"><span class="badge badge-secondary">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
     </div>
   </div>` : ''}
 
@@ -1450,13 +1449,13 @@ function rDash() {
             <input type="number" id="qs-m" min="0" max="80" class="finp tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
           </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
         </div>
-        <button class="sm btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
+        <button class="btn btn-secondary btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
         <div class="dv"></div>
         <div class="gr2 g2">
-          <button class="sm btn-block" onclick="newQuote()">${svgIcon('doc')}Empty BOM</button>
-          <button class="sm btn-block" onclick="go('quotes')">${svgIcon('invoice')}All Quotes</button>
-          ${_userCan('edit_masters') ? `<button class="sm btn-block" onclick="go('price')">${svgIcon('chart')}Prices</button>
-          <button class="sm btn-block" onclick="go('masters')">${svgIcon('box')}Masters</button>` : ''}
+          <button class="btn btn-secondary btn-block" onclick="newQuote()">${svgIcon('doc')}Empty BOM</button>
+          <button class="btn btn-secondary btn-block" onclick="go('quotes')">${svgIcon('invoice')}All Quotes</button>
+          ${_userCan('edit_masters') ? `<button class="btn btn-secondary btn-block" onclick="go('price')">${svgIcon('chart')}Prices</button>
+          <button class="btn btn-secondary btn-block" onclick="go('masters')">${svgIcon('box')}Masters</button>` : ''}
         </div>
       </div>
     </div>
@@ -1465,10 +1464,10 @@ function rDash() {
     <div class="card">
       <div class="card-hdr">
         <h2 class="card-hdr-title">Recent Quotes</h2>
-        <button class="sm" onclick="go('quotes')">All quotes</button>
+        <button class="btn btn-secondary" onclick="go('quotes')">All quotes</button>
       </div>
       ${recent.length ? `
-      <div class="rt-wrap"><table class="fixed recent-tbl">
+      <div class="rt-wrap"><table class="fixed recent-tbl o_list_table">
         <thead><tr>
           <th scope="col" class="w100">Quote</th>
           <th scope="col">Customer</th>
@@ -1484,7 +1483,7 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="empty"><div class="empty-ico">${svgIcon('doc',32)}</div><div class="empty-title">No quotes yet</div><div class="empty-sub">Quotes you save will show up here.</div><button class="sm mt3" onclick="newQuote()">+ New Estimate</button></div>`}
+      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">No quotes yet</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button></div>`}
     </div>
   </div>
 
@@ -1494,7 +1493,7 @@ function rDash() {
     <div class="card p4">
       <div class="sh mb3">
         <h2 class="sh-title">Price Coverage</h2>
-        ${_userCan('edit_masters') ? `<button class="sm mh-auto" onclick="go('price')">Open</button>` : ''}
+        ${_userCan('edit_masters') ? `<button class="btn btn-secondary mh-auto" onclick="go('price')">Open</button>` : ''}
       </div>
       ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build an estimate.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
@@ -1506,7 +1505,7 @@ function rDash() {
             '<span class="fw6 ell" title="'+esc(cat)+'">'+esc(cat)+'</span>'+
             '<span class="tx-xs tx-m">'+act+'/'+tot+'</span>'+
           '</div>'+
-          '<div class="prog"><div class="prog-fill '+(pct>70?'pf-ok':pct>40?'pf-a':'pf-low')+'" style="width:'+pct.toFixed(0)+'%"></div></div>'+
+          '<div class="progress"><div class="progress-bar '+(pct>70?'bg-success':pct>40?'':'bg-danger')+'" style="width:'+pct.toFixed(0)+'%"></div></div>'+
         '</div>';
       }).join('')}
       ${_userCan('edit_masters') ? `<div class="tx-xs tx-m mt1">${filled} prices · ${(poss?filled/poss*100:0).toFixed(1)}% coverage</div>` : ''}
@@ -1532,7 +1531,7 @@ function rDash() {
     <div class="card-body chart-grid">
       <div class="dash-chart-wrap">
         <div class="card-link chart-link" tabindex="0" role="link" onclick="go('quotes')" title="View all quotes">
-          <div class="dash-chart-title">Value by status</div>
+          <div class="o_dash_title">Value by status</div>
           <canvas id="cv-pipeline" width="300" height="150" role="img" aria-label="Value of quotes by status, bar chart"></canvas>
         </div>
         ${_chartDataBlock('pipeline','Value by status',['Status','Quotes','Value ₹'],
@@ -1540,7 +1539,7 @@ function rDash() {
       </div>
       <div class="dash-chart-wrap">
         <div class="card-link chart-link" tabindex="0" role="link" onclick="qFilter='won';go('quotes')" title="View won quotes">
-          <div class="dash-chart-title">Win Rate</div>
+          <div class="o_dash_title">Win Rate</div>
           <canvas id="cv-donut" width="150" height="150" role="img" aria-label="Win rate, donut chart: ${Safe.num(D.wonCount,0)} won, ${Safe.num(D.lostCount,0)} lost"></canvas>
         </div>
         ${_chartDataBlock('donut','Win rate',['Result','Quotes'],
@@ -1548,7 +1547,7 @@ function rDash() {
       </div>
       <div class="dash-chart-wrap">
         <div class="chart-link">
-          <div class="dash-chart-title">Won, last 6 months</div>
+          <div class="o_dash_title">Won, last 6 months</div>
           <canvas id="cv-monthly" width="260" height="150" role="img" aria-label="Won revenue for the last 6 months, bar chart"></canvas>
         </div>
         ${_chartDataBlock('monthly','Won, last 6 months',['Month','Won ₹'],
@@ -1686,9 +1685,9 @@ function rQuotes() {
 
   var chips = ['all'].concat(STATUSES).map(function(s){
     var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
-    return '<button type="button" class="sm'+(f===s?' on':'')+'" aria-pressed="'+(f===s?'true':'false')+'" onclick="qFilter=\''+Safe.js(s)+'\';qPage=0;go(\'quotes\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
+    return '<button type="button" class="btn btn-secondary'+(f===s?' on':'')+'" aria-pressed="'+(f===s?'true':'false')+'" onclick="qFilter=\''+Safe.js(s)+'\';qPage=0;go(\'quotes\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
   }).join('');
-  var voidBtn = '<button type="button" class="sm'+(qShowVoid?' on':'')+'" aria-pressed="'+(qShowVoid?'true':'false')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
+  var voidBtn = '<button type="button" class="btn btn-secondary'+(qShowVoid?' on':'')+'" aria-pressed="'+(qShowVoid?'true':'false')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
 
   var rows = pageList.map(function(q){
     var isVoid = q.status === 'void';
@@ -1738,19 +1737,18 @@ function rQuotes() {
     '<div class="flex g1 wrap" role="group" aria-label="Filter quotes by status">'+chips+voidBtn+'</div>'+
     '<div class="act-btns mh-auto">'+
       '<span class="tx-xs tx-m">'+list.length+' quote'+(list.length!==1?'s':'')+'</span>'+
-      '<span class="tag tT mono">₹'+fmtm(totV)+'</span>'+
+      '<span class="badge badge-success mono">₹'+fmtm(totV)+'</span>'+
     '</div>'+
     sortSel+
   '</div>'+
   (list.length===0 ?
-    '<div class="empty card">'+
-      '<div class="empty-ico">'+svgIcon('doc',32)+'</div>'+
-      '<div class="empty-title">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
-      (_qs?'<div class="empty-sub">No results for <b>'+esc(_qs)+'</b></div>':'')+
-      ((f!=='all'||_qs)?'<button class="sm mt3" onclick="qFilter=\'all\';qSearch=\'\';go(\'quotes\')">Clear filters</button> ':'')+
-      '<button class="sm mt3" onclick="newQuote()">+ New Estimate</button>'+
+    '<div class="o_view_nocontent o_view_nocontent_card">'+
+      '<div class="o_view_nocontent_title">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
+      (_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':'')+
+      ((f!=='all'||_qs)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';go(\'quotes\')">Clear filters</button> ':'')+
+      '<button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button>'+
     '</div>' :
-  '<div class="rt-wrap"><table class="cards fixed q-table">'+
+  '<div class="rt-wrap"><table class="cards fixed q-table o_list_table">'+
     '<thead><tr>'+
       sortTh('qno','Quote #','w105')+
       sortTh('customer','Customer','w190')+
@@ -1765,9 +1763,9 @@ function rQuotes() {
     '<tbody id="pm-tbody">'+rows+'</tbody>'+
   '</table></div>'+
   (totalPages>1 ? '<div class="pager">'+
-    '<button class="sm" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
     '<span class="pager-info">'+(qPage+1)+' of '+totalPages+' &nbsp;&bull;&nbsp; '+list.length+' quotes</span>'+
-    '<button class="sm" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
   '</div>' : ''));
 }
 
@@ -1811,11 +1809,11 @@ function _reasonDialog(o) {
       closeMo();
       o.onOk(r);
     });
-  _moFooter('<button class="sm" onclick="'+Safe.raw(o.cancelAction||'closeMo()')+'">Cancel</button>'+Safe.raw(o.extra||'')+'<button class="bA" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
+  _moFooter('<button class="btn btn-secondary" onclick="'+Safe.raw(o.cancelAction||'closeMo()')+'">Cancel</button>'+Safe.raw(o.extra||'')+'<button class="btn btn-primary" onclick="moOk()">'+esc(o.okLabel||'Void')+'</button>');
 }
 function _infoDialog(title, html) {
   openMo(title, '<div class="dlg-text">'+html+'</div>', null);
-  _moFooter('<button class="bA" onclick="closeMo()">Close</button>');
+  _moFooter('<button class="btn btn-primary" onclick="closeMo()">Close</button>');
 }
 function _quoteInvoices(q) { return (DB.invoices||[]).filter(function(i){ return _eqId(i.qid, q.id); }); }
 
@@ -1850,7 +1848,7 @@ function voidQuote(id) {
     (purs.length ? '<br>' + purs.length + ' purchase list' + (purs.length>1?'s':'') + ' will be voided too.' : '');
   _reasonDialog({
     title: _canSalesAdmin() ? 'Void quote' : 'Void my draft', intro: intro, okLabel: _canSalesAdmin() ? 'Void quote' : 'Void my draft',
-    extra: canDelete ? '<button class="sm bR" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft that was never invoiced: remove it completely">Delete permanently</button>' : '',
+    extra: canDelete ? '<button class="btn btn-secondary btn-text-danger" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft that was never invoiced: remove it completely">Delete permanently</button>' : '',
     onOk: function(reason) { _doVoidQuote(q, reason); }
   });
 }
@@ -1991,7 +1989,7 @@ function _purStatus(pur) { return SalesUtils.purchaseProgress(pur).status; }
 /* Small status badges next to a purchase list's own badge. "Quote changed": the quote was saved with different items after this list was made. */
 function poBadges(po) {
   return (po && po.quoteChanged && !po.void)
-    ? '<span class="badge badge-warn" title="The quote was changed after this purchase list was made. Check the quantities; void this list and generate a new one if needed.">Quote changed</span>'
+    ? '<span class="badge badge-warning" title="The quote was changed after this purchase list was made. Check the quantities; void this list and generate a new one if needed.">Quote changed</span>'
     : '';
 }
 // item / brand names for a purchase line (the list copies ids; names come from the masters)
@@ -2005,11 +2003,10 @@ function rPurchase() {
   var _pf  = purFilter || 'all';
   var voidCount = DB.purchases.filter(function(p){return p.void;}).length;
 
-  if (!DB.purchases.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico">'+svgIcon('cart',32)+'</div>'+
-    '<div class="empty-title">No purchase lists</div>'+
-    '<div class="empty-sub">Go to Quotes and click the cart icon on any quote to auto-generate a purchase list.</div>'+
-    '<button class="sm mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
+  if (!DB.purchases.length) return '<div class="o_view_nocontent o_view_nocontent_card">'+
+    '<div class="o_view_nocontent_title">No purchase lists</div>'+
+    '<div class="o_nocontent_help">Go to Quotes and click the cart icon on any quote to auto-generate a purchase list.</div>'+
+    '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   var afs = [];
   if (_ps) afs.push({label:'Search: '+_ps, remove:"purSearch='';go('purchase')"});
@@ -2070,24 +2067,24 @@ function rPurchase() {
         '<div class="f1">'+
           '<div class="flex ic g2 mb1">'+
             '<span class="mono fw6 tA">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':'')+
-            '<span class="tag">'+items.length+' items</span>'+
+            '<span class="badge badge-secondary">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+
           '</div>'+
           '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(fmtDate(pur.date)||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
-            '<div class="pur-prog-bar"><div class="pur-prog-fill '+(pct===100?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
+            '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>'+
             '<span class="tx-xs fw6 '+(pct===100?'tT':pct===0?'tx-m':'tA')+'">'+rcvd+'/'+items.length+' received</span>'+
             (viewCost?'<span class="mono fw6 tT mh-auto">₹'+fmtm(tc)+'</span>':'')+
           '</div>'+
         '</div>'+
         '<div class="act-btns shrink">'+
-          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="sm" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
-          (viewCost?'<button class="sm" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
+          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
+          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'bR'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll">'+
-      '<table class="mod-table cards pur-items">'+
+      '<table class="mod-table cards pur-items o_list_table">'+
         '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Rcvd</th><th scope="col" class="td-c">Update</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
@@ -2100,7 +2097,7 @@ function rPurchase() {
             '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+'</td>'+
             (viewCost?'<td class="td-num tx-sm cr-rt">₹'+fmtm(rate)+'</td>'+
             '<td class="td-num fw6 cr-tt">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
-            '<td class="td-c cr-rc"><span class="badge '+(done?'badge-ok':'badge-neu')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
+            '<td class="td-c cr-rc"><span class="badge '+(done?'badge-success':'badge-secondary')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
               '<input type="number" class="finp rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
@@ -2113,8 +2110,8 @@ function rPurchase() {
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('') : '<div class="empty card"><div class="empty-title">No matching purchase lists</div>'+
-    '<button class="sm mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
+  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching purchase lists</div>'+
+    '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   return '<div class="mod-wrap">'+toolbar+cards+'</div>';
 }
@@ -2190,17 +2187,17 @@ function _printPODoc(pur) {
       '<td style="text-align:center">'+esc(String(it.qty))+'</td><td style="text-align:right">₹'+fmtm(rate)+'</td>'+
       '<td style="text-align:right;font-weight:600">₹'+fmtm(line(it))+'</td><td>'+esc(it.vendor||'—')+'</td><td>'+esc(it.poNote||it.note||'')+'</td></tr>';
   }).join('');
-  var poCss = 'body{font-family:'+PRINT_FONT+';font-size:11.5px;padding:22px;max-width:940px;margin:0 auto;color:#1c1810}'+
-  'table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#f0ede6;padding:6px 8px;font-size:10.5px;border:1px solid #d8d3c8;font-weight:700}'+
-  'td{padding:5px 8px;border:1px solid #e8e4dc}td:last-child,th:last-child{padding-right:12px}'+printBreakCss()+'@media print{button{display:none}body{padding:0}}';
+  var poCss = 'body{font-family:'+PRINT_FONT+';font-size:11.5px;padding:22px;max-width:940px;margin:0 auto;color:var(--d-ink)}'+
+  'table{width:100%;border-collapse:collapse;margin:10px 0}th{background:var(--d-fill);padding:6px 8px;font-size:10.5px;border:1px solid var(--d-line6);font-weight:700}'+
+  'td{padding:5px 8px;border:1px solid var(--d-line7)}td:last-child,th:last-child{padding-right:12px}'+printBreakCss()+'@media print{button{display:none}body{padding:0}}';
   var poBody =
-  '<h2 style="color:#c8700a;margin:0 0 4px">'+esc(CO.name||'MY SOLAR')+' — PURCHASE ORDER</h2>'+
-  '<p style="color:#7a705e;font-size:11px;margin-bottom:12px">For Quote: '+esc(pur.qno)+' · '+esc(pur.title||'')+' · '+esc(pur.customer||'—')+' · '+esc(pur.date||'')+'</p>'+
+  '<h2 style="color:var(--d-brand);margin:0 0 4px">'+esc(CO.name||'MY SOLAR')+' — PURCHASE ORDER</h2>'+
+  '<p style="color:var(--d-muted);font-size:11px;margin-bottom:12px">For Quote: '+esc(pur.qno)+' · '+esc(pur.title||'')+' · '+esc(pur.customer||'—')+' · '+esc(pur.date||'')+'</p>'+
   '<table><thead><tr><th>#</th><th>Component</th><th>Spec</th><th>Brand</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th>Vendor</th><th>Note</th></tr></thead><tbody>'+
   rows+
-  '<tr class="net" style="background:#fdf0e0;font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
+  '<tr class="net" style="background:var(--d-tint);font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
   '</tbody></table>'+
-  '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:#c8700a;color:#fff;border:none;cursor:pointer;border-radius:5px"> Print</button>';
+  '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:var(--d-brand);color:var(--d-white);border:none;cursor:pointer;border-radius:5px"> Print</button>';
   _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), poCss, poBody, ' Popup blocked — allow popups in browser settings');
 }
 
@@ -2262,7 +2259,7 @@ function _invView(inv) {
            overdue: SalesUtils.isOverdue(inv, t), overdueDays: SalesUtils.overdueDays(inv, t) };
 }
 function _invBadges(v) {
-  return stBadge('invoice', v.status) + (v.overdue ? ' <span class="badge badge-err" title="Past due date">Overdue '+Safe.num(v.overdueDays,0)+'d</span>' : '');
+  return stBadge('invoice', v.status) + (v.overdue ? ' <span class="badge badge-danger" title="Past due date">Overdue '+Safe.num(v.overdueDays,0)+'d</span>' : '');
 }
 
 function rInvoices() {
@@ -2272,11 +2269,10 @@ function rInvoices() {
   var live = _liveInvoices();
   var views = {}; DB.invoices.forEach(function(i){ views[i.id] = _invView(i); });
 
-  if (!DB.invoices.length) return '<div class="empty card p4">'+
-    '<div class="empty-ico">'+svgIcon('invoice',32)+'</div>'+
-    '<div class="empty-title">No invoices yet</div>'+
-    '<div class="empty-sub">Mark a quote as Won, then generate an invoice from Quotes.</div>'+
-    '<button class="sm mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
+  if (!DB.invoices.length) return '<div class="o_view_nocontent o_view_nocontent_card">'+
+    '<div class="o_view_nocontent_title">No invoices yet</div>'+
+    '<div class="o_nocontent_help">Mark a quote as Won, then generate an invoice from Quotes.</div>'+
+    '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   // Pending = sum of balances, Received = sum of payments (void invoices are left out)
   var pending  = live.reduce(function(s,i){return s+views[i.id].balance;},0);
@@ -2285,11 +2281,11 @@ function rInvoices() {
   var overdueAmt = overdueL.reduce(function(s,i){return s+views[i.id].balance;},0);
   var paidCount = live.filter(function(i){return views[i.id].status==='paid';}).length;
 
-  var kpiRow = '<div class="kpi-row-4">'+
-    '<div class="kpi"><div class="kpi-l">Total Invoices</div><div class="kpi-v">'+live.length+'</div><div class="kpi-s"><span class="stat-chip up">'+paidCount+' paid</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Pending</div><div class="kpi-v or">₹'+fmt2(pending)+'</div><div class="kpi-s"><span class="stat-chip warn">balance due</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Received</div><div class="kpi-v tT">₹'+fmt2(received)+'</div><div class="kpi-s"><span class="stat-chip up">collected</span></div></div>'+
-    '<div class="kpi"><div class="kpi-l">Overdue</div><div class="kpi-v '+(overdueL.length?'tR':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="kpi-s"><span class="stat-chip down">₹'+fmt2(overdueAmt)+'</span></div>':'')+'</div>'+
+  var kpiRow = '<div class="o_scorecard_grid mb4">'+
+    '<div class="o_scorecard"><div class="o_scorecard_label" data-info="Total Invoices">Total Invoices</div><div class="o_scorecard_value">'+live.length+'</div><div class="o_scorecard_sub"><span class="badge badge-success">'+paidCount+' paid</span></div></div>'+
+    '<div class="o_scorecard"><div class="o_scorecard_label" data-info="Pending">Pending</div><div class="o_scorecard_value">₹'+fmt2(pending)+'</div><div class="o_scorecard_sub"><span class="badge badge-warning">balance due</span></div></div>'+
+    '<div class="o_scorecard"><div class="o_scorecard_label" data-info="Received">Received</div><div class="o_scorecard_value is-pos">₹'+fmt2(received)+'</div><div class="o_scorecard_sub"><span class="badge badge-success">collected</span></div></div>'+
+    '<div class="o_scorecard"><div class="o_scorecard_label" data-info="Overdue">Overdue</div><div class="o_scorecard_value'+(overdueL.length?' is-neg':'')+'">'+overdueL.length+'</div>'+(overdueL.length?'<div class="o_scorecard_sub"><span class="badge badge-danger">₹'+fmt2(overdueAmt)+'</span></div>':'')+'</div>'+
   '</div>';
 
   var afs = [];
@@ -2358,19 +2354,19 @@ function rInvoices() {
       '<td class="td-c no-wrap cr-ac">'+rowActions(inv.id, ial, 'Actions for invoice '+(inv.no||''))+'</td>'+
     '</tr>';
   }).join('') :
-  '<tr class="empty-row"><td colspan="8" class="empty">'+
-    '<div class="empty-ico">'+svgIcon('invoice',32)+'</div><div class="empty-title">No matching invoices</div>'+
-    ((afs.length||_invF!=='all')?'<button class="sm mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
-  '</td></tr>';
+  '<tr class="empty-row"><td colspan="8"><div class="o_view_nocontent o_view_nocontent_inline">'+
+    '<div class="o_view_nocontent_title">No matching invoices</div>'+
+    ((afs.length||_invF!=='all')?'<button class="btn btn-secondary mt2" onclick="invFilter=\'all\';invSearch=\'\';invShowVoid=false;go(\'invoices\')">Clear filters</button>':'')+
+  '</div></td></tr>';
 
   var toolbar = '<div class="list-toolbar">'+searchBar+
     '<span class="list-count">'+invList.length+(invList.length!==DB.invoices.length?' of '+DB.invoices.length:'')+' invoices</span>'+
-    '<button class="sm" onclick="exportInvoicesCSV()" title="Export" aria-label="Export invoices to CSV">'+svgIcon('doc')+'</button>'+
+    '<button class="btn btn-secondary" onclick="exportInvoicesCSV()" title="Export" aria-label="Export invoices to CSV">'+svgIcon('doc')+'</button>'+
   '</div>';
 
   return '<div class="mod-wrap">'+kpiRow+tabs+toolbar+
     '<div class="card"><div class="tbl-scroll">'+
-      '<table class="mod-table cards inv-table">'+
+      '<table class="mod-table cards inv-table o_list_table">'+
         '<thead><tr>'+
           '<th scope="col">Invoice #</th><th scope="col">Customer / Quote</th>'+
           '<th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Paid</th><th scope="col" class="td-num">Balance</th><th scope="col" class="td-c">Status</th>'+
@@ -2391,7 +2387,7 @@ function _invDetailHtml(inv) {
   // a payment is never deleted: a REVERSAL (negative line with a note) cancels it. Both stay visible.
   var pays = (inv.payments||[]).map(function(p){
     var rev = SalesUtils.isReversal(p), reversed = !rev && !!SalesUtils.reversalOf(inv, p);
-    var tag = rev ? ' <span class="badge badge-err">Reversal</span>' : reversed ? ' <span class="badge badge-neu">Reversed</span>' : '';
+    var tag = rev ? ' <span class="badge badge-danger">Reversal</span>' : reversed ? ' <span class="badge badge-secondary">Reversed</span>' : '';
     var amtCls = rev ? ' tR' : reversed ? ' tx-strike op60' : '';
     return '<tr'+(rev?' class="row-rev"':'')+'>'+
       '<td>'+esc(fmtDate(p.date)||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
@@ -2408,7 +2404,7 @@ function _invDetailHtml(inv) {
         '<div><label class="lbl" for="pay-mode">Mode</label><select id="pay-mode" class="finp">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
         '<div><label class="lbl" for="pay-note">Note</label><input id="pay-note" class="finp" maxlength="120" placeholder="Reference / cheque no."></div>'+
       '</div>'+
-      '<div class="mt3"><button class="bA sm" data-id="'+esc(id)+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
+      '<div class="mt3"><button class="btn btn-primary" data-id="'+esc(id)+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
     '</div>' : '';
   return '<div class="flex ic g3 wrap mb3">'+
       '<span class="mono inv-no">'+esc(inv.no)+'</span>'+_invBadges(v)+
@@ -2427,10 +2423,10 @@ function _invDetailHtml(inv) {
     '</div>'+
     '<div class="fw6 mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
-      '<div class="tbl-scroll"><table class="mod-table"><thead><tr><th scope="col">Date</th><th scope="col">Mode</th><th scope="col">Note</th><th scope="col" class="td-num">Amount</th><th scope="col"></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
+      '<div class="tbl-scroll"><table class="mod-table o_list_table"><thead><tr><th scope="col">Date</th><th scope="col">Mode</th><th scope="col">Note</th><th scope="col" class="td-num">Amount</th><th scope="col"></th></tr></thead><tbody>'+pays+'</tbody></table></div>' :
       '<div class="tx-sm tx-m p2">No payments recorded yet.</div>')+
     payForm+
-    (inv.void ? '<div class="notice mt3"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(fmtDate(String(inv.voidedAt).slice(0,10)))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
+    (inv.void ? '<div class="alert alert-info mt3"><b>Void</b>'+(inv.voidReason?': '+esc(inv.voidReason):'')+(inv.voidedAt?' ('+esc(fmtDate(String(inv.voidedAt).slice(0,10)))+(inv.voidedBy?', '+esc(inv.voidedBy):'')+')':'')+'. The number '+esc(inv.no)+' is kept and will not be reused.</div>' : '');
 }
 function openInvoice(id) {
   if (!_needPage('invoices')) return;
@@ -2442,10 +2438,10 @@ function _openInvoiceDlg(inv) {
   _openInvId = inv.id;
   var canAdmin = _canSalesAdmin();
   openMo('Invoice ' + inv.no, _invDetailHtml(inv), null);
-  _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
-    '<button class="sm" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
-    ((canAdmin && !inv.void) ? '<button class="sm bR" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : '')+
-    ((inv.void && _isAdmin()) ? '<button class="sm bG" data-id="'+esc(inv.id)+'" onclick="restoreInvoice(this.dataset.id)">'+svgIcon('restore',13)+' Restore invoice</button>' : ''));
+  _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>'+
+    '<button class="btn btn-secondary" data-id="'+esc(inv.id)+'" onclick="printInv(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
+    ((canAdmin && !inv.void) ? '<button class="btn btn-secondary btn-text-danger" data-id="'+esc(inv.id)+'" onclick="voidInvoice(this.dataset.id)">'+svgIcon('void',13)+' Void invoice</button>' : '')+
+    ((inv.void && _isAdmin()) ? '<button class="btn btn-secondary" data-id="'+esc(inv.id)+'" onclick="restoreInvoice(this.dataset.id)">'+svgIcon('restore',13)+' Restore invoice</button>' : ''));
   setTimeout(function(){ setMoSize('md'); }, 30);
 }
 function _refreshInvoiceViews(inv) {
@@ -2576,8 +2572,8 @@ function _printInvDoc(inv, q) {
   } else {
     /* old invoice without a snapshot: only the amount is known */
     tableHtml = '<div class="sec-hdr" style="margin-top:0">Invoice Summary</div><div class="sec-body"><table><tbody>' +
-      '<tr style="background:#c8700a"><td style="padding:14px 18px;color:#fff;font-weight:800;font-size:15px">INVOICE TOTAL</td>' +
-      '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:#fff">₹' + fmtm(inv.amount) + '</td></tr></tbody></table></div>';
+      '<tr style="background:var(--d-brand)"><td style="padding:14px 18px;color:var(--d-white);font-weight:800;font-size:15px">INVOICE TOTAL</td>' +
+      '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:var(--d-white)">₹' + fmtm(inv.amount) + '</td></tr></tbody></table></div>';
   }
 
   var body =
@@ -2658,7 +2654,7 @@ function openMo(a, b, c, d) {
   // A dialog may replace the footer buttons (see _moFooter); put the default Discard / Save back first
   var _mf = document.getElementById('mo-f');
   if (_mf && (_mf.getAttribute('data-custom') || !document.getElementById('mo-ok'))) {
-    _mf.innerHTML = '<button class="sm" onclick="closeMo()">Discard</button><button class="bA" id="mo-ok" onclick="moOk()">Save</button>';
+    _mf.innerHTML = '<button class="btn btn-secondary" onclick="closeMo()">Discard</button><button class="btn btn-primary" id="mo-ok" onclick="moOk()">Save</button>';
     _mf.removeAttribute('data-custom');
   }
   setMoSize('');                                  // back to the default width (a dialog that needs more calls setMoSize after openMo)
@@ -2754,7 +2750,7 @@ var ML = {
 };
 
 function _rAppSettings() {
-  if (!_userCan('manage_users')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div></div>';
+  if (!_userCan('manage_users')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div></div>';
   function _ssel(id, val, opts) {
     return '<select id="'+esc(id)+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
       opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
@@ -2825,7 +2821,7 @@ function removeLogo() {
   toast('Logo removed \u2014 click Save');
 }
 function rProfile() {
-  if(!_userCan('edit_profile')) return '<div class="empty card p4"><div class="empty-title">Admin access required</div><div class="empty-sub">Only an administrator can change the company profile.</div></div>';
+  if(!_userCan('edit_profile')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div><div class="o_nocontent_help">Only an administrator can change the company profile.</div></div>';
   var logoPreview = _logoImg('profile') || _noLogoHtml();
   var _card = function(title, body) {
     // title: constant text; body: markup built from pFld() / literals below (every value went through esc() there)
@@ -2847,12 +2843,12 @@ function rProfile() {
             if(CO.gstin)sc++;if(CO.bank||CO.bankName)sc++;if(CO.logoData)sc++;
             if(CO.email)sc++;if(CO.upi)sc++;
             var pct=Math.round(sc/8*100);
-            return '<div class="prog prog-90"><div class="prog-fill '+(pct>=80?'pf-ok':'pf-a')+'" style="width:'+pct+'%"></div></div>'+
+            return '<div class="progress prog-90"><div class="progress-bar '+(pct>=80?'bg-success':'')+'" style="width:'+pct+'%"></div></div>'+
               '<span class="tx-xs tx-m">'+pct+'% profile complete</span>';
           })())+
         '</div>'+
       '</div>'+
-      '<button type="button" onclick="saveCoProfile()" class="bA">'+svgIcon('check')+'Save Profile</button>'+
+      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
     '</div>'+
 
     '<div class="profile-grid gr2">'+
@@ -2923,16 +2919,16 @@ function rProfile() {
               logoPos('right','Right',CO.logoPos)+
             '</div>'+
           '</div>'+
-          '<button type="button" id="logo-remove-btn" class="sm bR fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove Logo</button>')+
+          '<button type="button" id="logo-remove-btn" class="btn btn-secondary btn-text-danger fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove Logo</button>')+
 
         _card('Quotation Header Preview',
           '<div id="co-hdr-preview" class="hdr-preview">'+
             coHeaderPreview()+
           '</div>'+
-          '<div><button type="button" class="sm" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh Preview</button></div>')+
+          '<div><button type="button" class="btn btn-secondary" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh Preview</button></div>')+
 
         /* Tips */
-        '<div class="notice">'+
+        '<div class="alert alert-info">'+
           '<div class="fw6 mb1">Tips</div>'+
           '<ul class="tips-list">'+
             '<li>Company Name and Address appear on every print header</li>'+
@@ -3318,7 +3314,7 @@ function refreshPrices(){
   if(!BLD||!BLD.boms||!BLD.boms.length) return;
   var ov=0; BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr))ov++;});});
   openDlg('Refresh prices',
-    '<div class="notice">Re-read every rate from the current Price Matrix. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
+    '<div class="alert alert-info">Re-read every rate from the current Price Matrix. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
     (ov?'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="rp-clear" style="margin-top:3px"><span><b>Also clear the '+Safe.num(ov)+' hand-typed or fixed rate'+(ov===1?'':'s')+'</b> and use the matrix price for those rows too.<br><span class="tx-xs tx-m">Left unticked, those rows keep their rate.</span></span></label>'
        :'<div class="tx-sm tx-m" style="margin-top:10px">No row has a hand-typed rate.</div>'),
     function(){ var c=document.getElementById('rp-clear'); var clr=!!(c&&c.checked); closeMo(); applyRefreshPrices(clr); },
@@ -3482,7 +3478,7 @@ function custPickerHTML() {
     + '<div class="flex ic g2">'
       + '<input id="s1-cust" class="finp" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
       + '<datalist id="s1-cust-dl">' + opts + '</datalist>'
-      + '<button type="button" class="sm" onclick="custNewFromWizard()">+ New customer</button>'
+      + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
     + '</div>'
     + '<div class="tx-xs tx-m mt2" id="s1-cust-link">' + esc(_custLinkText()) + '</div>'
     + '</div>';
@@ -3521,14 +3517,13 @@ function rStep1(){
   var tmplSBar='<div class="flex ic g2 mb3">'+
     '<input placeholder="Search templates…" aria-label="Search templates" class="finp" value="'+esc(_tQ)+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
-    'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}" '+
-    'style="flex:1;padding:7px 11px;border:1px solid var(--bdr);border-radius:var(--r2);background:var(--s0);font-family:inherit;font-size:13px;color:var(--t0)">'+
+    'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}">'+
     '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span></div>';
 
   var noMatch=_tQ&&!_boms.length;
   var cardsHtml=noMatch?
     '<div class="card p4"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
-    '<button class="sm bG mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
+    '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
     return '<div class="mb3">'+
@@ -3542,14 +3537,14 @@ function rStep1(){
         var bdr=already?'var(--T)':'var(--bdr)';
         var col=already?'var(--T)':'var(--Adk)';
         return '<div class="tc'+(already?' tc-added':'')+'">'+
-          '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-err" style="font-size:9px;padding:1px 4px">'+_mp+' unpriced</span>':'')+'</div>'+
+          '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
           '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
           (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' landing</div>':'')+
           '<div class="tc-actions">'+
-            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' sm" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
-            '<button type="button" class="tc-btn-prev sm" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
-            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost sm" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
+            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
+            '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
+            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
           '</div>'+
         '</div>';
       }).join('')+
@@ -3558,26 +3553,26 @@ function rStep1(){
 
   var addedListHtml='<div class="card p4 mb3">'+
     '<div class="flex ic jb mb2">'+
-      '<div class="lbl" style="margin:0;font-size:11px">ADDED TO QUOTE</div>'+
-      '<div style="background:var(--A);color:var(--s0);border-radius:10px;font-size:11px;font-weight:700;padding:2px 8px;min-width:22px;text-align:center">'+BLD.boms.length+'</div>'+
+      '<div class="lbl ad-lbl">ADDED TO QUOTE</div>'+
+      '<span class="badge badge-primary ad-cnt">'+BLD.boms.length+'</span>'+
     '</div>'+
-    '<div style="display:flex;flex-direction:column;gap:5px">'+
+    '<div class="ad-list">'+
     BLD.boms.map(function(b,i){
-      return '<div style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:var(--s2);border-radius:var(--r);border:1.5px solid var(--bdr)">'+
-        '<span style="width:20px;height:20px;border-radius:50%;background:var(--A);color:var(--s0);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">'+(i+1)+'</span>'+
-        '<input value="'+esc(b.name)+'" title="'+esc(b.name)+'" style="flex:1;border:none;background:transparent;font-weight:600;font-family:var(--ft);color:var(--t0);font-size:12px;color:var(--t0);outline:none;min-width:0;width:0;text-overflow:ellipsis;overflow:hidden" oninput="BLD.boms['+i+'].name=this.value;this.title=this.value">'+
-        '<span style="font-size:11px;color:var(--t2);white-space:nowrap">'+(b.items||[]).length+' items</span>'+
-        '<span style="font-size:11px;color:var(--t3)">×</span>'+
-        '<input type="number" value="'+(Safe.num(b.qty,1)||1)+'" min="1" style="width:34px;text-align:center;font-size:12px;padding:3px 4px;border:1.5px solid var(--bd2);border-radius:var(--ui-r);background:var(--sf);color:var(--t0);font-family:var(--ft);border:1.5px solid var(--bdr);border-radius:var(--r)" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
-        (_userCan('view_cost')?'<input type="number" value="'+Safe.num(b.margin,'')+'" min="0" max="100" style="width:48px;text-align:right;font-size:11.5px;padding:2px 5px;border:1.5px solid var(--bdr);border-radius:var(--r);background:var(--sf);color:var(--t0);font-family:var(--ft)" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
-        '<span style="font-size:10px;color:var(--t3)">%</span>':'')+
-        (BLD.boms.length>1?'<button onclick="removeBOM('+i+')" style="border:none;background:none;cursor:pointer;color:var(--R);font-size:13px;padding:0 3px">\u00d7</button>':'')+
+      return '<div class="ad-row">'+
+        '<span class="ad-num">'+(i+1)+'</span>'+
+        '<input class="ad-name" value="'+esc(b.name)+'" title="'+esc(b.name)+'" oninput="BLD.boms['+i+'].name=this.value;this.title=this.value">'+
+        '<span class="ad-meta">'+(b.items||[]).length+' items</span>'+
+        '<span class="ad-sep">×</span>'+
+        '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
+        (_userCan('view_cost')?'<input type="number" class="ad-in ad-mk" value="'+Safe.num(b.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
+        '<span class="ad-sep">%</span>':'')+
+        (BLD.boms.length>1?'<button type="button" class="ad-del" aria-label="Remove this BOM" onclick="removeBOM('+i+')">\u00d7</button>':'')+
       '</div>';
     }).join('')+
     '</div>'+
-    '<div style="display:flex;gap:8px;margin-top:10px">'+
-      '<button type="button" onclick="BLD.step=2;go(\'build\')" class="bA" style="flex:1">'+(BLD.boms.length>0?'Configure BOMs':'Add Custom BOM')+'</button>'+
-      '<button type="button" onclick="addEmptyBOM()" class="sm">+ Empty</button>'+
+    '<div class="ad-actions">'+
+      '<button type="button" onclick="BLD.step=2;go(\'build\')" class="btn btn-primary grow">'+(BLD.boms.length>0?'Configure BOMs':'Add Custom BOM')+'</button>'+
+      '<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">+ Empty</button>'+
     '</div>'+
   '</div>';
 
@@ -3588,10 +3583,10 @@ function rStep1(){
       tmplSBar+
       cardsHtml+
       '<div class="dv"></div>'+
-      '<button onclick="addEmptyBOM();BLD.step=2;go(\'build\')" class="sm bG">Start with Empty BOM</button>'+
+      '<button onclick="addEmptyBOM();BLD.step=2;go(\'build\')" class="btn btn-secondary">Start with Empty BOM</button>'+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
-      '<div style="font-size:12px;color:var(--t2);line-height:1.6;padding:10px;background:var(--s2);border-radius:var(--r2)">'+
+      '<div class="s1-tip">'+
         '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?', set per-BOM markup,':'')+' then configure each in Step 2.'+
       '</div>'+
     '</div>'+
@@ -3666,13 +3661,12 @@ function _qnoAttrs() {
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
   if(!BLD.boms||!BLD.boms.length){
-    return '<div class="empty card">'+
-      '<div class="empty-ico">'+svgIcon('doc',32)+'</div>'+
-      '<div class="empty-title">No BOMs in this quote yet</div>'+
-      '<div class="empty-sub">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
+    return '<div class="o_view_nocontent o_view_nocontent_card">'+
+      '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
+      '<div class="o_nocontent_help">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
       '<div class="flex g2 jc mt3">'+
-        '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
-        '<button type="button" onclick="addBOM()" class="bA">+ Add Custom BOM</button>'+
+        '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
+        '<button type="button" onclick="addBOM()" class="btn btn-primary">+ Add Custom BOM</button>'+
       '</div>'+
     '</div>';
   }
@@ -3770,8 +3764,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="tag tR">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="tag tT">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="sm" onclick="batchBrand()">Apply</button>'+'<button type="button" class="sm" onclick="addRow()">+ Row</button>'+'<button type="button" class="sm bR" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="sm" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="badge badge-danger">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="badge badge-success">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
@@ -3784,11 +3778,10 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '</table></div>'+
           '<button type="button" class="add-row-btn" onclick="addRow()">\uff0b Add Row</button>'
         :
-          '<div class="empty">'+
-            '<div class="empty-ico">'+svgIcon('doc',32)+'</div>'+
-            '<div class="empty-title">Empty BOM</div>'+
-            '<div class="empty-sub">Add rows manually or go back to Step 1 to load a template</div>'+
-            '<button type="button" class="sm mt3" onclick="addRow()">+ Add Row</button>'+
+          '<div class="o_view_nocontent o_view_nocontent_inline">'+
+            '<div class="o_view_nocontent_title">Empty BOM</div>'+
+            '<div class="o_nocontent_help">Add rows manually or go back to Step 1 to load a template</div>'+
+            '<button type="button" class="btn btn-secondary mt3" onclick="addRow()">+ Add Row</button>'+
           '</div>'
         )+
       '</div>'+
@@ -3796,20 +3789,20 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     '</div>'+
     '<div class="sum">'+
       '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
-      (BLD.boms.length>1?'<div class="notice mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
+      (BLD.boms.length>1?'<div class="alert alert-info mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
-      '<div class="mg-row"><input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
+      '<div class="mg-row"><input type="range" class="rng" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
       rBreak(_allRows)+
     '<div class="step-foot">'+
-      '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
+      '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
       '<span class="step-foot-grp">'+
-        (canTpl?'<button type="button" class="sm" onclick="saveBomAsTemplate()">Save Template</button>':'')+
-        '<button type="button" class="bA sm" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+        (canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()">Save Template</button>':'')+
+        '<button type="button" class="btn btn-primary" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
       '</span>'+
     '</div>'+
     '</div>'+
@@ -3835,7 +3828,7 @@ function _gstRateNote() {
   var co = coGstRate();
   if (bldGstRate() === co || _serverMode()) return;
   var b = document.createElement('button');
-  b.type = 'button'; b.className = 'sm'; b.id = 's3-gst-use'; b.style.marginLeft = '8px';
+  b.type = 'button'; b.className = 'btn btn-secondary'; b.id = 's3-gst-use'; b.style.marginLeft = '8px';
   b.textContent = 'Use ' + co + '%';
   b.addEventListener('click', useCompanyGstRate);
   el.appendChild(b);
@@ -3868,7 +3861,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     return '<tr class="bom-pick'+(isActive?' on':'')+'" tabindex="0" role="link" onclick="switchBOM('+i+')">'+
       '<td>'+
         '<div class="flex ic g2 wrap">'+
-        '<span class="fw6">'+esc(bom.name)+'</span>'+(isActive?'<span class="tag tA">Active</span>':'')+
+        '<span class="fw6">'+esc(bom.name)+'</span>'+(isActive?'<span class="badge badge-primary">Active</span>':'')+
         (vc?'<button type="button" class="xs" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+
         '</div>'+
       '</td>'+
@@ -4021,7 +4014,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="mb4">'+
           '<div class="lbl mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" class="grow" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
+            '<input type="range" id="mg-rng" class="grow rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
             '<div class="mg-val tA" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
           '</div>'+
           '<div class="tx-xs tx-m mt1">Applies to BOMs with no markup of their own</div>'+
@@ -4044,12 +4037,12 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<span>NET PAYABLE</span>'+
           '<span class="mono net-pay-v" id="sf">\u20b9'+fmtm(T.payable)+'</span>'+
         '</div>'+
-        (_hasCostUI()?'<div class="mt3"><button type="button" class="sm" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>':'')+
+        (_hasCostUI()?'<div class="mt3"><button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('restore')+'Refresh prices</button></div>':'')+
         '<div class="step-foot">'+
-          '<button type="button" class="sm" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
+          '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
-            '<button type="button" class="sm" onclick="saveQuote()">Save Quote</button>'+
-            '<button type="button" class="bA sm" onclick="stepNext(3)">Review</button>'+
+            '<button type="button" class="btn btn-secondary" onclick="saveQuote()">Save Quote</button>'+
+            '<button type="button" class="btn btn-primary" onclick="stepNext(3)">Review</button>'+
           '</span>'+
         '</div>'+
       '</div>'+
@@ -4114,7 +4107,7 @@ function rStep4() {
     var multi = bs.bomQty > 1;
     var header =
       '<div class="s4-bom-hdr'+(bi?' mt4':'')+'">'+
-        '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="tag tA">\u00d7 '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
+        '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="badge badge-primary">\u00d7 '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
         '<div class="mono tx-sm tx-m">'+Safe.num(bs.bom.items.length,0)+' items'+
           (vc?' \u00b7 Cost \u20b9'+fmtm(bs.cost):'')+
           ' \u00b7 '+(multi?'\u20b9'+fmtm(bs.unitSell)+' \u00d7 '+Safe.num(bs.bomQty,1)+' = ':'')+'<b class="tT">\u20b9'+fmtm(bs.sell)+'</b></div>'+
@@ -4194,9 +4187,9 @@ function rStep4() {
       '</div>'+
     '</div>'+
     '<div class="step-foot step-foot-card">'+
-      '<button type="button" class="sm" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing &amp; Terms</button>'+
-      '<button type="button" class="sm no-print" onclick="printWithBOMSelector()">'+svgIcon('print')+'Print Quotation</button>'+
-      '<button type="button" class="bA sm" onclick="saveQuote()">'+svgIcon('save')+'Save</button>'+
+      '<button type="button" class="btn btn-secondary" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing &amp; Terms</button>'+
+      '<button type="button" class="btn btn-secondary no-print" onclick="printWithBOMSelector()">'+svgIcon('print')+'Print Quotation</button>'+
+      '<button type="button" class="btn btn-primary" onclick="saveQuote()">'+svgIcon('save')+'Save</button>'+
     '</div>'+
   '</div>';
 }
@@ -4212,9 +4205,9 @@ function rBuild() {
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
   var miss=rows.filter(function(r){return r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
-  return '<div class="wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
-    '<div class="wiz-steps" role="group" aria-label="Estimate steps">'+
-      STEPS.map(function(txt,i){return '<button type="button" class="ws'+(s===i+1?' active':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+esc(txt)+'</span></button>';}).join('')+
+  return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
+    '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Estimate steps">'+
+      STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+esc(txt)+'</span></button>';}).join('')+
     '</div></div>'+
     '<div id="wiz-body">'+
       (s===1?rStep1():s===2?rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth):s===3?rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final):rStep4())+
@@ -4500,7 +4493,7 @@ function _quoteViewHtml(q) {
       '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
       (viewCost?'<td class="td-num tA">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
   }).join('');
-  h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
+  h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
     '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Markup</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   // totals chain from the snapshot
   var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
@@ -4517,7 +4510,7 @@ function _quoteViewHtml(q) {
   if (_pageAllowed('invoices')) {
     var invs = _quoteInvoices(q);
     h += '<div class="fw6 mb2">Invoices</div>';
-    h += invs.length ? '<div class="tbl-scroll mb4"><table class="mod-table"><thead><tr><th scope="col">Invoice</th><th scope="col">Status</th><th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Balance</th><th scope="col"></th></tr></thead><tbody>'+
+    h += invs.length ? '<div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col">Invoice</th><th scope="col">Status</th><th scope="col" class="td-num">Amount</th><th scope="col" class="td-num">Balance</th><th scope="col"></th></tr></thead><tbody>'+
       invs.map(function(inv){
         var v = _invView(inv);
         return '<tr><td class="mono">'+esc(inv.no)+'</td><td>'+Safe.raw(inv.void?stBadge('invoice','void'):_invBadges(v))+'</td><td class="td-num">₹'+fmt2(inv.amount)+'</td><td class="td-num">'+(inv.void?'—':'₹'+fmt2(v.balance))+'</td>'+
@@ -4529,8 +4522,8 @@ function _quoteViewHtml(q) {
     h += '<div class="fw6 mb2">Purchase lists</div>';
     h += pos.length ? '<div class="mb4">'+pos.map(function(p){
       var prog = SalesUtils.purchaseProgress(p);
-      return '<div class="flex ic g2 wrap mb1"><span class="tag">'+Safe.num((p.items||[]).length,0)+' items</span>'+
-        '<span class="badge '+(p.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
+      return '<div class="flex ic g2 wrap mb1"><span class="badge badge-secondary">'+Safe.num((p.items||[]).length,0)+' items</span>'+
+        '<span class="badge '+(p.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
         '<span class="tx-sm tx-m">'+esc(fmtDate(p.date)||'')+'</span></div>';
     }).join('')+'<button type="button" class="xs mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open purchase lists</button></div>' : '<div class="tx-sm tx-m mb4">No purchase list.</div>';
   }
@@ -4558,12 +4551,12 @@ function _showQuoteView(q) {
   var locked = SalesUtils.quoteLock(q, DB.invoices).locked;
   var qid = esc(q.id);
   openMo('Quote ' + q.qno, _quoteViewHtml(q), null);
-  _moFooter('<button class="sm" onclick="closeMo()">Close</button>'+
-    '<button class="sm" data-id="'+qid+'" onclick="printQ(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
-    '<button class="sm" data-id="'+qid+'" onclick="closeMo();cloneQuote(this.dataset.id)">'+svgIcon('clone',13)+' Clone</button>'+
-    ((!isVoid && !locked && _canEditQuote(q)) ? '<button class="sm" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : '')+
-    ((isVoid && _isAdmin()) ? '<button class="sm bG" data-id="'+qid+'" onclick="restoreQuote(this.dataset.id)">'+svgIcon('restore',13)+' Restore</button>' : '')+
-    ((canAdmin && !isVoid) ? '<button class="sm bR" data-id="'+qid+'" onclick="voidQuote(this.dataset.id)">'+svgIcon('void',13)+' Void quote</button>' : ''));
+  _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>'+
+    '<button class="btn btn-secondary" data-id="'+qid+'" onclick="printQ(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
+    '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();cloneQuote(this.dataset.id)">'+svgIcon('clone',13)+' Clone</button>'+
+    ((!isVoid && !locked && _canEditQuote(q)) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : '')+
+    ((isVoid && _isAdmin()) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="restoreQuote(this.dataset.id)">'+svgIcon('restore',13)+' Restore</button>' : '')+
+    ((canAdmin && !isVoid) ? '<button class="btn btn-secondary btn-text-danger" data-id="'+qid+'" onclick="voidQuote(this.dataset.id)">'+svgIcon('void',13)+' Void quote</button>' : ''));
   setTimeout(function(){ setMoSize('lg'); }, 30);
 }
 
@@ -4744,42 +4737,42 @@ var _printCtx = null;
 
 /* The price table: BOM rows add up to Sub-Total, then freight, other, discount, taxable, GST, round off, NET PAYABLE. */
 function priceTableHtml(boms, T){
-  var td='padding:10px 14px;border-right:1px solid #e8e0d8;';
+  var td='padding:10px 14px;border-right:1px solid var(--d-line);';
   var rows='', sNo=0;
   boms.forEach(function(b, i){
     var L=T.lines[i]; if(!L) return;
     if(!L.amount && !(b.items||[]).length) return;
     sNo++;
-    rows+='<tr style="border-bottom:1px solid #ede8e0">'+
-      '<td style="padding:10px 12px;color:#888;font-size:11px;text-align:center;border-right:1px solid #e8e0d8;width:38px;vertical-align:middle">'+sNo+'</td>'+
+    rows+='<tr style="border-bottom:1px solid var(--d-line2)">'+
+      '<td style="padding:10px 12px;color:var(--d-grey);font-size:11px;text-align:center;border-right:1px solid var(--d-line);width:38px;vertical-align:middle">'+sNo+'</td>'+
       '<td style="'+td+'line-height:1.45">'+
-        '<div style="font-weight:700;font-size:13.5px;color:#1c1810">'+esc(b.name)+'</div>'+
-        (b.specs?'<div style="font-size:11px;color:#9a8a78;margin-top:2px">'+esc(b.specs)+'</div>':'')+
-        '<div style="font-size:11px;color:#bbb;margin-top:3px">'+(b.items||[]).length+' components</div>'+
+        '<div style="font-weight:700;font-size:13.5px;color:var(--d-ink)">'+esc(b.name)+'</div>'+
+        (b.specs?'<div style="font-size:11px;color:var(--d-muted2);margin-top:2px">'+esc(b.specs)+'</div>':'')+
+        '<div style="font-size:11px;color:var(--d-grey2);margin-top:3px">'+(b.items||[]).length+' components</div>'+
       '</td>'+
-      '<td style="'+td+'text-align:center;font-weight:600;font-size:13px;color:#1c1810;width:52px">'+Safe.num(L.qty,1)+'</td>'+
-      '<td style="'+td+'text-align:right;font-family:monospace;font-size:13px;color:#3e3a30;width:110px">₹'+fmtm(L.unitSell)+'</td>'+
-      '<td style="padding:10px 14px;text-align:right;font-family:monospace;font-size:13.5px;font-weight:700;color:#1c1810;width:120px">₹'+fmtm(L.amount)+'</td>'+
+      '<td style="'+td+'text-align:center;font-weight:600;font-size:13px;color:var(--d-ink);width:52px">'+Safe.num(L.qty,1)+'</td>'+
+      '<td style="'+td+'text-align:right;font-family:monospace;font-size:13px;color:var(--d-ink2);width:110px">₹'+fmtm(L.unitSell)+'</td>'+
+      '<td style="padding:10px 14px;text-align:right;font-family:monospace;font-size:13.5px;font-weight:700;color:var(--d-ink);width:120px">₹'+fmtm(L.amount)+'</td>'+
     '</tr>';
   });
   // label and val are plain text (our words + formatted numbers), style / lblStyle are our own constant CSS
   function sum(label, val, style, lblStyle){
-    return '<tr class="tot" style="border-bottom:1px solid #ede8e0;'+Safe.raw(style||'')+'">'+
-      '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(label)+'</td>'+
-      '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+Safe.raw(lblStyle||'color:#5a4a30')+'">'+esc(val)+'</td>'+
+    return '<tr class="tot" style="border-bottom:1px solid var(--d-line2);'+Safe.raw(style||'')+'">'+
+      '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+Safe.raw(lblStyle||'color:var(--d-brown)')+'">'+esc(label)+'</td>'+
+      '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+Safe.raw(lblStyle||'color:var(--d-brown)')+'">'+esc(val)+'</td>'+
     '</tr>';
   }
   var adj = T.freight>0||T.other>0||T.discount>0;
-  rows+=sum('Sub-Total','₹'+fmtm(T.subtotal),'background:#f0fdf4;border-top:2px solid #c8e8d8;','color:#1a7040;font-weight:700');
+  rows+=sum('Sub-Total','₹'+fmtm(T.subtotal),'background:var(--d-okfill);border-top:2px solid var(--d-okline);','color:var(--d-ok);font-weight:700');
   if(T.freight>0) rows+=sum('Freight Charges','₹'+fmtm(T.freight));
   if(T.other>0) rows+=sum('Other Charges','₹'+fmtm(T.other));
-  if(T.discount>0) rows+=sum('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of Sub-Total)':''),'− ₹'+fmtm(T.discount),'background:#fff9f0;','color:#a04000');
-  if(T.gstEnabled||adj) rows+=sum(T.gstEnabled?'Taxable Amount (Excl. GST)':'Total (Excl. GST)','₹'+fmtm(T.taxable),'','color:#1c1810;font-weight:700');
+  if(T.discount>0) rows+=sum('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of Sub-Total)':''),'− ₹'+fmtm(T.discount),'background:var(--d-paper4);','color:var(--d-warn)');
+  if(T.gstEnabled||adj) rows+=sum(T.gstEnabled?'Taxable Amount (Excl. GST)':'Total (Excl. GST)','₹'+fmtm(T.taxable),'','color:var(--d-ink);font-weight:700');
   if(T.gstEnabled) rows+=sum('GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst));
   if(T.roundOff!==0) rows+=sum('Round off',(T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
-  rows+='<tr class="net" style="background:#c8700a">'+
-    '<td colspan="4" style="padding:14px 18px;text-align:right;color:#fff;font-size:15px;font-weight:800;letter-spacing:.04em">NET PAYABLE'+(T.gstEnabled?'':' (Excl. GST)')+'</td>'+
-    '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:#fff;white-space:nowrap">₹'+fmtm(T.payable)+'</td>'+
+  rows+='<tr class="net" style="background:var(--d-brand)">'+
+    '<td colspan="4" style="padding:14px 18px;text-align:right;color:var(--d-white);font-size:15px;font-weight:800;letter-spacing:.04em">NET PAYABLE'+(T.gstEnabled?'':' (Excl. GST)')+'</td>'+
+    '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:var(--d-white);white-space:nowrap">₹'+fmtm(T.payable)+'</td>'+
   '</tr>';
   return '<div class="sec-body"><table><thead><tr>'+
     '<th class="c" style="width:38px">#</th><th>Product / Box Description</th>'+
@@ -4792,7 +4785,7 @@ function detailHtml(boms, T, title){
   var out='<div class="sec-hdr" style="margin-top:0">'+esc(title||'Bill of Materials — Component Detail')+'</div>';
   boms.forEach(function(b, bi){
     var L=T.lines[bi]; if(!L||!(b.items||[]).length) return;
-    out+='<div style="font-size:11.5px;font-weight:800;color:#7c3e04;padding:8px 14px;background:#f5ede0;border:1.5px solid #e8d0b0;border-bottom:none;margin-top:12px">'+
+    out+='<div style="font-size:11.5px;font-weight:800;color:var(--d-brown3);padding:8px 14px;background:var(--d-tint2);border:1.5px solid var(--d-line5);border-bottom:none;margin-top:12px">'+
       (bi+1)+'. '+esc(b.name)+(b.specs?' &middot; '+esc(b.specs):'')+' ('+b.items.length+' components, per box)</div>'+
       '<div class="sec-body"><table><thead><tr>'+
         '<th class="c" style="width:30px">#</th><th>Component / Specification</th><th style="width:90px">Brand</th>'+
@@ -4801,16 +4794,16 @@ function detailHtml(boms, T, title){
     b.items.forEach(function(it, ii){
       var p=gPr(it.pid), br=gB(it.bid), li=L.items[ii];
       var pnm = it._pn ? it._pn : (p ? p.n : it.pid), psp = it._pn ? it._sp : (p ? p.spec : ''), bnm = it._bn ? it._bn : (br ? br.n : '');      // a saved quote prints the names it was saved with
-      out+='<tr style="border-bottom:1px solid #ede8e0">'+
-        '<td style="color:#bbb;font-size:10.5px;text-align:center">'+(ii+1)+'</td>'+
-        '<td><b style="font-size:12.5px">'+esc(pnm)+'</b>'+(psp?'<br><span style="font-size:10.5px;color:#9a8a78">'+esc(psp)+'</span>':'')+'</td>'+
-        '<td style="font-size:12px;color:#5a4a30">'+(bnm?esc(bnm):'&mdash;')+'</td>'+
+      out+='<tr style="border-bottom:1px solid var(--d-line2)">'+
+        '<td style="color:var(--d-grey2);font-size:10.5px;text-align:center">'+(ii+1)+'</td>'+
+        '<td><b style="font-size:12.5px">'+esc(pnm)+'</b>'+(psp?'<br><span style="font-size:10.5px;color:var(--d-muted2)">'+esc(psp)+'</span>':'')+'</td>'+
+        '<td style="font-size:12px;color:var(--d-brown)">'+(bnm?esc(bnm):'&mdash;')+'</td>'+
         '<td style="text-align:center;font-weight:700">'+esc(String(li.qty))+'</td>'+
         '<td style="text-align:right;font-family:monospace;font-size:12px">₹'+fmtm(li.unitSell)+'</td>'+
-        '<td style="text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:#1a7040">₹'+fmtm(li.amount)+'</td>'+
+        '<td style="text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:var(--d-ok)">₹'+fmtm(li.amount)+'</td>'+
       '</tr>';
     });
-    out+='<tr style="background:#faf7f2"><td colspan="5" style="text-align:right;font-weight:700;padding:7px 12px">Price per box'+(L.qty>1?' (× '+Safe.num(L.qty,1)+' = ₹'+fmtm(L.amount)+')':'')+'</td>'+
+    out+='<tr style="background:var(--d-paper2)"><td colspan="5" style="text-align:right;font-weight:700;padding:7px 12px">Price per box'+(L.qty>1?' (× '+Safe.num(L.qty,1)+' = ₹'+fmtm(L.amount)+')':'')+'</td>'+
       '<td style="text-align:right;font-family:monospace;font-weight:800;padding:7px 12px">₹'+fmtm(L.unitSell)+'</td></tr>'+
       '</tbody></table></div>';
   });
@@ -4854,8 +4847,8 @@ function _printSelectorOpen(view) {
       '<div class="dlg-step">Step 1 \u2014 Select BOMs to Include</div>' +
       '<div class="flex col g2">' + bomRows + '</div>' +
       '<div class="flex g2 mt2">' +
-        '<button type="button" class="sm" onclick="pSelAll(true)">Select all</button>' +
-        '<button type="button" class="sm" onclick="pSelAll(false)">None</button>' +
+        '<button type="button" class="btn btn-secondary" onclick="pSelAll(true)">Select all</button>' +
+        '<button type="button" class="btn btn-secondary" onclick="pSelAll(false)">None</button>' +
       '</div>' +
       '<div class="tx-xs tx-m mt2">Printing the saved quote ' + esc(view.qno) + ' \u2014 NET PAYABLE \u20b9' + fmtm(T.payable) + ' when every BOM is selected.</div>' +
     '</div>' +
@@ -4889,8 +4882,8 @@ function _printSelectorOpen(view) {
   setTimeout(function() {
     setMoSize('sm');var mf = document.getElementById('mo-f');
     if (mf) mf.innerHTML =
-      '<button class="sm" onclick="closeMo()">Cancel</button>' +
-      '<button class="bA" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
+      '<button class="btn btn-secondary" onclick="closeMo()">Cancel</button>' +
+      '<button class="btn btn-primary" id="mo-print-btn" data-n="' + Safe.num(n, 0) + '" onclick="_doPrint(+this.dataset.n)">' +
         svgIcon('print') + 'Print / Save PDF' +
       '</button>';
   }, 30);
@@ -4917,6 +4910,9 @@ function _doPrint(n) {
 }
 
 /* One font stack for every printed document (quote, invoice, purchase order) */
+/* Customer-document palette: the quote, invoice and purchase-order printouts are the customer's paper, not the app screen, and the print window
+   cannot read the app's CSS variables. The values are written once, here; the documents use var(--d-*). (data-parity-allow: customer documents) */
+var DOC_VARS = ':root{--d-ink:#1c1810;--d-ink2:#3e3a30;--d-ink3:#2d2a24;--d-brown:#5a4a30;--d-brown2:#7a4a20;--d-brown3:#7c3e04;--d-muted:#7a705e;--d-muted2:#9a8a78;--d-muted3:#8a7060;--d-grey:#888;--d-grey2:#bbb;--d-grey3:#c8c0b0;--d-line:#e8e0d8;--d-line2:#ede8e0;--d-line3:#d8d0c4;--d-line4:#d8c8b0;--d-line5:#e8d0b0;--d-line6:#d8d3c8;--d-line7:#e8e4dc;--d-fill:#f0ede6;--d-tint:#fdf0e0;--d-tint2:#f5ede0;--d-paper2:#faf7f2;--d-paper3:#fdfaf6;--d-paper4:#fff9f0;--d-okfill:#f0fdf4;--d-okline:#c8e8d8;--d-ok:#1a7040;--d-warn:#a04000;--d-brand:#c8700a;--d-white:#fff;}';
 var PRINT_FONT = '"Segoe UI",Arial,Helvetica,sans-serif';
 /* Page-break rules shared by every printed document (QA 4, Q4-13): rows, totals, terms, signature and the meta box are never cut
    in half, the table header repeats on every page, a heading never sits alone at the bottom of a page, the totals rows stay together. */
@@ -4930,37 +4926,37 @@ function printBreakCss() {
 /* Shared CSS + company header for quote and invoice prints */
 function printCss(){
   return '*{box-sizing:border-box;margin:0;padding:0}' +
-    'body{font-family:' + PRINT_FONT + ';font-size:12px;color:#1c1810;background:#fff}' +
+    'body{font-family:' + PRINT_FONT + ';font-size:12px;color:var(--d-ink);background:var(--d-white)}' +
     '.pg{max-width:900px;margin:0 auto;padding:32px 38px 40px}' +
-    '.hdr{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:3px solid #c8700a;margin-bottom:20px}' +
-    '.co-name{font-size:24px;font-weight:900;color:#c8700a;letter-spacing:-.02em;line-height:1}' +
-    '.co-info{font-size:11px;color:#9a8a78;margin-top:5px;line-height:1.65}' +
+    '.hdr{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:3px solid var(--d-brand);margin-bottom:20px}' +
+    '.co-name{font-size:24px;font-weight:900;color:var(--d-brand);letter-spacing:-.02em;line-height:1}' +
+    '.co-info{font-size:11px;color:var(--d-muted2);margin-top:5px;line-height:1.65}' +
     '.doc-block{text-align:right}' +
-    '.doc-ttl{font-size:20px;font-weight:800;letter-spacing:.1em;color:#2d2a24}' +
-    '.doc-no{font-size:15px;font-weight:700;color:#c8700a;margin-top:5px}' +
-    '.doc-meta{font-size:11px;color:#9a8a78;margin-top:3px}' +
-    '.meta{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #d8d0c4;border-radius:7px;overflow:hidden;margin-bottom:24px}' +
+    '.doc-ttl{font-size:20px;font-weight:800;letter-spacing:.1em;color:var(--d-ink3)}' +
+    '.doc-no{font-size:15px;font-weight:700;color:var(--d-brand);margin-top:5px}' +
+    '.doc-meta{font-size:11px;color:var(--d-muted2);margin-top:3px}' +
+    '.meta{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--d-line3);border-radius:7px;overflow:hidden;margin-bottom:24px}' +
     '.mc{padding:10px 15px}' +
-    '.mc:nth-child(1),.mc:nth-child(4){background:#faf7f2}' +
-    '.mc:nth-child(2),.mc:nth-child(3){background:#fff}' +
-    '.mc:nth-child(2),.mc:nth-child(4){border-left:1.5px solid #d8d0c4}' +
-    '.mc:nth-child(3),.mc:nth-child(4){border-top:1.5px solid #d8d0c4}' +
-    '.mc-lbl{font-size:9.5px;font-weight:800;color:#9a8a78;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}' +
+    '.mc:nth-child(1),.mc:nth-child(4){background:var(--d-paper2)}' +
+    '.mc:nth-child(2),.mc:nth-child(3){background:var(--d-white)}' +
+    '.mc:nth-child(2),.mc:nth-child(4){border-left:1.5px solid var(--d-line3)}' +
+    '.mc:nth-child(3),.mc:nth-child(4){border-top:1.5px solid var(--d-line3)}' +
+    '.mc-lbl{font-size:9.5px;font-weight:800;color:var(--d-muted2);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}' +
     '.mc-val{font-size:13px;font-weight:600}' +
-    '.sec-hdr{font-size:11px;font-weight:800;color:#7a4a20;text-transform:uppercase;letter-spacing:.08em;padding:9px 14px;background:#f5ede0;border-radius:7px 7px 0 0;border:1.5px solid #e8d0b0;border-bottom:none;margin-top:26px}' +
-    '.sec-body{border:1.5px solid #e8d0b0;border-radius:0 0 7px 7px;overflow:hidden}' +
+    '.sec-hdr{font-size:11px;font-weight:800;color:var(--d-brown2);text-transform:uppercase;letter-spacing:.08em;padding:9px 14px;background:var(--d-tint2);border-radius:7px 7px 0 0;border:1.5px solid var(--d-line5);border-bottom:none;margin-top:26px}' +
+    '.sec-body{border:1.5px solid var(--d-line5);border-radius:0 0 7px 7px;overflow:hidden}' +
     'table{width:100%;border-collapse:collapse}' +
-    'thead th{padding:9px 12px;background:#f0ede6;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#8a7060;border-bottom:2px solid #d8d0c4;text-align:left}' +
+    'thead th{padding:9px 12px;background:var(--d-fill);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--d-muted3);border-bottom:2px solid var(--d-line3);text-align:left}' +
     'thead th.r{text-align:right}thead th.c{text-align:center}' +
     '.sec-body tbody td{padding:6px 12px}' +
     '.sec-body td:last-child,.sec-body th:last-child{padding-right:16px}' +                 /* the Amount column never touches the right border */
-    '.co-mark{display:inline-block;width:42px;height:42px;line-height:42px;text-align:center;border-radius:8px;background:#c8700a;color:#fff;font-size:17px;font-weight:800;letter-spacing:.02em;margin-right:10px;vertical-align:middle}' +
-    'tbody tr:nth-child(even):not([style*="background"]){background:#fdfaf6}' +
-    '.terms{margin-top:22px;padding:13px 18px;background:#faf7f2;border:1.5px solid #d8d0c4;border-radius:7px;font-size:12px;line-height:1.9;color:#3e3a30}' +
-    '.terms b{color:#1c1810;min-width:110px;display:inline-block}' +
-    '.foot{margin-top:20px;padding-top:16px;border-top:1.5px solid #d8d0c4;display:flex;justify-content:space-between;align-items:flex-end;font-size:11px;color:#9a8a78}' +
-    '.sig{border:1.5px dashed #c8c0b0;border-radius:7px;padding:22px 28px;text-align:center;min-width:180px}' +
-    '.sig-ln{border-top:1px solid #d8c8b0;margin-top:36px;padding-top:6px;font-size:11px}' +
+    '.co-mark{display:inline-block;width:42px;height:42px;line-height:42px;text-align:center;border-radius:8px;background:var(--d-brand);color:var(--d-white);font-size:17px;font-weight:800;letter-spacing:.02em;margin-right:10px;vertical-align:middle}' +
+    'tbody tr:nth-child(even):not([style*="background"]){background:var(--d-paper3)}' +
+    '.terms{margin-top:22px;padding:13px 18px;background:var(--d-paper2);border:1.5px solid var(--d-line3);border-radius:7px;font-size:12px;line-height:1.9;color:var(--d-ink2)}' +
+    '.terms b{color:var(--d-ink);min-width:110px;display:inline-block}' +
+    '.foot{margin-top:20px;padding-top:16px;border-top:1.5px solid var(--d-line3);display:flex;justify-content:space-between;align-items:flex-end;font-size:11px;color:var(--d-muted2)}' +
+    '.sig{border:1.5px dashed var(--d-grey3);border-radius:7px;padding:22px 28px;text-align:center;min-width:180px}' +
+    '.sig-ln{border-top:1px solid var(--d-line4);margin-top:36px;padding-top:6px;font-size:11px}' +
     '.pbt{text-align:center;margin-top:22px}' +
     printBreakCss() +
     '@media print{.pbt{display:none}.pg{padding:16px 20px}}';
@@ -4988,7 +4984,7 @@ function printCoHeader(){
 function printFooter(){
   return '<div class="foot">' +
       '<div>' +
-        '<div style="font-weight:700;font-size:12.5px;color:#3e3a30;margin-bottom:4px">' + esc(CO.name || 'MY SOLAR') + '</div>' +
+        '<div style="font-weight:700;font-size:12.5px;color:var(--d-ink2);margin-bottom:4px">' + esc(CO.name || 'MY SOLAR') + '</div>' +
         esc(CO.address || '') + '<br>' + esc(CO.phone || '') +
         (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') +
         (CO.bankName ? '<br>' + esc(CO.bankName) : '') +
@@ -4997,9 +4993,9 @@ function printFooter(){
       '<div class="sig">Authorised Signatory<div class="sig-ln">' + esc(CO.name || 'MY SOLAR') + '</div></div>' +
     '</div>' +
     '<div class="pbt">' +
-      '<button onclick="window.print()" style="padding:11px 32px;background:#c8700a;color:#fff;border:none;cursor:pointer;border-radius:7px;font-size:14px;font-weight:700;font-family:inherit">🖨 Print / Save as PDF</button>' +
+      '<button onclick="window.print()" style="padding:11px 32px;background:var(--d-brand);color:var(--d-white);border:none;cursor:pointer;border-radius:7px;font-size:14px;font-weight:700;font-family:inherit">🖨 Print / Save as PDF</button>' +
       '&nbsp;&nbsp;' +
-      '<button onclick="window.close()" style="padding:11px 20px;background:#f5ede0;color:#7a4a20;border:1.5px solid #e8d0b0;cursor:pointer;border-radius:7px;font-size:14px;font-family:inherit">Close</button>' +
+      '<button onclick="window.close()" style="padding:11px 20px;background:var(--d-tint2);color:var(--d-brown2);border:1.5px solid var(--d-line5);cursor:pointer;border-radius:7px;font-size:14px;font-family:inherit">Close</button>' +
     '</div>';
 }
 
@@ -5010,7 +5006,7 @@ function printFooter(){
 function _openPrintWindow(title, css, body, blockedMsg) {
   var W = window.open('', '_blank');
   if (!W || W.closed) { toast(blockedMsg || '⚠ Popup blocked — allow popups in browser address bar and retry'); return false; }
-  W.document.write(SafeUI.printDoc({title: title, css: css, body: body}));   // REVIEW-accepted: see the comment above
+  W.document.write(SafeUI.printDoc({title: title, css: DOC_VARS + css, body: body}));   // REVIEW-accepted: see the comment above
   W.document.close();
   return true;
 }
@@ -5037,7 +5033,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
         '<div class="doc-no">' + esc(view.qno) + '</div>' +
         '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
         '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' +
-        (partialNote ? '<div class="doc-meta" style="font-weight:700;color:#7a4a20">' + esc(partialNote) + '</div>' : '') +
+        (partialNote ? '<div class="doc-meta" style="font-weight:700;color:var(--d-brown2)">' + esc(partialNote) + '</div>' : '') +
       '</div>' +
     '</div>' +
     '<div class="meta">' +
@@ -5621,7 +5617,7 @@ function showHowTo() {
   '</div></div>';
   openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
   setTimeout(function(){
-    setMoSize('md');var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="bA" onclick="closeMo()">Got it</button>';
+    setMoSize('md');var mf=document.getElementById('mo-f');  if(mf) mf.innerHTML='<button class="btn btn-primary" onclick="closeMo()">Got it</button>';
   },30);
 }
 
@@ -5907,10 +5903,10 @@ function expiryBadge(q) {
   if (_quoteIsClosed(q)) return '';
   var d = quoteExpireDays(q);
   if (d === null) return '';
-  if (d < 0)  return '<span class="tag exp">Expired</span>';
-  if (d === 0) return '<span class="tag exp">Expires today</span>';
-  if (d <= 3) return '<span class="tag exp">Expires in '+Safe.num(d,0)+'d</span>';
-  if (d <= 7) return '<span class="tag tA">'+Safe.num(d,0)+'d left</span>';
+  if (d < 0)  return '<span class="badge badge-danger">Expired</span>';
+  if (d === 0) return '<span class="badge badge-danger">Expires today</span>';
+  if (d <= 3) return '<span class="badge badge-danger">Expires in '+Safe.num(d,0)+'d</span>';
+  if (d <= 7) return '<span class="badge badge-primary">'+Safe.num(d,0)+'d left</span>';
   return '';
 }
 
@@ -5945,11 +5941,11 @@ function shareQuote(qid) {
     '<textarea id="share-msg" class="finp share-msg" rows="12">'+
       esc(msg) + '</textarea>' +
     '<div class="flex g2">' +
-      '<button type="button" class="sm grow" onclick="shareViaWhatsApp()">'+
+      '<button type="button" class="btn btn-secondary grow" onclick="shareViaWhatsApp()">'+
         svgIcon('chat') + 'WhatsApp</button>' +
-      '<button type="button" class="bA sm grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)">'+
+      '<button type="button" class="btn btn-primary grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)">'+
         svgIcon('mail') + 'Email</button>' +
-      '<button type="button" class="sm grow" onclick="copyShareMsg()">'+
+      '<button type="button" class="btn btn-secondary grow" onclick="copyShareMsg()">'+
         svgIcon('clone') + 'Copy</button>' +
     '</div>' +
     '</div>',
@@ -5991,7 +5987,7 @@ function copyShareMsg() {
 function rExpiryAlerts() {
   var exp = getExpiringQuotes();
   if (!exp.length) return '';
-  return '<div class="notice err mb4" role="status">' +
+  return '<div class="alert alert-danger mb4" role="status">' +
     '<div class="flex ic g2 mb2 tR">'+svgIcon('alert',18)+
     '<span class="fw6">' + exp.length + ' Quote' + (exp.length>1?'s':'')+
     ' expiring soon</span></div>' +
@@ -6035,7 +6031,7 @@ function _showActivityNow() {
   openMo('Activity Log', rActivityLog(), null);
   setTimeout(function(){
     setMoSize('sm');
-    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()&&!_serverMode()?'<button class="sm bG" onclick="clearActivityLog()">Clear</button>':'')+'<button class="sm" onclick="closeMo()">Close</button>';
+    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()&&!_serverMode()?'<button class="btn btn-secondary" onclick="clearActivityLog()">Clear</button>':'')+'<button class="btn btn-secondary" onclick="closeMo()">Close</button>';
   },30);
 }
 /* Only an administrator may clear the log (QA 2, Q2-M6); the clearing itself is the first entry of the new log. */
@@ -6246,7 +6242,7 @@ function _offerDraft(d) {
       '<div class="dlg-text">An estimate you were working on was not saved ('+esc(label)+').<br>'+
       '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+Safe.num(d.bld.boms.length,0)+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+Safe.num(nItems,0)+' item'+(nItems!==1?'s':'')+'.<br>'+
       '<span class="tx-m">Restore it, or discard it and start fresh.</span></div>', null);
-    _moFooter('<button class="sm" onclick="discardDraft()">Discard</button><button class="bA" onclick="restoreDraft()">Restore draft</button>');
+    _moFooter('<button class="btn btn-secondary" onclick="discardDraft()">Discard</button><button class="btn btn-primary" onclick="restoreDraft()">Restore draft</button>');
   } catch(e) { console.warn('draft check failed:', e.message); }
 }
 function restoreDraft() {
@@ -6377,18 +6373,18 @@ function showMarginOptimizer() {
       '<div class="tx-sm tx-m mb1">Cost Base: <span class="amt fw6 tx-body">\u20b9'+fmtm(now.cost)+'</span></div>' +
       '<div class="tx-sm tx-m">Current Markup: <span class="amt fw6 tA" id="mo-cur-m">'+Safe.num(_moStart,0)+'%</span>  \u20b9<span class="amt" id="mo-cur-s">'+fmtm(now.sell)+'</span></div>' +
     '</div>' +
-    (note ? '<div class="notice mb3 tx-sm">'+Safe.esc(note)+'</div>' : '') +
+    (note ? '<div class="alert alert-info mb3 tx-sm">'+Safe.esc(note)+'</div>' : '') +
     '<div class="mb4">' +
       '<div class="flex ic jb mb2">' +
         '<label class="lbl mb0" for="mo-slider">Target Markup % (on cost)</label>' +
         '<span class="amt m-badge good" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
-      '<input type="range" class="w-full" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
+      '<input type="range" class="w-full rng" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
       '<div class="flex jb tx-xs tx-m mt1"><span>0%</span><span>100%</span></div>' +
     '</div>' +
     '<div class="flex g2 wrap mb4">' +
     presets.map(function(p) {
-      return '<button type="button" class="sm grow" onclick="document.getElementById(\'mo-slider\').value='+Safe.num(p,0)+';updateMO('+Safe.num(p,0)+')">'+Safe.num(p,0)+'%</button>';
+      return '<button type="button" class="btn btn-secondary grow" onclick="document.getElementById(\'mo-slider\').value='+Safe.num(p,0)+';updateMO('+Safe.num(p,0)+')">'+Safe.num(p,0)+'%</button>';
     }).join('') +
     '</div>' +
     '<div class="card-tint box-p3">' +
@@ -6404,7 +6400,7 @@ function showMarginOptimizer() {
         '<span class="tx-sm tx-m">Net payable (charges, discount, GST)</span>' +
         '<span class="amt fw6" id="mo-net">\u20b9'+fmtm(now.payable)+'</span>' +
       '</div>' +
-      '<div class="prog mt2"><div id="mo-bar" class="prog-fill pf-a" style="width:'+Safe.num(Math.min(start,100),0)+'%"></div></div>' +
+      '<div class="progress mt2"><div id="mo-bar" class="progress-bar" style="width:'+Safe.num(Math.min(start,100),0)+'%"></div></div>' +
     '</div>';
 
   openMo('Markup Optimizer', body, function() {
@@ -6424,7 +6420,7 @@ function showMarginOptimizer() {
   });
   setTimeout(function(){
     setMoSize('xs');var mf = document.getElementById('mo-f');
-    if(mf) mf.innerHTML = '<button class="sm" onclick="closeMo()">Cancel</button><button class="bA" onclick="moOk()">Apply Markup</button>';
+    if(mf) mf.innerHTML = '<button class="btn btn-secondary" onclick="closeMo()">Cancel</button><button class="btn btn-primary" onclick="moOk()">Apply Markup</button>';
   }, 30);
 }
 
@@ -6513,7 +6509,7 @@ function _cloneInto(q) {
       muts.forEach(function (m) {
         m.addedNodes.forEach(function (node) {
           if (node.nodeType !== 1) return;
-          var els = node.querySelectorAll ? node.querySelectorAll('.kpi-v') : [];
+          var els = node.querySelectorAll ? node.querySelectorAll('.kpi-v, .o_scorecard_value') : [];
           Array.prototype.forEach.call(els, function (el) {
             setTimeout(function () { animateNum(el); }, 90);
           });
