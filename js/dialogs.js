@@ -31,29 +31,30 @@
   function build(kind, message, opts, input) {
     opts = opts || {};
     var stamp = String(Date.now()) + Math.floor(Math.random() * 1000);
-    var ov = el('div', 'ask-ov');
-    var box = el('div', 'ask-box');
+    var ov = el('div', 'modal show ask-ov');
+    var box = el('div', 'modal-dialog ask-box');
+    var content = el('div', 'modal-content');
     box.setAttribute('role', 'alertdialog');
     box.setAttribute('aria-modal', 'true');
     var tid = 'ask-t-' + stamp, mid = 'ask-m-' + stamp;
     box.setAttribute('aria-labelledby', tid);
     box.setAttribute('aria-describedby', mid);
-    var head = el('div', 'ask-h');
-    var title = el('span', 'ask-title', opts.title || (kind === 'prompt' ? 'Enter a value' : (opts.danger ? 'Please confirm' : 'Confirm')));
+    var head = el('div', 'modal-header');
+    var title = el('h2', 'modal-title', opts.title || (kind === 'prompt' ? 'Enter a value' : (opts.danger ? 'Please confirm' : 'Confirm')));
     title.id = tid;
     head.appendChild(title);
-    var body = el('div', 'ask-b');
+    var body = el('div', 'modal-body');
     var msg = el('div', 'ask-msg', message);        // newlines are kept by CSS (white-space: pre-line)
     msg.id = mid;
     body.appendChild(msg);
     if (input) body.appendChild(input);
-    var foot = el('div', 'ask-f');
+    var foot = el('div', 'modal-footer');
     var cancel = el('button', 'sm', opts.cancelLabel || 'Cancel');
     cancel.type = 'button';
     var ok = el('button', opts.danger ? 'bR' : 'bA', opts.okLabel || (kind === 'prompt' ? 'OK' : (opts.danger ? 'Yes, continue' : 'OK')));
     ok.type = 'button';
     foot.appendChild(cancel); foot.appendChild(ok);
-    box.appendChild(head); box.appendChild(body); box.appendChild(foot);
+    content.appendChild(head); content.appendChild(body); content.appendChild(foot); box.appendChild(content);
     ov.appendChild(box);
     return { ov: ov, box: box, ok: ok, cancel: cancel };
   }

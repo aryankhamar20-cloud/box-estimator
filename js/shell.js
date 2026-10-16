@@ -87,9 +87,9 @@
     homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<button type="button" class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
-        '<span class="o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
-        '<span class="o-app-name">' + escH(a.name) + '</span></button>';
+      return '<button type="button" class="o_app o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
+        '<span class="o_app_icon o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
+        '<span class="o_caption o-app-name">' + escH(a.name) + '</span></button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
@@ -105,9 +105,9 @@
     home.dataset.ready = '1';
     home.setAttribute('role', 'dialog'); home.setAttribute('aria-label', 'Apps');
     home.innerHTML = '<div class="o-home-inner">' +
-      '<div class="o-home-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
-      '<input id="o-home-q" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
-      '<div class="o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
+      '<div class="o_searchview o-home-search"><svg class="o_searchview_icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
+      '<input id="o-home-q" class="o_searchview_input" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
+      '<div class="o_apps o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
     renderApps();
     home.addEventListener('click', function (e) {
       var a = e.target.closest('.o-app'); if (a) launch(a.dataset.app);
@@ -394,15 +394,15 @@
     /* errors stay 8 s, everything else 3.2 s (SalesUtils.toastMs); the timer pauses while the mouse or keyboard focus is on the toast */
     var ms = (typeof SalesUtils !== 'undefined' && SalesUtils.toastMs) ? SalesUtils.toastMs(type, dur) : Math.max(type === 'error' ? 8000 : 1800, dur || 3200);
     var el = document.createElement('div');
-    el.className = 'o-notif' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.className = 'o_notification' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
-    el.innerHTML = '<div class="o-notif-msg"></div><div class="o-notif-btns"></div><button type="button" class="o-notif-x" aria-label="Close">×</button>';
-    el.querySelector('.o-notif-msg').textContent = text;
+    el.innerHTML = '<div class="o_notification_bar"></div><div class="o_notification_body"><div class="o_notification_content"></div><div class="o-notif-btns"></div><button type="button" class="o_notification_close" aria-label="Close">×</button></div><div class="o_notification_progress"></div>';
+    el.querySelector('.o_notification_content').textContent = text;
     var gone = false;
     function close() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); }
     var bx = el.querySelector('.o-notif-btns');
     (actions || []).forEach(function (a) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'o-notif-act'; b.textContent = a.label;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-sm o-notif-act'; b.textContent = a.label;
       b.addEventListener('click', function (e) { e.stopPropagation(); try { if (a.fn) a.fn(); } finally { close(); } });
       bx.appendChild(b);
     });
@@ -437,18 +437,18 @@
       var ini = SafeUI.initials(u.name);
       var srvMode = typeof _serverMode === 'function' && _serverMode();         // server mode: Change password + Sign out (js/session.js)
       m.innerHTML =
-        '<div class="um-head" role="presentation"><div class="hd-user-avatar" data-parity-allow="1" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
+        '<div class="um-head" role="presentation"><div class="o_avatar o_avatar_36 hd-user-avatar" data-parity-allow="1" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
-        '<a id="menuManual" class="dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
-        '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
-        '<div class="dd-sep" role="separator"></div>' +
-        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
-        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
-        '<div class="dd-sep" role="separator"></div>' +
-        (srvMode ? '<button type="button" class="dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
-        '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
+        '<a id="menuManual" class="dropdown-item dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
+        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
+        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
+        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
+        (srvMode ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
     }
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };

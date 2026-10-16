@@ -65,7 +65,7 @@ check('the committed manual.html carries the current ?v= stamps of its css/js (e
 const jsText = fs.readFileSync(path.join(REPO, 'js/manual.js'), 'utf8');
 check('js/manual.js uses no eval / new Function / document.write / fetch (it calls no API)', !/\beval\s*\(|new Function|document\.write|\bfetch\s*\(|XMLHttpRequest/.test(jsText));
 const shellJs = fs.readFileSync(path.join(REPO, 'js/shell.js'), 'utf8');
-check('the user menu has the item as a plain link: manual.html, new tab, rel=noopener, before every other item', /<a id="menuManual" class="dd-item" role="menuitem" href="manual\.html" target="_blank" rel="noopener"[^>]*>Demo &amp; instructions<\/a>/.test(shellJs) && shellJs.indexOf('id="menuManual"') < shellJs.indexOf('onclick="showHowTo()"'));
+check('the user menu has the item as a plain link: manual.html, new tab, rel=noopener, before every other item', /<a id="menuManual" class="dropdown-item dd-item" role="menuitem" href="manual\.html" target="_blank" rel="noopener"[^>]*>Demo &amp; instructions<\/a>/.test(shellJs) && shellJs.indexOf('id="menuManual"') < shellJs.indexOf('onclick="showHowTo()"'));
 
 /* ---------- 4. browser checks ---------- */
 function startServer() {

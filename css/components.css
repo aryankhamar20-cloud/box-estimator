@@ -894,9 +894,9 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 
 /* ═════════════ TOUCH TARGETS (Q4-19): 40px minimum on phones and touch screens ═════════════ */
 @media (pointer: coarse), (max-width: 768px) {
-  button, .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .filter-chip, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .mtab, .mo-tab, .bom-tab-btn, .bom-tab-add, .o-notif-x, .recent-item {
+  button, .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .filter-chip, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .mtab, .mo-tab, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
     min-height: 40px; }
-  .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o-notif-x, .row-acts .xs, button.xs.bR { min-width: 40px; }
+  .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .xs, button.xs.bR { min-width: 40px; }
   .xs, .row-acts .xs, button.xs.bR { height: 40px; }
   .icon-btn, .icon-btn.sm { height: 40px; }
   .hd-btn, .o-nav-btn, .o-brand, .o-menu-btn, .hd-company-chip, .hd-user-chip { min-height: 40px; }
