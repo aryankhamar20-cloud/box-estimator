@@ -16,7 +16,7 @@ What you will learn: how an Admin adds a company, switches between companies, an
 10. **Choose a logo.** Under **Company Logo** click the upload box and choose a PNG, JPG or WebP picture. The logo is saved at once (a message says **Logo saved**) and shows in the preview. Use a small picture (under 1 MB). **Remove Logo** takes it away again.
 11. **Choose the logo position.** **Left**, **Center** or **Right** decides where the logo sits in the print header. The **Quotation Header Preview** shows the result.
 12. **Type the bank details.** Under **Bank & Payment** fill in the bank name, account number, IFSC code, city and UPI ID. They print at the bottom of quotations and invoices.
-13. **Set the numbering.** Under **Quotation Defaults** the **Quote Prefix** (for example Q or MG) starts every quote number, and under **Documents, limits and tax identity** the **Invoice Prefix** and **Purchase Order Prefix** start the invoice and purchase list numbers. A prefix has 1 to 8 letters or digits, and a hyphen only inside.
+13. **Set the numbering.** Under **Quotation Defaults** the **Quote Prefix** (for example Q or MG) starts every quote number, and under **Documents, limits and tax identity** the **Invoice Prefix** and **Purchase Order Prefix** start the invoice and purchase list numbers. A prefix has 1 to 8 letters or digits, and a hyphen only inside. Hover the small **(i)** next to **Quote Prefix** to read the rule: every label on this page has one.
 14. **Press Save Profile.** A message says **Company Profile saved**, and the status line under the title says **Saved on the server**. Changes apply to every document you print from then on.
 15. **Check the preview.** The **Quotation Header Preview** shows the name, tagline, contact line and logo as the customer will see them.
 16. **Switch back.** Click the company name in the top bar. The list shows the companies you may open; choose another one. A message says **Switched to ...** and the data of that company appears.
@@ -24,6 +24,7 @@ What you will learn: how an Admin adds a company, switches between companies, an
 
 ## Tips
 
+- Every label on this page has a small **(i)** icon. Hover it to read what the field is used for (for example **Quote Prefix** or **Discount limit for users %**).
 - An Admin must create a company here first, and then give people access to it on the **Users** page.
 - **Archive** hides a company: nobody can open it, but its data and its users' access are kept. **Restore** brings it back. A company is never deleted, and the last active company cannot be archived.
 - The quote number never restarts and is never reused. Invoice and purchase numbers include the financial year (April to March), for example INV/2026-27/0001.
