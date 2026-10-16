@@ -1,7 +1,10 @@
 /* GIF ch7-users-and-roles: node tools/gifs/scenarios/ch7-users-and-roles.js  (from the repository root; mock on 8843) */
 const { scenario } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   const { r, page, A, sleep, pick } = ctx;
+  /* a window that opens with its first (i) icon focused shows that tip at once: close it with Esc (a tip opened by focus closes with Esc) */
+  const calm = async () => { if (await page.evaluate(() => { const p = document.getElementById('info-pop'); return !!(p && !p.hidden); })) { await page.keyboard.press('Escape'); await sleep(300); await r.snap(300); } };
   const rowOf = async email => (await page.evaluateHandle(e => { const rows = [...document.querySelectorAll('#cnt tbody tr, #cnt .u-row, #cnt tr')]; const row = rows.find(x => x.innerText.includes(e)); return row ? ([...row.querySelectorAll('button, a, span')].find(b => b.innerText.trim() === 'Edit') || row) : null; }, email)).asElement();
   await r.caption('Step 1: open Configuration > Users (Admin only)');
   await r.click('.o-menu-btn[data-dd][onclick], .o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 700 });
@@ -18,8 +21,9 @@ scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   await r.hover('#ua-role', 700);
   await ctx.pick('#ua-role', 'manager', 1400);
   await ctx.pick('#ua-role', 'user', 1400);
-  await r.caption('Step 6: tick the companies this person may open (an Admin always gets all of them)');
-  await r.hold(2000);
+  await r.caption('Step 6: tick the companies this person may open (an Admin always gets all of them). Hover the (i) for help');
+  await hoverInfo(r, page, 'Companies', 3200, '#mo');
+  await closeInfo(r, page);
   await r.caption('Step 7: a TEMPORARY password is filled in. Replace it or keep it: it is shown only once');
   await r.type('#ua-pw', 'Sunrise-Temp-26', { hold: 1400 });
   await r.caption('Step 8: press Add user');
@@ -31,14 +35,14 @@ scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   await r.wait(600);
   await r.caption('Step 10: the new person is in the list. Click Edit on a row to change someone');
   await r.hold(1800);
-  await r.click(await rowOf('user@mock.test'), { hold: 1000 });
+  await r.click(await rowOf('user@mock.test'), { hold: 1000 }); await calm();
   await r.caption('Step 11: here you can change the name, the role and the companies, then Save');
   await r.hold(2400);
   await r.caption('Step 12: Reset password sets a new temporary password (use it when someone forgets theirs)');
   await r.clickText('Reset password', { scope: '#mo', hold: 1800 });
   await r.type('#rp-pw', 'Reset-Temp-26', { hold: 1200 });
   await r.clickText('Discard', { scope: '#mo', hold: 600 });
-  await r.click(await rowOf('user@mock.test'), { hold: 600 });
+  await r.click(await rowOf('user@mock.test'), { hold: 600 }); await calm();
   await r.caption('Step 13: Deactivate stops a person from signing in. Their quotes and history stay');
   await r.hover('#ue-deact', 2200);
   await A(() => closeMo()); await sleep(500); await r.hold(400);
@@ -54,7 +58,10 @@ scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   await r.type('#mcp-cur', 'Sunrise-Temp-26', { hold: 300 });
   await r.type('#mcp-new', 'My-Own-Pass-2026', { hold: 300 });
   await r.type('#mcp-new2', 'My-Own-Pass-2026', { hold: 500 });
-  await r.caption('Step 16: Save new password: the app opens, with the menus of a User');
+  await r.caption('Step 16: hover the (i) of the heading for a tip. A new password has 8 to 72 characters');
+  await hoverInfo(r, page, 'About Choose a new password', 3400);
+  await closeInfo(r, page);
+  await r.caption('Step 17: Save new password: the app opens, with the menus of a User');
   await r.clickText('Save new password', { hold: 1000 });
   await r.wait(2500);
   await r.hold(2800);
