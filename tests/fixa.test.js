@@ -651,7 +651,7 @@ t('toast timing: errors 8 s, success 3.2 s; hover / focus pauses, leaving resume
   ok(el.classes.out, 'closed by click');
   E.run('__realToast("Warn", "warning")'); eq(toastEl(E).getAttribute('role'), 'status');
   ok(E.timers.some(function (x) { return x.ms === 3200; }), 'warning: 3.2 s');
-  var close = toastEl(E).querySelector('.o-notif-msg'); ok(close, 'message node');
+  var close = toastEl(E).querySelector('.o_notification_content'); ok(close, 'message node');
 });
 /* ====================================================================== */
 /* hygiene                                                                 */

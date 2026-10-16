@@ -12,13 +12,12 @@
   transition: background-color var(--dur), border-color var(--dur), color var(--dur); }
 .bA:hover, .sm:hover, .bG:hover, .bT:hover, .bB:hover, .xs:hover, .fin button:not([class]):not([style]):hover { background: var(--odoo-gray-200); border-color: var(--odoo-gray-400); color: var(--odoo-body-color); }
 /* primary: one purple button per area */
-.bA, .bA.sm, .xs.bA { background: var(--o-btn); border-color: var(--o-btn); color: #fff; }
-.bA:hover, .bA.sm:hover, .xs.bA:hover { background: var(--o-btn-hover); border-color: var(--o-btn-hover); color: #fff; }
+.bA, .bA.sm, .xs.bA { background: var(--o-btn); border-color: var(--o-btn); color: var(--odoo-light); }
+.bA:hover, .bA.sm:hover, .xs.bA:hover { background: var(--o-btn-hover); border-color: var(--o-btn-hover); color: var(--odoo-light); }
 .bA:active { background: var(--Adk); border-color: var(--Adk); }
 /* danger: secondary look with red text */
 .bR, .btn-danger { color: var(--err-dk); }
 .bR:hover, .btn-danger:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); color: var(--err-dk); }
-[data-theme="dark"] .bR, [data-theme="dark"] .btn-danger { color: var(--err-text); }
 /* the coloured secondary variants (green/teal/blue) are plain secondary in Odoo */
 .bT { color: var(--o-link); }
 .bT:hover { color: var(--odoo-link-hover); }
@@ -29,7 +28,6 @@
 .xs { height: 26px; min-width: 26px; padding: 0 8px; font-size: 13px; line-height: 19.5px; border-radius: var(--r); }
 .xs.bR { color: var(--err-dk); } .xs.bT { color: var(--o-link); } .xs.bG, .xs.bB { color: var(--odoo-body-color); }
 .xs.bR:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); }
-[data-theme="dark"] .xs.bR { color: var(--err-text); }
 td .xs, th .xs { border-color: transparent; background: transparent; color: var(--odoo-gray-700); }
 td .xs:hover { background: var(--odoo-gray-200); border-color: transparent; }
 td .xs.bR { color: var(--err-dk); } td .xs.bT { color: var(--o-link); }
@@ -41,7 +39,7 @@ button:disabled, button[disabled], .bA:disabled, .sm:disabled, .xs:disabled { op
 .icon-btn.sm { width: 28px; height: 28px; background: none; border: 0; }
 .icon-btn svg { width: 14px; height: 14px; }
 .icon-btn.danger:hover { background: var(--err-lt); color: var(--err-dk); }
-.btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
+
 .add-row-btn, .iet-add { display: block; width: 100%; padding: 8px 16px; font-size: 14px; font-weight: 400; text-align: left; color: var(--o-link); background: transparent; border: 0; border-top: 1px solid var(--o-border); cursor: pointer; }
 .add-row-btn:hover, .iet-add:hover { color: var(--odoo-link-hover); background: var(--odoo-gray-100); }
 /* bare back buttons in page templates */
@@ -63,8 +61,11 @@ input[type=tel], input[type=search], input[type=url], input[type=datetime-local]
   display: block; width: 100%; min-height: 27px; padding: 3px 0; font-family: var(--ft); font-size: 14px; line-height: 21px; color: var(--o-text);
   background: transparent; border: 0; border-bottom: 1px solid var(--o-border-input); border-radius: 0; box-shadow: none; outline: none;
   transition: border-color var(--dur), box-shadow var(--dur); }
-.finp:hover, input:hover:not([type=checkbox]):not([type=radio]):not([type=range]), select:hover, textarea:hover { border-bottom-color: var(--odoo-gray-400); }
-.finp:focus, input:focus:not([type=checkbox]):not([type=radio]):not([type=range]), select:focus, textarea:focus { border-bottom-color: var(--o-action); box-shadow: 0 1px 0 0 var(--o-action); outline: none; }
+/* hover / focus line: :where() keeps these rules at the lowest specificity, so .is-invalid and the table-cell inputs win without any important flag */
+:where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):hover { border-bottom-color: var(--odoo-gray-400); }
+:where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
+/* the package's boxed fields (sign-in, forced new password: class form-control) keep the Odoo box; the flat line above is for the app's own screens */
+input.form-control, textarea.form-control { min-height: 0; padding: 4px 10px; background-color: var(--odoo-light); border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
 .finp:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 textarea { resize: vertical; min-height: 72px; padding: 3px 0; }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 20px;
@@ -89,16 +90,9 @@ input[type=file] { border: 0; padding: 4px 0; font-size: var(--odoo-fs-small); }
 label, .lbl { display: block; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--o-heading); margin-bottom: 4px; }
 label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight: 400; color: var(--o-text); display: inline-flex; align-items: center; gap: 8px; margin-bottom: 0; }
 .lbl.req::after, .mo-field-lbl.req::after { content: ' *'; color: var(--odoo-danger); }
-.field { margin-bottom: 12px; } .field-row { display: flex; gap: 16px; } .field-row .field { flex: 1; }
-.fg { display: flex; flex-direction: column; gap: 4px; }
-.fg label, .fm-label, .field-label { font-size: 14px; font-weight: 500; color: var(--o-heading); margin-bottom: 0; display: block; }
-.fg-row { display: grid; gap: 8px 16px; } .fg-row-2 { grid-template-columns: 1fr 1fr; }
-.fg-row-3 { grid-template-columns: 1fr 1fr 1fr; } .fg-row-4 { grid-template-columns: repeat(4, 1fr); }
-.fg-sep, .fm-sep { height: 0; border-top: 1px solid var(--o-border); margin: 16px 0; }
-.fm-row { display: flex; gap: 16px; } .fm-row > * { flex: 1; min-width: 0; }
-.fm-hint, .field-hint { font-size: var(--odoo-fs-small); color: var(--o-text3); margin-top: 4px; }
-.fm-section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--odoo-gray-700); margin: 24px 0 16px; box-shadow: 0 1px 0 var(--o-border); padding-bottom: 4px; }
-.fm-req { color: var(--odoo-danger); margin-left: 2px; }
+.field { margin-bottom: 12px; }
+
+.field-hint { font-size: var(--odoo-fs-small); color: var(--o-text3); margin-top: 4px; }
 
 /* form group: label | value rows (o_inner_group) */
 .mo-field-group { margin-bottom: 8px; }
@@ -106,12 +100,11 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 .mo-field-lbl { width: 150px; flex-shrink: 0; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--o-heading); padding-top: 3px; }
 .mo-field-val { flex: 1; min-width: 0; }
 .mo-field-val .finp, .mo-field-val input, .mo-field-val select, .mo-field-val textarea { margin: 0; }
-.mo-field { display: flex; flex-direction: column; gap: 4px; }
-.mo-field label { font-size: 14px; font-weight: 500; color: var(--o-heading); }
+
 .mo-section-hdr, .sec-hdr { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; padding: 0 0 4px; box-shadow: 0 1px 0 var(--o-border);
   font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--odoo-gray-700); }
 .mo-section-hdr:first-child, .sec-hdr:first-child { margin-top: 0; }
-.mo-section-ico { display: none; }
+
 .mo-section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--odoo-gray-700); }
 .mo-section { margin-bottom: 8px; }
 
@@ -119,14 +112,10 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 .tgl { position: relative; display: inline-flex; align-items: center; width: 32px; height: 16px; margin: 0; cursor: pointer; flex-shrink: 0; }
 .tgl input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .tgl-s { position: absolute; inset: 0; border-radius: 16px; background: var(--odoo-gray-400); transition: background var(--dur); }
-.tgl-s::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--dur) var(--ease-out); }
+.tgl-s::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--odoo-light); transition: transform var(--dur) var(--ease-out); }
 .tgl input:checked + .tgl-s { background: var(--odoo-success); }
 .tgl input:checked + .tgl-s::after { transform: translateX(16px); }
 .tgl input:focus-visible + .tgl-s { outline: 2px solid var(--o-action); outline-offset: 2px; }
-.toggle-track { width: 32px; height: 16px; background: var(--odoo-gray-400); border-radius: 16px; position: relative; transition: background var(--dur); flex-shrink: 0; cursor: pointer; }
-.toggle-track.on { background: var(--odoo-success); }
-.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--dur); }
-.toggle-track.on .toggle-thumb { transform: translateX(16px); }
 
 /* segmented control / radio buttons: selected = teal tint */
 .appl-seg { display: inline-flex; border: 1px solid var(--o-border-btn); border-radius: var(--r); overflow: hidden; background: var(--o-surface); }
@@ -135,27 +124,26 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 .appl-seg-btn:hover { background: var(--odoo-gray-200); }
 .appl-seg-btn.on { background: var(--o-action-lt); color: var(--o-on-tint); box-shadow: inset 0 0 0 1px var(--o-action); }
 
-/* ═════════════ CARDS / SHEET: white, 1px #DEE2E6, radius 8, no shadow ═════════════ */
-.card, .mod-section, .profile-section, .purchase-card, .dash-chart-wrap, .compa-card, .company-card {
+/* ═════════════ CARDS / SHEET: white, 1px border, radius 8, no shadow ═════════════ */
+.card, .dash-chart-wrap, .company-card {
   background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); box-shadow: none; }
 .card { overflow: hidden; }
 .card.p3 { padding: 12px; } .card.p4 { padding: 16px; }
 .card.clickable, .card-link { cursor: pointer; transition: border-color var(--dur); }
 .card.clickable:hover, .card-link:hover { border-color: var(--odoo-gray-400); }
-.card-hdr, .mod-section-hdr, .profile-section-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; min-height: 40px; border-bottom: 1px solid var(--o-border); flex-shrink: 0; }
-.card-hdr-title, .mod-section-title { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); }
-.profile-section-hdr { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); justify-content: flex-start; }
-.card-hdr-sub, .mod-section-sub { font-size: var(--odoo-fs-small); color: var(--o-text3); }
-.card-body, .mod-section-body { padding: 16px; } .mod-section-body.no-pad { padding: 0; }
+.card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; min-height: 40px; border-bottom: 1px solid var(--o-border); flex-shrink: 0; }
+.card-hdr-title { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); }
+
+.card-hdr-sub { font-size: var(--odoo-fs-small); color: var(--o-text3); }
+.card-body { padding: 16px; }
 .mod-wrap { display: flex; flex-direction: column; gap: 16px; }
-.profile-section, .purchase-card { margin-bottom: 16px; overflow: hidden; }
+
 .sh:not(.card) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sh h3, .sh h2, .sh h4 { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); margin: 0; }
-.page-hdr { margin-bottom: 16px; }
-.page-hdr-title, .pgt, .page-title { font-size: var(--odoo-fs-h2); font-weight: 500; line-height: 1.2; color: var(--o-heading); margin-bottom: 4px; }
-.page-hdr-sub, .pgt-sub, .page-subtitle { font-size: 14px; color: var(--o-text3); margin-bottom: 16px; }
-.section-title { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); }
-.section-sub { font-size: var(--odoo-fs-small); color: var(--o-text3); }
+
+.pgt, .page-title { font-size: var(--odoo-fs-h2); font-weight: 500; line-height: 1.2; color: var(--o-heading); margin-bottom: 4px; }
+.pgt-sub { font-size: 14px; color: var(--o-text3); margin-bottom: 16px; }
+
 .dv { border-bottom: 1px solid var(--o-border); margin: 16px 0; }
 
 /* ═════════════ DASHBOARD / KPI ═════════════ */
@@ -385,11 +373,7 @@ input[type=range].rng { height: 24px; }
 .dragging { opacity: .5; }
 
 /* ═════════════ LIST ROWS & MODULE WIDGETS ═════════════ */
-
-.company-card { padding: 16px; display: flex; align-items: center; gap: 16px; margin-bottom: 8px; transition: border-color var(--dur); }
-.company-card:hover { border-color: var(--odoo-gray-400); }
-.company-card.active { border-color: var(--odoo-primary); background: var(--odoo-primary-active-bg); }
-.company-avatar, .user-avatar { width: 40px; height: 40px; border-radius: var(--r); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; color: var(--odoo-light); background: var(--o-btn); }
+.user-avatar { width: 40px; height: 40px; border-radius: var(--r); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--odoo-light); background: var(--o-btn); }
 .user-avatar { width: 24px; height: 24px; font-size: 11px; }
 .cust-name { font-size: 14px; font-weight: 500; color: var(--o-text); } .cust-firm, .cust-meta { font-size: var(--odoo-fs-small); color: var(--o-text3); }
 .cust-phone { font-variant-numeric: tabular-nums; font-size: 14px; }
@@ -429,8 +413,7 @@ input[type=range].rng { height: 24px; }
   .sum { position: static; }
 }
 @media (max-width: 767.98px) {
-  .fg-row-2, .fg-row-3, .fg-row-4, .mo-field-row { grid-template-columns: 1fr; }
-  .fm-row { flex-direction: column; }
+  .mo-field-row { grid-template-columns: 1fr; }
   .mo-field-row { flex-direction: column; gap: 0; }
   .mo-field-lbl { width: auto; padding-top: 0; }
   .pipeline { grid-template-columns: repeat(3, 1fr); }
@@ -442,7 +425,7 @@ input[type=range].rng { height: 24px; }
   .o_arrow_button { padding-left: 14px; padding-right: 8px; }
   .o_arrow_button:first-child { padding-left: 10px; }
   .rt-wrap > table, .tbl-scroll > table { min-width: 640px; }
-  .fg-row > *, .fm-row > *, .gr2 > *, .gr3 > *, .gr4 > * { min-width: 0; }
+  .gr2 > *, .gr3 > *, .gr4 > * { min-width: 0; }
   /* iOS zooms into focused fields below 16px */
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea, .finp { font-size: 16px; }
 }
@@ -475,7 +458,7 @@ input[type=range].rng { height: 24px; }
 .auto-grid { display: grid; gap: 12px 16px; } .auto-grid-120 { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; } .auto-grid-160 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .kv-l { font-size: var(--odoo-fs-small); font-weight: 500; color: var(--o-text3); }
 .kv-v { font-weight: 500; color: var(--o-heading); }
-.is-invalid, .is-invalid:focus { border-bottom-color: var(--odoo-danger) !important; box-shadow: 0 1px 0 0 var(--odoo-danger) !important; }
+.is-invalid, .is-invalid:focus { border-bottom-color: var(--odoo-danger); }
 .opt-dim { color: var(--o-text3); }
 .row-void { opacity: .6; } .row-done { opacity: .6; } .row-rev { background: var(--odoo-gray-100); }
 .chbg-0 { background: var(--ch2); } .chbg-1 { background: var(--ch6); } .chbg-2 { background: var(--ch10); }
@@ -846,9 +829,9 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 
 /* ═════════════ TOUCH TARGETS (Q4-19): 40px minimum on phones and touch screens ═════════════ */
 @media (pointer: coarse), (max-width: 768px) {
-  button:not(.o_info_btn), .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .mtab, .mo-tab, .bom-tab-btn, .bom-tab-add, .o-notif-x, .recent-item {
+  button:not(.o_info_btn), .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .mtab, .mo-tab, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
     min-height: 40px; }
-  .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o-notif-x, .row-acts .xs, button.xs.bR { min-width: 40px; }
+  .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .xs, button.xs.bR { min-width: 40px; }
   .xs, .row-acts .xs, button.xs.bR { height: 40px; }
   .icon-btn, .icon-btn.sm { height: 40px; }
   .hd-btn, .o-nav-btn, .o-brand, .o-menu-btn, .hd-company-chip, .hd-user-chip { min-height: 40px; }
@@ -856,6 +839,7 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea, .finp { min-height: 40px; }
   select.tag { min-height: 32px; }
   .o_arrow_button { height: 40px; min-height: 40px; }
+  .o_info_btn { min-height: 0; min-width: 0; }   /* the (i) button keeps its round shape: its hit area is the ::after of the package */
   .wiz-steps { height: auto; }
   .stepper button { min-width: 40px; }
   .stepper input[type=number] { width: 56px; }
@@ -934,7 +918,7 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
   .bA, .sm, .bG, .bT, .bB, .bR, .btn-danger, .btn { min-width: 40px; }
 }
 /* a field the server or the form refused (customers editor, aria-invalid set by js/customers.js) */
-input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--err); box-shadow: 0 1px 0 0 var(--err); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-bottom-color: var(--odoo-danger); }
 
 /* page toolbar buttons (go()): on phones the secondary buttons show the icon only; the label stays for screen readers */
 @media (max-width: 767.98px) {

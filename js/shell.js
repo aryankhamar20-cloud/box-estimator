@@ -8,29 +8,29 @@
   'use strict';
 
 /* ── App icons (Odoo-style flat shapes, 64×64) ── */
-  var P = '#985184', T = '#1AD3BB', D = '#01666B', O = '#FBB130', R = '#F06050', B = '#4B8BEA';
+  var P = 'var(--odoo-chart-6)', T = 'var(--odoo-chart-13)', D = 'var(--odoo-dash-title)', O = 'var(--odoo-warning)', R = 'var(--odoo-chart-9)', B = 'var(--odoo-chart-2)';
   /* inner is this file's own constant icon markup (never data) */
   function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + Safe.raw(inner) + '</svg>'; }
   var SOLAR = '<circle cx="23" cy="21" r="12" fill="' + O + '"/>' +
     '<path d="M18 58 26 36H60L52 58Z" fill="' + D + '"/>' +
     '<path d="M26 36H37.3L29.3 58H18Z" fill="' + T + '"/><path d="M48.7 36H60L52 58H40.7Z" fill="' + T + '" opacity=".75"/>' +
-    '<path d="M37.3 36 29.3 58M48.7 36 40.7 58M22 47H56" stroke="#fff" stroke-width="1.6" opacity=".85"/>';
+    '<path d="M37.3 36 29.3 58M48.7 36 40.7 58M22 47H56" stroke="var(--odoo-light)" stroke-width="1.6" opacity=".85"/>';
   var ICONS = {
     dash: svg('<rect x="8" y="30" width="13" height="26" rx="3" fill="' + O + '"/><rect x="25.5" y="17" width="13" height="39" rx="3" fill="' + P + '"/><rect x="43" y="7" width="13" height="49" rx="3" fill="' + T + '"/>'),
     build: svg(SOLAR),
-    quotes: svg('<path d="M16 6h22l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="' + P + '"/><path d="M38 6v10a2 2 0 0 0 2 2h10z" fill="#C9A0BE"/><rect x="21" y="28" width="22" height="4" rx="2" fill="#fff" opacity=".9"/><rect x="21" y="37" width="22" height="4" rx="2" fill="#fff" opacity=".65"/><rect x="21" y="46" width="13" height="4" rx="2" fill="' + O + '"/>'),
+    quotes: svg('<path d="M16 6h22l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="' + P + '"/><path d="M38 6v10a2 2 0 0 0 2 2h10z" fill="var(--odoo-primary-border-subtle)"/><rect x="21" y="28" width="22" height="4" rx="2" fill="var(--odoo-light)" opacity=".9"/><rect x="21" y="37" width="22" height="4" rx="2" fill="var(--odoo-light)" opacity=".65"/><rect x="21" y="46" width="13" height="4" rx="2" fill="' + O + '"/>'),
     customers: svg('<circle cx="42" cy="19" r="9" fill="' + T + '"/><path d="M27 52c0-9 7-15 15-15s15 6 15 15z" fill="' + T + '"/><circle cx="24" cy="24" r="10" fill="' + P + '"/><path d="M7 58c0-10 7.6-17 17-17s17 7 17 17z" fill="' + P + '"/>'),
-    invoices: svg('<path d="M12 6h34v52l-5.7-4-5.6 4-5.7-4-5.6 4-5.7-4L12 58z" fill="' + R + '"/><rect x="18" y="16" width="22" height="4" rx="2" fill="#fff"/><rect x="18" y="25" width="16" height="4" rx="2" fill="#fff" opacity=".75"/><circle cx="47" cy="44" r="12" fill="' + O + '"/><path d="M42.5 40h9M42.5 44h9M46 40c3 0 3 8-1 8l5 5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
-    purchase: svg('<path d="M22 26v-8a10 10 0 0 1 20 0v8" fill="none" stroke="' + D + '" stroke-width="5" stroke-linecap="round"/><path d="M10 22h44l-4 34a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="' + P + '"/><path d="M10 22h44l-1.2 9H11.2z" fill="#000" opacity=".12"/>'),
+    invoices: svg('<path d="M12 6h34v52l-5.7-4-5.6 4-5.7-4-5.6 4-5.7-4L12 58z" fill="' + R + '"/><rect x="18" y="16" width="22" height="4" rx="2" fill="var(--odoo-light)"/><rect x="18" y="25" width="16" height="4" rx="2" fill="var(--odoo-light)" opacity=".75"/><circle cx="47" cy="44" r="12" fill="' + O + '"/><path d="M42.5 40h9M42.5 44h9M46 40c3 0 3 8-1 8l5 5" stroke="var(--odoo-light)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
+    purchase: svg('<path d="M22 26v-8a10 10 0 0 1 20 0v8" fill="none" stroke="' + D + '" stroke-width="5" stroke-linecap="round"/><path d="M10 22h44l-4 34a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="' + P + '"/><path d="M10 22h44l-1.2 9H11.2z" fill="var(--odoo-dark)" opacity=".12"/>'),
     price: svg('<rect x="8" y="8" width="22" height="22" rx="4" fill="' + T + '"/><rect x="34" y="8" width="22" height="22" rx="4" fill="' + P + '"/><rect x="8" y="34" width="22" height="22" rx="4" fill="' + O + '"/><rect x="34" y="34" width="22" height="22" rx="4" fill="' + D + '"/>'),
-    masters: svg('<path d="M32 6 56 18 32 30 8 18z" fill="' + T + '"/><path d="M8 18 32 30v28L8 46z" fill="' + D + '"/><path d="M56 18 32 30v28l24-12z" fill="#12A594"/>'),
-    pricelist: svg('<path d="M18 6h17l23 23-6 6-23-23H18z" fill="' + R + '"/><path d="M8 13a3 3 0 0 1 3-3h19l25 25-21 21L8 32z" fill="' + O + '"/><circle cx="19" cy="21" r="4.5" fill="#fff"/>'),
-    activity: svg('<circle cx="32" cy="32" r="25" fill="' + T + '"/><path d="M32 17v16l10 6" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="14" r="8" fill="' + R + '"/>'),
-    users: svg('<circle cx="30" cy="20" r="12" fill="' + B + '"/><path d="M8 58c0-12 10-20 22-20s22 8 22 20z" fill="' + B + '"/><circle cx="48" cy="44" r="11" fill="' + O + '"/><path d="M43.5 44l3.2 3.2 5.6-6.4" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
-    companies: svg('<rect x="9" y="12" width="27" height="46" rx="2.5" fill="' + D + '"/><rect x="36" y="27" width="19" height="31" rx="2.5" fill="' + T + '"/><g fill="#fff" opacity=".85"><rect x="15" y="19" width="5" height="5" rx="1"/><rect x="25" y="19" width="5" height="5" rx="1"/><rect x="15" y="30" width="5" height="5" rx="1"/><rect x="25" y="30" width="5" height="5" rx="1"/><rect x="15" y="41" width="5" height="5" rx="1"/><rect x="25" y="41" width="5" height="5" rx="1"/><rect x="42" y="34" width="7" height="4" rx="1"/><rect x="42" y="43" width="7" height="4" rx="1"/></g>'),
-    profile: svg('<rect x="6" y="13" width="52" height="38" rx="5" fill="' + P + '"/><circle cx="22" cy="29" r="6.5" fill="' + O + '"/><path d="M12.5 44c0-5.5 4.2-8.5 9.5-8.5s9.5 3 9.5 8.5z" fill="' + O + '"/><rect x="36" y="25" width="16" height="4" rx="2" fill="#fff"/><rect x="36" y="34" width="11" height="4" rx="2" fill="#fff" opacity=".7"/>'),
+    masters: svg('<path d="M32 6 56 18 32 30 8 18z" fill="' + T + '"/><path d="M8 18 32 30v28L8 46z" fill="' + D + '"/><path d="M56 18 32 30v28l24-12z" fill="var(--odoo-chart-14)"/>'),
+    pricelist: svg('<path d="M18 6h17l23 23-6 6-23-23H18z" fill="' + R + '"/><path d="M8 13a3 3 0 0 1 3-3h19l25 25-21 21L8 32z" fill="' + O + '"/><circle cx="19" cy="21" r="4.5" fill="var(--odoo-light)"/>'),
+    activity: svg('<circle cx="32" cy="32" r="25" fill="' + T + '"/><path d="M32 17v16l10 6" stroke="var(--odoo-light)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="14" r="8" fill="' + R + '"/>'),
+    users: svg('<circle cx="30" cy="20" r="12" fill="' + B + '"/><path d="M8 58c0-12 10-20 22-20s22 8 22 20z" fill="' + B + '"/><circle cx="48" cy="44" r="11" fill="' + O + '"/><path d="M43.5 44l3.2 3.2 5.6-6.4" stroke="var(--odoo-light)" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
+    companies: svg('<rect x="9" y="12" width="27" height="46" rx="2.5" fill="' + D + '"/><rect x="36" y="27" width="19" height="31" rx="2.5" fill="' + T + '"/><g fill="var(--odoo-light)" opacity=".85"><rect x="15" y="19" width="5" height="5" rx="1"/><rect x="25" y="19" width="5" height="5" rx="1"/><rect x="15" y="30" width="5" height="5" rx="1"/><rect x="25" y="30" width="5" height="5" rx="1"/><rect x="15" y="41" width="5" height="5" rx="1"/><rect x="25" y="41" width="5" height="5" rx="1"/><rect x="42" y="34" width="7" height="4" rx="1"/><rect x="42" y="43" width="7" height="4" rx="1"/></g>'),
+    profile: svg('<rect x="6" y="13" width="52" height="38" rx="5" fill="' + P + '"/><circle cx="22" cy="29" r="6.5" fill="' + O + '"/><path d="M12.5 44c0-5.5 4.2-8.5 9.5-8.5s9.5 3 9.5 8.5z" fill="' + O + '"/><rect x="36" y="25" width="16" height="4" rx="2" fill="var(--odoo-light)"/><rect x="36" y="34" width="11" height="4" rx="2" fill="var(--odoo-light)" opacity=".7"/>'),
     settings: svg('<circle cx="32" cy="32" r="21" fill="none" stroke="' + P + '" stroke-width="9" stroke-dasharray="6.6 4.4"/><circle cx="32" cy="32" r="17" fill="' + P + '"/><circle cx="32" cy="32" r="7.5" fill="' + O + '"/>'),
-    help: svg('<path d="M8 12a4 4 0 0 1 4-4h16l4 4 4-4h16a4 4 0 0 1 4 4v38H36l-4 4-4-4H8z" fill="' + D + '"/><path d="M32 12v40" stroke="#fff" stroke-width="2" opacity=".5"/><rect x="14" y="18" width="12" height="3.5" rx="1.75" fill="#fff" opacity=".85"/><rect x="14" y="26" width="10" height="3.5" rx="1.75" fill="#fff" opacity=".6"/><rect x="38" y="18" width="12" height="3.5" rx="1.75" fill="' + O + '"/><rect x="38" y="26" width="9" height="3.5" rx="1.75" fill="#fff" opacity=".6"/>')
+    help: svg('<path d="M8 12a4 4 0 0 1 4-4h16l4 4 4-4h16a4 4 0 0 1 4 4v38H36l-4 4-4-4H8z" fill="' + D + '"/><path d="M32 12v40" stroke="var(--odoo-light)" stroke-width="2" opacity=".5"/><rect x="14" y="18" width="12" height="3.5" rx="1.75" fill="var(--odoo-light)" opacity=".85"/><rect x="14" y="26" width="10" height="3.5" rx="1.75" fill="var(--odoo-light)" opacity=".6"/><rect x="38" y="18" width="12" height="3.5" rx="1.75" fill="' + O + '"/><rect x="38" y="26" width="9" height="3.5" rx="1.75" fill="var(--odoo-light)" opacity=".6"/>')
   };
   window.O_SOLAR_MARK = svg(SOLAR);
 
@@ -87,9 +87,9 @@
     homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<button type="button" class="o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
-        '<span class="o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
-        '<span class="o-app-name">' + escH(a.name) + '</span></button>';
+      return '<button type="button" class="o_app o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
+        '<span class="o_app_icon o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
+        '<span class="o_caption o-app-name">' + escH(a.name) + '</span></button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
@@ -105,9 +105,9 @@
     home.dataset.ready = '1';
     home.setAttribute('role', 'dialog'); home.setAttribute('aria-label', 'Apps');
     home.innerHTML = '<div class="o-home-inner">' +
-      '<div class="o-home-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
-      '<input id="o-home-q" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
-      '<div class="o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
+      '<div class="o_searchview o-home-search"><svg class="o_searchview_icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
+      '<input id="o-home-q" class="o_searchview_input" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
+      '<div class="o_apps o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
     renderApps();
     home.addEventListener('click', function (e) {
       var a = e.target.closest('.o-app'); if (a) launch(a.dataset.app);
@@ -370,8 +370,8 @@
   window._bcRender = function () {
     var el = $('breadcrumb'); if (!el) return;
     var trail = bcTrail(typeof PAGE !== 'undefined' ? PAGE : '');
-    if (!trail.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-    el.style.display = 'inline-flex';
+    el.classList.toggle('has-trail', trail.length > 0);
+    if (!trail.length) { el.innerHTML = ''; return; }
     el.innerHTML = trail.map(function (h) {
       var item = h.page
         ? '<button type="button" class="breadcrumb-item" onclick="' + Safe.call('go', h.page) + '">' + escH(h.label) + '</button>'
@@ -394,15 +394,15 @@
     /* errors stay 8 s, everything else 3.2 s (SalesUtils.toastMs); the timer pauses while the mouse or keyboard focus is on the toast */
     var ms = (typeof SalesUtils !== 'undefined' && SalesUtils.toastMs) ? SalesUtils.toastMs(type, dur) : Math.max(type === 'error' ? 8000 : 1800, dur || 3200);
     var el = document.createElement('div');
-    el.className = 'o-notif' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.className = 'o_notification' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
-    el.innerHTML = '<div class="o-notif-msg"></div><div class="o-notif-btns"></div><button type="button" class="o-notif-x" aria-label="Close">×</button>';
-    el.querySelector('.o-notif-msg').textContent = text;
+    el.innerHTML = '<div class="o_notification_bar"></div><div class="o_notification_body"><div class="o_notification_content"></div><div class="o-notif-btns"></div><button type="button" class="o_notification_close" aria-label="Close">×</button></div><div class="o_notification_progress"></div>';
+    el.querySelector('.o_notification_content').textContent = text;
     var gone = false;
     function close() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); }
     var bx = el.querySelector('.o-notif-btns');
     (actions || []).forEach(function (a) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'o-notif-act'; b.textContent = a.label;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-sm o-notif-act'; b.textContent = a.label;
       b.addEventListener('click', function (e) { e.stopPropagation(); try { if (a.fn) a.fn(); } finally { close(); } });
       bx.appendChild(b);
     });
@@ -437,18 +437,18 @@
       var ini = SafeUI.initials(u.name);
       var srvMode = typeof _serverMode === 'function' && _serverMode();         // server mode: Change password + Sign out (js/session.js)
       m.innerHTML =
-        '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
+        '<div class="um-head" role="presentation"><div class="o_avatar o_avatar_36 hd-user-avatar" data-parity-allow="1" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
-        '<a id="menuManual" class="dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener" style="text-decoration:none">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
-        '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
-        '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
-        '<div class="dd-sep" role="separator"></div>' +
-        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
-        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
-        '<div class="dd-sep" role="separator"></div>' +
-        (srvMode ? '<button type="button" class="dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
-        '<button type="button" class="dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
+        '<a id="menuManual" class="dropdown-item dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
+        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
+        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
+        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
+        (srvMode ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
+        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
     }
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };

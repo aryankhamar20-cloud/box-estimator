@@ -470,7 +470,7 @@
   /* ── Users page ──────────────────────────────────────────────────── */
   function serverUsersPage() {
     loadUsers();
-    return '<div class="mod-wrap"><div class="flex ic jb mb3"><div><div class="pgt">User Management</div><div class="pgt-sub" id="srv-users-sub">People who can sign in to Box Estimator</div></div>'
+    return '<div class="mod-wrap"><div class="srv-head"><div class="srv-head-t"><div class="pgt">User Management</div><div class="pgt-sub" id="srv-users-sub">People who can sign in to Box Estimator</div></div>'
       + '<button class="bA" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
       + '<div class="card" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="notice" style="margin-top:10px">Click a row to change a person\'s role or companies, reset their password or deactivate them. Users are never deleted: their quotes and history stay. '
@@ -693,11 +693,11 @@
   }
   function serverCompaniesPage() {
     loadCompanies();
-    return '<div class="fin"><div class="flex ic jb mb4"><div><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
+    return '<div class="fin"><div class="srv-head"><div class="srv-head-t"><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
       + '<button class="bA" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
-      + '<div class="card" style="padding:14px 16px;background:var(--Alt);border-color:var(--Amd);margin-bottom:16px"><div style="font-weight:600;font-size:13px;color:var(--A);margin-bottom:5px">Complete Data Isolation</div>'
-      + '<div style="font-size:12.5px;color:var(--t2)">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
+      + '<div class="card srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
+      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
     var users = Store.list('users').then(function (r) { usersCache = r.rows.slice(); }, function () { /* counts are optional */ });
@@ -718,11 +718,11 @@
       var n = c.members;       /* null/undefined: the user list was not available */
       var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
       var main = c.archived ? Safe.html`<button type="button" class="sm bA" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
-        : (isCur ? Safe.raw('<span class="tag" style="background:var(--Alt);color:var(--A);border:1px solid var(--Amd)">Current</span>')
+        : (isCur ? Safe.raw('<span class="tag srv-current">Current</span>')
           : Safe.html`<button type="button" class="sm" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
-      return Safe.html`<div class="company-card${isCur ? ' active' : ''}" data-cid="${c.id}"${c.archived ? Safe.raw(' style="opacity:.7"') : ''}>
+      return Safe.html`<div class="company-card${isCur ? ' active' : ''}${c.archived ? ' is-archived' : ''}" data-cid="${c.id}">
         <div class="company-avatar">${SafeUI.initials(c.name)}</div>
-        <div style="flex:1;min-width:0"><div class="fw7 tx-md">${c.name}</div><div style="font-size:12px;color:var(--o-text-muted);margin-top:2px">${sub}</div></div>
+        <div class="company-main"><div class="fw7 tx-md company-name">${c.name}</div><div class="company-sub">${sub}</div></div>
         <div class="act-btns">${main}<button type="button" class="sm" data-cid="${c.id}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="sm btn-danger" data-cid="${c.id}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
     });
     el.innerHTML = Safe.html`${cards}`;
