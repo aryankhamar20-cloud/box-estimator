@@ -867,6 +867,16 @@ t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by 
   await waitFor(function () { return u.toasts().some(function (x) { return /A sent quote can only be changed by a manager/.test(x); }); }, 'the SQL sentence');
   eq(M.state().data[1].quotes.filter(function (q) { return q.id === d3.id; })[0].title, 'Roof job');
   var n4 = await savedQuote(u); eq(n4.qno, 'Q-0004', 'numbers never reused');
+  // a user sends ONE'S OWN draft (database rule: set_quote_status draft -> sent); the action exists only for an own draft
+  var d5 = await savedQuote(u); await u.run('SrvSales.loadAll()');
+  var sendCount = function () { return u.run('rQuotes()').split('Send quote (mark as sent)').length - 1; };
+  var sendBefore = sendCount(); ok(sendBefore >= 1, 'row action "Send quote" for an own draft');
+  u.run('sendMyDraft(' + d5.id + ')');
+  await waitFor(function () { return M.state().data[1].quotes.filter(function (q) { return q.id === d5.id; })[0].status === 'sent'; }, 'the draft was sent');
+  await u.run('SrvSales.loadAll()');
+  ok(sendCount() < sendBefore && sendCount() > 0, 'the sent quote lost its Send action (other drafts keep theirs)');
+  u.run('sendMyDraft(' + d3.id + ')');
+  eq(M.state().data[1].quotes.filter(function (q) { return q.id === d3.id; })[0].status, 'sent', 'sendMyDraft ignores a quote that is not a draft');
 });
 
 t('final SQL, invoices: the flat invoice JSON is mapped (list, view, print), a payment always carries paid_on and mode, a due-date change keeps the note, template fixed rates are applied by the server', async function () {

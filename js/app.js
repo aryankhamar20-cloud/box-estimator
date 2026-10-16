@@ -1751,6 +1751,7 @@ function rQuotes() {
     if (canAdmin && q.status==='won') al.push({i:'invoice',l:'Create invoice',f:'createInv',c:'bB'});
     if (q.status==='invoiced' && _pageAllowed('invoices')) al.push({i:'invoice',l:'View invoice',f:'viewQuoteInvoice',c:'bB'});
     if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'bR'});
+    if (!canAdmin && _serverMode() && q.status==='draft' && SalesUtils.canEditQuote(CURRENT_USER?CURRENT_USER.role:'user', CURRENT_USER?CURRENT_USER.id:null, q)) al.push({i:'check',l:'Send quote (mark as sent)',f:'sendMyDraft',c:'bG'});   // the database lets a user send ITS OWN draft (set_quote_status draft -> sent); the rest of the status list stays with managers
     if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'bR'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
@@ -1953,6 +1954,13 @@ function _doRestoreInvoice(inv, q) {
   closeMo();
 }
 // Only a DRAFT that never had an invoice (and no purchase list) can be removed completely.
+/* role user, server mode: send ONE'S OWN draft (the database checks it again: own quote, draft only) */
+function sendMyDraft(id) {
+  var q = _byId(DB.quotes, id);
+  if (!_serverMode() || !q || q.status !== 'draft' || _canSalesAdmin()) return;
+  if (!SalesUtils.canEditQuote(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q)) { toast('You can send only quotes you created', 'warning'); return; }
+  askConfirm('Mark ' + q.qno + ' as sent? After this only a manager or an administrator can change the quote.', {title:'Send quote', okLabel:'Send quote'}, function() { SrvSales.setStatus(id, 'sent'); });
+}
 function hardDeleteDraft(id) {
   if (_serverMode()) { voidQuote(id); return; }          // server mode: a draft is voided with a reason (numbers stay gapless), never deleted
   var q = _byId(DB.quotes, id);
