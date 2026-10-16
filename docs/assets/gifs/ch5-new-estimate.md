@@ -3,7 +3,6 @@
 What you will learn: how to build a quotation from a ready BOM template (or an empty BOM), set the brand and markup, add freight, other charges, a discount and GST, and read the totals before you save.
 
 ## Steps
-
 1. **Open New Estimate.** Click **Estimates** in the top menu and choose **New Estimate** (the keyboard shortcut is Ctrl+N). The Estimate Wizard opens on its first step, **Select Template**. The four steps are shown at the top right: Select Template, Configure BOM, Pricing & Terms and Review.
 2. **Type the customer.** In the **Customer** box type the name or choose an existing customer from the list. When the name matches a saved customer, the line under the box says **Linked to the customer record**. If it says **Not linked to a customer record (name only)** the quote is saved with the name you typed. A new customer can be added with the **+ New customer** button.
 3. **Choose a BOM template.** Each ready template is a card with its name and its landing (cost) price. Press **+ Add to Quote** on the card. The card turns green and says **Added**, and the box on the right, **Added to quote**, now lists it with the number of boxes and the markup %.
@@ -16,17 +15,19 @@ What you will learn: how to build a quotation from a ready BOM template (or an e
 10. **Choose its brand.** Pick the brand in the second box. The price of that brand is shown next to its name. A brand without a price is shown without a figure and the row is quoted at zero, so pick another brand or ask your manager to enter the price.
 11. **Type the quantity.** Type the quantity in the row (metres for a cable, pieces for a breaker). The sell value of the row appears at once.
 12. **Read the Summary.** The box on the right shows **Total Landing (cost)**, **Total Selling (BOMs)**, the **Add GST** tick box and **NET PAYABLE**.
-13. **Open Pricing & Terms.** Press **Pricing & Terms** to add the charges around the BOMs.
-14. **Type the freight.** **Freight** is the transport cost in rupees.
-15. **Type other charges.** **Other Charges** is any other amount you add, in rupees.
-16. **Give a discount.** In **Discount** type a number. By default it is a percentage of the BOM subtotal; the list next to it lets you give a fixed rupee amount instead. The discount can never be more than the amount it is taken from.
-17. **Tick Add GST.** The GST percentage comes from the company settings (18 % here). GST is worked out once, on the amount after freight, other charges and discount. If the box is not ticked the quote is shown without GST.
-18. **Read NET PAYABLE.** The Quote Summary shows every step: BOM subtotal, freight, discount, GST and a **Round off** line. The amount to pay is always a whole rupee.
-19. **Check the Review page.** Press **Review** to see the quotation as it will be read, with the BOMs, the totals and the payment terms.
-20. **Scroll down.** Scroll to the bottom to see the totals and the buttons **Print Quotation** and **Save**. Nothing is saved until you press Save (see "Save a quote, print it and change its status").
+13. **Read a tip.** Every label, heading and tile in the app has a small round **(i)** icon. Hover it, press it, or Tab to it and the app shows a short note about that field. Here it explains **Default Markup % (on cost)**. Move the pointer away to close the note (when you opened it with the keyboard, press **Esc**).
+14. **Open Pricing & Terms.** Press **Pricing & Terms** to add the charges around the BOMs.
+15. **Type the freight.** **Freight** is the transport cost in rupees.
+16. **Type other charges.** **Other Charges** is any other amount you add, in rupees.
+17. **Give a discount.** In **Discount** type a number. By default it is a percentage of the BOM subtotal; the list next to it lets you give a fixed rupee amount instead. The discount can never be more than the amount it is taken from.
+18. **Tick Add GST.** The GST percentage comes from the company settings (18 % here). GST is worked out once, on the amount after freight, other charges and discount. If the box is not ticked the quote is shown without GST.
+19. **Read NET PAYABLE.** The Quote Summary shows every step: BOM subtotal, freight, discount, GST and a **Round off** line. The amount to pay is always a whole rupee.
+20. **Check the Review page.** Press **Review** to see the quotation as it will be read, with the BOMs, the totals and the payment terms.
+21. **Scroll down.** Scroll to the bottom to see the totals and the buttons **Print Quotation** and **Save**. Nothing is saved until you press Save (see "Save a quote, print it and change its status").
 
 ## Tips
 
+- The small **(i)** icons are on almost every label. When you are not sure what a box means (for example **Markup %** or the totals box), hover its **(i)** before you ask.
 - The estimate is kept as an unsaved draft while you work. If you close the window by mistake, the app offers to bring it back next time.
 - A line with the warning **No price** or a **Missing** badge has no price in the Price Matrix. Do not guess a price: ask your manager to add it, then press **Refresh prices**.
 - Several BOMs can go into one quote. Add each template with **+ Add to Quote**, or use **+ Add BOM** on the Configure BOM page; each BOM has its own quantity and markup.
