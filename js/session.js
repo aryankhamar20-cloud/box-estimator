@@ -732,7 +732,7 @@
     window._srvCoId = c ? String(c.id) : '';
     var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" class="finp" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
       <div id="co-err" class="sl-err" role="alert" hidden></div>
-      <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under My company (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
+      <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
     openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });
   }
   function serverCompanySave() {
