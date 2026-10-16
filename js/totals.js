@@ -152,7 +152,7 @@
 
     var gstEnabled = !!opts.gst;
     var gstRate = num(opts.gstRate, 18);          /* 0 is valid */
-    if (gstRate < 0) gstRate = 0;
+    if (gstRate <= 0) gstRate = 0;                  /* also turns -0 into +0 */
     var gst = gstEnabled ? mulR2(taxable, gstRate, 100) : 0;
 
     var grand = round2(taxable + gst);

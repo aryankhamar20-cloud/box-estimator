@@ -241,5 +241,15 @@ for (var i = 0; i < 3000; i++) {
 }
 eq(bad, 0, 'engine unit sell equals the exact oracle on 3000 random rate/markup pairs');
 
+section('negative zero never leaves the engine (QA-2: gstRate "-0" came back as -0 and Intl formats it "-0")');
+(function () {
+  var t0 = computeTotals([bom(100, 1, 0)], { gst: true, gstRate: '-0' });
+  eq(Object.is(t0.gstRate, -0), false, 'gstRate "-0" is +0');
+  var t1 = computeTotals([bom(100, 1, '-0')], { gst: true, gstRate: -0, defaultMarkup: -0, freight: -0, other: '-0', discount: -0 });
+  var neg = [];
+  (function scan(o, p) { if (typeof o === 'number' && Object.is(o, -0)) neg.push(p); else if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { scan(o[k], p + '.' + k); }); })(t1, 'T');
+  eq(neg.join(','), '', 'no -0 anywhere in the result');
+})();
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
