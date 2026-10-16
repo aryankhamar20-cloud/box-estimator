@@ -1131,6 +1131,125 @@ test('U1-user-own-draft-flow', async function () {
 });
 
 /* ======================================================================================================== */
+test('A3-text-fields-limits-and-characters', async function () {
+  await reset();
+  var A = new Api('admin'); await A.login();
+  var cases = [
+    ['title', 's3', '#b-ttl', 'x'.repeat(201), 'too long'],
+    ['title angle', 's3', '#b-ttl', 'a<b>c', 'cannot contain'],
+    ['customer quote char', 's3', '#b-cust', 'He said "hi"', 'cannot contain'],
+    ['project emoji and ampersand', 's3', '#b-proj', 'Solar 😀 & Sons १२', null],
+    ['project 200 unbroken chars', 's3', '#b-proj', 'W'.repeat(200), null],
+    ['terms 601 chars', 's3', '#s3-terms', 't'.repeat(601), 'too long'],
+    ['validity 61 chars', 's3', '#s3-val', 'v'.repeat(61), 'too long'],
+    ['delivery 201 chars', 's3', '#s3-del', 'd'.repeat(201), 'too long']
+  ];
+  for (var c of cases) {
+    await reset();
+    var page = await newPage('admin');
+    await wizard(page, { customer: 'Limit Co' });
+    var sel = c[2];
+    if (c[1] === 's3') { if (/^#b-/.test(sel)) { /* step 2 has these */ } else await toStep(page, 3); }
+    await setVal(page, sel, c[3]);
+    await page.waitForFunction('!document.querySelector(".o-notif-msg")', { timeout: 7000 }).catch(function () {});
+    await toasts(page, true);
+    await page.evaluate(function () { saveQuote(); }); await sleep(2000);
+    var t = (await toasts(page)).join(' | '), rows = (await (await new Api('admin').login()).ok('GET', 'quotes')).rows;
+    if (c[4]) {
+      check(rows.length === 0 && new RegExp(c[4], 'i').test(t), c[0] + ': refused with a sentence, nothing saved', 'quotes ' + rows.length + ' toast "' + t + '"');
+    } else {
+      check(rows.length === 1, c[0] + ': saved', 'quotes ' + rows.length + ' toast "' + t + '"');
+      if (rows.length) {
+        var A9 = await new Api('admin').login(); var full = await A9.ok('GET', 'quotes/' + rows[0].id);
+        check(full.project === c[3], c[0] + ': stored exactly as typed', JSON.stringify(full.project).slice(0, 60));
+        await go(page, 'quotes'); await sleep(500);
+        var ov = await page.evaluate(function () { return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+        check(ov.sw <= ov.cw + 1, c[0] + ': the quotes list does not scroll sideways', JSON.stringify(ov));
+        var html = await capturePrint(page, function (x) { printQ(x); }, rows[0].id); var res = html ? await renderIsolated(page, html) : { text: '' };
+        check(res.text.indexOf(c[3]) >= 0, c[0] + ': printed whole', res.text.slice(0, 60));
+        await page.evaluate(function (x) { shareQuote(x); }, rows[0].id); await sleep(300);
+        var sh = await page.evaluate(function () { return document.getElementById('share-msg').value; }); check(sh.indexOf(c[3]) >= 0, c[0] + ': in the share text', sh.slice(0, 60));
+        await page.evaluate(function () { closeMo(); });
+      }
+    }
+    await closePage(page);
+  }
+});
+
+/* ======================================================================================================== */
+test('I1-financial-year-switch-in-the-ui', async function () {
+  await reset();
+  var A = new Api('admin'); await A.login();
+  await mockPost('clock', { today: '2027-03-31' });
+  var q1 = await mkQuote(A, { date: '2027-03-30' }); q1 = await setStatus(A, q1, 'won');
+  var q2 = await mkQuote(A, { date: '2027-03-30' }); q2 = await setStatus(A, q2, 'won');
+  var page = await newPage('admin'); await go(page, 'quotes'); await sleep(600);
+  await page.evaluate(function (id) { document.querySelector('tr[data-qid="' + id + '"] button[aria-label="Create invoice"]').click(); }, q1.id); await sleep(1500);
+  var t1 = await bodyText(page);
+  check(/INV\/2026-27\/0001/.test(t1), 'invoice created on 31 March is INV/2026-27/0001 on screen', t1.slice(0, 200));
+  await mockPost('clock', { today: '2027-04-01' });
+  await page.evaluate(function () { go('quotes'); }); await sleep(5000); await page.evaluate(function () { go('quotes'); }); await sleep(800);
+  await page.evaluate(function (id) { var b = document.querySelector('tr[data-qid="' + id + '"] button[aria-label="Create invoice"]'); b.click(); }, q2.id); await sleep(1500);
+  var t2 = await bodyText(page);
+  check(/INV\/2027-28\/0001/.test(t2), 'invoice created on 1 April is INV/2027-28/0001 (new financial year restarts at 0001)', t2.slice(0, 300));
+  var rows = await page.evaluate(function () { return [].slice.call(document.querySelectorAll('#cnt tbody tr')).map(function (r) { return r.innerText.replace(/\s+/g, ' ').slice(0, 90); }); });
+  note('invoice rows', rows.join(' | '));
+  await mockPost('clock', {});
+  await closePage(page);
+});
+
+/* ======================================================================================================== */
+test('P1-refresh-prices-clone-gst-optimizer', async function () {
+  await reset();
+  var A = new Api('admin'); await A.login();
+  var q = await mkQuote(A, {});                                 // frozen at the matrix of today: 210 / 940 / 38.5, markup 20 %
+  var old = await A.ok('GET', 'quotes/' + q.id);
+  await A.ok('PUT', 'prices', { cells: [{ brand_id: 1, product_id: 1, unit_cost: 300 }] });   // the matrix moves
+  var gs = await A.ok('GET', 'settings'); await A.ok('PATCH', 'settings', { expected_updated_at: gs.updated_at, gst_rate: 12 });   // and the company GST rate
+  var page = await newPage('admin');
+  // opening the saved quote does not change it
+  await page.evaluate(function (x) { openQuote(x); }, q.id); await sleep(1200); await toStep(page, 3);
+  var T = await appTotals(page);
+  check(T.payable === old.payable && T.gstRate === 18, 'the saved quote keeps its frozen prices and its own GST rate (18) after the matrix and the company rate moved', 'payable ' + T.payable + ' vs ' + old.payable + ' rate ' + T.gstRate);
+  var gnote = (await bodyText(page)).match(/[^\n]*(company rate|Company rate)[^\n]*/);
+  note('wizard says about the GST rate', gnote ? gnote[0] : 'nothing');
+  // refresh prices
+  await page.evaluate(function () { refreshPrices(); }); await sleep(500);
+  await clickModal(page, /refresh prices/i); await sleep(1200);
+  var T2 = await appTotals(page);
+  check(T2.payable > old.payable, 'Refresh prices picks up the new matrix price', 'payable ' + T2.payable + ' (was ' + old.payable + ')');
+  await toStep(page, 3); await page.waitForFunction('!document.querySelector(".o-notif-msg")', { timeout: 11000 }).catch(function () {});
+  await dblText(page, 'Save Quote', '#cnt'); await sleep(2200);
+  var sv = await A.ok('GET', 'quotes/' + q.id);
+  check(sv.payable === T2.payable, 'saving after Refresh prices = the refreshed screen total', sv.payable + ' vs ' + T2.payable);
+  var l1 = sv.boms[0].items[0];
+  check(l1.cost && l1.cost.unit_cost === 300 && l1.cost.rate_source === 'matrix', 'the refreshed line is priced from the matrix (not a hand-typed override)', JSON.stringify(l1.cost));
+  check(sv.gst_rate === 18 || sv.gst_rate === 12, 'GST rate after a refresh is a real company rate', String(sv.gst_rate));
+  note('GST rate after Refresh prices', sv.gst_rate + ' (company rate is 12; the quote was 18)');
+  // clone: takes the CURRENT company GST rate and today's matrix
+  var cl = await (async function () { await go(page, 'quotes'); await sleep(500); await page.evaluate(function (x) { cloneQuote(x); }, q.id); await sleep(1500); return page.evaluate(function () { return { page: PAGE, gstRate: BLD.gstRate, orig: BLD._origId, qno: BLD.qno }; }); })();
+  note('clone builder state', JSON.stringify(cl));
+  check(cl.orig === undefined || cl.orig === null, 'a clone is a new, unsaved estimate', JSON.stringify(cl));
+  check(+cl.gstRate === 12, 'a clone takes the CURRENT company GST rate (12)', 'clone rate ' + cl.gstRate);
+  await toStep(page, 3); await page.waitForFunction('!document.querySelector(".o-notif-msg")', { timeout: 11000 }).catch(function () {});
+  await dblText(page, 'Save Quote', '#cnt'); await sleep(2200);
+  var rows = (await A.ok('GET', 'quotes')).rows; check(rows.length === 2, 'clone saved as a second quote', 'quotes ' + rows.length);
+  var cq = await A.ok('GET', 'quotes/' + rows[0].id);
+  var ct = await appTotals(page);
+  check(cq.payable === ct.payable, 'clone: screen total = saved total', cq.payable + ' vs ' + ct.payable);
+  check(cq.gst_rate === 12, 'clone is saved with the current GST rate', String(cq.gst_rate));
+  // optimizer
+  await page.evaluate(function (x) { openQuote(x); }, cq.id); await sleep(1200);
+  await page.evaluate(function () { showMarginOptimizer(); }); await sleep(700);
+  var od = await modalText(page); note('optimizer dialog', od.replace(/\s+/g, ' ').slice(0, 200));
+  check(!badText(od), 'optimizer shows no NaN/undefined', od.slice(0, 120));
+  await clickModal(page, /apply/i); await sleep(900);
+  var T3 = await appTotals(page); check(isFinite(T3.payable) && T3.payable > 0, 'after the optimizer the quote still prices', String(T3.payable));
+  check(page.__errs.length === 0, 'no console error', page.__errs.join(' | '));
+  await closePage(page);
+});
+
+/* ======================================================================================================== */
 async function main() {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 180000, args: ['--no-sandbox'] });
   var started = Date.now();

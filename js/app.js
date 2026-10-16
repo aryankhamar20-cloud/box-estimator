@@ -3378,13 +3378,18 @@ function applyRefreshPrices(clearOverrides){
   bldSnap('Refresh prices');
   plan.changes.forEach(function(c){c.it.cr=c.cr;c.it.rate=c.rate;});
   if (_serverMode() && _canViewCost()) BLD._reprice = true;      // saved with the "re-price" action: the server re-reads the matrix for the rows without a hand-typed rate
+  var gstNote='';
+  if (_serverMode() && _canViewCost() && BLD._origId!==undefined && BLD._origId!==null) {   // the server takes the CURRENT company GST rate on a re-price: the screen must show the same rate before the save (QA-2: screen 8,704 at 18 %, saved 8,261 at 12 %)
+    var _cg=coGstRate();
+    if(+BLD.gstRate!==+_cg){ gstNote=' GST rate '+BLD.gstRate+'% → '+_cg+'% (current company rate).'; BLD.gstRate=_cg; }
+  }
   var costAfter=calcQuoteTotals(BLD).cost;
   go('build');
   var parts=[plan.changed+' row'+(plan.changed===1?' now uses':'s now use')+' a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
   if(plan.cleared) parts.push(plan.cleared+' hand-typed rate'+(plan.cleared===1?'':'s')+' cleared');
   if(plan.kept) parts.push(plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept');
   if(plan.noPrice) parts.push(plan.noPrice+' row'+(plan.noPrice===1?' has':'s have')+' no matrix price and '+(plan.noPrice===1?'was':'were')+' left as '+(plan.noPrice===1?'it was':'they were'));
-  toast('Prices refreshed: '+parts.join('; ')+'. Save to keep.',9000,plan.changed?'success':'info');
+  toast('Prices refreshed: '+parts.join('; ')+'.'+gstNote+' Save to keep.',9000,plan.changed?'success':'info');
 }
 function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
