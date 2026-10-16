@@ -21,6 +21,7 @@ What you will learn: how to add a brand and a product, and how to build a BOM te
 
 ## Tips
 
+- A small round **(i)** next to a heading or a box explains it: hover over it or press it. Esc closes the note. Pressing an (i) in a table heading never sorts the table.
 - Add the price first, then build the template. A row with no price quotes at ₹0, and the app asks "Save anyway?" if you save such a template.
 - A brand or product that is already used in a template or a saved estimate cannot be deleted. Untick **Active** instead; it disappears from the drop-down lists but old estimates keep it.
 - Use **Clone** to make a similar template quickly, then change only what differs.

@@ -15,7 +15,7 @@ const U = require('./_util-b1');
     await U.waitFor(page, '#o-menu');
     await r.caption('Step 5: you land on the Dashboard. The top bar has the menus, your company and your name');
     await r.hold(2600);
-    await r.caption('Step 6: the tiles show quotes, pipeline value, won revenue and average markup');
+    await r.caption('Step 6: the tiles show quotes, pipeline value, won revenue and markup. A small (i) explains each label');
     await r.hold(2400);
     await r.caption('Step 7: scroll down to see the Quote Pipeline: Draft, Sent, Won, Lost, Invoiced');
     await U.scrollEl(r, '#qs-t', 380, { hold: 2300 });

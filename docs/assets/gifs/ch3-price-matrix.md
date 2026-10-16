@@ -16,6 +16,7 @@ What you will learn: how to read the Price Matrix, find a product, and add or ch
 
 ## Tips
 
+- A small round **(i)** next to a heading, a button label or a box explains it (for example the counter and **Used but unpriced only**). Hover over it or press it; Esc closes the note.
 - You can copy a block of cells from Excel and paste it into the table to fill many prices at once. An empty pasted cell leaves the old price as it is.
 - A price of 0 means "no price": the cell is cleared and the app tells you so.
 - Prices are per unit and without GST. Check the unit tag before you type: a cable is priced per metre, a breaker per piece.

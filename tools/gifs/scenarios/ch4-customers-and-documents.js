@@ -10,7 +10,7 @@ const U = require('./_util-b1');
   try {
     await r.caption('Step 1: open the Sales menu and choose Customers');
     await U.menu(r, 'Sales', 'Customers', { holdMenu: 900, hold: 1300 });
-    await r.caption('Step 2: the tiles count customers, installers, customers with documents and with a pricelist');
+    await r.caption('Step 2: the tiles count customers, installers, customers with documents and with a pricelist. A small (i) explains each label');
     await r.hold(2400);
     await r.caption('Step 3: press Add Customer (top left)');
     await r.click(await U.visible(page, '.tbar button[onclick*="openAddCustomer"]'), { hold: 900 });

@@ -21,6 +21,7 @@ What you will learn: how to read the Standard Price List, how to save today's pr
 
 ## Tips
 
+- A small round **(i)** next to a tile, a column heading or a box explains it (for example **Coverage** or **Unpriced**). Hover over it or press it; Esc closes the note.
 - A customer can have one pricelist at a time. Assigning a second one moves the customer to it.
 - **Customer Pricelist** (button above the table) makes a file for a customer with a discount percentage (0 to 80) taken off the average price. It downloads a CSV file; nothing is changed in the app.
 - **CSV** at the top right saves the whole list as a file for Excel, and **Print** prints it.
