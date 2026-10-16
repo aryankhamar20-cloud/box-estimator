@@ -1,10 +1,10 @@
 # Estimates
 
-An estimate (also called a quotation or quote) is the price you give a customer for one or more boxes. You build it in the Estimate Wizard, save it, print it for the customer and follow it until the customer says yes or no. This chapter shows how.
+An estimate (also called a quotation or quote) is the price you give a customer for one or more boxes. You build it in the Estimate Wizard, save it, print it and follow it until the customer says yes or no.
 
 ## Make a new estimate
 
-Choose Estimates, then New Estimate. Pick the customer, add a ready BOM template (or start with an empty BOM), set the number of boxes, the brand of each part and the markup, then add freight, other charges, a discount and GST. The Summary on the right shows the total all the time. Nothing is saved until you press Save.
+Choose Estimates, then New Estimate. Pick the customer, add a ready BOM template (or start with an empty BOM), set the number of boxes, the brand of each part and the markup, then add freight, other charges, a discount and GST. The Summary on the right shows the total. Nothing is saved until you press Save.
 
 <!-- gif:ch5-new-estimate -->
 
@@ -26,10 +26,9 @@ Open a saved quote to change it and press Save: the number stays the same and th
 - Money is rounded to two decimals on each line, GST is worked out once on the amount after freight, other charges and discount, and the amount to pay is rounded to a whole rupee. The Round off line shows the difference.
 - The prices of a saved quote are frozen. A later change of the Price Matrix does not change an old quote.
 - A person with the role User edits only their own quotes, and only while they are Draft. A sent quote can be changed by a Manager or an Admin only.
-- The cost price and the markup are hidden from the role User on screen and in every printout.
+- Cost price and markup are hidden from the role User, on screen and in printouts.
 
 ## Common mistakes
 
 - Saving a line with the warning "No price". Ask your manager to add the price first and press Refresh prices.
 - Printing from an unsaved estimate. Save first and print from the list.
-- Marking a quote Won before the customer has really accepted: the invoice button then appears too early.

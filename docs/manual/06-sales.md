@@ -26,4 +26,4 @@ Press the cart icon on a quote to make a purchase list. The app adds up every pa
 
 - Typing the whole amount when the customer paid only a part. The amount box starts with the full balance, so change it.
 - Voiding an invoice that has money received. Reverse the payments first.
-- Forgetting to review a purchase list after the quote changed, and ordering the old quantities.
+- Ordering the old quantities because the Quote changed tag was not reviewed.
