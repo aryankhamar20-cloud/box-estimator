@@ -12,13 +12,12 @@
   transition: background-color var(--dur), border-color var(--dur), color var(--dur); }
 .bA:hover, .sm:hover, .bG:hover, .bT:hover, .bB:hover, .xs:hover, .fin button:not([class]):not([style]):hover { background: var(--odoo-gray-200); border-color: var(--odoo-gray-400); color: var(--odoo-body-color); }
 /* primary: one purple button per area */
-.bA, .bA.sm, .xs.bA { background: var(--o-btn); border-color: var(--o-btn); color: #fff; }
-.bA:hover, .bA.sm:hover, .xs.bA:hover { background: var(--o-btn-hover); border-color: var(--o-btn-hover); color: #fff; }
+.bA, .bA.sm, .xs.bA { background: var(--o-btn); border-color: var(--o-btn); color: var(--odoo-light); }
+.bA:hover, .bA.sm:hover, .xs.bA:hover { background: var(--o-btn-hover); border-color: var(--o-btn-hover); color: var(--odoo-light); }
 .bA:active { background: var(--Adk); border-color: var(--Adk); }
 /* danger: secondary look with red text */
 .bR, .btn-danger { color: var(--err-dk); }
 .bR:hover, .btn-danger:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); color: var(--err-dk); }
-[data-theme="dark"] .bR, [data-theme="dark"] .btn-danger { color: var(--err-text); }
 /* the coloured secondary variants (green/teal/blue) are plain secondary in Odoo */
 .bT { color: var(--o-link); }
 .bT:hover { color: var(--odoo-link-hover); }
@@ -29,7 +28,6 @@
 .xs { height: 26px; min-width: 26px; padding: 0 8px; font-size: 13px; line-height: 19.5px; border-radius: var(--r); }
 .xs.bR { color: var(--err-dk); } .xs.bT { color: var(--o-link); } .xs.bG, .xs.bB { color: var(--odoo-body-color); }
 .xs.bR:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); }
-[data-theme="dark"] .xs.bR { color: var(--err-text); }
 td .xs, th .xs { border-color: transparent; background: transparent; color: var(--odoo-gray-700); }
 td .xs:hover { background: var(--odoo-gray-200); border-color: transparent; }
 td .xs.bR { color: var(--err-dk); } td .xs.bT { color: var(--o-link); }
@@ -64,7 +62,7 @@ input[type=tel], input[type=search], input[type=url], input[type=datetime-local]
   background: transparent; border: 0; border-bottom: 1px solid var(--o-border-input); border-radius: 0; box-shadow: none; outline: none;
   transition: border-color var(--dur), box-shadow var(--dur); }
 .finp:hover, input:hover:not([type=checkbox]):not([type=radio]):not([type=range]), select:hover, textarea:hover { border-bottom-color: var(--odoo-gray-400); }
-.finp:focus, input:focus:not([type=checkbox]):not([type=radio]):not([type=range]), select:focus, textarea:focus { border-bottom-color: var(--o-action); box-shadow: 0 1px 0 0 var(--o-action); outline: none; }
+.finp:focus, input:focus:not([type=checkbox]):not([type=radio]):not([type=range]), select:focus, textarea:focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
 .finp:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 textarea { resize: vertical; min-height: 72px; padding: 3px 0; }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 20px;
@@ -119,13 +117,13 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 .tgl { position: relative; display: inline-flex; align-items: center; width: 32px; height: 16px; margin: 0; cursor: pointer; flex-shrink: 0; }
 .tgl input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .tgl-s { position: absolute; inset: 0; border-radius: 16px; background: var(--odoo-gray-400); transition: background var(--dur); }
-.tgl-s::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--dur) var(--ease-out); }
+.tgl-s::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--odoo-light); transition: transform var(--dur) var(--ease-out); }
 .tgl input:checked + .tgl-s { background: var(--odoo-success); }
 .tgl input:checked + .tgl-s::after { transform: translateX(16px); }
 .tgl input:focus-visible + .tgl-s { outline: 2px solid var(--o-action); outline-offset: 2px; }
 .toggle-track { width: 32px; height: 16px; background: var(--odoo-gray-400); border-radius: 16px; position: relative; transition: background var(--dur); flex-shrink: 0; cursor: pointer; }
 .toggle-track.on { background: var(--odoo-success); }
-.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--dur); }
+.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--odoo-light); transition: transform var(--dur); }
 .toggle-track.on .toggle-thumb { transform: translateX(16px); }
 
 /* segmented control / radio buttons: selected = teal tint */
@@ -135,8 +133,8 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { font-weight:
 .appl-seg-btn:hover { background: var(--odoo-gray-200); }
 .appl-seg-btn.on { background: var(--o-action-lt); color: var(--o-on-tint); box-shadow: inset 0 0 0 1px var(--o-action); }
 
-/* ═════════════ CARDS / SHEET: white, 1px #DEE2E6, radius 8, no shadow ═════════════ */
-.card, .mod-section, .profile-section, .purchase-card, .dash-chart-wrap, .compa-card, .company-card {
+/* ═════════════ CARDS / SHEET: white, 1px border, radius 8, no shadow ═════════════ */
+.card, .mod-section, .profile-section, .purchase-card, .dash-chart-wrap, .company-card {
   background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); box-shadow: none; }
 .card { overflow: hidden; }
 .card.p3 { padding: 12px; } .card.p4 { padding: 16px; }
@@ -345,7 +343,6 @@ select.tag.st-invoiced { background-color: var(--pri-lt) !important; color: var(
 .mtab:first-child, .mo-tab:first-child { border-top-left-radius: var(--r); }
 .mtab:hover, .mo-tab:hover { color: var(--o-heading); }
 .mtab.on, .mo-tab.on { color: var(--odoo-primary); background: var(--o-surface); border: 1px solid var(--odoo-primary); border-bottom: 1px solid var(--o-surface); border-radius: var(--r) var(--r) 0 0; font-weight: 400; }
-[data-theme="dark"] .mtab.on, [data-theme="dark"] .mo-tab.on { color: var(--A); border-color: var(--A); }
 .fin > .mtabs .mtab.on { background: var(--o-bg); border-bottom-color: var(--o-bg); }
 
 /* ═════════════ WIZARD = FORM STATUSBAR (o_statusbar_status): white box, arrow steps, current = #E6F2F3 ═════════════ */
@@ -420,10 +417,7 @@ select.tag.st-invoiced { background-color: var(--pri-lt) !important; color: var(
 .action-row-icon { width: 32px; height: 32px; border-radius: var(--r); background: var(--odoo-primary-bg-subtle); display: flex; align-items: center; justify-content: center; color: var(--A); flex-shrink: 0; }
 .action-row-info { flex: 1; min-width: 0; } .action-row-title { font-size: 14px; font-weight: 500; color: var(--o-heading); }
 .action-row-sub, .action-row-end { font-size: var(--odoo-fs-small); color: var(--o-text3); }
-.compa-card, .company-card { padding: 16px; display: flex; align-items: center; gap: 16px; margin-bottom: 8px; transition: border-color var(--dur); }
-.compa-card:hover, .company-card:hover { border-color: var(--odoo-gray-400); }
-.compa-card.active-co, .company-card.active { border-color: var(--odoo-primary); background: var(--odoo-primary-active-bg); }
-.company-avatar, .user-avatar { width: 40px; height: 40px; border-radius: var(--r); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; color: #fff; background: var(--o-btn); }
+.user-avatar { width: 40px; height: 40px; border-radius: var(--r); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--odoo-light); background: var(--o-btn); }
 .user-avatar { width: 24px; height: 24px; font-size: 11px; }
 .cust-name { font-size: 14px; font-weight: 500; color: var(--o-text); } .cust-firm, .cust-meta { font-size: var(--odoo-fs-small); color: var(--o-text3); }
 .cust-phone { font-variant-numeric: tabular-nums; font-size: 14px; }
