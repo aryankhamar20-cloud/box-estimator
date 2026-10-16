@@ -134,13 +134,14 @@ async function settle(page, ms) {
 async function dumpAll(page) {
   return page.evaluate(function () {
     function safe(fn) { try { return fn(); } catch (e) { return ''; } }
-    var vals = Array.prototype.map.call(document.querySelectorAll('input,textarea,select'), function (e) { return e.type === 'password' ? '' : (e.value || ''); }).join(' | ');
+    var moOpen = !!(document.getElementById('mo') && document.getElementById('mo').classList.contains('on'));
+    var vals = Array.prototype.filter.call(document.querySelectorAll('input,textarea,select'), function (e) { return moOpen || !e.closest('#mo'); }).map(function (e) { return e.type === 'password' ? '' : (e.value || ''); }).join(' | ');   // fields of a CLOSED dialog are hidden: only an open one counts
     var imgs = Array.prototype.map.call(document.querySelectorAll('img'), function (e) { return (e.getAttribute('src') || '').slice(0, 60) + '#' + (e.alt || ''); }).join(' ; ');
     var ls = {}; safe(function () { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); ls[k] = localStorage.getItem(k); } });
     var ss = {}; safe(function () { for (var i = 0; i < sessionStorage.length; i++) { var k = sessionStorage.key(i); ss[k] = sessionStorage.getItem(k); } });
     return {
       text: document.body.innerText, vals: vals, imgs: imgs,
-      html: safe(function () { return document.getElementById('cnt') ? document.getElementById('cnt').innerHTML : ''; }) + safe(function () { return document.getElementById('mo-b') ? document.getElementById('mo-b').innerHTML : ''; }),
+      html: safe(function () { return document.getElementById('cnt') ? document.getElementById('cnt').innerHTML : ''; }) + safe(function () { var mo = document.getElementById('mo'); return (mo && mo.classList.contains('on') && document.getElementById('mo-b')) ? document.getElementById('mo-b').innerHTML : ''; }),   // a closed dialog keeps its old markup hidden: only an open one counts
       memory: safe(function () { return JSON.stringify({ DB: DB, CO: CO, COMPANIES: COMPANIES, BLD: BLD, boot: (Store.boot && Store.boot.raw) || null, dash: (typeof SrvSales !== 'undefined') ? SrvSales.dash : null }); }),
       ls: JSON.stringify(ls), lsKeys: Object.keys(ls), ss: JSON.stringify(ss)
     };
@@ -255,6 +256,254 @@ async function bounceTour(who, rounds) {
 }
 test('admin-bounce', async function () { await bounceTour('admin', 2); });
 test('manager-bounce', async function () { await bounceTour('manager', 2); });
+
+
+/* 3 ─ rapid switching and slow answers ------------------------------------------------------------------------------------ */
+/* request interception: a rule {re, ms, company} makes the ANSWER of a GET slow: the server answers at once (so it knows the company of that moment) and the
+   answer reaches the page `ms` later = a slow network on the way back. (x-mock-delay would delay the processing instead, and the server would then refuse the old company's request with 409.) */
+async function withDelays(ctx) {
+  var page = await openPage(ctx, { intercept: async function (pg) {
+    await pg.setRequestInterception(true);
+    pg.__rules = [];
+    pg.on('request', function (req) {
+      var h = Object.assign({}, req.headers()), url = req.url(), rule = null;
+      for (var r of pg.__rules) { if (r.re.test(url) && req.method() === 'GET' && (!r.company || h['x-estimator-company'] === r.company)) { rule = r; break; } }
+      if (!rule) { req.continue().catch(function () {}); return; }
+      pg.__delayed = (pg.__delayed || 0) + 1;
+      (async function () {
+        var cookies = await pg.cookies(BASE), ch = cookies.map(function (c) { return c.name + '=' + c.value; }).join('; ');
+        delete h['accept-encoding'];
+        var res = await fetch(url, { headers: Object.assign({}, h, { cookie: ch }) });
+        var body = Buffer.from(await res.arrayBuffer());
+        await sleep(rule.ms);
+        var hh = {}; res.headers.forEach(function (v, k) { if (!/^(content-length|content-encoding|transfer-encoding|connection)$/i.test(k)) hh[k] = v; });
+        await req.respond({ status: res.status, headers: hh, body: body });
+      })().catch(function () { req.continue().catch(function () {}); });
+    });
+  } });
+  return page;
+}
+function leakIn(dump, own) { return foreign(dump, own); }
+test('rapid-switching', async function () {
+  for (var who of ['admin', 'manager']) {
+    var ctx = await newContext(), page = await withDelays(ctx);
+    await signIn(page, ACC[who][0], ACC[who][1]);
+    // 1. thirty switches as fast as the app lets us, no waiting in between
+    var seq = [];
+    for (var n = 0; n < 30; n++) seq.push(n % 2 === 0 ? '2' : '1');
+    await page.evaluate(async function (seq) { for (var i = 0; i < seq.length; i++) { switchCompany(seq[i]); await new Promise(function (r) { setTimeout(r, 25); }); } }, seq);
+    await sleep(2500); await settle(page, 500);
+    var a = await active(page), srv = await serverActive(page);
+    var d = await dumpAll(page);
+    var wantTag = a.ui, f = foreign(d, wantTag);
+    check('UI switch', who + ': after 30 quick switches UI, store, header and server name the same company (' + a.ui + ')', a.ui === a.store && a.ui === srv && a.hdr === CO_NAME[a.ui], JSON.stringify({ a: a, srv: srv }));
+    check('data isolation', who + ': after 30 quick switches nothing of the other company is on screen, in memory or in storage', f.length === 0, f.join(', '));
+    // 2. a slow answer of the old company arrives after the switch to the other one
+    for (var round = 0; round < 2; round++) {
+      var from = round === 0 ? '2' : '1', to = round === 0 ? '1' : '2';
+      if ((await active(page)).ui !== from) { await uiSwitch(page, from); }
+      page.__rules = [{ re: /\/api\/(quotes|invoices|purchase-orders|dashboard|activity|customers|brands|products|prices|sell-prices|pricelists|bom-templates|units|product-categories|bom-groups|settings)/, ms: 1800, company: to }];
+      await page.evaluate(function (c) { switchCompany(c); }, to);
+      await page.waitForFunction('CURRENT_COMPANY_ID === "' + to + '"', { timeout: 20000 });
+      await sleep(250);
+      await page.evaluate(function (c) { switchCompany(c); }, from);                 // changed my mind at once: back
+      await page.waitForFunction('CURRENT_COMPANY_ID === "' + from + '"', { timeout: 20000 });
+      await sleep(3500); page.__rules = []; await settle(page, 400);
+      var a2 = await active(page), d2 = await dumpAll(page);
+      var f2 = foreign(d2, from);
+      var where = f2.length ? await page.evaluate(function (tag) { var o = []; Object.keys(DB).forEach(function (k) { if (JSON.stringify(DB[k]).indexOf(tag) >= 0) o.push('DB.' + k); }); if (JSON.stringify(CO).indexOf(tag) >= 0) o.push('CO'); if (typeof SrvSales !== 'undefined' && JSON.stringify(SrvSales.dash).indexOf(tag) >= 0) o.push('SrvSales.dash'); return o.join(','); }, 'ZZC' + to) : '';
+      check('data isolation', who + ': a slow answer of company ' + to + ' that arrives after the switch back to ' + from + ' does not fill the screens of ' + from, a2.ui === from && f2.length === 0, f2.join(', ') + ' in ' + where + ' ' + JSON.stringify(a2));
+      // and the lists really are the company's own
+      var lists = await page.evaluate(function () { return { quotes: DB.quotes.map(function (q) { return q.title; }), customers: DB.customers.map(function (c) { return c.name; }), activity: DB.activity.length, dash: SrvSales.dash && SrvSales.dash.quotes && SrvSales.dash.quotes.total }; });
+      check('data isolation', who + ': company ' + from + ' lists after the race are its own (' + lists.quotes.length + ' quotes)', lists.quotes.every(function (t) { return new RegExp('^ZZC' + from).test(t) || !/ZZC/.test(t); }) && lists.customers.every(function (t) { return !/ZZC/.test(t) || t.indexOf('ZZC' + from) === 0; }), JSON.stringify(lists));
+    }
+    check('harness', who + ': the interception really delayed answers (' + (page.__delayed || 0) + ' requests)', (page.__delayed || 0) > 5, page.__delayed);
+    var errs = page.__errors.slice();
+    check('UI switch', who + ': no page error during the race', errs.length === 0, errs.join(' | '));
+    await ctx.close();
+  }
+});
+
+
+/* 4 ─ dialogs, the half-done estimate and its draft do not follow the person into the other company -------------------------- */
+async function startEstimateIn(page, cid) {
+  return page.evaluate(function (c) {
+    newQuote(true); addBOM();
+    var p = DB.products.filter(function (x) { return x.n === 'ZZC' + c + ' Product'; })[0], b = DB.brands.filter(function (x) { return x.n === 'ZZC' + c + ' Brand'; })[0];
+    BLD.customer = 'ZZC' + c + ' Draft Customer'; BLD.project = 'ZZC' + c + ' Draft Project';
+    activeBOM().items.push({ id: uid(), pid: p.id, bid: b.id, qty: 3, cr: null, rate: gP(b.id, p.id), mr: null, note: 'ZZC' + c + ' note' });
+    go('build'); autoSaveSchedule();
+    return { dirty: _bldDirty(), items: activeBOM().items.length };
+  }, cid);
+}
+test('dialogs-and-drafts', async function () {
+  var s = await launchAs('admin'), p = s.page;
+  var adm = await apiAs('admin', null);                         // another login of the same person: reads the server drafts
+  // a. a half-typed dialog is closed by the switch and its text does not come along
+  await showPage(p, 'customers');
+  await p.evaluate(function () { openAddCustomer(); });
+  await p.waitForSelector('#c-name', { visible: true });
+  await p.type('#c-name', 'ZZC1 typed in a dialog');
+  await uiSwitch(p, 2);
+  var mo = await p.evaluate(function () { return { open: document.getElementById('mo').classList.contains('on'), val: (document.getElementById('c-name') || {}).value || '' }; });
+  var d = await dumpAll(p);
+  check('UI switch', 'a half-typed "New customer" dialog is closed by the switch and nothing of it is left on screen', !mo.open && foreign(d, 2).length === 0, JSON.stringify(mo) + foreign(d, 2).join(','));
+  await uiSwitch(p, 1);
+  // b. an estimate in the builder
+  var st = await startEstimateIn(p, 1);
+  check('drafts', 'a half-done estimate exists in company 1 (' + st.items + ' item)', st.dirty && st.items === 1, JSON.stringify(st));
+  await uiSwitch(p, 2);
+  var b2 = await p.evaluate(function () { return { cid: CURRENT_COMPANY_ID, cust: BLD.customer, project: BLD.project, boms: BLD.boms.length, bldCid: BLD._cid, page: PAGE }; });
+  check('drafts', 'the builder of company 2 starts empty (no customer, no BOM, belongs to company 2)', b2.cust === '' && b2.project === '' && b2.boms === 0 && String(b2.bldCid) === '2', JSON.stringify(b2));
+  await sleep(1500);                                            // the "unsaved draft" check runs 600 ms after a switch
+  var prompt2 = await p.evaluate(function () { var mo = document.getElementById('mo'); return (mo && mo.classList.contains('on')) ? document.getElementById('mo-b').innerText : ''; });
+  check('drafts', 'company 2 does not offer the estimate typed in company 1 ("Unsaved draft found")', !/ZZC1|not saved/.test(prompt2), prompt2.slice(0, 200));
+  var d2 = await dumpAll(p);
+  check('drafts', 'nothing of the company 1 estimate is on screen, in memory or in storage after the switch', foreign(d2, 2).length === 0, foreign(d2, 2).join(', '));
+  var srvDraft = await p.evaluate(async function () { var r = await fetch('/api/drafts/new', { credentials: 'same-origin', headers: { 'X-Estimator-Company': '2' } }); return [r.status, (await r.text()).slice(0, 120)]; });
+  check('drafts', 'the server holds NO draft in company 2 (status ' + srvDraft[0] + ')', srvDraft[0] === 404, JSON.stringify(srvDraft));
+  // c. back in company 1 the same estimate is offered, with its own text
+  await uiSwitch(p, 1);
+  await p.waitForFunction('(function(){ var mo = document.getElementById("mo"); return mo && mo.classList.contains("on") && /ZZC1 Draft Customer/.test(document.getElementById("mo-b").innerText); })()', { timeout: 8000 }).then(function () { check('drafts', 'back in company 1 the estimate is offered again ("Unsaved draft found")', true); }, async function () { check('drafts', 'back in company 1 the estimate is offered again ("Unsaved draft found")', false, 'no prompt: ' + await p.evaluate(function () { return document.getElementById('mo-b').innerText.slice(0, 120); })); });
+  await p.evaluate(function () { if (typeof restoreDraft === 'function') restoreDraft(); }); await sleep(600);
+  var rest = await p.evaluate(function () { return { cust: BLD.customer, items: BLD.boms.length ? BLD.boms[0].items.length : 0, cid: BLD._cid }; });
+  check('drafts', 'Restore brings back customer and item of company 1', rest.cust === 'ZZC1 Draft Customer' && rest.items === 1 && String(rest.cid) === '1', JSON.stringify(rest));
+  await p.evaluate(function () { newQuote(true); autoSaveClear(); }); await sleep(300);
+  // d. a draft that the OLD behaviour left in company 2's slot (an estimate of company 1) is not offered there
+  await uiSwitch(p, 2);
+  var planted = await p.evaluate(async function () {
+    var r = await fetch('/api/drafts/new', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': Store.session.csrf, 'X-Estimator-Company': '2' },
+      body: JSON.stringify({ payload: { bld: { customer: 'ZZC1 planted draft', _cid: '1', boms: [{ name: 'x', items: [{ id: 1, pid: '1', bid: '1', qty: 1 }] }] }, ts: new Date().toISOString() } }) });
+    return r.status;
+  });
+  await uiSwitch(p, 1); await p.evaluate(function () { newQuote(true); autoSaveClear(); }); await sleep(300);
+  await uiSwitch(p, 2); await sleep(1800);
+  var pr = await p.evaluate(function () { var mo = document.getElementById('mo'); return (mo && mo.classList.contains('on')) ? document.getElementById('mo-b').innerText : ''; });
+  check('drafts', 'a draft of company 1 found in the slot of company 2 (planted, status ' + planted + ') is not offered there', planted === 200 && !/ZZC1|not saved/.test(pr), planted + ' ' + pr.slice(0, 150));
+  var errs = p.__errors.slice();
+  check('UI switch', 'no page error in the dialog/draft run', errs.length === 0, errs.join(' | '));
+  await ctxClose(s);
+});
+async function ctxClose(s) { try { await s.ctx.close(); } catch (e) { /* ignore */ } }
+
+
+/* a person made through the API (admin), password already changed so the sign-in is plain */
+async function makeUser(email, name, role, companies) {
+  var adm = await apiAs('admin', null);
+  var r = await adm.req('POST', 'users', { email: email, full_name: name, role: role, companies: companies, password: 'qa-initial-pass-1' }, { noCompany: true });
+  if (r.status !== 201) throw new Error('could not create ' + email + ': ' + r.status + ' ' + r.text);
+  var c = L.makeClient(BASE);
+  var li = await c.loginWith(email, 'qa-initial-pass-1');
+  if (li.status !== 200) throw new Error('first login of ' + email + ': ' + li.status + ' ' + li.text);
+  var cp = await c.req('POST', 'auth/change-password', { current_password: 'qa-initial-pass-1', new_password: 'qa-final-pass-1' }, { noCompany: true });
+  if (cp.status !== 200) throw new Error('password change of ' + email + ': ' + cp.status + ' ' + cp.text);
+  return { id: r.body.id, email: email, password: 'qa-final-pass-1' };
+}
+async function launchWith(email, password, o) {
+  var ctx = await newContext();
+  var page = await openPage(ctx, o);
+  await signIn(page, email, password);
+  return { ctx: ctx, page: page };
+}
+async function customersOf(adm, c) {
+  await adm.req('POST', 'companies/switch', { company_id: c }, { noCompany: true }); adm.setCompany(c);
+  var r = await adm.req('GET', 'customers?limit=200');
+  return (r.body && r.body.rows ? r.body.rows : []).map(function (x) { return x.name; });
+}
+async function dialogInfo(page) {   // the dialog that is open now (a question, or a form): its kind, text and title
+  return page.evaluate(function () {
+    var ask = document.querySelector('.ask-ov');
+    if (ask) return { open: true, kind: 'ask', text: ask.innerText, title: (ask.querySelector('.ask-title') || {}).innerText || '' };
+    var mo = document.getElementById('mo');
+    return { open: !!(mo && mo.classList.contains('on')), kind: 'form', text: document.getElementById('mo-b') ? document.getElementById('mo-b').innerText : '', title: document.getElementById('mo-h') ? document.getElementById('mo-h').innerText : '' };
+  });
+}
+async function askPress(page, which) {   // press OK (the filled button) or Cancel of the question that is open
+  return page.evaluate(function (w) { var f = document.querySelector('.ask-ov .ask-f'); if (!f) return false; var b = w === 'ok' ? f.querySelector('.bA, .bR') : f.querySelector('.sm'); if (!b) return false; b.click(); return true; }, which);
+}
+async function reloadApp(page) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  try { await page.waitForFunction('typeof CURRENT_USER !== "undefined" && CURRENT_USER && typeof SrvSales !== "undefined" && SrvSales.ready === true', { timeout: 30000 }); }
+  catch (e) { throw new Error('the app did not come up after a reload; ready=' + (await page.evaluate(function () { return String(SrvSales.ready) + ' busy=' + Store.busy() + ' cid=' + CURRENT_COMPANY_ID + ' store=' + (Store.session && Store.session.activeCompanyId); })) + ' loadAll=' + (await page.evaluate(function () { return SrvSales.loadAll().then(function () { return 'ok'; }, function (e) { return e.status + ' ' + e.kind + ' ' + e.message; }); })) + ' errors=' + page.__errors.slice(-3).join(' | ')); }
+  await settle(page);
+}
+
+/* 5 ─ two tabs of one browser: A moves to company 2, B still shows company 1 ------------------------------------------------ */
+test('two-tabs', async function () {
+  var ctx = await newContext();
+  var A = await openPage(ctx); await signIn(A, ACC.admin[0], ACC.admin[1]);
+  var B = await openPage(ctx);                                    // the same browser: the same session cookie
+  await B.waitForFunction('typeof CURRENT_USER !== "undefined" && CURRENT_USER && SrvSales.ready === true', { timeout: 30000 }); await settle(B);
+  check('UI switch', 'tab B opens in the same session and shows company 1', (await active(B)).ui === '1', JSON.stringify(await active(B)));
+  await A.bringToFront(); await uiSwitch(A, 2);
+  await B.bringToFront();
+  // B (still showing company 1) tries to read and to write
+  await B.evaluate(function () { go('quotes'); }); await sleep(900);
+  var dlg = await dialogInfo(B);
+  check('tabs', 'tab B: opening a page after the switch in tab A raises the "Company changed" question (not a silent wrong-company read)', dlg.open && /switched company/i.test(dlg.text) && /Reload/.test(dlg.text), JSON.stringify(dlg).slice(0, 300));
+  var w = await B.evaluate(function () { return Store.save('customers', { name: 'ZZC1 written by a stale tab' }).then(function () { return 'saved'; }, function (e) { return e.status + ' ' + e.kind + ' ' + e.message; }); });
+  check('tabs', 'tab B: a write is refused with 409 company_changed', /^409 company/.test(w), w);
+  var q = await B.evaluate(function () { return Store.save('quotes', { title: 'ZZC1 stale quote', customer_name: 'x', quote_date: '2026-10-14', boms: [{ name: 'B', qty: 1, items: [{ product_id: DB.products[0].id, brand_id: DB.brands[0].id, qty: 1 }] }] }).then(function () { return 'saved'; }, function (e) { return e.status + ' ' + e.kind; }); });
+  check('tabs', 'tab B: saving a quote is refused too', /^409 company/.test(q), q);
+  var d = await B.evaluate(function () { return Store.save('drafts', { payload: { bld: { customer: 'ZZC1 stale draft' } } }, { key: 'new', quiet: true }).then(function () { return 'saved'; }, function (e) { return e.status + ' ' + e.kind; }); });
+  check('tabs', 'tab B: the draft autosave is refused too', /^409 company/.test(d), d);
+  var adm = await apiAs('admin', null);
+  var n1 = await customersOf(adm, 1), n2 = await customersOf(adm, 2);
+  check('tabs', 'neither company received the stale tab customer', !n1.concat(n2).some(function (n) { return /stale tab/.test(n); }), JSON.stringify(n1.concat(n2)));
+  // B reloads as the question says: it now shows company 2
+  await reloadApp(B);
+  var ab = await active(B);
+  check('tabs', 'after Reload tab B shows company 2 and none of company 1', ab.ui === '2' && ab.hdr === CO_NAME[2] && foreign(await dumpAll(B), 2).length === 0, JSON.stringify(ab));
+  check('UI switch', 'no page error in either tab', A.__errors.length === 0 && B.__errors.length === 0, A.__errors.concat(B.__errors).join(' | '));
+  await ctx.close();
+});
+
+/* 6 ─ a manager who does not have company 2 ------------------------------------------------------------------------------ */
+test('manager-without-company-2', async function () {
+  var u = await makeUser('mgr1@qa.test', 'QA Manager One', 'manager', [1]);
+  var s = await launchWith(u.email, u.password), p = s.page;
+  var sw = await p.evaluate(function () { return { items: Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }), role: CURRENT_USER.role }; });
+  check('users and roles', 'a manager of company 1 only: the switcher lists company 1 only and no "+ Add Company"', sw.role === 'manager' && sw.items.length === 1 && /Mock Solar/.test(sw.items[0]), JSON.stringify(sw));
+  await p.evaluate(function () { switchCompany('2'); }); await sleep(700);
+  var a = await active(p);
+  check('users and roles', 'switchCompany(2) is refused on the screen; UI, store and server stay in 1', a.ui === '1' && a.store === '1' && (await serverActive(p)) === '1', JSON.stringify(a));
+  var codes = await p.evaluate(async function () {
+    var h = function (c) { return { 'X-Estimator-Company': c }; };
+    var sw = await fetch('/api/companies/switch', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': Store.session.csrf }, body: JSON.stringify({ company_id: 2 }) });
+    var c2 = await fetch('/api/customers', { credentials: 'same-origin', headers: h('2') });
+    var ex = await fetch('/api/export/company', { credentials: 'same-origin', headers: h('1') });
+    var us = await fetch('/api/users', { credentials: 'same-origin' });
+    var co = await (await fetch('/api/companies', { credentials: 'same-origin' })).json();
+    return { sw: sw.status, c2: c2.status, ex: ex.status, users: us.status, list: co.companies.map(function (x) { return x.id; }) };
+  });
+  check('users and roles', 'the server: switch to 2 = 403, a request naming company 2 = 409, backup of company 1 = 403, user list = 403, company list = [1]', codes.sw === 403 && codes.c2 === 409 && codes.ex === 403 && codes.users === 403 && JSON.stringify(codes.list) === '[1]', JSON.stringify(codes));
+  await p.evaluate(function () { go('companies'); }); await sleep(300);
+  var pg = await p.evaluate(function () { return PAGE; });
+  check('users and roles', 'the Companies page is not opened by a manager', pg !== 'companies', pg);
+  var d = await dumpAll(p);
+  check('data isolation', 'the manager sees nothing of company 2 anywhere', foreign(d, 1).length === 0, foreign(d, 1).join(', '));
+  // the admin gives company 2: after a reload it is there, and it shows company 2's own data only
+  var adm = await apiAs('admin', null);
+  var pr = await adm.req('PATCH', 'users/' + u.id, { companies: [1, 2] }, { noCompany: true });
+  await reloadApp(p);
+  var sw2 = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }).length; });
+  check('users and roles', 'after the admin ticks company 2 the switcher lists two companies (PATCH ' + pr.status + ')', pr.status === 200 && sw2 === 2, sw2);
+  await uiSwitch(p, 2);
+  var d2 = await dumpAll(p);
+  check('data isolation', 'in company 2 the manager sees company 2 only', foreign(d2, 2).length === 0 && /ZZC2/.test(d2.text + d2.html + d2.memory), foreign(d2, 2).join(', '));
+  // the admin takes company 2 away again while the manager is working in it
+  await adm.req('PATCH', 'users/' + u.id, { companies: [1] }, { noCompany: true });
+  await p.evaluate(function () { go('customers'); }); await sleep(1200);
+  var after = await p.evaluate(function () { return { cust: DB.customers.map(function (c) { return c.name; }), page: PAGE }; });
+  var dAfter = await dumpAll(p);
+  check('users and roles', 'company 2 taken away while the tab is open: the tab shows no company 1 data under company 2 (customers now: ' + JSON.stringify(after.cust) + ')', foreign(dAfter, 2).length === 0, foreign(dAfter, 2).join(', '));
+  await reloadApp(p);
+  var ab = await active(p);
+  var d3 = await dumpAll(p);
+  check('users and roles', 'after a reload the manager is back in company 1 and sees company 1 only', ab.ui === '1' && foreign(d3, 1).length === 0, JSON.stringify(ab) + foreign(d3, 1).join(','));
+  check('UI switch', 'no page error', p.__errors.length === 0, p.__errors.join(' | '));
+  await s.ctx.close();
+});
 
 /* ---------------------------------------------------------------- run */
 (async function () {

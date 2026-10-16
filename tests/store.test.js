@@ -33,7 +33,10 @@ function setup(role, opts) {
     init = Object.assign({}, init || {}); init.headers = Object.assign({}, init.headers || {}, opts.headers || {});
     seen.push({ url: url, method: init.method, headers: init.headers, body: init.body });
     cur++; if (cur > seen.max) seen.max = cur;
-    return jf(url, init).then(function (r) { cur--; return r; }, function (e) { cur--; throw e; });
+    var out = jf(url, init).then(function (r) { cur--; return r; }, function (e) { cur--; throw e; });
+    /* opts.hold(url, init) === true: the server answers at once, but the answer reaches the Store only when the test calls the function pushed to opts.held (a slow network on the way back) */
+    if (opts.hold && opts.hold(url, init)) return out.then(function (r) { return new Promise(function (res) { opts.held.push(function () { res(r); }); }); });
+    return out;
   };
   Store.init({ mode: 'server', apiBase: base + '/api', fetch: f, retryDelay: 0, getTimeout: opts.getTimeout || 20000, writeTimeout: opts.writeTimeout || 30000 });
   if (!role) return Promise.resolve(Store);
@@ -401,6 +404,37 @@ t('switchCompany drops the bootstrap snapshot of the old company (settings and l
     eq(Store.boot.raw, null, 'so are its brands, prices and templates');
     return Store.switchCompany(1);
   }).then(function () { eq(Store.boot.settings, null, 'switching back does not bring the old snapshot back'); });
+});
+t('a slow GET answer of the OLD company that reaches the page after a company switch is dropped (kind "superseded"), a write is not; Store.loadAll does not call that a load error (QA-1 2026-10-16)', function () {
+  var held = [], holdOn = false, slow;
+  return setup('admin', { held: held, hold: function (url, init) { return holdOn && /\/api\/customers/.test(url) && (init.method || 'GET') === 'GET'; } }).then(function () {
+    holdOn = true;
+    slow = Store.list('customers');                       // company 1: the server answers now, the answer is held
+    slow.catch(function () {});
+    return new Promise(function (r) { setTimeout(r, 150); });
+  }).then(function () {
+    eq(held.length, 1, 'the answer is held');
+    holdOn = false;
+    return Store.switchCompany(2);                        // the person moved on
+  }).then(function () {
+    held[0]();                                            // now the old answer arrives
+    return rejects(slow, function (e) { eq(e.kind, 'superseded', 'the answer of the old company is dropped'); });
+  }).then(function () {
+    return Store.list('customers');
+  }).then(function (r) {
+    eq(r.total, 0, 'a request made after the switch is answered normally (company 2 has no customers)');
+    var errs = events(['error']);
+    Store.registerLoader('t1', function () { return Store.list('customers'); });
+    holdOn = true; held.length = 0;
+    var p = Store.loadAll();
+    return new Promise(function (r2) { setTimeout(r2, 150); }).then(function () {
+      holdOn = false;
+      return Store.switchCompany(1);
+    }).then(function () { held.forEach(function (h) { h(); }); return p; }).then(function (res) {
+      eq(errs.length, 0, 'a superseded answer is not reported as "Could not load"');
+      eq(res.length >= 1, true);
+    });
+  });
 });
 t('a user cannot switch into a company that is not theirs (403, session unchanged)', function () {
   return setup('user').then(function () { return rejects(Store.switchCompany(2), function (e) { eq(e.status, 403); }); }).then(function () { eq(Store.session.activeCompanyId, '1'); });

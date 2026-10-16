@@ -421,6 +421,7 @@ t('company switch with an unsaved estimate: the draft stays in the company it wa
   await sleep(400);
   eq(Object.keys(M.state().data[2].drafts || {}).length, 0, 'company 2 holds no draft: the estimate of company 1 was NOT written into its draft slot');
   eq(Object.keys(M.state().data[1].drafts || {}).length, 1, 'company 1 keeps the draft (it was typed there)');
+  eq(Object.keys(a.store).filter(function (k) { return /_draft/.test(k); }).length, 0, 'no local copy of it stays in the browser (the server has it)');
   ok(/Company One Customer/.test(JSON.stringify(M.state().data[1].drafts)), 'with the customer of company 1');
   await H.shim(a, loads0);
   a.run('checkDraftRestore()'); await sleep(400);

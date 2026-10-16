@@ -4463,14 +4463,19 @@ function _freshBld() {
   };
 }
 // Unsaved work goes to the draft slot of the company it belongs to (call BEFORE the company or user changes)
+var _stashedSig = null, _stashedCid = null;      // the estimate (and company) that was stashed a moment ago: the server switch stashes first, _doSwitchCompany asks again
 function _stashBuilder() {
   if (!_bldDirty()) return false;
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
-  return autoSaveNow() === true;
+  var sig = _bldSig();
+  if (_stashedSig === sig && _stashedCid === CURRENT_COMPANY_ID) return true;       // already saved: do not write the local copy a second time (after the server draft took over)
+  var ok = autoSaveNow() === true;
+  if (ok) { _stashedSig = sig; _stashedCid = CURRENT_COMPANY_ID; }
+  return ok;
 }
 // Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
 function _resetBuilder() {
-  clearTimeout(_autoSaveT); _autoSaveDirty = false;
+  clearTimeout(_autoSaveT); _autoSaveDirty = false; _stashedSig = null; _stashedCid = null;
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   undoReset();
   BLD = _freshBld();
