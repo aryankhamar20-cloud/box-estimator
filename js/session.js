@@ -350,8 +350,8 @@
     openMo('cp-mo', 'Change password',
       '<div class="mo-field-group">'
       + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" class="finp" type="password" autocomplete="current-password" maxlength="200"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" class="finp" type="password" autocomplete="new-password" maxlength="200" placeholder="At least 8 characters"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" class="finp" type="password" autocomplete="new-password" maxlength="200"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" class="finp" type="password" autocomplete="new-password" maxlength="72" placeholder="At least 8 characters"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" class="finp" type="password" autocomplete="new-password" maxlength="72"></div></div>'
       + '</div><div id="cp-err" class="sl-err" role="alert" hidden></div>'
       + '<div class="notice" style="margin-top:10px">This is the same password you use for MySolar 360: changing it here changes it there too.</div>',
       function () { saveChangePassword(); });
@@ -541,7 +541,7 @@
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" class="finp" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
         <div class="srv-hint" id="ua-admin-note" style="display:none">An admin can open every company.</div></div></div>
       ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="sm" onclick="srvGenPw('ua-pw')">Generate</button></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="sm" onclick="srvGenPw('ua-pw')">Generate</button></div>
         <div class="srv-hint">At least 8 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
       </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
@@ -653,7 +653,7 @@
     scrubSecret();
     window._srvEditId = String(u.id);
     var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div></div>
-      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
+      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">At least 8 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
     scrubOnClose = true;
