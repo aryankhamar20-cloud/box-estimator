@@ -126,7 +126,7 @@ function rCustomers() {
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
   if (_srvCust() && SrvCustomers.partial()) return n + ' shown, ' + SrvCustomers.loaded() + ' of ' + SrvCustomers.total() + ' loaded';
-  return n + ' customers';
+  return n + (n === 1 ? ' customer' : ' customers');
 }
 function _custMoreBtn() {
   return (_srvCust() && SrvCustomers.partial()) ? '<button type="button" class="sm" id="cust-more" onclick="custLoadMore(this)">Load more</button>' : '';

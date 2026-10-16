@@ -1535,7 +1535,7 @@ function rDash() {
         <h2 class="sh-title">Price Coverage</h2>
         ${_userCan('edit_masters') ? `<button class="sm mh-auto" onclick="go('price')">Open</button>` : ''}
       </div>
-      ${[...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
+      ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build an estimate.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
         var act=Safe.num(priceCoverage()[cat],0);      // computed once per render in masters.js (O(prices)), not once per category x price x product
         var tot=pr.length*ab.length;
@@ -1548,7 +1548,7 @@ function rDash() {
           '<div class="prog"><div class="prog-fill '+(pct>70?'pf-ok':pct>40?'pf-a':'pf-low')+'" style="width:'+pct.toFixed(0)+'%"></div></div>'+
         '</div>';
       }).join('')}
-      <div class="tx-xs tx-m mt1">${filled} prices · ${(poss?filled/poss*100:0).toFixed(1)}% coverage</div>
+      ${_userCan('edit_masters') ? `<div class="tx-xs tx-m mt1">${filled} prices · ${(poss?filled/poss*100:0).toFixed(1)}% coverage</div>` : ''}
     </div>
 
     <!-- Activity -->

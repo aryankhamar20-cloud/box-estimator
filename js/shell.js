@@ -446,7 +446,7 @@
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
         '<div class="dd-sep" role="separator"></div>' +
         (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
-        '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
         '<button type="button" class="dd-item" role="menuitem" onclick="toggleDarkMode()">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
         '<div class="dd-sep" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
