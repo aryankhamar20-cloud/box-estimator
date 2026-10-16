@@ -1354,6 +1354,8 @@ function _osbHtml(cfg) {
 }
 
 
+/* payment amounts keep their paise when they have any (the Invoices page shows them); whole rupees stay as before (QA-2) */
+function _fmtPay(n) { n = +n || 0; return Math.abs(n - Math.round(n)) > 0.004 ? fmtm(n) : fmt(n); }
 function rDash() {
   if (!DB.quotes) DB.quotes = [];
   if (!DB.invoices) DB.invoices = [];
@@ -1436,12 +1438,12 @@ function rDash() {
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
       <div class="kpi-l">Payments pending</div>
-      <div class="kpi-v lg or" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
-      <div class="kpi-s"><span class="stat-chip">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
+      <div class="kpi-v lg or" id="kpi-pay-pending">₹${_fmtPay(pendingAmt)}</div>
+      <div class="kpi-s"><span class="stat-chip">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+_fmtPay(overdueAmt)+')':''}</span></div>
     </div>
     <div class="kpi" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
       <div class="kpi-l">Payments received</div>
-      <div class="kpi-v lg tT" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
+      <div class="kpi-v lg tT" id="kpi-pay-received">₹${_fmtPay(receivedAmt)}</div>
       <div class="kpi-s"><span class="stat-chip">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
     </div>
   </div>` : ''}

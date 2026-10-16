@@ -277,6 +277,14 @@ t('dashboard: clear KPI labels, Payments pending / received from the invoices', 
   seed('Plain Customer', 'manager'); run('DB.invoices = []');
   var m = page('rDash()'); ok(/id="kpi-pay-pending"[^>]*>\u20b90</.test(m), 'zero invoices: zero pending');
 });
+t('dashboard: payment tiles keep the paise (QA-2: they showed 10,774 while the Invoices page showed 10,774.23)', function () {
+  seed('Plain Customer');
+  run('DB.invoices = [{id:"i1",no:"INV/2026-27/0001",qid:"q2",qno:"Q-0002",date:"2026-10-14",dueDate:"2000-01-01",customer:"c",title:"t",amount:1000.5,payments:[{id:1,date:"2026-10-15",amount:400.25,mode:"UPI",note:"",by:"A"}]}];');
+  var h = page('rDash()');
+  ok(/id="kpi-pay-pending"[^>]*>₹600\.25</.test(h), 'pending 600.25: ' + (/id="kpi-pay-pending"[^>]*>[^<]*/.exec(h) || [''])[0]);
+  ok(/id="kpi-pay-received"[^>]*>₹400\.25</.test(h), 'received 400.25: ' + (/id="kpi-pay-received"[^>]*>[^<]*/.exec(h) || [''])[0]);
+  ok(/1 overdue \(₹600\.25\)/.test(h), 'overdue chip keeps the paise');
+});
 t('dashboard toolbar keeps one purple button', function () {
   seed('Plain Customer'); run('PAGE="dash"; go("dash")');
   eq(countClass(env.reg['tbar-acts'].innerHTML, 'bA'), 1);

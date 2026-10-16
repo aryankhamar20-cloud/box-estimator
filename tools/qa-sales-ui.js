@@ -906,8 +906,8 @@ test('K1-dashboard-tiles-equal-lists', async function () {
   lineHas('Pipeline value', 1, Q.pipeline_value, '= draft + sent');
   lineHas('Won revenue', 1, Q.won_value, '= won + invoiced');
   lineHas('Invoiced (live', 1, I.pending_amount + I.received_amount, '= pending + received');
-  lineHas('Payments pending', 1, Math.round(I.pending_amount), '(whole rupees: the Invoices page shows paise, exact ' + I.pending_amount + ')');
-  lineHas('Payments received', 1, Math.round(I.received_amount), '(whole rupees, exact ' + I.received_amount + ')');
+  lineHas('Payments pending', 1, I.pending_amount, '(with paise, like the Invoices page)');
+  lineHas('Payments received', 1, I.received_amount, '(with paise)');
   check(money(tileAfter(txt, 'Payments pending', 1)) === I.pending_amount, 'dashboard "Payments pending" shows the exact amount with paise like the Invoices page', 'dashboard shows ' + tileAfter(txt, 'Payments pending', 1) + ', Invoices page / API ' + I.pending_amount);
   check(new RegExp('^' + Q.open_count + ' open').test(tileAfter(txt, 'Pipeline value', 2) || ''), 'pipeline tile open-count', tileAfter(txt, 'Pipeline value', 2));
   check(new RegExp(Q.won_count + ' order').test(tileAfter(txt, 'Won revenue', 2) || ''), 'won tile order-count', tileAfter(txt, 'Won revenue', 2));
