@@ -110,6 +110,8 @@
   var chains = {}, inflight = {}, gets = {};
   var previewCtl = null;
   S.session = null;             /* { profile, role, canSeeCost, permissions, companies, activeCompanyId, csrf } or null */
+  var epoch = 0;                /* +1 whenever the active company or the login changes: a GET started before that is for the OLD company and is dropped when it ends (QA-1 2026-10-16) */
+  S.epoch = function () { return epoch; };
   S.boot = null;
 
   function now() { return Date.now(); }
@@ -205,7 +207,7 @@
       return Promise.resolve().then(function () { return loaders[n](opts || {}); })
         .then(function () { return { name: n, ok: true }; }, function (e) { return { name: n, ok: false, error: e }; });
     })).then(function (res) {
-      var bad = res.filter(function (r) { return !r.ok; });
+      var bad = res.filter(function (r) { return !r.ok && !(r.error && r.error.kind === 'superseded'); });      /* a read the person left behind (company switched) is not a load error */
       if (bad.length) { var err = new Error('Could not load: ' + bad.map(function (b) { return b.name; }).join(', ')); err.failed = bad; err.kind = 'load'; emit('error', err); }
       return res;
     });
@@ -339,6 +341,7 @@
     var retries = write ? 0 : (typeof o.retries === 'number' ? o.retries : cfg.retries);
     o.expectUpdatedAt = !!o.expectStale || !!(o.body && isObj(o.body) && o.body.expected_updated_at);
     setBusy(1);
+    var epoch0 = epoch, mine = !write && !o.noCompany;       /* a read for the company that is open NOW; if the company (or login) changes meanwhile its answer must not reach the screens */
     var p = acquire().then(function () {
       var n = 0;
       function go() {
@@ -349,9 +352,10 @@
         });
       }
       return go().then(function (r) { release(); return r; }, function (e) { release(); throw e; });
-    }).then(function (r) { setBusy(-1); return r; }, function (e) {
+    }).then(function (r) { setBusy(-1); if (mine && epoch0 !== epoch) throw new SupersededError(); return r; }, function (e) {
       setBusy(-1);
       if (e instanceof SupersededError) throw e;
+      if (mine && epoch0 !== epoch) throw new SupersededError();       /* also its error: our own switch makes the old company's request "stale" (409) - not a stale tab */
       if (e.status === 401 && !o.noAuthEvent) { S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
       else if (e.kind === 'mustchange') {
         e.toasted = true;                                  /* no red toast: the blocking dialog says it */
@@ -562,7 +566,7 @@
     var cur = inflight[key];
     if (cur && cur.sig === sig) return cur.promise;           /* the same save is already on its way */
     var p = serial(key, function () {
-      return request(method, path, { body: body, quiet: opts.quiet }).then(function (r) {
+      return request(method, path, { body: body, quiet: opts.quiet, headers: opts.headers }).then(function (r) {
         var out = stamp(unwrap(r.data, c.wrap));
         if (isObj(out) && !hasOwn(out, 'id') && hasId) out.id = record.id;
         emit('saved', { entity: entity, record: out, created: isNew, raw: r.data });
@@ -707,12 +711,13 @@
   S.login = function (email, password) {
     return request('POST', 'auth/login', { body: { email: email, password: password }, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) {
       S.session = sessionFrom(r.data || {}, null, null);
+      epoch++;
       return S.session.profile;
     });
   };
   S.logout = function () {
     var mine = S.session;
-    var done = function () { if (S.session === mine) { S.session = null; S.boot = null; } };      /* a new sign-in that already happened is not wiped */
+    var done = function () { if (S.session === mine) { S.session = null; S.boot = null; epoch++; } };      /* a new sign-in that already happened is not wiped */
     return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(done, done);
   };
   S.me = function () {
@@ -743,6 +748,10 @@
     return request('POST', 'companies/switch', { body: { company_id: isFinite(id) ? Number(id) : id }, noCompany: true }).then(function (r) {
       var nc = normCompanies(r.data, String(id));
       if (S.session) { if (nc.list.length) S.session.companies = nc.list; S.session.activeCompanyId = nc.active !== null ? nc.active : String(id); }
+      /* the bootstrap snapshot (settings, brands, prices, templates ...) is company 1's: it must not be reused for company 2, and a later write of the
+         settings must not be filed under the old company id */
+      epoch++;
+      if (S.boot && S.session) { S.boot.activeCompanyId = S.session.activeCompanyId; S.boot.settings = null; S.boot.raw = null; if (nc.list.length) S.boot.companies = nc.list; }
       gets = {};
       emit('company', { id: S.session ? S.session.activeCompanyId : String(id) });
       return S.session;
@@ -758,7 +767,8 @@
       return d;
     });
   };
-  S.clearSession = function () { S.session = null; S.boot = null; };
+  S.invalidate = function () { epoch++; gets = {}; };        /* the page is being wiped (sign-out): answers of reads still on the way must not refill it */
+  S.clearSession = function () { S.session = null; S.boot = null; epoch++; };
   S.can = function (perm) { return !!(S.session && S.session.permissions.indexOf(perm) >= 0); };
 
   /* ------------------------------------------------------------------ */

@@ -490,6 +490,7 @@
       });
     }, 250);
   };
+  SS.wipe = function () { SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false; SS.resetPreview(); };      /* sign-out: no figure of the company stays in the page */
   SS.resetPreview = function () { clearTimeout(pvTimer); pvSeq++; SS.pv = null; SS.pvT = null; pvWarned = ''; };
   /* the sell rate a role without cost sees for a brand x product: DB.sellPrices, filled from the server's sell-prices by the masters job (js/srv-masters.js) */
   SS.sellRate = function (bid, pid) { var m = (typeof DB !== 'undefined' && DB.sellPrices) || null; return m && Object.prototype.hasOwnProperty.call(m, bid + '_' + pid) ? m[bid + '_' + pid] : undefined; };
@@ -560,14 +561,24 @@
   /* ---- drafts: per person and company, on the server; a local copy is the fallback ---- */
   /* The working slot is the draft key "new" (one estimate at a time, as the local autosave was). force = also keep it under q<id> (a save that
      ran into someone else's change: the edit must survive a reload of that quote). The local copy stays until the server holds the same one. */
+  var lastDraftSave = Promise.resolve();
+  SS.draftSettled = function () { return lastDraftSave; };            /* resolves when the newest draft save has ended (ok or not): the company switch waits for it */
   SS.saveDraftNow = function (force, ts) {
     if (!on() || !BLD) return Promise.resolve(false);
+    /* The server slot is per company: an estimate is written ONLY into the company it was typed in. The store follows the server's active
+       company, so right after a switch it already shows the new one: never write the old company's estimate there (QA-1 2026-10-16). The
+       local copy (app.js autoSaveNow) stays in the old company's own slot. The header pins the company for a save that is still queued. */
+    var home = BLD._cid !== undefined && BLD._cid !== null && BLD._cid !== '' ? String(BLD._cid) : (Store.session ? String(Store.session.activeCompanyId) : '');
+    if (!Store.session || home !== String(Store.session.activeCompanyId)) return Promise.resolve(false);
     var payload = { bld: JSON.parse(JSON.stringify(BLD)), ts: ts || new Date().toISOString() };
+    var localKey = _ckey('draft');          /* the local copy of THIS estimate: its key is fixed now (the company and the person may be gone when the server answers) */
     var keys = ['new']; if (force && BLD._origId !== undefined && BLD._origId !== null) keys.push('q' + BLD._origId);
-    return Promise.all(keys.map(function (k) { return Store.save('drafts', { payload: payload }, { key: k, quiet: true }); })).then(function () {
+    var pending = Promise.all(keys.map(function (k) { return Store.save('drafts', { payload: payload }, { key: k, quiet: true, headers: { 'X-Estimator-Company': home } }); }));
+    lastDraftSave = pending.then(function () {}, function () {});         /* a company switch waits for it (draftSettled) */
+    return pending.then(function () {
       try {
-        var raw = localStorage.getItem(_ckey('draft')), cur = raw ? JSON.parse(raw) : null;
-        if (cur && cur.ts === payload.ts) localStorage.removeItem(_ckey('draft'));     /* only the copy the server now has */
+        var raw = localStorage.getItem(localKey), cur = raw ? JSON.parse(raw) : null;
+        if (cur && cur.ts === payload.ts) localStorage.removeItem(localKey);     /* only the copy the server now has */
       } catch (e) { /* ignore */ }
       return true;
     }, function () { return false; });

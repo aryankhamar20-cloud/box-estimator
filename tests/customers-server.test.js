@@ -662,7 +662,7 @@ t('session ends (401) while saving: the Store returns the app to the login scree
     openNew(E); E.field('c-name', 'Expired Co'); return mockPost('expire');
   }).then(function () {
     save(E); return waitFor(function () { return E.run('CURRENT_USER') === null; }, 'signed out');
-  }).then(function () { return sleep(30); }).then(function () { eq(E.run('DB.customers.length'), 2); ok(/Your session has ended/.test(E.html('login-screen'))); });
+  }).then(function () { return sleep(30); }).then(function () { eq(E.run('DB.customers.length'), 0, 'the list is wiped when the session ends (QA-1 2026-10-16: nothing of the company stays behind the login screen)'); ok(E.run('JSON.stringify(DB.customers)').indexOf('Expired Co') < 0, 'and nothing was added'); ok(/Your session has ended/.test(E.html('login-screen'))); });
 });
 t('server mode writes NO customer data to the browser: the local blob has no customers, no documents key, no data: URLs; restoreDB blanks the cache and the loader refills it', function () {
   var E = serverEnv();

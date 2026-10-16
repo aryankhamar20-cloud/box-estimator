@@ -274,7 +274,8 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
 /* DB key -> Store entity. When an entity is served by the server (Store.useServer), its DB.<key> is only a read cache: it is never
    written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
 var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', invoices: 'invoices', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
-                     boms: 'bomTemplates', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups' };
+                     boms: 'bomTemplates', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups',
+                     activity: 'activity' };      /* the log is the server's too: a copy in the browser would keep customer names and amounts of the company on this PC (QA-1 2026-10-16) */
 function _isServerKey(k) {
   try { return typeof Store !== 'undefined' && Store.mode === 'server' && Object.prototype.hasOwnProperty.call(_SERVER_KEYS, k) && Store.usesServer(_SERVER_KEYS[k]); }
   catch (e) { return false; }
@@ -308,7 +309,7 @@ function persistDB() {
       });
       return slim;
     });
-    snap.activity = (DB.activity || []).slice(0, ACTIVITY_MAX);
+    if (!_isServerKey('activity')) snap.activity = (DB.activity || []).slice(0, ACTIVITY_MAX);
     var rev = SU.newRev(now);
     snap._v = 2; snap._savedAt = now; snap._rev = rev;     // _rev last: SU.blobStamp reads the tail of the text
 
@@ -351,6 +352,11 @@ function restoreDB() {
   if (!res.ok) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return !res.corrupt; }
   var snap = res.value;
   if (!_isPlain(snap)) { _migrateDB(); _stampRecords(now, true); _seedUidSafe(); return false; }
+  if (_isServerKey('activity') && Object.prototype.hasOwnProperty.call(snap, 'activity')) {
+    /* an older version kept the server's activity log in this blob (names and amounts of the company): remove it from the stored text now.
+       The key order is kept, so the stamp at the end of the text (_rev) is unchanged and no other tab sees a conflict. */
+    try { var _clean = Object.assign({}, snap); delete _clean.activity; localStorage.setItem(_ckey('db'), JSON.stringify(_clean)); } catch (e) { /* the next save removes it */ }
+  }
   var legacy = !(Array.isArray(snap.brands) && Array.isArray(snap.products));   // pre-v2 blobs did not hold masters
   var listKeys = ['customers', 'quotes', 'invoices', 'purchases', 'activity', 'pricelists', 'bomGroups', 'product_cats', 'units', 'brands', 'products', 'boms'];
   Object.keys(snap).forEach(function (k) {

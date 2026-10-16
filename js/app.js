@@ -187,7 +187,7 @@ function _doSwitchCompany(cid) {
   _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
-  try { localStorage.setItem('ms_last_company',cid); } catch(e){}
+  _lastCompanySet(cid);
   loadCoFromCompany(cid); restoreDB();
   _loadServerData();                       // server mode: read the new company's server data
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
@@ -320,6 +320,19 @@ function _userCan(action) {
   /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
+/* Server mode: nothing of the company that was open stays in the page after sign-out or when the session ended (lists, prices, profile, dashboard
+   figures, the screen behind the login). The next person gets their own data from the server (QA-1 2026-10-16). */
+function _wipeSessionMemory() {
+  try { if (typeof Store !== 'undefined' && Store.invalidate) Store.invalidate(); } catch (e) { /* ignore */ }
+  try { _resetDBCollections(); _blankServerKeys(); } catch (e) { /* ignore */ }
+  try {
+    if (window._CO_DEFAULTS) Object.keys(window._CO_DEFAULTS).forEach(function (k) { CO[k] = window._CO_DEFAULTS[k]; });
+    ['name','tagline','address','phone','email','website','bankName','bank','ifsc','upi','city','gstin','logoData'].forEach(function (k) { CO[k] = ''; });
+  } catch (e) { /* ignore */ }
+  try { if (typeof SrvSales !== 'undefined' && SrvSales.wipe) SrvSales.wipe(); } catch (e) { /* ignore */ }
+  try { if (typeof MastersSrv !== 'undefined' && MastersSrv.wipe) MastersSrv.wipe(); } catch (e) { /* ignore */ }
+  try { var cnt = document.getElementById('cnt'); if (cnt) cnt.innerHTML = ''; } catch (e) { /* ignore */ }
+}
 function userLogout() {
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
   _resetBuilder();
@@ -327,9 +340,27 @@ function userLogout() {
   _closeOverlays();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
-  if (_serverMode() && typeof serverSignOut === 'function') serverSignOut();      // tell the server (the session cookie dies there)
   var app=document.getElementById('app'); if(app) app.style.display='none';
+  if (_serverMode()) {
+    _wipeSessionMemory();
+    /* the half-done estimate is saved on the server first (then its local copy is removed); only then the session is ended */
+    var settled = (typeof SrvSales !== 'undefined' && SrvSales.draftSettled) ? SrvSales.draftSettled() : Promise.resolve();
+    var finish = function () { if (typeof serverSignOut === 'function') serverSignOut(); showLoginScreen(); };      // tell the server (the session cookie dies there)
+    settled.then(finish, finish);
+    return;
+  }
   showLoginScreen();
+}
+/* the company a person used last: remembered PER PERSON in server mode ("<person>|<company>"), so the next person on this browser does not start in it */
+function _lastCompanyGet(uid) {
+  var raw = ''; try { raw = localStorage.getItem('ms_last_company') || ''; } catch (e) { return ''; }
+  if (!_serverMode()) return raw;
+  var i = raw.indexOf('|');
+  return (i > 0 && uid && raw.slice(0, i) === String(uid)) ? raw.slice(i + 1) : '';
+}
+function _lastCompanySet(cid) {
+  var uid = CURRENT_USER && CURRENT_USER.id;
+  try { localStorage.setItem('ms_last_company', (_serverMode() && uid) ? (uid + '|' + cid) : cid); } catch (e) { /* ignore */ }
 }
 function toggleUserMenu() {
   var m=document.getElementById('user-menu'); if(!m) return;
@@ -483,7 +514,7 @@ function _completeLogin(user) {
   var allowed=_allowedCompanyIds(user);                       // admin: every active company; others: their own
   /* nobody is logged in until the company checks pass: CURRENT_USER stays as it was when this returns early */
   if(!allowed.length){ toast('No company is assigned to this user. Ask an administrator.', 6000, 'error'); return; }
-  var lc=''; try { lc=localStorage.getItem('ms_last_company')||''; } catch(e){}
+  var lc=_lastCompanyGet(user.id);
   if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=(allowed.indexOf(lc)>=0)?lc:allowed[0];
   CURRENT_USER=user;
   _saveSession();
@@ -4475,14 +4506,19 @@ function _freshBld() {
   };
 }
 // Unsaved work goes to the draft slot of the company it belongs to (call BEFORE the company or user changes)
+var _stashedSig = null, _stashedCid = null;      // the estimate (and company) that was stashed a moment ago: the server switch stashes first, _doSwitchCompany asks again
 function _stashBuilder() {
   if (!_bldDirty()) return false;
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
-  return autoSaveNow() === true;
+  var sig = _bldSig();
+  if (_stashedSig === sig && _stashedCid === CURRENT_COMPANY_ID) return true;       // already saved: do not write the local copy a second time (after the server draft took over)
+  var ok = autoSaveNow() === true;
+  if (ok) { _stashedSig = sig; _stashedCid = CURRENT_COMPANY_ID; }
+  return ok;
 }
 // Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
 function _resetBuilder() {
-  clearTimeout(_autoSaveT); _autoSaveDirty = false;
+  clearTimeout(_autoSaveT); _autoSaveDirty = false; _stashedSig = null; _stashedCid = null;
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   undoReset();
   BLD = _freshBld();
@@ -6278,6 +6314,8 @@ function _offerDraft(d) {
     if (!d) return;
     var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
     if (!hasItems) { autoSaveClear(); return; }
+    /* an estimate typed in another company never shows here (its customer, prices and ids belong to that company); it is left alone */
+    if (d.bld._cid !== undefined && d.bld._cid !== null && String(d.bld._cid) !== String(CURRENT_COMPANY_ID)) return;
     var dt = new Date(d.ts);
     if (isNaN(dt)) { autoSaveClear(); return; }
     // newer than the last save? (a draft of a quote that was saved afterwards is stale)
