@@ -440,6 +440,7 @@
       m.innerHTML =
         '<div class="um-head" role="presentation"><div class="hd-user-avatar" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
+        '<a id="menuManual" class="dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener" style="text-decoration:none">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
         '<button type="button" class="dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" class="dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
