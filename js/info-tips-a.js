@@ -221,8 +221,7 @@
     'total (excl. gst)': 'The total without GST: this quote is priced ex-GST.',
     'payable': 'The NET PAYABLE: what the customer pays, rounded to a whole rupee.',
     'reason for voiding': 'Why this quote was voided, and who did it.',
-    'purchase lists': 'Lists of the parts to buy for this quote, with how much has arrived.',
-    'notes': 'Remarks written on this quote by staff.'
+    'purchase lists': 'Lists of the parts to buy for this quote, with how much has arrived.'
   });
   forPages(VIEW_ANY, { 'invoices': 'Invoices made from this quote. A quote has at most one live invoice, and it is locked while that invoice exists.' });
   forPages(VIEW_FEW, {
