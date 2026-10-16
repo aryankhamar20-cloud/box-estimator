@@ -1185,7 +1185,7 @@ function go(pg) {
 
   // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
   // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
-  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+esc(label)+'</button>'; };
+  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
   const acts = {
     dash:     _tb('bA','newQuote()','plus','New Estimate')+_tb('sm','showActivityLog()','activity','Activity'),
     build:    _tb('sm no-print','saveQuote()','save','Save')+_tb('sm no-print','showMarginOptimizer()','gear','Optimize')+_tb('sm no-print','printWithBOMSelector()','print','Print'),
@@ -3803,7 +3803,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
-      '<div class="mg-row"><input type="range" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
+      '<div class="mg-row"><input type="range" class="rng" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
       rBreak(_allRows)+
     '<div class="step-foot">'+
       '<button type="button" class="sm" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
@@ -4021,7 +4021,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="mb4">'+
           '<div class="lbl mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" class="grow" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
+            '<input type="range" id="mg-rng" class="grow rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
             '<div class="mg-val tA" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
           '</div>'+
           '<div class="tx-xs tx-m mt1">Applies to BOMs with no markup of their own</div>'+
@@ -6383,7 +6383,7 @@ function showMarginOptimizer() {
         '<label class="lbl mb0" for="mo-slider">Target Markup % (on cost)</label>' +
         '<span class="amt m-badge good" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
-      '<input type="range" class="w-full" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
+      '<input type="range" class="w-full rng" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
       '<div class="flex jb tx-xs tx-m mt1"><span>0%</span><span>100%</span></div>' +
     '</div>' +
     '<div class="flex g2 wrap mb4">' +

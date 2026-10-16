@@ -394,6 +394,8 @@ select.tag.st-invoiced { background-color: var(--pri-lt) !important; color: var(
 .sum-total .sum-v { font-size: var(--odoo-fs-h3); font-weight: 700; color: var(--o-heading); }
 .mg-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .mg-row input[type=range] { flex: 1; }
+input[type=range].rng { height: 24px; }
+@media (pointer: coarse), (max-width: 768px) { input[type=range].rng { height: 40px; } }
 .mg-val { min-width: 44px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tx-T { color: var(--ok-text); }
 .s4-header { border-bottom: 1px solid var(--o-border); }
@@ -639,7 +641,8 @@ input.disc-in.disc-on { border-bottom-color: var(--odoo-danger); color: var(--er
 .sum-line-top { padding-top: 8px; border-top: 1px solid var(--o-border); font-size: 14px; }
 .sum-sep { border-top: 1px solid var(--o-border); }
 .net-pay { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 12px 14px; background: var(--odoo-primary); border-radius: var(--r3); color: #fff; font-weight: 500; }
-.net-pay-v { font-size: var(--odoo-fs-h2); font-weight: 700; }
+.net-pay > :first-child { flex: 1 1 auto; min-width: 0; }
+.net-pay-v { flex: none; font-size: var(--odoo-fs-h2); font-weight: 700; white-space: nowrap; }
 @media (max-width: 991.98px) { .s3-side { position: static; } }
 /* step 4 */
 .s4-card { margin-bottom: 16px; }
@@ -825,6 +828,7 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 .pipeline { border-top: 0; }
 .pipe { padding: 12px 16px; }
 .dash-row { align-items: stretch; }
+@media (max-width: 991.98px) { .gr2.dash-row { grid-template-columns: minmax(0, 1fr); } }   /* QA: side by side the Recent Quotes Customer column was 28px at 768-991 */
 .chart-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .dash-chart-wrap { min-width: 0; }
 .chart-link { display: block; border-radius: var(--r); }
@@ -970,14 +974,16 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
   .rate-reset { min-width: 40px; }
 }
 /* tablets (768-991): the Quotes table keeps its priority columns (number, customer, date, amount, status) and shows the actions as a menu */
-@media (max-width: 991.98px) {
-  .rt-wrap > table.q-table { min-width: 0; }
-  table.q-table .cr-ti, table.q-table .cr-mk, table.q-table .cr-di { display: none; }
+@media (max-width: 1199.98px) {   /* QA: at 992-1199 the 270px actions column left the Title column 0px wide; the actions are a menu from here down */
   table.q-table .row-acts { display: none; }
   table.q-table .row-menu { display: block; }
   table.q-table th.w270 { width: 72px; }
-  table.q-table th.w190 { width: 160px; }
   table.q-table .row-menu-pop { bottom: auto; top: calc(100% + 4px); }
+}
+@media (max-width: 991.98px) {
+  .rt-wrap > table.q-table { min-width: 0; }
+  table.q-table .cr-ti, table.q-table .cr-mk, table.q-table .cr-di { display: none; }
+  table.q-table th.w190 { width: 160px; }
 }
 @media (max-width: 767.98px) {
   table.q-table .cr-ti { display: block; }
@@ -988,3 +994,9 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
 }
 /* a field the server or the form refused (customers editor, aria-invalid set by js/customers.js) */
 input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 1px 0 0 var(--err); }
+
+/* page toolbar buttons (go()): on phones the secondary buttons show the icon only; the label stays for screen readers */
+@media (max-width: 767.98px) {
+  .tbar-acts > :not(.bA) { font-size: var(--odoo-fs-base); gap: 0; }
+  .tbar-acts > :not(.bA) .tbar-lbl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
