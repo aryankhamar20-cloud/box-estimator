@@ -155,7 +155,7 @@ t('quotes list: sortable headers are buttons with aria-sort, every th has a scop
 t('quotes list: phone card rows, row opens the quote, actions as icons and as a text menu', function () {
   seed('Customer');
   var h = page('rQuotes()');
-  ok(/<table class="cards fixed q-table">/.test(h), 'card/fixed table classes missing');
+  ok(/<table class="cards fixed q-table o_list_table">/.test(h), 'card/fixed table classes missing');
   var rows = tags(h, 'tr').filter(function (tr) { return attr(tr, 'data-qid') !== null; });
   eq(rows.length, 2, 'void quote is hidden by default; draft + won shown');
   rows.forEach(function (tr) { eq(attr(tr, 'tabindex'), '0'); eq(attr(tr, 'role'), 'link'); ok(attr(tr, 'onclick') === null, 'row click is delegated in shell.js'); });
@@ -179,7 +179,7 @@ t('long and hostile names: ellipsis + title tooltip, escaped (quotes, invoices, 
   var i = page('rInvoices()');
   ok(i.indexOf('title="' + LONG + '"') >= 0 && /class="ell cr-cu"/.test(i), 'invoices: no tooltip / ellipsis');
   var p = page('rPurchase()');
-  ok(p.indexOf('<img src=x') < 0 && /table class="mod-table cards pur-items"/.test(p), 'purchase card rows / escaping');
+  ok(p.indexOf('<img src=x') < 0 && /table class="mod-table cards pur-items o_list_table"/.test(p), 'purchase card rows / escaping');
 });
 t('dashboard: KPI, pipeline and chart tiles are keyboard links; chart data tables; no purple tint', function () {
   seed('Customer');

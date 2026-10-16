@@ -16,6 +16,9 @@
 #cnt .mod-search input[placeholder*="earch"] { padding-left: 36px; }
 #cnt input[placeholder*="earch"]:focus { border-color: var(--odoo-focus-border); box-shadow: 0 0 0 2px color-mix(in srgb, var(--o-action) 35%, transparent); }
 
+/* 2b. focus of the flat fields in pages and dialogs = the package .o_input look: teal bottom line, no extra shadow */
+:is(#cnt, .mo-bx) :is(input, select, textarea):focus:not([type=checkbox]):not([type=radio]):not([type=range]):not([placeholder*="earch"]) { box-shadow: none; border-bottom-color: var(--odoo-link); }
+
 /* 3. top toolbar rows in pages (search + filter buttons + counts) sit on the page like a control-panel row */
 #cnt .fin > .flex.ic.g2.mb3:first-child, #cnt .fin > .flex.ic.jb.mb3:first-child { margin-bottom: 16px; }
 #cnt .fin > .flex.ic.g2.mb3 .btn { height: 32.3px; }
