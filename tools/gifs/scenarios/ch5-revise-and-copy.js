@@ -1,10 +1,13 @@
 /* GIF ch5-revise-and-copy: node tools/gifs/scenarios/ch5-revise-and-copy.js  (from the repository root; mock on 8843) */
 const { scenario, makeQuote, setStatus } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch5-revise-and-copy', {
   as: 'admin', height: 800,
   setup: async api => { const q = await makeQuote(api, { qty: 2 }); await setStatus(api, q, 'sent'); }
 }, async ctx => {
   const { r, page, A, sleep } = ctx;
+  /* a green notice sits over the Save button at the top right: wait until it has gone (a click on it would not press Save) */
+  const noNotice = () => page.waitForFunction(() => !document.querySelector('.o-notif-msg'), { timeout: 20000 });
   await A(() => go('quotes')); await sleep(1200);
   await r.caption('Step 1: Estimates > Quotations lists every saved quote. This one was already sent');
   await r.hold(2200);
@@ -16,7 +19,7 @@ scenario('ch5-revise-and-copy', {
   await r.clickText('Pricing & Terms', { scope: '#cnt', hold: 1000 });
   await r.type('#s3-discount', '3', { hold: 1500 });
   await r.caption('Step 5: press Save at the top right: this saves a new revision of the SAME quote');
-  await r.clickText('Save', { scope: '.tbar-acts', hold: 1200 }); await page.waitForFunction(() => PAGE === 'quotes', { timeout: 8000 });
+  await noNotice(); await r.clickText('Save', { scope: '.tbar-acts', hold: 1200 }); await page.waitForFunction(() => PAGE === 'quotes', { timeout: 8000 });
   await r.wait(900);
   await r.caption('Step 6: the number stays Q-0001, only the amount changed. The number is never reused');
   await r.hold(2600);
@@ -28,7 +31,7 @@ scenario('ch5-revise-and-copy', {
   await r.caption('Step 9: the copy has no number yet. Change the customer for the new job');
   await r.type('#b-cust', 'Bright Roofs', { hold: 1200 });
   await r.caption('Step 10: Save: the copy gets the next free number, Q-0002');
-  await r.clickText('Save', { scope: '.tbar-acts', hold: 1200 }); await page.waitForFunction(() => PAGE === 'quotes', { timeout: 8000 });
+  await noNotice(); await r.clickText('Save', { scope: '.tbar-acts', hold: 1200 }); await page.waitForFunction(() => PAGE === 'quotes', { timeout: 8000 });
   await r.wait(900);
   await r.hold(1800);
   await r.caption('Step 11: a quote made by mistake is voided, not deleted: press the red Void icon');
@@ -42,4 +45,7 @@ scenario('ch5-revise-and-copy', {
   await r.clickText('Show void (1)', { hold: 1500 });
   await r.caption('Step 14: it stays in the list, struck through, and Admin can Restore it');
   await r.hold(2800);
+  await r.caption('Step 15: hover the small (i) next to a heading, here Status, to read what it means');
+  await hoverInfo(r, page, 'Status', 3400);
+  await closeInfo(r, page);
 });
