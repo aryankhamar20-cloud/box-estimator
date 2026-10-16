@@ -6,7 +6,7 @@ What you will learn: how to make an invoice from a Won quote, record a full or p
 
 1. **Start from a Won quote.** In **Estimates** > **Quotations** find the quote whose status is **Won**. In its row press the **Create invoice** icon. A quote that is not Won cannot be invoiced: the app asks you to mark it Won first.
 2. **Read the invoice number.** The app opens the **Invoices** page and shows a message such as **Invoice INV/2026-27/0001 created**. The number is made of the prefix, the financial year (April to March, here 2026-27) and a running number. Numbers are never reused, even if an invoice is voided.
-3. **Look at the cards.** At the top, **Total Invoices**, **Pending** (money still to collect), **Received** and **Overdue** show the position. The tabs **All**, **Unpaid**, **Partial**, **Paid** and **Overdue** filter the list. Each row shows the amount, what was paid, the balance, the status and the due date.
+3. **Look at the cards.** At the top, **Total Invoices**, **Pending** (money still to collect), **Received** and **Overdue** show the position. The tabs **All**, **Unpaid**, **Partial**, **Paid** and **Overdue** filter the list. Each row shows the amount, what was paid, the balance, the status and the due date. Every card has a small **(i)**: hover it (here **Pending**) to read what the card counts.
 4. **Open the invoice.** Click the invoice row. A window opens with the invoice details.
 5. **Read the top of the window.** It shows the customer, the quote, the invoice date, the **Due date** (you can change it), and three boxes: **Invoice amount**, **Received** and **Balance**. The invoice amount is the quote total, as it was saved, rounded to a whole rupee.
 6. **Type the amount received.** In **Add payment**, **Amount ₹** already holds the whole balance. Type the real amount instead if the customer pays only a part, for example 3000. The **Date** is today unless you change it.
@@ -22,6 +22,7 @@ What you will learn: how to make an invoice from a Won quote, record a full or p
 
 ## Tips
 
+- Every label, card and column heading has a small **(i)** icon. Hover it to read what it means, for example **Balance** or **Received**.
 - **Mark Paid** in the list row records the whole balance in one click. Use the window when the customer pays in parts.
 - A quote can have only one live invoice. If it was made by mistake, press **Void invoice** (a reason is required) and the quote goes back to Won. An invoice that has money received cannot be voided: reverse the payments first.
 - The payment date must be between the invoice date and today.

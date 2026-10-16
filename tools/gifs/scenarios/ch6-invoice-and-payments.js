@@ -1,5 +1,6 @@
 /* GIF ch6-invoice-and-payments: node tools/gifs/scenarios/ch6-invoice-and-payments.js  (from the repository root; mock on 8843) */
 const { scenario, makeQuote, setStatus } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch6-invoice-and-payments', {
   as: 'admin', height: 800,
   setup: async api => { const q = await makeQuote(api, { qty: 2 }); await setStatus(api, q, 'won'); }
@@ -12,8 +13,10 @@ scenario('ch6-invoice-and-payments', {
   await r.wait(900);
   await r.caption('Step 2: the invoice gets the next number, INV/2026-27/0001: financial year and a running number');
   await r.hold(2800);
-  await r.caption('Step 3: the cards show how much is invoiced, pending and received');
-  await r.hover(await r.byText('Pending').then(h => h.asElement()), 2200);
+  await r.caption('Step 3: the cards show how much is invoiced, pending and received. Hover the (i) of a card to read what it counts');
+  await r.hold(1200);
+  await hoverInfo(r, page, 'Pending', 3400);
+  await closeInfo(r, page);
   await r.caption('Step 4: click the invoice to open it');
   await r.click('#cnt tbody tr .mono, #cnt tbody tr td', { hold: 1200 });
   await r.wait(600);

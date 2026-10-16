@@ -14,13 +14,16 @@ What you will learn: how to save an estimate, print or save it as a PDF for the 
 8. **Mark it Won.** When the customer accepts, choose **Won**. A message tells you the quote can now be invoiced.
 9. **See the invoice button.** A Won quote gets a **Create invoice** icon in its row. Invoices are explained in "Invoice a won quote and record payments".
 10. **Use Lost when the customer says no.** The same list also offers **Lost**. The status can be changed again later if the customer changes their mind (for example Lost back to Sent).
-11. **Sign in as a User and look.** A person with the role User sees the same quotes but ...
-12. **... cannot change the status.** For a User the status is only a label: there is no list to change it, and there is no Create invoice icon.
+11. **Sign in as a User and look.** A person with the role User sees the quotes of the company, but the status of a quote made by someone else is only a label: there is no list to change it, and there is no Create invoice icon.
+12. **Send your own draft.** On a quote the User made, while it is still **Draft**, a green tick icon **Send quote (mark as sent)** appears. Press it and confirm **Send quote**: the quote becomes **Sent**.
+13. **After sending, it belongs to the manager.** The tick is gone and the User cannot change that quote again (not even to Won or Lost). Only a Manager or an Admin can go on from there.
+14. **Read the Disc column and its (i).** The **Disc** column shows the discount of the quote: a rupee discount as **₹500**, a percentage as **5%**, and a dash when there is none. Every column heading has a small **(i)**; hover it to read what the column means.
 
 What each status means: **Draft** is being worked on and has not been given to the customer; **Sent** has been given to the customer; **Won** is accepted by the customer; **Lost** was refused; **Invoiced** has an invoice (set automatically when you create the invoice); **Void** was cancelled with a reason (see "Revise, copy and void a quote").
 
 ## Tips
 
+- The small **(i)** icons next to labels and column headings explain them: hover one when a word is not clear.
 - Print the quote from the list (not from the wizard) so that the printout always comes from the saved quote.
 - The prices on a saved quote are frozen: a later change in the Price Matrix does not change an old quote. Use **Refresh prices** inside the quote to read the new prices on purpose.
 - If you pick only some BOMs in the print window, the printout says it is a partial quotation and the totals are those of the chosen BOMs.
@@ -28,11 +31,11 @@ What each status means: **Draft** is being worked on and has not been given to t
 ## Who can do this
 
 - **Admin and Manager:** save, print, and change the status between Draft, Sent, Won and Lost.
-- **User:** can save and print quotes. A User cannot mark a quote Won or Lost, cannot create an invoice or a purchase list, and can edit only their own quotes while they are still Draft. A sent quote can be changed only by a Manager or Admin.
+- **User:** can save and print quotes, and can **send their own Draft quote** (Draft to Sent, nothing else). A User cannot mark a quote Won or Lost, cannot create an invoice or a purchase list, and can edit only their own quotes while they are still Draft. Once a quote is Sent it can be changed only by a Manager or Admin.
 
 ## If something looks different
 
 - **The Save button asks about items without a price.** A line has a rate of zero. Cancel and fix the price, or press **Save anyway** if that is intended.
 - **The Print window does not open.** Allow pop-ups for this site in the browser address bar.
-- **There is no status list in my row.** You are signed in as a User, or the quote is Void or Invoiced. Ask a Manager.
+- **There is no status list in my row.** You are signed in as a User (a User has only the Send quote tick, and only on their own Draft), or the quote is Void or Invoiced. Ask a Manager.
 - **Create invoice is missing.** The quote is not Won yet, or you are not an Admin or Manager.

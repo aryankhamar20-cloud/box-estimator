@@ -1,5 +1,6 @@
 /* GIF ch7-settings-and-backup: node tools/gifs/scenarios/ch7-settings-and-backup.js  (from the repository root; mock on 8843) */
 const { scenario, makeQuote } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch7-settings-and-backup', {
   as: 'admin', height: 800,
   setup: async api => { await makeQuote(api, { qty: 2 }); }
@@ -19,8 +20,10 @@ scenario('ch7-settings-and-backup', {
   await r.type('#co-gst-rate', '12', { hold: 1800 });
   await r.caption('Step 6: Default discount % fills the discount of every new estimate');
   await r.hover('#co-default-disc', 1800);
-  await r.caption('Step 7: Date format, toast time and CSV separator only change how YOUR browser shows things');
+  await r.caption('Step 7: Date format, toast time and CSV separator only change how YOUR browser shows things. Hover the (i) of a setting to read more');
   await r.hover('#co-date-fmt', 2200);
+  await hoverInfo(r, page, 'About Date format', 3400);
+  await closeInfo(r, page);
   await r.caption('Step 8: check the result: open a new estimate and tick GST on Pricing & Terms');
   await A(() => newQuote()); await sleep(1000);
   await r.hold(600);

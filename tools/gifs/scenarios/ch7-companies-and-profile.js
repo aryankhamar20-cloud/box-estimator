@@ -1,5 +1,6 @@
 /* GIF ch7-companies-and-profile: node tools/gifs/scenarios/ch7-companies-and-profile.js  (from the repository root; mock on 8843) */
 const { scenario, makeQuote } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 
 /* a small fictional logo (PNG made on the spot with Pillow): nothing real */
@@ -59,10 +60,11 @@ scenario('ch7-companies-and-profile', {
   await r.type('#co-bank', 'A/C 000000000000', { hold: 300 });
   await r.type('#co-ifsc', 'MOCK0000001', { hold: 300 });
   await r.type('#co-upi', 'mockgreen@upi', { hold: 700 });
-  await r.caption('Step 13: set the numbering: the prefix of quote, invoice and purchase numbers');
+  await r.caption('Step 13: set the numbering: the prefix of quote, invoice and purchase numbers. Hover the (i) for help');
   await r.type('#co-qpfx', 'MG', { hold: 400 });
   await r.type('#co-ipfx', 'MGI', { hold: 400 });
-  await r.hold(1200);
+  await hoverInfo(r, page, 'About Quote Prefix', 3400);
+  await closeInfo(r, page);
   await r.caption('Step 14: press Save Profile');
   await r.clickText('Save Profile', { hold: 1200 });
   await r.wait(1200);

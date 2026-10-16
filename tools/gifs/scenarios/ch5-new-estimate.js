@@ -1,5 +1,6 @@
 /* GIF ch5-new-estimate: node tools/gifs/scenarios/ch5-new-estimate.js   (run from the repository root; needs: node tools/mock-api.js 8843) */
 const { scenario } = require('./_util-b2');
+const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch5-new-estimate', { as: 'admin', height: 800 }, async ({ r, page, A, sleep, pick }) => {
   await r.caption('Step 1: open the Estimates menu and choose New Estimate');
   await r.click('.o-menu-btn[data-dd]', { hold: 700 });
@@ -28,21 +29,24 @@ scenario('ch5-new-estimate', { as: 'admin', height: 800 }, async ({ r, page, A, 
   await r.type(row + ' input[type="number"]', '10', { hold: 1200 });
   await r.caption('Step 12: the Summary on the right shows cost, selling price and the total');
   await r.hover(await r.byText('NET PAYABLE').then(h => h.asElement()), 2200);
-  await r.caption('Step 13: press Pricing & Terms for freight, other costs, discount and GST');
+  await r.caption('Step 13: every label has a small (i): hover it to read what the field means');
+  await hoverInfo(r, page, 'Default Markup', 3400);
+  await closeInfo(r, page);
+  await r.caption('Step 14: press Pricing & Terms for freight, other costs, discount and GST');
   await r.clickText('Pricing & Terms', { hold: 1200, scope: '#cnt' });
-  await r.caption('Step 14: type the freight (transport) in rupees');
+  await r.caption('Step 15: type the freight (transport) in rupees');
   await r.type('#s3-fr', '500', { hold: 900 });
-  await r.caption('Step 15: type any other charges');
+  await r.caption('Step 16: type any other charges');
   await r.type('#s3-oth', '250', { hold: 900 });
-  await r.caption('Step 16: give a discount in % of the BOM subtotal (or switch to a rupee amount)');
+  await r.caption('Step 17: give a discount in % of the BOM subtotal (or switch to a rupee amount)');
   await r.type('#s3-discount', '5', { hold: 1200 });
-  await r.caption('Step 17: tick Add GST: it is added once, on the amount after freight and discount');
+  await r.caption('Step 18: tick Add GST: it is added once, on the amount after freight and discount');
   await r.click('#s3-gst', { hold: 1600 });
-  await r.caption('Step 18: the Quote Summary shows the NET PAYABLE, rounded to a whole rupee');
+  await r.caption('Step 19: the Quote Summary shows the NET PAYABLE, rounded to a whole rupee');
   await r.hold(2500);
-  await r.caption('Step 19: press Review to see the quotation as the customer will read it');
+  await r.caption('Step 20: press Review to see the quotation as the customer will read it');
   await r.clickText('Review', { hold: 1500, scope: '#cnt' });
   await r.hold(1500);
-  await r.caption('Step 20: scroll down to read the totals and the terms; nothing is saved yet');
+  await r.caption('Step 21: scroll down to read the totals and the terms; nothing is saved yet');
   await r.do(() => { window.scrollTo(0, 99999); document.querySelectorAll('#cnt, .ct-outer, main, .ct').forEach(e => { e.scrollTop = 99999; }); }, 3000);
 });

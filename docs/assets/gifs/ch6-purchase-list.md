@@ -16,6 +16,7 @@ What you will learn: how to turn a quote into a purchase list for the store, ent
 10. **Set the received quantity back to 0.** If the quantities were entered by mistake, put them back to 0 in **Update**.
 11. **Void the list.** Press the red icon again, type the reason (it is required) and press **Void purchase list**.
 12. **Find it again.** A void list is hidden. Open **Filters** and press **Show void** to see it with its number; the number is never reused. A new list can then be made from the quote.
+13. **Read a tip.** Every column heading has a small **(i)**. Hover it (here **Rcvd**, the quantity received) to read what the column means.
 
 ## Tips
 
