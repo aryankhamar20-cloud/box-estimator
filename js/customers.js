@@ -213,9 +213,9 @@ function _custBody(tab) {
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
     return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
-      '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
+      '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
       _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
-      _fld('Name', '<input id="doc-name" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" style="font-size:12px">') +
+      _fld('Name', '<input id="doc-name" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
       '<button type="button" class="sm" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
   }
   var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
@@ -225,10 +225,10 @@ function _custBody(tab) {
     (pls.length ? pls.map(function (pl) {
       return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
         '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
-    }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No pricelists assigned.</div>') +
+    }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-title">Assign an existing pricelist</span></div>' +
     (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm" onclick="custAssignPl()">Assign</button></div></div>'
-      : '<div style="color:var(--t3);font-size:12px;padding:10px 0">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
+      : '<div class="m-empty">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
 }
 function _custTabs(active) {
   return '<div class="mo-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
@@ -480,9 +480,9 @@ function _custDocsServer() {
   }).join('');
   return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
-    '<div style="background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
+    '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
     _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
-    _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" style="font-size:12px">') +
+    _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
     '<button type="button" id="doc-attach" class="sm" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
 }
 function _custDocMsg(text) {

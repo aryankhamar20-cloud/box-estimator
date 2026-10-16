@@ -1453,8 +1453,9 @@ t('a price pair used by a template keeps data-used even when it has a price, so 
   var td = { className: '', style: {}, _a: { 'data-used': '1' }, getAttribute: function (k) { return this._a[k] || null; } };
   var inp = { dataset: { b: 'b1', p: 'p1' }, value: '', closest: function () { return td; } };
   env.sb.__inp = inp; env.run("delete DB.prices['b1_p1']; _pmSync(__inp)");
-  assert.ok(/inset 0 0 0 1\.5px/.test(td.style.boxShadow), 'outline after clearing'); assert.strictEqual(td.className, 'pm-cell miss');
-  env.run("DB.prices['b1_p1'] = 100; _pmSync(__inp)"); assert.strictEqual(td.style.boxShadow, '');
+  /* the red outline is pure CSS now (.pm-cell.miss[data-used]): the cell keeps data-used and gets the miss class, no inline style */
+  assert.strictEqual(td.className, 'pm-cell miss'); assert.strictEqual(td.getAttribute('data-used'), '1'); assert.strictEqual(td.style.boxShadow, undefined);
+  env.run("DB.prices['b1_p1'] = 100; _pmSync(__inp)"); assert.strictEqual(td.className, 'pm-cell has');
 });
 t('price parser with prefix index = the old scan on every kind of key (underscored ids, orphans, ambiguity)', function () {
   var brands = ['b', 'b_1', 'b_1_x', 'z'], prods = ['p', '1_x_p', 'x_p', 'q_r'];

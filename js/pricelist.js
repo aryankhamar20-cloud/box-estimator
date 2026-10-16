@@ -58,12 +58,12 @@ function rPricelist() {
   return '<div class="fin pl-page" style="max-width:1200px"><div id="pl-kpis"></div>' +
     '<div id="pl-tpls"></div>' +
     '<div class="pl-filters flex">' +
-      '<input id="pl-search" aria-label="Search products" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" style="width:190px" autocomplete="off">' +
+      '<input id="pl-search" aria-label="Search products" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" class="pl-q" autocomplete="off">' +
       '<select aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
       '<select aria-label="Brand" onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</select>' +
       '<span class="tx-xs tx-m pl-rl">₹ range</span>' +
-      '<input id="pl-min" aria-label="Minimum price" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
-      '<input id="pl-max" aria-label="Maximum price" placeholder="Max" value="' + Safe.esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" style="width:76px;text-align:right" autocomplete="off">' +
+      '<input id="pl-min" aria-label="Minimum price" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" class="pl-pn" autocomplete="off">' +
+      '<input id="pl-max" aria-label="Maximum price" placeholder="Max" value="' + Safe.esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" class="pl-pn" autocomplete="off">' +
       '<div class="appl-seg pl-seg" role="group" aria-label="View"><button type="button" class="appl-seg-btn' + (_plView === 'list' ? ' on' : '') + '" aria-pressed="' + (_plView === 'list' ? 'true' : 'false') + '" onclick="plSetView(\'list\')">List</button><button type="button" class="appl-seg-btn' + (_plView === 'pivot' ? ' on' : '') + '" aria-pressed="' + (_plView === 'pivot' ? 'true' : 'false') + '" onclick="plSetView(\'pivot\')">Pivot</button></div>' +
       '<select class="only-phone" aria-label="Sort by" onchange="plSortSel(this.value)">' + [['n|1', 'Product A-Z'], ['n|-1', 'Product Z-A'], ['cat|1', 'Category'], ['price|-1', 'Price high to low'], ['price|1', 'Price low to high']].map(function (o) {
         var p = o[0].split('|'); return '<option value="' + Safe.attr(o[0]) + '"' + (_plSortCol === p[0] && _plSortDir === +p[1] ? ' selected' : '') + '>' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select>' +
@@ -116,13 +116,13 @@ function _plListHtml(list, brand) {
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       '<td class="pl-ck" style="text-align:center"><input type="checkbox" ' + (sel ? 'checked' : '') + ' aria-label="Select ' + Safe.esc(p.n) + '" data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
-      '<td class="pl-nm" style="font-weight:600">' + Safe.esc(p.n) + (p.on === 0 ? ' <span class="tag">inactive</span>' : '') + '</td>' +
+      '<td class="pl-nm">' + Safe.esc(p.n) + (p.on === 0 ? ' <span class="tag">inactive</span>' : '') + '</td>' +
       '<td class="pl-ct">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
-      '<td class="pl-sp tx-xs tx-m" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + Safe.esc(spec) + '">' + Safe.esc(spec || '—') + '</td>' +
+      '<td class="pl-sp tx-xs tx-m" title="' + Safe.esc(spec) + '">' + Safe.esc(spec || '—') + '</td>' +
       '<td class="pl-un tx-xs tx-m">' + u + '</td>' +
-      '<td class="pl-pr" style="text-align:right">' + priceCell + '</td>' +
-      (!brand ? '<td class="pl-mn" data-l="Min" style="text-align:right">' + (st ? '₹' + fmt(st.min) : '—') + '</td><td class="pl-mx" data-l="Max" style="text-align:right">' + (st ? '₹' + fmt(st.max) : '—') + '</td>' : '') +
-      '<td class="pl-cv" style="text-align:center">' + (st ? '<span class="tag tA">' + Safe.num(st.cnt) + (brand ? '' : ' brands') + '</span>' : '<span class="tag tR">No price</span>') + '</td>' +
+      '<td class="pl-pr">' + priceCell + '</td>' +
+      (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmt(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmt(st.max) : '—') + '</td>' : '') +
+      '<td class="pl-cv">' + (st ? '<span class="tag tA">' + Safe.num(st.cnt) + (brand ? '' : ' brands') + '</span>' : '<span class="tag tR">No price</span>') + '</td>' +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openEditProductPrice', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
@@ -138,12 +138,12 @@ function _plPivotHtml(list, brand) {
     if (!ps || shown >= _plLimit) return;
     if (ps.length > _plLimit - shown) ps = ps.slice(0, _plLimit - shown);
     shown += ps.length;
-    rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '" style="padding:8px 12px;font-weight:700;font-size:13px">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + ' products)</span></td></tr>';
+    rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + ' products)</span></td></tr>';
     ps.forEach(function (p) {
       var st = _plStats(p.id, brand);
       rows += '<tr class="hov"><th scope="row" class="pl-pvn">' + Safe.esc(p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span></th>' +
-        cols.map(function (b) { return '<td style="padding:6px 8px;text-align:right">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '</td>'; }).join('') +
-        '<td class="tx-xs tx-m" style="padding:8px 10px;text-align:right;font-family:var(--mn)">' + (st ? '₹' + fmt(st.avg) : '') + '</td></tr>';
+        cols.map(function (b) { return '<td class="pl-pc">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '</td>'; }).join('') +
+        '<td class="tx-xs tx-m pl-avg">' + (st ? '₹' + fmt(st.avg) : '') + '</td></tr>';
     });
   });
   return '<div class="pm-wrap" style="overflow-x:auto"><table class="pl-pivot" style="min-width:600px"><thead><tr><th scope="col" class="pl-pvh" style="min-width:180px">Product</th>' + cols.map(function (b) { return '<th scope="col" style="text-align:right;min-width:100px">' + Safe.esc(b.n) + '</th>'; }).join('') + '<th scope="col" style="text-align:right">Avg</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -246,7 +246,7 @@ function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
   }).join('');
   openDlg('Edit prices - ' + p.n,
     '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">' + Safe.esc(p.n) + ' · ' + Safe.esc(p.cat || '') + ' · per ' + Safe.esc(p.unit || 'Nos') + '</span></div>' +
-    (p.spec || p.size ? '<div style="font-size:11.5px;color:var(--t3);margin-bottom:10px;padding:0 4px">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div>' : '') +
+    (p.spec || p.size ? '<div class="pe-spec">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div>' : '') +
     '<div class="mo-field-group">' + (rows || '<div class="p4 tx-m">No active brands.</div>') + '</div></div>',
     function () {
       var upd = Object.create(null), bad = [];
@@ -271,7 +271,7 @@ function openAddProductMo(existingId) { if (!_need('edit_masters')) return;
   var p = existingId ? gPr(existingId) : null, ab = aB(), cats = _catsAll();
   var priceFields = ab.map(function (b) {
     var v = p ? DB.prices[SU.priceKey(b.id, p.id)] : undefined;
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="width:120px;font-size:12px;font-weight:500">' + Safe.esc(b.n) + '</span><input type="text" inputmode="decimal" class="np-pr" aria-label="' + Safe.esc(b.n + ' price') + '" data-b="' + Safe.esc(b.id) + '" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="Price ₹" style="flex:1;text-align:right"></div>';
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="np-bl">' + Safe.esc(b.n) + '</span><input type="text" inputmode="decimal" class="np-pr" aria-label="' + Safe.esc(b.n + ' price') + '" data-b="' + Safe.esc(b.id) + '" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="Price ₹" style="flex:1;text-align:right"></div>';
   }).join('');
   openDlg(p ? 'Edit product: ' + p.n : 'Add Product',
     '<div class="mo-section"><div class="mo-field-group">' +
@@ -364,7 +364,7 @@ function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
   if (_srv() && !MastersSrv.plReady(plId)) { MastersSrv.plWith(plId, function () { openPricelistTpl(plId); }); return; }     // the prices of one list are read when it is opened
   var id = Safe.esc(pl.id), sc = pl.status === 'active' ? 'tT' : pl.status === 'expired' ? 'tR' : 'tA';
   openDlg('Pricelist: ' + pl.name,
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px"><div class="card p4" style="text-align:center"><div style="font-size:20px;font-weight:800;color:var(--A)">' + Object.keys(pl.prices || {}).length + '</div><div class="tx-xs tx-m">Prices</div></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px"><div class="card p4" style="text-align:center"><div class="pl-stat-v">' + Object.keys(pl.prices || {}).length + '</div><div class="tx-xs tx-m">Prices</div></div>' +
     '<div class="card p4" style="text-align:center"><span class="tag ' + sc + '">' + Safe.esc(pl.status || 'active') + '</span><div class="tx-xs tx-m mt1">Status</div></div></div>' +
     '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="tag tA">' + Safe.esc(pl.type || 'Standard') + '</span></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Created</span><span>' + Safe.esc(fmtDate(pl.created)) + '</span></div>' +
@@ -532,7 +532,7 @@ function printPricelist() { if (!_need('edit_masters')) return;
   var brand = _plBrandOk(), list = visibleProducts(), ab = aB();
   var tr = list.map(function (p, i) {
     var st = _plStats(p.id, brand);
-    var cover = st ? Safe.esc(st.cnt + ' brand' + (st.cnt > 1 ? 's' : '')) : '<span style="color:#c42424">Unpriced</span>';   // literal markup, no data
+    var cover = st ? Safe.esc(st.cnt + ' brand' + (st.cnt > 1 ? 's' : '')) : '<span class="unp">Unpriced</span>';   // literal markup, no data
     return '<tr><td class="c">' + Safe.num(i + 1) + '</td><td><b>' + Safe.esc(p.n) + '</b></td><td>' + Safe.esc(p.cat || '') + '</td><td>' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</td><td class="c">' + Safe.esc(p.unit || 'Nos') + '</td>' +
       '<td class="r"><b>' + (st ? '₹' + Safe.esc(fmt(st.avg)) : '—') + '</b></td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.min)) : '—') + '</td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.max)) : '—') + '</td><td class="c">' + cover + '</td></tr>';
   }).join('');
@@ -541,7 +541,7 @@ function printPricelist() { if (!_need('edit_masters')) return;
     '<title>' + Safe.esc((CO.name || '') + ' - Standard Price List') + '</title><style>' +
     'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}h1{font-size:20px;margin:0 0 2px}.sub{font-size:12px;color:#666;margin-bottom:16px}' +
     'table{width:100%;border-collapse:collapse}th{background:#f2f2f2;padding:7px 8px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:2px solid #ddd}td{padding:6px 8px;border-bottom:1px solid #e5e5e5}.r{text-align:right}.c{text-align:center}' +
-    '.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
+    '.unp{color:#c42424}.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
     '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + Safe.esc(_plCat) : '') + '</h1><div class="sub">' + Safe.esc(CO.name || '') + ' · ' + Safe.esc(CO.address || '') + ' · ' + Safe.esc(fmtDate(today())) + '</div></div>' +
     '<button class="no-print" id="pl-print-btn">Print / Save PDF</button></div>' +
     '<table><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Specification / Size</th><th>Unit</th><th class="r">Avg price</th><th class="r">Min</th><th class="r">Max</th><th class="c">Brands</th></tr></thead><tbody>' + tr + '</tbody></table>' +

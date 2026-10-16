@@ -333,11 +333,11 @@ t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scr
   var css = ['components.css', 'shell.css', 'app-estimator.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
   ok(/@media \(pointer: coarse\), \(max-width: 768px\)/.test(css), 'touch target media query');
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
-  ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px !important/.test(css) && /border-radius: 3\.5px !important/.test(css), 'visible 14px checkbox with radius 3.5');
+  ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px;/.test(css) && /border-radius: 3\.5px;/.test(css), 'visible 14px checkbox with radius 3.5');
   ok(/button\.xs\.bR \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
   ok(/button\.xs\.bR\[title="Delete"\]::before/.test(css), 'trash icon');
   ok(/--warn-text:/.test(css) && /--ok-text:/.test(css) && /--star-on:/.test(css), 'text-safe tokens');
-  ok(/\.hdr-preview \{ color-scheme: light/.test(css), 'header preview forces a light scheme');
+  ok(/\.hdr-preview, \.hdr-preview \* \{ color: var\(--odoo-body-color\)/.test(css) && !/\.hdr-preview[^}]*#[0-9a-fA-F]{3,6}/.test(css), 'header preview: white sheet, tokens only');
   ok(/no-repeat local/.test(css) && /no-repeat scroll/.test(css), 'scroll hint shadows');
   ok(/animation-timeline: scroll\(self inline\)/.test(css) && /--fade-l/.test(css), 'tab strip edge fade');
   ok(/table\.cards thead \{ display: none; \}/.test(css) && /table\.q-table tr \{ grid-template-columns/.test(css), 'phone card rows');

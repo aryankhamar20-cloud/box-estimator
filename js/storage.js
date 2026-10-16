@@ -237,7 +237,7 @@ function _showStaleBanner() {
     if (document.getElementById('tab-stale-banner')) return;
     var b = document.createElement('div');
     b.id = 'tab-stale-banner'; b.setAttribute('role', 'alert');
-    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#FFF3CD;color:#664D03;border-bottom:1px solid #FFE69C;font-size:13px;font-weight:600';
+    b.className = 'tab-stale';
     var t = document.createElement('span');
     t.textContent = 'Data changed in another tab. Reload to continue - changes made in this tab since then are NOT saved.';
     var btn = document.createElement('button');
@@ -553,14 +553,14 @@ function processImportText(text, fname) {
   risk.shrink.forEach(function (x) { riskKeys[x.key] = 1; }); risk.zero.forEach(function (k) { riskKeys[k] = 1; });
   var lines = SU.IMPORT_ENTITIES.map(function (k) {
     var now = cur[k] != null ? cur[k] : (DB[k] ? DB[k].length : 0), inFile = c[k] || 0, diff = inFile - now;
-    return '<tr' + (riskKeys[k] ? ' style="color:#B42318;font-weight:700"' : '') + '><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(now) + '</td><td class="td-r"><b>' + Safe.num(inFile) + '</b></td><td class="td-r">' + (diff === 0 ? '-' : (diff > 0 ? '+' : '') + Safe.num(diff)) + '</td></tr>';
+    return '<tr' + (riskKeys[k] ? ' class="imp-risk-row"' : '') + '><td>' + Safe.esc(k) + '</td><td class="td-r">' + Safe.num(now) + '</td><td class="td-r"><b>' + Safe.num(inFile) + '</b></td><td class="td-r">' + (diff === 0 ? '-' : (diff > 0 ? '+' : '') + Safe.num(diff)) + '</td></tr>';
   }).join('');
   var meta = res.data.meta || {};
   _pendingImportRisk = risk.needs ? risk : null;
-  var riskBox = !risk.needs ? '' : '<div class="notice" style="margin-bottom:10px;border-color:#B42318;background:#FEF3F2;color:#7A271A"><div><b>This file would remove data.</b> ' +
+  var riskBox = !risk.needs ? '' : '<div class="notice err" style="margin-bottom:10px"><div><b>This file would remove data.</b> ' +
     Safe.raw(risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ')) +      /* REVIEW triaged: every part is escaped or numeric */
     (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
-    '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
+    '<label class="imp-ack"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
   var body = riskBox + '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="mod-table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
       '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +
@@ -572,7 +572,7 @@ function processImportText(text, fname) {
 }
 function _issueList(title, list) {
   if (!list || !list.length) return '';
-  return '<div style="margin-top:10px;max-height:180px;overflow:auto"><div class="fw6 tx-sm">' + Safe.esc(title) + ' (' + list.length + ')</div><ul style="margin:4px 0 0 18px;font-size:12px">' +
+  return '<div style="margin-top:10px;max-height:180px;overflow:auto"><div class="fw6 tx-sm">' + Safe.esc(title) + ' (' + list.length + ')</div><ul class="issue-ul">' +
     list.slice(0, 100).map(function (w) { return '<li>' + Safe.esc(w) + '</li>'; }).join('') + (list.length > 100 ? '<li>... and ' + (list.length - 100) + ' more</li>' : '') + '</ul></div>';
 }
 function _showImportReport(title, errors, warnings) {
@@ -718,7 +718,7 @@ function _previewMastersCsv(kind, text, fname) {
   function rowsTable(list, cls) {
     if (!list.length) return '';
     return '<div class="fw6 tx-sm" style="margin-top:10px">' + (cls === 'err' ? 'Problems' : 'Warnings') + ' (' + list.length + ')</div>' +
-      '<table class="mod-table" style="font-size:12px"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
+      '<table class="mod-table tx-xs"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
       list.slice(0, 200).map(function (x) { return '<tr><td>' + Safe.esc(x.row) + '</td><td>' + Safe.esc(x.msg) + '</td></tr>'; }).join('') +
       (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
   }
@@ -830,7 +830,7 @@ function rDataSettings() {
       }).join('')) +
     (side.length ? settingsCard('Safety copies in this browser', 'Kept automatically before an import; delete them when you no longer need them.',
       side.map(function (s) {
-        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" style="font-size:12px;word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
+        return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t tx-xs" style="word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
           '<div class="appl-row-r"><button class="xs" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
       }).join('')) : '');
 }
