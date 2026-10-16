@@ -247,6 +247,8 @@ async function bounceTour(who, rounds) {
       var a = await active(p);
       check('UI switch', who + ': switch #' + (r * 2 + (c === 2 ? 1 : 2)) + ' to company ' + c + ' (UI, store, server and header agree)',
         a.ui === String(c) && a.store === String(c) && a.hdr === CO_NAME[c] && (await serverActive(p)) === String(c), JSON.stringify(a));
+      var figs = await p.evaluate(function () { return { dash: SrvSales.dash && SrvSales.dash.quotes && SrvSales.dash.quotes.total, list: DB.quotes.length }; });
+      check('data isolation', who + ': company ' + c + ' dashboard total and quote list agree with that company (' + (c === 1 ? 2 : 1) + ' quote' + (c === 1 ? 's' : '') + '): ' + JSON.stringify(figs), figs.dash === (c === 1 ? 2 : 1) && figs.list === figs.dash, JSON.stringify(figs));
       await tour(p, c, who + ' after switching to company ' + c + ' (round ' + (r + 1) + ')', { expect: expect(c) });
     }
   }
@@ -664,17 +666,94 @@ test('signout-signin', async function () {
   await ctx.close();
 });
 
+
+/* 10 ─ the places people forget: print, share, CSV, search, palette, tips, the public Demo page -------------------------------- */
+test('forgotten-places', async function () {
+  var s = await launchAs('admin'), p = s.page;
+  await p.evaluate(function () {
+    window.__written = []; window.__urls = []; window.__dl = []; window.__blobs = [];
+    window.open = function (u) { window.__urls.push(String(u)); return { closed: false, focus: function () {}, print: function () {}, document: { open: function () {}, write: function (h) { window.__written.push(String(h)); }, close: function () {} } }; };
+    var oc = URL.createObjectURL; URL.createObjectURL = function (b) { window.__blobs.push(b); return oc.call(URL, b); };
+    window.downloadFile = function (n, t) { window.__dl.push({ n: n, t: String(t) }); };
+  });
+  var tips = {};
+  for (var round = 0; round < 2; round++) {
+    for (var c of [1, 2]) {
+      if ((await active(p)).ui !== String(c)) await uiSwitch(p, c);
+      var other = 'ZZC' + (c === 1 ? 2 : 1), own = 'ZZC' + c, tag = ' (company ' + c + ', round ' + (round + 1) + ')';
+      var qid = await p.evaluate(function () { return DB.quotes[0].id; });
+      await p.evaluate(function () { window.__written.length = 0; window.__dl.length = 0; window.__blobs.length = 0; });
+      // print: letterhead of the ACTIVE company
+      await p.evaluate(function (id) { return new Promise(function (r) { SrvSales.openFresh(id, function (fq) { printQuote(null, false, quoteView(fq, { useStored: true })); r(); }); }); }, qid);
+      var html = (await p.evaluate(function () { return window.__written.join('\n'); }));
+      check('settings/profile', 'print' + tag + ': the letterhead carries this company\'s tagline and address' + (c === 1 ? ' and its logo' : ' and no logo'),
+        html.indexOf(own + ' Tagline') >= 0 && html.indexOf(own + ' Street 1') >= 0 && (c === 1 ? /<img[^>]+data:image/.test(html) : !/<img[^>]+data:image/.test(html)), html.length + ' chars; has tagline ' + (html.indexOf(own + ' Tagline') >= 0));
+      check('data isolation', 'print' + tag + ': nothing of the other company on the printout', html.indexOf(other) < 0, html.match(new RegExp('.{0,40}' + other + '.{0,30}')));
+      // share text
+      await p.evaluate(function (id) { shareQuote(id); }, qid); await sleep(250);
+      var share = await p.evaluate(function () { var e = document.getElementById('share-msg'); return e ? e.value : ''; });
+      await p.evaluate(function () { shareViaWhatsApp(); });
+      var url = await p.evaluate(function () { return decodeURIComponent(window.__urls[window.__urls.length - 1] || ''); });
+      check('settings/profile', 'share text' + tag + ' names this company and phone, none of the other', share.length > 20 && share.indexOf(other) < 0 && url.indexOf(other) < 0 && /wa\.me/.test(url) && share.indexOf('+91 9' + c + '00000000') >= 0, share.slice(0, 160));
+      await p.evaluate(function () { closeMo(); });
+      // CSV downloads
+      await p.evaluate(function () { exportQuotesCSV(); });
+      await showPage(p, 'customers'); await p.evaluate(function () { exportCustomersCSV(); }); await sleep(900);
+      await showPage(p, 'price'); await p.evaluate(function () { exportPriceCSV(); }); await sleep(500);
+      await showPage(p, 'invoices'); await p.evaluate(function () { exportInvoicesCSV(); }); await sleep(300);
+      await showPage(p, 'purchase'); await p.evaluate(function () { exportPurchaseCSV(); }); await sleep(300);
+      var files = await p.evaluate(async function () {
+        var out = window.__dl.map(function (d) { return { n: d.n, t: d.t }; });
+        for (var b of window.__blobs) { try { out.push({ n: 'blob', t: await b.text() }); } catch (e) { /* ignore */ } }
+        return out;
+      });
+      var bad = files.filter(function (f) { return f.t.indexOf(other) >= 0; }).map(function (f) { return f.n; });
+      check('export/backup', 'CSV exports' + tag + ': ' + files.length + ' files (' + files.map(function (f) { return f.n; }).join(', ') + '), none holds a row of the other company', files.length >= 3 && bad.length === 0, 'foreign rows in ' + bad.join(','));
+      check('export/backup', 'CSV exports' + tag + ': the quotes / customers files hold this company\'s own rows', files.some(function (f) { return f.t.indexOf(own + ' Customer') >= 0; }), files.map(function (f) { return f.n + ':' + f.t.length; }).join(','));
+      await showPage(p, 'dash');
+      // global search and the command palette
+      var gs = await p.evaluate(function () { try { return JSON.stringify(gSearch('ZZC', 'all')); } catch (e) { return 'ERR ' + e.message; } });
+      check('data isolation', 'global search for "ZZC"' + tag + ' finds this company only', gs.indexOf(own) >= 0 && gs.indexOf(other) < 0 && gs.indexOf('ERR') !== 0, gs.slice(0, 200));
+      await p.evaluate(function () { openCmdPal(); var i = document.getElementById('cmd-input'); i.value = 'ZZC'; renderCmdResults('ZZC'); }); await sleep(300);
+      var cmd = await p.evaluate(function () { return document.body.innerText; });
+      check('data isolation', 'command palette for "ZZC"' + tag + ' shows this company only', cmd.indexOf(own) >= 0 && cmd.indexOf(other) < 0, cmd.match(new RegExp('.{0,30}' + other + '.{0,30}')));
+      await p.evaluate(function () { closeCmdPal(); });
+      // recently viewed
+      await p.evaluate(function () { toggleRecentPanel(); }); await sleep(150);
+      var rec = await p.evaluate(function () { var d = document.getElementById('recent-dd'); return d ? d.innerText : ''; });
+      check('storage', 'Recently viewed' + tag + ' lists pages only, no company data', !/ZZC/.test(rec), rec.slice(0, 120));
+      await p.evaluate(function () { toggleRecentPanel(); });
+      // (i) tips and the header
+      var info = await p.evaluate(function () { return { n: document.querySelectorAll('.info-i').length, hdr: document.getElementById('hd-company-name').textContent.trim() }; });
+      tips[c] = tips[c] || info.n;
+      var tip = '';
+      if (info.n) { var pt = await p.evaluate(function () { var all = document.querySelectorAll('#cnt .info-i'); for (var i = 0; i < all.length; i++) { var r = all[i].getBoundingClientRect(); if (r.width > 2 && r.height > 2 && r.top > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } return null; }); if (pt) await p.mouse.move(pt.x, pt.y); await sleep(450); tip = await p.evaluate(function () { var t = document.querySelector('.info-pop'); return t ? t.innerText : ''; }); await p.mouse.move(5, 5); }
+      check('UI switch', '(i) icons' + tag + ': ' + info.n + ' on the dashboard, the same count each time, the tip opens, header says "' + info.hdr + '"', info.n > 5 && info.n === tips[c] && tip.length > 10 && !/ZZC/.test(tip) && info.hdr === CO_NAME[c], JSON.stringify(info) + ' tip=' + tip.slice(0, 60));
+    }
+  }
+  check('UI switch', 'no page error', p.__errors.length === 0, p.__errors.join(' | '));
+  await s.ctx.close();
+  // the public Demo & instructions page: no session needed, no company data, no API call
+  var ctx2 = await newContext(), pg = await ctx2.newPage(), api = [];
+  pg.on('request', function (r) { if (/\/api\//.test(r.url())) api.push(r.url()); });
+  await pg.goto(BASE + '/manual.html', { waitUntil: 'networkidle0', timeout: 30000 });
+  var mt = await pg.evaluate(function () { return document.body.innerText; });
+  check('data isolation', 'the public Demo & instructions page shows no company data and calls no API (' + mt.length + ' chars, ' + api.length + ' API calls)', mt.length > 500 && !/ZZC|Mock Solar|Mock Power/.test(mt) && api.length === 0, api.join(',') + mt.match(/.{0,30}ZZC.{0,30}/));
+  await ctx2.close();
+});
+
 /* ---------------------------------------------------------------- run */
 (async function () {
   var started = Date.now();
   await ensureMock();
-  await seedAll();
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 180000, args: ['--no-sandbox'] });
   var failedToRun = 0;
   try {
     for (var t of TESTS) {
       if (ONLY && ONLY.indexOf(t.name) < 0) continue;
       console.log('\n== ' + t.name);
+      try { await fetch(BASE + '/api/_mock/reset', { method: 'POST' }); await seedAll(); }      // every test starts from the same two companies and a clear sign-in throttle
+      catch (e) { failedToRun++; check('harness', t.name + ' could be set up', false, e && e.message); continue; }
       try { await t.fn(); } catch (e) { failedToRun++; check('harness', t.name + ' ran to the end', false, e && e.stack ? e.stack.split('\n').slice(0, 3).join(' / ') : e); }
     }
   } finally {

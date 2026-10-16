@@ -194,7 +194,7 @@ var events = [];    // {pos, kind:'std'|'create'|'drop'|'rls', ...}
       var c = e.name.replace(e.table + '_', ''); delete t.policies[c];
     } else if (e.kind === 'create') {
       var cmds = e.cmd === 'all' ? ['select', 'insert', 'update', 'delete'] : [e.cmd];
-      cmds.forEach(function (c) { t.policies[c] = (e.using || e.check || '').replace(/\s+/g, ' ').trim(); });
+      cmds.forEach(function (c) { var ex = (e.using || e.check || '').replace(/\s+/g, ' ').trim(); t.policies[c] = (e.cmd === 'all' && t.policies[c]) ? '(' + t.policies[c] + ') OR (' + ex + ')' : ex; });      // policies of one command are OR-ed
       if (e.cmd === 'update' && e.check) t.policies.update = (e.using || '').replace(/\s+/g, ' ') + '  WITH CHECK ' + e.check.replace(/\s+/g, ' ');
     }
   });
