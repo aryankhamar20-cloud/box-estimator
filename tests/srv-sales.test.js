@@ -411,6 +411,83 @@ t('company isolation: a quote of company 1 is not in company 2, numbers start ag
   void q;
 });
 
+t('company switch with an unsaved estimate: the draft stays in the company it was typed in (never in the new one), and the new company is not offered it (QA-1 2026-10-16)', async function () {
+  var a = await browser('admin');
+  startEstimate(a, { title: 'Half done in company 1', customer: 'Company One Customer' });
+  eq(a.run('_bldDirty()'), true, 'there is unsaved work');
+  var loads0 = a.run('MastersSrv.state.loaded');
+  await a.run('serverSwitchCompany("2")');
+  await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '2' && a.run('SrvSales.ready') === true; }, 'switched to company 2');
+  await sleep(400);
+  eq(Object.keys(M.state().data[2].drafts || {}).length, 0, 'company 2 holds no draft: the estimate of company 1 was NOT written into its draft slot');
+  eq(Object.keys(M.state().data[1].drafts || {}).length, 1, 'company 1 keeps the draft (it was typed there)');
+  eq(Object.keys(a.store).filter(function (k) { return /_draft/.test(k); }).length, 0, 'no local copy of it stays in the browser (the server has it)');
+  ok(/Company One Customer/.test(JSON.stringify(M.state().data[1].drafts)), 'with the customer of company 1');
+  await H.shim(a, loads0);
+  a.run('checkDraftRestore()'); await sleep(400);
+  ok(String(a.run('document.getElementById("mo-b") ? document.getElementById("mo-b").innerHTML : ""')).indexOf('Company One Customer') < 0, 'company 2 does not offer the estimate of company 1');
+  ok(String(a.run('document.getElementById("mo-b") ? document.getElementById("mo-b").innerHTML : ""')).indexOf('was not saved') < 0, 'no "unsaved draft" prompt in company 2');
+  eq(a.run('BLD.customer'), '', 'the builder of company 2 is empty');
+  // back in company 1 the draft is offered again
+  loads0 = a.run('MastersSrv.state.loaded');
+  await a.run('serverSwitchCompany("1")');
+  await H.shim(a, loads0);
+  await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '1'; }, 'back in company 1');
+  a.run('_draftChecked = false; checkDraftRestore()');
+  await waitFor(function () { return String(a.run('document.getElementById("mo-b") ? document.getElementById("mo-b").innerHTML : ""')).indexOf('Company One Customer') >= 0; }, 'company 1 offers its own draft');
+});
+
+t('a draft that is already in the slot of another company (written by an older version) is never offered or restored', async function () {
+  var a = await browser('admin');
+  startEstimate(a, { title: 'Pretend this came from company 1', customer: 'Foreign Draft Customer' });
+  a.run('BLD._cid = "1"; autoSaveNow()');
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts || {}).length === 1; }, 'draft in company 1');
+  var loads0 = a.run('MastersSrv.state.loaded');
+  await a.run('serverSwitchCompany("2")');
+  await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '2' && a.run('SrvSales.ready') === true; }, 'switched');
+  await H.shim(a, loads0);
+  // plant the old behaviour: company 1's estimate sitting in company 2's slot
+  var d1 = M.state().data[1].drafts, k1 = Object.keys(d1)[0], rec = JSON.parse(JSON.stringify(d1[k1]));
+  var tok = a.run('Store.session.csrf');
+  var put = await a.jar(base + '/api/drafts/new', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': tok, 'X-Estimator-Company': '2' }, body: JSON.stringify({ payload: rec.payload }) });
+  eq(put.status, 200, 'planted');
+  a.run('_draftChecked = false; checkDraftRestore()'); await sleep(500);
+  ok(String(a.run('document.getElementById("mo-b") ? document.getElementById("mo-b").innerHTML : ""')).indexOf('Foreign Draft Customer') < 0, 'the estimate of company 1 is not offered in company 2');
+});
+
+t('sign-out leaves nothing of the company in the page or in the browser store: memory wiped, the half-done estimate is on the server (not in localStorage) (QA-1 2026-10-16)', async function () {
+  var a = await browser('manager');
+  await savedQuote(a, { customer: 'Leftover Customer One' });
+  startEstimate(a, { title: 'Half done before sign-out', customer: 'Leftover Customer Two' });
+  ok(a.run('DB.quotes.length') > 0 && a.run('DB.brands.length') > 0, 'there is data in memory');
+  a.run('userLogout()');
+  await waitFor(function () { return Object.keys(M.state().data[1].drafts || {}).length === 1; }, 'the estimate reached the server before the session ended');
+  await sleep(300);
+  eq(a.run('CURRENT_USER'), null, 'signed out');
+  eq(a.run('DB.quotes.length'), 0, 'quotes wiped from memory'); eq(a.run('DB.customers.length'), 0, 'customers wiped'); eq(a.run('DB.activity.length'), 0, 'activity wiped');
+  eq(a.run('Object.keys(DB.prices || {}).length'), 0, 'prices wiped'); eq(a.run('DB.brands.length'), 0, 'brands wiped');
+  eq(a.run('BLD.boms.length'), 0, 'the builder is empty'); eq(a.run('BLD.customer'), '');
+  eq(a.run('SrvSales.dash'), null, 'dashboard figures wiped');
+  ok(!/Leftover/.test(JSON.stringify(a.store)), 'no customer text in the browser store: ' + Object.keys(a.store).join(','));
+  ok(!Object.keys(a.store).some(function (k) { return /_draft/.test(k); }), 'no local draft copy: the server has it');
+});
+
+t('the company a person used last is remembered per person: the next person on the same browser does not start in it (QA-1 2026-10-16)', async function () {
+  var a = await browser('admin');
+  await a.run('serverSwitchCompany("2")');
+  await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '2'; }, 'admin in company 2');
+  a.run('userLogout()'); await sleep(300);
+  await H.signIn(a, 'manager');
+  await waitFor(function () { return a.run('CURRENT_USER') !== null && a.run('SrvSales.ready') === true; }, 'manager in');
+  eq(a.run('CURRENT_COMPANY_ID'), '1', 'the manager starts in the first company, not in the admin\'s last one');
+  await a.run('serverSwitchCompany("2")');
+  await waitFor(function () { return a.run('CURRENT_COMPANY_ID') === '2'; }, 'manager in company 2');
+  a.run('userLogout()'); await sleep(300);
+  await H.signIn(a, 'manager');
+  await waitFor(function () { return a.run('CURRENT_USER') !== null && a.run('SrvSales.ready') === true; }, 'manager in again');
+  eq(a.run('CURRENT_COMPANY_ID'), '2', 'the same person returns to their own last company');
+});
+
 t('stale tab: a company switch in another tab makes a save fail with the server sentence instead of saving into the wrong company', async function () {
   var a = await browser('admin');
   startEstimate(a);

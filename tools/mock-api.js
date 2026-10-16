@@ -149,10 +149,21 @@ function createServer(opts) {
     if (co && !co.is_active) list = list.filter(function (p) { return ARCHIVED_DROPS.indexOf(p) < 0; });
     return list;
   }
+  /* like Session::setCompanies(): a session whose company is no longer one the person opens (membership taken away, company list changed) moves to the first
+     active company of the fresh list (else the first one, else none). Called wherever the company list is answered, so a reload recovers instead of failing. */
+  function repickCompany(u, sess) {
+    if (!sess || !sess.s) return;
+    var mine = state.companies.filter(function (c) { return u.role === 'admin' ? true : u.companies.indexOf(c.id) >= 0; });
+    if (mine.some(function (c) { return c.id === sess.s.companyId; })) return;
+    var next = mine.filter(function (c) { return c.is_active; })[0] || mine[0];
+    sess.s.companyId = next ? next.id : null;
+  }
   function profileOf(u, sess) {
+    repickCompany(u, sess);
     return { id: u.id, email: u.email, full_name: u.full_name, name: u.full_name || u.email, role: u.role, can_see_cost: canCost(u), permissions: permsFor(u, sess), active_company_id: sess ? sess.s.companyId : null, csrf_token: sess ? sess.s.csrf : undefined };
   }
   function companiesShape(u, sess) {                    /* {active, companies:[{id,name,is_active,archived,role}], can_manage}: one role per person, shown on every company */
+    repickCompany(u, sess);
     var list = state.companies.filter(function (c) { return u.role === 'admin' ? true : u.companies.indexOf(c.id) >= 0; })
       .map(function (c) { return { id: c.id, name: c.name, is_active: c.is_active, archived: !c.is_active, role: u.role }; });
     return { active: sess.s.companyId, companies: list, can_manage: u.role === 'admin' };

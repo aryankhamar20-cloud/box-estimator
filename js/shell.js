@@ -89,7 +89,7 @@
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
       return '<button type="button" class="o_app o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
         '<span class="o_app_icon o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
-        '<span class="o_caption o-app-name">' + escH(a.name) + '</span></button>';
+        '<span class="o_caption o-app-name" title="' + escH(a.name) + '">' + escH(a.name) + '</span></button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
@@ -349,6 +349,7 @@
   if (typeof window.go === 'function') {
     var _go = window.go;
     window.go = function (pg) {
+      var keep = null; try { keep = focusKey(pg); } catch (e0) { keep = null; }   /* the page is drawn again in place: remember what had the focus (see focusKey) */
       var r = _go.apply(this, arguments);
       try {
         var cnt = $('cnt');
@@ -359,6 +360,7 @@
         }
         syncShell(pg);
         restoreTabFocus();
+        if (keep) restoreFocusKey(keep);
         var eq = editingQuote(), t = $('tbt');
         if (eq && t) { t.textContent = currentTitle(pg); document.title = t.textContent + ' — Box Estimator'; }
         window._bcRender();
@@ -589,6 +591,38 @@
     var lists = arr(document.querySelectorAll('#cnt [role="tablist"]')), list = t.closest('[role="tablist"]');
     if (list && lists.indexOf(list) >= 0) pendingTab = { l: lists.indexOf(list), i: tabsOf(list).indexOf(t) };
   }, true);
+  /* An action on a list (Send quote, a status change, Archive ...) draws the page again in place, which removes the button that had the keyboard focus:
+     the focus fell to the top of the page and the person had to Tab through the whole header again. focusKey() records what had the focus before a redraw of
+     the SAME page, restoreFocusKey() puts it back on the same control (same id, or the same row and label), else on the first control of the row, else on the
+     page content (tabindex -1). Text fields are left alone (typing in a search box has its own rule in js/app.js, _osbRestoreFocus). */
+  var ROW_ATTRS = ['data-qid', 'data-id', 'data-cid', 'data-iid', 'data-pid', 'data-uid'];
+  function focusKey(pg) {
+    var ae = document.activeElement, cnt = $('cnt');
+    if (!ae || ae === document.body || !cnt || !cnt.contains(ae)) return null;
+    if (typeof PAGE === 'undefined' || PAGE !== pg) return null;                 /* only the same page: a real navigation has its own rules */
+    if (/^(INPUT|TEXTAREA)$/.test(ae.tagName) && !/^(checkbox|radio|button|submit)$/.test(ae.type || '')) return null;
+    if (ae === cnt) return null;
+    var k = { id: ae.id || '', tag: ae.tagName, label: (ae.getAttribute('aria-label') || ae.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60), cls: String(ae.className || '').split(' ')[0] };
+    var row = ae.closest('[' + ROW_ATTRS.join('],[') + ']');
+    if (row) for (var i = 0; i < ROW_ATTRS.length; i++) { var v = row.getAttribute(ROW_ATTRS[i]); if (v !== null) { k.rowAttr = ROW_ATTRS[i]; k.rowVal = v; break; } }
+    return k;
+  }
+  function restoreFocusKey(k) {
+    var cnt = $('cnt'); if (!cnt) return;
+    var ae = document.activeElement; if (ae && ae !== document.body && cnt.contains(ae)) return;        /* something already took the focus: leave it */
+    var el = k.id ? document.getElementById(k.id) : null;
+    if (!el && k.rowAttr) {
+      var rows = arr(cnt.querySelectorAll('[' + k.rowAttr + ']')).filter(function (r) { return r.getAttribute(k.rowAttr) === k.rowVal; });
+      var row = rows[0];
+      if (row) {
+        var ctl = arr(row.querySelectorAll('button, a[href], select, input, [tabindex="0"]')).filter(function (c) { return c.getClientRects().length > 0; });
+        el = ctl.filter(function (c) { return c.tagName === k.tag && (c.getAttribute('aria-label') || c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) === k.label; })[0] || ctl[0] || (row.tabIndex >= 0 ? row : null);
+      }
+    }
+    if (!el || el.getClientRects().length === 0) el = cnt;
+    try { el.focus({ preventScroll: true }); } catch (e) { /* the page keeps working without the focus */ }
+  }
+
   function restoreTabFocus() {
     var p = pendingTab; pendingTab = null; if (!p) return;
     var list = arr(document.querySelectorAll('#cnt [role="tablist"]'))[p.l]; if (!list) return;

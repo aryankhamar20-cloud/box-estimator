@@ -92,7 +92,7 @@
     COMPANIES = s.companies.map(function (c) { return { id: c.id, name: c.name, archived: !c.is_active, tagline: '', address: '', phone: '', email: '', gstin: '', logoData: '' }; });
     USERS = []; _usersState = 'server';
     var user = { id: String(s.profile.id), name: s.profile.full_name || s.profile.email, email: s.profile.email, role: s.role, companyIds: ids, color: '', server: true, permissions: s.permissions.slice() };
-    var want = ''; try { want = localStorage.getItem('ms_last_company') || ''; } catch (e) { want = ''; }
+    var want = _lastCompanyGet(user.id);
     var p = Promise.resolve();
     if (want && want !== s.activeCompanyId && ids.indexOf(want) >= 0) p = Store.switchCompany(want).catch(function () { /* stay on the server's company */ });
     return p.then(function () {
@@ -207,6 +207,7 @@
     _draftChecked = false;
     try { _closeOverlays(); } catch (e) { /* ignore */ }
     CURRENT_USER = null;
+    try { _wipeSessionMemory(); } catch (e) { /* ignore */ }
     closeMustChange(true);
     showServerLogin(Store.SESSION_ENDED + (kept ? ' Your unsaved estimate was kept as a draft.' : ''), 'warn');
   }
@@ -392,7 +393,10 @@
   function serverSwitchCompany(cid) {
     if (typeof closeCompanyDropdown === 'function') closeCompanyDropdown();
     return Store.guard('switch-company', function () {
-      return Store.switchCompany(cid).then(refreshPermissions).then(function () { _doSwitchCompany(cid); });
+      /* the unsaved estimate is written (local + server draft) while the store still shows ITS company; after the switch the store shows the new one */
+      try { if (typeof _stashBuilder === 'function') _stashBuilder(); } catch (e) { /* the local draft is the fallback */ }
+      var settled = (typeof SrvSales !== 'undefined' && SrvSales && typeof SrvSales.draftSettled === 'function') ? SrvSales.draftSettled() : Promise.resolve();
+      return settled.then(function () { return Store.switchCompany(cid); }).then(refreshPermissions).then(function () { _doSwitchCompany(cid); });
     }).catch(function (e) { if (e && !e.toasted) toast(Store.messageFor(e), 'error'); });
   }
 

@@ -242,4 +242,17 @@
     o['gst @ ' + r + '%'] = 'GST at ' + r + '%, worked out once on the taxable amount and shown separately from the price.';
     forPages(VIEW_ANY, o);
   });
+  /* Roles without cost (a user): the same labels, worded without cost or markup. js/info.js reads "nocost|<key>" first for such a role (QA-2: the full tips told a user
+     that the sell rate is "the cost rate plus markup"). */
+  I.add({
+    'nocost|quick start': 'Start an estimate in one step: choose a box template and a brand, and the builder opens with the parts and their prices already filled in.',
+    'nocost|estimate wizard — pricing & terms': 'Step 3 of 4. Set freight, other charges, discount, GST and the customer terms. The summary shows the total as you type.',
+    'nocost|added to quote': 'The boxes in this quote so far. You can rename a box and set how many boxes you quote.',
+    'nocost|sell ₹': 'The selling amount of this row: quantity times the sell rate.',
+    'nocost|total selling (boms)': 'The selling amount of all boxes together, before freight, other charges, discount and GST.',
+    'nocost|unit sell': 'The selling price of ONE box: its part prices added up.',
+    'nocost|quote summary': 'The live total of this quote: subtotal, charges, GST, round-off and NET PAYABLE.',
+    'nocost|sell rate ₹': 'The selling price of one unit of the part.',
+    'nocost|unit price ₹': 'The price in rupees for ONE unit of the product from this brand, before GST.'
+  });
 })(typeof window !== 'undefined' ? window : this);

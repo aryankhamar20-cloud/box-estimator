@@ -27,16 +27,22 @@
       if (key && typeof map[k] === 'string' && map[k].trim()) TIPS[key] = map[k].trim();
     });
   }
-  function lookup(text, page) {
+  function lookup(text, page, noCost) {
     var k = norm(text);
     if (!k) return null;
     var p = page ? norm(page) : '';
+    var g = k.replace(/\d+(?:[.,]\d+)?/g, '#');            // "GST @ 18%" -> "gst @ #%", "Discount (5%)" -> "discount (#%)": one tip serves every number
+    if (noCost) {                                           // a role that may not see cost / markup reads the "nocost|" variant of a tip first (QA-2: tips told a user about "cost plus markup")
+      if (p && TIPS['nocost|' + p + '|' + k]) return TIPS['nocost|' + p + '|' + k];
+      if (TIPS['nocost|' + k]) return TIPS['nocost|' + k];
+      if (g !== k) { if (p && TIPS['nocost|' + p + '|' + g]) return TIPS['nocost|' + p + '|' + g]; if (TIPS['nocost|' + g]) return TIPS['nocost|' + g]; }
+    }
     if (p && TIPS[p + '|' + k]) return TIPS[p + '|' + k];
     if (TIPS[k]) return TIPS[k];
-    var g = k.replace(/\d+(?:[.,]\d+)?/g, '#');            // "GST @ 18%" -> "gst @ #%", "Discount (5%)" -> "discount (#%)": one tip serves every number
     if (g !== k) { if (p && TIPS[p + '|' + g]) return TIPS[p + '|' + g]; if (TIPS[g]) return TIPS[g]; }
     return null;
   }
+  function noCostRole() { try { return typeof _canViewCost === 'function' && !_canViewCost(); } catch (e) { return false; } }
   function labelOf(el) {
     // the text a person can SEE: text nodes whose element is displayed, without our own button, screen-reader-only helpers and form controls
     var out = '', w = root.document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */, null), n;
@@ -67,7 +73,7 @@
       if (explicit === '') { el.__infoDone = true; continue; }
       var label = labelOf(el);
       if (!label || label.length > 80) continue;
-      var tip = lookup(explicit != null ? explicit : label, page);
+      var tip = lookup(explicit != null ? explicit : label, page, noCostRole());
       if (!tip) continue;
       var b = root.document.createElement('button');
       b.type = 'button'; b.className = 'o_info_btn'; b.setAttribute('aria-label', 'About ' + label); b.setAttribute('aria-expanded', 'false');

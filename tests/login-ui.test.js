@@ -276,16 +276,20 @@ t('user menu in server mode: name, role + email, Change password, Sign out (no "
   });
 });
 t('company switch: the server accepts first, then the screen follows; the last used company is opened at sign-in when allowed; a company the user cannot open is refused before any request', function () {
-  var E = serverEnv();
-  E.store.ms_last_company = '2';
+  var E = serverEnv(), uid;
   return signIn(E, 'manager').then(function () {
+    uid = E.run('CURRENT_USER.id');
+    E = serverEnv();
+    E.store.ms_last_company = uid + '|2';              /* remembered per person (QA-1 2026-10-16): "<person>|<company>" */
+    return signIn(E, 'manager');
+  }).then(function () {
     eq(E.run('CURRENT_COMPANY_ID'), '2', 'last used company'); eq(E.run('Store.session.activeCompanyId'), '2');
     ok(E.seen.some(function (s) { return /companies\/switch$/.test(s.url); }), 'the switch went through the server');
     eq(E.text('hd-company-name'), 'Mock Power Co');
     E.seen.length = 0; E.run('switchCompany("1")');
     return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '1'; }, 'switch back');
   }).then(function () {
-    eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, '1'); eq(E.text('hd-company-name'), 'Mock Solar Pvt Ltd', 'header follows the switch');
+    eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, uid + '|1'); eq(E.text('hd-company-name'), 'Mock Solar Pvt Ltd', 'header follows the switch');
     ok(E.toasts().some(function (m) { return /Switched to: Mock Solar/.test(m); }));
     return signIn(serverEnv(), 'user');
   }).then(function () {

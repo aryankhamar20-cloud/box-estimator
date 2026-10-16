@@ -187,7 +187,7 @@ function _doSwitchCompany(cid) {
   _closeOverlays();
   var _kept = _stashBuilder();            // an unsaved estimate goes to THIS company's draft slot before the company changes
   CURRENT_COMPANY_ID = cid;
-  try { localStorage.setItem('ms_last_company',cid); } catch(e){}
+  _lastCompanySet(cid);
   loadCoFromCompany(cid); restoreDB();
   _loadServerData();                       // server mode: read the new company's server data
   _resetBuilder();                         // nothing of the old company's estimate, counters or autosave survives
@@ -320,6 +320,19 @@ function _userCan(action) {
   /* role 'user': can view and quote, never sees cost price, markup or cost totals (D-COST). 'view_cost' is admin/manager only. */
   return action==='view'||action==='quote';
 }
+/* Server mode: nothing of the company that was open stays in the page after sign-out or when the session ended (lists, prices, profile, dashboard
+   figures, the screen behind the login). The next person gets their own data from the server (QA-1 2026-10-16). */
+function _wipeSessionMemory() {
+  try { if (typeof Store !== 'undefined' && Store.invalidate) Store.invalidate(); } catch (e) { /* ignore */ }
+  try { _resetDBCollections(); _blankServerKeys(); } catch (e) { /* ignore */ }
+  try {
+    if (window._CO_DEFAULTS) Object.keys(window._CO_DEFAULTS).forEach(function (k) { CO[k] = window._CO_DEFAULTS[k]; });
+    ['name','tagline','address','phone','email','website','bankName','bank','ifsc','upi','city','gstin','logoData'].forEach(function (k) { CO[k] = ''; });
+  } catch (e) { /* ignore */ }
+  try { if (typeof SrvSales !== 'undefined' && SrvSales.wipe) SrvSales.wipe(); } catch (e) { /* ignore */ }
+  try { if (typeof MastersSrv !== 'undefined' && MastersSrv.wipe) MastersSrv.wipe(); } catch (e) { /* ignore */ }
+  try { var cnt = document.getElementById('cnt'); if (cnt) cnt.innerHTML = ''; } catch (e) { /* ignore */ }
+}
 function userLogout() {
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
   _resetBuilder();
@@ -327,9 +340,27 @@ function userLogout() {
   _closeOverlays();
   CURRENT_USER=null;
   try{localStorage.removeItem('ms_session');}catch(e){}
-  if (_serverMode() && typeof serverSignOut === 'function') serverSignOut();      // tell the server (the session cookie dies there)
   var app=document.getElementById('app'); if(app) app.style.display='none';
+  if (_serverMode()) {
+    _wipeSessionMemory();
+    /* the half-done estimate is saved on the server first (then its local copy is removed); only then the session is ended */
+    var settled = (typeof SrvSales !== 'undefined' && SrvSales.draftSettled) ? SrvSales.draftSettled() : Promise.resolve();
+    var finish = function () { if (typeof serverSignOut === 'function') serverSignOut(); showLoginScreen(); };      // tell the server (the session cookie dies there)
+    settled.then(finish, finish);
+    return;
+  }
   showLoginScreen();
+}
+/* the company a person used last: remembered PER PERSON in server mode ("<person>|<company>"), so the next person on this browser does not start in it */
+function _lastCompanyGet(uid) {
+  var raw = ''; try { raw = localStorage.getItem('ms_last_company') || ''; } catch (e) { return ''; }
+  if (!_serverMode()) return raw;
+  var i = raw.indexOf('|');
+  return (i > 0 && uid && raw.slice(0, i) === String(uid)) ? raw.slice(i + 1) : '';
+}
+function _lastCompanySet(cid) {
+  var uid = CURRENT_USER && CURRENT_USER.id;
+  try { localStorage.setItem('ms_last_company', (_serverMode() && uid) ? (uid + '|' + cid) : cid); } catch (e) { /* ignore */ }
 }
 function toggleUserMenu() {
   var m=document.getElementById('user-menu'); if(!m) return;
@@ -483,7 +514,7 @@ function _completeLogin(user) {
   var allowed=_allowedCompanyIds(user);                       // admin: every active company; others: their own
   /* nobody is logged in until the company checks pass: CURRENT_USER stays as it was when this returns early */
   if(!allowed.length){ toast('No company is assigned to this user. Ask an administrator.', 6000, 'error'); return; }
-  var lc=''; try { lc=localStorage.getItem('ms_last_company')||''; } catch(e){}
+  var lc=_lastCompanyGet(user.id);
   if(allowed.indexOf(CURRENT_COMPANY_ID)<0) CURRENT_COMPANY_ID=(allowed.indexOf(lc)>=0)?lc:allowed[0];
   CURRENT_USER=user;
   _saveSession();
@@ -1296,7 +1327,7 @@ function _osbHtml(cfg) {
     (afs.length?'<div class="act-filters mb2">'+pills+'</div>':'')+
     '<div class="osb-wrap" id="'+esc(id)+'">'+
       '<svg class="osb-lens" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
-      '<input placeholder="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
+      '<input placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
         'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+Safe.raw(cfg.onInput)+'}).call(_e);})" '+
         'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+Safe.raw(cfg.onClear)+'}" '+
         'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
@@ -1314,6 +1345,8 @@ function _osbHtml(cfg) {
 }
 
 
+/* payment amounts keep their paise when they have any (the Invoices page shows them); whole rupees stay as before (QA-2) */
+function _fmtPay(n) { n = +n || 0; return Math.abs(n - Math.round(n)) > 0.004 ? fmtm(n) : fmt(n); }
 function rDash() {
   if (!DB.quotes) DB.quotes = [];
   if (!DB.invoices) DB.invoices = [];
@@ -1396,12 +1429,12 @@ function rDash() {
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="invFilter='all';go('invoices')" title="Invoice amount minus payments received">
       <div class="o_scorecard_label" data-info="Payments pending">Payments pending</div>
-      <div class="o_scorecard_value" id="kpi-pay-pending">₹${fmt(pendingAmt)}</div>
-      <div class="o_scorecard_sub"><span class="badge badge-secondary">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+fmt(overdueAmt)+')':''}</span></div>
+      <div class="o_scorecard_value" id="kpi-pay-pending">₹${_fmtPay(pendingAmt)}</div>
+      <div class="o_scorecard_sub"><span class="badge badge-secondary">${Safe.num(overdueList.length,0)} overdue${overdueList.length?' (₹'+_fmtPay(overdueAmt)+')':''}</span></div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="go('invoices')" title="Payments recorded on invoices (reversals deducted)">
       <div class="o_scorecard_label" data-info="Payments received">Payments received</div>
-      <div class="o_scorecard_value is-pos" id="kpi-pay-received">₹${fmt(receivedAmt)}</div>
+      <div class="o_scorecard_value is-pos" id="kpi-pay-received">₹${_fmtPay(receivedAmt)}</div>
       <div class="o_scorecard_sub"><span class="badge badge-secondary">${invTotal>0?Safe.num(Math.round(receivedAmt/invTotal*100),0):0}% of invoiced</span></div>
     </div>
   </div>` : ''}
@@ -2687,8 +2720,20 @@ function closeMo() {
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');
   if(_moov) _moov.setAttribute('aria-hidden','true');
-  if(_moTrigger && typeof _moTrigger.focus==='function') _moTrigger.focus();
+  _focusAfterDialog(_moTrigger);
   _moTrigger=null;
+}
+/* Back to the control that opened the dialog. A control that is gone or hidden (an item of the name menu closes its menu when pressed, a list row was redrawn)
+   cannot take the focus: use the button of the menu it was in, else the page content, instead of dropping the keyboard user at the top of the page. */
+function _focusAfterDialog(t) {
+  try {
+    if (t && document.body.contains(t) && t.getClientRects().length > 0 && typeof t.focus === 'function') { t.focus(); return; }
+    var host = t && t.closest ? t.closest('#user-menu, #co-dd, #help-menu, #recent-dd') : null;
+    var map = { 'user-menu': '.hd-user-chip', 'co-dd': '.hd-company-chip', 'help-menu': '#sftr-help-btn', 'recent-dd': '.hd-btn[aria-haspopup]' };
+    var alt = host && map[host.id] ? document.querySelector(map[host.id]) : null;
+    if (!alt) alt = document.getElementById('cnt');
+    if (alt) alt.focus({preventScroll: true});
+  } catch (e) { /* focus is a convenience: the dialog is closed either way */ }
 }
 function _closeMo(e) { if (e.target === document.getElementById('mo')) closeMo(); }
 function moOk() { if (_moOk) _moOk(); }
@@ -2751,14 +2796,14 @@ var ML = {
 
 function _rAppSettings() {
   if (!_userCan('manage_users')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div></div>';
-  function _ssel(id, val, opts) {
-    return '<select id="'+esc(id)+'" class="finp" style="width:auto" onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
+  function _ssel(id, val, opts, label) {
+    return '<select id="'+esc(id)+'" class="finp" style="width:auto"'+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
       opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
     '</select>';
   }
   // syncCOFromForm() reads every checkbox by id, so the handler is a constant (no code is passed in)
-  function _stgl(id, val) {
-    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
+  function _stgl(id, val, label) {
+    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
   }
   // label and desc are plain text (escaped); ctrl is markup built right here from constants and numbers (Safe.raw)
   function _srow(label, desc, ctrl) {
@@ -2771,7 +2816,7 @@ function _rAppSettings() {
   return '<div class="settings-wrap">' +
     settingsCard('App behaviour', 'Controls and workflow preferences',
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...)',
-        _stgl('co-confirm-del', CO.confirmDelete!==false)) +
+        _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
       _srow('Auto-save interval', 'How often to auto-save your draft estimate (seconds)',
         '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
     settingsCard('Quote defaults', 'Applied to every new estimate',
@@ -2785,16 +2830,16 @@ function _rAppSettings() {
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
-        ])) +
+        ], 'Date format')) +
       _srow('Toast duration', 'How long notification messages stay visible',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ]))) +
+        ], 'Toast duration'))) +
     settingsCard('Export', 'CSV and report export preferences',
       _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
-        ]))) +
+        ], 'CSV separator'))) +
     rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
   '</div>';
 }
@@ -2889,7 +2934,7 @@ function rProfile() {
               pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Default Note on Quotation</span>'+
+              '<label class="lbl" for="co-note">Default Note on Quotation</label>'+
               '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
         (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
@@ -2951,7 +2996,7 @@ var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
-  return '<div><span class="lbl">'+Safe.raw(label)+'</span>' +
+  return '<div><label class="lbl" for="'+esc(id)+'">'+Safe.raw(label)+'</label>' +
     '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'">'+
     '</div>';
 }
@@ -3210,6 +3255,8 @@ function setBomMargin(idx,val){
     if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
     if(!blank&&n!==+val){ _showClamped(n); toast('Markup is limited to 0-100%','warning'); }
+    var s2Mk=document.getElementById('s2-bom-mk');              // the box must show what is used, also after Tab/click moved the focus (QA-2)
+    if(s2Mk&&idx===BLD.activeBom&&!blank&&+s2Mk.value!==n) s2Mk.value=n;
   }
   updSum();refreshPerBomPrices();autoSaveSchedule();
 }
@@ -3227,8 +3274,8 @@ function setBomQty(idx, val, fromInput) {
   if (!fromInput && qEl && +qEl.value !== newQty) qEl.value = newQty;
   // Sync Step 2 qty inputs if currently on build page
   if (idx === BLD.activeBom && typeof PAGE !== 'undefined' && PAGE === 'build') {
-    var s2Inputs = document.querySelectorAll('[id^="bom-qty-"]');
-    if (s2Inputs.length > idx && +s2Inputs[idx].value !== newQty) s2Inputs[idx].value = newQty;
+    var s2In = document.getElementById('s2-bom-qty');          // Step 2 shows the active BOM only: it must show the quantity that is really used (QA-2)
+    if (s2In && !fromInput && +s2In.value !== newQty) s2In.value = newQty;
   }
   updSum();
   refreshPerBomPrices();
@@ -3331,13 +3378,18 @@ function applyRefreshPrices(clearOverrides){
   bldSnap('Refresh prices');
   plan.changes.forEach(function(c){c.it.cr=c.cr;c.it.rate=c.rate;});
   if (_serverMode() && _canViewCost()) BLD._reprice = true;      // saved with the "re-price" action: the server re-reads the matrix for the rows without a hand-typed rate
+  var gstNote='';
+  if (_serverMode() && _canViewCost() && BLD._origId!==undefined && BLD._origId!==null) {   // the server takes the CURRENT company GST rate on a re-price: the screen must show the same rate before the save (QA-2: screen 8,704 at 18 %, saved 8,261 at 12 %)
+    var _cg=coGstRate();
+    if(+BLD.gstRate!==+_cg){ gstNote=' GST rate '+BLD.gstRate+'% → '+_cg+'% (current company rate).'; BLD.gstRate=_cg; }
+  }
   var costAfter=calcQuoteTotals(BLD).cost;
   go('build');
   var parts=[plan.changed+' row'+(plan.changed===1?' now uses':'s now use')+' a different price (cost ₹'+fmtm(costBefore)+' → ₹'+fmtm(costAfter)+')'];
   if(plan.cleared) parts.push(plan.cleared+' hand-typed rate'+(plan.cleared===1?'':'s')+' cleared');
   if(plan.kept) parts.push(plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept');
   if(plan.noPrice) parts.push(plan.noPrice+' row'+(plan.noPrice===1?' has':'s have')+' no matrix price and '+(plan.noPrice===1?'was':'were')+' left as '+(plan.noPrice===1?'it was':'they were'));
-  toast('Prices refreshed: '+parts.join('; ')+'. Save to keep.',9000,plan.changed?'success':'info');
+  toast('Prices refreshed: '+parts.join('; ')+'.'+gstNote+' Save to keep.',9000,plan.changed?'success':'info');
 }
 function bomTabsHtml(){
   return BLD.boms.map(function(b,i){
@@ -3764,7 +3816,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="badge badge-danger">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="badge badge-success">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="badge badge-danger">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="badge badge-success">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -4417,14 +4469,19 @@ function _freshBld() {
   };
 }
 // Unsaved work goes to the draft slot of the company it belongs to (call BEFORE the company or user changes)
+var _stashedSig = null, _stashedCid = null;      // the estimate (and company) that was stashed a moment ago: the server switch stashes first, _doSwitchCompany asks again
 function _stashBuilder() {
   if (!_bldDirty()) return false;
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
-  return autoSaveNow() === true;
+  var sig = _bldSig();
+  if (_stashedSig === sig && _stashedCid === CURRENT_COMPANY_ID) return true;       // already saved: do not write the local copy a second time (after the server draft took over)
+  var ok = autoSaveNow() === true;
+  if (ok) { _stashedSig = sig; _stashedCid = CURRENT_COMPANY_ID; }
+  return ok;
 }
 // Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
 function _resetBuilder() {
-  clearTimeout(_autoSaveT); _autoSaveDirty = false;
+  clearTimeout(_autoSaveT); _autoSaveDirty = false; _stashedSig = null; _stashedCid = null;
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   undoReset();
   BLD = _freshBld();
@@ -6223,6 +6280,8 @@ function _offerDraft(d) {
     if (!d) return;
     var hasItems = d && d.bld && Array.isArray(d.bld.boms) && d.bld.boms.some(function(b){ return (b.items||[]).length > 0; });
     if (!hasItems) { autoSaveClear(); return; }
+    /* an estimate typed in another company never shows here (its customer, prices and ids belong to that company); it is left alone */
+    if (d.bld._cid !== undefined && d.bld._cid !== null && String(d.bld._cid) !== String(CURRENT_COMPANY_ID)) return;
     var dt = new Date(d.ts);
     if (isNaN(dt)) { autoSaveClear(); return; }
     // newer than the last save? (a draft of a quote that was saved afterwards is stale)

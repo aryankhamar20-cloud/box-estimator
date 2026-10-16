@@ -1,0 +1,160 @@
+[
+ {
+  "tag": "admin/light/1024",
+  "state": "page-quotes",
+  "issues": [
+   {
+    "k": "overlap",
+    "m": "button.info-i \"i\" covered by span.th-arrow"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/768",
+  "state": "page-dash",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/768",
+  "state": "page-masters",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "label.mc-chk scrollWidth 43 > clientWidth 30 (overflow-x visible)"
+   },
+   {
+    "k": "text-overflow",
+    "m": "label.mc-chk scrollWidth 43 > clientWidth 30 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/768",
+  "state": "page-pricelist",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th scrollWidth 43 > clientWidth 35 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/768",
+  "state": "page-settings",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "label.tgl scrollWidth 56 > clientWidth 40 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/414",
+  "state": "page-settings",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "label.tgl scrollWidth 56 > clientWidth 40 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/414",
+  "state": "dlg-margin-opt",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mo-slider.w-full height 16.0 (min 36)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/414",
+  "state": "wiz-2",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mg-rng height 16.0 (min 36)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/414",
+  "state": "wiz-3",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mg-rng.grow height 16.0 (min 36)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "page-companies",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "div.fw7.tx-md \"Mock Power Co\" scrollWidth 39 > clientWidth 23 (overflow-x visible)"
+   },
+   {
+    "k": "text-overflow",
+    "m": "div \"2 users\" scrollWidth 27 > clientWidth 23 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "page-settings",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "label.tgl scrollWidth 56 > clientWidth 40 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "dlg-edit-user",
+  "issues": [
+   {
+    "k": "not-open",
+    "m": "dialog did not open"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "dlg-margin-opt",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mo-slider.w-full height 16.0 (min 36)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "wiz-2",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mg-rng height 16.0 (min 36)"
+   }
+  ]
+ },
+ {
+  "tag": "admin/light/375",
+  "state": "wiz-3",
+  "issues": [
+   {
+    "k": "touch",
+    "m": "input#mg-rng.grow height 16.0 (min 36)"
+   }
+  ]
+ }
+]

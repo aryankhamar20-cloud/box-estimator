@@ -156,8 +156,7 @@
     'keyboard shortcuts': 'Keys that save time, for example Ctrl+K to search and N for a new estimate.',
     'quick reference': 'A one-page reminder of what each part of the program does.',
     'quick actions': 'Type to find a page or action, or a quote number. Choose with the arrow keys and Enter. You only see what your role may use.',
-    'filters': 'Narrow the list to what you need, for example by status. Pick one or more; remove a filter with its x.',
-    'group by': 'Put the rows of the list into groups, for example by customer or by status.',
-    'sort by': 'Choose the order of the list. Pick the same entry again to turn the order around.'
+    'filters': 'Narrow the list to what you need, for example by status. The filter in use shows above the list: press its x to remove it.',
+    'sort by': 'Choose the order of the list. The marked entry is the order in use.'
   });
 })(typeof window !== 'undefined' ? window : this);

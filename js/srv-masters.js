@@ -374,6 +374,7 @@
       throw e;
     });
   };
+  MS.wipe = function () { ST.units = []; ST.cats = []; ST.groups = []; ST.settings = null; ST.settingsCid = null; ST.loadSeq++; };      /* sign-out */
   MS.reload = function () { return MS.load().then(function () { rerender(); }, function (e) { fail(e); }); };
 
   /* ═══════════════════════════════════════════════════════════════════

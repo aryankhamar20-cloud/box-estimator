@@ -1520,6 +1520,26 @@ t('server mode: an entity served by the server is never written to the local blo
   assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).customers.length, 1, 'local mode writes everything as before');
 });
 
+t('server mode: the activity log (a read cache of the server) is never written to the local blob, and an old blob that holds one is blank after restoreDB (QA-1 2026-10-16)', function () {
+  env.reset(); openUp(env);
+  env.run("var Store = { mode: 'server', usesServer: function (e) { return e === 'activity'; } };");
+  env.run("DB.activity = [{ msg: 'Quote created: Q-0002 - ZZC1 Customer - 283.00', at: '2026-10-16T16:36:46Z', by: 'Asha Admin' }];");
+  assert.strictEqual(env.run('persistDB()'), true);
+  var blob = JSON.parse(env.sb.__store[KEY1]);
+  assert.strictEqual(blob.activity, undefined, 'the activity is not written locally (customer names and amounts of the company would stay in the browser)');
+  assert.ok(!/ZZC1/.test(env.sb.__store[KEY1]), 'nothing of the company text is in the stored blob');
+  /* a blob written by an older version still holds one: it must not show up, not even for a moment */
+  blob.activity = [{ msg: 'Quote created: Q-0009 - ZZC1 Customer', at: '2026-10-16T16:36:46Z', by: 'Asha Admin' }];
+  env.sb.__store[KEY1] = JSON.stringify(blob);
+  env.run('restoreDB()');
+  assert.deepStrictEqual(JSON.parse(env.run('JSON.stringify(DB.activity)')), [], 'blank after restoreDB (the loader fills it)');
+  assert.ok(!/ZZC1/.test(env.sb.__store[KEY1]) && JSON.parse(env.sb.__store[KEY1]).activity === undefined, 'and the old text is removed from the stored blob');
+  /* local mode keeps its own log in the blob, as before */
+  env.run("Store.mode = 'local';");
+  env.run("DB.activity = [{ msg: 'local entry', at: '2026-10-16T16:36:46Z', by: 'x' }]; persistDB();");
+  assert.strictEqual(JSON.parse(env.sb.__store[KEY1]).activity.length, 1, 'local mode writes the log as before');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
 
