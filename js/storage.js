@@ -241,7 +241,7 @@ function _showStaleBanner() {
     var t = document.createElement('span');
     t.textContent = 'Data changed in another tab. Reload to continue - changes made in this tab since then are NOT saved.';
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.textContent = 'Reload'; btn.className = 'bA sm';
+    btn.type = 'button'; btn.textContent = 'Reload'; btn.className = 'btn btn-primary';
     btn.addEventListener('click', function () { location.reload(); });
     b.appendChild(t); b.appendChild(btn);
     (document.body || document.documentElement).appendChild(b);
@@ -557,16 +557,16 @@ function processImportText(text, fname) {
   }).join('');
   var meta = res.data.meta || {};
   _pendingImportRisk = risk.needs ? risk : null;
-  var riskBox = !risk.needs ? '' : '<div class="notice err" style="margin-bottom:10px"><div><b>This file would remove data.</b> ' +
+  var riskBox = !risk.needs ? '' : '<div class="alert alert-danger" style="margin-bottom:10px"><div><b>This file would remove data.</b> ' +
     Safe.raw(risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ')) +      /* REVIEW triaged: every part is escaped or numeric */
     (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
     '<label class="imp-ack"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
-  var body = riskBox + '<div class="notice" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
-    '<table class="mod-table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
+  var body = riskBox + '<div class="alert alert-info" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
+    '<table class="o_list_table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
       '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +
       '<tr><td>You are in</td><td><b>' + Safe.esc(CO.name || '') + '</b></td><td>' + Safe.esc(CURRENT_COMPANY_ID || '-') + '</td></tr></tbody></table>' +
-    (mm.differs ? '<div class="notice" style="margin-bottom:10px"><b>This backup belongs to a different company.</b> Importing it replaces the data and the profile (name, address, bank, GSTIN) of ' + Safe.esc(CO.name || '') + ' with those of ' + Safe.esc(meta.companyName || 'the other company') + '. You will be asked to confirm once more.</div>' : '') +
-    '<table class="mod-table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th><th class="td-r">Change</th></tr></thead><tbody>' + lines + '</tbody></table>' +
+    (mm.differs ? '<div class="alert alert-info" style="margin-bottom:10px"><b>This backup belongs to a different company.</b> Importing it replaces the data and the profile (name, address, bank, GSTIN) of ' + Safe.esc(CO.name || '') + ' with those of ' + Safe.esc(meta.companyName || 'the other company') + '. You will be asked to confirm once more.</div>' : '') +
+    '<table class="o_list_table"><thead><tr><th>Records</th><th class="td-r">Now</th><th class="td-r">In file</th><th class="td-r">Change</th></tr></thead><tbody>' + lines + '</tbody></table>' +
     _issueList('Warnings', res.warnings);
   openDlg('Import backup', body, function () { _applyImportPending(fname); }, { ok: 'Replace all data', width: '560px' });
 }
@@ -718,11 +718,11 @@ function _previewMastersCsv(kind, text, fname) {
   function rowsTable(list, cls) {
     if (!list.length) return '';
     return '<div class="fw6 tx-sm" style="margin-top:10px">' + (cls === 'err' ? 'Problems' : 'Warnings') + ' (' + list.length + ')</div>' +
-      '<table class="mod-table tx-xs"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
+      '<table class="o_list_table tx-xs"><thead><tr><th style="width:60px">Row</th><th>Reason</th></tr></thead><tbody>' +
       list.slice(0, 200).map(function (x) { return '<tr><td>' + Safe.esc(x.row) + '</td><td>' + Safe.esc(x.msg) + '</td></tr>'; }).join('') +
       (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
   }
-  var body = '<div class="notice">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
+  var body = '<div class="alert alert-info">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
     '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
   openDlg('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }
@@ -784,9 +784,9 @@ function _exportCards() {
   if (ExportSrv.canBackup()) {
     out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, invoices with payments, purchase orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking and restoring. Files (logo, customer documents) are listed in it, not included: they are copied by the server backup.</div></div>' +
-        '<div class="appl-row-r"><button class="sm" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
+        '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
-        '<div class="appl-row-r"><button class="sm" id="exp-files" onclick="' + Safe.call('exportServerDownload', 'files') + '">Files manifest (JSON)</button></div></div>');
+        '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-files" onclick="' + Safe.call('exportServerDownload', 'files') + '">Files manifest (JSON)</button></div></div>');
   }
   return out;
 }
@@ -801,8 +801,8 @@ function rDataSettings() {
   var usage = '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Browser storage used</div>' +
       '<div class="appl-row-d">About 5 MB is available in this browser. Large customer documents use most of it. Export a backup before it gets full.</div>' +
       '<div class="prog mt1" role="progressbar" aria-label="Browser storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="prog-fill ' + (pct >= 90 ? 'pf-low' : warn ? 'pf-a' : 'pf-ok') + '" style="width:' + pct + '%"></div></div>' +
-      (warn ? '<div class="notice warn mt2" id="storage-warn">Browser storage is ' + pct + '% full. Export a backup and remove large customer documents.</div>' : '') + '</div>' +
-    '<div class="appl-row-r"><span class="tag ' + (warn ? 'tR' : 'tA') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
+      (warn ? '<div class="alert alert-warning mt2" id="storage-warn">Browser storage is ' + pct + '% full. Export a backup and remove large customer documents.</div>' : '') + '</div>' +
+    '<div class="appl-row-r"><span class="badge ' + (warn ? 'badge-danger' : 'badge-primary') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
   if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
     var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
     return settingsCard('Data and backup', 'Your data is kept on the server and backed up there', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup and restore</div><div class="appl-row-d">The server copies the database and the stored files every night. Below you can also download a copy yourself (the company backup) and CSV lists.</div></div></div>') +
@@ -817,9 +817,9 @@ function rDataSettings() {
   }
   return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
-        '<div class="appl-row-r"><button class="sm" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
+        '<div class="appl-row-r"><button class="btn btn-secondary" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +
-        '<div class="appl-row-r"><button class="sm" onclick="importDataJSON()">Import backup</button></div></div>' +
+        '<div class="appl-row-r"><button class="btn btn-secondary" onclick="importDataJSON()">Import backup</button></div></div>' +
       usage) +
     settingsCard('Masters CSV', 'Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.',
       kinds.map(function (k) {

@@ -55,6 +55,8 @@ var ONLY = opt.scene ? String(opt.scene).split(',') : null;
   await page.waitForSelector('#sl-email', { timeout: 30000 });
   await page.type('#sl-email', ACC[0]); await page.type('#sl-pass', ACC[1]); await page.keyboard.press('Enter');
   await page.waitForSelector('#sl-email', { hidden: true, timeout: 30000 }); await sleep(2500);
+  /* --assume-fixed: injects the three fixes that belong to other slices (input focus shadow = FIELDS, o_horizontal_separator shadow = package/probe, toolbar label font-size 0 = shell.css) to show that nothing else of this slice fails. NOT a PASS of the app as it is. */
+  if (opt['assume-fixed']) await page.evaluate(function () { var st = document.createElement('style'); st.textContent = 'input:focus, select:focus, textarea:focus { box-shadow: none !important; } .o_horizontal_separator { box-shadow: none !important; } .tbar-acts > :not(.bA) { font-size: 14px !important; }'; document.head.appendChild(st); });
   var fails = 0;
   for (var sc of SCENES) {
     if (ONLY && ONLY.indexOf(sc.n) < 0) continue;

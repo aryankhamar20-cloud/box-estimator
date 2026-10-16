@@ -77,19 +77,19 @@ function _custRows() {
     var qcnt = _qN(c), docCnt = _docN(c), id = Safe.esc(c.id);
     var typeTag = c.type ? '<span class="badge badge-info">' + Safe.esc(c.type) + '</span>' : '';
     return '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
-      '<td class="cc-nm"><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="tag">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
+      '<td class="cc-nm"><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="badge badge-secondary tx-cap">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
       '<td class="cust-phone cc-ph">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="cust-meta cc-ct">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-num cc-gs">' + (c.gstin ? '<span class="mono tx-sm">' + Safe.esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-c cc-rt">' + Safe.raw(_starsHtml(c.rating)) + '</td>' +
-      '<td class="td-c cc-qt"><span class="badge ' + (qcnt > 0 ? 'badge-A' : 'badge-neu') + '" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></span></td>' +
+      '<td class="td-c cc-qt"><span class="badge ' + (qcnt > 0 ? 'badge-primary' : 'badge-secondary') + '" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></span></td>' +
       '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
   if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="status"><div class="empty-title">Loading customers...</div></td></tr>'), count: 0 };
-  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="sm bA mt2" onclick="custReload()">Try again</button></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></td></tr>'), count: 0 };
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
-    (custSearch || custTypeFilter ? '<button class="sm bG mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</td></tr>'), count: list.length };
+    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</td></tr>'), count: list.length };
 }
 /* sortable header (button in th + aria-sort); Rating starts with the best customers first */
 function _custTh(col, label, cls) {
@@ -108,11 +108,11 @@ function rCustomers() {
   var withDocs = live.filter(function (c) { return _docN(c) > 0; }).length;
   var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
   var r = _custRows();
-  var kpi = '<div class="kpi-row-4">' +
-    '<div class="kpi" tabindex="0" role="link" onclick="custTypeFilter=\'\';go(\'customers\')"><div class="kpi-l">All Customers</div><div class="kpi-v">' + live.length + '</div></div>' +
-    '<div class="kpi" tabindex="0" role="link" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="kpi-l">Installers</div><div class="kpi-v tT">' + installers + '</div></div>' +
-    '<div class="kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_docs\';go(\'customers\')"><div class="kpi-l">With Documents</div><div class="kpi-v tB">' + withDocs + '</div></div>' +
-    '<div class="kpi hl" tabindex="0" role="link" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="kpi-l">With Pricelist</div><div class="kpi-v">' + withPl + '</div></div></div>';
+  var kpi = '<div class="o_kpi_strip">' +
+    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'\';go(\'customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
+    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
+    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_docs\';go(\'customers\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
+    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
     '<div class="filter-col"><select class="finp" aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
@@ -121,7 +121,7 @@ function rCustomers() {
     '<select class="finp only-phone" aria-label="Sort by" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
     '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label></div>' +
     '<span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="tbl-scroll"><table class="mod-table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
@@ -129,7 +129,7 @@ function _custCountText(n) {
   return n + (n === 1 ? ' customer' : ' customers');
 }
 function _custMoreBtn() {
-  return (_srvCust() && SrvCustomers.partial()) ? '<button type="button" class="sm" id="cust-more" onclick="custLoadMore(this)">Load more</button>' : '';
+  return (_srvCust() && SrvCustomers.partial()) ? '<button type="button" class="btn btn-secondary" id="cust-more" onclick="custLoadMore(this)">Load more</button>' : '';
 }
 function custFilterInput(v) {
   custSearch = v;
@@ -181,26 +181,26 @@ function _custBody(tab) {
       (maxlen ? ' maxlength="' + Safe.num(maxlen) + '"' : '') + (mode ? ' inputmode="' + Safe.attr(mode) + '"' : '') + '>';
   }
   if (tab === 0) {
-    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Contact Information</span></div><div class="mo-field-group">' +
+    return '<div class="mo-section"><div class="o_horizontal_separator">Contact Information</div><div class="mo-field-group">' +
       _fld('Contact Name', inp('c-name', 'name', 'Customer name'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Company name')) +
       _fld('Mobile', inp('c-phone', 'phone', '+91')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91')) +
       _fld('Email', inp('c-email', 'email', 'name@example.com')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
-      '<div class="mo-section-hdr"><span class="mo-section-title">Address</span></div><div class="mo-field-group">' +
+      '<div class="o_horizontal_separator">Address</div><div class="mo-field-group">' +
       _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'City')) +
       _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '6 digits', 6, 'numeric')) + _fld('Country', inp('c-country', 'country', 'Country')) + '</div></div>';
   }
   if (tab === 1) {
-    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Business Details</span></div><div class="mo-field-group">' +
+    return '<div class="mo-section"><div class="o_horizontal_separator">Business Details</div><div class="mo-field-group">' +
       _fld('Customer Type', '<select id="c-type">' + _opts(ML.customerTypes, c.type, 'Select type...') + '</select>') + _fld('Industry', '<select id="c-industry">' + _opts(ML.industries, c.industry, 'Select industry...') + '</select>') +
       _fld('GSTIN', inp('c-gstin', 'gstin', '15 characters', 15)) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') +
       _fld('PAN', inp('c-pan', 'pan', '10 characters', 10)) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') +
       _fld('Credit Limit (₹)', inp('c-credit', 'creditLimit', '0', 0, 'decimal')) + '</div>' +
-      '<div class="mo-section-hdr"><span class="mo-section-title">CRM</span></div><div class="mo-field-group">' +
+      '<div class="o_horizontal_separator">CRM</div><div class="mo-field-group">' +
       _fld('Rating', '<select id="c-rating">' + _opts(ML.ratings, c.rating, 'No rating') + '</select>') + _fld('Priority', '<select id="c-priority">' + _opts(ML.priorities, c.priority, 'Select...') + '</select>') +
       _fld('Lead Source', '<select id="c-source">' + _opts(ML.leadSources, c.source, 'Select source...') + '</select>') +
       _fld('Tags', '<input id="c-tags" value="' + Safe.esc((c.tags || []).join(', ')) + '" placeholder="Comma separated">') + _fld('Salesperson', inp('c-sales', 'salesperson', '')) +
       _fld('Notes', '<textarea id="c-notes" rows="2" style="resize:vertical">' + Safe.esc(c.notes || '') + '</textarea>') + '</div>' +
-      '<div class="mo-section-hdr"><span class="mo-section-title">Bank Details</span></div><div class="mo-field-group">' +
+      '<div class="o_horizontal_separator">Bank Details</div><div class="mo-field-group">' +
       _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', '11 characters')) + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
   }
   if (tab === 2) {
@@ -211,29 +211,29 @@ function _custBody(tab) {
         '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
         '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
-    return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
+    return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
       '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
       _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
       _fld('Name', '<input id="doc-name" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-      '<button type="button" class="sm" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
+      '<button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
   }
   var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
   var free = DB.pricelists.filter(function (pl) { return pl.assignedTo == null && pl.status !== 'archived'; });
-  if (!_cw.id) return '<div class="mo-section"><div class="notice">Save the customer first, then assign pricelists here.</div></div>';
-  return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Assigned pricelists</span></div>' +
+  if (!_cw.id) return '<div class="mo-section"><div class="alert alert-info">Save the customer first, then assign pricelists here.</div></div>';
+  return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' +
     (pls.length ? pls.map(function (pl) {
       return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
         '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
-    '<div class="mo-section-hdr" style="margin-top:14px"><span class="mo-section-title">Assign an existing pricelist</span></div>' +
-    (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="sm" onclick="custAssignPl()">Assign</button></div></div>'
+    '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
+    (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="custAssignPl()">Assign</button></div></div>'
       : '<div class="m-empty">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
 }
 function _custTabs(active) {
-  return '<div class="mo-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
+  return '<div class="nav-tabs mo-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
     var on = i === active;
-    return '<button type="button" role="tab" id="ctab-' + i + '" class="mo-tab' + (on ? ' on' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="cpanel" tabindex="' + (on ? '0' : '-1') + '" data-t="' + i + '" onclick="custTab(+this.dataset.t)">' + t + '</button>';
+    return '<button type="button" role="tab" id="ctab-' + i + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="cpanel" tabindex="' + (on ? '0' : '-1') + '" data-t="' + i + '" onclick="custTab(+this.dataset.t)">' + t + '</button>';
   }).join('') + '</div>';
 }
 function _custPage(tab) { return _custTabs(tab) + _custErrHtml() + '<div role="tabpanel" id="cpanel" aria-labelledby="ctab-' + Safe.num(tab) + '">' + _custBody(tab) + '</div>'; }
@@ -252,8 +252,8 @@ function _custErrHtml() {
   var lines = Object.keys(_cwErr.fields || {}).map(function (k) {
     return '<li>' + Safe.esc((typeof SrvCustomers !== 'undefined' && SrvCustomers.labels[k]) || k) + ': ' + Safe.esc(_cwErr.fields[k]) + '</li>';
   }).join('');
-  return '<div class="notice err" id="c-err" role="alert" tabindex="-1" style="margin-bottom:10px"><div style="flex:1">' + Safe.esc(_cwErr.text) + (lines ? '<ul style="margin:6px 0 0 18px;padding:0">' + lines + '</ul>' : '') +
-    (_cwErr.stale ? '<div style="margin-top:8px"><button type="button" class="sm" onclick="custReloadRecord()">Reload this customer</button> <span class="tx-xs">The values you typed will be replaced.</span></div>' : '') + '</div></div>';
+  return '<div class="alert alert-danger" id="c-err" role="alert" tabindex="-1" style="margin-bottom:10px"><div style="flex:1">' + Safe.esc(_cwErr.text) + (lines ? '<ul style="margin:6px 0 0 18px;padding:0">' + lines + '</ul>' : '') +
+    (_cwErr.stale ? '<div style="margin-top:8px"><button type="button" class="btn btn-secondary" onclick="custReloadRecord()">Reload this customer</button> <span class="tx-xs">The values you typed will be replaced.</span></div>' : '') + '</div></div>';
 }
 /* after every redraw: mark the fields the server (or the checks) refused; a read-only editor disables its inputs */
 function _custAfterRender() {
@@ -468,22 +468,22 @@ function custDocDownload(did) {
 /* ── server mode: documents (all calls go to the server; the list holds metadata only) ── */
 function _custDocsServer() {
   var c = _cw;
-  if (!c.id) return '<div class="mo-section"><div class="notice">Save the customer first, then attach documents here.</div></div>';
+  if (!c.id) return '<div class="mo-section"><div class="alert alert-info">Save the customer first, then attach documents here.</div></div>';
   var rows;
   if (_cwDocs === null) rows = '<div class="tx-m" style="text-align:center;padding:24px" role="status">Loading documents...</div>';
-  else if (_cwDocs === false) rows = '<div class="tx-m" style="text-align:center;padding:24px" role="alert">' + Safe.esc(_cwDocsMsg || 'The documents could not be loaded.') + '<div class="mt2"><button type="button" class="sm" onclick="_custLoadDocs()">Try again</button></div></div>';
+  else if (_cwDocs === false) rows = '<div class="tx-m" style="text-align:center;padding:24px" role="alert">' + Safe.esc(_cwDocsMsg || 'The documents could not be loaded.') + '<div class="mt2"><button type="button" class="btn btn-secondary" onclick="_custLoadDocs()">Try again</button></div></div>';
   else if (!_cwDocs.length) rows = '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
   else rows = _cwDocs.map(function (d) {
     return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + '</div></div>' +
       '<div style="display:flex;gap:6px"><button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
       (_userCan('edit_masters') ? '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
   }).join('');
-  return '<div class="mo-section"><div class="mo-section-hdr"><span class="mo-section-title">Customer Documents</span></div><div class="mo-field-group">' + rows + '</div>' +
+  return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
     '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
     _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
     _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-    '<button type="button" id="doc-attach" class="sm" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
+    '<button type="button" id="doc-attach" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
 }
 function _custDocMsg(text) {
   _cwDocsMsg = text || '';
@@ -619,7 +619,7 @@ function deleteCustomer(id) { if (_srvCust()) { archiveCustomer(id); return; } i
     var names = qs.slice(0, 5).map(function (q) { return q.qno || q.id; }).join(', ') + (qs.length > 5 ? ' +' + (qs.length - 5) + ' more' : '');
     window._archCust = id;
     openDlg('Cannot delete customer',
-      '<div class="notice"><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
+      '<div class="alert alert-info"><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
       function () {
         var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); });
         if (x && commit(function () { x.archived = true; }, function () { delete x.archived; }, 'the archive')) { closeMo(); go('customers'); toast('Customer archived'); }
