@@ -162,7 +162,7 @@
   T['invoices|balance'] = 'The amount still to be paid: invoice amount minus money received.';
   T['invoices|status'] = 'Unpaid: nothing received. Partial: some received. Paid: balance is zero. Void: cancelled. Overdue is a separate red tag.';
   T['invoices|due'] = 'The date payment is expected. Past it, with a balance left, the invoice is Overdue.';
-  T['due date'] = 'The date payment is expected: invoice date plus the due days set in Settings. Admin and manager can change it here.';
+  T['due date'] = 'The date payment is expected: invoice date plus the Invoice due in (days) of the Company Profile. Admin and manager can change it here.';
   T['invoice date'] = 'The day the invoice was made. The invoice number follows the financial year of this date.';
   T['invoices|customer'] = 'The customer the invoice was made for.';
   T['invoices|quote'] = 'The quote this invoice was made from. An invoice amount is copied from it when the invoice is made.';
