@@ -1762,7 +1762,7 @@ function rQuotes() {
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
       '<td class="mono tx-r fw6 cr-am">₹'+fmtm(invoiceAmountFor(q))+'</td>'+
       (viewCost?'<td class="mono tx-r tA cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
-      '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?esc(q.discount)+'%':'—')+'</td>'+
+      '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?(q.discType==='amount'?'₹'+esc(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
       '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
     '</tr>';
@@ -5973,7 +5973,7 @@ function shareQuote(qid) {
     'Project: '  + (q.project||'—')  + '\n' +
     'Date: '     + fmtDate(q.date) + '\n' +
     'Validity: ' + (q.validity||'30 Days') + '\n\n' +
-    'Total Amount: \u20b9' + fmt(invoiceAmountFor(q)) + (q.discount?' ('+q.discount+'% disc)':'') + '\n\n' +
+    'Total Amount: \u20b9' + fmt(invoiceAmountFor(q)) + (q.discount?' ('+(q.discType==='amount'?'₹'+q.discount:q.discount+'%')+' disc)':'') + '\n\n' +
     'Terms: ' + (q.terms||'') + '\n\n' +
     'Please confirm your order.\n' +
     'For queries, call: ' + (CO.phone||'') + '\n' +
