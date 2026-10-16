@@ -310,3 +310,6 @@ a.dd-item { text-decoration: none; }
   .company-main { flex-basis: calc(100% - 52px); }
   .company-card > .act-btns { flex: 1 1 100%; }
 }
+
+/* sign-in and forced new-password screens: no focus transition, so the first paint is the final state (the field is focused on load) */
+.o_auth .form-control { transition: none; }
