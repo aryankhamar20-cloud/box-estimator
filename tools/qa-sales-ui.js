@@ -1250,6 +1250,50 @@ test('P1-refresh-prices-clone-gst-optimizer', async function () {
 });
 
 /* ======================================================================================================== */
+function parseCsv(t) {
+  var rows = [], row = [], f = '', q = false;
+  for (var i = 0; i < t.length; i++) {
+    var ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; } else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (ch !== '\r') f += ch;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+test('X1-csv-export-injection-and-cost', async function () {
+  await reset();
+  var M = new Api('manager'); await M.login();
+  var names = ['=HYPERLINK("http://evil","x")', '+1+1', '-2+3', '@SUM(A1)', '\tTAB', 'a,b "c" d', 'two\nlines', 'plain 😀'];
+  var made = [];
+  for (var i = 0; i < names.length; i++) { var b = quoteBody({ title: 'T' + i }); b.quote.customer_id = null; b.quote.customer_name = names[i].replace(/"/g, "'"); b.quote.project = names[i].replace(/"/g, "'"); b.quote.site = names[i].replace(/"/g, "'"); var r = await M.req('POST', 'quotes', b); if (r.status === 201) made.push(r.body.quote); else note('refused ' + JSON.stringify(names[i]), r.text.slice(0, 80)); }
+  for (var who of ['user', 'admin']) {
+    var page = await newPage(who);
+    await page.evaluate(function () { window.__csv = []; var o = URL.createObjectURL; URL.createObjectURL = function (b) { if (b && b.text) b.text().then(function (t) { window.__csv.push(t); }); return o.apply(URL, arguments); }; HTMLAnchorElement.prototype.click = function () {}; });
+    await go(page, 'quotes'); await sleep(600);
+    await page.evaluate(function () { exportQuotesCSV(); }); await sleep(800);
+    var csv = await page.evaluate(function () { return window.__csv[window.__csv.length - 1] || ''; });
+    check(csv.length > 0, who + ': the quotes CSV was produced', 'empty');
+    var rows = parseCsv(csv), head = rows[0] || [];
+    note(who + ' CSV header', head.join(' | '));
+    check(rows.slice(1).every(function (r) { return r.length === head.length; }), who + ': every CSV row has ' + head.length + ' cells', rows.map(function (r) { return r.length; }).join(','));
+    if (who === 'user') check(!head.some(function (h) { return /cost|markup|margin/i.test(h); }), 'user CSV has no cost / markup / margin column', head.join(','));
+    var inj = rows.slice(1).flat().filter(function (c) { return /^[=+\-@\t\r]/.test(c); });
+    check(inj.length === 0, who + ': no cell starts with = + - @ or tab (formula injection neutralised)', inj.slice(0, 4).join(' | '));
+    var sumPay = rows.slice(1).reduce(function (a, r) { var k = head.indexOf('Payable'); return a + (k >= 0 ? money(r[k]) : 0); }, 0);
+    var live = made.reduce(function (a, q) { return a + q.payable; }, 0);
+    if (head.indexOf('Payable') >= 0) check(Math.abs(sumPay - live) < 0.005, who + ': CSV Payable column adds up to the quotes', sumPay + ' vs ' + live);
+    await closePage(page);
+  }
+  // server-side exports (manager)
+  for (var ent of ['quotes', 'quotes?part=lines', 'customers', 'invoices', 'prices']) {
+    var ex = await M.req('GET', 'export/' + ent); var rr = parseCsv(ex.text), hh = rr[0] || [];
+    check(ex.status === 200 && rr.slice(1).every(function (r) { return r.length === hh.length; }), 'server export ' + ent + ': rectangular CSV', ex.status + ' ' + rr.map(function (r) { return r.length; }).join(',').slice(0, 60));
+    var inj2 = rr.slice(1).flat().filter(function (c) { return /^[=+\-@\t\r]/.test(c) && !/^-?\d+(\.\d+)?$/.test(c); });
+    check(inj2.length === 0, 'server export ' + ent + ': no formula-looking cell', inj2.slice(0, 3).join(' | '));
+  }
+});
+
+/* ======================================================================================================== */
 async function main() {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 180000, args: ['--no-sandbox'] });
   var started = Date.now();

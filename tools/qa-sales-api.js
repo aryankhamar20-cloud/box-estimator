@@ -447,6 +447,32 @@ groups.docs = async function () {
   var del = await A.user.req('DELETE', 'customers/1/documents/' + f.id, { reason: 'x' }); check(del.status === 403, 'user cannot void a document', del.status);
 };
 
+
+/* ------------------------------------------------------------------------------------------------ */
+groups.po = async function () {
+  var A = await fresh(), M = A.manager;
+  var b = qbody({ qty: 3 }); b.quote.boms.push({ name: 'Second', qty: 2, items: [{ product_id: 3, brand_id: 2, qty: 12.5 }, { product_id: 1, brand_id: 1, qty: 1 }] });
+  var q = (await M.ok('POST', 'quotes', b)).quote;
+  var po = await M.req('POST', 'quotes/' + q.id + '/purchase-order', {}); check(po.status === 201, 'purchase list created from a draft quote', po.status + ' ' + po.text.slice(0, 100));
+  var need = {}; b.quote.boms.forEach(function (bm) { bm.items.forEach(function (i) { var k = i.product_id + '_' + i.brand_id; need[k] = (need[k] || 0) + i.qty * bm.qty; }); });
+  po.body.items.forEach(function (i) { var k = i.product_id + '_' + i.brand_id; check(Math.abs(i.qty - need[k]) < 1e-9, 'PO qty of ' + i.product_name + ' = line qty x BOM qty summed over BOMs', i.qty + ' vs ' + need[k]); });
+  var dup = await M.req('POST', 'quotes/' + q.id + '/purchase-order', {}); check(dup.status === 409, 'a second live PO for the quote is refused', dup.status);
+  var cable = po.body.items.filter(function (i) { return i.product_id === 3; })[0];
+  for (var bad of [-1, 'x', 1e9, cable.qty + 0.001, 0.0001, null, true]) {
+    var r = await M.req('PATCH', 'purchase-orders/' + po.body.id + '/items/' + cable.id, { expected_updated_at: cable.updated_at, received_qty: bad }); check(r.status === 400 || (bad === 0.0001 && r.status === 400), 'received ' + JSON.stringify(bad) + ' refused', r.status + ' ' + r.text.slice(0, 100));
+  }
+  var ok = await M.req('PATCH', 'purchase-orders/' + po.body.id + '/items/' + cable.id, { expected_updated_at: cable.updated_at, received_qty: 7.25 }); check(ok.status === 200 && ok.body.received_qty === 7.25, 'a decimal received quantity (7.25 m) is kept', ok.status + ' ' + ok.text.slice(0, 100));
+  var cur2 = await M.ok('GET', 'purchase-orders/' + po.body.id); check(cur2.status === 'partial', 'status follows the quantities: partial', cur2.status + ' ' + JSON.stringify(cur2.progress));
+  var v = await M.req('POST', 'purchase-orders/' + po.body.id + '/void', { reason: 'x', expected_updated_at: cur2.updated_at }); check(v.status === 409, 'a PO with received goods cannot be voided', v.status + ' ' + v.text.slice(0, 100));
+  var e = await M.req('PUT', 'quotes/' + q.id, { expected_updated_at: (await M.ok('GET', 'quotes/' + q.id)).updated_at, quote: Object.assign({}, b.quote, { freight: 1 }) });
+  check(e.status === 200, 'quote edit after the PO', e.status + ' ' + e.text.slice(0, 100));
+  var cur3 = await M.ok('GET', 'purchase-orders/' + po.body.id); note('PO flagged after a freight-only quote edit', String(cur3.quote_changed));
+  b.quote.boms[0].items[0].qty = 5; var e2 = await M.req('PUT', 'quotes/' + q.id, { expected_updated_at: e.body.quote.updated_at, quote: b.quote });
+  cur3 = await M.ok('GET', 'purchase-orders/' + po.body.id); check(cur3.quote_changed === true, 'a quote edit that changes the lines flags the PO', String(cur3.quote_changed) + ' ' + e2.status);
+  var rv = await M.req('POST', 'purchase-orders/' + po.body.id + '/reviewed', { expected_updated_at: cur3.updated_at }); check(rv.status === 200, 'reviewed clears the flag', rv.status + ' ' + rv.text.slice(0, 100));
+  var uu = await A.user.req('GET', 'purchase-orders'); check(uu.status === 403, 'user cannot read purchase lists (they carry cost)', uu.status);
+};
+
 (async function () {
   var t0 = Date.now();
   for (var g of Object.keys(groups)) {
