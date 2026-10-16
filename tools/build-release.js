@@ -8,6 +8,9 @@
  * Builds the folder that is uploaded to the server from the repository:
  *   - copies ONLY a whitelist: index.html, css/, js/, (icons/ img/ images/ fonts/
  *     assets/), api/ (*.php: the PHP API, required; api/tests and any estimator-config*.php never) and a few root files (favicon, robots)
+ *   - the "Demo & instructions" page: manual.html (built by tools/build-manual.js) goes out with ONLY the demo pictures it names
+ *     (docs/assets/gifs/<id>.gif|jpg -> demos/<id>.gif|jpg, because the server refuses /docs/); its references are rewritten to
+ *     demos/<file>?v=<hash> and its css/js links are stamped like index.html's; a missing picture is a refusal
  *   - writes the release's config.js:  window.ESTIMATOR_API = '/api';   (the page talks to its own /api, same origin)
  *   - refuses an api/ file that can be executed directly (no ESTIMATOR_APP guard) and a release without api/index.php (--no-api for the self-test)
  *   - estimator-config.php.example is documentation for the owner and stays OUT of the release (it lives next to the config on the server, not in the web root)
@@ -43,9 +46,14 @@ var cp = require('child_process');
 /* Rules (edit here, nowhere else)                                      */
 /* ------------------------------------------------------------------ */
 var INCLUDE_DIRS = ['css', 'js', 'icons', 'img', 'images', 'fonts', 'assets', 'api'];
-var INCLUDE_ROOT_FILES = ['index.html', 'config.js', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
+var INCLUDE_ROOT_FILES = ['index.html', 'manual.html', 'config.js', 'favicon.ico', 'robots.txt', 'manifest.webmanifest', 'site.webmanifest', 'apple-touch-icon.png'];
 var REQUIRED_FILES = ['index.html'];
 var REQUIRED_API_FILES = ['api/index.php'];
+/* the demo pictures of manual.html: where they live in the repository, where they go in the release, and what may be named */
+var DEMO_SRC_DIR = 'docs/assets/gifs';
+var DEMO_OUT_DIR = 'demos';
+var DEMO_REF = /docs\/assets\/gifs\/([A-Za-z0-9][A-Za-z0-9_.-]*\.(?:gif|jpg))/g;
+var DEMO_BIG = 4 * 1024 * 1024;       /* a GIF larger than this is allowed but reported (the aim is under 1.5 MB each) */
 /* config.js of a release: the dev copy in the repository only explains itself in a comment */
 var RELEASE_CONFIG_JS = "/* Box Estimator runtime configuration. Written by tools/build-release.js for a release: the page talks to its own /api\n * (same origin, HttpOnly session cookie). No keys, passwords or user data belong in this file: it is public. */\nwindow.ESTIMATOR_API = '/api';\n";
 var ALLOWED_EXT = ['.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.txt', '.webmanifest'];
@@ -200,6 +208,31 @@ function build(opts) {
 
   data['index.html'] = Buffer.from(html, 'utf8');
 
+  /* the Demo & instructions page: only the pictures it names travel, into demos/ */
+  var manualHtml = null, demoNames = [], demoBytes = 0;
+  if (data['manual.html']) {
+    manualHtml = data['manual.html'].toString('utf8');
+    var dm, seenDemo = {};
+    DEMO_REF.lastIndex = 0;
+    while ((dm = DEMO_REF.exec(manualHtml)) !== null) {
+      if (seenDemo[dm[1]]) continue;
+      seenDemo[dm[1]] = true;
+      var dsrc = path.join(SRC, DEMO_SRC_DIR, dm[1]);
+      if (!fs.existsSync(dsrc) || !fs.statSync(dsrc).isFile()) { err('manual.html names ' + DEMO_SRC_DIR + '/' + dm[1] + ' but that file does not exist (run: node tools/build-manual.js, then commit the pictures)'); continue; }
+      data[DEMO_OUT_DIR + '/' + dm[1]] = fs.readFileSync(dsrc);
+      demoNames.push(dm[1]); demoBytes += data[DEMO_OUT_DIR + '/' + dm[1]].length;
+      if (data[DEMO_OUT_DIR + '/' + dm[1]].length > DEMO_BIG) warn(DEMO_SRC_DIR + '/' + dm[1] + ' is ' + fmtBytes(data[DEMO_OUT_DIR + '/' + dm[1]].length) + ' (aim: under 1.5 MB per GIF)');
+    }
+    var mm;
+    refRe.lastIndex = 0;
+    while ((mm = refRe.exec(manualHtml)) !== null) {
+      if (!/^([a-z][a-z0-9+.-]*:|\/\/|#|data:)/i.test(mm[3]) && !data[mm[3].split('?')[0].split('#')[0].replace(/^\.\//, '')]) err('manual.html refers to "' + mm[3] + '" but it is not in the release');
+    }
+  } else if (data['js/shell.js'] && /href="manual\.html"/.test(data['js/shell.js'].toString('utf8'))) {
+    err('js/shell.js links to manual.html (the Demo & instructions menu item) but manual.html is not in the release (run: node tools/build-manual.js)');
+  }
+  if (errors.length) return { ok: false, errors: errors, warnings: warnings };
+
   /* scans */
   var hookRefs = [], strayLocal = [];
   var evalCount = 0, debuggerCount = 0;
@@ -253,6 +286,21 @@ function build(opts) {
     stamped.push(rel + ' -> ?v=' + v);
     return pre + q + clean + '?v=' + v + q;
   });
+  /* manual.html: css/js/icon links stamped the same way, the demo pictures pointed at demos/<file>?v=<hash> (hash of the picture) */
+  if (manualHtml !== null) {
+    var mstamped = 0;
+    var mh = manualHtml.replace(refRe, function (all2, pre, q, url) {
+      if (!localRef(url)) return all2;
+      var clean = url.split('#')[0].split('?')[0], rel = clean.replace(/^\.\//, '');
+      if (!data[rel]) return all2;
+      mstamped++;
+      return pre + q + clean + '?v=' + hashOf(rel) + q;
+    });
+    mh = mh.replace(DEMO_REF, function (all2, name) { mstamped++; return DEMO_OUT_DIR + '/' + name + '?v=' + hashOf(DEMO_OUT_DIR + '/' + name); });
+    if (/docs\//.test(mh)) return { ok: false, errors: ['manual.html still points into docs/ after the rewrite (the server refuses /docs/): ' + (/[^"'\s]*docs\/[^"'\s]*/.exec(mh) || [''])[0]], warnings: warnings };
+    data['manual.html'] = Buffer.from(mh, 'utf8');
+    stamped.push('manual.html: ' + mstamped + ' reference(s) stamped (css/js/icons and ' + demoNames.length + ' demo picture(s))');
+  }
   var releaseId = opts.releaseId;
   if (!releaseId) {
     var sha = git(['rev-parse', '--short', 'HEAD'], SRC) || 'nogit';
@@ -320,6 +368,7 @@ function build(opts) {
   rows.forEach(function (r) { log('  ' + pad(r[0], 34) + lpad(fmtBytes(r[1]), 11) + lpad(fmtBytes(r[2]), 11)); });
   log('  ' + pad('TOTAL', 34) + lpad(fmtBytes(totalRaw), 11) + lpad(fmtBytes(totalGz), 11));
   log('');
+  if (manualHtml !== null) log('Demo & instructions: manual.html + ' + demoNames.length + ' picture(s) in ' + DEMO_OUT_DIR + '/ (' + fmtBytes(demoBytes) + ')');
   log('Left out');
   Object.keys(skippedTop).sort().forEach(function (k) { log('  ' + pad(k, 22) + skippedTop[k] + ' file(s)'); });
   skippedIn.forEach(function (s) { log('  ' + s); });

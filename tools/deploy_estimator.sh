@@ -128,7 +128,7 @@ if [ -s "$SITE/.release/MANIFEST.prev" ]; then
   rm -f /tmp/estimator-old.$$ /tmp/estimator-new.$$
 fi
 # empty folders left behind inside the managed folders only
-for d in css js api img images fonts assets; do [ -d "$SITE/$d" ] && find "$SITE/$d" -mindepth 1 -type d -empty -delete; done
+for d in css js api img images fonts assets demos; do [ -d "$SITE/$d" ] && find "$SITE/$d" -mindepth 1 -type d -empty -delete; done
 # never the site'"'"'s own .user.ini
 find "$SITE" -path "$SITE/.user.ini" -prune -o -exec chown "$OWNER" {} +
 chmod 755 "$SITE/.release"; chmod 640 "$SITE/.release/"* 2>/dev/null || true
@@ -179,6 +179,29 @@ smoke() {
     if [ "$code" = 200 ] && [ "$want" = "$got" ]; then ok "/$f -> 200, same sha256 as the release"
     else bad "/$f -> $code (sha256 differs or file missing)"; FILE_FAILS=$((FILE_FAILS+1)); fi
   done < <(grep -oE '(src|href)="(css/|js/|config\.js)[^"]*"' "$DIST/index.html" | sed -E 's/^(src|href)="//; s/"$//')
+  # the Demo & instructions page (manual.html, its css/js and the demo pictures in demos/): public static files, same bytes as the release
+  if [ -f "$DIST/manual.html" ]; then
+    code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/manual.html" || echo 000)
+    if [ "$code" = 200 ] && grep -q "Demo &amp; instructions" "$tmp" && [ "$(sha256sum "$DIST/manual.html" | cut -d' ' -f1)" = "$(sha256sum "$tmp" | cut -d' ' -f1)" ]; then ok "/manual.html -> 200, same sha256 as the release"
+    else bad "/manual.html -> $code (the Demo & instructions page is missing or differs from the release)"; FILE_FAILS=$((FILE_FAILS+1)); fi
+    while read -r f; do
+      [ -n "$f" ] || continue
+      code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/$f" || echo 000)
+      want=$(sha256sum "$DIST/${f%%\?*}" | cut -d' ' -f1); got=$(sha256sum "$tmp" | cut -d' ' -f1)
+      if [ "$code" = 200 ] && [ "$want" = "$got" ]; then ok "/$f -> 200, same sha256 as the release"
+      else bad "/$f -> $code (manual page file missing or different)"; FILE_FAILS=$((FILE_FAILS+1)); fi
+    done < <(grep -oE '(src|href)="(css/manual|js/manual)[^"]*"' "$DIST/manual.html" | sed -E 's/^(src|href)="//; s/"$//')
+    # one demo poster (small: byte-compared) and one GIF (large: status and type only, never downloaded in full)
+    f=$(grep -oE 'src="demos/[^"]+\.jpg[^"]*"' "$DIST/manual.html" | head -n 1 | sed -E 's/^src="//; s/"$//')
+    if [ -n "$f" ]; then
+      code=$(net_curl -o "$tmp" -w '%{http_code}' "$URL/$f" || echo 000)
+      if [ "$code" = 200 ] && [ "$(sha256sum "$DIST/${f%%\?*}" | cut -d' ' -f1)" = "$(sha256sum "$tmp" | cut -d' ' -f1)" ]; then ok "/$f -> 200, same sha256 as the release"
+      else bad "/$f -> $code (demo poster missing or different)"; FILE_FAILS=$((FILE_FAILS+1)); fi
+      hdr=$(net_curl -sI "$URL/${f%.jpg*}.gif" | tr -d '\r' || true)
+      echo "$hdr" | head -n 1 | grep -q " 200" && echo "$hdr" | grep -qi "^content-type: image/gif" && ok "/${f%.jpg*}.gif -> 200 image/gif" || { bad "the demo GIF next to $f is not served as image/gif"; FILE_FAILS=$((FILE_FAILS+1)); }
+      echo "$hdr" | grep -qi "^cache-control: .*max-age=" && ok "demo pictures are cached by name (max-age)" || { bad "demo pictures have no Cache-Control max-age"; CFG_FAILS=$((CFG_FAILS+1)); }
+    fi
+  fi
   grep -q "window.ESTIMATOR_API = '/api'" "$DIST/config.js" && ok "config.js says window.ESTIMATOR_API = '/api'" || { bad "config.js of the release does not point at /api"; FILE_FAILS=$((FILE_FAILS+1)); }
 
   # things that must NOT be public: development files, the repository, SQL, the keys, the PHP source (404; 403 is also fine)
@@ -333,6 +356,7 @@ remote "remove stale files of the previous release, set owner $FILE_OWNER (not .
 if [ "$DRY" = 1 ]; then
   step "6. Live smoke check (would run after the upload)"
   say "  [dry-run] would check $URL/ -> 200 + '$MARKER' + release $RELEASE; /version.json; css/js files with their ?v= and same sha256;"
+  say "            /manual.html (the Demo & instructions page) + its css/js + one demo poster with the same sha256, the demo GIF served as image/gif with max-age;"
   say "            config.js = window.ESTIMATOR_API '/api'; 404/403 for /js/dev-seed.js /.release/ /.git/ /db/ /tools/ /tests/ /docs/ /deploy/ /estimator-config.php (+ .example) /api/lib/ /api/routes/;"
   say "            the 7 security headers, CSP without unsafe-eval, HSTS without includeSubDomains, html no-cache, ?v= assets immutable, http -> 301;"
   say "            /api/auth/me -> 401 JSON + no-store + nosniff (once), POST /api/auth/login without X-Requested-With -> refused, /api/no-such-route -> JSON 404"
