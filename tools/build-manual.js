@@ -27,7 +27,7 @@ const OUT = path.resolve(opt('--out') || path.join(ROOT, 'manual.html'));
 const MD_DIR = 'docs/manual', GIF_DIR = 'docs/assets/gifs';
 
 /* the fixed demo ids (the recording agents use exactly these); a GIF that is not on this list is still shown (after the others) with a warning */
-const GIF_IDS = ['ch2-sign-in-and-home', 'ch2-menus-and-company-switch', 'ch2-name-menu-and-password', 'ch3-brands-products-bom-templates', 'ch3-price-matrix', 'ch3-price-list',
+const GIF_IDS = ['ch2-sign-in-and-home', 'ch2-menus-and-company-switch', 'ch2-name-menu-and-password', 'ch2-info-icons', 'ch3-brands-products-bom-templates', 'ch3-price-matrix', 'ch3-price-list',
   'ch4-customers-and-documents', 'ch5-new-estimate', 'ch5-save-print-and-status', 'ch5-revise-and-copy', 'ch6-invoice-and-payments', 'ch6-purchase-list',
   'ch7-users-and-roles', 'ch7-companies-and-profile', 'ch7-settings-and-backup'];
 const ROLES = ['Admin', 'Manager', 'User'];
