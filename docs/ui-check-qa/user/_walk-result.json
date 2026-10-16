@@ -1,0 +1,112 @@
+[
+ {
+  "tag": "user/light/1024",
+  "state": "page-quotes",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th.cr-ti \"Titlei\" scrollWidth 51 > clientWidth 47 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-dash",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-invoices",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-purchase",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-price",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-masters",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-pricelist",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-profile",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-companies",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-users",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ },
+ {
+  "tag": "user/light/768",
+  "state": "page-settings",
+  "issues": [
+   {
+    "k": "text-overflow",
+    "m": "th \"Customeri\" scrollWidth 90 > clientWidth 28 (overflow-x visible)"
+   }
+  ]
+ }
+]
