@@ -14,6 +14,7 @@
   'use strict';
   var TIPS = Object.create(null);
   var LABELS = '.kpi-l, .sh-title, th, .mo-field-lbl, .o-login-lbl, label, legend, h2, h3, .lbl, .flbl, .stat-l, [data-info]';
+  function addSelectors(sel) { if (typeof sel === 'string' && sel.trim() && LABELS.indexOf(sel.trim()) < 0) LABELS += ', ' + sel.trim(); }   // a tip file may add the label-like classes of its own screens
   var pop = null, openBtn = null, hoverTimer = null, scheduled = 0;
 
   function norm(t) {
@@ -124,7 +125,7 @@
     run();
   }
 
-  var Info = { add: add, norm: norm, lookup: lookup, decorate: decorate, hide: hide, count: function () { return Object.keys(TIPS).length; }, _tips: TIPS };
+  var Info = { add: add, addSelectors: addSelectors, labels: function () { return LABELS; }, norm: norm, lookup: lookup, decorate: decorate, hide: hide, count: function () { return Object.keys(TIPS).length; }, _tips: TIPS };
   root.Info = Info;
   if (typeof module !== 'undefined' && module.exports) module.exports = Info;
   if (root.document && root.MutationObserver) {
