@@ -38,11 +38,17 @@
     return null;
   }
   function labelOf(el) {
-    // visible text without our own button and without hidden helper text
-    var c = el.cloneNode(true);
-    var drop = c.querySelectorAll('.info-i, .sr-only, input, select, textarea, svg, kbd');
-    for (var i = 0; i < drop.length; i++) drop[i].parentNode.removeChild(drop[i]);
-    return (c.textContent || '').replace(/\s+/g, ' ').trim();
+    // the text a person can SEE: text nodes whose element is displayed, without our own button, screen-reader-only helpers and form controls
+    var out = '', w = root.document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */, null), n;
+    while ((n = w.nextNode())) {
+      var p = n.parentElement;
+      if (!p || (p.closest && p.closest('.info-i, .sr-only, select, textarea, svg, kbd'))) continue;
+      var cs = root.getComputedStyle(p);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var hid = false; for (var q = p; q && q !== el; q = q.parentElement) { var s2 = root.getComputedStyle(q); if (s2.display === 'none' || s2.visibility === 'hidden') { hid = true; break; } }
+      if (!hid) out += n.nodeValue;
+    }
+    return out.replace(/\s+/g, ' ').trim();
   }
   function currentPage() { try { return typeof PAGE === 'string' ? PAGE : (typeof root.PAGE === 'string' ? root.PAGE : ''); } catch (e) { return ''; } }   // PAGE is a top-level let of js/app.js (not a window property)
 
