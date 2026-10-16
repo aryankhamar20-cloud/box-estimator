@@ -1051,6 +1051,86 @@ test('A2-step2-box-shows-what-is-used', async function () {
 });
 
 /* ======================================================================================================== */
+test('D2-xss-in-company-profile', async function () {
+  await reset();
+  var A = new Api('admin'); await A.login();
+  var cs = await A.ok('GET', 'settings');
+  var pl = PAYLOADS[0];
+  var r = await A.req('PATCH', 'settings', { expected_updated_at: cs.updated_at, legal_name: pl, tagline: PAYLOADS[1], address: PAYLOADS[2], city: PAYLOADS[3], phone: '99', website: PAYLOADS[4], upi: PAYLOADS[0], terms_default: PAYLOADS[1], delivery_default: PAYLOADS[2], validity_default: PAYLOADS[0], note_default: PAYLOADS[3], bank_name: PAYLOADS[0] });
+  note('profile with payloads', r.status + ' ' + (r.body && r.body.error || ''));
+  var q = await mkQuote(A, {}); var s = await setStatus(A, q, 'won'); var inv = await A.ok('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: s.updated_at }); await A.ok('POST', 'quotes/' + q.id + '/purchase-order', {});
+  var page = await newPage('admin');
+  await page.evaluate(function () { window.__x = 0; });
+  await injectedCheck(page, 'header with hostile company name');
+  var pr = [['quote', function (x) { printQ(x); }, q.id], ['invoice', function (x) { printInv(x); }, inv.id]];
+  await go(page, 'quotes');
+  for (var p of pr) {
+    if (p[0] === 'invoice') { await go(page, 'invoices'); await sleep(500); }
+    var html = await capturePrint(page, p[1], p[2]);
+    if (!html) { note('print ' + p[0], 'nothing written'); continue; }
+    var res = await renderIsolated(page, html);
+    check(!res.x && !res.injected && res.imgs === 0 && res.onerr === 0, 'XSS inert in the ' + p[0] + ' print with a hostile company profile', JSON.stringify({ x: res.x, injected: res.injected, imgs: res.imgs, onerr: res.onerr }));
+    check(res.text.indexOf('<img src=x') >= 0 || r.status >= 400, p[0] + ' print shows the payload as text', res.text.slice(0, 100));
+  }
+  await go(page, 'quotes'); await page.evaluate(function (x) { shareQuote(x); }, q.id); await sleep(400); await injectedCheck(page, 'share dialog');
+  for (var pg of ['dash', 'quotes', 'invoices', 'purchase', 'profile', 'settings']) { await go(page, pg); await sleep(400); await injectedCheck(page, 'page ' + pg + ' with hostile company profile'); }
+  await closePage(page);
+});
+
+/* ======================================================================================================== */
+test('U1-user-own-draft-flow', async function () {
+  await reset();
+  var M = new Api('manager'); await M.login(); var mq = await mkQuote(M, {});
+  var page = await newPage('user');
+  await wizard(page, { customer: 'User Co' });
+  await toStep(page, 3); await page.waitForFunction('!document.querySelector(".o-notif-msg")', { timeout: 6000 }).catch(function () {});
+  await dblText(page, 'Save Quote', '#cnt'); await sleep(2200);
+  var U = new Api('user'); await U.login(); var rows = (await U.ok('GET', 'quotes')).rows;
+  var own = rows.filter(function (r) { return r.customer_name === 'User Co'; })[0];
+  check(!!own && own.status === 'draft', 'user saved an own draft', JSON.stringify(rows.map(function (r) { return r.qno + r.status; })));
+  await go(page, 'quotes'); await sleep(500);
+  var btns = await page.evaluate(function (id) { return [].slice.call(document.querySelectorAll('tr[data-qid="' + id + '"] [aria-label]')).map(function (e) { return e.getAttribute('aria-label'); }); }, own.id);
+  note('buttons on own draft', btns.join(', '));
+  check(btns.indexOf('Send quote (mark as sent)') >= 0 && btns.some(function (b) { return /Void my draft|Delete my draft/.test(b); }), 'own draft offers Send and Void my draft', btns.join(','));
+  var bm = await page.evaluate(function (id) { return [].slice.call(document.querySelectorAll('tr[data-qid="' + id + '"] [aria-label]')).map(function (e) { return e.getAttribute('aria-label'); }); }, mq.id);
+  check(bm.indexOf('Send quote (mark as sent)') < 0 && !bm.some(function (b) { return /Void my draft/.test(b); }), 'a manager\'s draft offers the user no Send / Void', bm.join(','));
+  // open the manager's draft: read-only, with a sentence
+  await toasts(page, true);
+  await page.evaluate(function (id) { editQ(id); }, mq.id); await sleep(900);
+  var t = (await toasts(page)).join(' | '), isBuild = await page.evaluate(function () { return PAGE === 'build'; });
+  note('user opens a manager draft', 'page build: ' + isBuild + ' toast: ' + t);
+  check(!isBuild, 'a user cannot open a manager\'s draft in the builder', 'builder opened');
+  // send own draft
+  await go(page, 'quotes'); await sleep(400);
+  await page.evaluate(function (id) { var b = document.querySelector('tr[data-qid="' + id + '"] [aria-label="Send quote (mark as sent)"]'); b.click(); }, own.id); await sleep(800);
+  var ask = await modalText(page); if (ask) await clickModal(page, /send|yes|ok|confirm/i); await sleep(1500);
+  var after = await U.ok('GET', 'quotes/' + own.id);
+  check(after.status === 'sent', 'user sent own draft', after.status + ' dialog "' + ask.replace(/\s+/g, ' ').slice(0, 80) + '"');
+  await go(page, 'quotes'); await sleep(500);
+  var b2 = await page.evaluate(function (id) { return [].slice.call(document.querySelectorAll('tr[data-qid="' + id + '"] [aria-label]')).map(function (e) { return e.getAttribute('aria-label'); }); }, own.id);
+  check(b2.indexOf('Send quote (mark as sent)') < 0 && !b2.some(function (b) { return /Void my draft/.test(b); }), 'after sending, the user has no Send / Void on it', b2.join(','));
+  await toasts(page, true);
+  await page.evaluate(function (id) { editQ(id); }, own.id); await sleep(900);
+  var isBuild2 = await page.evaluate(function () { return PAGE === 'build'; });
+  check(!isBuild2, 'a sent quote does not open in the builder for the user', 'builder opened; toast ' + (await toasts(page)).join('|'));
+  // a second own draft: void with a reason
+  await page.evaluate(function () { newQuote(true); }); await sleep(600);
+  await wizard(page, { customer: 'User Co 2' }); await toStep(page, 3); await page.waitForFunction('!document.querySelector(".o-notif-msg")', { timeout: 6000 }).catch(function () {});
+  await dblText(page, 'Save Quote', '#cnt'); await sleep(2200);
+  var own2 = (await U.ok('GET', 'quotes')).rows.filter(function (r) { return r.customer_name === 'User Co 2'; })[0];
+  await go(page, 'quotes'); await sleep(500);
+  await page.evaluate(function (id) { var b = document.querySelector('tr[data-qid="' + id + '"] [aria-label="Void my draft"]'); b.click(); }, own2.id); await sleep(700);
+  var vd = await modalText(page); note('void my draft dialog', vd.replace(/\s+/g, ' ').slice(0, 160));
+  var ok0 = await clickModal(page, /void|yes|confirm|ok/i); await sleep(900);
+  var v1 = await U.ok('GET', 'quotes/' + own2.id);
+  note('void without a reason', 'status ' + v1.status + ' toasts ' + (await toasts(page)).slice(-2).join('|') + ' dialog ' + (await modalText(page)).replace(/\s+/g, ' ').slice(0, 100));
+  if (await page.$('#reason-txt')) { await typeInto(page, '#reason-txt', 'duplicate', { commit: false }); await clickModal(page, /void|yes|confirm|ok/i); await sleep(1200); v1 = await U.ok('GET', 'quotes/' + own2.id); }
+  check(v1.status === 'void', 'own draft voided with a reason', v1.status + ' void_reason ' + v1.void_reason);
+  check(page.__errs.length === 0, 'no console error', page.__errs.join(' | '));
+  await closePage(page);
+});
+
+/* ======================================================================================================== */
 async function main() {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 180000, args: ['--no-sandbox'] });
   var started = Date.now();

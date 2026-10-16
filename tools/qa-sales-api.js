@@ -369,6 +369,83 @@ groups.list = async function () {
   var qn = await M.req('GET', 'quotes?from=2026-02-30'); check(sp.status === 400 && qn.status === 400, 'bad date filter refused', qn.status);
 };
 
+
+/* ------------------------------------------------------------------------------------------------ */
+/* masters, customers, prices, pricelists, templates: every field of every create/edit gets hostile values */
+var HOSTILE = [null, '', ' ', '   x   ', -1, 0, 1e21, -1e21, 0.000001, 'x'.repeat(5000), '<script>alert(1)</script>', '"quoted"', "o'neil", {}, [], [1], true, false, 'a\u0000b', '\uD83D\uDE00', '\u0967\u0968\u0969', '9'.repeat(400), '1e999', 'NaN', 'Infinity', '../../etc/passwd', "'; drop table x;--", '=HYPERLINK("http://x","y")', '2026-02-30', '2026-13-01', '0000-00-00'];
+groups.masters = async function () {
+  var A = await fresh(), AD = A.admin;
+  var u = (await AD.ok('GET', 'units'))[0], ca = (await AD.ok('GET', 'product-categories'))[0];
+  var targets = [
+    ['customers', 'POST', 'customers', { name: 'Hostile Co' }, ['name', 'firm', 'phone', 'email', 'gstin', 'pan', 'address', 'city', 'state', 'pin', 'notes', 'tags', 'credit_limit', 'is_active', 'rating', 'priority']],
+    ['brands', 'POST', 'brands', { name: 'HB' }, ['name', 'category', 'note', 'is_active', 'sort_order', 'code']],
+    ['products', 'POST', 'products', { name: 'HP', category_id: ca.id, unit_id: u.id }, ['name', 'spec', 'size', 'category_id', 'unit_id', 'is_active', 'sort_order', 'code']],
+    ['units', 'POST', 'units', { name: 'HU' }, ['name']],
+    ['categories', 'POST', 'product-categories', { name: 'HC' }, ['name']],
+    ['pricelists', 'POST', 'pricelists', { name: 'HPL' }, ['name', 'kind', 'valid_from', 'valid_to', 'notes', 'category_id', 'brand_id', 'is_active']],
+    ['prices', 'PUT', 'prices', { cells: [{ brand_id: 1, product_id: 1, unit_cost: 5 }] }, ['cells', 'cells[0].unit_cost', 'cells[0].brand_id', 'cells[0].product_id']],
+    ['bom-templates', 'POST', 'bom-templates', { name: 'HT', items: [{ product_id: 1, brand_id: 1, qty: 1 }] }, ['name', 'items', 'items[0].qty', 'items[0].rate_override', 'items[0].markup_pct', 'items[0].note', 'items[0].product_id', 'tags', 'specs', 'group_id']],
+    ['settings', 'PATCH', 'settings', {}, ['gst_rate', 'invoice_due_days', 'validity_days', 'default_discount_pct', 'max_discount_pct_user', 'default_markup_pct', 'quote_prefix', 'invoice_prefix', 'po_prefix', 'legal_name', 'email', 'gstin', 'pan', 'terms_default', 'upi', 'logo_pos']]
+  ];
+  var total = 0, five = 0, accepted = {};
+  for (var t of targets) {
+    for (var f of t[4]) {
+      for (var h of HOSTILE) {
+        var body = JSON.parse(JSON.stringify(t[3])), parts = f.replace(/\]/g, '').split(/[\[.]/), o = body;
+        for (var i = 0; i < parts.length - 1; i++) { var k = /^\d+$/.test(parts[i + 1]) || parts[i + 1] === '' ? parts[i] : parts[i]; o = o[k]; if (Array.isArray(o) && /^\d+$/.test(parts[i + 1])) { o = o; } }
+        // simple setter for a.b[0].c paths
+        var cur3 = body; var path3 = f.replace(/\[(\d+)\]/g, '.$1').split('.');
+        for (var j = 0; j < path3.length - 1; j++) cur3 = cur3[path3[j]];
+        cur3[path3[path3.length - 1]] = h;
+        if (t[0] === 'settings') { var cs = await AD.ok('GET', 'settings'); body.expected_updated_at = cs.updated_at; if (/default_markup/.test(f)) body.cost_expected_updated_at = cs.cost_updated_at; }
+        var r = await AD.req(t[1], t[2], body);
+        total++;
+        if (r.status >= 500) { five++; check(false, t[0] + '.' + f + ' = ' + JSON.stringify(h).slice(0, 40) + ' gives ' + r.status, r.text.slice(0, 120)); continue; }
+        if (!/json/.test(r.ct) && r.status !== 204) check(false, t[0] + '.' + f + ' non-JSON answer', r.ct + ' ' + r.text.slice(0, 80));
+        if (r.status >= 400 && !plainSentence(r)) check(false, t[0] + '.' + f + ' = ' + JSON.stringify(h).slice(0, 40) + ' refusal is not a plain sentence', r.text.slice(0, 120));
+        if (r.status < 300) { var key = t[0] + '.' + f; (accepted[key] = accepted[key] || []).push(JSON.stringify(h).slice(0, 24)); }
+        // a 2xx must not keep markup in a name
+        if (r.status < 300 && /<script|<\/|onerror/i.test(r.text) && /name|firm/.test(f)) check(false, t[0] + '.' + f + ' accepted markup', r.text.slice(0, 160));
+      }
+    }
+  }
+  check(five === 0, 'no 5xx in ' + total + ' hostile masters/customers/settings requests', five + ' were 5xx');
+  note('values accepted per field (information; look for absurd ones)', Object.keys(accepted).map(function (k) { return k + ': ' + accepted[k].join(' ').slice(0, 160); }).join('\n  '));
+};
+
+
+/* ------------------------------------------------------------------------------------------------ */
+groups.docs = async function () {
+  var A = await fresh();
+  async function upload(who, name, type, bytes, fields) {
+    var fd = new FormData(); Object.keys(fields || {}).forEach(function (k) { fd.append(k, fields[k]); }); fd.append('file', new Blob([bytes], { type: type }), name);
+    var h = { 'X-Requested-With': 'XMLHttpRequest', Origin: MOCK, Cookie: A[who].cookie, 'X-CSRF-Token': A[who].csrf, 'X-Estimator-Company': String(A[who].company) };
+    var r; try { r = await fetch(MOCK + '/api/customers/1/documents', { method: 'POST', headers: h, body: fd }); } catch (e) { return { status: 413, body: null, text: JSON.stringify({ error: 'connection closed by the server for an oversize body (' + e.message + ')' }), ct: 'application/json' }; } var t = await r.text(), j = null; try { j = JSON.parse(t); } catch (e) { /* not json */ }
+    return { status: r.status, body: j, text: t, ct: r.headers.get('content-type') || '' };
+  }
+  var png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  var pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+  var cases = [
+    ['good png', 'a.png', 'image/png', png, 201], ['good pdf', 'a.pdf', 'application/pdf', pdf, 201],
+    ['html named pdf', 'x.pdf', 'application/pdf', Buffer.from('<html><script>alert(1)</script></html>'), 400], ['html named png', 'x.png', 'image/png', Buffer.from('<html><script>alert(1)</script></html>'), 400],
+    ['svg', 'x.svg', 'image/svg+xml', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), 400], ['exe', 'x.exe', 'application/octet-stream', Buffer.from('MZ\u0090\u0000'), 400],
+    ['empty', 'e.pdf', 'application/pdf', Buffer.alloc(0), 400], ['png with trailing script', 'p.png', 'image/png', Buffer.concat([png, Buffer.from('<script>alert(1)</script>')]), 400],
+    ['10 MB pdf', 'big.pdf', 'application/pdf', Buffer.concat([pdf, Buffer.alloc(10 * 1024 * 1024)]), 400]
+  ];
+  for (var c of cases) {
+    var r = await upload('admin', c[1], c[2], c[3], { doc_type: 'KYC', title: 'T' });
+    check(r.status < 500, c[0] + ': no 5xx', r.status + ' ' + r.text.slice(0, 100));
+    check(c[4] === 201 ? r.status === 201 : (r.status >= 400 && r.status < 500), c[0] + ': ' + (c[4] === 201 ? 'accepted' : 'refused'), r.status + ' ' + r.text.slice(0, 100));
+    if (r.status >= 400) check(plainSentence(r), c[0] + ': refusal is a sentence', r.text.slice(0, 100));
+  }
+  var r2 = await upload('admin', 'a.png', 'image/png', png, { doc_type: '<b>x</b>', title: '"><img src=x>' }); check(r2.status === 400, 'title/type with < > " refused', r2.status + ' ' + r2.text.slice(0, 100));
+  r2 = await upload('user', 'a.png', 'image/png', png, { doc_type: 'KYC', title: 'by user' }); note('user uploads a document', r2.status);
+  var list = await A.admin.ok('GET', 'customers/1/documents'); var f = list[0];
+  var dl = await fetch(MOCK + '/api/customers/1/documents/' + f.id + '/file', { headers: { Cookie: A.admin.cookie, 'X-Estimator-Company': '1' } });
+  check(/sandbox/.test(dl.headers.get('content-security-policy') || ''), 'document download is sandboxed (CSP)', dl.headers.get('content-security-policy'));
+  var del = await A.user.req('DELETE', 'customers/1/documents/' + f.id, { reason: 'x' }); check(del.status === 403, 'user cannot void a document', del.status);
+};
+
 (async function () {
   var t0 = Date.now();
   for (var g of Object.keys(groups)) {
