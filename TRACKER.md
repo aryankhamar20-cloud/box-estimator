@@ -1,6 +1,6 @@
 # Box Estimator — Tracker
 
-Last updated: 2026-10-14. One page: what is done, what is left, what is waiting on whom.
+Last updated: 2026-10-16. One page: what is done, what is left, what is waiting on whom.
 Details of every problem: [AUDIT.md](AUDIT.md). Estimate: ~40-54 working hours (6-8 days), plus waiting time.
 
 ## Goal
@@ -15,9 +15,9 @@ Box Estimator for MY SOLAR, used by 5-6 staff on the client's own server, with s
 |---|---|---|
 | 0 | Receive prototype, decide approach | DONE (2026-10-08) |
 | 1 | Audit of the whole prototype (read-only) | DONE (2026-10-08) |
-| 2 | Fix the prototype (still on browser storage) | DONE on main (2026-10-15): all waves merged, 15 suites green, release builder accepts the code. Closing: owner review at http://127.0.0.1:8780/ |
-| 3 | Make it server-ready (database, API, login, roles, GST) | NOT STARTED |
-| 4 | Deploy (subdomain, SSL, deploy script) | NOT STARTED |
+| 2 | Fix the prototype (still on browser storage) | DONE (2026-10-15): all waves merged, 15 suites green |
+| 3 | Make it server-ready (database, API, login, roles, GST) | MOSTLY DONE (2026-10-16): 7 migrations applied live, API + real-database harness PASS. Left: UI QA on the real API, 5-user run, restore rehearsal, import routes (501), remove the e2e test functions before real data, extend the nightly backup to schema `estimator` |
+| 4 | Deploy (subdomain, SSL, deploy script) | IN PROGRESS (2026-10-16): S0 to S5 done on the server (DNS, backup, folders, port-80 bootstrap vhost, certificate). Next: S7 (owner's config file + `.user.ini`), S8 (full vhost), S9 (first release), S10 (browser check), S11 (HSTS ramp). Each needs the owner's OK |
 | 5 | Real data import, client test (UAT), fixes | NOT STARTED |
 
 ## DONE
@@ -112,3 +112,14 @@ Phase 3 estimate (design agent): ~59 h (48-72), not 16-20: see docs/phase3/DESIG
 - 2026-10-14: Phase 2 plan written and approved (CEO). Git repo created in this folder (baseline ac1e054). Local viewer on http://127.0.0.1:8780/. Wave 1 (dead-code clean-up) started in worktree wave1.
 - 2026-10-15/16: Phase 2 closed. All Wave 1-5 branches merged (Odoo UI, security A+B, Later, template sweep, Fix-A/B, UI 2a/2b-masters/2b-core, js/dialogs.js). Dev-only code moved to js/dev-hooks.js + js/dev-seed.js (never shipped; window.__dev extension point). `bash tools/deploy_estimator.sh --dry-run` passes (32 files, no dev files, nothing sent). Production-style run of dist/: first-run admin screen, no sample data, 0 console errors. DNS: A record estimator -> 161.97.144.95 (TTL 300) added by the owner in Hostinger DNS and verified on 8.8.8.8, 1.1.1.1, 9.9.9.9 and ns1.dns-parking.com. NOT deployed: waits for Phase 3 (shared data, real login) + owner go.
 - 2026-10-16: Phase 3 on the real database. The owner applied the 7 migrations (estimator: 34 tables, 61 functions, 90 policies, private bucket estimator-files + 3 policies; public/catalog unchanged: 78 policies, structure_md5 3fbf34ff...); `estimator` exposed in the Data API; first admin aryankhamar20@gmail.com + company MY SOLAR POWER PVT LTD (info@mysolarhome.in deactivated); test helper SQL (tools/e2e-real/sql/e2e_support.sql) installed. Real-database harness (tools/e2e-real, merged df55782): full run 00-seed, 01-auth 100, 02-roles 359, 03-masters 177, 04-customers-docs 201, 06-export 199, 07-session 43 all ok; money suite 470 + scans 1449 ok (RESULT: PASS, 0 leftovers, 0 writes outside test companies). Found and fixed by it: API sent a body without JSON content type for functions without arguments (clear_must_change_password not found, dfa13ca; fake Supabase now refuses it too); two stale test expectations (user edits only an own DRAFT; cost 200.37 so a sell figure of 200 is not read as a leaked cost). Still to do in Phase 3: 4 QA testers on the real API+DB, 5-user concurrency run, restore rehearsal, import routes (501). Nothing deployed.
+- 2026-10-16 (server, owner OK for S0 and S1-S5 only; Claude ran them over SSH as root, one at a time):
+  * S0 read-only check: all 23 values of DEPLOY_PLAN section 1 match the live server; nothing in the repo needed changing. nginx 1.24.0 (http_v2 + ssl, no brotli), PHP-FPM 8.2.28 (curl, mbstring, json, fileinfo, gd, session present), socket /tmp/php-cgi-82.sock, aaPanel vhost folder /www/server/panel/vhost/nginx/, certificates in /www/server/panel/vhost/cert/<domain>/, acme.sh with the 4x-daily renew cron, 167 GB free, backups /root/mysolar-site-backup-*.
+  * S1: /root/nginx-config-backup-20261016-110900.tar.gz (undo for S4 and S8).
+  * S2: /www/wwwroot/estimator.mysolarhome.net (www:www), /www/server/nginx/conf/snippets, /www/estimator (root:www 750), /www/estimator/sessions (www:www 700).
+  * S3: estimator.mysolarhome.net resolves to 161.97.144.95 from the server and via 1.1.1.1.
+  * S4: bootstrap-80 vhost installed as /www/server/panel/vhost/nginx/estimator.mysolarhome.net.conf; nginx -t ok, reload (not restart); http://estimator.mysolarhome.net/ answers 200 "Box Estimator - being set up."
+  * S5: staging dry run passed, then the real Let's Encrypt certificate (ec-256) issued and installed to /www/server/panel/vhost/cert/estimator.mysolarhome.net/{fullchain,privkey}.pem (key mode 600); acme.sh --list shows it, renews 2026-12-15 via the existing cron; nginx -t ok after the reload.
+  * After S5: sales (301 on http, 200 on https), catalog (200) and every other vhost file unchanged (same dates).
+- 2026-10-16: read-only verification of the live database by Claude (the owner's SQL editor session): estimator 34 tables / 67 functions / 90 policies, every table has RLS, none readable by anon, no function callable by anon, bucket estimator-files private (5 MB) + 3 policies, must_change_password column + both functions present; public 24 and catalog 14 tables unchanged; catalog MY SOLAR 845 products. The 67 functions = 61 + the 6 e2e test helpers (_e2e_email_like, _e2e_prefix_ok, e2e_cleanup, e2e_inventory, e2e_make_admin, e2e_make_company; only service_role may run them). Two tables with RLS and no policy are intended (number_counters, login_attempts: reached only through security-definer functions).
+- OPEN BEFORE REAL DATA: run tools/e2e-real/sql/e2e_support_rollback.sql in the Supabase SQL editor (removes the 6 test helpers; owner runs it); extend the nightly backup to schema estimator (docs/PHASE3_BACKUP_NOTE.md); remove the `E2E_SCHEMA` line from the config file if it was ever added.
+- NEXT (each needs the owner's OK): S7 owner copies C:\secrets\estimator-config.php to /www/estimator/estimator-config.php (Claude never opens it) then chown root:www + chmod 640; install deploy/aapanel/estimator.user.ini; S8 full vhost + 2 snippets (nginx-lint first); S9 first release (deploy_estimator.sh --dry-run, then --yes-really-deploy); S10 browser check with the console open; S11 HSTS ramp.
