@@ -617,7 +617,7 @@ function openEditUser(uid){ if(!_needAdmin()) return; if(_serverMode()){ if(type
 function _openUserModal(u) {
   if(!_needAdmin()) return;                    // checked here as well: this function can be reached without the page
   if(_serverMode()){ if(u && typeof serverEditUser==='function') serverEditUser(u.id); else if(typeof serverAddUser==='function') serverAddUser(); return; }     // this dialog has a PIN: server mode uses the server dialogs (js/session.js)
-  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label class="co-opt"><input type="checkbox" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
+  var coOpts=activeCompanies().map(function(c){var ck=(u?((u.companyIds||[]).indexOf(c.id)>=0):(c.id===CURRENT_COMPANY_ID))?'checked':'';   /* a new user starts with the open company only */return '<label class="co-opt"><input type="checkbox" class="form-check-input" value="'+esc(c.id)+'" '+ck+'> '+esc(c.name)+'</label>';}).join('');
   var colors=['#c8700a','#1848a0','#1a7a40','#6b21a8','#0b6960','#c42424'];
   var colorBtns=colors.map(function(c){
     var isSel=u&&u.color===c;
@@ -2803,7 +2803,7 @@ function _rAppSettings() {
   }
   // syncCOFromForm() reads every checkbox by id, so the handler is a constant (no code is passed in)
   function _stgl(id, val, label) {
-    return '<label class="tgl"><input type="checkbox" id="'+esc(id)+'" '+(val?'checked':'')+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()"><span class="tgl-s"></span></label>';
+    return '<label class="form-switch"><input type="checkbox" class="form-check-input" id="'+esc(id)+'" '+(val?'checked':'')+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()"></label>';
   }
   // label and desc are plain text (escaped); ctrl is markup built right here from constants and numbers (Safe.raw)
   function _srow(label, desc, ctrl) {
@@ -3004,7 +3004,7 @@ function pFld(label, id, val, onchange, placeholder) {
 function logoPos(val, label, current) {
   var on = (current === val);
   return '<label class="opt-chip'+(on?' on':'')+'" onclick="CO.logoPos=\''+Safe.js(val)+'\';go(\'profile\')">'+
-    '<input type="radio" name="co-lp" value="'+esc(val)+'"'+(on?' checked':'')+'> '+esc(label)+'</label>';
+    '<input type="radio" class="form-check-input" name="co-lp" value="'+esc(val)+'"'+(on?' checked':'')+'> '+esc(label)+'</label>';
 }
 
 function syncCOFromForm() {
@@ -3362,7 +3362,7 @@ function refreshPrices(){
   var ov=0; BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr))ov++;});});
   openDlg('Refresh prices',
     '<div class="alert alert-info">Re-read every rate from the current Price Matrix. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
-    (ov?'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="rp-clear" style="margin-top:3px"><span><b>Also clear the '+Safe.num(ov)+' hand-typed or fixed rate'+(ov===1?'':'s')+'</b> and use the matrix price for those rows too.<br><span class="tx-xs tx-m">Left unticked, those rows keep their rate.</span></span></label>'
+    (ov?'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" class="form-check-input" id="rp-clear" style="margin-top:3px"><span><b>Also clear the '+Safe.num(ov)+' hand-typed or fixed rate'+(ov===1?'':'s')+'</b> and use the matrix price for those rows too.<br><span class="tx-xs tx-m">Left unticked, those rows keep their rate.</span></span></label>'
        :'<div class="tx-sm tx-m" style="margin-top:10px">No row has a hand-typed rate.</div>'),
     function(){ var c=document.getElementById('rp-clear'); var clr=!!(c&&c.checked); closeMo(); applyRefreshPrices(clr); },
     {ok:'Refresh prices',width:'460px',tall:false});
@@ -3844,7 +3844,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       (BLD.boms.length>1?'<div class="alert alert-info mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
-      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
+      '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" class="form-check-input" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
@@ -3974,7 +3974,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '</div>'+
           '<div class="gst-box">'+
             '<div class="flex ic g2">'+
-              '<input type="checkbox" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)">'+
+              '<input type="checkbox" class="form-check-input" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)">'+
               '<label for="s3-gst" id="s3-gst-lbl">'+esc(gstLabel())+'</label>'+
               '<span class="mono fw6 tA mh-auto" id="sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
@@ -4889,7 +4889,7 @@ function _printSelectorOpen(view) {
     var L = T.lines[i];
     var qtyTxt  = L.qty > 1 ? ' \xd7' + Safe.num(L.qty, 1) : '';
     return '<label class="opt-card">' +
-      '<input type="checkbox" id="psel-' + i + '" checked>' +
+      '<input type="checkbox" class="form-check-input" id="psel-' + i + '" checked>' +
       '<div class="grow">' +
         '<div class="fw6">' + esc(b.name) + esc(qtyTxt) + '</div>' +
         '<div class="tx-sm tx-m">' + (b.items||[]).length + ' components' +
@@ -4914,7 +4914,7 @@ function _printSelectorOpen(view) {
       '<div class="dlg-step">Step 2 \u2014 Print Content</div>' +
       '<div class="flex col g2">' +
         '<label class="opt-card">' +
-          '<input type="radio" name="pmode" value="summary" checked>' +
+          '<input type="radio" class="form-check-input" name="pmode" value="summary" checked>' +
           '<div>' +
             '<div class="fw6">Summary Only (Recommended)</div>' +
             '<div class="tx-sm tx-m">' +
@@ -4923,7 +4923,7 @@ function _printSelectorOpen(view) {
           '</div>' +
         '</label>' +
         '<label class="opt-card">' +
-          '<input type="radio" name="pmode" value="detail">' +
+          '<input type="radio" class="form-check-input" name="pmode" value="detail">' +
           '<div>' +
             '<div class="fw6">Summary + BOM Component Detail</div>' +
             '<div class="tx-sm tx-m">' +

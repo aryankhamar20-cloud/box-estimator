@@ -566,7 +566,7 @@ function processImportText(text, fname) {
   var riskBox = !risk.needs ? '' : '<div class="alert alert-danger" style="margin-bottom:10px"><div><b>This file would remove data.</b> ' +
     Safe.raw(risk.shrink.map(function (x) { return Safe.esc(x.key) + ': ' + Safe.num(x.cur) + ' now, ' + Safe.num(x.file) + ' in the file'; }).join('; ')) +      /* REVIEW triaged: every part is escaped or numeric */
     (risk.zero.length ? (risk.shrink.length ? '. ' : '') + 'The file has NO ' + Safe.esc(risk.zero.join(', ')) + ' at all (masters).' : '') +
-    '<label class="imp-ack"><input type="checkbox" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
+    '<label class="imp-ack"><input type="checkbox" class="form-check-input" id="imp-risk-ok"> I understand: the data listed above will be erased</label></div></div>';
   var body = riskBox + '<div class="alert alert-info" style="margin-bottom:10px"><b>' + Safe.esc(fname) + '</b> is valid. Importing REPLACES all data and the company profile of the current company (' + Safe.esc(CO.name || '') + '). A backup of the current data is downloaded first.</div>' +
     '<table class="o_list_table" style="margin-bottom:10px"><thead><tr><th></th><th>Company</th><th>Id</th></tr></thead><tbody>' +
       '<tr><td>This backup is from</td><td><b>' + Safe.esc(meta.companyName || '(not recorded)') + '</b></td><td>' + Safe.esc(meta.companyId || '-') + '</td></tr>' +

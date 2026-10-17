@@ -518,7 +518,7 @@
   /* company ticks: one checkbox per company (id ue-co-<id> / ua-co-<id>); archived ones stay listed so a person's membership is kept */
   function companyChecks(prefix, selected, hide) {
     var boxes = COMPANIES.map(function (c) {
-      return Safe.html`<label><input type="checkbox" id="${prefix}-co-${c.id}" ${selected.indexOf(c.id) >= 0 ? Safe.raw('checked') : ''}> ${c.name}${c.archived ? ' (archived)' : ''}</label>`;
+      return Safe.html`<label><input type="checkbox" class="form-check-input" id="${prefix}-co-${c.id}" ${selected.indexOf(c.id) >= 0 ? Safe.raw('checked') : ''}> ${c.name}${c.archived ? ' (archived)' : ''}</label>`;
     });
     return Safe.html`<div class="mo-field-row" id="${prefix}-cos"${hide ? Safe.raw(' style="display:none"') : ''}><span class="mo-field-lbl req">Companies</span><div class="mo-field-val"><div class="srv-checks">${boxes}</div></div></div>`;
   }

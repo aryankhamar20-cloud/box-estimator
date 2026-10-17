@@ -333,7 +333,8 @@ t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scr
   var css = ['components.css', 'shell.css', 'app-estimator.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
   ok(/@media \(pointer: coarse\)/.test(css), 'touch target media query (coarse pointers, like the package)');
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
-  ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px;/.test(css) && /border-radius: 3\.5px;/.test(css), 'visible 14px checkbox with radius 3.5');
+  var pkg = fs.readFileSync(path.join(ROOT, 'css', 'mysolar-ui.css'), 'utf8'), appJs = fs.readFileSync(path.join(ROOT, 'js', 'masters.js'), 'utf8');
+  ok(/.form-check-input {[^}]*width: 14px;[^}]*border-radius: 3.5px;/.test(pkg) && /type="checkbox" class="form-check-input"/.test(appJs), 'visible 14px checkbox with radius 3.5 (the package .form-check-input on the Masters Active tick)');
   ok(/button\.xs\.bR \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
   ok(/button\.xs\.bR\[title="Delete"\]::before/.test(css), 'trash icon');
   ok(/--warn-text:/.test(css) && /--ok-text:/.test(css) && /--star-on:/.test(css), 'text-safe tokens');
