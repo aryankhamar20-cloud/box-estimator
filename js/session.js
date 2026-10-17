@@ -351,9 +351,9 @@
     if (!serverMode() || !CURRENT_USER) return;
     openMo('cp-mo', 'Change password',
       '<div class="mo-field-group">'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" class="finp" type="password" autocomplete="current-password" maxlength="200"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" class="finp" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" class="finp" type="password" autocomplete="new-password" maxlength="72"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" type="password" autocomplete="current-password" maxlength="200"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" type="password" autocomplete="new-password" maxlength="72"></div></div>'
       + '</div><div id="cp-err" class="sl-err" role="alert" hidden></div>'
       + '<div class="notice" style="margin-top:10px">This is the same password you use for MySolar 360: changing it here changes it there too.</div>',
       function () { saveChangePassword(); });
@@ -541,12 +541,12 @@
     scrubSecret();
     var pw = genPassword();
     var body = Safe.html`<div class="mo-field-group">
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" class="finp" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" class="finp" maxlength="80" autocomplete="off"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" class="finp" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" maxlength="80" autocomplete="off"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
         <div class="srv-hint" id="ua-admin-note" style="display:none">An admin can open every company.</div></div></div>
       ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div>
         <div class="srv-hint">8 to 72 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
       </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
@@ -605,8 +605,8 @@
         <div class="srv-hint">${u.is_active ? 'A deactivated person cannot sign in to Box Estimator; their quotes and history stay.' : 'Deactivated: this person cannot sign in.'}</div>`;
     var body = Safe.html`<div class="mo-field-group">
       <div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><span class="fw7">${u.email}</span></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" class="finp" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" class="finp" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
         ${roleHint ? Safe.html`<div class="srv-hint">${roleHint}</div>` : ''}<div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>An admin can open every company.</div></div></div>
       ${companyChecks('ue', have, u.role === 'admin')}
       <div class="mo-field-row"><span class="mo-field-lbl">Account</span><div class="mo-field-val">${acct}</div></div>
@@ -658,7 +658,7 @@
     scrubSecret();
     window._srvEditId = String(u.id);
     var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div></div>
-      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('rp-pw')">Generate</button></div>
+      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">8 to 72 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
     scrubOnClose = true;
@@ -735,7 +735,7 @@
   function serverCompanyModal(c) {
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }
     window._srvCoId = c ? String(c.id) : '';
-    var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" class="finp" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
+    var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
       <div id="co-err" class="sl-err" role="alert" hidden></div>
       <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
     openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });

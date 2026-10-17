@@ -42,15 +42,15 @@ button:disabled, button[disabled] { opacity: .65; cursor: not-allowed; pointer-e
 .btn-sm[title="Edit"]:empty, .btn-sm[title="Delete"]:empty { --ico: none; }
 
 /* ═════════════ FIELDS (o_input): flat, thin bottom line, teal on focus ═════════════ */
-:where(.finp, input[type=text], input[type=number], input[type=email], input[type=date], input[type=password],
+:where(input[type=text], input[type=number], input[type=email], input[type=date], input[type=password],
 input[type=tel], input[type=search], input[type=url], input[type=datetime-local], input[type=time], input[type=month], input:not([type]), select, textarea) {
   display: block; width: 100%; min-height: 27px; padding: 3px 0; font-family: var(--ft); font-size: 14px; line-height: 21px; color: var(--o-text);
   background: transparent; border: 0; border-bottom: 1px solid var(--o-border-input); border-radius: 0; box-shadow: none; outline: none;
   transition: border-color var(--dur), box-shadow var(--dur); }
 /* hover / focus line: :where() keeps these rules at the lowest specificity, so .is-invalid and the table-cell inputs win without any important flag */
-:where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):hover { border-bottom-color: var(--odoo-gray-400); }
-:where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
-.finp:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):hover { border-bottom-color: var(--odoo-gray-400); }
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 textarea { resize: vertical; min-height: 72px; padding: 3px 0; }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 20px;
   background-image: linear-gradient(to bottom left, transparent 35%, var(--odoo-gray-600) 35% 65%, transparent 65%), linear-gradient(to bottom right, transparent 35%, var(--odoo-gray-600) 35% 65%, transparent 65%);
@@ -61,9 +61,9 @@ input::placeholder, textarea::placeholder { color: var(--o-text3); font-family: 
 input[type=range] { accent-color: var(--odoo-action); border: 0; box-shadow: none; padding: 0; min-height: 0; }
 input[type=color] { padding: 0; border: 1px solid var(--o-border-btn); border-radius: var(--r); height: 30px; cursor: pointer; background: none; }
 input[type=file] { border: 0; padding: 4px 0; font-size: var(--odoo-fs-small); }
-label, .lbl { display: block; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--o-heading); margin-bottom: 4px; }
+label, .form-label { display: block; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--o-heading); margin-bottom: 4px; }
 label:has(> .form-check-input) { font-weight: 400; color: var(--o-text); display: inline-flex; align-items: center; gap: 8px; margin-bottom: 0; }
-.lbl.req::after, .mo-field-lbl.req::after { content: ' *'; color: var(--odoo-danger); }
+.form-label.req::after, .mo-field-lbl.req::after { content: ' *'; color: var(--odoo-danger); }
 .field { margin-bottom: 12px; }
 
 .field-hint { font-size: var(--odoo-fs-small); color: var(--o-text3); margin-top: 4px; }
@@ -73,7 +73,7 @@ label:has(> .form-check-input) { font-weight: 400; color: var(--o-text); display
 .mo-field-row { display: flex; align-items: flex-start; gap: 16px; padding: 4px 0; }
 .mo-field-lbl { width: 150px; flex-shrink: 0; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--o-heading); padding-top: 3px; }
 .mo-field-val { flex: 1; min-width: 0; }
-.mo-field-val .finp, .mo-field-val input, .mo-field-val select, .mo-field-val textarea { margin: 0; }
+.mo-field-val input, .mo-field-val select, .mo-field-val textarea { margin: 0; }
 
 .mo-section-hdr, .sec-hdr { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; padding: 0 0 4px; box-shadow: 0 1px 0 var(--o-border);
   font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--odoo-gray-700); }
@@ -355,7 +355,7 @@ input[type=range].rng { height: 24px; }
 .appl-row-t { font-size: 14px; font-weight: 500; color: var(--o-text); }
 .appl-row-d { font-size: 14px; color: var(--o-text3); margin-top: 0; line-height: 21px; }
 .appl-row-r { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
-.appl-row-r select, .appl-row-r .finp { width: auto; min-width: 140px; }
+.appl-row-r select, .appl-row-r input:not([type=checkbox]):not([type=radio]) { width: auto; min-width: 140px; }
 .co-btn { transition: transform var(--dur); } .co-btn:hover { transform: scale(1.12); }
 
 @media (max-width: 991.98px) {
@@ -377,7 +377,7 @@ input[type=range].rng { height: 24px; }
   .rt-wrap > table, .tbl-scroll > table { min-width: 640px; }
   .gr2 > *, .gr3 > * { min-width: 0; }
   /* iOS zooms into focused fields below 16px */
-  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea, .finp { font-size: 16px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: 16px; }
 }
 @media (max-width: 575.98px) {
   .gr3.bld-hdr-grid { grid-template-columns: 1fr; }
@@ -779,7 +779,7 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
   .icon-btn, .icon-btn.sm { height: 40px; }
   .hd-btn, .o-nav-btn, .o-brand, .hd-company-chip, .hd-user-chip { min-height: 40px; }
   .o-nav { height: auto; min-height: calc(var(--nav-h) + var(--safe-t)); padding-top: calc(3px + var(--safe-t)); padding-bottom: 3px; }
-  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea, .finp { min-height: 40px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea { min-height: 40px; }
   select.tag { min-height: 32px; }
   .o_arrow_button { height: 40px; min-height: 40px; }
   .o_info_btn { min-height: 0; min-width: 0; }   /* the (i) button keeps its round shape: its hit area is the ::after of the package */

@@ -246,7 +246,7 @@ t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date 
   eq(tabs.length, 2);
   eq(tabs.filter(function (b) { return attr(b, 'aria-selected') === 'true'; }).length, 1, 'exactly one selected tab');
   tabs.forEach(function (b) { ok(attr(b, 'tabindex') === '0' || attr(b, 'tabindex') === '-1'); });
-  ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="lbl" for="' + id + '">') >= 0, 'label for ' + id); });
+  ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="form-label" for="' + id + '">') >= 0, 'label for ' + id); });
   ok(/<input type="date" id="b-dt"[^>]*value="2026-10-14"/.test(s2), 'date input keeps ISO');
   ok(s2.indexOf('id="b-dt-fmt">10/14/2026<') >= 0, 'formatted date label (company format MM/DD/YYYY)');
 });

@@ -51,14 +51,14 @@ function _openCompanyModal(c) {
   openMo('co-mo', c?'Edit Company':'Add Company',
     '<div class="mo-field-group">'
     +'<div class="mo-section-hdr">Company Information</div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company Name</span><div class="mo-field-val"><input id="cof-name" class="finp" value="'+(c?esc(c.name):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Tagline</span><div class="mo-field-val"><input id="cof-tagline" class="finp" value="'+(c?esc(c.tagline||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><input id="cof-address" class="finp" value="'+(c?esc(c.address||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Phone</span><div class="mo-field-val"><input id="cof-phone" class="finp" value="'+(c?esc(c.phone||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input id="cof-email" class="finp" type="email" value="'+(c?esc(c.email||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" class="finp" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="cof-web" class="finp" value="'+(c?esc(c.website||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote Prefix</span><div class="mo-field-val"><input id="cof-qpfx" class="finp" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company Name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Tagline</span><div class="mo-field-val"><input id="cof-tagline" value="'+(c?esc(c.tagline||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><input id="cof-address" value="'+(c?esc(c.address||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Phone</span><div class="mo-field-val"><input id="cof-phone" value="'+(c?esc(c.phone||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input id="cof-email" type="email" value="'+(c?esc(c.email||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="cof-web" value="'+(c?esc(c.website||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote Prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div>'
     +'</div>',
     function(){
       if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }
@@ -264,7 +264,7 @@ function removeCompany(cid) {
   window._rcId = cid;
   openDlg('Archive company "'+c.name+'"',
     '<div class="alert alert-info">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
-    '<div style="margin-top:12px"><span class="lbl">Type the company name to confirm</span><input id="rc-confirm" class="finp" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
+    '<div style="margin-top:12px"><span class="form-label">Type the company name to confirm</span><input id="rc-confirm" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
     function(){
       var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
       if ((document.getElementById('rc-confirm').value||'').trim()!==cc.name.trim()) { toast('The name does not match.','warning'); return; }
@@ -394,9 +394,9 @@ var _loginSelectedUser=null;
 function _renderFirstRun(c) {
   var ps=document.getElementById('login-pin-section'); if(ps) ps.style.display='none';
   c.innerHTML='<div class="alert alert-info" style="margin-bottom:10px">First-time setup: create the administrator account. Choose a PIN of 4 to 8 digits and keep it safe.</div>'
-    +'<label class="o-login-lbl" for="fr-name">Your name</label><input id="fr-name" class="finp" autocomplete="off" maxlength="60">'
-    +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
-    +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
+    +'<label class="o-login-lbl" for="fr-name">Your name</label><input id="fr-name" autocomplete="off" maxlength="60">'
+    +'<label class="o-login-lbl" for="fr-pin" style="margin-top:8px">PIN (4-8 digits)</label><input id="fr-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">'
+    +'<label class="o-login-lbl" for="fr-pin2" style="margin-top:8px">Repeat PIN</label><input id="fr-pin2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" onkeydown="if(event.keyCode===13)createFirstAdmin()">'
     +'<div id="fr-err" class="fr-err" style="display:none"></div>'
     +'<button type="button" class="btn btn-primary" style="margin-top:10px;width:100%" onclick="createFirstAdmin()">Create administrator</button>';
 }
@@ -625,9 +625,9 @@ function _openUserModal(u) {
   }).join('');
   openMo('user-mo',u?'Edit User':'Add User',
     '<div class="mo-field-group">'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" class="finp" value="'+(u?esc(u.name):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role" class="finp"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" class="finp" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" value="'+(u?esc(u.name):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
@@ -1132,7 +1132,7 @@ function openTmplPicker(){
   };
   openMo('Select Template — New Quote',
     '<div class="mb3">'+
-      '<input id="tp-q" type="search" class="finp" placeholder="Search templates…" aria-label="Search templates" '+
+      '<input id="tp-q" type="search" placeholder="Search templates…" aria-label="Search templates" '+
         'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" autocomplete="off">'+
     '</div>'+
     '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms)+'</div>',
@@ -1462,7 +1462,7 @@ function rDash() {
       <div class="sh mb3"><h2 class="sh-title">Quick Start</h2></div>
       <div class="flex col g2">
         <div>
-          <label class="lbl" for="qs-t">Box Template</label>
+          <label class="form-label" for="qs-t">Box Template</label>
           <select id="qs-t">
             <option value="">-- Select template --</option>
             ${[...new Set(DB.boms.map(function(b){return b.cat||'Other';}))].map(function(cat){
@@ -1474,12 +1474,12 @@ function rDash() {
         </div>
         <div class="gr2 g2">
           <div>
-            <label class="lbl" for="qs-b">Brand</label>
+            <label class="form-label" for="qs-b">Brand</label>
             <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')}</select>
           </div>
           ${_userCan('view_cost') ? `<div>
-            <label class="lbl" for="qs-m">Markup %</label>
-            <input type="number" id="qs-m" min="0" max="80" class="finp tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
+            <label class="form-label" for="qs-m">Markup %</label>
+            <input type="number" id="qs-m" min="0" max="80" class="tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
           </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
         </div>
         <button class="btn btn-secondary btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
@@ -1834,8 +1834,8 @@ function _moFooter(html) {
 function _reasonDialog(o) {
   openMo(o.title,
     '<div class="dlg-text mb3">'+Safe.raw(o.intro)+'</div>'+   /* markup built by the callers: every name inside went through esc() */
-    '<label class="lbl" for="reason-txt">'+esc(o.label||'Reason (required)')+'</label>'+
-    '<textarea id="reason-txt" class="finp" rows="3" maxlength="300" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
+    '<label class="form-label" for="reason-txt">'+esc(o.label||'Reason (required)')+'</label>'+
+    '<textarea id="reason-txt" rows="3" maxlength="300" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
     function() {
       var r = String((document.getElementById('reason-txt')||{}).value || '').trim();
       if (!r) { toast('Please enter a reason', 'warning'); return; }
@@ -2133,7 +2133,7 @@ function rPurchase() {
             '<td class="td-c cr-rc"><span class="badge '+(done?'badge-success':'badge-secondary')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
-              '<input type="number" class="finp rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
+              '<input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
               'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
             '</td>'+
           '</tr>';
@@ -2432,10 +2432,10 @@ function _invDetailHtml(inv) {
     '<div class="pay-form">'+
       '<div class="fw6 mb2">Add payment</div>'+
       '<div class="auto-grid auto-grid-120">'+
-        '<div><label class="lbl" for="pay-date">Date</label><input id="pay-date" type="date" class="finp" value="'+esc(today())+'"></div>'+
-        '<div><label class="lbl" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" class="finp" value="'+v.balance.toFixed(2)+'"></div>'+
-        '<div><label class="lbl" for="pay-mode">Mode</label><select id="pay-mode" class="finp">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
-        '<div><label class="lbl" for="pay-note">Note</label><input id="pay-note" class="finp" maxlength="120" placeholder="Reference / cheque no."></div>'+
+        '<div><label class="form-label" for="pay-date">Date</label><input id="pay-date" type="date" value="'+esc(today())+'"></div>'+
+        '<div><label class="form-label" for="pay-amt">Amount ₹</label><input id="pay-amt" type="number" min="0" step="0.01" value="'+v.balance.toFixed(2)+'"></div>'+
+        '<div><label class="form-label" for="pay-mode">Mode</label><select id="pay-mode">'+PAY_MODES.map(function(m){return '<option>'+esc(m)+'</option>';}).join('')+'</select></div>'+
+        '<div><label class="form-label" for="pay-note">Note</label><input id="pay-note" maxlength="120" placeholder="Reference / cheque no."></div>'+
       '</div>'+
       '<div class="mt3"><button class="btn btn-primary" data-id="'+esc(id)+'" onclick="addInvPayment(this.dataset.id)">Add payment</button></div>'+
     '</div>' : '';
@@ -2447,7 +2447,7 @@ function _invDetailHtml(inv) {
       kv('Quote', esc(inv.qno||'—'))+
       kv('Project / Title', esc(inv.title||'—'))+
       kv('Invoice date', esc(fmtDate(inv.date)||'—'))+
-      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" class="finp" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date (shown as '+esc(fmtDate(inv.dueDate)||'dd/mm/yyyy')+')">' : esc(fmtDate(inv.dueDate)||'—'))+
+      kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date (shown as '+esc(fmtDate(inv.dueDate)||'dd/mm/yyyy')+')">' : esc(fmtDate(inv.dueDate)||'—'))+
     '</div>'+
     '<div class="gr3 g2 mb4">'+
       '<div class="card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
@@ -2797,7 +2797,7 @@ var ML = {
 function _rAppSettings() {
   if (!_userCan('manage_users')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div></div>';
   function _ssel(id, val, opts, label) {
-    return '<select id="'+esc(id)+'" class="finp" style="width:auto"'+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
+    return '<select id="'+esc(id)+'" style="width:auto"'+(label?' aria-label="'+esc(label)+'"':'')+' onchange="syncCOFromForm()" oninput="syncCOFromForm()">'+
       opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
     '</select>';
   }
@@ -2818,12 +2818,12 @@ function _rAppSettings() {
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...)',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
       _srow('Auto-save interval', 'How often to auto-save your draft estimate (seconds)',
-        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" class="finp" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
+        '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm()" oninput="syncCOFromForm()"> s')) +
     settingsCard('Quote defaults', 'Applied to every new estimate',
       _srow('GST rate %', 'GST percentage used on quotes and invoices when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
-        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" class="finp" aria-label="GST rate in percent" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" aria-label="GST rate in percent" oninput="syncCOFromForm()"> %') +
       _srow('Default discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" class="finp" aria-label="Default discount in percent" oninput="syncCOFromForm()"> %')) +
+        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" aria-label="Default discount in percent" oninput="syncCOFromForm()"> %')) +
     settingsCard('Display and formatting', 'How data is displayed throughout the app',
       _srow('Date format', 'Format used on screens, quotes, invoices and prints (exports keep the ISO date)',
         _ssel('co-date-fmt', CO.dateFormat||'DD/MM/YYYY', [
@@ -2934,8 +2934,8 @@ function rProfile() {
               pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<label class="lbl" for="co-note">Default Note on Quotation</label>'+
-              '<textarea id="co-note" rows="2" class="finp">'+esc(CO.noteDefault||'')+'</textarea>'+
+              '<label class="form-label" for="co-note">Default Note on Quotation</label>'+
+              '<textarea id="co-note" rows="2">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
         (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
 
@@ -2949,7 +2949,7 @@ function rProfile() {
             logoPreview+
           '</div>'+
           '<div>'+
-            '<span class="lbl">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
+            '<span class="form-label">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
             '<label class="drop-zone">'+
               svgIcon('upload')+
               '<span>Click to choose file or drag &amp; drop</span>'+
@@ -2957,7 +2957,7 @@ function rProfile() {
             '</label>'+
           '</div>'+
           '<div>'+
-            '<span class="lbl">Logo Position in Print Header</span>'+
+            '<span class="form-label">Logo Position in Print Header</span>'+
             '<div class="gr3 g2">'+
               logoPos('left','Left',CO.logoPos)+
               logoPos('center','Center',CO.logoPos)+
@@ -2996,8 +2996,8 @@ var CO_TEXT_FIELDS = {name:1,tagline:1,gstin:1,address:1,phone:1,email:1,website
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) CO[k] = el.value; }
 function pFld(label, id, val, onchange, placeholder) {
   var m = /^CO\.([A-Za-z]+)=this\.value$/.exec(String(onchange));
-  return '<div><label class="lbl" for="'+esc(id)+'">'+Safe.raw(label)+'</label>' +
-    '<input id="'+esc(id)+'" class="finp" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'">'+
+  return '<div><label class="form-label" for="'+esc(id)+'">'+Safe.raw(label)+'</label>' +
+    '<input id="'+esc(id)+'" value="'+esc(val||'')+'" placeholder="'+esc(placeholder||'')+'" data-k="'+esc(m?m[1]:'')+'" oninput="'+(m?'coField(this)':'syncCOFromForm()')+'">'+
     '</div>';
 }
 
@@ -3526,9 +3526,9 @@ function custPickerHTML() {
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
   return '<div class="card p4 mb3">'
-    + '<label class="lbl mb2" for="s1-cust">Customer</label>'
+    + '<label class="form-label mb2" for="s1-cust">Customer</label>'
     + '<div class="flex ic g2">'
-      + '<input id="s1-cust" class="finp" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
+      + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
       + '<datalist id="s1-cust-dl">' + opts + '</datalist>'
       + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
     + '</div>'
@@ -3567,7 +3567,7 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var tmplSBar='<div class="flex ic g2 mb3">'+
-    '<input placeholder="Search templates…" aria-label="Search templates" class="finp" value="'+esc(_tQ)+'" '+
+    '<input placeholder="Search templates…" aria-label="Search templates" value="'+esc(_tQ)+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}">'+
     '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span></div>';
@@ -3605,7 +3605,7 @@ function rStep1(){
 
   var addedListHtml='<div class="card p4 mb3">'+
     '<div class="flex ic jb mb2">'+
-      '<div class="lbl ad-lbl">ADDED TO QUOTE</div>'+
+      '<div class="form-label ad-lbl">ADDED TO QUOTE</div>'+
       '<span class="badge badge-primary ad-cnt">'+BLD.boms.length+'</span>'+
     '</div>'+
     '<div class="ad-list">'+
@@ -3767,7 +3767,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
 
   var allSumHtml=BLD.boms.length>1?
     '<div class="card p4 mt3 card-tint">'+
-      '<div class="lbl mb2">All BOMs Combined</div>'+
+      '<div class="form-label mb2">All BOMs Combined</div>'+
       '<table class="mini-tbl">'+
         '<thead><tr>'+
           '<th scope="col">BOM</th><th scope="col" class="tx-r">Items</th><th scope="col" class="tx-r">Qty</th>'+
@@ -3800,23 +3800,23 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   return '<div class="bld-grid-2col">'+
     '<div>'+
       '<div class="card p4 mb3">'+
-        '<div class="lbl mb2">Quotation Details</div>'+
+        '<div class="form-label mb2">Quotation Details</div>'+
         '<div class="gr3 g2 mb2 bld-hdr-grid">'+
-          '<div><label class="lbl" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
-          '<div><label class="lbl" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
+          '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
+          '<div><label class="form-label" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
             '<div class="field-hint" id="b-dt-fmt">'+esc(fmtDate(BLD.date))+'</div></div>'+
-          '<div><label class="lbl" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
+          '<div><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
         '<div class="gr2 g2">'+
-          '<div><label class="lbl" for="b-cust">Customer</label><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
-          '<div><label class="lbl" for="b-proj">Project / Site</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
+          '<div><label class="form-label" for="b-cust">Customer</label><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
+          '<div><label class="form-label" for="b-proj">Project / Site</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
       '<div class="card">'+
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="badge badge-danger">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="badge badge-success">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="lbl lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="lbl lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+' items</span>'+(miss?'<span class="badge badge-danger">&#9888; '+miss+' missing</span>':((bom.items||[]).length?'<span class="badge badge-success">&#10003; Ready</span>':''))+'</div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="form-label lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -3847,7 +3847,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" class="form-check-input" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
-      (_userCan('view_cost')?'<div class="lbl mt3">Default Markup % (on cost)</div>'+
+      (_userCan('view_cost')?'<div class="form-label mt3">Default Markup % (on cost)</div>'+
       '<div class="mg-row"><input type="range" class="rng" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
       rBreak(_allRows)+
     '<div class="step-foot">'+
@@ -3955,18 +3955,18 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="card-body">'+
           '<div class="gr2 g3 mb3">'+
             '<div>'+
-              '<span class="lbl">Freight \u20b9</span>'+
-              '<input type="number" id="s3-fr" class="finp" value="'+Safe.num(T.freight,0)+'" min="0" step="0.01" onchange="setCharge(\'freight\',this.value,true)" oninput="setCharge(\'freight\',this.value)">'+
+              '<span class="form-label">Freight \u20b9</span>'+
+              '<input type="number" id="s3-fr" value="'+Safe.num(T.freight,0)+'" min="0" step="0.01" onchange="setCharge(\'freight\',this.value,true)" oninput="setCharge(\'freight\',this.value)">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Other Charges \u20b9</span>'+
-              '<input type="number" id="s3-oth" class="finp" value="'+Safe.num(T.other,0)+'" min="0" step="0.01" onchange="setCharge(\'other\',this.value,true)" oninput="setCharge(\'other\',this.value)">'+
+              '<span class="form-label">Other Charges \u20b9</span>'+
+              '<input type="number" id="s3-oth" value="'+Safe.num(T.other,0)+'" min="0" step="0.01" onchange="setCharge(\'other\',this.value,true)" oninput="setCharge(\'other\',this.value)">'+
             '</div>'+
           '</div>'+
           '<div class="flex ic g3 mb3 wrap">'+
-            '<span class="lbl lbl-inline">Discount</span>'+
-            '<input type="number" class="finp disc-in tx-r" id="s3-discount" value="'+Safe.num(numOr(BLD.discount,0),0)+'" min="0" step="0.01" aria-label="Discount" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
-            '<select id="s3-disc-type" class="finp disc-type" aria-label="Discount type" onchange="setDiscType(this.value)">'+
+            '<span class="form-label lbl-inline">Discount</span>'+
+            '<input type="number" class="disc-in tx-r" id="s3-discount" value="'+Safe.num(numOr(BLD.discount,0),0)+'" min="0" step="0.01" aria-label="Discount" onchange="setDiscount(this.value,true)" oninput="setDiscount(this.value)">'+
+            '<select id="s3-disc-type" class="disc-type" aria-label="Discount type" onchange="setDiscType(this.value)">'+
               '<option value="percent"'+(BLD.discType==='amount'?'':' selected')+'>% of BOM subtotal</option>'+
               '<option value="amount"'+(BLD.discType==='amount'?' selected':'')+'>\u20b9 amount</option>'+
             '</select>'+
@@ -3989,30 +3989,30 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="card-body">'+
           '<div class="gr2 g3 mb3">'+
             '<div>'+
-              '<span class="lbl">Customer</span>'+
-              '<input id="s3-cust" class="finp" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value">'+
+              '<span class="form-label">Customer</span>'+
+              '<input id="s3-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Project / Site</span>'+
-              '<input id="s3-proj" class="finp" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value">'+
+              '<span class="form-label">Project / Site</span>'+
+              '<input id="s3-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value">'+
             '</div>'+
           '</div>'+
           '<div class="mb3">'+
-            '<span class="lbl">Site Address</span>'+
-            '<input id="s3-site" class="finp" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
+            '<span class="form-label">Site Address</span>'+
+            '<input id="s3-site" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
           '</div>'+
           '<div class="gr3 g3">'+
             '<div>'+
-              '<span class="lbl">Payment Terms</span>'+
-              '<input id="s3-terms" class="finp" value="'+esc(BLD.terms)+'" oninput="BLD.terms=this.value">'+
+              '<span class="form-label">Payment Terms</span>'+
+              '<input id="s3-terms" value="'+esc(BLD.terms)+'" oninput="BLD.terms=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Delivery</span>'+
-              '<input id="s3-del" class="finp" value="'+esc(BLD.delivery)+'" oninput="BLD.delivery=this.value">'+
+              '<span class="form-label">Delivery</span>'+
+              '<input id="s3-del" value="'+esc(BLD.delivery)+'" oninput="BLD.delivery=this.value">'+
             '</div>'+
             '<div>'+
-              '<span class="lbl">Validity</span>'+
-              '<input id="s3-val" class="finp" value="'+esc(BLD.validity)+'" oninput="BLD.validity=this.value">'+
+              '<span class="form-label">Validity</span>'+
+              '<input id="s3-val" value="'+esc(BLD.validity)+'" oninput="BLD.validity=this.value">'+
             '</div>'+
           '</div>'+
         '</div>'+
@@ -4064,7 +4064,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 
         (vc?
         '<div class="mb4">'+
-          '<div class="lbl mb2">Default Markup % (quote-level, on cost)</div>'+
+          '<div class="form-label mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
             '<input type="range" id="mg-rng" class="grow rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
             '<div class="mg-val tA" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
@@ -5995,7 +5995,7 @@ function shareQuote(qid) {
 
   openMo('Share Quote ' + q.qno,
     '<div class="flex col g3">' +
-    '<textarea id="share-msg" class="finp share-msg" rows="12">'+
+    '<textarea id="share-msg" class="share-msg" rows="12">'+
       esc(msg) + '</textarea>' +
     '<div class="flex g2">' +
       '<button type="button" class="btn btn-secondary grow" onclick="shareViaWhatsApp()">'+
@@ -6435,7 +6435,7 @@ function showMarginOptimizer() {
     (note ? '<div class="alert alert-info mb3 tx-sm">'+Safe.esc(note)+'</div>' : '') +
     '<div class="mb4">' +
       '<div class="flex ic jb mb2">' +
-        '<label class="lbl mb0" for="mo-slider">Target Markup % (on cost)</label>' +
+        '<label class="form-label mb0" for="mo-slider">Target Markup % (on cost)</label>' +
         '<span class="amt m-badge good" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
       '<input type="range" class="w-full rng" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +

@@ -206,7 +206,7 @@ kbd { padding: 0 8px; }
 /* Users page (server mode): one-time password box + small helpers */
 .srv-secret { display: block; margin: 8px 0; padding: 10px 12px; font: 600 16.8px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; word-break: break-all; user-select: all; background: var(--o-action-lt); border: 1px dashed var(--o-action); border-radius: var(--r3); }
 .srv-pw-row { display: flex; gap: 6px; align-items: center; }
-.srv-pw-row .finp { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.srv-pw-row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .srv-checks { display: flex; flex-direction: column; gap: 6px; }
 .srv-checks label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .srv-hint { font-size: var(--odoo-fs-small); color: var(--o-text-muted, var(--o-text)); margin-top: 4px; }
