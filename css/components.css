@@ -448,7 +448,6 @@ input.rcvd-in { width: 56px; min-width: 0; text-align: center; padding: 3px 4px;
 .gs-chip svg { margin-right: 4px; }
 
 /* ── recent panel ── */
-button.recent-item { width: 100%; text-align: left; background: none; border: 0; }
 .recent-ico { color: var(--o-text3); display: inline-flex; }
 .recent-txt { display: flex; flex-direction: column; min-width: 0; }
 .recent-nm { font-weight: 500; }
@@ -772,7 +771,7 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 
 /* ═════════════ TOUCH TARGETS (Q4-19): 40px minimum on phones and touch screens ═════════════ */
 @media (pointer: coarse) {
-  button:not(.o_info_btn), .btn, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o_nav_entry, .tp-card, .lu-card, .ni, .mo-close, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
+  button:not(.o_info_btn), .btn, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o_nav_entry, .tp-card, .lu-card, .ni, .mo-close, .bom-tab-btn, .bom-tab-add, .o_notification_close {
     min-height: 40px; }
   .btn-sm, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .btn-sm, button.btn-sm.text-danger { min-width: 40px; }
   .btn-sm, .row-acts .btn-sm, button.btn-sm.text-danger { height: 40px; }

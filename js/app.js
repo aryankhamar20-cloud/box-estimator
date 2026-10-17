@@ -694,10 +694,10 @@ function toggleRecentPanel() {
   var vis = dd.style.display==='block';
   dd.style.display = vis ? 'none' : 'block';
   if (!vis) {
-    dd.innerHTML = '<div class="recent-hd">Recently viewed</div>'
+    dd.innerHTML = '<div class="dropdown-header">Recently viewed</div>'
       + (_recentPages.length ? _recentPages.map(function(r){
           var ago = _timeAgo(r.time);
-          return '<button type="button" role="menuitem" data-page="'+esc(r.page)+'" class="recent-item" onclick="'+Safe.call('go',r.page)+';toggleRecentPanel()">'
+          return '<button type="button" role="menuitem" data-page="'+esc(r.page)+'" class="dropdown-item" onclick="'+Safe.call('go',r.page)+';toggleRecentPanel()">'
             +'<span class="recent-ico">'+svgIcon(_pageIcon(r.page))+'</span>'
             +'<span class="recent-txt"><span class="recent-nm">'+esc(r.label)+'</span>'
             +'<span class="recent-sub">'+esc(ago)+'</span></span>'

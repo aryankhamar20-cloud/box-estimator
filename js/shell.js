@@ -261,7 +261,7 @@
   function closeSystray(except) {
     SYS.forEach(function (s) { var en = sysEntry(s); if (en && en.menu !== except) sysClose(en, false); });
   }
-  function itemsOf(m) { return arr(m.querySelectorAll('button, [role="menuitem"], .recent-item')).filter(visible); }
+  function itemsOf(m) { return arr(m.querySelectorAll('button, [role="menuitem"], .dropdown-item')).filter(visible); }
   function initSystray() {
     SYS.forEach(function (s) {
       var en = sysEntry(s); if (!en || !en.btn) return;
@@ -271,7 +271,7 @@
         en.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
           closeMenus(); closeSystray(en.menu);
-          arr(en.menu.querySelectorAll('.recent-item')).forEach(function (r) { r.setAttribute('role', 'menuitem'); r.setAttribute('tabindex', '0'); });
+          arr(en.menu.querySelectorAll('#recent-dd .dropdown-item')).forEach(function (r) { r.setAttribute('role', 'menuitem'); r.setAttribute('tabindex', '0'); });
           if (e.detail === 0 || kbd) { var f = itemsOf(en.menu)[0]; if (f) focusEl(f); }
         }
       });
@@ -283,7 +283,7 @@
         else if (e.key === 'Home') { e.preventDefault(); focusEl(items[0]); }
         else if (e.key === 'End') { e.preventDefault(); focusEl(items[items.length - 1]); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sysClose(en, true); flushOutsideClick(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('recent-item')) { e.preventDefault(); document.activeElement.click(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.matches('#recent-dd .dropdown-item')) { e.preventDefault(); document.activeElement.click(); }
       });
       en.wrap.addEventListener('focusout', function (e) {
         if (e.relatedTarget && !en.wrap.contains(e.relatedTarget)) sysClose(en, false);
