@@ -42,35 +42,34 @@ body.o-login-open .skip-link { visibility: hidden; }
 .flex { display: flex; } .col { flex-direction: column; }  .row { flex-direction: row; }
 .ic { align-items: center; } .jb, .between { justify-content: space-between; } .jc { justify-content: center; } .je { justify-content: flex-end; }
 .center { align-items: center; justify-content: center; }
-.wrap { flex-wrap: wrap; } .grow { flex: 1; min-width: 0; } .shrink, .shrink-0 { flex-shrink: 0; } .block { display: block; }
+.wrap { flex-wrap: wrap; } .grow { flex: 1; min-width: 0; } .shrink { flex-shrink: 0; } .block { display: block; }
 .f1 { flex: 1; min-width: 0; }
-.gr2, .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.gr3, .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.gr4, .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.g1, .gap-1 { gap: 4px; } .g2, .gap-2 { gap: 8px; } .g3, .gap-3 { gap: 12px; } .g4, .gap-4 { gap: 16px; }
+.gr2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.gr3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+.g1 { gap: 4px; } .g2 { gap: 8px; } .g3 { gap: 12px; } .g4 { gap: 16px; }
 html .mb0 { margin-bottom: 0; } .mb1 { margin-bottom: 4px; } .mb2 { margin-bottom: 8px; } .mb3 { margin-bottom: 12px; } .mb4 { margin-bottom: 16px; }
 .mt1 { margin-top: 4px; } .mt2 { margin-top: 8px; } .mt3 { margin-top: 12px; } .mt4 { margin-top: 16px; }
-.ml1 { margin-left: 4px; } .ml2 { margin-left: 8px; } .mr1 { margin-right: 4px; } .mr2 { margin-right: 8px; } .mh-auto { margin-left: auto; }
-.p1 { padding: 4px; } .p2 { padding: 8px; } .p3 { padding: 12px; } .p4 { padding: 16px; }
-.px1 { padding-left: 4px; padding-right: 4px; } .px2 { padding-left: 8px; padding-right: 8px; }
+    .mh-auto { margin-left: auto; }
+ .p2 { padding: 8px; } .p3 { padding: 12px; } .p4 { padding: 16px; }
+ 
 .tx-xs { font-size: 12px; } .tx-sm { font-size: var(--odoo-fs-small); } .tx-md { font-size: 14px; } 
  
 .tx-m { color: var(--o-text3); } .tx-r { text-align: right; }
-.fw5, .fw6, .fw7 { font-weight: 500; } .fw8 { font-weight: 700; }
+.fw6, .fw7 { font-weight: 500; } 
 .tA, .tx-A { color: var(--A); } .tT, .tx-T { color: var(--ok-text); } .tB { color: var(--info-text); } .tR { color: var(--err-text); }
 .tP { color: var(--A); } .or { color: var(--warn-text); } .up { color: var(--ok-text); }
 .lg { font-size: var(--odoo-fs-h2); font-weight: 500; }
 /* "mono" was a monospace font for numbers; Odoo uses the UI font with tabular figures */
 .mono, .td-num.mono, .kpi-v.mono { font-family: var(--ft); font-variant-numeric: tabular-nums; }
-.truncate, .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-full { width: 100%; }   .no-wrap { white-space: nowrap; } .op60 { opacity: .6; }
 .cursor { cursor: pointer; } html .hl { background: var(--Alt); }
 .act-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
- 
-  
+
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.stagger-in { animation: staggerIn .2s var(--ease-out) both; } .step-content { animation: fadeIn .18s var(--ease-out) both; }
+.stagger-in { animation: staggerIn .2s var(--ease-out) both; } 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes staggerIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
@@ -79,19 +78,19 @@ html .mb0 { margin-bottom: 0; } .mb1 { margin-bottom: 4px; } .mb2 { margin-botto
 
 #autosave-dot { position: fixed; bottom: calc(8px + var(--safe-b)); left: calc(8px + var(--safe-l)); z-index: 500; width: 7px; height: 7px; border-radius: 50%;
                 background: var(--odoo-border-color); transition: background .3s; pointer-events: none; }
-#autosave-dot.saving, #autosave-dot.dirty { background: var(--odoo-warning); } #autosave-dot.saved { background: var(--odoo-success); }
+#autosave-dot.saving { background: var(--odoo-warning); } #autosave-dot.saved { background: var(--odoo-success); }
 
 /* ═════════════ RESPONSIVE (Bootstrap breakpoints used by Odoo: 576 / 768 / 992 / 1200 / 1400) ═════════════ */
 @media (max-width: 991.98px) {
-  .gr4, .grid-4, .gr3, .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .gr3 { grid-template-columns: repeat(2, 1fr); }
   .bld-grid-2col > *, .s3-grid > *, .profile-grid > * { min-width: 0; }
 }
 @media (max-width: 767.98px) {
   .fin { padding: 12px 12px 28px; }
-  .gr2, .grid-2 { grid-template-columns: 1fr; }
+  .gr2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 575.98px) {
-  .gr3, .grid-3, .gr4, .grid-4 { grid-template-columns: 1fr 1fr; }
+  .gr3 { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .ct { scroll-behavior: auto; } }
 

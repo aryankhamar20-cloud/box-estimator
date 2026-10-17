@@ -53,8 +53,7 @@ body.o-home-open .o-menu, body.o-home-open .o-brand { visibility: hidden; }
 .hd-actions > div { display: flex; align-items: center; height: 26px; }
 .hd-btn { position: relative; min-width: 30px; justify-content: center; padding: 0 6px; }
 .hd-btn svg { width: 16px; height: 16px; }
-#recent-cnt:not(:empty) { position: absolute; top: -5px; right: -3px; min-width: 16px; height: 16px; padding: 2px 4px; border-radius: var(--odoo-radius-pill);
-  background: var(--o-counter); color: var(--odoo-light); font-size: 9.8px; font-weight: 700; line-height: 12px; text-align: center; pointer-events: none; }
+
 .hd-company-chip { gap: 6px; padding: 0 8px; }
 .hd-company-chip svg { display: none; width: 16px; height: 16px; }
 .hd-company-chip span { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -122,8 +121,6 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 @keyframes moIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes moSlide { from { transform: translateY(-12px); opacity: .6; } to { transform: none; opacity: 1; } }
 
- 
-
 /* ═════════════ COMMAND PALETTE (N8) and GLOBAL SEARCH: 620 wide, radius 8 ═════════════ */
 .osearch-overlay, .cmd-ov { position: fixed; inset: 0; background: var(--o-overlay); z-index: 900; display: none; }
 .osearch-overlay.open { display: block; }
@@ -160,8 +157,6 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 kbd { padding: 0 8px; }
 .cmd-kbd { margin-left: auto; }
 #cmd-empty, .gs-empty { display: flex; flex-direction: column; align-items: center; padding: 32px; gap: 8px; color: var(--o-text3); font-size: 14px; text-align: center; }
-#gsearch-panel { position: absolute; top: 100%; left: 0; right: 0; background: var(--o-surface); border: 1px solid var(--o-border); border-radius: 0 0 var(--r3) var(--r3);
-  box-shadow: var(--odoo-popover-shadow); z-index: 500; max-height: 460px; overflow-y: auto; display: none; }
 
 .gs-ico { font-size: 16px; width: 24px; text-align: center; flex-shrink: 0; }
 
