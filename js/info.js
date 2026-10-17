@@ -57,7 +57,6 @@
     return out.replace(/\s+/g, ' ').trim();
   }
   function currentPage() {
-    try { var lf = root.document && root.document.getElementById('sl-form'); if (lf && lf.getBoundingClientRect().width > 0) return 'login'; } catch (e) { /* ignore */ }   // the sign-in / forced-new-password screens keep the old PAGE value
     try { return typeof PAGE === 'string' ? PAGE : (typeof root.PAGE === 'string' ? root.PAGE : ''); } catch (e) { return ''; } }   // PAGE is a top-level let of js/app.js (not a window property)
 
   function decorate(scope) {
@@ -68,6 +67,7 @@
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
       if (el.__infoDone === true && (el.querySelector(':scope > .o_info_btn') || (el.nextElementSibling && el.nextElementSibling.classList.contains('o_info_btn')))) continue;
+      if (el.closest('.o_auth')) { el.__infoDone = true; continue; }   // the sign-in screens carry no (i) icons
       if (el.closest('.o_info_pop') || el.querySelector(':scope > .o_info_btn') || (el.nextElementSibling && el.nextElementSibling.classList.contains('o_info_btn') && /badge|tag/.test(el.className))) { el.__infoDone = true; continue; }
       var explicit = el.getAttribute('data-info');
       if (explicit === '') { el.__infoDone = true; continue; }

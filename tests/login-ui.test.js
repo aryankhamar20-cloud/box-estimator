@@ -142,14 +142,15 @@ t('login screen: email + password form in markup, labelled, escaped message, NO 
   E.run('showLoginScreen()');
   var h = E.html('auth-screen');
   ok(/<label[^>]*for="sl-email"[^>]*>Email<\/label>/.test(h) && /<label[^>]*for="sl-pass"[^>]*>Password<\/label>/.test(h), 'labels');
-  ok(/id="sl-email"[^>]*type="email"/.test(h) || /type="email"[^>]*id="sl-email"/.test(h), 'email input');
+  ok(/id="sl-email"/.test(h) && /placeholder="name@company\.com"/.test(h), 'email input');
   ok(/autocomplete="username"/.test(h) && /autocomplete="current-password"/.test(h), 'autocomplete hints for password managers');
-  ok(/Sign in/.test(h) && /Forgot password\?/.test(h) && /Show/.test(h), 'buttons and link text');
+  ok(/>Log in</.test(h) && /Forgot password\?/.test(h) && /o_auth_eye/.test(h) && /o_auth_logo/.test(h) && />Box Estimator</.test(h), 'buttons, link and brand text (LOGIN_SPEC.md)');
+  ok(!/No account yet/.test(h) && !/Powered by/.test(h), 'one links line only');
   ok(!/PIN/i.test(h) && !/login-pin/.test(h) && !/lu-card/.test(h) && !/Choose your account/.test(h), 'PIN prototype elements in the server login');
   ok(E.hidden('sl-caps') && E.hidden('sl-err') && E.hidden('sl-msg'), 'hints start hidden');
   E.run('showServerLogin("<img src=x onerror=alert(1)> & \\"quoted\\"")');
   h = E.html('auth-screen');
-  ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('&quot;quoted&quot;') >= 0, 'message not escaped: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 160));
+  ok(h.indexOf('<img src=x') < 0 && h.indexOf('&lt;img') >= 0 && h.indexOf('&quot;quoted&quot;') >= 0, 'message not escaped: ' + h.slice(h.indexOf('sl-msg'), h.indexOf('sl-msg') + 160));
   ok(!E.hidden('sl-msg'), 'message shown');
   eq(E.run('document.getElementById("app").style.display'), 'none');
   return Promise.resolve();
@@ -178,8 +179,8 @@ t('password field: Show/Hide toggles type, label and aria-pressed; caps-lock hin
   var E = serverEnv();
   E.run('showLoginScreen()');
   eq(E.reg['sl-pass'].type, 'password');
-  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'text'); eq(E.text('sl-toggle'), 'Hide'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'true'); eq(E.reg['sl-toggle'].getAttribute('aria-label'), 'Hide password');
-  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'password'); eq(E.text('sl-toggle'), 'Show'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'false');
+  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'text'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'true'); eq(E.reg['sl-toggle'].getAttribute('aria-label'), 'Hide password');
+  E.run('slTogglePw()'); eq(E.reg['sl-pass'].type, 'password'); eq(E.reg['sl-toggle'].getAttribute('aria-label'), 'Show password'); eq(E.reg['sl-toggle'].getAttribute('aria-pressed'), 'false');
   E.ctx.__capsOn = { getModifierState: function (k) { return k === 'CapsLock'; } }; E.ctx.__capsOff = { getModifierState: function () { return false; } };
   E.run('slCaps(__capsOn)'); ok(!E.hidden('sl-caps'), 'caps hint should show'); ok(/id="sl-caps"[^>]*>Caps Lock is on\./.test(E.html('auth-screen')), 'caps hint text');
   E.run('slCaps(__capsOff)'); ok(E.hidden('sl-caps'), 'caps hint should hide');
@@ -428,7 +429,7 @@ t('hostile server data (company, person) is shown as text everywhere: dropdown, 
     var dd = E.run('_companyDropdownHTML()'), um = E.html('user-menu');
     [dd, um].forEach(function (h) { ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'not escaped: ' + h.slice(0, 160)); });
     eq(E.reg['hd-company-name'].textContent, P, 'header uses textContent');
-    E.run('showServerLogin(__P)'); ok(E.html('auth-screen').indexOf('<img') < 0);
+    E.run('showServerLogin(__P)'); ok(E.html('auth-screen').indexOf('<img src=x') < 0);
     eq(E.ctx.__xss, undefined);
   });
 });

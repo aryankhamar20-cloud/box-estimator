@@ -437,7 +437,7 @@ t('API: a login with no company signs in (active_company_id null), bootstrap ans
 t('screen: page access per role - admin sees Users and Companies; manager and user are refused (go, menus, functions); login screen says "No account yet?"', function () {
   var E0 = serverEnv();
   E0.run('showLoginScreen()');
-  ok(/No account yet\? Ask your administrator\./.test(E0.html('auth-screen')), 'login note');
+  ok(/Forgot password\?/.test(E0.html('auth-screen')) && !/No account yet/.test(E0.html('auth-screen')), 'one links line (LOGIN_SPEC.md)');
   ok(E0.html('auth-screen').indexOf('PIN') < 0);
   return signIn(E0, 'manager').then(function () {
     eq(E0.run('_pageAllowed("users")'), false); eq(E0.run('_pageAllowed("companies")'), false);

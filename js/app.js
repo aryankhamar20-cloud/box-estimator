@@ -375,17 +375,16 @@ function showLoginScreen() {
   var el=document.createElement('div'); el.id='auth-screen'; el.className='o_auth';
   el.style.cssText='position:fixed;inset:0;z-index:9999;overflow:auto;';
   el.innerHTML='<div class="o_auth_card">'
-    +'<div class="o_auth_brand"><span class="o_auth_logo">'+Safe.raw(window.O_SOLAR_MARK||'')+'</span>'  /* constant SVG built in js/shell.js, no stored data */
-    +'<h1 class="o_auth_app">'+((typeof esc==='function')?esc(CO.name||'MY SOLAR'):'MY SOLAR')+'</h1><p class="o_auth_sub">Box Estimator 360</p></div>'
+    +'<div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">'
+    +'<h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes \u00b7 Invoices \u00b7 Price lists</p></div>'
     +'<span class="form-label">Choose your account</span>'
     +'<div id="login-users" role="group" aria-label="Choose your account"></div>'
     +'<div id="login-pin-section" style="display:none">'
-    +'<label class="form-label" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
-    +'<div class="o_auth_field"><input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="form-control" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
-    +'<div id="login-err" class="invalid-feedback" style="display:none">Incorrect PIN.</div></div>'
+    +'<div class="o_auth_field"><label class="form-label" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
+    +'<input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="form-control" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
+    +'<div id="login-err" class="alert alert-danger" style="display:none">Incorrect PIN.</div></div>'
     +'<button class="btn btn-primary" onclick="doLogin()">Log in</button>'
     +'</div>'
-    +'<p class="o_auth_foot">Powered by <b>MY SOLAR</b> &#183; v6</p>'
     +'</div>';
   document.body.appendChild(el);
   _renderLoginUsers();

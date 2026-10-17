@@ -95,13 +95,8 @@
    --ch14: var(--odoo-chart-14);
 }
 
-/* ── auth screens (sign in, forced new password): the package's o_auth_* classes; only what the app adds ── */
-.o_auth_logo svg { display: block; width: 56px; height: 56px; margin: 0 auto 8px; }
-.o_auth_eye { width: auto; min-width: 56px; padding: 0 12px; color: var(--odoo-link); font-size: var(--odoo-fs-small); }
-.o_auth_eye:hover { text-decoration: underline; }
-.o_auth_pass .form-control { padding-right: 64px; }
-.o_auth form .btn-primary { margin-top: 8px; }
-[hidden].invalid-feedback, [hidden].form-text, .alert[hidden] { display: none; }
+/* ── auth screens: the package's o_auth_* markup (LOGIN_SPEC.md); the app adds only the hidden-state rule ── */
+[hidden].alert, [hidden].form-text { display: none; }
 
 /* a badge and its (i) icon stay on one line, whatever the width of the table column */
 .badge + .o_info_btn, .o_tag + .o_info_btn { margin-left: 2px; }

@@ -122,25 +122,22 @@
     }
     ls.style.display = 'grid';
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
-    ls.innerHTML = Safe.html`<div class="o_auth_card">
-      <div class="o_auth_brand"><span class="o_auth_logo">${mark}</span>
-        <h1 class="o_auth_app">MY SOLAR</h1><p class="o_auth_sub">Box Estimator 360</p></div>
+    ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
+      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Invoices · Price lists</p></div>
+      <div class="o_auth_field"><label class="form-label" for="sl-email">Email</label>
+        <input id="sl-email" name="username" class="form-control" type="text" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="name@company.com" aria-describedby="sl-err" required></div>
+      <div class="o_auth_field"><label class="form-label" for="sl-pass">Password</label>
+        <div class="o_auth_pass">
+          <input id="sl-pass" name="password" class="form-control" type="password" autocomplete="current-password" maxlength="200" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" aria-describedby="sl-err sl-caps" onkeydown="slCaps(event)" onkeyup="slCaps(event)" required>
+          <button type="button" id="sl-toggle" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></svg></button>
+        </div>
+        <div id="sl-caps" class="form-text" hidden>Caps Lock is on.</div></div>
       <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-info' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
-      <form id="sl-form" onsubmit="return doServerLogin(event)" novalidate>
-        <div class="o_auth_field"><label class="form-label" for="sl-email">Email</label>
-          <input id="sl-email" name="email" class="form-control" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200" aria-describedby="sl-err" required></div>
-        <div class="o_auth_field"><label class="form-label" for="sl-pass">Password</label>
-          <div class="o_auth_pass">
-            <input id="sl-pass" name="password" class="form-control" type="password" autocomplete="current-password" maxlength="200" aria-describedby="sl-err sl-caps" onkeydown="slCaps(event)" onkeyup="slCaps(event)" required>
-            <button type="button" id="sl-toggle" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw()">Show</button>
-          </div>
-          <div id="sl-caps" class="form-text" hidden>Caps Lock is on.</div>
-          <div id="sl-err" class="invalid-feedback" role="alert" hidden></div></div>
-        <button type="submit" id="sl-submit" class="btn btn-primary">Sign in</button>
-        <p class="o_auth_links"><a href="#" onclick="return slForgot(event)">Forgot password?</a></p>
-      </form>
-      <p class="o_auth_foot">No account yet? Ask your administrator.<br>Powered by <b>MY SOLAR</b></p>
-    </div>`;
+      <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
+      <button type="submit" id="sl-submit" class="btn btn-primary">Log in</button>
+      <p class="o_auth_links"><a href="#" onclick="return slForgot(event)">Forgot password?</a></p>
+    </form>`;
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var e = $('sl-email'); if (e && e.focus) e.focus(); }, 30);
   }
@@ -154,11 +151,12 @@
     var on = !!(ev && typeof ev.getModifierState === 'function' && ev.getModifierState('CapsLock'));
     if (on) c.removeAttribute('hidden'); else c.setAttribute('hidden', '');
   }
+  var EYE_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></svg>', EYE_OFF_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l16 16M8.2 4.8A8.6 8.6 0 0 1 10 4.5c5.5 0 8.5 5.5 8.5 5.5a14 14 0 0 1-2.6 3.3M5.6 6.2A13.7 13.7 0 0 0 1.5 10S4.5 15.5 10 15.5a8.4 8.4 0 0 0 3.4-.7"/><path d="M8.4 8.4a2.5 2.5 0 0 0 3.2 3.2"/></svg>';   /* constant markup */
   function slTogglePw() {
     var p = $('sl-pass'), b = $('sl-toggle'); if (!p || !b) return;
     var show = p.type === 'password';
     p.type = show ? 'text' : 'password';
-    b.textContent = show ? 'Hide' : 'Show';
+    b.innerHTML = Safe.html`${Safe.raw(show ? EYE_OFF_SVG : EYE_SVG)}`;   /* constant icon markup */
     b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     b.setAttribute('aria-pressed', show ? 'true' : 'false');
   }
@@ -251,23 +249,21 @@
     }
     ov.style.display = 'grid';
     var mark = Safe.raw(window.O_SOLAR_MARK || '');
-    ov.innerHTML = Safe.html`<div class="o_auth_card">
-      <div class="o_auth_brand"><span class="o_auth_logo">${mark}</span>
-        <h1 class="o_auth_app">MY SOLAR</h1><p class="o_auth_sub">Box Estimator 360</p></div>
+    ov.innerHTML = Safe.html`<form id="mcp-form" class="o_auth_card" autocomplete="off" onsubmit="return doMustChange(event)" novalidate>
+      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Invoices · Price lists</p></div>
       <h2 id="mcp-title" class="o_auth_title">Choose a new password</h2>
       <div class="alert alert-warning" role="status">Your password was set by an administrator. Choose your own before you continue. This is the same password you use for MySolar 360.</div>
-      <form id="mcp-form" onsubmit="return doMustChange(event)" novalidate>
-        <div class="o_auth_field"><label class="form-label" for="mcp-cur">Temporary password</label>
-          <input id="mcp-cur" name="current" class="form-control" type="password" autocomplete="current-password" maxlength="200" required></div>
-        <div class="o_auth_field"><label class="form-label" for="mcp-new">New password</label>
-          <input id="mcp-new" name="new" class="form-control" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters" aria-describedby="mcp-err" required></div>
-        <div class="o_auth_field"><label class="form-label" for="mcp-new2">Repeat new password</label>
-          <input id="mcp-new2" name="new2" class="form-control" type="password" autocomplete="new-password" maxlength="72" aria-describedby="mcp-err" required>
-          <div id="mcp-err" class="invalid-feedback" role="alert" hidden></div></div>
-        <button type="submit" id="mcp-submit" class="btn btn-primary">Save new password</button>
-        <p class="o_auth_links"><a href="#" id="mcp-out" onclick="return mcpSignOut(event)">Sign out</a></p>
-      </form>
-    </div>`;
+      <div class="o_auth_field"><label class="form-label" for="mcp-cur">Temporary password</label>
+        <input id="mcp-cur" name="current" class="form-control" type="password" autocomplete="current-password" maxlength="200" required></div>
+      <div class="o_auth_field"><label class="form-label" for="mcp-new">New password</label>
+        <input id="mcp-new" name="new" class="form-control" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters" aria-describedby="mcp-err" required></div>
+      <div class="o_auth_field"><label class="form-label" for="mcp-new2">Repeat new password</label>
+        <input id="mcp-new2" name="new2" class="form-control" type="password" autocomplete="new-password" maxlength="72" aria-describedby="mcp-err" required></div>
+      <div id="mcp-err" class="alert alert-danger" role="alert" hidden></div>
+      <button type="submit" id="mcp-submit" class="btn btn-primary">Save new password</button>
+      <p class="o_auth_links"><a href="#" id="mcp-out" onclick="return mcpSignOut(event)">Sign out</a></p>
+    </form>`;
     var app = $('app'); if (app) { app.setAttribute('inert', ''); app.setAttribute('aria-hidden', 'true'); }
     var ls = $('auth-screen'); if (ls) { ls.setAttribute('inert', ''); ls.setAttribute('aria-hidden', 'true'); }
     try { document.addEventListener('keydown', mcpKeys, true); } catch (e) { /* ignore */ }

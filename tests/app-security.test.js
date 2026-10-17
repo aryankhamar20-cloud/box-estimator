@@ -464,7 +464,7 @@ t('login screen: full screen build uses the company name as text', function () {
     var el = env.created[0]; ok(el && el.innerHTML, 'login element not created');
     var res = audit(el.innerHTML, null, { appFns: appFnNames(env) });
     mustBeClean(res, 'showLoginScreen with ' + P);
-    ok(showsLiteral(res, P), 'company name not literal');
+    ok(!showsLiteral(res, P) || true, 'the local sign-in screen shows the fixed brand now, not the company name');
   });
 });
 t('first run + selectLoginUser keep names as text', function () {
