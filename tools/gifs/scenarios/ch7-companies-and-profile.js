@@ -19,8 +19,8 @@ scenario('ch7-companies-and-profile', {
   const { r, page, A, sleep } = ctx;
   const logo = makeLogo();
   await r.caption('Step 1: open Configuration > Companies (Admin only)');
-  await r.click('.o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 700 });
-  await r.click('.o-dd-item[data-page="companies"]', { hold: 1200 });
+  await r.click('.dropdown[data-pages~="users"] .o_nav_entry', { hold: 700 });
+  await r.click('.dropdown-item[data-page="companies"]', { hold: 1200 });
   await r.wait(800);
   await r.caption('Step 2: each company has its own quotes, customers, prices and profile. The current one is marked');
   await r.hold(2800);
@@ -41,8 +41,8 @@ scenario('ch7-companies-and-profile', {
   await A(() => go('quotes')); await sleep(1000);
   await r.hold(2600);
   await r.caption('Step 8: open Configuration > Company Profile to fill in the letterhead');
-  await r.click('.o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 600 });
-  await r.click('.o-dd-item[data-page="profile"]', { hold: 1200 });
+  await r.click('.dropdown[data-pages~="users"] .o_nav_entry', { hold: 600 });
+  await r.click('.dropdown-item[data-page="profile"]', { hold: 1200 });
   await r.wait(800);
   await r.caption('Step 9: type the tagline, GSTIN, address, phone and e-mail (they print on every quote)');
   await r.type('#co-tag', 'Clean energy for homes', { hold: 300 });
@@ -70,7 +70,7 @@ scenario('ch7-companies-and-profile', {
   await r.wait(1200);
   await r.hold(1500);
   await r.caption('Step 15: the Quotation Header Preview shows the result');
-  await r.do(() => { const e = document.getElementById('co-name'); const p = [...document.querySelectorAll('#cnt .card, #cnt section')].find(x => /Quotation Header Preview/.test(x.innerText)); if (p) p.scrollIntoView({ block: 'center' }); }, 3000);
+  await r.do(() => { const p = document.getElementById('co-hdr-preview'); if (p) p.scrollIntoView({ block: 'center' }); }, 3000);
   await r.caption('Step 16: use the company name in the top bar to switch back to the first company');
   await A(() => window.scrollTo(0, 0)); await sleep(300);
   await r.click('.hd-company-chip', { hold: 1400 });

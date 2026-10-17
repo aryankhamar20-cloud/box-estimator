@@ -54,11 +54,11 @@ scenario('ch5-save-print-and-status', { as: 'admin', height: 800 }, async ctx =>
   await A(() => go('quotes')); await sleep(1200);
   await r.caption('Step 12: the User sees the quotes, but the status of a quote made by someone else is only a label');
   await r.hold(2600);
-  await r.caption('Step 13: on a quote the User made himself, and only while it is Draft, there is a Send quote icon (green tick)');
+  await r.caption('Step 13: on a quote the User made himself, and only while it is Draft, there is a Send quote icon (a tick)');
   await r.hover('tr[data-qid="2"] button[aria-label^="Send quote"]', 2600);
   await r.caption('Step 14: press it and confirm: the quote becomes Sent');
   await r.click('tr[data-qid="2"] button[aria-label^="Send quote"]', { hold: 1200 });
-  await r.click('.ask-f button.bA', { hold: 1000 });
+  await r.click('.ask-ov .btn-primary', { hold: 1000 });
   await r.wait(900);
   await r.caption('Step 15: now it belongs to the manager: the Send icon is gone and the User cannot change it any more');
   await r.hold(2800);

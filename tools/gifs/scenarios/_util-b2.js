@@ -91,8 +91,8 @@ async function scenario(id, opt, body) {
   };
   ctx.api = await new Api(opt.as || 'admin').login();
   /* caption() that remembers the text (the popup needs it again) */
-  const cap0 = r.caption.bind(r); r.caption = async t => { ctx.cap = t; return cap0(t); };
-  try { await body(ctx); await r.save(); }
+  const cap0 = r.caption.bind(r); const marks = []; r.caption = async t => { if (!/^Step/.test(t || '') || ctx.cap !== t) marks.push(r.frames.length); ctx.cap = t; return cap0(t); };
+  try { await body(ctx); marks.push(r.frames.length); if (process.env.GIF_MARKS) require('fs').writeFileSync(process.env.GIF_MARKS, JSON.stringify(marks)); await r.save(); }
   catch (e) { const f = require('path').join(require('os').tmpdir(), 'fail-' + id + '.png'); await page.screenshot({ path: f }).catch(() => {}); console.error('FAILED (' + e.message + ') screenshot: ' + f); process.exitCode = 1; }
   finally { await close(); }
   if (errors.length) { console.error('CONSOLE/PAGE ERRORS:\n' + errors.join('\n')); process.exitCode = 2; }

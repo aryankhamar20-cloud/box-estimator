@@ -3,8 +3,8 @@ const { scenario } = require('./_util-b2');
 const { hoverInfo, closeInfo } = require('./_util-rec2');
 scenario('ch5-new-estimate', { as: 'admin', height: 800 }, async ({ r, page, A, sleep, pick }) => {
   await r.caption('Step 1: open the Estimates menu and choose New Estimate');
-  await r.click('.o-menu-btn[data-dd]', { hold: 700 });
-  await r.click('.o-dd-item[data-page="build"]', { hold: 900 });
+  await r.click('.o_nav_entry[data-dd]', { hold: 700 });
+  await r.click('.dropdown-item[data-page="build"]', { hold: 900 });
   await r.caption('Step 2: type the customer name (or pick an existing customer)');
   await r.type('#cnt input[placeholder^="Type a name"]', 'Sun Fields Pvt Ltd', { hold: 600 });
   await page.keyboard.press('Tab'); await sleep(400); await r.hold(1300);
