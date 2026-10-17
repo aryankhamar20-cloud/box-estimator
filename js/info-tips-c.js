@@ -7,7 +7,7 @@
   /* label-like elements of these screens that the shared selector list does not know:
      page titles, card titles, App Settings row titles, the Filters / Group By / Sort By headings of the search bar, the forced-password title,
      the command palette section heading, the menu section heading, the role line of the name menu and the status badges / tags of the Users and Companies lists */
-  if (typeof Info.addSelectors === 'function') Info.addSelectors('.pgt, .card-hdr-title, .appl-row-t, .osb-dd-title, .sl-title, .cmd-section, .dropdown-header, .um-role, #srv-users .badge, .company-card .badge');
+  if (typeof Info.addSelectors === 'function') Info.addSelectors('.pgt, .card-hdr-title, .appl-row-t, .osb-dd-title, .sl-title, .cmd-section, .dropdown-header, #srv-users .badge, .company-card .badge');
 
   /* Two labels have the same visible text as a label on another screen but another meaning. They get an explicit key (data-info) when they appear. */
   var STAMPS = { 'label[for="sl-email"]': 'sign-in email', 'label[for="cof-name"]': 'company switcher name' };
