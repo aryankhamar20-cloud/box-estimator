@@ -5,7 +5,7 @@
    A line   <!-- gif:<id> -->   in a chapter becomes the figure of that demo: the poster picture with a big Play button (the GIF is loaded
    only when Play is pressed), then the "Watch and follow" box made from <id>.md. A demo whose GIF is missing is skipped with a warning
    (the build never fails for it). The first chapter, "Watch the demos", is a gallery of all demos, grouped by chapter, made here.
-   The page is static and public: no API call, no company data. Its script and style are FILES (js/manual.js, css/manual.css): the live
+   The page is static and public: no API call, no company data. Its script and style are FILES (js/mysolar-manual.js, css/mysolar-manual.css: shared with the other apps, synced from mysolar-ui): the live
    server's Content-Security-Policy has no inline script, so an inline <script> or on...= attribute would be blocked (and the build refuses
    to write one).
 
@@ -215,14 +215,14 @@ const nav = filled.map(c => '<li class="nv-ch" data-ch="' + c.id + '"><a href="#
   (c.subs.length ? '<ul>' + c.subs.map(s => '<li><a href="#' + s.id + '">' + esc(s.title) + '</a></li>').join('') + '</ul>' : '') + '</li>').join('\n');
 
 /* ---------- 7. the page ---------- */
-const cssFile = path.join(TOOL_ROOT, 'css/manual.css'), jsFile = path.join(TOOL_ROOT, 'js/manual.js'), tokFile = path.join(TOOL_ROOT, 'css/mysolar-ui.css');
+const cssFile = path.join(TOOL_ROOT, 'css/mysolar-manual.css'), jsFile = path.join(TOOL_ROOT, 'js/mysolar-manual.js'), tokFile = path.join(TOOL_ROOT, 'css/mysolar-ui.css');
 const stamp = (rel, f) => rel + (fs.existsSync(f) ? '?v=' + sha8(f) : '');
-const html = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+const html = '<!DOCTYPE html>\n<html lang="en" data-app="Box Estimator"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<meta name="color-scheme" content="light"><meta name="robots" content="noindex">' +
   '<title>Demo &amp; instructions - Box Estimator</title>' +
   '<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">' +
-  '<link rel="stylesheet" href="' + stamp('css/mysolar-ui.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/manual.css', cssFile) + '">' +
-  '<script src="' + stamp('js/manual.js', jsFile) + '"></script></head><body>' +
+  '<link rel="stylesheet" href="' + stamp('css/mysolar-ui.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/mysolar-manual.css', cssFile) + '">' +
+  '<script src="' + stamp('js/mysolar-manual.js', jsFile) + '"></script></head><body>' +
   '<a class="skip" href="#main">Skip to the text</a>' +
   '<header class="top"><button id="menubtn" class="btn o" type="button" aria-label="Show the chapters" aria-expanded="false" aria-controls="side">&#9776;</button>' +
   '<a class="btn o" id="backApp" href="./">&larr; Back to Box Estimator</a><span class="logo">MY SOLAR<small>Demo &amp; instructions</small></span><span class="sp"></span>' +

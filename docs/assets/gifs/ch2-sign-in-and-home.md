@@ -4,10 +4,10 @@ What you will learn: how to sign in, what the Dashboard tiles mean, and how Quic
 
 ## Steps
 
-1. **Open the Box Estimator address.** The sign-in screen shows the MY SOLAR logo, the name Box Estimator 360, and two boxes: **Email** and **Password**. Bookmark the address so you can come back to it quickly.
+1. **Open the Box Estimator address.** The sign-in screen shows the MY SOLAR logo, the name Box Estimator, and two boxes: **Email** and **Password**. Bookmark the address so you can come back to it quickly.
 2. **Type your e-mail address.** Click the **Email** box and type the address your administrator gave you.
-3. **Type your password.** Click the **Password** box and type it. The letters appear as dots. If you want to check what you typed, press **Show** at the right end of the box; **Hide** puts the dots back.
-4. **Press Sign in.** You can also press the Enter key. The button says "Signing in..." for a moment. If something is wrong, a short message appears under the boxes and you stay on the sign-in screen.
+3. **Type your password.** Click the **Password** box and type it. The letters appear as dots. If you want to check what you typed, press the small **eye** at the right end of the box; press it again to hide the letters.
+4. **Press Log in.** You can also press the Enter key. The button says "Signing in..." for a moment. If something is wrong, a short message appears under the boxes and you stay on the sign-in screen.
 5. **Look at the Dashboard.** After sign-in you land on the **Dashboard**. A short green note says "Welcome" with your name for a moment. The top bar shows the menus (Dashboard, Estimates, Sales, Purchase, Products, Configuration), then the search, activity, history and help icons, your **company name** and your **initials**.
 6. **Read the tiles at the top.** **Total Quotes** counts all estimates. **Pipeline value (draft + sent)** is the money in estimates that are still open. **Won revenue** is what customers accepted. **Avg. Markup** shows the average percentage you add on cost. A small round **(i)** next to a label explains it: hover over it or press it. A second row shows **Invoiced**, **Payments pending** and **Payments received**.
 7. **Scroll down to the Quote Pipeline.** One strip shows how many estimates are in each state: **Draft**, **Sent**, **Won (not yet invoiced)**, **Lost** and **Invoiced**, each with its rupee value.
@@ -19,7 +19,7 @@ What you will learn: how to sign in, what the Dashboard tiles mean, and how Quic
 ## Tips
 
 - The first time you sign in with a temporary password from the administrator, the app asks you to choose your own password before you continue.
-- If you forget your password, press **Forgot password?** on the sign-in screen. It tells you to ask your administrator, who can set a new temporary one. Never share your password.
+- If you forget your password, type your e-mail address and press **Forgot password?** under the button. A green note says a reset link is on its way; open the link in your e-mail and choose a new password (8 to 72 characters). The note reads the same whether or not the address has a login, and the link works only for a short time. Never share your password.
 - If your session ends (for example after a long break), you are sent back to the sign-in screen. An estimate you had not saved is kept as a draft and offered back after you sign in again.
 - Not sure what a label means? Press or hover over the small round **(i)** next to it. Esc closes the note. The (i) icons are not printed.
 - A tile that shows 0 or a dash is not an error. It simply means nothing has been saved yet in that company.

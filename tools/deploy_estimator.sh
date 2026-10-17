@@ -190,7 +190,7 @@ smoke() {
       want=$(sha256sum "$DIST/${f%%\?*}" | cut -d' ' -f1); got=$(sha256sum "$tmp" | cut -d' ' -f1)
       if [ "$code" = 200 ] && [ "$want" = "$got" ]; then ok "/$f -> 200, same sha256 as the release"
       else bad "/$f -> $code (manual page file missing or different)"; FILE_FAILS=$((FILE_FAILS+1)); fi
-    done < <(grep -oE '(src|href)="(css/manual|js/manual)[^"]*"' "$DIST/manual.html" | sed -E 's/^(src|href)="//; s/"$//')
+    done < <(grep -oE '(src|href)="(css/mysolar-manual|js/mysolar-manual)[^"]*"' "$DIST/manual.html" | sed -E 's/^(src|href)="//; s/"$//')
     # one demo poster (small: byte-compared) and one GIF (large: status and type only, never downloaded in full)
     f=$(grep -oE 'src="demos/[^"]+\.jpg[^"]*"' "$DIST/manual.html" | head -n 1 | sed -E 's/^src="//; s/"$//')
     if [ -n "$f" ]; then

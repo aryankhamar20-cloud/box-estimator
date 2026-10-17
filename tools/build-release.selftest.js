@@ -217,15 +217,15 @@ console.log('build-release self-test');
 /* 5b. the Demo & instructions page: manual.html + only the pictures it names, in demos/, references rewritten (the server refuses /docs/) */
 (function () {
   var MANUAL = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Demo</title>\n' +
-    '<link rel="stylesheet" href="css/manual.css?v=old"><script src="js/manual.js?v=old"></script></head><body>\n' +
+    '<link rel="stylesheet" href="css/mysolar-manual.css?v=old"><script src="js/mysolar-manual.js?v=old"></script></head><body>\n' +
     '<img class="demo-img" src="docs/assets/gifs/ch2-a.jpg" data-poster="docs/assets/gifs/ch2-a.jpg" data-gif="docs/assets/gifs/ch2-a.gif">\n' +
     '<img class="demo-img" src="docs/assets/gifs/ch2-a.jpg" data-poster="docs/assets/gifs/ch2-a.jpg" data-gif="docs/assets/gifs/ch2-a.gif">\n' +
     '<img src="docs/assets/gifs/ch3-b.jpg" data-gif="docs/assets/gifs/ch3-b.gif"></body></html>\n';
   function withManual(mut) {
     return project(function (d) {
       w(d, 'manual.html', MANUAL);
-      w(d, 'css/manual.css', 'body{margin:0}\n');
-      w(d, 'js/manual.js', '(function(){var x=1;return x;})();\n');
+      w(d, 'css/mysolar-manual.css', 'body{margin:0}\n');
+      w(d, 'js/mysolar-manual.js', '(function(){var x=1;return x;})();\n');
       ['ch2-a.gif', 'ch2-a.jpg', 'ch3-b.gif', 'ch3-b.jpg', 'ch9-unused.gif', 'ch9-unused.jpg'].forEach(function (f) { w(d, 'docs/assets/gifs/' + f, 'GIF89a-' + f); });
       w(d, 'docs/assets/gifs/ch2-a.md', 'the written steps stay in docs\n');
       w(d, 'docs/manual/00-about.md', '# About\n');
@@ -235,14 +235,14 @@ console.log('build-release self-test');
   var d = withManual();
   var r = run(d);
   ok(r.ok && r.files.indexOf('manual.html') >= 0, 'manual.html is in the release');
-  ok(r.files.indexOf('css/manual.css') >= 0 && r.files.indexOf('js/manual.js') >= 0, 'css/manual.css and js/manual.js are in the release');
+  ok(r.files.indexOf('css/mysolar-manual.css') >= 0 && r.files.indexOf('js/mysolar-manual.js') >= 0, 'css/mysolar-manual.css and js/mysolar-manual.js are in the release');
   ok(['demos/ch2-a.gif', 'demos/ch2-a.jpg', 'demos/ch3-b.gif', 'demos/ch3-b.jpg'].every(function (f) { return r.files.indexOf(f) >= 0; }), 'the pictures manual.html names are copied to demos/');
   ok(r.files.indexOf('demos/ch9-unused.gif') < 0 && r.files.indexOf('demos/ch9-unused.jpg') < 0, 'a picture that manual.html does not name is not shipped');
   ok(!r.files.some(function (f) { return /^docs\//.test(f) || /\.md$/.test(f); }), 'nothing from docs/ is shipped (no .md, no docs/assets path)');
   var mh = fs.readFileSync(path.join(d, 'dist', 'manual.html'), 'utf8');
   ok(!/docs\//.test(mh), 'the released manual.html has no docs/ path left');
   ok(/data-gif="demos\/ch2-a\.gif\?v=[0-9a-f]{10}"/.test(mh) && /src="demos\/ch2-a\.jpg\?v=[0-9a-f]{10}"/.test(mh) && /data-gif="demos\/ch3-b\.gif\?v=[0-9a-f]{10}"/.test(mh), 'every picture reference points at demos/<file>?v=<hash>');
-  ok(/href="css\/manual\.css\?v=[0-9a-f]{10}"/.test(mh) && /src="js\/manual\.js\?v=[0-9a-f]{10}"/.test(mh), 'manual.html css and js links are cache-stamped');
+  ok(/href="css\/mysolar-manual\.css\?v=[0-9a-f]{10}"/.test(mh) && /src="js\/mysolar-manual\.js\?v=[0-9a-f]{10}"/.test(mh), 'manual.html css and js links are cache-stamped');
   var h2a = /ch2-a\.gif\?v=([0-9a-f]{10})/.exec(mh)[1];
   ok(h2a === sha(fs.readFileSync(path.join(d, 'dist', 'demos', 'ch2-a.gif'))).slice(0, 10), 'the ?v= of a picture is the hash of its bytes');
   ok(fs.readFileSync(path.join(d, 'dist', 'demos', 'ch2-a.gif'), 'utf8') === 'GIF89a-ch2-a.gif', 'the picture bytes are copied unchanged');
@@ -251,12 +251,12 @@ console.log('build-release self-test');
   var gone = withManual(function (d) { fs.unlinkSync(path.join(d, 'docs/assets/gifs/ch3-b.gif')); });
   var rg = run(gone);
   ok(!rg.ok && has(rg, 'docs/assets/gifs/ch3-b.gif'), 'manual.html naming a picture that does not exist is refused');
-  var nocss = withManual(function (d) { fs.unlinkSync(path.join(d, 'css/manual.css')); });
-  ok(!run(nocss).ok && has(run(nocss), 'css/manual.css'), 'manual.html pointing at a missing css file is refused');
+  var nocss = withManual(function (d) { fs.unlinkSync(path.join(d, 'css/mysolar-manual.css')); });
+  ok(!run(nocss).ok && has(run(nocss), 'css/mysolar-manual.css'), 'manual.html pointing at a missing css file is refused');
   var loc = withManual(function (d) { w(d, 'manual.html', MANUAL.replace('<title>Demo</title>', '<title>Demo</title><!-- http://localhost:8841 -->').replace('</body>', '<a href="http://127.0.0.1:8841/x">x</a></body>')); });
   ok(!run(loc).ok, 'a local address inside manual.html is refused');
-  var key = withManual(function (d) { w(d, 'js/manual.js', 'var k = "SUPABASE_SERVICE_KEY";\n'); });
-  ok(!run(key).ok, 'a key name inside js/manual.js is refused');
+  var key = withManual(function (d) { w(d, 'js/mysolar-manual.js', 'var k = "SUPABASE_SERVICE_KEY";\n'); });
+  ok(!run(key).ok, 'a key name inside js/mysolar-manual.js is refused');
   var menu = project(function (d) { w(d, 'js/shell.js', 'var a = \'<a id="menuManual" href="manual.html" target="_blank" rel="noopener">Demo</a>\';\n'); });
   var rm = run(menu);
   ok(!rm.ok && has(rm, 'manual.html'), 'a menu item that links to manual.html is refused when manual.html is not in the release');

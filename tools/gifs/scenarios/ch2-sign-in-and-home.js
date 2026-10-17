@@ -10,7 +10,7 @@ const U = require('./_util-rec3');
     await r.type('#sl-email', 'admin@mock.test', { chunk: 5, hold: 700 });
     await r.caption('Step 3: click Password and type it. The letters show as dots');
     await r.type('#sl-pass', 'mock-admin-pass-1', { chunk: 6, hold: 900 });     /* fictional password of the mock; the field shows dots only and no caption names it */
-    await r.caption('Step 4: press Sign in (or the Enter key)');
+    await r.caption('Step 4: press Log in (or the Enter key)');
     { const c = await r.center('#sl-submit'); await r.moveTo(c.x, c.y); await r.ripple(); await page.click('#sl-submit'); }   /* press by hand so that the Step 4 caption does not stay over the Dashboard */
     await U.waitFor(page, '#o-menu');
     await r.caption('Step 5: you land on the Dashboard. The top bar has the menus, your company and your name');

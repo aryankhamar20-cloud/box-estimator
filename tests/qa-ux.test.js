@@ -17,8 +17,8 @@ const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
 
 /* ---------- 1. static checks (no browser) ---------- */
 {
-  const manualCss = read('css/manual.css');
-  if (process.env.QA_CSS) check('manual.css switches smooth scrolling off for prefers-reduced-motion', /@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[^}]*scroll-behavior:\s*auto/.test(manualCss));
+  const manualCss = read('css/mysolar-manual.css');
+  if (process.env.QA_CSS) check('mysolar-manual.css switches smooth scrolling off for prefers-reduced-motion', /@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[^}]*scroll-behavior:\s*auto/.test(manualCss));
   global.window = global;   // js/info.js and the tip files attach to `window`; without a browser the global object plays that part
   const Info = require(path.join(REPO, 'js/info.js'));
   ['a', 'b', 'c'].forEach(x => require(path.join(REPO, 'js/info-tips-' + x + '.js')));

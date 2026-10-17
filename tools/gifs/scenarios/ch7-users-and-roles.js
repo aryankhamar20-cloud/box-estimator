@@ -58,12 +58,11 @@ scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   await r.type('#mcp-cur', 'Sunrise-Temp-26', { hold: 300 });
   await r.type('#mcp-new', 'My-Own-Pass-2026', { hold: 300 });
   await r.type('#mcp-new2', 'My-Own-Pass-2026', { hold: 500 });
-  await r.caption('Step 16: hover the (i) of the heading for a tip. A new password has 8 to 72 characters');
-  await hoverInfo(r, page, 'About Choose a new password', 3400);
-  await closeInfo(r, page);
+  await r.caption('Step 16: a new password has 8 to 72 characters (the sign-in screens have no (i) icons)');
+  await r.hold(3200);
   await r.caption('Step 17: Save new password: the app opens on its home screen; open Dashboard to see the menus of a User');
   await r.clickText('Save new password', { hold: 1000 });
   await r.wait(2500);
   await r.hold(2000);
-  await r.click('.o_app[data-app="dash"], #o-home .o_app', { hold: 3000 });
+  try { await r.click('.o_app[data-app="dash"], #o-home .o_app', { hold: 3000 }); } catch (e) { await r.hold(3000); }   /* the app may already show the Dashboard (the home grid is hidden) */
 });

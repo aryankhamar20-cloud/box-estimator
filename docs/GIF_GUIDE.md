@@ -15,7 +15,7 @@ The name menu (top right) has **Demo & instructions** as its first item. It open
 | Poster maker (middle frame, JPEG quality 70, same size) | `tools/gifs/poster.py` |
 | The page builder | `tools/build-manual.js` |
 | The page itself (built file, committed) | `manual.html` |
-| The page style and script | `css/manual.css`, `js/manual.js` (plain files: the live site allows no inline script) |
+| The page style and script | `css/mysolar-manual.css`, `js/mysolar-manual.js` (shared with the other apps: change them in mysolar-ui, then `python -I <mysolar-ui>/tools/sync_ui.py estimator --manual --apply`) (plain files: the live site allows no inline script) |
 | In the release (`dist/`) | `dist/manual.html`, `dist/demos/<id>.gif` and `<id>.jpg`; `manual.html` is rewritten to point at `demos/` |
 
 The demo ids are fixed (list at the top of `tools/build-manual.js`, `GIF_IDS`). One id = one GIF + one `.md` + one line `<!-- gif:<id> -->` in a chapter file.
@@ -60,7 +60,7 @@ node tools/build-manual.js          # manual.html (+ the posters docs/assets/gif
 
 ## Release and server
 
-- `node tools/build-release.js` ships `manual.html`, `css/manual.css`, `js/manual.js` and ONLY the pictures `manual.html` names, copied to `demos/<file>`. The server refuses everything under `/docs/`, so the released `manual.html` is rewritten to `demos/<file>?v=<hash of the picture>` (a changed GIF gets a new address, so the long cache never shows an old one). A named picture that does not exist is a refusal; a GIF over 4 MB is a warning. Nothing else from `docs/` travels (no `.md`).
+- `node tools/build-release.js` ships `manual.html`, `css/mysolar-manual.css`, `js/mysolar-manual.js` (shared with the other apps: change them in mysolar-ui, then `python -I <mysolar-ui>/tools/sync_ui.py estimator --manual --apply`) and ONLY the pictures `manual.html` names, copied to `demos/<file>`. The server refuses everything under `/docs/`, so the released `manual.html` is rewritten to `demos/<file>?v=<hash of the picture>` (a changed GIF gets a new address, so the long cache never shows an old one). A named picture that does not exist is a refusal; a GIF over 4 MB is a warning. Nothing else from `docs/` travels (no `.md`).
 - `tools/deploy_estimator.sh` uploads them with the rest, and its live check fetches `/manual.html`, its css/js, one demo poster (same sha256) and one demo GIF (served as `image/gif` with a `max-age`).
 - nginx needs NO change: `.html` is already `no-cache`, `.gif`/`.jpg` already get `public, max-age=2592000` (30 days), and `/demos/` is not blocked. The CSP already allows the page (script `'self'`, images `'self' data:`).
 - On the dev mock server (`tools/mock-api.js`) `/docs/` is refused like on the live site, so the built `manual.html` shows posters and GIFs only through a server that serves `docs/assets/gifs` (the test has its own small server) or from the packaged `dist/`.

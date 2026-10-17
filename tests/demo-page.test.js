@@ -44,7 +44,7 @@ const pageSrc = fs.existsSync(path.join(TMP, 'manual.html')) ? fs.readFileSync(p
 check('a missing GIF is skipped with a warning, never a failure', /WARNING: .*demo GIF\(s\) not found.*skipped/.test(say) && /ch5-save-print-and-status/.test(say) && /no ch5-save-print-and-status\.gif/.test(say));
 check('a GIF without its text file warns and a GIF is made a poster', new RegExp('WARNING: ' + ID2 + '\\.md is missing').test(say) && fs.existsSync(path.join(TMP, 'docs/assets/gifs/' + ID1 + '.jpg')) && fs.existsSync(path.join(TMP, 'docs/assets/gifs/' + ID2 + '.jpg')));
 check('every marker line is resolved (no "<!-- gif:" left in the page)', pageSrc.length > 0 && !/<!--\s*(gif|gallery|demo-intro)/.test(pageSrc) && !/&lt;!--\s*gif/.test(pageSrc));
-check('the page is made of files only: one <script src>, no inline script, no on...= attribute, no javascript: link', (pageSrc.match(/<script\b/g) || []).length === 1 && /<script src="js\/manual\.js\?v=[0-9a-f]{8}"><\/script>/.test(pageSrc) && !/<[a-z][^>]*\son[a-z]+\s*=/i.test(pageSrc) && !/javascript:/i.test(pageSrc));
+check('the page is made of files only: one <script src>, no inline script, no on...= attribute, no javascript: link', (pageSrc.match(/<script\b/g) || []).length === 1 && /<script src="js\/mysolar-manual\.js\?v=[0-9a-f]{8}"><\/script>/.test(pageSrc) && !/<[a-z][^>]*\son[a-z]+\s*=/i.test(pageSrc) && !/javascript:/i.test(pageSrc));
 check('the written box has steps, tips, role chips and the "if it looks different" note', /<ol class="steps"><li>Type your <strong>e-mail<\/strong>/.test(pageSrc) && /Use the show button/.test(pageSrc) && /<span class="chip">Admin<\/span><span class="chip">Manager<\/span><span class="chip">User<\/span>/.test(pageSrc) && /A smaller menu means a smaller role/.test(pageSrc));
 check('an outside link opens in a new tab with noopener', /<a href="https:\/\/example\.com\/x" target="_blank" rel="noopener noreferrer">/.test(pageSrc));
 /* a chapter that tries to put a script in the page makes the build refuse */
@@ -60,10 +60,10 @@ check('the live Content-Security-Policy is found (no unsafe-inline for scripts, 
 const real = fs.existsSync(path.join(REPO, 'manual.html')) ? fs.readFileSync(path.join(REPO, 'manual.html'), 'utf8') : '';
 check('the committed manual.html exists, has no inline script and no leftover marker', real.length > 1000 && (real.match(/<script\b/g) || []).length === 1 && !/<[a-z][^>]*\son[a-z]+\s*=/i.test(real) && !/<!--\s*(gif|gallery)/.test(real));
 const sha1 = f => require('crypto').createHash('sha1').update(fs.readFileSync(path.join(REPO, f))).digest('hex').slice(0, 8);
-const stale = ['css/mysolar-ui.css', 'css/manual.css', 'js/manual.js'].filter(f => real.indexOf(f + '?v=' + sha1(f)) < 0);
+const stale = ['css/mysolar-ui.css', 'css/mysolar-manual.css', 'js/mysolar-manual.js'].filter(f => real.indexOf(f + '?v=' + sha1(f)) < 0);
 check('the committed manual.html carries the current ?v= stamps of its css/js (else run: node tools/build-manual.js)', !stale.length, stale.join(', '));
-const jsText = fs.readFileSync(path.join(REPO, 'js/manual.js'), 'utf8');
-check('js/manual.js uses no eval / new Function / document.write / fetch (it calls no API)', !/\beval\s*\(|new Function|document\.write|\bfetch\s*\(|XMLHttpRequest/.test(jsText));
+const jsText = fs.readFileSync(path.join(REPO, 'js/mysolar-manual.js'), 'utf8');
+check('js/mysolar-manual.js uses no eval / new Function / document.write / fetch (it calls no API)', !/\beval\s*\(|new Function|document\.write|\bfetch\s*\(|XMLHttpRequest/.test(jsText));
 const shellJs = fs.readFileSync(path.join(REPO, 'js/shell.js'), 'utf8');
 check('the user menu has the item as a plain link: manual.html, new tab, rel=noopener, before every other item', /<a id="menuManual" class="dropdown-item" role="menuitem" href="manual\.html" target="_blank" rel="noopener"[^>]*>Demo &amp; instructions<\/a>/.test(shellJs) && shellJs.indexOf('id="menuManual"') < shellJs.indexOf('onclick="showHowTo()"'));
 
