@@ -70,7 +70,7 @@ scenario('ch7-companies-and-profile', {
   await r.wait(1200);
   await r.hold(1500);
   await r.caption('Step 15: the Quotation Header Preview shows the result');
-  await r.do(() => { const e = document.getElementById('co-name'); const p = [...document.querySelectorAll('#cnt .card, #cnt section')].find(x => /Quotation Header Preview/.test(x.innerText)); if (p) p.scrollIntoView({ block: 'center' }); }, 3000);
+  await r.do(() => { const p = document.getElementById('co-hdr-preview'); if (p) p.scrollIntoView({ block: 'center' }); }, 3000);
   await r.caption('Step 16: use the company name in the top bar to switch back to the first company');
   await A(() => window.scrollTo(0, 0)); await sleep(300);
   await r.click('.hd-company-chip', { hold: 1400 });
