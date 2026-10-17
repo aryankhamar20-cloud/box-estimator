@@ -20,6 +20,9 @@ var WIDTHS = String(opt.widths || '1280,390').split(',').map(Number);
 var ACC = { admin: ['admin@mock.test', 'mock-admin-pass-1'], manager: ['manager@mock.test', 'mock-manager-pass-1'], user: ['user@mock.test', 'mock-user-pass-1'] };
 var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 var rows = [], fails = 0, consoleErrors = 0;
+/* legacy class names still carrying a standard part (declared while migrating, removed as they are renamed): tools/css-geo-aliases.json {"button height": [".bA"], ...}; --no-aliases ignores the file (the final gate) */
+var ALIASES = {}; try { if (!opt['no-aliases']) ALIASES = JSON.parse(fs.readFileSync(__dirname + '/css-geo-aliases.json', 'utf8')); } catch (e) { ALIASES = {}; }
+var aliasCount = Object.keys(ALIASES).reduce(function (n, k) { return n + ALIASES[k].length; }, 0);
 
 (async function () {
   var browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
@@ -29,17 +32,20 @@ var rows = [], fails = 0, consoleErrors = 0;
     await page.setCacheEnabled(false);
     var run = async function (label, w) {
       await page.setViewport({ width: w, height: 900 }); await sleep(500);
+      await page.evaluate('window.PARITY_GEO_ALIASES = ' + JSON.stringify(ALIASES));
       var r = JSON.parse(await page.evaluate('(async()=>{return await eval(' + JSON.stringify(PROBE) + ')})()'));
       var lists = ['offColors', 'offRadii', 'offShadows', 'offFonts', 'offSizes'];
       var off = lists.map(function (k) { return k.slice(3, 4).toLowerCase() + ':' + (r[k] ? r[k].length : '?'); }).join(' ');
       var legacy = r.legacy ? Object.keys(r.legacy).length : 0;
       var hs = w <= 400 && await page.evaluate('document.documentElement.scrollWidth > innerWidth + 1');
-      var ok = r.verdict === 'PASS' && !hs;
+      var geo = r.geoVerdict || 'NONE';
+      var ok = r.verdict === 'PASS' && geo !== 'FAIL' && !hs;
       if (!ok) fails++;
-      console.log((role + ' ' + label + ' @' + w).padEnd(30) + (ok ? 'PASS' : 'FAIL').padEnd(5) + ' pkg=' + r.packageLoaded + ' ' + off + ' legacy=' + legacy + (hs ? ' HSCROLL' : ''));
+      console.log((role + ' ' + label + ' @' + w).padEnd(30) + (ok ? 'PASS' : 'FAIL').padEnd(5) + ' pkg=' + r.packageLoaded + ' ' + off + ' legacy=' + legacy + ' geo=' + geo + (hs ? ' HSCROLL' : ''));
       if (opt.detail && !ok) {
         lists.forEach(function (k) { (r[k] || []).slice(0, 4).forEach(function (x) { console.log('      ' + k + ' ' + JSON.stringify(x).slice(0, 170)); }); });
         if (legacy) console.log('      legacy ' + JSON.stringify(r.legacy).slice(0, 200));
+        if (r.geometry && r.geometry.failures) r.geometry.failures.slice(0, 6).forEach(function (g) { console.log('      geometry ' + g.name + ' ' + g.sel + ' actual ' + g.actual + ' expected ' + g.expected); });
       }
     };
     await page.goto('http://127.0.0.1:' + PORT + '/?api=1', { waitUntil: 'domcontentloaded' });

@@ -156,7 +156,6 @@ tr.imp-risk-row td { color: var(--odoo-danger-alert-text); font-weight: 700; }
 /* ═════════════ PHONES (below 768): card rows ═════════════ */
 @media (max-width: 767.98px) {
   .only-phone-i { display: inline; }
-  .btn, .nav-link { min-height: 40px; }
   table.cards.o_list_table tbody tr { height: auto; }
   .pl-seg { margin-left: 0; }
   .pl-filters > input:not([type=checkbox]) { flex: 1 1 120px; min-width: 0; width: auto; }

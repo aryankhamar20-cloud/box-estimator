@@ -331,7 +331,7 @@ t('dialogs and overlays: focus goes to the close button of read-only dialogs; Es
 });
 t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scroll hints, tab fade', function () {
   var css = ['components.css', 'shell.css', 'app-estimator.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
-  ok(/@media \(pointer: coarse\), \(max-width: 768px\)/.test(css), 'touch target media query');
+  ok(/@media \(pointer: coarse\)/.test(css), 'touch target media query (coarse pointers, like the package)');
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
   ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px;/.test(css) && /border-radius: 3\.5px;/.test(css), 'visible 14px checkbox with radius 3.5');
   ok(/button\.xs\.bR \{ height: 32px; min-width: 32px/.test(css), '32px delete button');

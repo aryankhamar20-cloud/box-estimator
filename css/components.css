@@ -56,16 +56,14 @@ button:disabled, button[disabled], .bA:disabled, .sm:disabled, .xs:disabled { op
 .xs[title="Edit"]:empty, .xs[title="Delete"]:empty { --ico: none; }
 
 /* ═════════════ FIELDS (o_input): flat, thin bottom line, teal on focus ═════════════ */
-.finp, input[type=text], input[type=number], input[type=email], input[type=date], input[type=password],
-input[type=tel], input[type=search], input[type=url], input[type=datetime-local], input[type=time], input[type=month], input:not([type]), select, textarea {
+:where(.finp, input[type=text], input[type=number], input[type=email], input[type=date], input[type=password],
+input[type=tel], input[type=search], input[type=url], input[type=datetime-local], input[type=time], input[type=month], input:not([type]), select, textarea) {
   display: block; width: 100%; min-height: 27px; padding: 3px 0; font-family: var(--ft); font-size: 14px; line-height: 21px; color: var(--o-text);
   background: transparent; border: 0; border-bottom: 1px solid var(--o-border-input); border-radius: 0; box-shadow: none; outline: none;
   transition: border-color var(--dur), box-shadow var(--dur); }
 /* hover / focus line: :where() keeps these rules at the lowest specificity, so .is-invalid and the table-cell inputs win without any important flag */
 :where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):hover { border-bottom-color: var(--odoo-gray-400); }
 :where(.finp, input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus { border-bottom-color: var(--odoo-link); box-shadow: none; outline: none; }
-/* the package's boxed fields (sign-in, forced new password: class form-control) keep the Odoo box; the flat line above is for the app's own screens */
-input.form-control, textarea.form-control { min-height: 0; padding: 4px 10px; background-color: var(--odoo-light); border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
 .finp:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 textarea { resize: vertical; min-height: 72px; padding: 3px 0; }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 20px;
@@ -357,7 +355,7 @@ select.tag.st-invoiced, select.tag.st-invoiced:hover { background-color: var(--p
 .mg-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .mg-row input[type=range] { flex: 1; }
 input[type=range].rng { height: 24px; }
-@media (pointer: coarse), (max-width: 768px) { input[type=range].rng { height: 40px; } }
+@media (pointer: coarse) { input[type=range].rng { height: 40px; } }
 .mg-val { min-width: 44px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tx-T { color: var(--ok-text); }
 .s4-header { border-bottom: 1px solid var(--o-border); }
@@ -828,7 +826,7 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 }
 
 /* ═════════════ TOUCH TARGETS (Q4-19): 40px minimum on phones and touch screens ═════════════ */
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   button:not(.o_info_btn), .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .mtab, .mo-tab, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
     min-height: 40px; }
   .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .xs, button.xs.bR { min-width: 40px; }
@@ -863,13 +861,13 @@ table th.td-c, table th.tx-c { text-align: center; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8V2M2 5l3-3 3 3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8V2M2 5l3-3 3 3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .osb-dir.desc { transform: rotate(180deg); }
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   .tbar-acts > *, .hd-user-chip { min-width: 40px; }
   select.tag { min-height: 40px; }
   .skip-link { min-height: 0; }
 }
 @media (max-width: 991.98px) { .s1-side { order: -1; } }
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   .iet td input, .iet td select, .bom-t td input, .bom-t td select, .pm-table input[type=number] { min-height: 40px; }
   .bom-t td input[type=number], .bom-t td input.bom-qty-in { min-width: 56px; }
   .bom-t td select { min-width: 120px; }
@@ -894,7 +892,7 @@ button.osb-row:hover { background: var(--o-hover); }
 button.osb-pill { font: inherit; }
 button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; }
 .rate-reset { padding: 0 4px; vertical-align: middle; }
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   .osb-row, .osb-pill, .rate-reset { min-height: 40px; }
   .rate-reset { min-width: 40px; }
 }
@@ -914,7 +912,7 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
   table.q-table .cr-ti { display: block; }
   table.q-table .row-menu-pop { top: auto; bottom: calc(100% + 4px); }
 }
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   .bA, .sm, .bG, .bT, .bB, .bR, .btn-danger, .btn { min-width: 40px; }
 }
 /* a field the server or the form refused (customers editor, aria-invalid set by js/customers.js) */

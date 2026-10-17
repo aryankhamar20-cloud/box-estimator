@@ -67,8 +67,8 @@
     if (scope && scope.matches && scope.matches(LABELS)) { list = [scope].concat([].slice.call(list)); }
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
-      if (el.__infoDone === true && el.querySelector(':scope > .o_info_btn')) continue;
-      if (el.closest('.o_info_pop') || el.querySelector(':scope > .o_info_btn')) { el.__infoDone = true; continue; }
+      if (el.__infoDone === true && (el.querySelector(':scope > .o_info_btn') || (el.nextElementSibling && el.nextElementSibling.classList.contains('o_info_btn')))) continue;
+      if (el.closest('.o_info_pop') || el.querySelector(':scope > .o_info_btn') || (el.nextElementSibling && el.nextElementSibling.classList.contains('o_info_btn') && /badge|tag/.test(el.className))) { el.__infoDone = true; continue; }
       var explicit = el.getAttribute('data-info');
       if (explicit === '') { el.__infoDone = true; continue; }
       var label = labelOf(el);
@@ -78,7 +78,9 @@
       var b = root.document.createElement('button');
       b.type = 'button'; b.className = 'o_info_btn'; b.setAttribute('aria-label', 'About ' + label); b.setAttribute('aria-expanded', 'false');
       b.setAttribute('data-tip', tip);
-      el.appendChild(b); el.__infoDone = true; made++;
+      if (el.classList && (el.classList.contains('badge') || el.classList.contains('tag') || el.classList.contains('o_tag'))) { el.parentNode.insertBefore(b, el.nextSibling); }   // a badge keeps its own height: the icon sits beside it
+      else el.appendChild(b);
+      el.__infoDone = true; made++;
     }
     return made;
   }

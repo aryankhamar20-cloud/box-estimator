@@ -34,7 +34,7 @@
 }
 
 /* 6. touch screens and phones: search boxes and status pills reach the 40px minimum too */
-@media (pointer: coarse), (max-width: 768px) {
+@media (pointer: coarse) {
   #cnt input[placeholder*="earch"]:not(.iet *, .bom-t *, .pm-table *, .osb-wrap *) { min-height: 40px; }
   #cnt select.tag { min-height: 40px; }
 }
