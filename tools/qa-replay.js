@@ -132,7 +132,7 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
   console.log('INFO  users columns: ' + th4.join(' | ') + ' ; row0: ' + (rows4[0] || '').slice(0, 200));
   check('ch7 step 2: columns Role, Companies, Status; own row says You', has(th4, /Role/) && has(th4, /Companies/) && has(th4, /Status/) && has(rows4, /\bYou\b/), th4.join(','));
   var addB = await u.evaluate(function () { var b = [].slice.call(document.querySelectorAll('button')).filter(function (x) { return /Add User/i.test(x.innerText); })[0]; return b ? { cls: b.className, right: Math.round(b.getBoundingClientRect().right), vw: innerWidth, text: b.innerText } : null; });
-  check('ch7 step 3: the purple "Add User" button is at the top right', !!addB && /bA/.test(addB.cls) && addB.right > addB.vw * 0.6, JSON.stringify(addB));
+  check('ch7 step 3: the purple "Add User" button is at the top right', !!addB && /btn-primary/.test(addB.cls) && addB.right > addB.vw * 0.6, JSON.stringify(addB));
   await clickText(u, 'button', /Add User/); await sleep(800);
   var ul = await T(u, '#mo-b label, #mo-b .mo-field-lbl'); var roleOpts = await u.evaluate(function () { var r = document.querySelector('#mo-b select'); return r ? [].map.call(r.options, function (o) { return o.text.trim(); }) : null; });
   console.log('INFO  add-user labels: ' + ul.join(' | ') + ' ; roles: ' + JSON.stringify(roleOpts) + ' ; footer: ' + (await T(u, '#mo-f button')).join('|'));

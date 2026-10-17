@@ -783,7 +783,7 @@ function _exportCards() {
   if (typeof ExportSrv === 'undefined' || !ExportSrv.canExport()) return '';
   var lists = ExportSrv.rows().map(function (r) {
     return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(r.label) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-      r.buttons.map(function (b) { return '<button class="xs" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
+      r.buttons.map(function (b) { return '<button class="btn btn-secondary btn-sm" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
   }).join('');
   var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
   var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
@@ -816,9 +816,9 @@ function rDataSettings() {
       settingsCard('Masters CSV', 'Load product data from Excel / CSV. A file is checked completely first and then saved on the server; errors list the row number.',
         skinds.map(function (k) {
           return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-            '<button class="xs" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
-            '<button class="xs" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
-            '<button class="xs" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
+            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
         }).join(''));
   }
   return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)',
@@ -830,14 +830,14 @@ function rDataSettings() {
     settingsCard('Masters CSV', 'Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.',
       kinds.map(function (k) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button class="xs" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
-          '<button class="xs" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
-          '<button class="xs" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
       }).join('')) +
     (side.length ? settingsCard('Safety copies in this browser', 'Kept automatically before an import; delete them when you no longer need them.',
       side.map(function (s) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t tx-xs" style="word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
-          '<div class="appl-row-r"><button class="xs" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="xs bR" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
+          '<div class="appl-row-r"><button class="btn btn-secondary btn-sm" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="btn btn-secondary btn-sm text-danger" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
       }).join('')) : '');
 }
 function downloadSideCopy(key) {

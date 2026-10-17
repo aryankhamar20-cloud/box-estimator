@@ -61,7 +61,7 @@ function _custActs(c) {
   var acts = [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];
   if (!_srvCust()) {
     acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
-    acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'bR' });
+    acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'text-danger' });
     return acts;
   }
   acts.push({ i: 'edit', l: (_custCanEdit(c) ? 'Edit customer ' : 'View customer ') + c.name, f: 'openEditCustomer', t: _custCanEdit(c) ? 'Edit' : 'View' });
@@ -208,8 +208,8 @@ function _custBody(tab) {
     var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
     var rows = docs.length ? docs.map(function (d) {
       return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
-        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
-        '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
+        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
+        '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
     return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
@@ -224,7 +224,7 @@ function _custBody(tab) {
   return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' +
     (pls.length ? pls.map(function (pl) {
       return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
-        '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
+        '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary btn-sm text-danger" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
     (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="custAssignPl()">Assign</button></div></div>'
@@ -475,8 +475,8 @@ function _custDocsServer() {
   else if (!_cwDocs.length) rows = '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
   else rows = _cwDocs.map(function (d) {
     return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + '</div></div>' +
-      '<div style="display:flex;gap:6px"><button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
-      (_userCan('edit_masters') ? '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
+      '<div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
+      (_userCan('edit_masters') ? '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
   }).join('');
   return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +

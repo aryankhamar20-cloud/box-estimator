@@ -335,8 +335,8 @@ t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scr
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
   var pkg = fs.readFileSync(path.join(ROOT, 'css', 'mysolar-ui.css'), 'utf8'), appJs = fs.readFileSync(path.join(ROOT, 'js', 'masters.js'), 'utf8');
   ok(/.form-check-input {[^}]*width: 14px;[^}]*border-radius: 3.5px;/.test(pkg) && /type="checkbox" class="form-check-input"/.test(appJs), 'visible 14px checkbox with radius 3.5 (the package .form-check-input on the Masters Active tick)');
-  ok(/button\.xs\.bR \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
-  ok(/button\.xs\.bR\[title="Delete"\]::before/.test(css), 'trash icon');
+  ok(/button\.btn-sm\.text-danger \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
+  ok(/button\.btn-sm\.text-danger\[title="Delete"\]::before/.test(css), 'trash icon');
   ok(/--warn-text:/.test(css) && /--ok-text:/.test(css) && /--star-on:/.test(css), 'text-safe tokens');
   ok(/\.hdr-preview, \.hdr-preview \* \{ color: var\(--odoo-body-color\)/.test(css) && !/\.hdr-preview[^}]*#[0-9a-fA-F]{3,6}/.test(css), 'header preview: white sheet, tokens only');
   ok(/no-repeat local/.test(css) && /no-repeat scroll/.test(css), 'scroll hint shadows');

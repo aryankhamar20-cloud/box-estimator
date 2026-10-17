@@ -88,11 +88,11 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 /* ═════════════ CONTROL PANEL (o_control_panel): bg page, padding 8 16 16, gap 16 ═════════════ */
 .tbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px 0; background: var(--o-bg); flex-shrink: 0; min-height: 40px; }
 .tbar-acts { display: contents; }
-.tbar-acts > .bA { order: -2; }
+.tbar-acts > .btn-primary { order: -2; }
 .tbar-info { order: -1; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .tbar::after { content: ''; order: 1; flex: 1 1 0; min-width: 0; }
-.tbar-acts > :not(.bA) { order: 2; }
-.tbar-acts > :not(.bA) + :not(.bA) { margin-left: -8px; }   /* 8px between secondary buttons (flex gap is 16) */
+.tbar-acts > :not(.btn-primary) { order: 2; }
+.tbar-acts > :not(.btn-primary) + :not(.btn-primary) { margin-left: -8px; }   /* 8px between secondary buttons (flex gap is 16) */
 .tbar-title { font-size: 14px; font-weight: 500; color: var(--o-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 21px; }
 .tbar-sub { display: none; }
 .breadcrumb { display: none; align-items: center; gap: 4px; font-size: 14px; line-height: 21px; min-width: 0; }
@@ -201,7 +201,7 @@ kbd { padding: 0 8px; }
 .lu-av { width: 32px; height: 32px; border-radius: var(--r); background: var(--o-btn); color: var(--odoo-light); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; }
 .lu-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: var(--o-heading); }
 .lu-role { font-size: var(--odoo-fs-small); color: var(--o-text3); text-transform: capitalize; }
-#login-pin-section .bA { width: 100%; margin-top: 16px; }
+#login-pin-section .btn-primary { width: 100%; margin-top: 16px; }
 #login-pin { letter-spacing: .3em; }
 
 /* ═════════════ SERVER MODE: sign in, loading screen, progress bar (js/session.js, js/store.js) ═════════════ */
@@ -263,8 +263,8 @@ button.is-busy { opacity: .65; cursor: progress; }
   .breadcrumb.has-trail { display: none; }
   .tbar-title { font-size: 16px; }
   /* icon-only secondary buttons: the label text is pushed out of the button (no font-size 0) */
-  .tbar-acts > :not(.bA) { gap: 0; padding: 0 9px; overflow: hidden; text-indent: -9999px; }
-  .tbar-acts > :not(.bA) svg { width: 14px; height: 14px; text-indent: 0; }
+  .tbar-acts > :not(.btn-primary) { gap: 0; padding: 0 9px; overflow: hidden; text-indent: -9999px; }
+  .tbar-acts > :not(.btn-primary) svg { width: 14px; height: 14px; text-indent: 0; }
   .mo-ov { padding: 0; align-items: stretch; }
   /* full screen on phones; min-width / min-height win over any inline max-width / max-height a dialog sets */
   .mo-bx { max-width: none; max-height: none; min-width: 100%; min-height: 100vh; min-height: 100dvh; border-radius: 0; border: 0; margin: 0; --mo-px: 16px; }
@@ -286,7 +286,7 @@ a.dd-item { text-decoration: none; }
 /* ═════════════ USERS / COMPANIES PAGES (js/session.js) ═════════════ */
 .srv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .srv-head-t { min-width: 0; }
-.srv-head > .bA { flex-shrink: 0; white-space: nowrap; }
+.srv-head > .btn-primary { flex-shrink: 0; white-space: nowrap; }
 .srv-note { padding: 14px 16px; background: var(--odoo-primary-active-bg); border-color: var(--odoo-primary-hover); margin-bottom: 16px; }
 .srv-note-t { font-weight: 700; font-size: var(--odoo-fs-small); color: var(--odoo-primary); margin-bottom: 4px; }
 .srv-note-d { font-size: var(--odoo-fs-small); color: var(--odoo-gray-700); }

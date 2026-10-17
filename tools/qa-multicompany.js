@@ -421,7 +421,7 @@ async function dialogInfo(page) {   // the dialog that is open now (a question, 
   });
 }
 async function askPress(page, which) {   // press OK (the filled button) or Cancel of the question that is open
-  return page.evaluate(function (w) { var f = document.querySelector('.ask-ov .ask-f'); if (!f) return false; var b = w === 'ok' ? f.querySelector('.bA, .bR') : f.querySelector('.sm'); if (!b) return false; b.click(); return true; }, which);
+  return page.evaluate(function (w) { var f = document.querySelector('.ask-ov .ask-f'); if (!f) return false; var b = w === 'ok' ? f.querySelector('.btn-primary, .text-danger') : f.querySelector('.btn-secondary:not(.text-danger)'); if (!b) return false; b.click(); return true; }, which);
 }
 async function reloadApp(page) {
   await page.reload({ waitUntil: 'domcontentloaded' });

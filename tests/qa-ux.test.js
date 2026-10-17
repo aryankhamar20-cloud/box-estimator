@@ -107,7 +107,7 @@ async function browserChecks() {
     {
       const s = await open(1280, 'user'), p = s.page; await go(p, 'quotes');
       await p.evaluate(() => { const b = document.querySelector('tr[data-qid="' + 7 + '"] button[aria-label*="Send quote"]'); b.focus(); b.click(); }); await sleep(500);
-      await p.evaluate(() => { const ok = document.querySelector('.ask-ov button.bA') || document.querySelector('.ask-ov button:last-child'); ok.click(); }); await sleep(1500);
+      await p.evaluate(() => { const ok = document.querySelector('.ask-ov button.btn-primary') || document.querySelector('.ask-ov button:last-child'); ok.click(); }); await sleep(1500);
       const f = await p.evaluate(() => { const e = document.activeElement; return { tag: e.tagName, inCnt: !!e.closest('#cnt'), text: (e.getAttribute('aria-label') || e.innerText || '').slice(0, 30) }; });
       check('role user: after "Send quote" the list is redrawn and the focus stays in the list (not on the page top)', f.inCnt, JSON.stringify(f));
       await s.ctx.close();

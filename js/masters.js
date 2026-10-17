@@ -55,7 +55,7 @@ function _askDel(message, okLabel, onYes, title) {
 function _rowActs(id, list, label) {
   if (typeof rowActions === 'function') return rowActions(id, list, label);
   return '<div class="row-acts">' + list.filter(function (a) { return /^[A-Za-z_$][\w$]*$/.test(String(a.f)); }).map(function (a) {
-    return '<button type="button" class="xs' + (a.c ? ' ' + Safe.attr(a.c) : '') + '" data-id="' + Safe.attr(id) + '" onclick="event.stopPropagation();' + Safe.raw(a.f) + '(this.dataset.id)" title="' + Safe.attr(a.l) + '" aria-label="' + Safe.attr(a.l) + '">' + (a.t ? Safe.esc(a.t) : Safe.esc(a.l)) + '</button>';
+    return '<button type="button" class="btn btn-secondary btn-sm' + (a.c ? ' ' + Safe.attr(a.c) : '') + '" data-id="' + Safe.attr(id) + '" onclick="event.stopPropagation();' + Safe.raw(a.f) + '(this.dataset.id)" title="' + Safe.attr(a.l) + '" aria-label="' + Safe.attr(a.l) + '">' + (a.t ? Safe.esc(a.t) : Safe.esc(a.l)) + '</button>';
   }).join('') + '</div>';
 }
 /* sortable header: a button inside the th, aria-sort on the th (same pattern as the Quotes list). which = 'brands' | 'products' */
@@ -472,7 +472,7 @@ function _brandRows() {
       '<td class="mc-nt"><input value="' + Safe.esc(b.note || '') + '" placeholder="Note" aria-label="Brand note" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'note\',this.value,this)"></td>' +
       '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (b.on ? 'checked' : '') + ' aria-label="Active" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active brands appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (n > 0 ? 'badge-success' : 'badge-secondary') + '" title="Prices entered for this brand">' + Safe.num(n) + '<span class="only-phone-i">&nbsp;prices</span></span></td>' +
-      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'bR' }], 'Actions for ' + b.n)) + '</td></tr>';
+      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'text-danger' }], 'Actions for ' + b.n)) + '</td></tr>';
   }).join('');
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="6" class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div></td></tr>'), count: list.length };
 }
@@ -559,7 +559,7 @@ function rMCats() {
       var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
       return '<div class="cat-card"><span class="cat-no" aria-hidden="true">' + (i + 1) + '</span>' +
         '<input aria-label="Category name" value="' + Safe.esc(c) + '" data-old="' + Safe.esc(c) + '" onchange="catRename(this)"><span class="badge badge-secondary" title="products">' + n + '</span>' +
-        '<button type="button" class="xs bR" data-old="' + Safe.esc(c) + '" onclick="delCat(this.dataset.old)" title="Delete category ' + Safe.attr(c) + '" aria-label="Delete category ' + Safe.attr(c) + '">' + _ico('trash') + '</button></div>';
+        '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(c) + '" onclick="delCat(this.dataset.old)" title="Delete category ' + Safe.attr(c) + '" aria-label="Delete category ' + Safe.attr(c) + '">' + _ico('trash') + '</button></div>';
     }).join('') + '</div>';
 }
 function addCat() { if (!_need('edit_masters')) return;
@@ -629,7 +629,7 @@ function rMUnits() {
       var n = SU.unitUsage(DB, u).products.length;
       return '<div class="cat-card"><span class="cat-no" aria-hidden="true">' + (i + 1) + '</span>' +
         '<input aria-label="Unit" value="' + Safe.esc(u) + '" data-old="' + Safe.esc(u) + '" onchange="unitRename(this)"><span class="badge badge-secondary" title="products">' + n + '</span>' +
-        '<button type="button" class="xs bR" data-old="' + Safe.esc(u) + '" onclick="delUnit(this.dataset.old)" title="Delete unit ' + Safe.attr(u) + '" aria-label="Delete unit ' + Safe.attr(u) + '">' + _ico('trash') + '</button></div>';
+        '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(u) + '" onclick="delUnit(this.dataset.old)" title="Delete unit ' + Safe.attr(u) + '" aria-label="Delete unit ' + Safe.attr(u) + '">' + _ico('trash') + '</button></div>';
     }).join('') + '</div>';
 }
 function addUnit() { if (!_need('edit_masters')) return;
@@ -689,7 +689,7 @@ function _prodRows() {
       '<td class="mc-un"><select aria-label="Unit" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'unit\',this.value,this)">' + unitOpts.concat(unitOpts.indexOf(p.unit) < 0 && p.unit ? [p.unit] : []).map(function (u) { return '<option' + (p.unit === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></td>' +
       '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (p.on === 0 ? '' : 'checked') + ' aria-label="Active" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active products appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (np > 0 ? 'badge-success' : 'badge-secondary') + '" title="Brands with a price for this product">' + Safe.num(np) + '<span class="only-phone-i">&nbsp;brands</span></span></td>' +
-      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'bR' }], 'Actions for ' + p.n)) + '</td></tr>';
+      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'text-danger' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   if (list.length > shown.length) {
     html += '<tr class="empty-row"><td colspan="8" style="padding:12px;text-align:center"><span class="tx-sm tx-m">Showing ' + shown.length + ' of ' + list.length + ' products. </span>' +
@@ -785,8 +785,8 @@ function _bomTagsHtml() {
   var cur = _q(_bomTagFilter);
   return '<span class="tx-xs tx-m fw6" style="white-space:nowrap">Tags:</span>' + all.map(function (tg) {
     var on = cur === _q(tg);
-    return '<button type="button" class="xs bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
-  }).join('') + (cur ? '<button type="button" class="xs" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
+    return '<button type="button" class="btn btn-secondary btn-sm bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
+  }).join('') + (cur ? '<button type="button" class="btn btn-secondary btn-sm" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
 }
 function bomTagSet(tg) {
   _bomTagFilter = (_q(_bomTagFilter) === _q(tg)) ? '' : tg;
@@ -813,7 +813,7 @@ function _bomListHtml() {
           { i: 'edit', l: 'Edit template ' + t.n, f: 'openBomBuilder', t: 'Edit' },
           { i: 'template', l: 'Load ' + t.n + ' into a new estimate', f: 'loadAndBuild', t: 'Load' },
           { i: 'clone', l: 'Clone template ' + t.n, f: 'cloneBom', t: 'Clone' },
-          { i: 'trash', l: 'Delete template ' + t.n, f: 'delBomTmpl', c: 'bR' }], 'Actions for ' + t.n)) + '</td></tr>';
+          { i: 'trash', l: 'Delete template ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
       var sub = items.map(function (it, ii) {
         var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
         return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
@@ -879,7 +879,7 @@ function openBomGroupManager() { if (!_need('edit_masters')) return;
     return '<div class="bg-row">' +
       '<input aria-label="Group name" value="' + Safe.esc(grp) + '" data-i="' + i + '" style="flex:1;padding:5px 9px" onchange="bomGroupRename(this)">' +
       '<span class="tx-xs tx-m" style="width:70px">' + Safe.num(cnt) + ' BOM' + (cnt === 1 ? '' : 's') + '</span>' +
-      '<button type="button" class="xs bR" data-i="' + i + '" onclick="bomGroupDelete(+this.dataset.i)" title="Delete group ' + Safe.attr(grp) + '" aria-label="Delete group ' + Safe.attr(grp) + '">' + _ico('trash') + '</button></div>';
+      '<button type="button" class="btn btn-secondary btn-sm text-danger" data-i="' + i + '" onclick="bomGroupDelete(+this.dataset.i)" title="Delete group ' + Safe.attr(grp) + '" aria-label="Delete group ' + Safe.attr(grp) + '">' + _ico('trash') + '</button></div>';
   }).join('');
   openDlg('Manage BOM Groups',
     '<div class="bg-list">' + (rows || '<div class="p4 tx-m">No groups</div>') + '</div>' +
@@ -1016,9 +1016,9 @@ function renderBomBuilder() {
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
       '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="matrix" title="' + (isCustom ? 'Fixed rate: it ignores the price matrix. Clear the field (or type 0) to use the matrix price.' : legacy ? 'Older template price: used only because the matrix has no price for this brand yet. Type a rate to fix it, or add the price to the matrix.' : 'From the price matrix. Type a rate only to fix a price that must not follow the matrix.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
-        (isCustom ? '<button type="button" class="xs" title="Use the matrix price" aria-label="Use the matrix price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'matrix') + '</span>') + '</div></td>' +
+        (isCustom ? '<button type="button" class="btn btn-secondary btn-sm" title="Use the matrix price" aria-label="Use the matrix price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'matrix') + '</span>') + '</div></td>' +
       '<td id="bbt-tot-' + i + '" class="bb-tot"></td>' +
-      '<td class="bb-x"><button type="button" class="xs bR" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';
+      '<td class="bb-x"><button type="button" class="btn btn-secondary btn-sm text-danger" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';
   }).join('');
   _tmplTotals();
 }

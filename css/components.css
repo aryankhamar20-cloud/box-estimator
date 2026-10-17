@@ -4,36 +4,22 @@
    Source: odoo-reference ODOO_DESIGN_SYSTEM.md + catalog/COMPONENTS.md (F2, F6, F12, F18, B4, B5, B9, V1, V7).
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ═════════════ BUTTONS: 32.3px high, padding 5px 10px, radius 6, weight 500 ═════════════ */
-.bA, .sm, .bG, .bT, .bB, .bR, .btn-danger, .xs, .fin button:not([class]):not([style]) {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 32.3px; padding: 5px 10px;
-  font-family: var(--ft); font-size: 14px; font-weight: 500; line-height: 21px; white-space: nowrap; text-decoration: none; user-select: none; vertical-align: middle;
-  border: 1px solid var(--o-border-btn); border-radius: var(--r); background: var(--o-surface); color: var(--odoo-body-color); cursor: pointer;
-  transition: background-color var(--dur), border-color var(--dur), color var(--dur); }
-.bA:hover, .sm:hover, .bG:hover, .bT:hover, .bB:hover, .xs:hover, .fin button:not([class]):not([style]):hover { background: var(--odoo-gray-200); border-color: var(--odoo-gray-400); color: var(--odoo-body-color); }
-/* primary: one purple button per area */
-.bA, .bA.sm, .xs.bA { background: var(--o-btn); border-color: var(--o-btn); color: var(--odoo-light); }
-.bA:hover, .bA.sm:hover, .xs.bA:hover { background: var(--o-btn-hover); border-color: var(--o-btn-hover); color: var(--odoo-light); }
-.bA:active { background: var(--Adk); border-color: var(--Adk); }
-/* danger: secondary look with red text */
-.bR, .btn-danger { color: var(--err-dk); }
-.bR:hover, .btn-danger:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); color: var(--err-dk); }
-/* the coloured secondary variants (green/teal/blue) are plain secondary in Odoo */
-.bT { color: var(--o-link); }
-.bT:hover { color: var(--odoo-link-hover); }
+/* ═════════════ BUTTONS: the package .btn / .btn-primary / .btn-secondary / .btn-sm; only what the package does not have is here ═════════════ */
+/* bare back buttons in page templates (no class): the secondary look */
+.fin button:not([class]):not([style]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 10px; font: 500 14px/21px var(--ft); border: 1px solid var(--o-border-btn); border-radius: var(--r); background: var(--o-surface); color: var(--odoo-body-color); cursor: pointer; }
+.fin button:not([class]):not([style]):hover { background: var(--odoo-hover-bg); }
+/* red text on the secondary look (the package .btn-danger is the solid red one) */
+.btn-secondary.text-danger { color: var(--err-dk); }
+.btn-secondary.text-danger:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); color: var(--err-dk); }
 /* toggled / current: teal tint */
-.sm.on, .sm.active, .sm[aria-pressed="true"] { background: var(--o-action-lt); border-color: var(--o-action); color: var(--o-on-tint); }
-.sm.on:hover, .sm.active:hover { background: var(--o-action-lt); border-color: var(--o-action); color: var(--o-on-tint); }
-/* small / icon buttons (btn-sm) */
-.xs { height: 26px; min-width: 26px; padding: 0 8px; font-size: 13px; line-height: 19.5px; border-radius: var(--r); }
-.xs.bR { color: var(--err-dk); } .xs.bT { color: var(--o-link); } .xs.bG, .xs.bB { color: var(--odoo-body-color); }
-.xs.bR:hover { background: var(--odoo-danger-bg-subtle); border-color: var(--odoo-danger); }
-td .xs, th .xs { border-color: transparent; background: transparent; color: var(--odoo-gray-700); }
-td .xs:hover { background: var(--odoo-gray-200); border-color: transparent; }
-td .xs.bR { color: var(--err-dk); } td .xs.bT { color: var(--o-link); }
-.bA svg, .sm svg, .xs svg, .bR svg, .bG svg, .bT svg { flex-shrink: 0; }
-button:disabled, button[disabled], .bA:disabled, .sm:disabled, .xs:disabled { opacity: .65; cursor: not-allowed; pointer-events: none; }
-.bA:focus-visible, .sm:focus-visible, .xs:focus-visible, .bR:focus-visible { outline: 0; box-shadow: var(--odoo-focus-ring); }
+.btn-secondary.on, .btn-secondary.active, .btn-secondary[aria-pressed="true"], .btn-secondary.on:hover, .btn-secondary.active:hover { background: var(--o-action-lt); border-color: var(--o-action); color: var(--o-on-tint); }
+.btn svg { flex-shrink: 0; }
+/* small buttons in table cells are flat row actions */
+.btn-sm { min-width: 26px; }
+td .btn-sm, th .btn-sm { border-color: transparent; background: transparent; color: var(--odoo-gray-700); }
+td .btn-sm:hover { background: var(--odoo-gray-200); border-color: transparent; }
+td .btn-sm.text-danger { color: var(--err-dk); }
+button:disabled, button[disabled] { opacity: .65; cursor: not-allowed; pointer-events: none; }
 .icon-btn { width: 32px; height: 32px; padding: 0; border-radius: var(--r); display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--o-text); cursor: pointer; transition: background var(--dur); }
 .icon-btn:hover { background: var(--o-hover); }
 .icon-btn.sm { width: 28px; height: 28px; background: none; border: 0; }
@@ -46,14 +32,14 @@ button:disabled, button[disabled], .bA:disabled, .sm:disabled, .xs:disabled { op
 .fin button:not([class]):not([style]) { font-weight: 500; }
 
 /* icon-only action buttons whose label was stripped: CSS mask icons */
-.xs[title]:empty::before { content: ''; width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
-.xs[title="Print"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 7V2h10v5M5 15H3V8h14v7h-2M6 12h8v6H6z'/%3E%3C/svg%3E"); }
-.xs[title="Share"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='15' cy='4' r='2.5'/%3E%3Ccircle cx='5' cy='10' r='2.5'/%3E%3Ccircle cx='15' cy='16' r='2.5'/%3E%3Cpath d='M7.2 8.8l5.6-3.6M7.2 11.2l5.6 3.6'/%3E%3C/svg%3E"); }
-.xs[title="Clone"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='7' y='7' width='11' height='11' rx='1.5'/%3E%3Cpath d='M13 7V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v8A1.5 1.5 0 0 0 3.5 13H7'/%3E%3C/svg%3E"); }
-.xs[title="Notes"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 3h14v10l-4 4H3z'/%3E%3Cpath d='M13 17v-4h4M6 7h8M6 10h5' stroke-linecap='round'/%3E%3C/svg%3E"); }
-.xs[title="Purchase"]{ --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 2h2.5l2.2 10h9.8l2-7H5'/%3E%3Ccircle cx='7.5' cy='16.5' r='1.5'/%3E%3Ccircle cx='14.5' cy='16.5' r='1.5'/%3E%3C/svg%3E"); }
-.xs[title="Invoice"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 2h12v16l-2-1.5L12 18l-2-1.5L8 18l-2-1.5L4 18z'/%3E%3Cpath d='M7 7h6M7 10h6' stroke-linecap='round'/%3E%3C/svg%3E"); }
-.xs[title="Edit"]:empty, .xs[title="Delete"]:empty { --ico: none; }
+.btn-sm[title]:empty::before { content: ''; width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+.btn-sm[title="Print"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 7V2h10v5M5 15H3V8h14v7h-2M6 12h8v6H6z'/%3E%3C/svg%3E"); }
+.btn-sm[title="Share"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='15' cy='4' r='2.5'/%3E%3Ccircle cx='5' cy='10' r='2.5'/%3E%3Ccircle cx='15' cy='16' r='2.5'/%3E%3Cpath d='M7.2 8.8l5.6-3.6M7.2 11.2l5.6 3.6'/%3E%3C/svg%3E"); }
+.btn-sm[title="Clone"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='7' y='7' width='11' height='11' rx='1.5'/%3E%3Cpath d='M13 7V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v8A1.5 1.5 0 0 0 3.5 13H7'/%3E%3C/svg%3E"); }
+.btn-sm[title="Notes"]   { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 3h14v10l-4 4H3z'/%3E%3Cpath d='M13 17v-4h4M6 7h8M6 10h5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.btn-sm[title="Purchase"]{ --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 2h2.5l2.2 10h9.8l2-7H5'/%3E%3Ccircle cx='7.5' cy='16.5' r='1.5'/%3E%3Ccircle cx='14.5' cy='16.5' r='1.5'/%3E%3C/svg%3E"); }
+.btn-sm[title="Invoice"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 2h12v16l-2-1.5L12 18l-2-1.5L8 18l-2-1.5L4 18z'/%3E%3Cpath d='M7 7h6M7 10h6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.btn-sm[title="Edit"]:empty, .btn-sm[title="Delete"]:empty { --ico: none; }
 
 /* ═════════════ FIELDS (o_input): flat, thin bottom line, teal on focus ═════════════ */
 :where(.finp, input[type=text], input[type=number], input[type=email], input[type=date], input[type=password],
@@ -652,7 +638,7 @@ tr[data-qid]:focus-visible, tr[role="link"]:focus-visible { outline: 2px solid v
 
 /* ── row actions: icons on wide screens, a text menu on phones (Q4-4) ── */
 .row-acts { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
-.row-acts .xs { height: 30px; min-width: 30px; padding: 0 6px; }
+.row-acts .btn-sm { height: 30px; min-width: 30px; padding: 0 6px; }
 .row-menu { display: none; position: relative; }
 .row-more { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r); border: 1px solid var(--o-border-btn); background: var(--o-surface); color: var(--o-text); cursor: pointer; list-style: none; }
 .row-more::-webkit-details-marker { display: none; }
@@ -689,10 +675,10 @@ tr[data-qid]:focus-visible, tr[role="link"]:focus-visible { outline: 2px solid v
 [role="tab"]:focus-visible { outline: 2px solid var(--o-action); outline-offset: -2px; }
 
 /* ── Masters tables (Q4-2): the delete button is a real 32px icon button ── */
-button.xs.bR { height: 32px; min-width: 32px; padding: 0 8px; }
-button.xs.bR[title="Delete"] { width: 32px; padding: 0; }
-button.xs.bR[title="Delete"] > svg { display: none; }
-button.xs.bR[title="Delete"]::before { content: ''; width: 16px; height: 16px; background: currentColor;
+button.btn-sm.text-danger { height: 32px; min-width: 32px; padding: 0 8px; }
+button.btn-sm.text-danger[title="Delete"] { width: 32px; padding: 0; }
+button.btn-sm.text-danger[title="Delete"] > svg { display: none; }
+button.btn-sm.text-danger[title="Delete"]::before { content: ''; width: 16px; height: 16px; background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5h14M7.5 5.5V3.5h5v2M5 5.5l.8 11h8.4l.8-11M8.3 9v4.5M11.7 9v4.5'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5h14M7.5 5.5V3.5h5v2M5 5.5l.8 11h8.4l.8-11M8.3 9v4.5M11.7 9v4.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 
@@ -786,10 +772,10 @@ h1.tbar-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 21px;
 
 /* ═════════════ TOUCH TARGETS (Q4-19): 40px minimum on phones and touch screens ═════════════ */
 @media (pointer: coarse) {
-  button:not(.o_info_btn), .bA, .sm, .bG, .bT, .bB, .bR, .xs, .btn-danger, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
+  button:not(.o_info_btn), .btn, .icon-btn, .inv-tab, .osb-btn, .appl-seg-btn, .menu-item, .th-sort, .link-btn, .o-menu-btn, .o-dd-item, .dd-item, .tp-card, .lu-card, .ni, .mo-close, .bom-tab-btn, .bom-tab-add, .o_notification_close, .recent-item {
     min-height: 40px; }
-  .xs, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .xs, button.xs.bR { min-width: 40px; }
-  .xs, .row-acts .xs, button.xs.bR { height: 40px; }
+  .btn-sm, .icon-btn, .icon-btn.sm, .mo-close, .hd-btn, .o-nav-btn, .o_notification_close, .row-acts .btn-sm, button.btn-sm.text-danger { min-width: 40px; }
+  .btn-sm, .row-acts .btn-sm, button.btn-sm.text-danger { height: 40px; }
   .icon-btn, .icon-btn.sm { height: 40px; }
   .hd-btn, .o-nav-btn, .o-brand, .o-menu-btn, .hd-company-chip, .hd-user-chip { min-height: 40px; }
   .o-nav { height: auto; min-height: calc(var(--nav-h) + var(--safe-t)); padding-top: calc(3px + var(--safe-t)); padding-bottom: 3px; }
@@ -862,15 +848,15 @@ button.osb-pill:focus-visible { box-shadow: var(--odoo-focus-ring); outline: 0; 
   table.q-table .row-menu-pop { top: auto; bottom: calc(100% + 4px); }
 }
 @media (pointer: coarse) {
-  .bA, .sm, .bG, .bT, .bB, .bR, .btn-danger, .btn { min-width: 40px; }
+  .btn { min-width: 40px; }
 }
 /* a field the server or the form refused (customers editor, aria-invalid set by js/customers.js) */
 input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-bottom-color: var(--odoo-danger); }
 
 /* page toolbar buttons (go()): on phones the secondary buttons show the icon only; the label stays for screen readers */
 @media (max-width: 767.98px) {
-  .tbar-acts > :not(.bA) { font-size: var(--odoo-fs-base); gap: 0; }
-  .tbar-acts > :not(.bA) .tbar-lbl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tbar-acts > :not(.btn-primary) { font-size: var(--odoo-fs-base); gap: 0; }
+  .tbar-acts > :not(.btn-primary) .tbar-lbl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* ═════════════ SWEEP A: inline style="" of js/app.js templates moved to classes (tokens only, no important flags) ═════════════ */

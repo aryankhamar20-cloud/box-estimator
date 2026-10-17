@@ -87,7 +87,7 @@ function plRefresh() {
   var bulk = sel > 0 ? '<div class="pl-bulk" role="region" aria-label="Selected products">' +
     '<span class="pl-bulk-n">' + sel + ' selected' + (sel < _plSel.size ? ' <span class="tx-xs tx-m">(' + (_plSel.size - sel) + ' more hidden by the filters are NOT affected)</span>' : '') + '</span>' +
     '<button class="btn btn-secondary" onclick="plBulkSetPrice()">Set price</button><button class="btn btn-secondary" onclick="plBulkExport()">Export selection</button>' +
-    '<button class="btn btn-secondary bR" onclick="plBulkClearPrices()">Clear prices</button><button class="btn btn-secondary" onclick="plDeselect()">Deselect</button></div>' : '';
+    '<button class="btn btn-secondary text-danger" onclick="plBulkClearPrices()">Clear prices</button><button class="btn btn-secondary" onclick="plDeselect()">Deselect</button></div>' : '';
   body.innerHTML = bulk + '<div class="card" style="overflow:hidden"><div class="pl-head">' +
     '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
     '<div class="pl-head-acts"><button class="btn btn-secondary" onclick="openAddProductMo(null)">' + _ico('plus') + 'Add Product</button><button class="btn btn-secondary" onclick="openCustomerPricelist()">Customer Pricelist</button></div></div>' +
@@ -376,7 +376,7 @@ function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="closeMo();openCustomerPricelist(this.dataset.id)">Customer pricelist</button>' +
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="exportTplCSV(this.dataset.id);closeMo()">Export CSV</button>' +
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="editPricelistTpl(this.dataset.id)">Edit details</button>' +
-      '<button class="btn btn-secondary bR" data-id="' + id + '" onclick="deletePricelistTpl(this.dataset.id)">Delete</button></div>',
+      '<button class="btn btn-secondary text-danger" data-id="' + id + '" onclick="deletePricelistTpl(this.dataset.id)">Delete</button></div>',
     null, { cancel: 'Close', width: '460px' });
 }
 function deletePricelistTpl(plId) { if (!_need('delete_masters')) return;

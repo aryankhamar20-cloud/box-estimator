@@ -48,7 +48,7 @@ module.exports = async function (page, visit) {
 
   // save, then the list
   await ev(function () { saveQuote(); }); await sleep(1500);
-  await ev(function () { var ok = document.getElementById('mo-ok') || document.querySelector('#mo-f .bA'); if (document.getElementById('mo') && ok && /anyway/i.test(ok.textContent)) ok.click(); }); await sleep(1500);
+  await ev(function () { var ok = document.getElementById('mo-ok') || document.querySelector('#mo-f .btn-primary'); if (document.getElementById('mo') && ok && /anyway/i.test(ok.textContent)) ok.click(); }); await sleep(1500);
   await ev(function () { go('quotes'); }); await sleep(800);
   await step('quotes-list', async function () {});
   await step('quotes-list+filters', async function () { await ev(function () { qShowVoid = true; go('quotes'); }); });

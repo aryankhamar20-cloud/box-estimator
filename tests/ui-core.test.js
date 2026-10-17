@@ -241,8 +241,8 @@ t('Profile page: one purple button, no embedded settings, no duplicated ids; Set
   ok(countClass(s, 'card-hdr') >= 5, 'Settings uses cards with .card-hdr'); ok(s.indexOf('appl-group') < 0 && s.indexOf('appl-section-hdr') < 0, 'grey section headers are gone');
   ok(s.indexOf('Sidebar Mode') < 0 && s.indexOf('Density') < 0, 'dead rows');
   var exportBtn = tags(s, 'button').filter(function (b) { return /exportAllDataJSON/.test(b); })[0];
-  ok(exportBtn && (hasClass(exportBtn, 'sm') || hasClass(exportBtn, 'btn-secondary')) && !hasClass(exportBtn, 'bA') && !hasClass(exportBtn, 'btn-primary'), 'Export all data is a secondary button');
-  tags(s, 'button').filter(function (b) { return /importMastersCSV/.test(b); }).forEach(function (b) { ok(!hasClass(b, 'bA') && !hasClass(b, 'btn-primary'), 'Import CSV is purple'); });
+  ok(exportBtn && hasClass(exportBtn, 'btn-secondary') && !hasClass(exportBtn, 'btn-primary'), 'Export all data is a secondary button');
+  tags(s, 'button').filter(function (b) { return /importMastersCSV/.test(b); }).forEach(function (b) { ok(!hasClass(b, 'btn-primary'), 'Import CSV is purple'); });
   ok(countClass(p, 'card-hdr') >= 4, 'Profile cards');
 });
 t('Settings > Data: storage usage with a warning from 70 %', function () {
