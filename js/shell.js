@@ -87,9 +87,9 @@
     homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
-      return '<button type="button" class="o_app o-app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
-        '<span class="o_app_icon o-app-ico">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
-        '<span class="o_caption o-app-name" title="' + escH(a.name) + '">' + escH(a.name) + '</span></button>';
+      return '<button type="button" class="o_app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
+        '<span class="o_app_icon">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
+        '<span class="o_caption" title="' + escH(a.name) + '">' + escH(a.name) + '</span></button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
@@ -107,22 +107,22 @@
     home.innerHTML = '<div class="o-home-inner">' +
       '<div class="o_searchview o-home-search"><svg class="o_searchview_icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
       '<input id="o-home-q" class="o_searchview_input" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
-      '<div class="o_apps o-apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
+      '<div class="o_apps" id="o-apps" role="group" aria-label="Apps"></div></div>';
     renderApps();
     home.addEventListener('click', function (e) {
-      var a = e.target.closest('.o-app'); if (a) launch(a.dataset.app);
+      var a = e.target.closest('.o_app'); if (a) launch(a.dataset.app);
     });
     var inp = $('o-home-q');
     inp.addEventListener('input', function () { homeQ = inp.value; homeIdx = 0; renderApps(); });
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && homeList[homeIdx]) { e.preventDefault(); launch(homeList[homeIdx].id); }
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); if (homeQ) { homeIdx = Math.min(homeList.length - 1, homeIdx + 1); renderApps(); } else { var f = home.querySelector('.o-app'); if (f) focusEl(f); } }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); if (homeQ) { homeIdx = Math.min(homeList.length - 1, homeIdx + 1); renderApps(); } else { var f = home.querySelector('.o_app'); if (f) focusEl(f); } }
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') && homeQ) { e.preventDefault(); homeIdx = Math.max(0, homeIdx - 1); renderApps(); }
     });
     /* arrow keys move between tiles (6 per row on desktop) */
     home.addEventListener('keydown', function (e) {
-      var tile = e.target.closest && e.target.closest('.o-app'); if (!tile) return;
-      var tiles = arr(home.querySelectorAll('.o-app')), i = tiles.indexOf(tile), cols = 1;
+      var tile = e.target.closest && e.target.closest('.o_app'); if (!tile) return;
+      var tiles = arr(home.querySelectorAll('.o_app')), i = tiles.indexOf(tile), cols = 1;
       if (tiles.length > 1) { var y0 = tiles[0].offsetTop; cols = Math.max(1, tiles.filter(function (t) { return t.offsetTop === y0; }).length); }
       var next = -1;
       if (e.key === 'ArrowRight') next = i + 1; else if (e.key === 'ArrowLeft') next = i - 1;
@@ -161,22 +161,22 @@
   });
 
   /* ── NAVBAR MENUS (disclosure buttons + role=menu panels) ── */
-  function menuItems(item) { return arr(item.querySelectorAll('.o-dd-item')); }
+  function menuItems(item) { return arr(item.querySelectorAll('.dropdown-item')); }
   function closeMenus(except) {
-    arr(document.querySelectorAll('.o-menu-item.open')).forEach(function (m) {
-      if (m !== except) { m.classList.remove('open'); var b = m.querySelector('.o-menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+    arr(document.querySelectorAll('.dropdown.open')).forEach(function (m) {
+      if (m !== except) { m.classList.remove('open'); var b = m.querySelector('.o_nav_entry'); if (b) b.setAttribute('aria-expanded', 'false'); }
     });
   }
   function openMenu(item, focusFirst) {
-    var btn = item.querySelector('.o-menu-btn[data-dd]'); if (!btn) return;
+    var btn = item.querySelector('.o_nav_entry[data-dd]'); if (!btn) return;
     closeMenus(item); closeSystray();
     item.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
     if (focusFirst) { var f = menuItems(item)[0]; if (f) focusEl(f); }
   }
   function initMenus() {
     var menu = $('o-menu'); if (!menu) return;
-    var tops = arr(menu.querySelectorAll('.o-menu-btn'));
-    menu.querySelectorAll('.o-menu-btn[data-dd]').forEach(function (btn) {
+    var tops = arr(menu.querySelectorAll('.o_nav_entry'));
+    menu.querySelectorAll('.o_nav_entry[data-dd]').forEach(function (btn) {
       btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -187,7 +187,7 @@
       /* hover opens a neighbouring menu only for a mouse and only while another menu is open */
       btn.parentNode.addEventListener('pointerenter', function (e) {
         if (e.pointerType !== 'mouse') return;
-        if (menu.querySelector('.o-menu-item.open') && !btn.parentNode.classList.contains('open')) openMenu(btn.parentNode, false);
+        if (menu.querySelector('.dropdown.open') && !btn.parentNode.classList.contains('open')) openMenu(btn.parentNode, false);
       });
     });
     tops.forEach(function (b) {
@@ -204,32 +204,32 @@
       });
     });
     menu.addEventListener('keydown', function (e) {
-      var item = e.target.closest('.o-menu-item.open'); if (!item || !e.target.closest('.o-dd')) return;
+      var item = e.target.closest('.dropdown.open'); if (!item || !e.target.closest('.dropdown-menu')) return;
       var links = menuItems(item), i = links.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); focusEl(links[(i + 1) % links.length]); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); focusEl(links[(i - 1 + links.length) % links.length]); }
       else if (e.key === 'Home') { e.preventDefault(); focusEl(links[0]); }
       else if (e.key === 'End') { e.preventDefault(); focusEl(links[links.length - 1]); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); focusEl(item.querySelector('.o-menu-btn')); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); focusEl(item.querySelector('.o_nav_entry')); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault(); var b = item.querySelector('.o-menu-btn'), j = tops.indexOf(b);
+        e.preventDefault(); var b = item.querySelector('.o_nav_entry'), j = tops.indexOf(b);
         var n = tops[(j + (e.key === 'ArrowRight' ? 1 : -1) + tops.length) % tops.length];
         if (n.hasAttribute('data-dd')) openMenu(n.parentNode, true); else { closeMenus(); focusEl(n); }
       }
     });
     /* close when focus leaves the open menu (Tab away) */
     menu.addEventListener('focusout', function (e) {
-      var item = e.target.closest && e.target.closest('.o-menu-item.open');
-      if (item && e.relatedTarget && !item.contains(e.relatedTarget)) { item.classList.remove('open'); var b = item.querySelector('.o-menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      var item = e.target.closest && e.target.closest('.dropdown.open');
+      if (item && e.relatedTarget && !item.contains(e.relatedTarget)) { item.classList.remove('open'); var b = item.querySelector('.o_nav_entry'); if (b) b.setAttribute('aria-expanded', 'false'); }
     });
-    menu.addEventListener('click', function (e) { if (e.target.closest('.o-dd-item')) closeMenus(); });
+    menu.addEventListener('click', function (e) { if (e.target.closest('.dropdown-item')) closeMenus(); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.o-menu')) closeMenus(); });
   }
   /* menu / drawer / home clicks start a fresh breadcrumb (Odoo action reset) */
   ['o-menu', 'side'].forEach(function (id) {
     var el = $(id); if (!el) return;
     el.addEventListener('click', function (e) {
-      if (e.target.closest('.o-dd-item, .o-menu-btn:not([data-dd]), .ni')) {
+      if (e.target.closest('#o-menu .dropdown-item, .o_nav_entry:not([data-dd]), .ni')) {
         window._oMenuNav = true; setTimeout(function () { window._oMenuNav = false; }, 0);
       }
     }, true);
@@ -312,12 +312,12 @@
     });
   }
   function syncShell(pg) {
-    arr(document.querySelectorAll('.o-menu-item[data-pages]')).forEach(function (m) {
+    arr(document.querySelectorAll('.dropdown[data-pages]')).forEach(function (m) {
       var on = (' ' + m.dataset.pages + ' ').indexOf(' ' + pg + ' ') >= 0;
       m.classList.toggle('active', on);
-      var b = m.querySelector('.o-menu-btn'); if (b && !b.hasAttribute('data-dd')) { if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+      var b = m.querySelector('.o_nav_entry'); if (b && !b.hasAttribute('data-dd')) { if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     });
-    arr(document.querySelectorAll('.o-dd-item[data-page]')).forEach(function (it) {
+    arr(document.querySelectorAll('#o-menu .dropdown-item[data-page]')).forEach(function (it) {
       var on = it.dataset.page === pg; it.classList.toggle('active', on);
       if (on) it.setAttribute('aria-current', 'page'); else it.removeAttribute('aria-current');
     });
@@ -441,16 +441,16 @@
       m.innerHTML =
         '<div class="um-head" role="presentation"><div class="o_avatar o_avatar_36 hd-user-avatar" data-parity-allow="1" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
-        '<a id="menuManual" class="dropdown-item dd-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
-        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
-        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
-        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>' +
-        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
-        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
-        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
-        '<div class="dropdown-divider dd-sep" role="separator"></div>' +
-        (srvMode ? '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
-        '<button type="button" class="dropdown-item dd-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
+        '<a id="menuManual" class="dropdown-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
+        '<div class="dropdown-divider" role="separator"></div>' +
+        (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
+        '<div class="dropdown-divider" role="separator"></div>' +
+        (srvMode ? '<button type="button" class="dropdown-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';
     }
     if (typeof _tum === 'function') _tum.apply(this, arguments);
   };

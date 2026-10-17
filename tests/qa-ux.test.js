@@ -26,7 +26,7 @@ const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
   const tipOf = k => Info._tips[Info.norm(k)] || '';
   check('the "Sort by" tip does not promise that picking an entry again reverses the order (it does not)', !/again|around|reverse/i.test(tipOf('sort by')), tipOf('sort by'));
   check('the "Filters" tip does not say several filters can be picked (one status filter at a time)', !/one or more/i.test(tipOf('filters')), tipOf('filters'));
-  check('the home menu gives a cut-off app name its full text as title', /class="o-app-name" title="/.test(read('js/shell.js')));
+  check('the home menu gives a cut-off app name its full text as title', /class="o_caption" title="/.test(read('js/shell.js')));
   const appJs = read('js/app.js');
   const groupBysUsed = /groupBys\s*:\s*\[\s*\{/.test(appJs);
   check('there is no tip for a "Group by" heading that no screen has', groupBysUsed || !tipOf('group by'), tipOf('group by'));
@@ -86,7 +86,7 @@ async function browserChecks() {
     for (const w of [768, 375]) {
       const s = await open(w), p = s.page; await go(p, 'dash');
       await p.evaluate(() => toggleCompanyDropdown()); await sleep(250);
-      const r = await p.evaluate(() => { const d = document.getElementById('co-dd'), b = d.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth, n: d.querySelectorAll('.co-dd-item').length }; });
+      const r = await p.evaluate(() => { const d = document.getElementById('co-dd'), b = d.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth, n: d.querySelectorAll('.o_switch_company_item').length }; });
       check(w + ' px: the company switcher list (long name) is inside the screen', r.n >= 3 && r.l >= 0 && r.r <= r.vw, JSON.stringify(r));
       await s.ctx.close();
     }

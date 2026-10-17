@@ -11,10 +11,10 @@
 <meta name="description" content="MY SOLAR Box Estimator 360 &mdash; Solar ACDB/DCDB box quoting and BOM management">
 <link rel="stylesheet" href="css/mysolar-ui.css?v=8207c250">
 <link rel="stylesheet" href="css/app-estimator.css?v=3310d2ed">
-<link rel="stylesheet" href="css/base.css?v=07dd6786">
-<link rel="stylesheet" href="css/shell.css?v=d0217d52">
-<link rel="stylesheet" href="css/components.css?v=b79243f2">
-<link rel="stylesheet" href="css/overrides.css?v=c42f13ea">
+<link rel="stylesheet" href="css/base.css?v=81289924">
+<link rel="stylesheet" href="css/shell.css?v=0c90f27f">
+<link rel="stylesheet" href="css/components.css?v=dbf48b06">
+<link rel="stylesheet" href="css/overrides.css?v=e942aaeb">
 <link rel="stylesheet" href="css/dialogs.css?v=d3b4949d">
 <link rel="stylesheet" href="css/masters-ui.css?v=696297fb">
 </head>
@@ -26,34 +26,34 @@
   <button class="o_navbar_btn o-nav-btn o-home-toggle" id="o-home-toggle" onclick="oToggleHome()" title="Home menu" aria-label="Home menu" aria-expanded="false" aria-controls="o-home"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="4" height="4" rx="1"/><rect x="8" y="2" width="4" height="4" rx="1"/><rect x="14" y="2" width="4" height="4" rx="1"/><rect x="2" y="8" width="4" height="4" rx="1"/><rect x="8" y="8" width="4" height="4" rx="1"/><rect x="14" y="8" width="4" height="4" rx="1"/><rect x="2" y="14" width="4" height="4" rx="1"/><rect x="8" y="14" width="4" height="4" rx="1"/><rect x="14" y="14" width="4" height="4" rx="1"/></svg></button>
   <button type="button" class="o_menu_toggle o-brand" onclick="window._oMenuNav=true;go('dash');window._oMenuNav=false" title="Dashboard"><span>Box Estimator</span></button>
   <nav class="o_menu_sections o-menu" id="o-menu" aria-label="Main menu">
-    <div class="dropdown o-menu-item" data-pages="dash"><button class="o_nav_entry o-menu-btn" onclick="go('dash')">Dashboard</button></div>
-    <div class="dropdown o-menu-item" data-pages="build quotes"><button class="o_nav_entry o-menu-btn" data-dd>Estimates <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
-      <div class="dropdown-menu o-dd" role="menu">
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="build" onclick="newQuote()">New Estimate<span class="dropdown-hint">Ctrl+N</span></button>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="quotes" onclick="go('quotes')">Quotations</button>
+    <div class="dropdown" data-pages="dash"><button class="o_nav_entry" onclick="go('dash')">Dashboard</button></div>
+    <div class="dropdown" data-pages="build quotes"><button class="o_nav_entry" data-dd>Estimates <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
+      <div class="dropdown-menu" role="menu">
+        <button type="button" class="dropdown-item" role="menuitem" data-page="build" onclick="newQuote()">New Estimate<span class="dropdown-hint">Ctrl+N</span></button>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="quotes" onclick="go('quotes')">Quotations</button>
       </div></div>
-    <div class="dropdown o-menu-item" data-pages="customers invoices"><button class="o_nav_entry o-menu-btn" data-dd>Sales <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
-      <div class="dropdown-menu o-dd" role="menu">
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="customers" onclick="go('customers')">Customers</button>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="invoices" onclick="go('invoices')">Invoices</button>
+    <div class="dropdown" data-pages="customers invoices"><button class="o_nav_entry" data-dd>Sales <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
+      <div class="dropdown-menu" role="menu">
+        <button type="button" class="dropdown-item" role="menuitem" data-page="customers" onclick="go('customers')">Customers</button>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="invoices" onclick="go('invoices')">Invoices</button>
       </div></div>
-    <div class="dropdown o-menu-item" data-pages="purchase"><button class="o_nav_entry o-menu-btn" onclick="go('purchase')">Purchase</button></div>
-    <div class="dropdown o-menu-item" data-pages="price masters pricelist"><button class="o_nav_entry o-menu-btn" data-dd>Products <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
-      <div class="dropdown-menu o-dd" role="menu">
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="price" onclick="go('price')">Price Matrix</button>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="masters" onclick="go('masters')">Brands, Products &amp; BOMs</button>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="pricelist" onclick="go('pricelist')">Standard Price List</button>
+    <div class="dropdown" data-pages="purchase"><button class="o_nav_entry" onclick="go('purchase')">Purchase</button></div>
+    <div class="dropdown" data-pages="price masters pricelist"><button class="o_nav_entry" data-dd>Products <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
+      <div class="dropdown-menu" role="menu">
+        <button type="button" class="dropdown-item" role="menuitem" data-page="price" onclick="go('price')">Price Matrix</button>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="masters" onclick="go('masters')">Brands, Products &amp; BOMs</button>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="pricelist" onclick="go('pricelist')">Standard Price List</button>
       </div></div>
-    <div class="dropdown o-menu-item" data-pages="profile settings users companies"><button class="o_nav_entry o-menu-btn" data-dd>Configuration <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
-      <div class="dropdown-menu o-dd" role="menu">
-        <div class="dropdown-header o-dd-hdr" role="presentation">Company</div>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="profile" onclick="go('profile')">Company Profile</button>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="companies" onclick="go('companies')">Companies</button>
-        <div class="dropdown-divider o-dd-sep" role="separator"></div>
-        <div class="dropdown-header o-dd-hdr" role="presentation">Access</div>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="users" onclick="go('users')">Users</button>
-        <div class="dropdown-divider o-dd-sep" role="separator"></div>
-        <button type="button" class="dropdown-item o-dd-item" role="menuitem" data-page="settings" onclick="go('settings')">Settings</button>
+    <div class="dropdown" data-pages="profile settings users companies"><button class="o_nav_entry" data-dd>Configuration <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>
+      <div class="dropdown-menu" role="menu">
+        <div class="dropdown-header" role="presentation">Company</div>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="profile" onclick="go('profile')">Company Profile</button>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="companies" onclick="go('companies')">Companies</button>
+        <div class="dropdown-divider" role="separator"></div>
+        <div class="dropdown-header" role="presentation">Access</div>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="users" onclick="go('users')">Users</button>
+        <div class="dropdown-divider" role="separator"></div>
+        <button type="button" class="dropdown-item" role="menuitem" data-page="settings" onclick="go('settings')">Settings</button>
       </div></div>
   </nav>
   <div class="o_menu_systray hd-actions">
@@ -66,11 +66,11 @@
     <div class="o-hide-m">
       <button class="o_navbar_btn hd-btn" id="sftr-help-btn" onclick="toggleHelp(event)" title="Help" aria-label="Help" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.3"/><path d="M10 14.2v.3"/></svg></button>
       <div id="help-menu" class="dropdown-menu dropdown-menu-end" role="menu" aria-label="Help">
-        <button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showHowTo();closeHelp()">Documentation</button>
-        <button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showKeyboardShortcuts();closeHelp()">Keyboard shortcuts</button>
-        <button type="button" class="dropdown-item dd-item" role="menuitem" onclick="showQuickRef();closeHelp()">Quick reference</button>
-        <div class="dropdown-divider dd-sep" role="separator"></div>
-        <button type="button" class="dropdown-item dd-item" role="menuitem" onclick="openCmdPal();closeHelp()">Command palette<kbd class="o-dd-kbd">Ctrl K</kbd></button>
+        <button type="button" class="dropdown-item" role="menuitem" onclick="showHowTo();closeHelp()">Documentation</button>
+        <button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts();closeHelp()">Keyboard shortcuts</button>
+        <button type="button" class="dropdown-item" role="menuitem" onclick="showQuickRef();closeHelp()">Quick reference</button>
+        <div class="dropdown-divider" role="separator"></div>
+        <button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal();closeHelp()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>
       </div>
     </div>
     <div>
@@ -195,7 +195,7 @@
 
 
 <script src="js/safe.js?v=82259af3"></script>
-<script src="js/dialogs.js?v=49c71bb9"></script>
+<script src="js/dialogs.js?v=e5464f00"></script>
 <script src="js/templates-safe.js?v=47a1df43"></script>
 <script src="js/store-utils.js?v=05b1fdc6"></script>
 <script src="js/validate.js?v=3beb0bef"></script>
@@ -205,20 +205,20 @@
 <script src="js/store.js?v=3b421bdd"></script>
 <script src="js/totals.js?v=9c3f4748"></script>
 <script src="js/sales-utils.js?v=3ddff86e"></script>
-<script src="js/app.js?v=27ce32e1"></script>
-<script src="js/storage.js?v=9e0dbb24"></script>
-<script src="js/masters.js?v=ffa605fc"></script>
-<script src="js/pricelist.js?v=89dc233f"></script>
-<script src="js/customers.js?v=838c208a"></script>
-<script src="js/session.js?v=0e01a3b2"></script>
+<script src="js/app.js?v=b469843b"></script>
+<script src="js/storage.js?v=0a2629e1"></script>
+<script src="js/masters.js?v=2cc16e47"></script>
+<script src="js/pricelist.js?v=e4610039"></script>
+<script src="js/customers.js?v=7708444f"></script>
+<script src="js/session.js?v=98c4a672"></script>
 <script src="js/srv-customers.js?v=65516145"></script>
 <script src="js/srv-masters.js?v=b9137fb0"></script>
 <script src="js/srv-sales.js?v=9f987254"></script>
 <script src="js/srv-export.js?v=0f56dffe"></script>
-<script src="js/shell.js?v=ed8901fd"></script>
+<script src="js/shell.js?v=ee86825d"></script>
 <script src="js/info.js?v=83671338"></script>
 <script src="js/info-tips-a.js?v=fb0f82b8"></script>
 <script src="js/info-tips-b.js?v=3eb9deb3"></script>
-<script src="js/info-tips-c.js?v=bed6462b"></script>
+<script src="js/info-tips-c.js?v=5cc31d3f"></script>
 </body>
 </html>

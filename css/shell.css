@@ -14,34 +14,32 @@ body.o-home-open .o-home-toggle { color: var(--odoo-primary); }
 #nav-toggle { display: none; }
 .o-brand { margin-left: 8px; cursor: pointer; }
 .o-menu { min-width: 0; margin-left: 8px; overflow: visible; }   /* the package clips the section bar: the dropdown panels must show */
-.o-menu-item { position: relative; display: flex; align-items: center; height: 26px; }
-.o-menu-item.open > .o-menu-btn, .o_navbar_btn[aria-expanded="true"], .o_user_menu_btn[aria-expanded="true"] { background: var(--odoo-hover-bg); }
-.o-menu-item.active > .o-menu-btn { font-weight: 500; color: var(--odoo-heading-color); }
-.o-menu-btn .caret { width: 10px; height: 10px; opacity: .6; }
-.o-menu-item.open > .o-menu-btn .caret { transform: rotate(180deg); }
+.o_menu_sections .dropdown { position: relative; display: flex; align-items: center; height: 26px; }
+.o_menu_sections .dropdown.open > .o_nav_entry, .o_navbar_btn[aria-expanded="true"], .o_user_menu_btn[aria-expanded="true"] { background: var(--odoo-hover-bg); }
+.o_menu_sections .dropdown.active > .o_nav_entry { font-weight: 500; color: var(--odoo-heading-color); }
+.o_nav_entry .caret { width: 10px; height: 10px; opacity: .6; }
+.o_menu_sections .dropdown.open > .o_nav_entry .caret { transform: rotate(180deg); }
 body.o-home-open .o-menu, body.o-home-open .o-brand { visibility: hidden; }
 
 /* dropdowns: the menu is shown by .open (set by js/shell.js and js/app.js) as well as by the package's .show */
-.dropdown-menu.open, .o-menu-item.open > .dropdown-menu { display: block; animation: ddIn .1s var(--ease-out); }
+.dropdown-menu.open, .o_menu_sections .dropdown.open > .dropdown-menu { display: block; animation: ddIn .1s var(--ease-out); }
 #recent-dd, #help-menu, #user-menu, #co-dd { min-width: 200px; }
 #recent-dd { width: 300px; max-width: calc(100vw - 16px); padding: 0; overflow: hidden; }
 .dropdown-item svg { width: 16px; height: 16px; color: var(--odoo-gray-600); }
-.o-dd-item.active { font-weight: 500; color: var(--odoo-heading-color); background: var(--odoo-teal-tint); }
-.dropdown-item .o-dd-kbd { margin-left: auto; font-size: 12px; line-height: 18px; padding: 0 6px; }
-.dd-sep { height: 0; margin: 8px 0; border-top: 1px solid var(--odoo-border-color); opacity: .7; }
+.o_menu_sections .dropdown-item.active { font-weight: 500; color: var(--odoo-heading-color); background: var(--odoo-teal-tint); }
+.dropdown-item .o_kbd_sm { margin-left: auto; }
 .um-head { display: flex; align-items: center; gap: 12px; padding: 8px 20px 4px; margin-bottom: 4px; }
 .um-name { font-weight: 500; color: var(--odoo-heading-color); font-size: 14px; line-height: 1.3; }
 .um-role { font-size: var(--odoo-fs-small); color: var(--odoo-gray-600); text-transform: capitalize; }
-/* company switcher: the package's 320px popover (o_switch_company_menu); the rows are written by js/app.js as .co-dd-item */
+/* company switcher: the package's 320px popover (o_switch_company_menu); the rows are written by js/app.js as .o_switch_company_item */
 #co-dd { max-height: min(60vh, 320px); overflow-y: auto; }
-.co-dd-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 33px; padding: 6px 12px; border-radius: var(--odoo-radius-lg); text-align: left;
-  font-size: 14px; color: var(--odoo-body-color); cursor: pointer; }
-.co-dd-item + .co-dd-item { margin-top: 4px; }
-.co-dd-item:hover, .co-dd-item:focus-visible { background: var(--odoo-hover-bg); outline: none; box-shadow: none; }
-.co-dd-item.on { background: var(--odoo-primary-bg-subtle); color: var(--odoo-primary-text); font-weight: 500; }
-.co-dd-item .co-ck { margin-left: auto; color: var(--odoo-action); }
-.co-dd-item .co-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-dd-item .co-role { flex-shrink: 0; padding: 1px 8px; border-radius: var(--odoo-radius-pill); font-size: 11px; font-weight: 500; line-height: 16px; text-transform: capitalize; background: var(--odoo-badge-secondary-bg); color: var(--odoo-badge-secondary-text); }
+.o_switch_company_item { width: 100%; padding: 6px 12px; text-align: left; font-size: 14px; color: var(--odoo-body-color); }
+.o_switch_company_item + .o_switch_company_item { margin-top: 4px; }
+.o_switch_company_item:focus-visible { background: var(--odoo-hover-bg); outline: none; box-shadow: none; }
+.o_switch_company_item.is-current { background: var(--odoo-primary-bg-subtle); color: var(--odoo-primary-text); font-weight: 500; }
+.o_switch_company_item .co-ck { margin-left: auto; color: var(--odoo-action); }
+.o_switch_company_item .o_switch_company_name { flex: 1; }
+.o_switch_company_item .co-role { flex-shrink: 0; padding: 1px 8px; border-radius: var(--odoo-radius-pill); font-size: 11px; font-weight: 500; line-height: 16px; text-transform: capitalize; background: var(--odoo-badge-secondary-bg); color: var(--odoo-badge-secondary-text); }
 .co-dd-add { color: var(--odoo-link); font-weight: 500; }
 .recent-hd { padding: 8px 16px; font-size: var(--odoo-fs-small); font-weight: 500; color: var(--odoo-gray-600); border-bottom: 1px solid var(--odoo-border-color); }
 .recent-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; cursor: pointer; font-size: 14px; color: var(--odoo-body-color); }
@@ -74,11 +72,10 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 .o-home-search svg { width: 14px; height: 14px; }
 .o-home-search input { border: 0; box-shadow: none; padding: 0; min-height: 0; }
 .o-home-search input::placeholder { color: var(--odoo-gray-600); opacity: 1; }
-.o-app { height: 115px; cursor: pointer; min-width: 0; }
-.o-app:hover, .o-app.kb { background: color-mix(in srgb, var(--o-surface) 60%, transparent); }
-.o-app:focus-visible { outline: 2px solid var(--odoo-action); outline-offset: 0; box-shadow: none; }
-.o-app-ico svg { width: 100%; height: 100%; }
-.o-app-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o_app { height: 115px; cursor: pointer; min-width: 0; }
+.o_app:hover, .o_app.kb { background: color-mix(in srgb, var(--o-surface) 60%, transparent); }
+.o_app:focus-visible { outline: 2px solid var(--odoo-action); outline-offset: 0; box-shadow: none; }
+.o_app .o_caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .o-apps-empty { grid-column: 1 / -1; text-align: center; color: var(--o-text3); padding: 40px 0; font-size: 14px; }
 
 /* ═════════════ MOBILE APP DRAWER (#side): Odoo small-screen app menu ═════════════ */
@@ -273,7 +270,7 @@ button.is-busy { opacity: .65; cursor: progress; }
   .cmd-ov { padding-top: calc(8px + var(--safe-t)); }
 }
 @media (max-width: 575.98px) {
-  .o-app { padding: 8px 2px; } .o-app-name { font-size: 12px; }
+  .o_app { padding: 8px 2px; } .o_app .o_caption { font-size: 12px; }
   .o-home-inner { padding-top: 8px; }
 }
 @media (max-width: 400px) {
@@ -281,7 +278,7 @@ button.is-busy { opacity: .65; cursor: progress; }
   .o-brand { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
   .hd-company-chip { display: none; }
 }
-a.dd-item { text-decoration: none; }
+a.dropdown-item { text-decoration: none; }
 
 /* ═════════════ USERS / COMPANIES PAGES (js/session.js) ═════════════ */
 .srv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }

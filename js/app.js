@@ -534,14 +534,14 @@ function _applyRoleMenus() {
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
   ['users','companies','settings','purchase','invoices','price','masters','pricelist','profile'].forEach(function(pg){
     var ok = _pageAllowed(pg);
-    document.querySelectorAll('.o-dd-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o-app[data-app="'+pg+'"], .o-menu-item[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
+    document.querySelectorAll('#o-menu .dropdown-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o_app[data-app="'+pg+'"], .dropdown[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
   // a whole menu (e.g. "Products") disappears when none of its pages is allowed
-  document.querySelectorAll('.o-menu-item[data-pages]').forEach(function(m){
+  document.querySelectorAll('.dropdown[data-pages]').forEach(function(m){
     var pgs = (m.getAttribute('data-pages')||'').split(/\s+/).filter(Boolean);
     if (pgs.length > 1) m.style.display = pgs.some(function(p){ return _pageAllowed(p); }) ? '' : 'none';
   });
-  document.querySelectorAll('.o-dd-hdr').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
+  document.querySelectorAll('#o-menu .dropdown-header').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
   document.querySelectorAll('.nst').forEach(function(h){ if (/^Admin$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
 }
 function _updateHeaderUser() {
@@ -562,12 +562,12 @@ function _companyDropdownHTML() {
   _allowedCompanies().forEach(function(c){
     var ia=c.id===CURRENT_COMPANY_ID;
     var rb=(_serverMode() && CURRENT_USER && CURRENT_USER.role)?'<span class="co-role">'+esc(SafeUI.role(CURRENT_USER.role))+'</span>':'';      // server mode: the role the person has here
-    html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="co-dd-item'+(ia?' on':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
-        +'<span class="co-nm">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
+    html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="o_switch_company_item'+(ia?' is-current':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
+        +'<span class="o_switch_company_name">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
   });
   if(_userCan('delete_company')){
-    html+='<div class="dd-sep" role="separator"></div>'
-        +'<button type="button" role="menuitem" class="co-dd-item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
+    html+='<div class="dropdown-divider" role="separator"></div>'
+        +'<button type="button" role="menuitem" class="o_switch_company_item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
   }
   return html;
 }
@@ -5716,7 +5716,7 @@ function showKeyboardShortcuts() {
     shortcuts.map(function(s){
       return '<div class="kbd-row">' +
         '<span>' + esc(s[1]) + '</span>' +
-        '<kbd class="o-dd-kbd">' + esc(s[0]) + '</kbd>' +
+        '<kbd class="o_kbd_sm">' + esc(s[0]) + '</kbd>' +
       '</div>';
     }).join('') +
     '</div>',

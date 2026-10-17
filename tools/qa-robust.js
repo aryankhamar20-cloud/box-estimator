@@ -104,7 +104,7 @@ var KNOWN = /api\/drafts\/new|api\/settings\/logo|api\/auth\/me/;
   check('100 rapid navigation clicks end on the last page, one content block, nav highlight matches (' + last + ')', fin.page === last && fin.nav === 'sni-' + last && fin.dup === 1 && fin.content > 20, JSON.stringify(fin));
   check('rapid clicks: no console error or page error', s4.log.pageErrors.length === 0 && s4.log.console.filter(function (x) { return !KNOWN.test(x); }).length === 0, s4.log.pageErrors.concat(s4.log.console).join(' | ').slice(0, 300));
   // rapid keyboard shortcuts / menu opens
-  await r4.evaluate(function () { for (var i = 0; i < 100; i++) { document.querySelector('#o-menu .o-menu-btn[data-dd]').click(); } }); await sleep(300);
+  await r4.evaluate(function () { for (var i = 0; i < 100; i++) { document.querySelector('#o-menu .o_nav_entry[data-dd]').click(); } }); await sleep(300);
   check('100 rapid menu clicks: no error', s4.log.pageErrors.length === 0);
   await s4.ctx.close();
 
