@@ -1,10 +1,10 @@
 /* GIF ch2-info-icons: what the small round (i) icons are: hover and press on a Dashboard tile, press on a column heading (it explains, it does not sort),
    a field of the Add Customer window, the keyboard (Tab to an icon, Esc closes) and the fact that the icons are not printed.
    node tools/mock-api.js 8861   then   set APP_URL=http://127.0.0.1:8861/?api=1 & node tools/gifs/scenarios/ch2-info-icons.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 const X = require('./_util-rec1');
 (async () => {
-  const { page, r, errors, close } = await U.start('ch2-info-icons', { as: 'admin', height: 760 });
+  const { page, r, errors, close } = await U.start('ch2-info-icons', { as: 'admin', height: 840 });
   /* the pointer goes to the first letters of a heading (not to its (i) icon at the end) and presses there */
   const clickHeadingText = async (text, o) => {
     const p = await page.evaluate(t => {
@@ -20,9 +20,9 @@ const X = require('./_util-rec1');
   const names = async () => page.evaluate(() => [...document.querySelectorAll('#cnt tbody tr')].map(tr => tr.innerText.trim().split('\n')[0]).join('|'));
   try {
     await r.caption('Step 1: small round (i) icons sit next to labels, tiles and headings. Here is one on a Dashboard tile');
-    await r.highlight('.info-i[aria-label^="About Total Quotes"]', true);
+    await r.highlight('.o_info_btn[aria-label^="About Total Quotes"]', true);
     await r.hold(2600);
-    await r.highlight('.info-i[aria-label^="About Total Quotes"]', false);
+    await r.highlight('.o_info_btn[aria-label^="About Total Quotes"]', false);
     await r.caption('Step 2: move the pointer over an (i). A short note explains the label');
     await r.hover(await X.infoIcon(page, 'Pipeline value'), 2800);
     await r.caption('Step 3: press (or tap) the (i) to read the note. This does not open the tile. Press it again to close');

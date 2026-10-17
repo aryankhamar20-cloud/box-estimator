@@ -1,6 +1,6 @@
 /* GIF ch2-name-menu-and-password: the name menu, the Change password window (opened and cancelled), Sign out.
    node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch2-name-menu-and-password.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 const X = require('./_util-rec1');
 (async () => {
   const { page, r, errors, close } = await U.start('ch2-name-menu-and-password', { as: 'admin' });
@@ -9,10 +9,10 @@ const X = require('./_util-rec1');
     await r.hold(1800);
     await r.caption('Step 2: click it. The menu shows your name, your role and your e-mail');
     await r.click('.hd-user-chip', { hold: 2400 });
-    await r.caption('Step 3: Documentation, Shortcuts and the Command palette help you find your way');
-    await r.hover(await U.visible(page, '#user-menu .dd-item'), 1800);
-    await r.caption('Step 4: My company and Preferences are for the Admin (a Manager or User does not see Preferences). Dark mode changes the colours');
-    await r.hover(await U.visible(page, '#user-menu .dd-item[onclick*="toggleDarkMode"]'), 2000);
+    await r.caption('Step 3: Demo & instructions, Documentation, Shortcuts and the Command palette help you find your way');
+    await r.hover(await U.visible(page, '#menuManual'), 1800);
+    await r.caption('Step 4: My company and Preferences are for the Admin only (a Manager or User does not see them)');
+    await r.hover(await U.visible(page, '#user-menu .dropdown-item[onclick*="profile"]'), 2000);
     await r.caption('Step 5: Change password opens a small window');
     await r.clickText('Change password', { scope: '#user-menu', hold: 900 });
     await U.waitFor(page, '#cp-cur');
@@ -24,7 +24,7 @@ const X = require('./_util-rec1');
     await U.clickIn(r, '#mo-f', 'Discard', { hold: 900 });
     await r.caption('Step 9: Sign out is the last item. Always use it on a shared computer');
     await r.click('.hd-user-chip', { hold: 1200 });
-    await r.hover(await U.visible(page, '#user-menu .dd-item[onclick*="userLogout"]'), 1600);
+    await r.hover(await U.visible(page, '#user-menu .dropdown-item[onclick*="userLogout"]'), 1600);
     await r.clickText('Sign out', { scope: '#user-menu', wait: 1800, hold: 900 });
     await U.waitFor(page, '#sl-email');
     await r.caption('Step 10: you are back at the sign-in screen');

@@ -1,6 +1,6 @@
 /* GIF ch3-price-matrix: the Price Matrix (cost price per product and brand) and editing one cell.
    node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch3-price-matrix.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 (async () => {
   const { page, r, errors, close } = await U.start('ch3-price-matrix', { as: 'admin' });
   try {

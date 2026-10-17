@@ -1,8 +1,8 @@
 /* GIF ch3-price-list: the Standard Price List, saving a pricelist, and assigning it to a customer.
    node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch3-price-list.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 (async () => {
-  const { page, r, errors, close } = await U.start('ch3-price-list', { as: 'admin' });
+  const { page, r, errors, close } = await U.start('ch3-price-list', { as: 'admin', height: 860 });
   const rowButton = async (rowText, label) => (await page.evaluateHandle((t, l) => {
     const tr = [...document.querySelectorAll('#cnt tr')].find(x => x.innerText.includes(t));
     return tr && [...tr.querySelectorAll('button, a')].find(b => b.innerText.trim() === l);

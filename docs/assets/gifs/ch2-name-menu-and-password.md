@@ -7,7 +7,7 @@ What you will learn: what is in the name menu, how to open the Change password w
 1. **Find your name button.** It is the round button with your initials at the far right of the top bar.
 2. **Click it.** A menu drops down. At the top it shows your full name, your role (for example **Admin**) and your e-mail address. Check it when you share a computer: it tells you who is signed in.
 3. **Read the help items.** **Demo & instructions** (the first item) opens this page with the animated demos in a new tab. **Documentation** opens the how-to guide, **Shortcuts** lists the keyboard shortcuts and **Command palette** (Ctrl K) lets you type a few letters to jump to a screen.
-4. **Read the settings items.** **My company** and **Preferences** (the app settings) are shown to the Admin only: a Manager or a User does not see them. **Dark mode** switches the colours to a dark theme, and then says **Light mode** to switch back.
+4. **Read the settings items.** **My company** and **Preferences** (the app settings) are shown to the Admin only: a Manager or a User does not see them.
 5. **Open Change password.** Click it. A small window opens on top of the screen.
 6. **Look at the three boxes.** **Current password** is the one you use now. **New password** needs at least 8 characters. **Repeat new password** is the new one again. A small round **(i)** next to each box explains it (for example the rule for the new password). A note reminds you that this is the same password you use for MySolar 360, so changing it here changes it there too.
 7. **Do not save while practising.** Nothing is changed until you press **Save**. To really change your password, fill all three boxes and press **Save**; a green note says "Password changed."
@@ -25,7 +25,7 @@ What you will learn: what is in the name menu, how to open the Change password w
 
 ## Who can do this
 
-- **Open the name menu, Change password, Dark mode and Sign out:** everyone (Admin, Manager, User).
+- **Open the name menu, Change password and Sign out:** everyone (Admin, Manager, User).
 - **My company:** **Admin** only. A Manager and a User do not see this item.
 - **Preferences:** **Admin** only. A Manager and a User do not see this item.
 
