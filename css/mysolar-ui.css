@@ -1,4 +1,4 @@
-/* mysolar-ui 0.1.5-draft | Odoo 20.0+e look for Sales, Catalog, Estimator | DO NOT EDIT IN AN APP: change mysolar-ui/src and rebuild */
+/* mysolar-ui 0.1.6-draft | Odoo 20.0+e look for Sales, Catalog, Estimator | DO NOT EDIT IN AN APP: change mysolar-ui/src and rebuild */
 
 /* ===== 00-odoo-tokens.css ===== */
 /* Odoo 20.0+e (Enterprise) design tokens, read from the live demo (runbot, 2026-10-10) with getComputedStyle.
@@ -383,8 +383,9 @@ button { cursor: pointer; }
 textarea.form-control { min-height: 52px; resize: vertical; }
 .form-text, .form-help { margin-top: 4px; color: rgba(73, 80, 87, .76); font-size: 13px; line-height: 19.5px; }
 /* flat form-view input: no box, thin line that shows on hover and focus */
-.o_input { display: block; width: 100%; height: 23.7px; padding: 1px 16px 1px 0; border: 1px solid transparent; border-width: 0 0 1px; border-radius: 0; background: transparent; font-size: 14px; line-height: 21px; }
-.o_input:hover { border-bottom-color: var(--odoo-input-border-color); }
+.o_input { display: block; width: 100%; height: 23.7px; padding: 1px 16px 1px 0; border: 1px solid var(--odoo-input-border-color); border-width: 0 0 1px; border-radius: 0; background: transparent; font-size: 14px; line-height: 21px; }
+.o_input[readonly], .o_input:disabled { border-bottom-color: transparent; }   /* editable fields show their line (users could not find the fields otherwise); read-only ones do not */
+.o_input:hover:not([readonly]):not(:disabled) { border-bottom-color: var(--odoo-gray-400); }
 .o_input:focus { outline: 0; box-shadow: none; border-bottom-color: var(--odoo-link); }
 /* invalid state (our rule, UX_PATTERNS.md: the reference has no invalid capture) */
 .is-invalid, .o_field_invalid .o_input, .o_field_invalid .form-control { border-color: var(--odoo-danger); }
@@ -621,7 +622,7 @@ kbd, .o_kbd { display: inline-block; padding: 4px 16px; border: 1px solid var(--
 
 .o_notebook { margin-top: 10px; }
 .nav-tabs { display: flex; flex-wrap: wrap; margin: 0 -24px; padding: 0 24px; list-style: none; border-bottom: 1px solid var(--odoo-border-color); }
-.nav-link { display: block; padding: 8px 16px; margin-bottom: -1px; border: 1px solid var(--odoo-border-color); border-radius: 6px 6px 0 0; background: var(--odoo-gray-100); color: var(--odoo-body-color); font-size: 14px; line-height: 21px; }   /* inactive tab = grey with hairline (reference F18: POS, Purchase, Payroll) */
+.nav-link { display: block; white-space: nowrap; padding: 8px 16px; margin-bottom: -1px; border: 1px solid var(--odoo-border-color); border-radius: 6px 6px 0 0; background: var(--odoo-gray-100); color: var(--odoo-body-color); font-size: 14px; line-height: 21px; }   /* inactive tab = grey with hairline (reference F18: POS, Purchase, Payroll) */
 .nav-link:hover { color: var(--odoo-body-color); text-decoration: none; background: var(--odoo-hover-bg); }
 .nav-link.active { color: var(--odoo-primary); background: #fff; border-color: var(--odoo-primary) var(--odoo-primary) #fff; }
 .tab-content > .tab-pane { display: none; padding: 16px 0; }
