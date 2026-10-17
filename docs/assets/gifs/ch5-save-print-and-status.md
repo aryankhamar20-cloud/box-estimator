@@ -15,7 +15,7 @@ What you will learn: how to save an estimate, print or save it as a PDF for the 
 9. **See the invoice button.** A Won quote gets a **Create invoice** icon in its row. Invoices are explained in "Invoice a won quote and record payments".
 10. **Use Lost when the customer says no.** The same list also offers **Lost**. The status can be changed again later if the customer changes their mind (for example Lost back to Sent).
 11. **Sign in as a User and look.** A person with the role User sees the quotes of the company, but the status of a quote made by someone else is only a label: there is no list to change it, and there is no Create invoice icon.
-12. **Send your own draft.** On a quote the User made, while it is still **Draft**, a green tick icon **Send quote (mark as sent)** appears. Press it and confirm **Send quote**: the quote becomes **Sent**.
+12. **Send your own draft.** On a quote the User made, while it is still **Draft**, a tick icon **Send quote (mark as sent)** appears. Press it and confirm **Send quote**: the quote becomes **Sent**.
 13. **After sending, it belongs to the manager.** The tick is gone and the User cannot change that quote again (not even to Won or Lost). Only a Manager or an Admin can go on from there.
 14. **Read the Disc column and its (i).** The **Disc** column shows the discount of the quote: a rupee discount as **₹500**, a percentage as **5%**, and a dash when there is none. Every column heading has a small **(i)**; hover it to read what the column means.
 
