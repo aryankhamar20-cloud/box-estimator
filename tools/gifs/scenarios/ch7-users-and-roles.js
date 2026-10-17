@@ -61,8 +61,9 @@ scenario('ch7-users-and-roles', { as: 'admin', height: 800 }, async ctx => {
   await r.caption('Step 16: hover the (i) of the heading for a tip. A new password has 8 to 72 characters');
   await hoverInfo(r, page, 'About Choose a new password', 3400);
   await closeInfo(r, page);
-  await r.caption('Step 17: Save new password: the app opens, with the menus of a User');
+  await r.caption('Step 17: Save new password: the app opens on its home screen; open Dashboard to see the menus of a User');
   await r.clickText('Save new password', { hold: 1000 });
   await r.wait(2500);
-  await r.hold(2800);
+  await r.hold(2000);
+  await r.click('.o_app[data-app="dash"], #o-home .o_app', { hold: 3000 });
 });

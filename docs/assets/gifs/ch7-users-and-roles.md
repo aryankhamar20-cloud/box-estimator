@@ -20,7 +20,7 @@ What you will learn: how an Admin adds a person with a temporary password, choos
 14. **The first sign-in.** The new person opens the app and signs in with the e-mail and the temporary password.
 15. **They must choose a new password.** Before anything else opens, a screen called **Choose a new password** asks for the **Temporary password**, the **New password** (8 to 72 characters, different from the temporary one) and the same password again under **Repeat new password**.
 16. **Read a tip.** Hover the small **(i)** next to the heading, or next to any label, for a short note. The new password must have 8 to 72 characters: the box stops at 72 and the app says so if it is longer.
-17. **Save new password.** Press **Save new password**. The app opens, and the person sees only the menus of their role. A User sees Dashboard, Estimates and Sales (customers), and no Invoices, Purchase or Configuration pages.
+17. **Save new password.** Press **Save new password**. The app opens on its home screen; press **Dashboard** and the top bar shows only the menus of the person's role. A User sees Dashboard, Estimates and Sales (customers), and no Invoices, Purchase or Configuration pages.
 
 ## Tips
 
