@@ -258,7 +258,7 @@ final class Supabase
      * Deliberately user-scoped: the call carries that user's own token, so it
      * physically cannot affect another account.
      *
-     * @return array{ok:bool, message:?string}
+     * @return array{ok:bool, message:?string, email:?string}
      */
     public static function updateOwnUser(string $token, array $values): array
     {
@@ -269,9 +269,25 @@ final class Supabase
             self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), $token)
         );
         if ($response['status'] >= 400) {
-            return ['ok' => false, 'message' => 'The password could not be changed.'];
+            return ['ok' => false, 'message' => 'The password could not be changed.', 'email' => null];
         }
-        return ['ok' => true, 'message' => null];
+        $mail = is_array($response['body']) && is_string($response['body']['email'] ?? null) ? $response['body']['email'] : null;   // only for the audit line of a reset
+        return ['ok' => true, 'message' => null, 'email' => $mail];
+    }
+
+    /**
+     * Asks the Auth service to e-mail a password-recovery link (the "Forgot password?" flow). Anonymous call, anon key.
+     * Returns the HTTP status only: the caller never lets the answer reveal whether the address has a login.
+     */
+    public static function recover(string $email, string $redirectTo): int
+    {
+        $response = self::send(
+            'POST',
+            self::base() . '/auth/v1/recover?redirect_to=' . rawurlencode($redirectTo),
+            ['email' => $email],
+            ['apikey: ' . Config::require('SUPABASE_ANON_KEY')]
+        );
+        return (int) $response['status'];
     }
 
     public static function signOut(string $token): void

@@ -101,3 +101,6 @@
 /* a badge and its (i) icon stay on one line, whatever the width of the table column */
 .badge + .o_info_btn, .o_tag + .o_info_btn { margin-left: 2px; }
 td:has(> .badge + .o_info_btn), td:has(> .o_tag + .o_info_btn) { white-space: nowrap; }
+
+.o_auth .mt-3 { margin-top: 12px; }                 /* a notice right under the button (Hub: tailwind mt-3) */
+.o_auth_links .btn-link { padding: 0; }

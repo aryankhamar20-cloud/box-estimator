@@ -1,5 +1,5 @@
 'use strict';
-/* auth plugin: auth/login, auth/logout, auth/me, auth/change-password. Mirrors api/routes/auth.php (docs/API_NOTES.md):
+/* auth plugin: auth/login, auth/forgot, auth/reset, auth/logout, auth/me, auth/change-password. Mirrors api/routes/auth.php (docs/API_NOTES.md):
  *   - sign-in needs X-Requested-With (core), a JSON body (415 otherwise, core), email shape (400 fields.email), a password (400)
  *   - throttle: login_throttle_begin counts EVERY attempt per email (5) and per IP (20) in 15 minutes -> 429 + Retry-After seconds,
  *     "Try again in N minutes"; login_throttle_clear on success. change-password uses the same counter.
@@ -81,6 +81,34 @@ module.exports.register = function register(api) {
     state.sessions[sid] = { userId: u.id, companyId: first ? first.id : null, csrf: crypto.randomBytes(16).toString('hex') };
     res.cookie = 'estimator_session=' + sid + '; Path=/; HttpOnly; SameSite=Lax';
     return profileOf(u, { s: state.sessions[sid] });
+  });
+  /* "Forgot password?": always the same 200 text; a known address gets a recovery token kept in state.recoveries (tests read it, nothing is sent) */
+  var FORGOT_NOTE = 'If that email has a login, a reset link is on its way. Open it and you will be asked for a new password.';
+  var DEMO_TOKEN = 'mock-recovery-token-demo-0001';          /* always valid for user@mock.test: the link http://127.0.0.1:PORT/#access_token=<this>&type=recovery opens the reset card in the screenshots / probes */
+  openRoute('POST', 'auth/forgot', function (c, p, res) {
+    checkKeys(c.body, ['email']);
+    var email = email0(c.body.email);
+    var wait = begin(email, c.req.socket.remoteAddress || '');
+    if (wait > 0) throw tooMany(wait, function (m) { return 'Too many attempts. Try again in ' + m + (m === 1 ? ' minute.' : ' minutes.'); });
+    var u = state.users.filter(function (x) { return x.email === email; })[0];
+    state.recoveries = state.recoveries || [];
+    if (u) state.recoveries.push({ email: u.email, token: 'rec_' + crypto.randomBytes(12).toString('hex') });
+    return { ok: true, message: FORGOT_NOTE };
+  });
+  openRoute('POST', 'auth/reset', function (c, p, res) {
+    checkKeys(c.body, ['access_token', 'password']);
+    var tk = c.body.access_token;
+    if (typeof tk !== 'string' || !/^[A-Za-z0-9._-]{20,4096}$/.test(tk)) throw bad('This reset link is not valid. Ask for a new one.');
+    var pw = c.body.password;
+    if (typeof pw !== 'string' || pw.length < 8 || pw.length > 72) throw bad('The new password must be 8 to 72 characters');
+    var wait = begin('reset-link@' + (c.req.socket.remoteAddress || ''), c.req.socket.remoteAddress || '');
+    if (wait > 0) throw tooMany(wait, function (m) { return 'Too many attempts. Try again in ' + m + ' minute(s).'; });
+    var rec = (state.recoveries || []).filter(function (r) { return r.token === tk; })[0];
+    var email = rec ? rec.email : (tk === DEMO_TOKEN ? 'user@mock.test' : null);
+    var u = email ? state.users.filter(function (x) { return x.email === email; })[0] : null;
+    if (!u) throw bad('This reset link has expired or was already used. Ask for a new one.');
+    u.password = pw; u.must_change_password = false;
+    return { ok: true };
   });
   route('POST', 'auth/logout', function (c, p, res) {
     needUser(c);

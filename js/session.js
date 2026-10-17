@@ -70,6 +70,12 @@
   /* ── boot: is there a session already? ───────────────────────────── */
   function serverBoot() {
     if (starting) return Promise.resolve();
+    captureRecovery();                                                                       /* a recovery link beats any session this browser still holds */
+    if (recov) {
+      if (recov.expired) { recov = null; showServerLogin(LINK_DEAD, 'warn'); }
+      else showResetPassword();
+      return Promise.resolve();
+    }
     starting = true;
     showBootScreen('Loading Box Estimator', 'Checking your session...', false);
     return Store.me().then(function (p) {
@@ -109,7 +115,7 @@
   }
 
   /* ── login screen ────────────────────────────────────────────────── */
-  function showServerLogin(msg, kind) {
+  function authShell() {
     hideBootScreen();
     var app = $('app'); if (app) app.style.display = 'none';
     var ls = $('auth-screen');
@@ -121,6 +127,10 @@
       document.body.appendChild(ls);
     }
     ls.style.display = 'grid';
+    return ls;
+  }
+  function showServerLogin(msg, kind) {
+    var ls = authShell();
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
       <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
@@ -133,10 +143,11 @@
           <button type="button" id="sl-toggle" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></svg></button>
         </div>
         <div id="sl-caps" class="form-text" hidden>Caps Lock is on.</div></div>
-      <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-info' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
+      <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-success' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
       <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
       <button type="submit" id="sl-submit" class="btn btn-primary">Log in</button>
-      <p class="o_auth_links"><a href="#" onclick="return slForgot(event)">Forgot password?</a></p>
+      <div id="sl-note" class="alert alert-success mt-3" role="status" hidden></div>
+      <p class="o_auth_links"><button type="button" id="sl-forgot" class="btn btn-link" onclick="return slForgot(event)">Forgot password?</button></p>
     </form>`;
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var e = $('sl-email'); if (e && e.focus) e.focus(); }, 30);
@@ -152,17 +163,109 @@
     if (on) c.removeAttribute('hidden'); else c.setAttribute('hidden', '');
   }
   var EYE_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></svg>', EYE_OFF_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l16 16M8.2 4.8A8.6 8.6 0 0 1 10 4.5c5.5 0 8.5 5.5 8.5 5.5a14 14 0 0 1-2.6 3.3M5.6 6.2A13.7 13.7 0 0 0 1.5 10S4.5 15.5 10 15.5a8.4 8.4 0 0 0 3.4-.7"/><path d="M8.4 8.4a2.5 2.5 0 0 0 3.2 3.2"/></svg>';   /* constant markup */
-  function slTogglePw() {
-    var p = $('sl-pass'), b = $('sl-toggle'); if (!p || !b) return;
+  function slTogglePw(inputId, buttonId) {
+    var p = $(inputId || 'sl-pass'), b = $(buttonId || 'sl-toggle'); if (!p || !b) return;
     var show = p.type === 'password';
     p.type = show ? 'text' : 'password';
     b.innerHTML = Safe.html`${Safe.raw(show ? EYE_OFF_SVG : EYE_SVG)}`;   /* constant icon markup */
     b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     b.setAttribute('aria-pressed', show ? 'true' : 'false');
   }
+  var FORGOT_NOTE = 'If that email has a login, a reset link is on its way. Open it and you will be asked for a new password.';
+  var LINK_DEAD = 'This reset link has expired or was already used. Enter your email, then press “Forgot password?” for a new one.';
+  function slNote(text) {
+    var n = $('sl-note'); if (!n) return;
+    n.textContent = text || '';
+    if (text) n.removeAttribute('hidden'); else n.setAttribute('hidden', '');
+  }
+  /* "Forgot password?": the server e-mails a recovery link and answers the same text for every address (the browser looks nobody up) */
   function slForgot(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
-    slErr('To reset your password, ask your administrator (Users > Reset password). The same password is used for MySolar 360.');
+    var email = (($('sl-email') || {}).value || '').trim();
+    slErr(''); slNote('');
+    if (!email || email.indexOf('@') < 1) { slErr('Type your email first, then press “Forgot password?”'); var f = $('sl-email'); if (f && f.focus) f.focus(); return false; }
+    var link = $('sl-forgot');
+    Store.guard(link || 'sl-forgot', function () {
+      return Store.forgotPassword(email).then(function (d) { slNote((d && d.message) || FORGOT_NOTE); }, function (e) {
+        if (e && (e.kind === 'network' || e.kind === 'timeout' || e.status === 429 || e.status === 400 || e.status === 415)) slErr(Store.messageFor(e));   /* the request did not get through, or the address is not an address */
+        else slNote(FORGOT_NOTE);                                                                                  /* any other server answer looks like success: nobody learns who has a login */
+      });
+    });
+    return false;
+  }
+
+  /* ── the e-mailed recovery link: #access_token=...&type=recovery ──────────────
+     The page that opens from the link carries the person's own short-lived Auth token in the address fragment. It is taken out of the address bar
+     (and the history entry) at once, kept in memory only, and handed to auth/reset together with the new password. Never stored, never logged. */
+  var recov = null;                                               /* {token} | {expired: true} */
+  function parseRecoveryHash(h) {
+    h = String(h || ''); if (h.charAt(0) === '#') h = h.slice(1);
+    if (h.indexOf('=') < 0) return null;
+    var p = {};
+    h.split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i < 1) return; try { p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) { /* skip a broken pair */ } });
+    if (p.type === 'recovery' && /^[A-Za-z0-9._-]{20,4096}$/.test(p.access_token || '')) return { token: p.access_token };
+    if (p.error || p.error_code || p.error_description) return { expired: true };       /* otp_expired, access_denied: the link is old or was used */
+    return null;
+  }
+  function captureRecovery() {
+    var h = ''; try { h = location.hash || ''; } catch (e) { h = ''; }
+    var r = parseRecoveryHash(h);
+    if (!r) return false;
+    recov = r;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { try { location.hash = ''; } catch (x) { /* ignore */ } }
+    return true;
+  }
+  function rstErr(text) {
+    var er = $('rst-err'); if (!er) return;
+    er.textContent = text || '';
+    if (text) er.removeAttribute('hidden'); else er.setAttribute('hidden', '');
+  }
+  function showResetPassword() {
+    var ls = authShell();
+    ls.innerHTML = Safe.html`<form id="rst-form" class="o_auth_card" autocomplete="off" onsubmit="return doReset(event)" novalidate>
+      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Invoices · Price lists</p></div>
+      <h2 class="o_auth_title">Choose a new password</h2>
+      <div class="o_auth_field"><label class="form-label" for="rst-new">New password</label>
+        <div class="o_auth_pass">
+          <input id="rst-new" name="new" class="form-control" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters" aria-describedby="rst-err" required>
+          <button type="button" id="rst-toggle" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw('rst-new', 'rst-toggle')">${Safe.raw(EYE_SVG)}</button>
+        </div></div>
+      <div class="o_auth_field"><label class="form-label" for="rst-new2">Repeat new password</label>
+        <div class="o_auth_pass">
+          <input id="rst-new2" name="new2" class="form-control" type="password" autocomplete="new-password" maxlength="72" aria-describedby="rst-err" required>
+          <button type="button" id="rst-toggle2" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw('rst-new2', 'rst-toggle2')">${Safe.raw(EYE_SVG)}</button>
+        </div></div>
+      <div id="rst-err" class="alert alert-danger" role="alert" hidden></div>
+      <button type="submit" id="rst-submit" class="btn btn-primary">Save new password</button>
+      <p class="o_auth_links"><button type="button" class="btn btn-link" onclick="return rstBack(event)">Back to log in</button></p>
+    </form>`;
+    try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
+    setTimeout(function () { var f = $('rst-new'); if (f && f.focus) f.focus(); }, 30);
+  }
+  function rstBack(ev) { if (ev && ev.preventDefault) ev.preventDefault(); recov = null; showServerLogin(''); return false; }
+  function rstWipe() { ['rst-new', 'rst-new2'].forEach(function (id) { var f = $(id); if (f) f.value = ''; }); }   /* nothing of a password stays in the page */
+  function doReset(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var nw = ($('rst-new') || {}).value || '', nw2 = ($('rst-new2') || {}).value || '';
+    rstErr('');
+    if (!recov || !recov.token) { showServerLogin(LINK_DEAD, 'warn'); return false; }
+    if (nw.length < 8) { rstErr('The new password must be at least 8 characters.'); var a = $('rst-new'); if (a && a.focus) a.focus(); return false; }
+    if (nw.length > 72) { rstErr('The new password can be at most 72 characters.'); return false; }
+    if (nw !== nw2) { rstErr('The two new passwords do not match.'); var b = $('rst-new2'); if (b && b.focus) b.focus(); return false; }
+    var btn = $('rst-submit');
+    Store.guard(btn || 'rst-submit', function () {
+      if (btn) btn.textContent = 'Saving...';
+      return Store.resetPassword(recov.token, nw).then(function () {
+        recov = null; rstWipe();
+        showServerLogin('Password changed, log in', 'ok');
+      });
+    }).catch(function (e) {
+      if (btn) btn.textContent = 'Save new password';
+      var m = (e && e.message) || '';
+      if (/reset link/i.test(m) && e.status === 400) { recov = null; rstWipe(); showServerLogin(LINK_DEAD, 'warn'); return; }
+      rstErr((e && e.fields && e.fields.password) || Store.messageFor(e));
+    });
     return false;
   }
   function doServerLogin(ev) {
@@ -785,7 +888,9 @@
 
   window.wireServerSession = wireServerSession; window.serverBoot = serverBoot; window.bootRetry = bootRetry; window.showBootScreen = showBootScreen; window.hideBootScreen = hideBootScreen;
   window.enterServerSession = enterServerSession; window.showServerLogin = showServerLogin; window.doServerLogin = doServerLogin;
+  captureRecovery();                                                                       /* take a recovery token out of the address bar before anything else can see it */
   window.slCaps = slCaps; window.slTogglePw = slTogglePw; window.slForgot = slForgot;
+  window.doReset = doReset; window.rstBack = rstBack; window.showResetPassword = showResetPassword; window.parseRecoveryHash = parseRecoveryHash; window.captureRecovery = captureRecovery;
   window.onSessionExpired = onSessionExpired; window.serverSignOut = serverSignOut;
   window.openChangePassword = openChangePassword; window.saveChangePassword = saveChangePassword;
   window.doMustChange = doMustChange; window.mcpSignOut = mcpSignOut; window.showMustChange = showMustChange; window.closeMustChange = closeMustChange;

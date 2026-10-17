@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Must-change-password (PHASE3_BACKLOG 2): a temporary or reset password has to be replaced before anything else works.
-// The gate is central (index.php): EVERY route except auth/change-password, auth/me, auth/logout (and the sign-in itself)
+// The gate is central (index.php): EVERY route except auth/change-password, auth/me, auth/logout (and the sign-in itself, forgot and reset: they need no session)
 // answers 403 {code: must_change_password} while the flag is set.
 
 const MUST_CODE = 'must_change_password';
@@ -83,7 +83,7 @@ t('sign-in carries the flag; the new person is locked until the password is repl
 t('the gate covers EVERY route, reads and writes, before any role or data check', function () {
     flagUser('admin');
     $c = Env::as('admin');
-    $exempt = ['auth/login', 'auth/logout', 'auth/me', 'auth/change-password'];
+    $exempt = ['auth/login', 'auth/forgot', 'auth/reset', 'auth/logout', 'auth/me', 'auth/change-password'];
     $n = 0;
     foreach (Routes::all() as $row) {
         [$method, $pattern] = $row;

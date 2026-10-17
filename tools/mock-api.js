@@ -332,7 +332,7 @@ function createServer(opts) {
           }
           var c = { req: req, q: urlObj.query, body: body === undefined ? {} : body, file: mp ? mp.file : null, multipart: !!mp, multi: multiOf(mp), sess: sessionOf(req), user: null };
           c.user = c.sess ? userOf(c.sess) : null;
-          if (p !== 'auth/login') {
+          if (p !== 'auth/login' && p !== 'auth/forgot' && p !== 'auth/reset') {
             if (!c.user) throw new HttpErr(401, 'Please sign in.');
             if (csrfOn && method !== 'GET' && method !== 'HEAD' && req.headers['x-csrf-token'] !== c.sess.s.csrf) throw forbidden('Request refused (CSRF token).');
             if (!found.open) {

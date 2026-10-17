@@ -65,6 +65,8 @@ Role: any = any active member of the active company, mgr = admin or manager, adm
 | POST auth/login | none | 200 profile (below); 400; 401 vague; 415 not JSON; 429 + `Retry-After` |
 | POST auth/logout | any | 200 `{ok}`; audit row is written before the token is revoked |
 | GET auth/me | any | 200 profile; 401 if deactivated since |
+| POST auth/forgot `{email}` | none | ALWAYS 200 `{ok, message}` (known or unknown address; a mail error is hidden too); 400 bad address; 429 (sign-in throttle, Retry-After). The server asks Supabase `/auth/v1/recover` with `redirect_to` = `PASSWORD_RESET_URL` (default `https://<first ALLOWED_ORIGINS host>/`, else `https://estimator.mysolarhome.net/`) |
+| POST auth/reset `{access_token, password}` | none | the e-mailed link's token + a new password (8 to 72): 200 `{ok}` (no session started, an administrator-set lock is lifted); 400 bad/expired link or bad password; 429. The browser takes `#access_token=..&type=recovery` out of the address bar at once and keeps it in memory only; the server never logs or stores it |
 | POST auth/change-password | any | 200 `{ok, csrf_token}`; 401 wrong current; 429 |
 | GET users | adm | `[{id,email,full_name,role,is_active,companies,created_at}]` |
 | POST users | adm | 201 user; 409 `exists_in_auth` / `exists`; non-admin needs >= 1 company; a failed row step deletes the Auth user it just made |

@@ -159,4 +159,65 @@ return function (Router $r): void {
         $out['csrf_token'] = Session::csrfToken();
         Http::json($out);
     });
+
+    // ── POST auth/forgot ─ "Forgot password?": e-mails a recovery link. No session. audit: security ──
+    // ALWAYS the same 200 answer (known address, unknown address, a mail error): nobody learns who has a login. Rate limit = the sign-in
+    // throttle (per address and per IP, 15 minutes); a limited caller gets the same 429 whatever the address is.
+    $r->post('auth/forgot', function (array $params) use ($throttle, $clientIp): void {
+        if (!Http::isJson()) {
+            Http::fail(415, 'Send the request as JSON.');
+        }
+        $body = Http::body();
+        V::only($body, ['email']);
+        $address = V::in('email', fn () => V::email($body['email'] ?? null));
+        $ip = $clientIp();
+        $wait = $throttle('login_throttle_begin', ['p_email' => $address, 'p_ip' => $ip]);
+        if (is_int($wait) && $wait > 0) {
+            Audit::security('password_reset_throttled', $address, ['email' => $address, 'ip' => $ip]);
+            header('Retry-After: ' . $wait);
+            $minutes = (int) ceil($wait / 60);
+            Http::fail(429, 'Too many attempts. Try again in ' . $minutes . ($minutes === 1 ? ' minute.' : ' minutes.'));
+        }
+        try {
+            Supabase::recover($address, Config::resetUrl());
+        } catch (Throwable $e) {
+            error_log('[estimator][recover-failed] ' . get_class($e));   // never shown to the visitor
+        }
+        Audit::security('password_reset_requested', $address, ['email' => $address, 'ip' => $ip]);
+        Http::json(['ok' => true, 'message' => 'If that email has a login, a reset link is on its way. Open it and you will be asked for a new password.']);
+    });
+
+    // ── POST auth/reset ─ the page behind the e-mailed link sends the link's access token and the new password. No session. audit: security ──
+    // The token is the person's own short-lived Auth token: used once as the bearer of the user-scoped password call, never logged, stored or echoed.
+    $r->post('auth/reset', function (array $params) use ($throttle, $clientIp): void {
+        if (!Http::isJson()) {
+            Http::fail(415, 'Send the request as JSON.');
+        }
+        $body = Http::body();
+        V::only($body, ['access_token', 'password']);
+        $token = $body['access_token'] ?? null;
+        if (!is_string($token) || preg_match('/^[A-Za-z0-9._-]{20,4096}\z/', $token) !== 1) {
+            Http::fail(400, 'This reset link is not valid. Ask for a new one.');
+        }
+        $password = V::in('password', fn () => V::password($body['password'] ?? null, 'The new password'));
+        $ip = $clientIp();
+        $wait = $throttle('login_throttle_begin', ['p_email' => 'reset-link@' . $ip, 'p_ip' => $ip]);
+        if (is_int($wait) && $wait > 0) {
+            header('Retry-After: ' . $wait);
+            Http::fail(429, 'Too many attempts. Try again in ' . (int) ceil($wait / 60) . ' minute(s).');
+        }
+        $done = Supabase::updateOwnUser($token, ['password' => $password]);
+        if (!$done['ok']) {
+            Audit::security('password_reset_failed', 'reset-link', ['ip' => $ip]);
+            Http::fail(400, 'This reset link has expired or was already used. Ask for a new one.');
+        }
+        // The person chose this password themselves: an administrator-set temporary password no longer needs replacing.
+        try {
+            Supabase::rpc('clear_must_change_password', [], $token);
+        } catch (Throwable $e) {
+            // no Box Estimator profile (a MySolar 360 only login) or nothing to clear: not an error here
+        }
+        Audit::security('password_reset', (string) ($done['email'] ?? 'reset-link'), ['ip' => $ip]);
+        Http::json(['ok' => true]);
+    });
 };

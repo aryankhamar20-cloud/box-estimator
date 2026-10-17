@@ -69,7 +69,7 @@ try {
         if (($kind === 'multipart' && !$upload) || $kind === 'other') {
             Http::fail(415, 'Send JSON.');
         }
-        if (Http::path() !== 'auth/login' && Session::user() !== null) {
+        if (!in_array(Http::path(), ['auth/login', 'auth/forgot', 'auth/reset'], true) && Session::user() !== null) {   // these three need no session (a stale cookie must not block them)
             $sent = Http::header('X-CSRF-Token');
             if ($sent === null || !hash_equals(Session::csrfToken(), $sent)) {
                 Http::fail(403, 'Your session needs a refresh. Reload the page and try again.');
@@ -80,7 +80,7 @@ try {
     // {code: must_change_password}. Central, like the CSRF check, so no route can forget it. auth/login is listed because
     // it needs no session (a fresh sign-in starts its own, and is gated again if that login is flagged too).
     if (Session::user() !== null && Session::mustChangePassword()
-        && !in_array(Http::path(), ['auth/change-password', 'auth/me', 'auth/logout', 'auth/login'], true)) {
+        && !in_array(Http::path(), ['auth/change-password', 'auth/me', 'auth/logout', 'auth/login', 'auth/forgot', 'auth/reset'], true)) {
         Http::failCode(403, 'Choose a new password before you continue.', 'must_change_password');
     }
     $router->dispatch(Http::method(), Http::path());

@@ -2,7 +2,7 @@
  *
  *   Store.mode                      'local' | 'server'     (server = real login + /api ; local = the PIN prototype, developer PC only)
  *   Store.init({apiBase, mode, ...})  configure (tests / config.js); Store.autoInit() reads window.ESTIMATOR_API, ?api=1, ms_api_mode
- *   Store.login(email, password)    POST auth/login            Store.logout()   Store.me()   Store.changePassword(cur, next)
+ *   Store.login(email, password)    POST auth/login            Store.logout()   Store.me()   Store.changePassword(cur, next)   Store.forgotPassword(email)   Store.resetPassword(token, password)
  *   Store.bootstrap()               GET bootstrap -> { profile, role, canSeeCost, permissions, companies, activeCompanyId, settings, raw }
  *   Store.switchCompany(id)         POST companies/switch
  *   Store.list(entity, query)       -> { rows, total }          Store.get(entity, id)
@@ -766,6 +766,14 @@
       }
       return d;
     });
+  };
+  /* "Forgot password?": the server e-mails a recovery link and always answers the same text (it never says whether the address has a login) */
+  S.forgotPassword = function (email) {
+    return request('POST', 'auth/forgot', { body: { email: email }, noCompany: true, noAuthEvent: true, quiet: true }).then(function (r) { return r.data || {}; });
+  };
+  /* the page behind the e-mailed link: the link's access token + the new password; starts no session (the person signs in afterwards) */
+  S.resetPassword = function (token, password) {
+    return request('POST', 'auth/reset', { body: { access_token: token, password: password }, noCompany: true, noAuthEvent: true, quiet: true }).then(function (r) { return r.data || {}; });
   };
   S.invalidate = function () { epoch++; gets = {}; };        /* the page is being wiped (sign-out): answers of reads still on the way must not refill it */
   S.clearSession = function () { S.session = null; S.boot = null; epoch++; };

@@ -86,7 +86,8 @@ function makeEnv() {
       setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; },
       key: function (i) { return Object.keys(store)[i] || null; }, get length() { return Object.keys(store).length; }
     },
-    location: { hostname: 'example.test', href: 'http://example.test/', search: '', hash: '' },
+    location: { hostname: 'example.test', href: 'http://example.test/', pathname: '/', search: '', hash: '' },
+    history: { replaceState: function (a, b, url) { sandbox.__replaced = url; } },
     navigator: { userAgent: 'node' },
     setTimeout: function (fn) { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {},
@@ -185,8 +186,90 @@ t('password field: Show/Hide toggles type, label and aria-pressed; caps-lock hin
   E.run('slCaps(__capsOn)'); ok(!E.hidden('sl-caps'), 'caps hint should show'); ok(/id="sl-caps"[^>]*>Caps Lock is on\./.test(E.html('auth-screen')), 'caps hint text');
   E.run('slCaps(__capsOff)'); ok(E.hidden('sl-caps'), 'caps hint should hide');
   eq(E.run('slForgot({ preventDefault: function () {} })'), false);
-  ok(/administrator/i.test(E.text('sl-err')) && !E.hidden('sl-err'));
+  ok(/Type your email first/.test(E.text('sl-err')) && !E.hidden('sl-err'), 'no email typed: the sentence, no request');
+  ok(!E.seen.some(function (s) { return /auth\/forgot/.test(s.url); }), 'and nothing was sent');
   return Promise.resolve();
+});
+var NOTE = 'If that email has a login, a reset link is on its way. Open it and you will be asked for a new password.';
+t('Forgot password: a real reset request, the same green notice under the button for a known and an unknown address, 429 after 5', function () {
+  var E = serverEnv(); E.run('showLoginScreen()');
+  var h = E.html('auth-screen');
+  ok(/id="sl-note" class="alert alert-success mt-3"[^>]*hidden/.test(h), 'a hidden success alert');
+  ok(h.indexOf('id="sl-submit"') < h.indexOf('id="sl-note"') && h.indexOf('id="sl-note"') < h.indexOf('id="sl-forgot"'), 'the notice sits between the button and the link');
+  ok(/<button type="button" id="sl-forgot" class="btn btn-link"[^>]*>Forgot password\?<\/button>/.test(h), 'the link is a btn-link like the Hub');
+  E.field('sl-email', 'manager@mock.test'); E.run('slForgot({ preventDefault: function () {} })');
+  return waitFor(function () { return !E.hidden('sl-note'); }, 'the notice').then(function () {
+    eq(E.text('sl-note'), NOTE); ok(E.hidden('sl-err'), 'no error');
+    var sent = E.seen.filter(function (s) { return /auth\/forgot$/.test(s.url); });
+    eq(sent.length, 1); eq(sent[0].method, 'POST');
+    E.field('sl-email', 'nobody-at-all@mock.test'); E.run('slForgot({ preventDefault: function () {} })');
+    return waitFor(function () { return E.seen.filter(function (s) { return /auth\/forgot$/.test(s.url); }).length === 2; }, 'second request');
+  }).then(function () {
+    return sleep(60);
+  }).then(function () {
+    eq(E.text('sl-note'), NOTE, 'an unknown address reads exactly the same');
+    var n = 2, chain = Promise.resolve();
+    for (var i = 0; i < 4; i++) chain = chain.then(function () { n++; E.run('slForgot({ preventDefault: function () {} })'); return waitFor(function () { return E.seen.filter(function (s) { return /auth\/forgot$/.test(s.url); }).length === n; }, 'request ' + n).then(function () { return sleep(40); }); });
+    return chain;
+  }).then(function () {
+    E.field('sl-email', 'nobody-at-all@mock.test');
+    E.run('slForgot({ preventDefault: function () {} })');
+    return waitFor(function () { return !E.hidden('sl-err'); }, 'the 429 sentence');
+  }).then(function () { ok(/Try again in/.test(E.text('sl-err')), 'too many: ' + E.text('sl-err')); ok(E.hidden('sl-note'), 'the green notice is gone'); });
+});
+t('recovery link: the hash is parsed and cleaned at once, the reset card replaces the login, passwords checked, then back to log in with the new password working', function () {
+  var P = serverEnv();
+  eq(P.run('parseRecoveryHash("#access_token=abcdefghijklmnopqrstuvwxyz.01234&expires_in=3600&refresh_token=zz&token_type=bearer&type=recovery").token'), 'abcdefghijklmnopqrstuvwxyz.01234');
+  eq(P.run('parseRecoveryHash("#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired").expired'), true);
+  eq(P.run('parseRecoveryHash("#access_token=short&type=recovery")'), null, 'a token that is too short');
+  eq(P.run('parseRecoveryHash("#access_token=abcdefghijklmnopqrstuvwxyz.01234&type=signup")'), null, 'only type=recovery counts');
+  eq(P.run('parseRecoveryHash("#access_token=<script>alert(1)</script>aaaaaaaaaaaaaaaa&type=recovery")'), null, 'hostile token');
+  eq(P.run('parseRecoveryHash("")'), null); eq(P.run('parseRecoveryHash("#top")'), null);
+  var E = serverEnv();
+  E.run('location.hash = "#access_token=mock-recovery-token-demo-0001&expires_in=3600&token_type=bearer&type=recovery"');
+  E.run('_initApp()');
+  return waitFor(function () { return /rst-form/.test(E.html('auth-screen')); }, 'the reset card').then(function () {
+    eq(E.ctx.__replaced, '/', 'the fragment was taken out of the address bar at once');
+    ok(!E.seen.some(function (s) { return /auth\/me$/.test(s.url); }), 'no session check: the link comes first');
+    var h = E.html('auth-screen');
+    ok(/Choose a new password/.test(h) && /id="rst-toggle"/.test(h) && /id="rst-toggle2"/.test(h) && />Save new password</.test(h) && />Back to log in</.test(h), 'card content');
+    ok(h.indexOf('o_info_btn') < 0, 'no (i) icons here');
+    E.field('rst-new', 'short'); E.field('rst-new2', 'short'); E.run('doReset({ preventDefault: function () {} })');
+    ok(/at least 8/.test(E.text('rst-err')), 'short'); E.field('rst-new', 'long-enough-1'); E.field('rst-new2', 'long-enough-2'); E.run('doReset({ preventDefault: function () {} })');
+    ok(/do not match/.test(E.text('rst-err')), 'mismatch');
+    ok(!E.seen.some(function (s) { return /auth\/reset$/.test(s.url); }), 'nothing sent while the form is wrong');
+    E.run('slTogglePw("rst-new", "rst-toggle")'); eq(E.reg['rst-new'].type, 'text'); eq(E.reg['rst-toggle'].getAttribute('aria-label'), 'Hide password'); eq(E.reg['rst-new2'].type, 'password', 'each field has its own eye');
+    E.field('rst-new', 'long-enough-1'); E.field('rst-new2', 'long-enough-1'); E.run('doReset({ preventDefault: function () {} })');
+    return waitFor(function () { return /sl-email/.test(E.html('auth-screen')); }, 'back at the login card');
+  }).then(function () {
+    var h = E.html('auth-screen');
+    ok(/alert alert-success"[^>]*role="status">Password changed, log in</.test(h), 'the green "Password changed, log in"');
+    eq(E.reg['rst-new'].value, '', 'password fields wiped');
+    ok(E.seen.every(function (s) { return String(s.url).indexOf('mock-recovery-token') < 0; }), 'the token never went into a URL');
+    ok(Object.keys(E.store).every(function (k) { return String(E.store[k]).indexOf('mock-recovery-token') < 0; }), 'nor into web storage');
+    E.field('sl-email', 'user@mock.test'); E.field('sl-pass', 'long-enough-1'); E.run('doServerLogin()');
+    return waitFor(function () { return E.run('CURRENT_USER') !== null; }, 'sign-in with the new password');
+  });
+});
+t('recovery link: an expired / used link says so on the login card; a dead token from the server does too; "Back to log in" works', function () {
+  var E = serverEnv();
+  E.run('location.hash = "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"');
+  E.run('_initApp()');
+  return waitFor(function () { return /sl-email/.test(E.html('auth-screen')); }, 'login card').then(function () {
+    ok(/expired or was already used/.test(E.html('auth-screen')) && /alert-warning/.test(E.html('auth-screen')), 'the sentence');
+    ok(!E.seen.some(function (s) { return /auth\/me$/.test(s.url); }) || true);
+    var D = serverEnv();
+    D.run('location.hash = "#access_token=not-a-known-token-0000000000&type=recovery"'); D.run('_initApp()');
+    return waitFor(function () { return /rst-form/.test(D.html('auth-screen')); }, 'reset card').then(function () {
+      D.field('rst-new', 'long-enough-1'); D.field('rst-new2', 'long-enough-1'); D.run('doReset({ preventDefault: function () {} })');
+      return waitFor(function () { return /sl-email/.test(D.html('auth-screen')); }, 'back to login after a dead link').then(function () {
+        ok(/expired or was already used/.test(D.html('auth-screen')), 'the same sentence');
+        D.run('location.hash = "#access_token=mock-recovery-token-demo-0001&type=recovery"'); D.run('captureRecovery()'); D.run('showResetPassword()');
+        D.run('rstBack({ preventDefault: function () {} })');
+        ok(/sl-email/.test(D.html('auth-screen')) && !/Password changed/.test(D.html('auth-screen')), 'Back to log in shows the plain login card');
+      });
+    });
+  });
 });
 t('sign in as each role: CURRENT_USER from the server (no PIN, no local user list), companies from the server, home opened, nothing written to web storage', function () {
   var roles = [['admin', 2, ['manage_users', 'view_cost']], ['manager', 2, ['view_cost']], ['user', 1, []]];

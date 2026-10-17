@@ -63,7 +63,7 @@ function out(int $status, mixed $body = null, array $headers = []): never
 
 function fresh(): array
 {
-    return ['users' => [], 'tokens' => [], 'refresh' => [], 'tables' => [], 'seq' => [], 'storage' => [], 'throttle' => [],
+    return ['users' => [], 'tokens' => [], 'refresh' => [], 'tables' => [], 'seq' => [], 'storage' => [], 'throttle' => [], 'recover' => [],
             'cfg' => ['expires_in' => 3600, 'leak_cost' => false, 'max_rows' => 1000, 'fail' => []], 'clock' => 0];
 }
 
@@ -853,6 +853,16 @@ try {
                 out(200, ['access_token' => $at, 'refresh_token' => $nrt, 'expires_in' => 3600, 'user' => ['id' => $uid, 'email' => $s['users'][$uid]['email']]]);
             }
         }
+        if ($sub === 'recover' && $method === 'POST') {          // "Forgot password?": ALWAYS 200 (no user enumeration); a known address gets a recovery token, kept in state for the tests to read
+            $to = strtolower((string) ($body['email'] ?? ''));
+            foreach ($s['users'] as $u) {
+                if (strtolower($u['email']) === $to) {
+                    $tk = 'rec_' . bin2hex(random_bytes(12)); $s['tokens'][$tk] = ['uid' => $u['id']];
+                    $s['recover'][] = ['email' => $u['email'], 'redirect_to' => $q['redirect_to'] ?? null, 'token' => $tk];
+                }
+            }
+            save_state($s); log_line($entry); out(200, new stdClass());
+        }
         if ($sub === 'logout' && $method === 'POST') {
             $tk = str_starts_with($authHeader, 'Bearer ') ? substr($authHeader, 7) : '';
             unset($s['tokens'][$tk]); save_state($s); log_line($entry); out(204);
@@ -862,7 +872,7 @@ try {
             if (!isset($s['tokens'][$tk])) { log_line($entry); out(401, ['msg' => 'bad jwt']); }
             if (strlen((string) ($body['password'] ?? '')) < 6) { log_line($entry); out(422, ['msg' => 'Password should be at least 6 characters']); }
             $s['users'][$s['tokens'][$tk]['uid']]['password'] = $body['password'];
-            save_state($s); $entry['body'] = ['password' => '[hidden]']; log_line($entry); out(200, ['id' => $s['tokens'][$tk]['uid']]);
+            save_state($s); $entry['body'] = ['password' => '[hidden]']; log_line($entry); out(200, ['id' => $s['tokens'][$tk]['uid'], 'email' => $s['users'][$s['tokens'][$tk]['uid']]['email'] ?? null]);
         }
         if (str_starts_with($sub, 'admin/users')) {
             if ($apikey !== SERVICE) { log_line($entry); out(403, ['msg' => 'not admin']); }

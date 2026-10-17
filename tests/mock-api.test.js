@@ -69,6 +69,25 @@ t('auth: 5 wrong passwords for one email -> 429 with Retry-After, even for the r
     eq(r.status, 429); ok(Number(r.headers.get('retry-after')) > 0, 'Retry-After');
   });
 });
+t('auth: forgot answers the same for a known and an unknown address; reset needs a good token and 8 to 72 characters; no session is needed', function () {
+  var c = client();
+  return c.req('POST', 'auth/forgot', { email: 'user@mock.test' }).then(function (a) {
+    eq(a.status, 200); eq(a.body.ok, true);
+    return c.req('POST', 'auth/forgot', { email: 'nobody@mock.test' }).then(function (b) { eq(b.status, 200); eq(JSON.stringify(b.body), JSON.stringify(a.body), 'the same answer'); });
+  }).then(function () { return c.req('POST', 'auth/forgot', { email: 'not-an-address' }); }).then(function (r) {
+    eq(r.status, 400);
+    return c.req('POST', 'auth/reset', { access_token: 'short', password: 'long-enough-1' });
+  }).then(function (r) {
+    eq(r.status, 400);
+    return c.req('POST', 'auth/reset', { access_token: 'mock-recovery-token-demo-0001', password: 'short' });
+  }).then(function (r) {
+    eq(r.status, 400); ok(/8 to 72/.test(r.body.error));
+    return c.req('POST', 'auth/reset', { access_token: 'mock-recovery-token-demo-0001', password: 'brand-new-pass-1' });
+  }).then(function (r) {
+    eq(r.status, 200); eq(r.body.ok, true);
+    return client().req('POST', 'auth/login', { email: 'user@mock.test', password: 'brand-new-pass-1' });
+  }).then(function (r) { eq(r.status, 200, 'the new password signs in'); });
+});
 t('auth: me, logout (cookie cleared, session dead), change-password (wrong current 401, short 400, same 400, ok then new password works)', function () {
   var c;
   return as('user').then(function (cc) { c = cc; return c.req('GET', 'auth/me'); }).then(function (r) {

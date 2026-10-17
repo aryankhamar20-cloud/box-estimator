@@ -19,14 +19,14 @@ function probe(Client $c, array $route, ?array $body = null): Res
 /** All routes except sign-in and sign-out (a loop that signs its own client out would test nothing after that). */
 function loopRoutes(): array
 {
-    return array_values(array_filter(Routes::all(), static fn (array $r): bool => !in_array($r[0] . ' ' . $r[1], ['POST auth/login', 'POST auth/logout'], true)));
+    return array_values(array_filter(Routes::all(), static fn (array $r): bool => !in_array($r[0] . ' ' . $r[1], ['POST auth/login', 'POST auth/forgot', 'POST auth/reset', 'POST auth/logout'], true)));
 }
 
-t('the router and the contract table list the same 96 routes', function () {
+t('the router and the contract table list the same 98 routes', function () {
     $registered = Routes::registered(Env::$apiDir);
-    T::eq(count(Routes::all()), 96, 'the table has 96 routes (the contract\'s 91 + restore quote, restore invoice, PO reviewed from the mock)');
+    T::eq(count(Routes::all()), 98, 'the table has 98 routes (the contract\'s 91 + restore quote, restore invoice, PO reviewed from the mock, forgot, reset)');
     T::eq($registered, Routes::expected(), 'registered routes equal the contract table');
-    T::eq(count($registered), 96, '96 routes registered');
+    T::eq(count($registered), 98, '98 routes registered');
 });
 
 t('every route answers 401 without a session and touches no data', function () {

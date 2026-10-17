@@ -16,7 +16,7 @@ final class Routes
     public static function all(): array
     {
         $r = [
-            ['POST', 'auth/login', 'none', false, true, false], ['POST', 'auth/logout', 'any', false, false, false], ['GET', 'auth/me', 'any', false, false, false],
+            ['POST', 'auth/login', 'none', false, true, false], ['POST', 'auth/forgot', 'none', false, true, false], ['POST', 'auth/reset', 'none', false, true, false], ['POST', 'auth/logout', 'any', false, false, false], ['GET', 'auth/me', 'any', false, false, false],
             ['POST', 'auth/change-password', 'any', false, true, true],
             ['GET', 'users', 'adm', false, false, false], ['POST', 'users', 'adm', false, true, true], ['PATCH', 'users/{uuid}', 'adm', false, true, true],
             ['POST', 'users/{uuid}/reset-password', 'adm', false, true, true],

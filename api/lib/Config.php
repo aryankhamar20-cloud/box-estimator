@@ -156,6 +156,16 @@ final class Config
         return array_values(array_filter(array_map(static fn (string $h): string => strtolower(trim($h)), explode(',', $v)), static fn (string $h): bool => preg_match('/^[a-z0-9.-]{1,253}\z/', $h) === 1));
     }
 
+    /** Where the e-mailed recovery link lands (must be listed under Authentication > URL Configuration at Supabase). */
+    public static function resetUrl(): string
+    {
+        $v = self::get('PASSWORD_RESET_URL');
+        if ($v !== null && preg_match('#^https?://[A-Za-z0-9.:-]+/\z#', $v) === 1) {
+            return $v;
+        }
+        return 'https://' . (self::allowedOrigins()[0] ?? 'estimator.mysolarhome.net') . '/';
+    }
+
     public static function isProduction(): bool
     {
         return self::get('APP_ENV', 'production') !== 'development';
