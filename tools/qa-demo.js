@@ -184,7 +184,7 @@ async function newPage(browser, w, o) {
   await app.page.evaluate(function () { toggleUserMenu(); });
   var mi = await app.page.evaluate(function () { var a = document.getElementById('menuManual'); return a ? { href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent, vis: a.getBoundingClientRect().width > 0 } : null; });
   check('app name menu has "Demo & instructions" as a safe link', !!mi && mi.href === 'manual.html' && mi.target === '_blank' && /noopener/.test(mi.rel) && mi.vis, JSON.stringify(mi));
-  var items = await app.page.evaluate(function () { return [].map.call(document.querySelectorAll('#user-menu .dd-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }); });
+  var items = await app.page.evaluate(function () { return [].map.call(document.querySelectorAll('#user-menu .dropdown-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }); });
   console.log('INFO  user menu: ' + items.join(' | '));
   await app.ctx.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

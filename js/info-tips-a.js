@@ -12,7 +12,7 @@
   addSel('.card-hdr-title, .pipe-l, .dash-chart-title, .dlg-step');
   addSel('.sum-line > span:first-child:not(#sg2-l), .sum-row > span:first-child:not(.flex), .sum-total > span:first-child, .net-pay > span:first-child');
   addSel('.chg-row > td:first-child:not(#s3r-disc-l), .s3-foot > td:first-child, .mini-tot > td:first-child, .s4-totals td:first-child');
-  addSel('.box-p3 span.tx-m, .mod-table.dlg-tbl td:first-child, #mo-b > .fw6.mb2, #mo-b > .card > .fw6');
+  addSel('.box-p3 span.tx-m, .mod-table.dlg-tbl td:first-child, #mo-b > .fw6.mb2, #mo-b > .o_card > .fw6');
   addSel('.auto-grid .kv-l, .s4-header .flex.g4 > div:nth-child(1) > .kv-l, .s4-header .flex.g4 > div:nth-child(2) > .kv-l, .s4-header .flex.g4 > div:nth-child(4) > .kv-l');
 
   /* the same tips for several PAGE values (a dialog keeps the PAGE it was opened from) */

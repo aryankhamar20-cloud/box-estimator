@@ -136,12 +136,12 @@ t('company dropdown lists only the companies the user may open; + Add Company is
   ok(h.indexOf('Alpha Solar') >= 0 && h.indexOf('Beta Power') >= 0, 'allowed companies missing');
   ok(h.indexOf('Delta') < 0 && h.indexOf('Gamma') < 0, 'forbidden / archived company listed');
   ok(h.indexOf('openAddCompany') < 0 && h.indexOf('co-dd-add') < 0, 'manager sees + Add Company');
-  ok(/class="co-dd-item on"/.test(h) && h.indexOf('role="menuitemradio"') >= 0, 'final markup (buttons) expected');
+  ok(/class="o_switch_company_item is-current"/.test(h) && h.indexOf('role="menuitemradio"') >= 0, 'final markup (buttons) expected');
   ok(h.indexOf('<div data-cid') < 0, 'old div markup');
   asUser(E, 'ua');
   h = E.run('_companyDropdownHTML()');
   ok(h.indexOf('Delta') >= 0 && h.indexOf('Gamma') < 0, 'admin sees every active company');
-  ok(h.indexOf('openAddCompany()') >= 0 && h.indexOf('dd-sep') >= 0, 'admin sees + Add Company');
+  ok(h.indexOf('openAddCompany()') >= 0 && h.indexOf('dropdown-divider') >= 0, 'admin sees + Add Company');
   asUser(E, 'un'); eq(E.run('_companyDropdownHTML()'), '', 'no companies, no entries');
 });
 t('switchCompany: a forbidden company is refused, an allowed one switches; admin may open any active one', function () {

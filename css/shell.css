@@ -14,47 +14,43 @@ body.o-home-open .o-home-toggle { color: var(--odoo-primary); }
 #nav-toggle { display: none; }
 .o-brand { margin-left: 8px; cursor: pointer; }
 .o-menu { min-width: 0; margin-left: 8px; overflow: visible; }   /* the package clips the section bar: the dropdown panels must show */
-.o-menu-item { position: relative; display: flex; align-items: center; height: 26px; }
-.o-menu-item.open > .o-menu-btn, .o_navbar_btn[aria-expanded="true"], .o_user_menu_btn[aria-expanded="true"] { background: var(--odoo-hover-bg); }
-.o-menu-item.active > .o-menu-btn { font-weight: 500; color: var(--odoo-heading-color); }
-.o-menu-btn .caret { width: 10px; height: 10px; opacity: .6; }
-.o-menu-item.open > .o-menu-btn .caret { transform: rotate(180deg); }
+.o_menu_sections .dropdown { position: relative; display: flex; align-items: center; height: 26px; }
+.o_menu_sections .dropdown.open > .o_nav_entry, .o_navbar_btn[aria-expanded="true"], .o_user_menu_btn[aria-expanded="true"] { background: var(--odoo-hover-bg); }
+.o_menu_sections .dropdown.active > .o_nav_entry { font-weight: 500; color: var(--odoo-heading-color); }
+.o_nav_entry .caret { width: 10px; height: 10px; opacity: .6; }
+.o_menu_sections .dropdown.open > .o_nav_entry .caret { transform: rotate(180deg); }
 body.o-home-open .o-menu, body.o-home-open .o-brand { visibility: hidden; }
 
 /* dropdowns: the menu is shown by .open (set by js/shell.js and js/app.js) as well as by the package's .show */
-.dropdown-menu.open, .o-menu-item.open > .dropdown-menu { display: block; animation: ddIn .1s var(--ease-out); }
+.dropdown-menu.open, .o_menu_sections .dropdown.open > .dropdown-menu { display: block; animation: ddIn .1s var(--ease-out); }
 #recent-dd, #help-menu, #user-menu, #co-dd { min-width: 200px; }
 #recent-dd { width: 300px; max-width: calc(100vw - 16px); padding: 0; overflow: hidden; }
 .dropdown-item svg { width: 16px; height: 16px; color: var(--odoo-gray-600); }
-.o-dd-item.active { font-weight: 500; color: var(--odoo-heading-color); background: var(--odoo-teal-tint); }
-.dropdown-item .o-dd-kbd { margin-left: auto; font-size: 12px; line-height: 18px; padding: 0 6px; }
-.dd-sep { height: 0; margin: 8px 0; border-top: 1px solid var(--odoo-border-color); opacity: .7; }
+.o_menu_sections .dropdown-item.active { font-weight: 500; color: var(--odoo-heading-color); background: var(--odoo-teal-tint); }
+.dropdown-item .o_kbd_sm { margin-left: auto; }
 .um-head { display: flex; align-items: center; gap: 12px; padding: 8px 20px 4px; margin-bottom: 4px; }
 .um-name { font-weight: 500; color: var(--odoo-heading-color); font-size: 14px; line-height: 1.3; }
 .um-role { font-size: var(--odoo-fs-small); color: var(--odoo-gray-600); text-transform: capitalize; }
-/* company switcher: the package's 320px popover (o_switch_company_menu); the rows are written by js/app.js as .co-dd-item */
+/* company switcher: the package's 320px popover (o_switch_company_menu); the rows are written by js/app.js as .o_switch_company_item */
 #co-dd { max-height: min(60vh, 320px); overflow-y: auto; }
-.co-dd-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 33px; padding: 6px 12px; border-radius: var(--odoo-radius-lg); text-align: left;
-  font-size: 14px; color: var(--odoo-body-color); cursor: pointer; }
-.co-dd-item + .co-dd-item { margin-top: 4px; }
-.co-dd-item:hover, .co-dd-item:focus-visible { background: var(--odoo-hover-bg); outline: none; box-shadow: none; }
-.co-dd-item.on { background: var(--odoo-primary-bg-subtle); color: var(--odoo-primary-text); font-weight: 500; }
-.co-dd-item .co-ck { margin-left: auto; color: var(--odoo-action); }
-.co-dd-item .co-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-dd-item .co-role { flex-shrink: 0; padding: 1px 8px; border-radius: var(--odoo-radius-pill); font-size: 11px; font-weight: 500; line-height: 16px; text-transform: capitalize; background: var(--odoo-badge-secondary-bg); color: var(--odoo-badge-secondary-text); }
+.o_switch_company_item { width: 100%; padding: 6px 12px; text-align: left; font-size: 14px; color: var(--odoo-body-color); }
+.o_switch_company_item + .o_switch_company_item { margin-top: 4px; }
+.o_switch_company_item:focus-visible { background: var(--odoo-hover-bg); outline: none; box-shadow: none; }
+.o_switch_company_item.is-current { background: var(--odoo-primary-bg-subtle); color: var(--odoo-primary-text); font-weight: 500; }
+.o_switch_company_item .co-ck { margin-left: auto; color: var(--odoo-action); }
+.o_switch_company_item .o_switch_company_name { flex: 1; }
+.o_switch_company_item .co-role { flex-shrink: 0; padding: 1px 8px; border-radius: var(--odoo-radius-pill); font-size: 11px; font-weight: 500; line-height: 16px; text-transform: capitalize; background: var(--odoo-badge-secondary-bg); color: var(--odoo-badge-secondary-text); }
 .co-dd-add { color: var(--odoo-link); font-weight: 500; }
-.recent-hd { padding: 8px 16px; font-size: var(--odoo-fs-small); font-weight: 500; color: var(--odoo-gray-600); border-bottom: 1px solid var(--odoo-border-color); }
-.recent-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; cursor: pointer; font-size: 14px; color: var(--odoo-body-color); }
-.recent-item:hover, .recent-item:focus-visible { background: var(--odoo-hover-bg); outline: none; }
-.recent-item span:empty { display: none; }
+#recent-dd .dropdown-header { padding: 8px 16px; font-weight: 500; border-bottom: 1px solid var(--odoo-border-color); }
+#recent-dd .dropdown-item { padding: 8px 16px; }
+#recent-dd .dropdown-item span:empty { display: none; }
 
 /* systray */
 .hd-actions { height: 26px; padding-right: 4px; }
 .hd-actions > div { display: flex; align-items: center; height: 26px; }
 .hd-btn { position: relative; min-width: 30px; justify-content: center; padding: 0 6px; }
 .hd-btn svg { width: 16px; height: 16px; }
-#recent-cnt:not(:empty) { position: absolute; top: -5px; right: -3px; min-width: 16px; height: 16px; padding: 2px 4px; border-radius: var(--odoo-radius-pill);
-  background: var(--o-counter); color: var(--odoo-light); font-size: 9.8px; font-weight: 700; line-height: 12px; text-align: center; pointer-events: none; }
+
 .hd-company-chip { gap: 6px; padding: 0 8px; }
 .hd-company-chip svg { display: none; width: 16px; height: 16px; }
 .hd-company-chip span { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -75,11 +71,10 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 .o-home-search svg { width: 14px; height: 14px; }
 .o-home-search input { border: 0; box-shadow: none; padding: 0; min-height: 0; }
 .o-home-search input::placeholder { color: var(--odoo-gray-600); opacity: 1; }
-.o-app { height: 115px; cursor: pointer; min-width: 0; }
-.o-app:hover, .o-app.kb { background: color-mix(in srgb, var(--o-surface) 60%, transparent); }
-.o-app:focus-visible { outline: 2px solid var(--odoo-action); outline-offset: 0; box-shadow: none; }
-.o-app-ico svg { width: 100%; height: 100%; }
-.o-app-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o_app { height: 115px; cursor: pointer; min-width: 0; }
+.o_app:hover, .o_app.kb { background: color-mix(in srgb, var(--o-surface) 60%, transparent); }
+.o_app:focus-visible { outline: 2px solid var(--odoo-action); outline-offset: 0; box-shadow: none; }
+.o_app .o_caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .o-apps-empty { grid-column: 1 / -1; text-align: center; color: var(--o-text3); padding: 40px 0; font-size: 14px; }
 
 /* ═════════════ MOBILE APP DRAWER (#side): Odoo small-screen app menu ═════════════ */
@@ -89,11 +84,11 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 /* ═════════════ CONTROL PANEL (o_control_panel): bg page, padding 8 16 16, gap 16 ═════════════ */
 .tbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px 0; background: var(--o-bg); flex-shrink: 0; min-height: 40px; }
 .tbar-acts { display: contents; }
-.tbar-acts > .bA { order: -2; }
+.tbar-acts > .btn-primary { order: -2; }
 .tbar-info { order: -1; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .tbar::after { content: ''; order: 1; flex: 1 1 0; min-width: 0; }
-.tbar-acts > :not(.bA) { order: 2; }
-.tbar-acts > :not(.bA) + :not(.bA) { margin-left: -8px; }   /* 8px between secondary buttons (flex gap is 16) */
+.tbar-acts > :not(.btn-primary) { order: 2; }
+.tbar-acts > :not(.btn-primary) + :not(.btn-primary) { margin-left: -8px; }   /* 8px between secondary buttons (flex gap is 16) */
 .tbar-title { font-size: 14px; font-weight: 500; color: var(--o-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 21px; }
 .tbar-sub { display: none; }
 .breadcrumb { display: none; align-items: center; gap: 4px; font-size: 14px; line-height: 21px; min-width: 0; }
@@ -121,8 +116,6 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 .mo-f { flex-direction: row-reverse; justify-content: flex-end; flex-shrink: 0; }
 @keyframes moIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes moSlide { from { transform: translateY(-12px); opacity: .6; } to { transform: none; opacity: 1; } }
-
- 
 
 /* ═════════════ COMMAND PALETTE (N8) and GLOBAL SEARCH: 620 wide, radius 8 ═════════════ */
 .osearch-overlay, .cmd-ov { position: fixed; inset: 0; background: var(--o-overlay); z-index: 900; display: none; }
@@ -160,8 +153,6 @@ body.o-home-open #o-home { display: block; animation: fadeIn .18s var(--ease-out
 kbd { padding: 0 8px; }
 .cmd-kbd { margin-left: auto; }
 #cmd-empty, .gs-empty { display: flex; flex-direction: column; align-items: center; padding: 32px; gap: 8px; color: var(--o-text3); font-size: 14px; text-align: center; }
-#gsearch-panel { position: absolute; top: 100%; left: 0; right: 0; background: var(--o-surface); border: 1px solid var(--o-border); border-radius: 0 0 var(--r3) var(--r3);
-  box-shadow: var(--odoo-popover-shadow); z-index: 500; max-height: 460px; overflow-y: auto; display: none; }
 
 .gs-ico { font-size: 16px; width: 24px; text-align: center; flex-shrink: 0; }
 
@@ -206,7 +197,7 @@ kbd { padding: 0 8px; }
 .lu-av { width: 32px; height: 32px; border-radius: var(--r); background: var(--o-btn); color: var(--odoo-light); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; }
 .lu-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: var(--o-heading); }
 .lu-role { font-size: var(--odoo-fs-small); color: var(--o-text3); text-transform: capitalize; }
-#login-pin-section .bA { width: 100%; margin-top: 16px; }
+#login-pin-section .btn-primary { width: 100%; margin-top: 16px; }
 #login-pin { letter-spacing: .3em; }
 
 /* ═════════════ SERVER MODE: sign in, loading screen, progress bar (js/session.js, js/store.js) ═════════════ */
@@ -214,7 +205,7 @@ kbd { padding: 0 8px; }
 /* Users page (server mode): one-time password box + small helpers */
 .srv-secret { display: block; margin: 8px 0; padding: 10px 12px; font: 600 16.8px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; word-break: break-all; user-select: all; background: var(--o-action-lt); border: 1px dashed var(--o-action); border-radius: var(--r3); }
 .srv-pw-row { display: flex; gap: 6px; align-items: center; }
-.srv-pw-row .finp { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.srv-pw-row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .srv-checks { display: flex; flex-direction: column; gap: 6px; }
 .srv-checks label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .srv-hint { font-size: var(--odoo-fs-small); color: var(--o-text-muted, var(--o-text)); margin-top: 4px; }
@@ -268,8 +259,8 @@ button.is-busy { opacity: .65; cursor: progress; }
   .breadcrumb.has-trail { display: none; }
   .tbar-title { font-size: 16px; }
   /* icon-only secondary buttons: the label text is pushed out of the button (no font-size 0) */
-  .tbar-acts > :not(.bA) { gap: 0; padding: 0 9px; overflow: hidden; text-indent: -9999px; }
-  .tbar-acts > :not(.bA) svg { width: 14px; height: 14px; text-indent: 0; }
+  .tbar-acts > :not(.btn-primary) { gap: 0; padding: 0 9px; overflow: hidden; text-indent: -9999px; }
+  .tbar-acts > :not(.btn-primary) svg { width: 14px; height: 14px; text-indent: 0; }
   .mo-ov { padding: 0; align-items: stretch; }
   /* full screen on phones; min-width / min-height win over any inline max-width / max-height a dialog sets */
   .mo-bx { max-width: none; max-height: none; min-width: 100%; min-height: 100vh; min-height: 100dvh; border-radius: 0; border: 0; margin: 0; --mo-px: 16px; }
@@ -278,7 +269,7 @@ button.is-busy { opacity: .65; cursor: progress; }
   .cmd-ov { padding-top: calc(8px + var(--safe-t)); }
 }
 @media (max-width: 575.98px) {
-  .o-app { padding: 8px 2px; } .o-app-name { font-size: 12px; }
+  .o_app { padding: 8px 2px; } .o_app .o_caption { font-size: 12px; }
   .o-home-inner { padding-top: 8px; }
 }
 @media (max-width: 400px) {
@@ -286,16 +277,16 @@ button.is-busy { opacity: .65; cursor: progress; }
   .o-brand { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
   .hd-company-chip { display: none; }
 }
-a.dd-item { text-decoration: none; }
+a.dropdown-item { text-decoration: none; }
 
 /* ═════════════ USERS / COMPANIES PAGES (js/session.js) ═════════════ */
 .srv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .srv-head-t { min-width: 0; }
-.srv-head > .bA { flex-shrink: 0; white-space: nowrap; }
+.srv-head > .btn-primary { flex-shrink: 0; white-space: nowrap; }
 .srv-note { padding: 14px 16px; background: var(--odoo-primary-active-bg); border-color: var(--odoo-primary-hover); margin-bottom: 16px; }
 .srv-note-t { font-weight: 700; font-size: var(--odoo-fs-small); color: var(--odoo-primary); margin-bottom: 4px; }
 .srv-note-d { font-size: var(--odoo-fs-small); color: var(--odoo-gray-700); }
-.srv-current { background: var(--odoo-primary-active-bg); color: var(--odoo-primary); border: 1px solid var(--odoo-primary-hover); }
+.srv-current { background: var(--odoo-primary-active-bg); color: var(--odoo-primary); }
 /* company card: avatar | name + users | actions; on phones the actions wrap under the name (the name keeps its width) */
 .company-card { display: flex; align-items: center; gap: 16px; padding: 16px; margin-bottom: 8px; transition: border-color var(--dur); }
 .company-card:hover { border-color: var(--odoo-gray-400); }

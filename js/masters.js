@@ -55,7 +55,7 @@ function _askDel(message, okLabel, onYes, title) {
 function _rowActs(id, list, label) {
   if (typeof rowActions === 'function') return rowActions(id, list, label);
   return '<div class="row-acts">' + list.filter(function (a) { return /^[A-Za-z_$][\w$]*$/.test(String(a.f)); }).map(function (a) {
-    return '<button type="button" class="xs' + (a.c ? ' ' + Safe.attr(a.c) : '') + '" data-id="' + Safe.attr(id) + '" onclick="event.stopPropagation();' + Safe.raw(a.f) + '(this.dataset.id)" title="' + Safe.attr(a.l) + '" aria-label="' + Safe.attr(a.l) + '">' + (a.t ? Safe.esc(a.t) : Safe.esc(a.l)) + '</button>';
+    return '<button type="button" class="btn btn-secondary btn-sm' + (a.c ? ' ' + Safe.attr(a.c) : '') + '" data-id="' + Safe.attr(id) + '" onclick="event.stopPropagation();' + Safe.raw(a.f) + '(this.dataset.id)" title="' + Safe.attr(a.l) + '" aria-label="' + Safe.attr(a.l) + '">' + (a.t ? Safe.esc(a.t) : Safe.esc(a.l)) + '</button>';
   }).join('') + '</div>';
 }
 /* sortable header: a button inside the th, aria-sort on the th (same pattern as the Quotes list). which = 'brands' | 'products' */
@@ -239,7 +239,7 @@ function rPrice() {
     '<input id="pmx-filter" aria-label="Filter products" placeholder="Filter products…" value="' + Safe.esc(pmFilter) + '" oninput="pmFilterInput(this.value)" style="width:220px" autocomplete="off">' +
     '<select id="pmx-brand" aria-label="Brand" style="max-width:170px" onchange="pmBrandChange(this.value)"><option value="">All brands</option>' +
       ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select>' +
-    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" id="pmx-miss" ' + (pmOnlyMissing ? 'checked' : '') + ' onchange="pmToggleMissing(this.checked)"> Used but unpriced only</label>' +
+    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" class="form-check-input" id="pmx-miss" ' + (pmOnlyMissing ? 'checked' : '') + ' onchange="pmToggleMissing(this.checked)"> Used but unpriced only</label>' +
     '<span id="pmx-stats">' + _pmStatsHtml() + '</span></div>' +
     '<div id="pmx-body">' + _pmBodyHtml() + '</div>' +
     '<div class="tx-xs tx-m" style="margin-top:6px">Type or paste a price (₹ and commas are fine). Clear a cell to remove the price. Paste a block copied from Excel to fill several cells (an empty pasted cell leaves the price as it is). Red outline = used in a BOM template but unpriced. One category is shown at a time; use the category buttons or the filter.</div>';
@@ -353,12 +353,12 @@ function addPriceMo() { if (!_need('edit_masters')) return;
   if (!ab.length || !prods.length) { toast('Add at least one brand and one product first.', 'warning'); return; }
   openDlg('Add / Update Price',
     '<div style="display:flex;flex-direction:column;gap:10px">' +
-      '<div><label class="lbl" for="ap-p">Product</label><select id="ap-p" onchange="apHint()">' + _catsAll().map(function (c) {
+      '<div><label class="form-label" for="ap-p">Product</label><select id="ap-p" onchange="apHint()">' + _catsAll().map(function (c) {
         var ps = prods.filter(function (p) { return _same(_catOf(p), c); });
         return ps.length ? '<optgroup label="' + Safe.esc(c) + '">' + ps.map(function (p) { return '<option value="' + Safe.esc(p.id) + '">' + Safe.esc(p.n) + (p.size ? ' - ' + Safe.esc(p.size) : '') + '</option>'; }).join('') + '</optgroup>' : '';
       }).join('') + '</select></div>' +
-      '<div><label class="lbl" for="ap-b">Brand</label><select id="ap-b" onchange="apHint()">' + ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '">' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></div>' +
-      '<div><label class="lbl" for="ap-v">Unit price ₹ <span id="ap-unit" class="tx-m"></span></label><input type="text" inputmode="decimal" id="ap-v" placeholder="0.00"></div>' +
+      '<div><label class="form-label" for="ap-b">Brand</label><select id="ap-b" onchange="apHint()">' + ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '">' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="form-label" for="ap-v">Unit price ₹ <span id="ap-unit" class="tx-m"></span></label><input type="text" inputmode="decimal" id="ap-v" placeholder="0.00"></div>' +
       '<div id="ap-cur" class="tx-sm tx-m"></div></div>',
     function () {
       var bid = document.getElementById('ap-b').value, pid = document.getElementById('ap-p').value;
@@ -409,7 +409,7 @@ function rMasters() {
     return '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
   }).join('');
   /* role=tablist / tab / tabpanel; arrow keys, Home and End are handled by shell.js (tabsKeyNav), only the selected tab is in the Tab order */
-  return '<div class="nav-tabs mtabs" role="tablist" aria-label="Masters sections" style="margin-bottom:18px">' + th + '</div>' +
+  return '<div class="nav-tabs" role="tablist" aria-label="Masters sections" style="margin-bottom:18px">' + th + '</div>' +
     '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>';
 }
 function switchMTab(t) { mTab = t; go('masters'); }
@@ -470,15 +470,15 @@ function _brandRows() {
       '<td class="mc-nm"><input class="fw7" value="' + Safe.esc(b.n) + '" placeholder="Brand name" aria-label="Brand name" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
       '<td class="mc-ct"><select aria-label="Brand category" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(b.cat) < 0 && b.cat ? [b.cat] : []).map(function (c) { return '<option' + (b.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-nt"><input value="' + Safe.esc(b.note || '') + '" placeholder="Note" aria-label="Brand note" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'note\',this.value,this)"></td>' +
-      '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" ' + (b.on ? 'checked' : '') + ' aria-label="Active" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active brands appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
+      '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (b.on ? 'checked' : '') + ' aria-label="Active" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active brands appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (n > 0 ? 'badge-success' : 'badge-secondary') + '" title="Prices entered for this brand">' + Safe.num(n) + '<span class="only-phone-i">&nbsp;prices</span></span></td>' +
-      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'bR' }], 'Actions for ' + b.n)) + '</td></tr>';
+      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'text-danger' }], 'Actions for ' + b.n)) + '</td></tr>';
   }).join('');
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="6" class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div></td></tr>'), count: list.length };
 }
 function rMBrands() {
   var r = _brandRows();
-  return '<div class="card" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Brands</span>' +
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Brands</span>' +
     '<span class="badge badge-secondary">' + DB.brands.length + ' total</span><span class="badge badge-success">' + DB.brands.filter(function (b) { return b.on; }).length + ' active</span></div></div>' +
     '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
       '<input id="br-search" aria-label="Search brands" placeholder="Search brand name or note…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
@@ -513,9 +513,9 @@ function brandEdit(id, field, val, el) { if (!_need('edit_masters')) return fals
 }
 function addBrand() { if (!_need('edit_masters')) return;
   openDlg('Add Brand',
-    '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="lbl" for="nb-name">Brand Name *</label><input id="nb-name" placeholder="Brand name"></div>' +
-    '<div><label class="lbl" for="nb-cat">Category</label><select id="nb-cat">' + SU.BRAND_CATS.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="lbl" for="nb-note">Note (optional)</label><input id="nb-note" placeholder="Note"></div></div>',
+    '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="form-label" for="nb-name">Brand Name *</label><input id="nb-name" placeholder="Brand name"></div>' +
+    '<div><label class="form-label" for="nb-cat">Category</label><select id="nb-cat">' + SU.BRAND_CATS.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="form-label" for="nb-note">Note (optional)</label><input id="nb-note" placeholder="Note"></div></div>',
     function () {
       var n = document.getElementById('nb-name').value.trim();
       if (!n) { toast('Brand name required', 'warning'); return; }
@@ -559,11 +559,11 @@ function rMCats() {
       var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
       return '<div class="cat-card"><span class="cat-no" aria-hidden="true">' + (i + 1) + '</span>' +
         '<input aria-label="Category name" value="' + Safe.esc(c) + '" data-old="' + Safe.esc(c) + '" onchange="catRename(this)"><span class="badge badge-secondary" title="products">' + n + '</span>' +
-        '<button type="button" class="xs bR" data-old="' + Safe.esc(c) + '" onclick="delCat(this.dataset.old)" title="Delete category ' + Safe.attr(c) + '" aria-label="Delete category ' + Safe.attr(c) + '">' + _ico('trash') + '</button></div>';
+        '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(c) + '" onclick="delCat(this.dataset.old)" title="Delete category ' + Safe.attr(c) + '" aria-label="Delete category ' + Safe.attr(c) + '">' + _ico('trash') + '</button></div>';
     }).join('') + '</div>';
 }
 function addCat() { if (!_need('edit_masters')) return;
-  openDlg('Add Category', '<div><label class="lbl" for="nc-name">Category name *</label><input id="nc-name" placeholder="Category name"></div>', function () {
+  openDlg('Add Category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" placeholder="Category name"></div>', function () {
     var n = document.getElementById('nc-name').value.trim();
     if (!n) { toast('Name required', 'warning'); return; }
     if (SU.hasNameCI(_catsAll(), n)) { toast('Category ' + SU.qt(n) + ' already exists.', 'warning'); return; }
@@ -605,7 +605,7 @@ function delCat(name) { if (!_need('delete_masters')) return;
   window._delCatName = name;
   openDlg('Delete category ' + SU.qt(name),
     '<div class="alert alert-info">' + Safe.num(u.blocking) + ' product' + (u.blocking > 1 ? 's use' : ' uses') + ' this category. Choose where to move them.</div>' +
-    '<div style="margin-top:10px"><label class="lbl" for="dc-target">Move products to</label><select id="dc-target">' + others.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>',
+    '<div style="margin-top:10px"><label class="form-label" for="dc-target">Move products to</label><select id="dc-target">' + others.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>',
     function () {
       var to = document.getElementById('dc-target').value, nm = window._delCatName;
       if (_srv()) {                                   // move the products one by one (each with its lock), then delete the category; the result says what was done
@@ -629,11 +629,11 @@ function rMUnits() {
       var n = SU.unitUsage(DB, u).products.length;
       return '<div class="cat-card"><span class="cat-no" aria-hidden="true">' + (i + 1) + '</span>' +
         '<input aria-label="Unit" value="' + Safe.esc(u) + '" data-old="' + Safe.esc(u) + '" onchange="unitRename(this)"><span class="badge badge-secondary" title="products">' + n + '</span>' +
-        '<button type="button" class="xs bR" data-old="' + Safe.esc(u) + '" onclick="delUnit(this.dataset.old)" title="Delete unit ' + Safe.attr(u) + '" aria-label="Delete unit ' + Safe.attr(u) + '">' + _ico('trash') + '</button></div>';
+        '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(u) + '" onclick="delUnit(this.dataset.old)" title="Delete unit ' + Safe.attr(u) + '" aria-label="Delete unit ' + Safe.attr(u) + '">' + _ico('trash') + '</button></div>';
     }).join('') + '</div>';
 }
 function addUnit() { if (!_need('edit_masters')) return;
-  openDlg('Add Unit', '<div><label class="lbl" for="nu-name">Unit *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function () {
+  openDlg('Add Unit', '<div><label class="form-label" for="nu-name">Unit *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function () {
     var n = document.getElementById('nu-name').value.trim();
     if (!n) { toast('Unit required', 'warning'); return; }
     if (DB.units.some(function (u) { return u.toLowerCase() === n.toLowerCase(); })) { toast('Unit ' + SU.qt(n) + ' already exists.', 'warning'); return; }
@@ -684,12 +684,12 @@ function _prodRows() {
     return '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
       '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
       '<td class="mc-ct"><select aria-label="Product category" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(p.cat) < 0 && p.cat ? [p.cat] : []).map(function (c) { return '<option' + (p.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
-      '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Specification" aria-label="Default specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)" style="font-size:12px"></td>' +
-      '<td class="mc-sz"><input value="' + Safe.esc(p.size || '') + '" placeholder="Size" aria-label="Size" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'size\',this.value,this)" style="font-size:12px"></td>' +
+      '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Specification" aria-label="Default specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)"></td>' +
+      '<td class="mc-sz"><input value="' + Safe.esc(p.size || '') + '" placeholder="Size" aria-label="Size" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'size\',this.value,this)"></td>' +
       '<td class="mc-un"><select aria-label="Unit" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'unit\',this.value,this)">' + unitOpts.concat(unitOpts.indexOf(p.unit) < 0 && p.unit ? [p.unit] : []).map(function (u) { return '<option' + (p.unit === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></td>' +
-      '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" ' + (p.on === 0 ? '' : 'checked') + ' aria-label="Active" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active products appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
+      '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (p.on === 0 ? '' : 'checked') + ' aria-label="Active" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active products appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (np > 0 ? 'badge-success' : 'badge-secondary') + '" title="Brands with a price for this product">' + Safe.num(np) + '<span class="only-phone-i">&nbsp;brands</span></span></td>' +
-      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'bR' }], 'Actions for ' + p.n)) + '</td></tr>';
+      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'text-danger' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   if (list.length > shown.length) {
     html += '<tr class="empty-row"><td colspan="8" style="padding:12px;text-align:center"><span class="tx-sm tx-m">Showing ' + shown.length + ' of ' + list.length + ' products. </span>' +
@@ -699,7 +699,7 @@ function _prodRows() {
 }
 function rMProds() {
   var r = _prodRows();
-  return '<div class="card" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-secondary">' + DB.products.length + ' items</span></div></div>' +
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-secondary">' + DB.products.length + ' items</span></div></div>' +
     '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
       '<input id="pr-search" aria-label="Search products" placeholder="Search product name, spec or size…" value="' + Safe.esc(prodSearch) + '" oninput="mFilterInput(\'prod\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
       '<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
@@ -731,11 +731,11 @@ function addProduct() { if (!_need('edit_masters')) return;
   var cats = _catsAll();
   if (!cats.length) { toast('Add a category first (Categories tab).', 'warning'); return; }
   openDlg('Add Product',
-    '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="lbl" for="np-name">Product Name *</label><input id="np-name" placeholder="Product name"></div>' +
-    '<div class="gr2 g2"><div><label class="lbl" for="np-cat">Category</label><select id="np-cat">' + cats.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="lbl" for="np-unit">Unit</label><select id="np-unit">' + DB.units.map(function (u) { return '<option>' + Safe.esc(u) + '</option>'; }).join('') + '</select></div></div>' +
-    '<div><label class="lbl" for="np-spec">Specification</label><input id="np-spec" placeholder="Specification"></div>' +
-    '<div><label class="lbl" for="np-size">Size</label><input id="np-size" placeholder="Size"></div></div>',
+    '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="form-label" for="np-name">Product Name *</label><input id="np-name" placeholder="Product name"></div>' +
+    '<div class="gr2 g2"><div><label class="form-label" for="np-cat">Category</label><select id="np-cat">' + cats.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="form-label" for="np-unit">Unit</label><select id="np-unit">' + DB.units.map(function (u) { return '<option>' + Safe.esc(u) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div><label class="form-label" for="np-spec">Specification</label><input id="np-spec" placeholder="Specification"></div>' +
+    '<div><label class="form-label" for="np-size">Size</label><input id="np-size" placeholder="Size"></div></div>',
     function () {
       var n = document.getElementById('np-name').value.trim();
       if (!n) { toast('Product name required', 'warning'); return; }
@@ -785,8 +785,8 @@ function _bomTagsHtml() {
   var cur = _q(_bomTagFilter);
   return '<span class="tx-xs tx-m fw6" style="white-space:nowrap">Tags:</span>' + all.map(function (tg) {
     var on = cur === _q(tg);
-    return '<button type="button" class="xs bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
-  }).join('') + (cur ? '<button type="button" class="xs" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
+    return '<button type="button" class="btn btn-secondary btn-sm bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
+  }).join('') + (cur ? '<button type="button" class="btn btn-secondary btn-sm" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
 }
 function bomTagSet(tg) {
   _bomTagFilter = (_q(_bomTagFilter) === _q(tg)) ? '' : tg;
@@ -798,7 +798,7 @@ function _bomListHtml() {
   var list = _bomFiltered();
   if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<button class="btn btn-secondary mt3" onclick="bomSearch=\'\';_bomTagFilter=\'\';go(\'masters\')">Clear filters</button>' : '') + '</div>';
   return '<div class="flex ic jb mb2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + ' templates · select a row to expand</div></div>' +
-    '<div class="card" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = 0;
       items.forEach(function (i) { var r = tmplRate(i); if (!r) unpriced++; cost += round2((+i.qty || 0) * (r || 0)); });
@@ -813,7 +813,7 @@ function _bomListHtml() {
           { i: 'edit', l: 'Edit template ' + t.n, f: 'openBomBuilder', t: 'Edit' },
           { i: 'template', l: 'Load ' + t.n + ' into a new estimate', f: 'loadAndBuild', t: 'Load' },
           { i: 'clone', l: 'Clone template ' + t.n, f: 'cloneBom', t: 'Clone' },
-          { i: 'trash', l: 'Delete template ' + t.n, f: 'delBomTmpl', c: 'bR' }], 'Actions for ' + t.n)) + '</td></tr>';
+          { i: 'trash', l: 'Delete template ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
       var sub = items.map(function (it, ii) {
         var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
         return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
@@ -879,11 +879,11 @@ function openBomGroupManager() { if (!_need('edit_masters')) return;
     return '<div class="bg-row">' +
       '<input aria-label="Group name" value="' + Safe.esc(grp) + '" data-i="' + i + '" style="flex:1;padding:5px 9px" onchange="bomGroupRename(this)">' +
       '<span class="tx-xs tx-m" style="width:70px">' + Safe.num(cnt) + ' BOM' + (cnt === 1 ? '' : 's') + '</span>' +
-      '<button type="button" class="xs bR" data-i="' + i + '" onclick="bomGroupDelete(+this.dataset.i)" title="Delete group ' + Safe.attr(grp) + '" aria-label="Delete group ' + Safe.attr(grp) + '">' + _ico('trash') + '</button></div>';
+      '<button type="button" class="btn btn-secondary btn-sm text-danger" data-i="' + i + '" onclick="bomGroupDelete(+this.dataset.i)" title="Delete group ' + Safe.attr(grp) + '" aria-label="Delete group ' + Safe.attr(grp) + '">' + _ico('trash') + '</button></div>';
   }).join('');
   openDlg('Manage BOM Groups',
     '<div class="bg-list">' + (rows || '<div class="p4 tx-m">No groups</div>') + '</div>' +
-    '<div style="display:flex;gap:8px"><input id="gg-new" class="finp" aria-label="New group name" placeholder="New group name…" style="flex:1" onkeydown="if(event.key===\'Enter\')bomGroupAdd()"><button class="btn btn-secondary" onclick="bomGroupAdd()">' + _ico('plus') + 'Add</button></div>',
+    '<div style="display:flex;gap:8px"><input id="gg-new" aria-label="New group name" placeholder="New group name…" style="flex:1" onkeydown="if(event.key===\'Enter\')bomGroupAdd()"><button class="btn btn-secondary" onclick="bomGroupAdd()">' + _ico('plus') + 'Add</button></div>',
     null, { cancel: 'Close', width: '520px', tall: false });
 }
 function _groupName(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, 40); }
@@ -1016,9 +1016,9 @@ function renderBomBuilder() {
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
       '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="matrix" title="' + (isCustom ? 'Fixed rate: it ignores the price matrix. Clear the field (or type 0) to use the matrix price.' : legacy ? 'Older template price: used only because the matrix has no price for this brand yet. Type a rate to fix it, or add the price to the matrix.' : 'From the price matrix. Type a rate only to fix a price that must not follow the matrix.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
-        (isCustom ? '<button type="button" class="xs" title="Use the matrix price" aria-label="Use the matrix price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'matrix') + '</span>') + '</div></td>' +
+        (isCustom ? '<button type="button" class="btn btn-secondary btn-sm" title="Use the matrix price" aria-label="Use the matrix price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'matrix') + '</span>') + '</div></td>' +
       '<td id="bbt-tot-' + i + '" class="bb-tot"></td>' +
-      '<td class="bb-x"><button type="button" class="xs bR" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';
+      '<td class="bb-x"><button type="button" class="btn btn-secondary btn-sm text-danger" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';
   }).join('');
   _tmplTotals();
 }
@@ -1090,9 +1090,9 @@ function saveBomAsTemplate() { if (!_need('edit_masters')) return;
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
   openDlg('Save BOM as Template',
-    '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="lbl" for="st-n">Template Name</label><input id="st-n" value="' + Safe.esc(bom.name) + '" placeholder="Template name"></div>' +
-    '<div class="gr2" style="gap:10px"><div><label class="lbl" for="st-cat">Category</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="lbl" for="st-sp">Specs</label><input id="st-sp" value="' + Safe.esc(bom.specs || '') + '" placeholder="Specs"></div></div>' +
+    '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="form-label" for="st-n">Template Name</label><input id="st-n" value="' + Safe.esc(bom.name) + '" placeholder="Template name"></div>' +
+    '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Category</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="form-label" for="st-sp">Specs</label><input id="st-sp" value="' + Safe.esc(bom.specs || '') + '" placeholder="Specs"></div></div>' +
     '<div class="m-sum">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
     function () {
       var name = document.getElementById('st-n').value.trim();

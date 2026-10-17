@@ -5,15 +5,15 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 /* 1. select in a flex row without an explicit width: size to content */
-#cnt :is(.flex, .act-btns, [style*="display:flex"]) > select:not([style*="width"]):not([style*="flex"]):not(.tag),
-.mo-bx :is(.flex, .act-btns, [style*="display:flex"]) > select:not([style*="width"]):not([style*="flex"]):not(.tag) { width: auto; min-width: 130px; }
+#cnt :is(.flex, .act-btns, [style*="display:flex"]) > select:not([style*="width"]):not([style*="flex"]):not(.status-select),
+.mo-bx :is(.flex, .act-btns, [style*="display:flex"]) > select:not([style*="width"]):not([style*="flex"]):not(.status-select) { width: auto; min-width: 130px; }
 
 /* 2. search inputs in page toolbars = Odoo search box (396 x 36.5, pill) */
 #cnt input[placeholder*="earch"]:not(.iet *, .bom-t *, .pm-table *, .osb-wrap *) {
   width: min(396px, 100%); max-width: 100%; min-height: 36.5px; padding: 4px 16px; font-size: 14px; line-height: 21px;
   background-color: var(--o-surface); border: 1px solid var(--o-border-btn); border-radius: var(--odoo-radius-pill);
   background-image: none; flex: 0 1 396px; }
-#cnt .mod-search input[placeholder*="earch"] { padding-left: 36px; }
+
 #cnt input[placeholder*="earch"]:focus { border-color: var(--odoo-focus-border); box-shadow: 0 0 0 2px color-mix(in srgb, var(--o-action) 35%, transparent); }
 
 /* 2b. focus of the flat fields in pages and dialogs = the package .o_input look: teal bottom line, no extra shadow */
@@ -24,7 +24,6 @@
 #cnt .fin > .flex.ic.g2.mb3 .btn { height: 32.3px; }
 
 /* 4. wizard step content fades in */
-#cnt .step-content { animation: fadeIn .18s var(--ease-out) both; }
 
 /* 5. phones: 16px fields so iOS does not zoom on focus */
 @media (max-width: 767.98px) {
@@ -36,5 +35,5 @@
 /* 6. touch screens and phones: search boxes and status pills reach the 40px minimum too */
 @media (pointer: coarse) {
   #cnt input[placeholder*="earch"]:not(.iet *, .bom-t *, .pm-table *, .osb-wrap *) { min-height: 40px; }
-  #cnt select.tag { min-height: 40px; }
+  #cnt select.status-select { min-height: 40px; }
 }

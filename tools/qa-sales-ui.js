@@ -91,7 +91,7 @@ async function go(page, pg) { await page.evaluate(function (p) { go(p); }, pg); 
 async function btn(page, text, scope) {
   var h = await page.evaluateHandle(function (t, sc) {
     var root = sc ? document.querySelector(sc) || document : document;
-    var all = [].slice.call(root.querySelectorAll('button, a, [role=button], [role=menuitem], label, .o-dd-item')).filter(function (b) { return b.offsetParent; });
+    var all = [].slice.call(root.querySelectorAll('button, a, [role=button], [role=menuitem], label, .dropdown-item')).filter(function (b) { return b.offsetParent; });
     var norm = function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
     return all.filter(function (b) { return norm(b.innerText || b.getAttribute('aria-label')) === norm(t); })[0] || all.filter(function (b) { return norm(b.innerText || b.getAttribute('aria-label')).indexOf(norm(t)) === 0; })[0] || null;
   }, text, scope || null);
@@ -616,10 +616,10 @@ test('E1-user-never-sees-cost', async function () {
 });
 
 async function menuItems(page) {
-  var out = [], n = await page.evaluate(function () { return document.querySelectorAll('#o-menu .o-menu-btn').length; });
+  var out = [], n = await page.evaluate(function () { return document.querySelectorAll('#o-menu .o_nav_entry').length; });
   for (var k = 0; k < n; k++) {
-    await page.evaluate(function (i) { document.querySelectorAll('#o-menu .o-menu-btn')[i].click(); }, k); await sleep(250);
-    var items = await page.evaluate(function () { return [].slice.call(document.querySelectorAll('#o-menu .o-dd-item')).filter(function (e) { return e.offsetParent !== null; }).map(function (e) { return (e.getAttribute('data-page') || '') + ':' + e.innerText.trim().replace(/\s+/g, ' '); }); });
+    await page.evaluate(function (i) { document.querySelectorAll('#o-menu .o_nav_entry')[i].click(); }, k); await sleep(250);
+    var items = await page.evaluate(function () { return [].slice.call(document.querySelectorAll('#o-menu .dropdown-item')).filter(function (e) { return e.offsetParent !== null; }).map(function (e) { return (e.getAttribute('data-page') || '') + ':' + e.innerText.trim().replace(/\s+/g, ' '); }); });
     out = out.concat(items);
     await page.keyboard.press('Escape'); await page.evaluate(function () { document.body.click(); }); await sleep(150);
   }
@@ -930,7 +930,7 @@ test('K1-dashboard-tiles-equal-lists', async function () {
   ['Draft', 'Sent', 'Won', 'Lost', 'Invoiced'].forEach(function (k) { check(cnts[k] === (byS[k.toLowerCase()] || 0), 'quotes chip ' + k + ' = rows with that status', cnts[k] + ' vs ' + (byS[k.toLowerCase()] || 0)); });
   check(cnts.All === allApi.total - (byS.void || 0), 'quotes chip All = non-void quotes (void hidden by default)', cnts.All + ' vs ' + (allApi.total - (byS.void || 0)));
   var shownSum = /₹([\d,]+(?:\.\d+)?)\s*$/m; void shownSum;
-  var totTag = await page.evaluate(function () { var t = [].slice.call(document.querySelectorAll('#cnt .tag.tT.mono')).map(function (e) { return e.innerText; }); return t[t.length - 1] || t[0]; });
+  var totTag = await page.evaluate(function () { var t = [].slice.call(document.querySelectorAll('#cnt .badge.badge-success.mono')).map(function (e) { return e.innerText; }); return t[t.length - 1] || t[0]; });
   var live = allApi.rows.filter(function (r) { return r.status !== 'void'; }).reduce(function (a, r) { return a + r.payable; }, 0);
   check(totTag && Math.abs(money(totTag) - live) < 0.005, 'quotes page total chip = sum of the listed quotes', totTag + ' vs ' + live);
   await go(page, 'invoices'); await sleep(800);

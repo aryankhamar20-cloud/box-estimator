@@ -195,7 +195,7 @@ async function serverActive(page) { return page.evaluate(async function () { var
 async function uiSwitch(page, cid) {
   await page.evaluate(function () { var b = document.querySelector('.hd-company-chip'); if (b) b.click(); });
   await sleep(120);
-  var ok = await page.evaluate(function (id) { var b = document.querySelector('#co-dd .co-dd-item[data-cid="' + id + '"]'); if (!b) return false; b.click(); return true; }, String(cid));
+  var ok = await page.evaluate(function (id) { var b = document.querySelector('#co-dd .o_switch_company_item[data-cid="' + id + '"]'); if (!b) return false; b.click(); return true; }, String(cid));
   if (!ok) return false;
   await page.waitForFunction('CURRENT_COMPANY_ID === "' + cid + '"', { timeout: 20000 });
   await settle(page);
@@ -213,7 +213,7 @@ test('roles-and-switcher', async function () {
     var s = await launchAs(who);
     var p = s.page;
     var info = await p.evaluate(function () {
-      var items = Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); });
+      var items = Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); });
       return { items: items, role: CURRENT_USER.role, company: CURRENT_COMPANY_ID, hdr: document.getElementById('hd-company-name').textContent.trim(), perms: CURRENT_USER.permissions };
     });
     var names = info.items.filter(function (t) { return !/Add Company/.test(t); });
@@ -421,7 +421,7 @@ async function dialogInfo(page) {   // the dialog that is open now (a question, 
   });
 }
 async function askPress(page, which) {   // press OK (the filled button) or Cancel of the question that is open
-  return page.evaluate(function (w) { var f = document.querySelector('.ask-ov .ask-f'); if (!f) return false; var b = w === 'ok' ? f.querySelector('.bA, .bR') : f.querySelector('.sm'); if (!b) return false; b.click(); return true; }, which);
+  return page.evaluate(function (w) { var f = document.querySelector('.ask-ov .ask-f'); if (!f) return false; var b = w === 'ok' ? f.querySelector('.btn-primary, .text-danger') : f.querySelector('.btn-secondary:not(.text-danger)'); if (!b) return false; b.click(); return true; }, which);
 }
 async function reloadApp(page) {
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -464,7 +464,7 @@ test('two-tabs', async function () {
 test('manager-without-company-2', async function () {
   var u = await makeUser('mgr1@qa.test', 'QA Manager One', 'manager', [1]);
   var s = await launchWith(u.email, u.password), p = s.page;
-  var sw = await p.evaluate(function () { return { items: Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }), role: CURRENT_USER.role }; });
+  var sw = await p.evaluate(function () { return { items: Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim(); }), role: CURRENT_USER.role }; });
   check('users and roles', 'a manager of company 1 only: the switcher lists company 1 only and no "+ Add Company"', sw.role === 'manager' && sw.items.length === 1 && /Mock Solar/.test(sw.items[0]), JSON.stringify(sw));
   await p.evaluate(function () { switchCompany('2'); }); await sleep(700);
   var a = await active(p);
@@ -488,7 +488,7 @@ test('manager-without-company-2', async function () {
   var adm = await apiAs('admin', null);
   var pr = await adm.req('PATCH', 'users/' + u.id, { companies: [1, 2] }, { noCompany: true });
   await reloadApp(p);
-  var sw2 = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }).length; });
+  var sw2 = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim(); }).length; });
   check('users and roles', 'after the admin ticks company 2 the switcher lists two companies (PATCH ' + pr.status + ')', pr.status === 200 && sw2 === 2, sw2);
   await uiSwitch(p, 2);
   var d2 = await dumpAll(p);
@@ -582,7 +582,7 @@ test('new-company-and-archive', async function () {
   check('numbering', 'the first quote of the new company is Q-0001 (its own prefix and counter; got ' + first.qno + ')', first.qno === 'Q-0001', first.qno);
   // the manager (companies 1 + 2) never sees it
   await reloadApp(mgr.page);
-  var mi = await mgr.page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }); });
+  var mi = await mgr.page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim(); }); });
   check('users and roles', 'the manager of companies 1 + 2 does not see the new company in the switcher: ' + JSON.stringify(mi), mi.length === 2 && !mi.some(function (t) { return /ZZC3/.test(t); }), JSON.stringify(mi));
   // archive it from the Companies page while the admin is inside it
   await showPage(p, 'companies');
@@ -590,7 +590,7 @@ test('new-company-and-archive', async function () {
   var dlg = await dialogInfo(p);
   check('archived', 'archiving asks first (' + dlg.title + ')', dlg.open && dlg.kind === 'ask', JSON.stringify(dlg).slice(0, 200));
   await askPress(p, 'ok'); await sleep(1500); await settle(p);
-  var st = await p.evaluate(function () { return { cid: CURRENT_COMPANY_ID, items: Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }), archived: COMPANIES.filter(function (c) { return c.archived; }).map(function (c) { return c.name; }) }; });
+  var st = await p.evaluate(function () { return { cid: CURRENT_COMPANY_ID, items: Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }), archived: COMPANIES.filter(function (c) { return c.archived; }).map(function (c) { return c.name; }) }; });
   check('archived', 'the archived company disappears from the switcher and the admin who was inside it moves to an active company: ' + JSON.stringify(st), st.cid !== '3' && !st.items.some(function (t) { return /ZZC3/.test(t); }) && st.archived.length === 1, JSON.stringify(st));
   // read-only: opened directly it can be viewed but not written (server), and the screen drops the write permissions
   var ro = await p.evaluate(async function () {
@@ -606,7 +606,7 @@ test('new-company-and-archive', async function () {
   await uiSwitch(p, 1);
   await showPage(p, 'companies');
   await p.evaluate(function () { restoreCompany('3'); }); await sleep(1500); await settle(p);
-  var back = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .co-dd-item'), function (e) { return e.textContent.trim(); }).filter(function (t) { return /ZZC3/.test(t); }).length; });
+  var back = await p.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#co-dd .o_switch_company_item'), function (e) { return e.textContent.trim(); }).filter(function (t) { return /ZZC3/.test(t); }).length; });
   check('archived', 'a restored company is in the switcher again', back === 1, back);
   await uiSwitch(p, 3);
   var again = await p.evaluate(function () { return { quotes: DB.quotes.map(function (q) { return q.qno; }), writeOk: _userCan('quote') }; });

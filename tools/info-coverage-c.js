@@ -49,7 +49,7 @@ module.exports = async function (page, visit) {
     await state('users: add user', function () { openAddUser(); });
     var ids = await ev(function () {
       var rows = [].slice.call(document.querySelectorAll('#srv-users tr[data-uid]')), self = null, other = null;
-      rows.forEach(function (r) { if (r.querySelector('.tag')) self = self || r.dataset.uid; else other = other || r.dataset.uid; });
+      rows.forEach(function (r) { if (r.querySelector('.badge')) self = self || r.dataset.uid; else other = other || r.dataset.uid; });
       return { self: self, other: other };
     }) || {};
     await state('users: edit user (other)', function (u) { openEditUser(u.other); }, ids);

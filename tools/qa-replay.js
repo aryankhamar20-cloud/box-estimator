@@ -20,16 +20,16 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
   for (var role of ['admin', 'manager', 'user']) {
     var s = await L.open(browser, { width: 1280, as: role, port: PORT }); var p = s.page;
     await p.evaluate(function () { toggleUserMenu(); }); await sleep(200);
-    var items = await T(p, '#user-menu .dd-item, #user-menu a');
+    var items = await T(p, '#user-menu .dropdown-item, #user-menu a');
     var head = (await T(p, '#user-menu .um-head'))[0] || '';
     console.log('INFO  ' + role + ' name menu: ' + head + ' | ' + items.join(' | '));
     check(role + ': menu head shows name, role and e-mail', /@mock\.test/.test(head) && new RegExp(role, 'i').test(head), head);
     check(role + ': first item is "Demo & instructions", last is "Sign out"', /^Demo & instructions/.test(items[0]) && /Sign out/.test(items[items.length - 1]), items[0] + ' ... ' + items[items.length - 1]);
     check(role + ': "My company" and "Preferences" ' + (role === 'admin' ? 'are shown' : 'are not shown'), (has(items, /^My company/) && has(items, /^Preferences/)) === (role === 'admin'), items.join(','));
-    check(role + ': Dark mode / Light mode toggles', await (async function () { var a = has(items, /^Dark mode/); await clickText(p, '#user-menu .dd-item', /Dark mode/); await sleep(300); await p.evaluate(function () { toggleUserMenu(); }); var after = await T(p, '#user-menu .dd-item'); await clickText(p, '#user-menu .dd-item', /Light mode/); await sleep(200); return a && has(after, /^Light mode/); })());
+    check(role + ': Dark mode / Light mode toggles', await (async function () { var a = has(items, /^Dark mode/); await clickText(p, '#user-menu .dropdown-item', /Dark mode/); await sleep(300); await p.evaluate(function () { toggleUserMenu(); }); var after = await T(p, '#user-menu .dropdown-item'); await clickText(p, '#user-menu .dropdown-item', /Light mode/); await sleep(200); return a && has(after, /^Light mode/); })());
     // menus
-    var menus = await T(p, '#o-menu .o-menu-btn'); var dd = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#o-menu .o-dd-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }); });
-    var menuHidden = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#o-menu .o-menu-item'), function (e) { return (e.querySelector('.o-menu-btn').textContent.trim().split(' ')[0]) + (getComputedStyle(e).display === 'none' ? ':hidden' : ''); }); });
+    var menus = await T(p, '#o-menu .o_nav_entry'); var dd = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#o-menu .dropdown-item'), function (e) { return e.textContent.trim().replace(/\s+/g, ' '); }); });
+    var menuHidden = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#o-menu .dropdown'), function (e) { return (e.querySelector('.o_nav_entry').textContent.trim().split(' ')[0]) + (getComputedStyle(e).display === 'none' ? ':hidden' : ''); }); });
     console.log('INFO  ' + role + ' top menu: ' + menuHidden.join(', ') + ' | items: ' + dd.join(', '));
     if (role === 'user') {
       var vis = menuHidden.filter(function (x) { return !/hidden/.test(x); });
@@ -37,7 +37,7 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
     }
     if (role === 'admin') {
       await p.evaluate(function () { toggleUserMenu(); }); await sleep(150);
-      await clickText(p, '#user-menu .dd-item', /Change password/); await sleep(500);
+      await clickText(p, '#user-menu .dropdown-item', /Change password/); await sleep(500);
       var lab = await T(p, '#mo-b label, #mo .mo-field-lbl'); var btns = await T(p, '#mo-f button');
       console.log('INFO  change password labels: ' + lab.join(' | ') + ' ; footer: ' + btns.join(' | ') + ' ; title: ' + (await T(p, '#mo-h')).join(''));
       check('Change password has Current / New / Repeat new password (+ Discard, Save)', has(lab, /^Current password/) && has(lab, /^New password/) && has(lab, /^Repeat new password/) && has(btns, /Discard/) && has(btns, /Save/));
@@ -57,7 +57,7 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
       check('wrong current password: "The current password is not correct."', /current password is not correct/i.test(r4), r4.slice(-160));
       await clickText(p, '#mo-f button', /Discard/); await sleep(300);
       check('Discard closes the window', !(await p.evaluate(function () { return document.getElementById('mo').classList.contains('on'); })));
-      await p.evaluate(function () { toggleUserMenu(); }); await clickText(p, '#user-menu .dd-item', /Sign out/); await sleep(1200);
+      await p.evaluate(function () { toggleUserMenu(); }); await clickText(p, '#user-menu .dropdown-item', /Sign out/); await sleep(1200);
       check('Sign out shows the sign-in screen', !!(await p.$('#sl-email')) && (await p.evaluate(function () { return document.getElementById('sl-email').getBoundingClientRect().width > 0; })));
     }
     await s.ctx.close();
@@ -132,7 +132,7 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
   console.log('INFO  users columns: ' + th4.join(' | ') + ' ; row0: ' + (rows4[0] || '').slice(0, 200));
   check('ch7 step 2: columns Role, Companies, Status; own row says You', has(th4, /Role/) && has(th4, /Companies/) && has(th4, /Status/) && has(rows4, /\bYou\b/), th4.join(','));
   var addB = await u.evaluate(function () { var b = [].slice.call(document.querySelectorAll('button')).filter(function (x) { return /Add User/i.test(x.innerText); })[0]; return b ? { cls: b.className, right: Math.round(b.getBoundingClientRect().right), vw: innerWidth, text: b.innerText } : null; });
-  check('ch7 step 3: the purple "Add User" button is at the top right', !!addB && /bA/.test(addB.cls) && addB.right > addB.vw * 0.6, JSON.stringify(addB));
+  check('ch7 step 3: the purple "Add User" button is at the top right', !!addB && /btn-primary/.test(addB.cls) && addB.right > addB.vw * 0.6, JSON.stringify(addB));
   await clickText(u, 'button', /Add User/); await sleep(800);
   var ul = await T(u, '#mo-b label, #mo-b .mo-field-lbl'); var roleOpts = await u.evaluate(function () { var r = document.querySelector('#mo-b select'); return r ? [].map.call(r.options, function (o) { return o.text.trim(); }) : null; });
   console.log('INFO  add-user labels: ' + ul.join(' | ') + ' ; roles: ' + JSON.stringify(roleOpts) + ' ; footer: ' + (await T(u, '#mo-f button')).join('|'));

@@ -61,7 +61,7 @@ function _custActs(c) {
   var acts = [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];
   if (!_srvCust()) {
     acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
-    acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'bR' });
+    acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'text-danger' });
     return acts;
   }
   acts.push({ i: 'edit', l: (_custCanEdit(c) ? 'Edit customer ' : 'View customer ') + c.name, f: 'openEditCustomer', t: _custCanEdit(c) ? 'Edit' : 'View' });
@@ -115,13 +115,13 @@ function rCustomers() {
     '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
-    '<div class="filter-col"><select class="finp" aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
+    '<div class="filter-col"><select aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
       _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
       '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option></select>' +
-    '<select class="finp only-phone" aria-label="Sort by" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
-    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label></div>' +
+    '<select class="only-phone" aria-label="Sort by" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
+    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label></div>' +
     '<span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="card" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
@@ -208,8 +208,8 @@ function _custBody(tab) {
     var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
     var rows = docs.length ? docs.map(function (d) {
       return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
-        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
-        '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
+        '<div style="display:flex;gap:6px">' + (d.data ? '<button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
+        '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
     return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
@@ -224,14 +224,14 @@ function _custBody(tab) {
   return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' +
     (pls.length ? pls.map(function (pl) {
       return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
-        '<div class="mo-field-row" style="justify-content:flex-end"><button class="xs bR" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="xs bT" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
+        '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary btn-sm text-danger" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
     (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="custAssignPl()">Assign</button></div></div>'
       : '<div class="m-empty">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
 }
 function _custTabs(active) {
-  return '<div class="nav-tabs mo-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
+  return '<div class="nav-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
     var on = i === active;
     return '<button type="button" role="tab" id="ctab-' + i + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="cpanel" tabindex="' + (on ? '0' : '-1') + '" data-t="' + i + '" onclick="custTab(+this.dataset.t)">' + t + '</button>';
   }).join('') + '</div>';
@@ -475,8 +475,8 @@ function _custDocsServer() {
   else if (!_cwDocs.length) rows = '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
   else rows = _cwDocs.map(function (d) {
     return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + '</div></div>' +
-      '<div style="display:flex;gap:6px"><button class="xs bT" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="xs" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
-      (_userCan('edit_masters') ? '<button class="xs bR" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
+      '<div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
+      (_userCan('edit_masters') ? '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
   }).join('');
   return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +

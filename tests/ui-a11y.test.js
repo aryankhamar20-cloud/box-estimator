@@ -246,7 +246,7 @@ t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date 
   eq(tabs.length, 2);
   eq(tabs.filter(function (b) { return attr(b, 'aria-selected') === 'true'; }).length, 1, 'exactly one selected tab');
   tabs.forEach(function (b) { ok(attr(b, 'tabindex') === '0' || attr(b, 'tabindex') === '-1'); });
-  ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="lbl" for="' + id + '">') >= 0, 'label for ' + id); });
+  ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="form-label" for="' + id + '">') >= 0, 'label for ' + id); });
   ok(/<input type="date" id="b-dt"[^>]*value="2026-10-14"/.test(s2), 'date input keeps ISO');
   ok(s2.indexOf('id="b-dt-fmt">10/14/2026<') >= 0, 'formatted date label (company format MM/DD/YYYY)');
 });
@@ -333,9 +333,10 @@ t('stylesheets: touch targets, visible checkbox, 32px delete button, tokens, scr
   var css = ['components.css', 'shell.css', 'app-estimator.css', 'overrides.css'].map(function (f) { return fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'); }).join('\n');
   ok(/@media \(pointer: coarse\)/.test(css), 'touch target media query (coarse pointers, like the package)');
   ok(/min-height: 40px/.test(css) && /min-width: 40px/.test(css), '40px minimum');
-  ok(/#cnt tbody input\[type=checkbox\]/.test(css) && /width: 14px;/.test(css) && /border-radius: 3\.5px;/.test(css), 'visible 14px checkbox with radius 3.5');
-  ok(/button\.xs\.bR \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
-  ok(/button\.xs\.bR\[title="Delete"\]::before/.test(css), 'trash icon');
+  var pkg = fs.readFileSync(path.join(ROOT, 'css', 'mysolar-ui.css'), 'utf8'), appJs = fs.readFileSync(path.join(ROOT, 'js', 'masters.js'), 'utf8');
+  ok(/.form-check-input {[^}]*width: 14px;[^}]*border-radius: 3.5px;/.test(pkg) && /type="checkbox" class="form-check-input"/.test(appJs), 'visible 14px checkbox with radius 3.5 (the package .form-check-input on the Masters Active tick)');
+  ok(/button\.btn-sm\.text-danger \{ height: 32px; min-width: 32px/.test(css), '32px delete button');
+  ok(/button\.btn-sm\.text-danger\[title="Delete"\]::before/.test(css), 'trash icon');
   ok(/--warn-text:/.test(css) && /--ok-text:/.test(css) && /--star-on:/.test(css), 'text-safe tokens');
   ok(/\.hdr-preview, \.hdr-preview \* \{ color: var\(--odoo-body-color\)/.test(css) && !/\.hdr-preview[^}]*#[0-9a-fA-F]{3,6}/.test(css), 'header preview: white sheet, tokens only');
   ok(/no-repeat local/.test(css) && /no-repeat scroll/.test(css), 'scroll hint shadows');

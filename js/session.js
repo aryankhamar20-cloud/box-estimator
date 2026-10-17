@@ -42,7 +42,7 @@
       ${retry ? Safe.raw('<div class="boot-ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2L1 17h18z" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v1" stroke-linecap="round"/></svg></div>') : Safe.raw('<span class="boot-spin" aria-hidden="true"></span>')}
       <div class="boot-title">${title}</div>
       ${detail ? Safe.html`<div class="boot-msg">${detail}</div>` : ''}
-      ${retry ? Safe.raw('<button type="button" class="bA" id="boot-retry" onclick="bootRetry()">Retry</button>') : ''}
+      ${retry ? Safe.raw('<button type="button" class="btn btn-primary" id="boot-retry" onclick="bootRetry()">Retry</button>') : ''}
     </div>`;
     if (retry) setTimeout(function () { var b = $('boot-retry'); if (b && b.focus) b.focus(); }, 30);
   }
@@ -351,9 +351,9 @@
     if (!serverMode() || !CURRENT_USER) return;
     openMo('cp-mo', 'Change password',
       '<div class="mo-field-group">'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" class="finp" type="password" autocomplete="current-password" maxlength="200"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" class="finp" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters"></div></div>'
-      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" class="finp" type="password" autocomplete="new-password" maxlength="72"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" type="password" autocomplete="current-password" maxlength="200"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters"></div></div>'
+      + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" type="password" autocomplete="new-password" maxlength="72"></div></div>'
       + '</div><div id="cp-err" class="sl-err" role="alert" hidden></div>'
       + '<div class="notice" style="margin-top:10px">This is the same password you use for MySolar 360: changing it here changes it there too.</div>',
       function () { saveChangePassword(); });
@@ -446,7 +446,7 @@
     secretText = secret; scrubOnClose = true;
     var body = Safe.html`<div class="notice"><div>Give this password to <b>${who}</b> in person or over a private channel. It is shown only now and is not saved anywhere.</div></div>
       <code id="srv-secret" class="srv-secret" aria-label="Temporary password"></code>
-      <div class="srv-acct"><button type="button" class="bA" onclick="srvCopySecret()">Copy password</button></div>
+      <div class="srv-acct"><button type="button" class="btn btn-primary" onclick="srvCopySecret()">Copy password</button></div>
       <div class="srv-hint">They can change it after signing in: name menu, Change password. The same login also opens MySolar 360, so a changed password applies to both.</div>`;
     if (typeof openDlg === 'function') openDlg(heading, body, null, { cancel: 'Done', width: '460px', tall: false });
     else openMo('srv-secret-mo', heading, body, null);
@@ -475,8 +475,8 @@
   function serverUsersPage() {
     loadUsers();
     return '<div class="mod-wrap"><div class="srv-head"><div class="srv-head-t"><div class="pgt">User Management</div><div class="pgt-sub" id="srv-users-sub">People who can sign in to Box Estimator</div></div>'
-      + '<button class="bA" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
-      + '<div class="card" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
+      + '<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
+      + '<div class="o_card o_card_flush" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="notice" style="margin-top:10px">Click a row to change a person\'s role or companies, reset their password or deactivate them. Users are never deleted: their quotes and history stay. '
       + 'A person who already has a MySolar 360 login keeps the same email and password here.</div></div>';
   }
@@ -486,7 +486,7 @@
       renderUsers();
     }, function () {
       var el = $('srv-users'); if (!el || PAGE !== 'users') return;
-      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The user list could not be loaded.</div><button type="button" class="sm" onclick="srvReloadUsers()">Try again</button></div>`;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The user list could not be loaded.</div><button type="button" class="btn btn-secondary" onclick="srvReloadUsers()">Try again</button></div>`;
     });
   }
   function srvReloadUsers() { loadUsers(); }
@@ -499,16 +499,16 @@
     var me = selfId();
     var hasSignIn = usersCache.some(function (u) { return Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at'); });      /* the list may or may not carry it: no column, no "Invited" guess without it */
     var rows = usersCache.map(function (u) {
-      var status = !u.is_active ? Safe.raw('<span class="badge badge-neu">Deactivated</span>')
-        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
-      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="tag">${n}</span> `; });
+      var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary">Deactivated</span>')
+        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
+      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
-        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
         <td class="ph-hide"><span class="badge">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
-        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="xs bG" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
+        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
     });
     el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's') + ' · manage access and roles';
@@ -518,7 +518,7 @@
   /* company ticks: one checkbox per company (id ue-co-<id> / ua-co-<id>); archived ones stay listed so a person's membership is kept */
   function companyChecks(prefix, selected, hide) {
     var boxes = COMPANIES.map(function (c) {
-      return Safe.html`<label><input type="checkbox" id="${prefix}-co-${c.id}" ${selected.indexOf(c.id) >= 0 ? Safe.raw('checked') : ''}> ${c.name}${c.archived ? ' (archived)' : ''}</label>`;
+      return Safe.html`<label><input type="checkbox" class="form-check-input" id="${prefix}-co-${c.id}" ${selected.indexOf(c.id) >= 0 ? Safe.raw('checked') : ''}> ${c.name}${c.archived ? ' (archived)' : ''}</label>`;
     });
     return Safe.html`<div class="mo-field-row" id="${prefix}-cos"${hide ? Safe.raw(' style="display:none"') : ''}><span class="mo-field-lbl req">Companies</span><div class="mo-field-val"><div class="srv-checks">${boxes}</div></div></div>`;
   }
@@ -541,12 +541,12 @@
     scrubSecret();
     var pw = genPassword();
     var body = Safe.html`<div class="mo-field-group">
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" class="finp" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" class="finp" maxlength="80" autocomplete="off"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" class="finp" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" maxlength="80" autocomplete="off"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
         <div class="srv-hint" id="ua-admin-note" style="display:none">An admin can open every company.</div></div></div>
       ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="sm" onclick="srvGenPw('ua-pw')">Generate</button></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div>
         <div class="srv-hint">8 to 72 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
       </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
@@ -597,16 +597,16 @@
     var roleHint = self ? 'You cannot change your own role.' : (sole ? 'This is the only active administrator. Make another user an admin first.' : '');
     var acct = self
       ? Safe.html`<div class="srv-hint">This is your account. Change your own password from your name menu (Change password). You cannot deactivate yourself.</div>`
-      : Safe.html`<div class="srv-acct"><button type="button" class="sm" data-uid="${u.id}" onclick="srvResetPassword(this.dataset.uid)">Reset password</button>
+      : Safe.html`<div class="srv-acct"><button type="button" class="btn btn-secondary" data-uid="${u.id}" onclick="srvResetPassword(this.dataset.uid)">Reset password</button>
           ${u.is_active
-            ? Safe.html`<button type="button" class="sm btn-danger" id="ue-deact" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,false)"${sole ? Safe.raw(' disabled') : ''}>Deactivate</button>`
-            : Safe.html`<button type="button" class="sm bA" id="ue-react" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,true)">Reactivate</button>`}</div>
+            ? Safe.html`<button type="button" class="btn btn-secondary text-danger" id="ue-deact" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,false)"${sole ? Safe.raw(' disabled') : ''}>Deactivate</button>`
+            : Safe.html`<button type="button" class="btn btn-primary" id="ue-react" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,true)">Reactivate</button>`}</div>
         ${sole ? Safe.html`<div class="srv-hint">The only active administrator cannot be deactivated.</div>` : ''}
         <div class="srv-hint">${u.is_active ? 'A deactivated person cannot sign in to Box Estimator; their quotes and history stay.' : 'Deactivated: this person cannot sign in.'}</div>`;
     var body = Safe.html`<div class="mo-field-group">
       <div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><span class="fw7">${u.email}</span></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" class="finp" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" class="finp" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
         ${roleHint ? Safe.html`<div class="srv-hint">${roleHint}</div>` : ''}<div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>An admin can open every company.</div></div></div>
       ${companyChecks('ue', have, u.role === 'admin')}
       <div class="mo-field-row"><span class="mo-field-lbl">Account</span><div class="mo-field-val">${acct}</div></div>
@@ -658,7 +658,7 @@
     scrubSecret();
     window._srvEditId = String(u.id);
     var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div></div>
-      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" class="finp" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="sm" onclick="srvGenPw('rp-pw')">Generate</button></div>
+      <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">8 to 72 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
     scrubOnClose = true;
@@ -698,9 +698,9 @@
   function serverCompaniesPage() {
     loadCompanies();
     return '<div class="fin"><div class="srv-head"><div class="srv-head-t"><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
-      + '<button class="bA" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
+      + '<button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
-      + '<div class="card srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
+      + '<div class="o_card o_card_flush srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
       + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
@@ -710,7 +710,7 @@
       renderCompanies();
     }, function () {
       var el = $('srv-companies'); if (!el || PAGE !== 'companies') return;
-      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The company list could not be loaded.</div><button type="button" class="sm" onclick="srvReloadCompanies()">Try again</button></div>`;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The company list could not be loaded.</div><button type="button" class="btn btn-secondary" onclick="srvReloadCompanies()">Try again</button></div>`;
     });
   }
   function srvReloadCompanies() { loadCompanies(); }
@@ -721,13 +721,13 @@
       var isCur = c.id === CURRENT_COMPANY_ID && !c.archived;
       var n = c.members;       /* null/undefined: the user list was not available */
       var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
-      var main = c.archived ? Safe.html`<button type="button" class="sm bA" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
-        : (isCur ? Safe.raw('<span class="tag srv-current">Current</span>')
-          : Safe.html`<button type="button" class="sm" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
+      var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
+        : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current">Current</span>')
+          : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
       return Safe.html`<div class="company-card${isCur ? ' active' : ''}${c.archived ? ' is-archived' : ''}" data-cid="${c.id}">
         <div class="company-avatar">${SafeUI.initials(c.name)}</div>
         <div class="company-main"><div class="fw7 tx-md company-name">${c.name}</div><div class="company-sub">${sub}</div></div>
-        <div class="act-btns">${main}<button type="button" class="sm" data-cid="${c.id}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="sm btn-danger" data-cid="${c.id}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
+        <div class="act-btns">${main}<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger" data-cid="${c.id}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
     });
     el.innerHTML = Safe.html`${cards}`;
     var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') + ' · completely isolated data per company';
@@ -735,7 +735,7 @@
   function serverCompanyModal(c) {
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }
     window._srvCoId = c ? String(c.id) : '';
-    var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" class="finp" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
+    var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
       <div id="co-err" class="sl-err" role="alert" hidden></div>
       <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
     openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });

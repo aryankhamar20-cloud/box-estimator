@@ -22,6 +22,7 @@ table.cards tr.empty-row { grid-template-columns: none; }
 .pm-table th.pm-hd { min-width: 104px; white-space: nowrap; }
 .pm-cat-ttl { font-size: var(--odoo-fs-small); font-weight: 700; color: var(--o-text2); text-transform: uppercase; letter-spacing: .05em; }
 .pm-unit { font-size: 10px; }
+table.m-prods .mc-sp input, table.m-prods .mc-sz input { font-size: 12px; }
 /* a price a template needs but the matrix does not have yet: a red outline on the cell (data-used + the miss class, no inline style) */
 .pm-cell.miss[data-used] { outline: 2px solid var(--odoo-danger); outline-offset: -2px; }
 .m-bar { padding: 10px 14px; border-bottom: 1px solid var(--o-border); }
@@ -30,9 +31,7 @@ table.cards tr.empty-row { grid-template-columns: none; }
 .o_horizontal_separator:first-child { margin-top: 0; }
 .nav-link { cursor: pointer; }
 /* Masters tabs and the customer dialog tabs: package nav-tabs, one row that scrolls sideways (fade at the edges: components.css) */
-.mtabs { padding: 0; }
-.mtabs, .mo-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
-.mtabs .nav-link, .mo-tabs .nav-link { flex-shrink: 0; white-space: nowrap; }
+.nav-tabs .nav-link { flex-shrink: 0; white-space: nowrap; }
 .m-sum { background: var(--odoo-gray-100); border-radius: var(--r2); padding: 10px 12px; font-size: 12px; color: var(--o-text2); }
 .m-empty { color: var(--o-text3); font-size: 12px; padding: 10px 0; }
 
@@ -140,8 +139,8 @@ input.doc-file { font-size: 12px; }
 .rt-stars .star-off { color: var(--o-text3); fill: none; }
 
 /* the package list table (.o_list_table) on the masters grids: cells that hold inputs stay compact (the 40px row height comes from the package row) */
-/* the legacy `.card table th` rule (components.css) ties the package header rule and wins: keep the package weight */
-.card table.o_list_table thead th { font-weight: 400; }
+/* the legacy `.o_card table th` rule (components.css) ties the package header rule and wins: keep the package weight */
+.o_card table.o_list_table thead th { font-weight: 400; }
 table.o_list_table.iet tbody td { padding: 4px 4.8px; }
 table.o_list_table.iet tbody tr > td:first-child { padding-left: 16px; }
 table.o_list_table.iet tbody tr > td:last-child { padding-right: 16px; }

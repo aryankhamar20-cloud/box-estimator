@@ -65,7 +65,7 @@ check('the committed manual.html carries the current ?v= stamps of its css/js (e
 const jsText = fs.readFileSync(path.join(REPO, 'js/manual.js'), 'utf8');
 check('js/manual.js uses no eval / new Function / document.write / fetch (it calls no API)', !/\beval\s*\(|new Function|document\.write|\bfetch\s*\(|XMLHttpRequest/.test(jsText));
 const shellJs = fs.readFileSync(path.join(REPO, 'js/shell.js'), 'utf8');
-check('the user menu has the item as a plain link: manual.html, new tab, rel=noopener, before every other item', /<a id="menuManual" class="dropdown-item dd-item" role="menuitem" href="manual\.html" target="_blank" rel="noopener"[^>]*>Demo &amp; instructions<\/a>/.test(shellJs) && shellJs.indexOf('id="menuManual"') < shellJs.indexOf('onclick="showHowTo()"'));
+check('the user menu has the item as a plain link: manual.html, new tab, rel=noopener, before every other item', /<a id="menuManual" class="dropdown-item" role="menuitem" href="manual\.html" target="_blank" rel="noopener"[^>]*>Demo &amp; instructions<\/a>/.test(shellJs) && shellJs.indexOf('id="menuManual"') < shellJs.indexOf('onclick="showHowTo()"'));
 
 /* ---------- 4. browser checks ---------- */
 function startServer() {
@@ -204,7 +204,7 @@ async function menuChecks() {
     await p.type('#sl-email', 'admin@mock.test'); await p.type('#sl-pass', 'mock-admin-pass-1'); await p.keyboard.press('Enter');
     await p.waitForSelector('.hd-user-chip', { visible: true, timeout: 30000 }); await sleep(1500);
     await p.click('.hd-user-chip'); await sleep(300);
-    const it = await p.evaluate(() => { const m = document.getElementById('user-menu'), a = document.getElementById('menuManual'); const items = [...m.querySelectorAll('.dd-item')]; return { text: a && a.textContent.trim(), tag: a && a.tagName, href: a && a.getAttribute('href'), target: a && a.getAttribute('target'), rel: a && a.getAttribute('rel'), first: items[0] === a, role: a && a.getAttribute('role'), shown: !!a && a.getBoundingClientRect().height > 20, doc: items.some(x => x.textContent.trim() === 'Documentation') }; });
+    const it = await p.evaluate(() => { const m = document.getElementById('user-menu'), a = document.getElementById('menuManual'); const items = [...m.querySelectorAll('.dropdown-item')]; return { text: a && a.textContent.trim(), tag: a && a.tagName, href: a && a.getAttribute('href'), target: a && a.getAttribute('target'), rel: a && a.getAttribute('rel'), first: items[0] === a, role: a && a.getAttribute('role'), shown: !!a && a.getBoundingClientRect().height > 20, doc: items.some(x => x.textContent.trim() === 'Documentation') }; });
     check('the user (name) menu has "Demo & instructions" as its FIRST item, a link with role=menuitem', it.text === 'Demo & instructions' && it.tag === 'A' && it.first && it.role === 'menuitem' && it.shown && it.doc, JSON.stringify(it));
     check('it opens manual.html in a new tab and has rel=noopener', it.href === 'manual.html' && it.target === '_blank' && /noopener/.test(it.rel || ''), it.href + ' ' + it.target + ' ' + it.rel);
     const [t] = await Promise.all([new Promise(r => b.once('targetcreated', r)), p.click('#menuManual')]);

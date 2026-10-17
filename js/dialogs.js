@@ -49,9 +49,9 @@
     body.appendChild(msg);
     if (input) body.appendChild(input);
     var foot = el('div', 'modal-footer');
-    var cancel = el('button', 'sm', opts.cancelLabel || 'Cancel');
+    var cancel = el('button', 'btn btn-secondary', opts.cancelLabel || 'Cancel');
     cancel.type = 'button';
-    var ok = el('button', opts.danger ? 'bR' : 'bA', opts.okLabel || (kind === 'prompt' ? 'OK' : (opts.danger ? 'Yes, continue' : 'OK')));
+    var ok = el('button', opts.danger ? 'btn btn-secondary text-danger' : 'btn btn-primary', opts.okLabel || (kind === 'prompt' ? 'OK' : (opts.danger ? 'Yes, continue' : 'OK')));
     ok.type = 'button';
     foot.appendChild(cancel); foot.appendChild(ok);
     content.appendChild(head); content.appendChild(body); content.appendChild(foot); box.appendChild(content);
