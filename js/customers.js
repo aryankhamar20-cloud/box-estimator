@@ -231,7 +231,7 @@ function _custBody(tab) {
       : '<div class="m-empty">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
 }
 function _custTabs(active) {
-  return '<div class="nav-tabs mo-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
+  return '<div class="nav-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {
     var on = i === active;
     return '<button type="button" role="tab" id="ctab-' + i + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="cpanel" tabindex="' + (on ? '0' : '-1') + '" data-t="' + i + '" onclick="custTab(+this.dataset.t)">' + t + '</button>';
   }).join('') + '</div>';

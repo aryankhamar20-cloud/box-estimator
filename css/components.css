@@ -262,8 +262,10 @@ select.status-select.st-invoiced, select.status-select.st-invoiced:hover { backg
 .list-count { font-size: var(--odoo-fs-small); color: var(--o-text3); white-space: nowrap; }
 
 /* ═════════════ NOTEBOOK TABS (o_notebook) ═════════════ */
-.mtabs, .mo-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--o-border); margin: 0 0 16px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
-.mo-tabs { margin: 0 calc(-1 * var(--mo-px, 16px)) 16px; padding: 0 var(--mo-px, 16px); }
+/* the package .nav-tabs, scrolling sideways; in dialogs the strip bleeds to the dialog edge, in page content it has no side padding */
+.nav-tabs { gap: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+#mo-b .nav-tabs { margin: 0 calc(-1 * var(--mo-px, 16px)) 16px; padding: 0 var(--mo-px, 16px); }
+#cnt .nav-tabs { margin: 0 0 16px; padding: 0; }
 
 /* ═════════════ WIZARD = FORM STATUSBAR (o_statusbar_status): white box, arrow steps, current = teal tint ═════════════ */
 .wiz { flex-wrap: wrap; gap: 8px 16px; padding: 0 0 8px; margin: 0; background: none; border: 0; border-radius: 0; }
@@ -651,10 +653,10 @@ tr[data-qid]:focus-visible, tr[role="link"]:focus-visible { outline: 2px solid v
 @property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes tab-edge { 0% { --fade-l: 0px; --fade-r: 28px; } 5% { --fade-l: 28px; } 95% { --fade-r: 28px; } 100% { --fade-l: 28px; --fade-r: 0px; } }
-.mtabs, .mo-tabs, .bom-tabs, .inv-tabs { scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--odoo-heading-color) var(--fade-l), var(--odoo-heading-color) calc(100% - var(--fade-r)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, var(--odoo-heading-color) var(--fade-l), var(--odoo-heading-color) calc(100% - var(--fade-r)), transparent 100%); }
-.mtabs::-webkit-scrollbar, .mo-tabs::-webkit-scrollbar, .bom-tabs::-webkit-scrollbar, .inv-tabs::-webkit-scrollbar { display: none; }
+.nav-tabs, .bom-tabs, .inv-tabs { scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--odoo-heading-color) var(--fade-l), var(--odoo-heading-color) calc(100% - var(--fade-r)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, var(--odoo-heading-color) var(--fade-l), var(--odoo-heading-color) calc(100% - var(--fade-r)), transparent 100%); }
+.nav-tabs::-webkit-scrollbar, .bom-tabs::-webkit-scrollbar, .inv-tabs::-webkit-scrollbar { display: none; }
 @supports (animation-timeline: scroll()) {
-  .mtabs, .mo-tabs, .bom-tabs, .inv-tabs { animation: tab-edge linear both; animation-timeline: scroll(self inline); }
+  .nav-tabs, .bom-tabs, .inv-tabs { animation: tab-edge linear both; animation-timeline: scroll(self inline); }
 }
 .inv-tabs { overflow-x: auto; flex-wrap: nowrap; }
 .inv-tab { flex-shrink: 0; }

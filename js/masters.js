@@ -409,7 +409,7 @@ function rMasters() {
     return '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
   }).join('');
   /* role=tablist / tab / tabpanel; arrow keys, Home and End are handled by shell.js (tabsKeyNav), only the selected tab is in the Tab order */
-  return '<div class="nav-tabs mtabs" role="tablist" aria-label="Masters sections" style="margin-bottom:18px">' + th + '</div>' +
+  return '<div class="nav-tabs" role="tablist" aria-label="Masters sections" style="margin-bottom:18px">' + th + '</div>' +
     '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>';
 }
 function switchMTab(t) { mTab = t; go('masters'); }
