@@ -22,6 +22,7 @@ table.cards tr.empty-row { grid-template-columns: none; }
 .pm-table th.pm-hd { min-width: 104px; white-space: nowrap; }
 .pm-cat-ttl { font-size: var(--odoo-fs-small); font-weight: 700; color: var(--o-text2); text-transform: uppercase; letter-spacing: .05em; }
 .pm-unit { font-size: 10px; }
+table.m-prods .mc-sp input, table.m-prods .mc-sz input { font-size: 12px; }
 /* a price a template needs but the matrix does not have yet: a red outline on the cell (data-used + the miss class, no inline style) */
 .pm-cell.miss[data-used] { outline: 2px solid var(--odoo-danger); outline-offset: -2px; }
 .m-bar { padding: 10px 14px; border-bottom: 1px solid var(--o-border); }

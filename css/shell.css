@@ -286,7 +286,7 @@ a.dropdown-item { text-decoration: none; }
 .srv-note { padding: 14px 16px; background: var(--odoo-primary-active-bg); border-color: var(--odoo-primary-hover); margin-bottom: 16px; }
 .srv-note-t { font-weight: 700; font-size: var(--odoo-fs-small); color: var(--odoo-primary); margin-bottom: 4px; }
 .srv-note-d { font-size: var(--odoo-fs-small); color: var(--odoo-gray-700); }
-.srv-current { background: var(--odoo-primary-active-bg); color: var(--odoo-primary); border: 1px solid var(--odoo-primary-hover); }
+.srv-current { background: var(--odoo-primary-active-bg); color: var(--odoo-primary); }
 /* company card: avatar | name + users | actions; on phones the actions wrap under the name (the name keeps its width) */
 .company-card { display: flex; align-items: center; gap: 16px; padding: 16px; margin-bottom: 8px; transition: border-color var(--dur); }
 .company-card:hover { border-color: var(--odoo-gray-400); }

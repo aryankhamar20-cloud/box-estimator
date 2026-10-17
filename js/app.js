@@ -2092,7 +2092,7 @@ function rPurchase() {
     var prog = SalesUtils.purchaseProgress(pur);
     var rcvd = Safe.num(prog.linesDone, 0);
     var pct  = prog.pct;
-    var stCls = pur.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info';
+    var stCls = pur.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info';
     var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+pct+'%)';
     var pid = esc(pur.id);
     return '<div class="o_card o_card_flush mb3'+(pur.void?' row-void':'')+'">'+
