@@ -1,9 +1,9 @@
 /* GIF ch3-brands-products-bom-templates: Masters: add a brand, add a product, build a BOM template and see how its rows work.
    node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch3-brands-products-bom-templates.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 (async () => {
   const { page, r, errors, close } = await U.start('ch3-brands-products-bom-templates', { as: 'admin' });
-  const tab = (t) => U.clickIn(r, '#cnt .mtabs', t, { hold: 1200 });
+  const tab = (t) => U.clickIn(r, '#cnt .nav-tabs', t, { hold: 1200 });
   const rowSel = (i, label) => `#bb-tbody tr:nth-child(${i}) select[aria-label="${label}"]`;
   try {
     await r.caption('Step 1: open the Products menu and choose Brands, Products & BOMs');

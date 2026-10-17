@@ -1,6 +1,6 @@
 /* GIF ch4-customers-and-documents: add a customer, search, open it, attach a document, and what a User sees.
    node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch4-customers-and-documents.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 (async () => {
   const { page, r, errors, close } = await U.start('ch4-customers-and-documents', { as: 'admin', height: 780 });  /* taller window: the customer dialog is long and the caption bar must not cover its buttons */
   const rowButton = async (rowText, label) => (await page.evaluateHandle((t, l) => {
@@ -56,7 +56,7 @@ const U = require('./_util-b1');
     await U.waitFor(page, '#o-menu');
     await r.caption('Step 15: a User has fewer menus: no Purchase, Products or Configuration, and no Invoices');
     await U.menu(r, 'Sales', null, { holdMenu: 2400 });
-    await r.click(await U.visible(page, '#o-menu .o-dd-item[data-page="customers"]'), { hold: 1500, wait: 900 });
+    await r.click(await U.visible(page, '#o-menu .dropdown-item[data-page="customers"]'), { hold: 1500, wait: 900 });
     await r.caption('Step 16: a User can edit the customers he added. Other customers open as View only');
     await r.hover(await rowButton('Green Homes', 'View'), 2600);
     await U.finish(r, errors, close);

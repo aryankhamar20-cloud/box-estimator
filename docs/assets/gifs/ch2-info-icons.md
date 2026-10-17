@@ -5,7 +5,7 @@ What you will learn: what the small round (i) icons are, how to read the note be
 ## Steps
 
 1. **Spot the (i) on a Dashboard tile.** Next to a tile name such as **Total Quotes** there is a small round **(i)**. Most labels, tiles, column headings and boxes in the app have one.
-2. **Hover over it.** Move the pointer onto the (i) and wait a moment. A dark note opens next to it and says in plain words what the tile counts. Move the pointer away and the note closes.
+2. **Hover over it.** Move the pointer onto the (i) and wait a moment. A small note opens next to it and says in plain words what the tile counts. Move the pointer away and the note closes.
 3. **Press it.** Click the (i), or tap it on a phone or tablet, to keep the note open and read it in peace. Pressing the (i) on a tile does **not** open the tile. Press the (i) again, or click anywhere else, to close the note.
 4. **Look for the same icons in a list.** Open **Sales**, then **Customers**. Every column heading (**Phone**, **City / State**, **GSTIN**, **Rating**, **Quotes**, **Docs**) has its own (i).
 5. **Press the (i) in a heading.** Press the (i) at **Name / Firm**. The note explains the column, and the list stays in the same order. The (i) never sorts a list.

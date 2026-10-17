@@ -10,7 +10,7 @@ What you will learn: what each top menu holds, what the round icons do, and how 
 4. **Click Purchase.** It has no list under it. It opens the purchase lists straight away. A purchase list adds up every part of an estimate so you know what to buy.
 5. **Open Products.** It holds **Price Matrix** (the cost price of each product for each brand), **Brands, Products & BOMs** (the building blocks of an estimate) and **Standard Price List**. The next three demos show these screens.
 6. **Open Configuration.** It holds **Company Profile** and **Companies** (under Company), **Users** (under Access) and **Settings**. Only an Admin sees this menu.
-7. **Find the round icons.** On the right are **Search** (shortcut Ctrl+K), **Activity log**, **Recently viewed**, **Dark mode** and **Help**.
+7. **Find the round icons.** On the right are **Search** (shortcut Ctrl+K), **Activity log**, **Recently viewed** and **Help**.
 8. **Open Help.** It lists **Documentation**, **Keyboard shortcuts**, **Quick reference** and the **Command palette** (type a few letters to jump to any screen).
 9. **Click your company name.** It is next to your initials, and its tool tip says **Switch company**. A list drops down.
 10. **Read the company list.** Every company you may open is listed with your role in it (for example **Admin**). A tick marks the company you are in now. Each company keeps its own customers, prices and estimates.

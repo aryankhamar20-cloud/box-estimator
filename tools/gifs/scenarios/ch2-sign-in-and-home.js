@@ -1,6 +1,6 @@
 /* GIF ch2-sign-in-and-home: sign-in screen, the Dashboard tiles and Quick Start.
    Run from the repository root:  node tools/mock-api.js 8842   then   set APP_URL=http://127.0.0.1:8842/?api=1 & node tools/gifs/scenarios/ch2-sign-in-and-home.js */
-const U = require('./_util-b1');
+const U = require('./_util-rec3');
 (async () => {
   const { page, r, errors, close } = await U.start('ch2-sign-in-and-home', { login: false });
   try {
@@ -11,7 +11,7 @@ const U = require('./_util-b1');
     await r.caption('Step 3: click Password and type it. The letters show as dots');
     await r.type('#sl-pass', 'mock-admin-pass-1', { chunk: 6, hold: 900 });     /* fictional password of the mock; the field shows dots only and no caption names it */
     await r.caption('Step 4: press Sign in (or the Enter key)');
-    await r.click('#sl-submit', { wait: 2200, hold: 900 });
+    { const c = await r.center('#sl-submit'); await r.moveTo(c.x, c.y); await r.ripple(); await page.click('#sl-submit'); }   /* press by hand so that the Step 4 caption does not stay over the Dashboard */
     await U.waitFor(page, '#o-menu');
     await r.caption('Step 5: you land on the Dashboard. The top bar has the menus, your company and your name');
     await r.hold(2600);
