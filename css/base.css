@@ -98,5 +98,5 @@ html .mb0 { margin-bottom: 0; } .mb1 { margin-bottom: 4px; } .mb2 { margin-botto
   body :is(.o-nav, .tbar, #side, #o-home, #qnotes-pan, #toast-container, .no-print, .mo-ov, #autosave-dot, .skip-link) { display: none; }
   #app, .lay, .ct-outer, .ct { height: auto; overflow: visible; display: block; }
   .ct, body { background: var(--odoo-light); }
-  .card, .wiz, .sum { box-shadow: none; }
+  .o_card, .wiz, .sum { box-shadow: none; }
 }

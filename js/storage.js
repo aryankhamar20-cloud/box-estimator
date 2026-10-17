@@ -772,7 +772,7 @@ function _applyMastersCsvServer(p) {
 
 /* A settings card: rows is markup built by the callers (_srow / storage.js), title and hint are plain text. */
 function settingsCard(title, hint, rows) {
-  return '<div class="card mb4"><div class="card-hdr"><div><div class="card-hdr-title">'+esc(title)+'</div>'+(hint?'<div class="card-hdr-sub">'+esc(hint)+'</div>':'')+'</div></div>'+
+  return '<div class="o_card o_card_flush mb4"><div class="card-hdr"><div><div class="card-hdr-title">'+esc(title)+'</div>'+(hint?'<div class="card-hdr-sub">'+esc(hint)+'</div>':'')+'</div></div>'+
     '<div class="appl-rows">'+Safe.raw(rows)+'</div></div>';
 }
 

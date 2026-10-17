@@ -331,7 +331,7 @@
   MS.profileExtras = function () {
     function fld(label, id, val, handler, ph) { return Safe.raw(pFld(label, id, val, handler, ph)); }       /* REVIEW triaged: pFld() escapes every value; the label is a constant */
     var gst = Safe.raw('<label class="flex ic g2"><input type="checkbox" class="form-check-input" id="co-gst-on"' + (CO.gstDefaultOn ? ' checked' : '') + ' onchange="syncCOFromForm()"> <span>GST is ticked by default on new quotes</span></label>');   /* constants only */
-    return Safe.html`<div class="card"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
+    return Safe.html`<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
       <div class="gr2 g2">${fld('Invoice Prefix', 'co-ipfx', CO.invoicePrefix, 'CO.invoicePrefix=this.value', 'INV')}${fld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}</div>
       <div class="gr2 g2">${fld('Invoice due in (days)', 'co-due-days', CO.invoiceDueDays, 'syncCOFromForm()', '30')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
       ${gst}

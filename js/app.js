@@ -37,7 +37,7 @@ function rManageCompanies() {
       +(srv?'':'<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>')
     +'</div>'
     +'<div style="margin-bottom:16px">'+cards+'</div>'
-    +'<div class="card card-iso">'
+    +'<div class="o_card o_card_flush card-iso">'
       +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
       +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Invoices &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
     +'</div>'
@@ -600,7 +600,7 @@ function rManageUsers() {
       '<div><div class="pgt">User Management</div><div class="pgt-sub">'+USERS.length+' user'+(USERS.length!==1?'s':'')+' · manage access & roles</div></div>'+
       '<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>'+
     '</div>'+
-    '<div class="card" style="overflow:hidden"><div class="tbl-scroll">'+
+    '<div class="o_card o_card_flush" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table compact o_list_table"><thead><tr>'+
         '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
         '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
@@ -1440,7 +1440,7 @@ function rDash() {
   </div>` : ''}
 
   <!-- PIPELINE (compact, full width) -->
-  <div class="card mb4">
+  <div class="o_card o_card_flush mb4">
     <div class="card-hdr">
       <div class="card-hdr-title">Quote Pipeline</div>
       <div class="card-hdr-sub">${esc(fmtDate(today()))}</div>
@@ -1458,7 +1458,7 @@ function rDash() {
   <!-- QUICK START + RECENT QUOTES -->
   <div class="gr2 mb4 dash-row">
     <!-- Quick start -->
-    <div class="card p4">
+    <div class="o_card">
       <div class="sh mb3"><h2 class="sh-title">Quick Start</h2></div>
       <div class="flex col g2">
         <div>
@@ -1494,7 +1494,7 @@ function rDash() {
     </div>
 
     <!-- Recent Quotes -->
-    <div class="card">
+    <div class="o_card o_card_flush">
       <div class="card-hdr">
         <h2 class="card-hdr-title">Recent Quotes</h2>
         <button class="btn btn-secondary" onclick="go('quotes')">All quotes</button>
@@ -1523,7 +1523,7 @@ function rDash() {
   <!-- PRICE COVERAGE + ACTIVITY -->
   <div class="gr2 mb4 dash-row">
     <!-- Price Coverage -->
-    <div class="card p4">
+    <div class="o_card">
       <div class="sh mb3">
         <h2 class="sh-title">Price Coverage</h2>
         ${_userCan('edit_masters') ? `<button class="btn btn-secondary mh-auto" onclick="go('price')">Open</button>` : ''}
@@ -1545,7 +1545,7 @@ function rDash() {
     </div>
 
     <!-- Activity -->
-    <div class="card p4">
+    <div class="o_card">
       <div class="sh mb3"><h2 class="sh-title">Recent Activity</h2></div>
       <div class="act-scroll">
         ${(DB.activity&&DB.activity.length) ? (DB.activity||[]).slice(0,14).map(function(a){
@@ -1559,7 +1559,7 @@ function rDash() {
   </div>
 
   <!-- ANALYTICS: canvas charts, each with a table alternative -->
-  <div class="card">
+  <div class="o_card o_card_flush">
     <div class="card-hdr"><h2 class="card-hdr-title">Analytics</h2></div>
     <div class="card-body chart-grid">
       <div class="dash-chart-wrap">
@@ -2095,7 +2095,7 @@ function rPurchase() {
     var stCls = pur.void?'badge-neu':prog.status==='complete'?'badge-ok':prog.status==='pending'?'badge-neu':'badge-info';
     var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+pct+'%)';
     var pid = esc(pur.id);
-    return '<div class="card mb3'+(pur.void?' row-void':'')+'">'+
+    return '<div class="o_card o_card_flush mb3'+(pur.void?' row-void':'')+'">'+
       '<div class="pur-card-hdr">'+
         '<div class="f1">'+
           '<div class="flex ic g2 mb1">'+
@@ -2398,7 +2398,7 @@ function rInvoices() {
   '</div>';
 
   return '<div class="mod-wrap">'+kpiRow+tabs+toolbar+
-    '<div class="card"><div class="tbl-scroll">'+
+    '<div class="o_card o_card_flush"><div class="tbl-scroll">'+
       '<table class="mod-table cards inv-table o_list_table">'+
         '<thead><tr>'+
           '<th scope="col">Invoice #</th><th scope="col">Customer / Quote</th>'+
@@ -2450,9 +2450,9 @@ function _invDetailHtml(inv) {
       kv('Due date', (canAdmin&&!inv.void) ? '<input type="date" value="'+esc(inv.dueDate||'')+'" data-id="'+esc(id)+'" onchange="setInvDue(this.dataset.id,this.value)" aria-label="Due date (shown as '+esc(fmtDate(inv.dueDate)||'dd/mm/yyyy')+')">' : esc(fmtDate(inv.dueDate)||'—'))+
     '</div>'+
     '<div class="gr3 g2 mb4">'+
-      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
-      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Received</div><div class="mono amt-lg text-success">₹'+fmt2(v.paid)+'</div></div>'+
-      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Balance</div><div class="mono amt-lg '+(v.balance>0?'or':'text-success')+'">₹'+fmt2(v.balance)+'</div></div>'+
+      '<div class="o_card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
+      '<div class="o_card p3 tx-c"><div class="tx-xs tx-m">Received</div><div class="mono amt-lg text-success">₹'+fmt2(v.paid)+'</div></div>'+
+      '<div class="o_card p3 tx-c"><div class="tx-xs tx-m">Balance</div><div class="mono amt-lg '+(v.balance>0?'or':'text-success')+'">₹'+fmt2(v.balance)+'</div></div>'+
     '</div>'+
     '<div class="fw6 mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
@@ -2870,7 +2870,7 @@ function rProfile() {
   var logoPreview = _logoImg('profile') || _noLogoHtml();
   var _card = function(title, body) {
     // title: constant text; body: markup built from pFld() / literals below (every value went through esc() there)
-    return '<div class="card"><div class="card-hdr"><div class="card-hdr-title">'+Safe.raw(title)+'</div></div><div class="card-body flex col g3">'+Safe.raw(body)+'</div></div>';
+    return '<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">'+Safe.raw(title)+'</div></div><div class="card-body flex col g3">'+Safe.raw(body)+'</div></div>';
   };
 
   return '<div class="profile-wrap">'+
@@ -3525,7 +3525,7 @@ function custPickerHTML() {
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
-  return '<div class="card p4 mb3">'
+  return '<div class="o_card mb3">'
     + '<label class="form-label mb2" for="s1-cust">Customer</label>'
     + '<div class="flex ic g2">'
       + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
@@ -3574,7 +3574,7 @@ function rStep1(){
 
   var noMatch=_tQ&&!_boms.length;
   var cardsHtml=noMatch?
-    '<div class="card p4"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
+    '<div class="o_card"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
@@ -3603,7 +3603,7 @@ function rStep1(){
       '</div></div>';
   }).join('');
 
-  var addedListHtml='<div class="card p4 mb3">'+
+  var addedListHtml='<div class="o_card mb3">'+
     '<div class="flex ic jb mb2">'+
       '<div class="form-label ad-lbl">ADDED TO QUOTE</div>'+
       '<span class="badge badge-primary ad-cnt">'+BLD.boms.length+'</span>'+
@@ -3766,7 +3766,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   }).join('');
 
   var allSumHtml=BLD.boms.length>1?
-    '<div class="card p4 mt3 card-tint">'+
+    '<div class="o_card mt3 card-tint">'+
       '<div class="form-label mb2">All BOMs Combined</div>'+
       '<table class="mini-tbl">'+
         '<thead><tr>'+
@@ -3799,7 +3799,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   var canTpl=_userCan('edit_masters');   // saving a template changes the masters: admin and manager only
   return '<div class="bld-grid-2col">'+
     '<div>'+
-      '<div class="card p4 mb3">'+
+      '<div class="o_card mb3">'+
         '<div class="form-label mb2">Quotation Details</div>'+
         '<div class="gr3 g2 mb2 bld-hdr-grid">'+
           '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
@@ -3812,7 +3812,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '<div><label class="form-label" for="b-proj">Project / Site</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
-      '<div class="card">'+
+      '<div class="o_card o_card_flush">'+
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
@@ -3950,7 +3950,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
   }
 
   var chargesCard =
-      '<div class="card">'+
+      '<div class="o_card o_card_flush">'+
         '<div class="card-hdr"><div class="card-hdr-title">Charges &amp; Tax</div></div>'+
         '<div class="card-body">'+
           '<div class="gr2 g3 mb3">'+
@@ -3984,7 +3984,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
       '</div>';
 
   var customerCard =
-      '<div class="card">'+
+      '<div class="o_card o_card_flush">'+
         '<div class="card-hdr"><div class="card-hdr-title">Customer &amp; Terms</div></div>'+
         '<div class="card-body">'+
           '<div class="gr2 g3 mb3">'+
@@ -4027,7 +4027,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     /* ── LEFT COLUMN ── */
     '<div class="flex col g4">'+
 
-      '<div class="card">'+
+      '<div class="o_card o_card_flush">'+
         '<div class="card-hdr"><div class="card-hdr-title">All BOMs Combined</div></div>'+
         '<div class="tbl-x"><table class="s3-tbl">'+
           '<thead><tr>'+
@@ -4059,7 +4059,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 
     /* ── RIGHT: LIVE TOTAL PANEL ── */
     '<div class="s3-side">'+
-      '<div class="card card-tint p4">'+
+      '<div class="o_card card-tint">'+
         '<div class="card-hdr-title mb3">Quote Summary</div>'+
 
         (vc?
@@ -4214,7 +4214,7 @@ function rStep4() {
       '<tr class="s4-net"><td>NET PAYABLE</td><td class="mono tx-r">\u20b9'+fmtm(T.payable)+'</td></tr>'+
     '</table>';
 
-  return '<div class="card s4-card">'+
+  return '<div class="o_card o_card_flush s4-card">'+
     '<div class="s4-header">'+
       '<div class="flex ic jb wrap g3">'+
         '<div><div class="s4-co">'+esc(CO.name)+'</div>'+
@@ -4525,12 +4525,12 @@ function _quoteViewHtml(q) {
   var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built here (esc() on every value)
   var h = '<div class="flex ic g3 wrap mb3"><span class="mono inv-no">'+esc(q.qno)+'</span>'+stBadge('quote', q.status)+Safe.raw(isVoid?'':expiryBadge(q))+'</div>';
   if (isVoid) {
-    h += '<div class="card p3 mb3"><div class="fw6">Reason for voiding</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
+    h += '<div class="o_card p3 mb3"><div class="fw6">Reason for voiding</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
       (q.voidedBy||q.voidedAt?' &middot; '+esc(q.voidedBy||'')+(q.voidedAt?' '+esc(fmtDate(String(q.voidedAt).slice(0,10))):''):'')+'</div></div>';
   } else if (lock.locked) {
-    h += '<div class="card p3 mb3 tx-sm">'+esc(lock.message)+'</div>';
+    h += '<div class="o_card p3 mb3 tx-sm">'+esc(lock.message)+'</div>';
   } else if (!_canEditQuote(q)) {
-    h += '<div class="card p3 mb3 tx-sm">'+esc(q.status !== 'draft' ? 'Your role can edit draft quotes only.' : 'You can edit only the draft quotes you created.')+'</div>';
+    h += '<div class="o_card p3 mb3 tx-sm">'+esc(q.status !== 'draft' ? 'Your role can edit draft quotes only.' : 'You can edit only the draft quotes you created.')+'</div>';
   }
   h += '<div class="auto-grid auto-grid-160 mb4">'+
     kv('Customer', esc(q.customer||'—'))+
@@ -5679,7 +5679,7 @@ function showHowTo() {
 }
 
 function htSection(num, ico, title, desc, rows) {
-  return '<div class="card ht-sec">' +
+  return '<div class="o_card o_card_flush ht-sec">' +
     '<div class="card-hdr">' +
       '<span class="ht-num">' + esc(num) + '</span>' +
       '<span class="card-hdr-title grow">' + esc(title) + '</span>' +
@@ -5738,7 +5738,7 @@ function showQuickRef() {
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
       ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Saved to browser']],
     ].map(function(s){
-      return '<div class="card p3">' +
+      return '<div class="o_card p3">' +
         '<div class="fw6 mb2">' + esc(s[0]) + '</div>' +
         '<ul class="ref-list">' +
         s[1].map(function(item){

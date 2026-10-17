@@ -5,7 +5,7 @@
    * Facts come from js/masters.js, pricelist.js, customers.js, srv-customers.js, sales-utils.js and the invoice / purchase code of js/app.js. */
   if (!root.Info) return;
   /* label-like elements of these screens that the default selector list does not match (dialog section titles, key/value labels, small cards, one warning tag) */
-  if (root.Info.addSelectors) root.Info.addSelectors('.mo-section-title, .kv-l, .card.p4 > .tx-xs, .card.p3 > .tx-xs, .pay-form > .fw6, .pl-saved > .fw7, .pl-rl, .badge-warn, #mo-b .mod-table .badge-neu, .row-rev .badge');
+  if (root.Info.addSelectors) root.Info.addSelectors('.mo-section-title, .kv-l, .o_card:not(.o_card_flush) > .tx-xs, .pay-form > .fw6, .pl-saved > .fw7, .pl-rl, .badge-warn, #mo-b .mod-table .badge-neu, .row-rev .badge');
 
   var T = {};
   var NAME = 'The name shown in lists and dropdowns. Keep it short and clear; two entries of the same kind cannot have the same name.';

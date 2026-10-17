@@ -90,10 +90,12 @@ label:has(> .form-check-input) { font-weight: 400; color: var(--o-text); display
 .appl-seg-btn.on { background: var(--o-action-lt); color: var(--o-on-tint); box-shadow: inset 0 0 0 1px var(--o-action); }
 
 /* ═════════════ CARDS / SHEET: white, 1px border, radius 8, no shadow ═════════════ */
-.card, .dash-chart-wrap, .company-card {
+.dash-chart-wrap, .company-card {
   background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); box-shadow: none; }
-.card { overflow: hidden; }
-.card.p3 { padding: 12px; } .card.p4 { padding: 16px; }
+/* the package .o_card (padding 16) with the app's clipping; flush = header + body structure with no padding of its own, p3 = tight */
+.o_card { overflow: hidden; }
+.o_card_flush { padding: 0; }
+.o_card.p3 { padding: 12px; }
 .card-link { cursor: pointer; transition: border-color var(--dur); }
 .card-link:hover { border-color: var(--odoo-gray-400); }
 .card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; min-height: 40px; border-bottom: 1px solid var(--o-border); flex-shrink: 0; }
@@ -103,7 +105,7 @@ label:has(> .form-check-input) { font-weight: 400; color: var(--o-text); display
 .card-body { padding: 16px; }
 .mod-wrap { display: flex; flex-direction: column; gap: 16px; }
 
-.sh:not(.card) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sh:not(.o_card) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sh h3, .sh h2, .sh h4 { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); margin: 0; }
 
 .pgt, .page-title { font-size: var(--odoo-fs-h2); font-weight: 500; line-height: 1.2; color: var(--o-heading); margin-bottom: 4px; }
@@ -143,25 +145,25 @@ label:has(> .form-check-input) { font-weight: 400; color: var(--o-text); display
 .dash-chart-wrap { padding: 16px; }
 .dash-chart-title { font-size: var(--odoo-fs-h5); font-weight: 500; color: var(--o-heading); margin-bottom: 8px; }
 .dash-chart-wrap canvas { max-width: 100%; height: auto; }
-.gr2 > .card:has(> .pipeline) { display: flex; flex-direction: column; }
-.card > .pipeline { flex: 1; align-items: stretch; }
-.card > .pipeline .pipe { justify-content: center; }
+.gr2 > .o_card:has(> .pipeline) { display: flex; flex-direction: column; }
+.o_card > .pipeline { flex: 1; align-items: stretch; }
+.o_card > .pipeline .pipe { justify-content: center; }
 
 /* ═════════════ LIST VIEW (o_list_view): header 39.7 / row 40 / cell 8px 4.8px ═════════════ */
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-thead th, .mod-table th, .card table th, .iet th, .bom-t th, .pm-table th {
+thead th, .mod-table th, .o_card table th, .iet th, .bom-t th, .pm-table th {
   height: 39.7px; padding: 8px 4.8px; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--odoo-gray-700); text-transform: none; letter-spacing: 0;
   background: var(--o-surface); border-bottom: 1px solid var(--o-border); text-align: left; white-space: nowrap; vertical-align: middle; }
-tbody td, .mod-table td, .card table td, .bom-t td { padding: 8px 4.8px; font-size: 14px; line-height: 21px; border-bottom: 1px solid var(--o-border); color: var(--o-text); vertical-align: middle; }
+tbody td, .mod-table td, .o_card table td, .bom-t td { padding: 8px 4.8px; font-size: 14px; line-height: 21px; border-bottom: 1px solid var(--o-border); color: var(--o-text); vertical-align: middle; }
 tr > :first-child:is(th, td) { padding-left: 16px; }
 tr > :last-child:is(th, td) { padding-right: 16px; }
 tbody tr:last-child td { border-bottom: 1px solid var(--o-border); }
-.card tbody tr:last-child td, .rt-wrap tbody tr:last-child td { border-bottom: 0; }
-tbody tr.hov:hover td, .hov tr:hover td, .mod-table tbody tr:hover td, .card table tr[onclick]:hover td, tbody tr[onclick]:hover td, tbody tr[data-qid]:hover td, .bom-t tbody tr:hover td, .pm-table tr:hover td, .iet tr:hover td { background: var(--o-row-hover); }
+.o_card tbody tr:last-child td, .rt-wrap tbody tr:last-child td { border-bottom: 0; }
+tbody tr.hov:hover td, .hov tr:hover td, .mod-table tbody tr:hover td, .o_card table tr[onclick]:hover td, tbody tr[onclick]:hover td, tbody tr[data-qid]:hover td, .bom-t tbody tr:hover td, .pm-table tr:hover td, .iet tr:hover td { background: var(--o-row-hover); }
 tbody tr[onclick], tbody tr.hov, tbody tr[data-qid] { cursor: pointer; }
 .rt-wrap, .tbl-scroll, .pm-wrap, .pm { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
 .rt-wrap { background: var(--o-surface); border: 1px solid var(--o-border); border-radius: var(--r3); }
-.card .rt-wrap, .card .tbl-scroll { border: 0; border-radius: 0; }
+.o_card .rt-wrap, .o_card .tbl-scroll { border: 0; border-radius: 0; }
 th[onclick] { cursor: pointer; user-select: none; }
 th[onclick]:hover { color: var(--o-heading); }
 
@@ -555,7 +557,6 @@ input.disc-in.disc-on { border-bottom-color: var(--odoo-danger); color: var(--er
 
 /* ── company profile ── */
 .profile-wrap, .settings-wrap { max-width: 900px; }
-.settings-wrap .card { overflow: hidden; }
 .appl-rows > .appl-section-row:first-child { border-top: 0; }
 .profile-grid { align-items: start; }
 .prefix-grid { grid-template-columns: 140px 1fr; align-items: end; }
@@ -599,7 +600,7 @@ input.disc-in.disc-on { border-bottom-color: var(--odoo-danger); color: var(--er
 /* ── text that must not break the layout (Q4-5) ── */
 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 td.ell { max-width: 0; }
-.card, .tc, .kpi, .pipe, .pur-card-meta, .act-msg, .doc-item-name, .recent-nm, .tc-name, .tc-spec, .empty-sub { overflow-wrap: anywhere; }
+.o_card, .tc, .kpi, .pipe, .pur-card-meta, .act-msg, .doc-item-name, .recent-nm, .tc-name, .tc-spec, .empty-sub { overflow-wrap: anywhere; }
 table.fixed { table-layout: fixed; }
 .rt-wrap > table.fixed { min-width: 900px; }
 .rt-wrap > table.recent-tbl { min-width: 0; }

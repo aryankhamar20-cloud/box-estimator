@@ -140,8 +140,8 @@ input.doc-file { font-size: 12px; }
 .rt-stars .star-off { color: var(--o-text3); fill: none; }
 
 /* the package list table (.o_list_table) on the masters grids: cells that hold inputs stay compact (the 40px row height comes from the package row) */
-/* the legacy `.card table th` rule (components.css) ties the package header rule and wins: keep the package weight */
-.card table.o_list_table thead th { font-weight: 400; }
+/* the legacy `.o_card table th` rule (components.css) ties the package header rule and wins: keep the package weight */
+.o_card table.o_list_table thead th { font-weight: 400; }
 table.o_list_table.iet tbody td { padding: 4px 4.8px; }
 table.o_list_table.iet tbody tr > td:first-child { padding-left: 16px; }
 table.o_list_table.iet tbody tr > td:last-child { padding-right: 16px; }

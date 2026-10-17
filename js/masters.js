@@ -478,7 +478,7 @@ function _brandRows() {
 }
 function rMBrands() {
   var r = _brandRows();
-  return '<div class="card" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Brands</span>' +
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Brands</span>' +
     '<span class="badge badge-secondary">' + DB.brands.length + ' total</span><span class="badge badge-success">' + DB.brands.filter(function (b) { return b.on; }).length + ' active</span></div></div>' +
     '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
       '<input id="br-search" aria-label="Search brands" placeholder="Search brand name or note…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
@@ -699,7 +699,7 @@ function _prodRows() {
 }
 function rMProds() {
   var r = _prodRows();
-  return '<div class="card" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-secondary">' + DB.products.length + ' items</span></div></div>' +
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-secondary">' + DB.products.length + ' items</span></div></div>' +
     '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
       '<input id="pr-search" aria-label="Search products" placeholder="Search product name, spec or size…" value="' + Safe.esc(prodSearch) + '" oninput="mFilterInput(\'prod\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
       '<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
@@ -798,7 +798,7 @@ function _bomListHtml() {
   var list = _bomFiltered();
   if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<button class="btn btn-secondary mt3" onclick="bomSearch=\'\';_bomTagFilter=\'\';go(\'masters\')">Clear filters</button>' : '') + '</div>';
   return '<div class="flex ic jb mb2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + ' templates · select a row to expand</div></div>' +
-    '<div class="card" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = 0;
       items.forEach(function (i) { var r = tmplRate(i); if (!r) unpriced++; cost += round2((+i.qty || 0) * (r || 0)); });
