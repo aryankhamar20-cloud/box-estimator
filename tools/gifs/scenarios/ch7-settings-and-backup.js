@@ -7,8 +7,8 @@ scenario('ch7-settings-and-backup', {
 }, async ctx => {
   const { r, page, A, sleep } = ctx;
   await r.caption('Step 1: open Configuration > Settings (Admin only)');
-  await r.click('.o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 700 });
-  await r.click('.o-dd-item[data-page="settings"]', { hold: 1200 });
+  await r.click('.dropdown[data-pages~="users"] .o_nav_entry', { hold: 700 });
+  await r.click('.dropdown-item[data-page="settings"]', { hold: 1200 });
   await r.wait(800);
   await r.caption('Step 2: there is no Save button: every change is saved as soon as you make it');
   await r.hold(2600);

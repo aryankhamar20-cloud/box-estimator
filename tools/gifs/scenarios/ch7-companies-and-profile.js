@@ -19,8 +19,8 @@ scenario('ch7-companies-and-profile', {
   const { r, page, A, sleep } = ctx;
   const logo = makeLogo();
   await r.caption('Step 1: open Configuration > Companies (Admin only)');
-  await r.click('.o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 700 });
-  await r.click('.o-dd-item[data-page="companies"]', { hold: 1200 });
+  await r.click('.dropdown[data-pages~="users"] .o_nav_entry', { hold: 700 });
+  await r.click('.dropdown-item[data-page="companies"]', { hold: 1200 });
   await r.wait(800);
   await r.caption('Step 2: each company has its own quotes, customers, prices and profile. The current one is marked');
   await r.hold(2800);
@@ -41,8 +41,8 @@ scenario('ch7-companies-and-profile', {
   await A(() => go('quotes')); await sleep(1000);
   await r.hold(2600);
   await r.caption('Step 8: open Configuration > Company Profile to fill in the letterhead');
-  await r.click('.o-menu-item[data-pages~="users"] .o-menu-btn', { hold: 600 });
-  await r.click('.o-dd-item[data-page="profile"]', { hold: 1200 });
+  await r.click('.dropdown[data-pages~="users"] .o_nav_entry', { hold: 600 });
+  await r.click('.dropdown-item[data-page="profile"]', { hold: 1200 });
   await r.wait(800);
   await r.caption('Step 9: type the tagline, GSTIN, address, phone and e-mail (they print on every quote)');
   await r.type('#co-tag', 'Clean energy for homes', { hold: 300 });
