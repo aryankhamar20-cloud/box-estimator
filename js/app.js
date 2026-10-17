@@ -1335,7 +1335,7 @@ function _osbHtml(cfg) {
       '>'+
       (val?'<button type="button" class="osb-btn osb-btn-x" title="Clear" aria-label="Clear search" onclick="'+Safe.raw(cfg.onClear)+'">×</button>':'') +
       (dropdown?'<div class="osb-divider"></div><button type="button" class="osb-btn" id="'+esc(id)+'-dd-btn" '+
-        'onfocus="if(this.matches(\':focus-visible\')){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'}" '+
+        'onfocus="if(!this.matches||this.matches(\':focus-visible\')){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'}" '+
         'onclick="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=dd.style.display===\'none\'?\'block\':\'none\'">'+
         '<svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M6 10h8M9 14h2"/></svg> Filters'+
       '</button>':'') +

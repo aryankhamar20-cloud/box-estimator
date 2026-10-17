@@ -102,3 +102,7 @@
 .o_auth_pass .form-control { padding-right: 64px; }
 .o_auth form .btn-primary { margin-top: 8px; }
 [hidden].invalid-feedback, [hidden].form-text, .alert[hidden] { display: none; }
+
+/* a badge and its (i) icon stay on one line, whatever the width of the table column */
+.badge + .o_info_btn, .o_tag + .o_info_btn { margin-left: 2px; }
+td:has(> .badge + .o_info_btn), td:has(> .o_tag + .o_info_btn) { white-space: nowrap; }
