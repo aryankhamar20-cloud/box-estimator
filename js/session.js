@@ -499,11 +499,11 @@
     var me = selfId();
     var hasSignIn = usersCache.some(function (u) { return Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at'); });      /* the list may or may not carry it: no column, no "Invited" guess without it */
     var rows = usersCache.map(function (u) {
-      var status = !u.is_active ? Safe.raw('<span class="badge badge-neu">Deactivated</span>')
-        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-ok">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
-      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="tag">${n}</span> `; });
+      var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary">Deactivated</span>')
+        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
+      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
-        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="tag">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
         <td class="ph-hide"><span class="badge">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
@@ -722,7 +722,7 @@
       var n = c.members;       /* null/undefined: the user list was not available */
       var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
       var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
-        : (isCur ? Safe.raw('<span class="tag srv-current">Current</span>')
+        : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current">Current</span>')
           : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
       return Safe.html`<div class="company-card${isCur ? ' active' : ''}${c.archived ? ' is-archived' : ''}" data-cid="${c.id}">
         <div class="company-avatar">${SafeUI.initials(c.name)}</div>

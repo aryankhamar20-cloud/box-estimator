@@ -1106,7 +1106,7 @@ function openTmplPicker(){
             '<span class="tp-card-cat">'+esc(t.cat)+'</span>'+
             '<span class="tp-card-name">'+esc(t.n)+'</span>'+
             '<span class="tp-card-spec">'+esc(t.specs||'')+'</span>'+
-            '<span class="tp-card-cost">'+(_userCan('view_cost')?'₹'+fmt(cost):'')+(mp?' <span class="tR tx-xs">('+mp+' unpriced)</span>':'')+'</span>'+
+            '<span class="tp-card-cost">'+(_userCan('view_cost')?'₹'+fmt(cost):'')+(mp?' <span class="text-danger tx-xs">('+mp+' unpriced)</span>':'')+'</span>'+
           '</button>';
         }).join('')+'</div></div>';
     }).join('');
@@ -1372,10 +1372,10 @@ function rDash() {
 
   var pipe = [
     {k:'draft',    l:'Draft',    c:St.draft.count,    v:St.draft.value,    cls:'tx-m'},
-    {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     cls:'tB'},
-    {k:'won',      l:'Won (not yet invoiced)', c:St.won.count,      v:St.won.value,      cls:'tT'},
-    {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     cls:'tR'},
-    {k:'invoiced', l:'Invoiced', c:invCount,    v:invTotal,          cls:'tP'}
+    {k:'sent',     l:'Sent',     c:St.sent.count,     v:St.sent.value,     cls:'text-info'},
+    {k:'won',      l:'Won (not yet invoiced)', c:St.won.count,      v:St.won.value,      cls:'text-success'},
+    {k:'lost',     l:'Lost',     c:St.lost.count,     v:St.lost.value,     cls:'text-danger'},
+    {k:'invoiced', l:'Invoiced', c:invCount,    v:invTotal,          cls:'text-primary'}
   ];
   var recent = _liveQuotes().slice().sort(function(a,b){
     var x = String(b.updatedAt||b.savedAt||b.date||''), y = String(a.updatedAt||a.savedAt||a.date||'');
@@ -1509,7 +1509,7 @@ function rDash() {
         </tr></thead>
         <tbody class="hov">
           ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
-            '<td><span class="mono fw6 tx-A">'+esc(q.qno)+'</span></td>'+
+            '<td><span class="mono fw6 text-primary">'+esc(q.qno)+'</span></td>'+
             '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
             '<td class="mono tx-r fw6">₹'+fmt(invoiceAmountFor(q))+'</td>'+
             '<td>'+stBadge('quote',q.status)+'</td>'+
@@ -1726,7 +1726,7 @@ function rQuotes() {
     var isVoid = q.status === 'void';
     var statusCell;
     if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
-      statusCell = '<select class="tag '+Safe.attr(Object.prototype.hasOwnProperty.call(ST_COL,q.status)?ST_COL[q.status]:'st-draft')+'" aria-label="Status of '+esc(q.qno)+'" data-id="'+esc(q.id)+'" '+
+      statusCell = '<select class="status-select '+Safe.attr(Object.prototype.hasOwnProperty.call(ST_COL,q.status)?ST_COL[q.status]:'st-draft')+'" aria-label="Status of '+esc(q.qno)+'" data-id="'+esc(q.id)+'" '+
         'onchange="updQSt(this.dataset.id,this.value)">'+
         EDITABLE_STATUSES.map(function(s){return '<option value="'+esc(s)+'"'+(q.status===s?' selected':'')+'>'+esc(stLabel(s))+'</option>';}).join('')+
         '</select>';
@@ -1749,12 +1749,12 @@ function rQuotes() {
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
     return '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
-      '<td class="cr-no"><span class="mono fw6 tx-A'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
+      '<td class="cr-no"><span class="mono fw6 text-primary'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
       '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(q.project||'')+'">'+esc(q.project||'')+'</div></td>'+
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
       '<td class="mono tx-r fw6 cr-am">₹'+fmtm(invoiceAmountFor(q))+'</td>'+
-      (viewCost?'<td class="mono tx-r tA cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
+      (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
       '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?(q.discType==='amount'?'₹'+esc(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
       '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
@@ -2099,15 +2099,15 @@ function rPurchase() {
       '<div class="pur-card-hdr">'+
         '<div class="f1">'+
           '<div class="flex ic g2 mb1">'+
-            '<span class="mono fw6 tA">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':'')+
+            '<span class="mono fw6 text-primary">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':'')+
             '<span class="badge badge-secondary">'+items.length+' items</span>'+
             '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+
           '</div>'+
           '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc(pur.title||'—')+' · '+esc(fmtDate(pur.date)||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
           '<div class="pur-progress">'+
             '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>'+
-            '<span class="tx-xs fw6 '+(pct===100?'tT':pct===0?'tx-m':'tA')+'">'+rcvd+'/'+items.length+' received</span>'+
-            (viewCost?'<span class="mono fw6 tT mh-auto">₹'+fmtm(tc)+'</span>':'')+
+            '<span class="tx-xs fw6 '+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+'">'+rcvd+'/'+items.length+' received</span>'+
+            (viewCost?'<span class="mono fw6 text-success mh-auto">₹'+fmtm(tc)+'</span>':'')+
           '</div>'+
         '</div>'+
         '<div class="act-btns shrink">'+
@@ -2139,7 +2139,7 @@ function rPurchase() {
           '</tr>';
         }).join('')+
         (viewCost?'<tr class="tot-row"><td colspan="6" class="tx-r">Total</td>'+
-          '<td class="td-num fw6 tA">₹'+fmtm(tc)+'</td><td colspan="2"></td></tr>':'')+
+          '<td class="td-num fw6 text-primary">₹'+fmtm(tc)+'</td><td colspan="2"></td></tr>':'')+
         '</tbody>'+
       '</table></div>'+
     '</div>';
@@ -2377,7 +2377,7 @@ function rInvoices() {
     if (canAdmin && (v.status==='unpaid'||v.status==='partial')) ial.push({i:'check',l:'Mark paid (full balance)',f:'markInvoicePaid',c:'',t:'Mark Paid'});
     ial.push({i:'print',l:'Print invoice',f:'printInv'});
     return '<tr class="cr'+(inv.void?' row-void':'')+'" tabindex="0" role="link" onclick="openInvoice(this.dataset.id)" data-id="'+id+'">'+
-      '<td class="cr-no"><span class="mono fw6 tx-A'+(inv.void?' tx-strike':'')+'">'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(fmtDate(inv.date)||'')+'</div></td>'+
+      '<td class="cr-no"><span class="mono fw6 text-primary'+(inv.void?' tx-strike':'')+'">'+esc(inv.no||inv.id)+'</span><div class="tx-xs tx-m">'+esc(fmtDate(inv.date)||'')+'</div></td>'+
       '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(icu)+'">'+esc(icu)+'</div><div class="tx-xs tx-m ell" title="'+esc(isub)+'">'+esc(isub)+'</div></td>'+
       '<td class="td-num fw6 cr-am">₹'+fmt2(inv.amount||0)+'</td>'+
       '<td class="td-num cr-pd">₹'+fmt2(v.paid)+'</td>'+
@@ -2421,7 +2421,7 @@ function _invDetailHtml(inv) {
   var pays = (inv.payments||[]).map(function(p){
     var rev = SalesUtils.isReversal(p), reversed = !rev && !!SalesUtils.reversalOf(inv, p);
     var tag = rev ? ' <span class="badge badge-danger">Reversal</span>' : reversed ? ' <span class="badge badge-secondary">Reversed</span>' : '';
-    var amtCls = rev ? ' tR' : reversed ? ' tx-strike op60' : '';
+    var amtCls = rev ? ' text-danger' : reversed ? ' tx-strike op60' : '';
     return '<tr'+(rev?' class="row-rev"':'')+'>'+
       '<td>'+esc(fmtDate(p.date)||'')+'</td><td>'+esc(p.mode||'')+tag+'</td><td class="tx-sm">'+esc(p.note||'')+'</td>'+
       '<td class="td-num fw6'+amtCls+'">'+(rev?'−':'')+'₹'+fmt2(Math.abs(+p.amount||0))+'</td>'+
@@ -2451,8 +2451,8 @@ function _invDetailHtml(inv) {
     '</div>'+
     '<div class="gr3 g2 mb4">'+
       '<div class="card p3 tx-c"><div class="tx-xs tx-m">Invoice amount</div><div class="mono amt-lg">₹'+fmt2(inv.amount)+'</div></div>'+
-      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Received</div><div class="mono amt-lg tT">₹'+fmt2(v.paid)+'</div></div>'+
-      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Balance</div><div class="mono amt-lg '+(v.balance>0?'or':'tT')+'">₹'+fmt2(v.balance)+'</div></div>'+
+      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Received</div><div class="mono amt-lg text-success">₹'+fmt2(v.paid)+'</div></div>'+
+      '<div class="card p3 tx-c"><div class="tx-xs tx-m">Balance</div><div class="mono amt-lg '+(v.balance>0?'or':'text-success')+'">₹'+fmt2(v.balance)+'</div></div>'+
     '</div>'+
     '<div class="fw6 mb2">Payments ('+(inv.payments||[]).length+')</div>'+
     ((inv.payments||[]).length ?
@@ -3085,7 +3085,7 @@ function refreshProfileStatus() {
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
     el.textContent = saved ? 'Profile saved to browser' : 'Not yet saved \u2014 click Save Profile';
-    el.classList.toggle('tT', saved); el.classList.toggle('tA', !saved); el.classList.remove('tx-m');
+    el.classList.toggle('text-success', saved); el.classList.toggle('text-primary', !saved); el.classList.remove('tx-m');
   }
 }
 
@@ -3434,8 +3434,8 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
       '<td class="tx-c fw6">'+esc(String(it.qty))+'</td>'+
       '<td class="mono tx-r tx-m">\u20b9'+fmtm(li.unitCost)+'</td>'+
       '<td class="mono tx-r fw6">\u20b9'+fmtm(li.cost)+'</td>'+
-      '<td class="tx-c tA">'+Safe.num(li.markup,0)+'%</td>'+
-      '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(li.amount)+'</td>'+
+      '<td class="tx-c text-primary">'+Safe.num(li.markup,0)+'%</td>'+
+      '<td class="mono tx-r fw6 text-success">\u20b9'+fmtm(li.amount)+'</td>'+
     '</tr>';
   }).join('');
 
@@ -3451,8 +3451,8 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
         '<th scope="col" class="tx-c w40">Qty</th>'+
         '<th scope="col" class="tx-r w80">Cost rate \u20b9</th>'+
         '<th scope="col" class="tx-r w90">Cost \u20b9</th>'+
-        '<th scope="col" class="tx-c w55 tA">Markup%</th>'+
-        '<th scope="col" class="tx-r w90 tT">Sell \u20b9</th>'+
+        '<th scope="col" class="tx-c w55 text-primary">Markup%</th>'+
+        '<th scope="col" class="tx-r w90 text-success">Sell \u20b9</th>'+
       '</tr></thead>'+
       '<tbody>'+rows+'</tbody>'+
       '<tfoot>'+
@@ -3460,8 +3460,8 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
           '<td colspan="4">TOTAL (1 box)</td>'+
           '<td class="tx-r tx-xs tx-m">'+items.length+' items</td>'+
           '<td class="mono tx-r">\u20b9'+fmtm(totalCost)+'</td>'+
-          '<td class="tx-c tA">'+mkPct+'%</td>'+
-          '<td class="mono tx-r tT">\u20b9'+fmtm(totalSell)+'</td>'+
+          '<td class="tx-c text-primary">'+mkPct+'%</td>'+
+          '<td class="mono tx-r text-success">\u20b9'+fmtm(totalSell)+'</td>'+
         '</tr>'+
       '</tfoot>'+
     '</table>'+
@@ -3679,7 +3679,7 @@ function s1Preview(tmplId){
       '<td class="tx-xs tx-m">'+(p?esc(p.spec):'')+'</td>'+
       '<td class="tx-sm">'+(b?esc(b.n):esc(it.bid))+'</td>'+
       '<td class="tx-c">'+esc(String(it.qty))+'</td>'+
-      (vc?'<td class="mono tx-r'+(r===0?' tR':'')+'">'+(r===0?'\u2014':'\u20b9'+fmtm(r))+'</td>'+
+      (vc?'<td class="mono tx-r'+(r===0?' text-danger':'')+'">'+(r===0?'\u2014':'\u20b9'+fmtm(r))+'</td>'+
       '<td class="mono tx-r fw6">\u20b9'+fmtm(round2(it.qty*r))+'</td>':'')+
     '</tr>';
   }).join('');
@@ -3759,7 +3759,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
         (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix" aria-label="Reset the rate to the price matrix">'+svgIcon('refresh',13)+'</button>':'')+
       '</div></td>':'')+
-      '<td class="mono tx-r tT bom-sell" id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(rowSell)+'</td>'+
+      '<td class="mono tx-r text-success bom-sell" id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(rowSell)+'</td>'+
       '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
       '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')">\u00d7</button></td>'+
     '</tr>';
@@ -3783,15 +3783,15 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
             '</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bom.items.length,0)+'</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bomQty,1)+'</td>'+
-            (_userCan('view_cost')?'<td class="tx-r tA">'+Safe.num(bmg,0)+'%</td>'+
+            (_userCan('view_cost')?'<td class="tx-r text-primary">'+Safe.num(bmg,0)+'%</td>'+
             '<td class="mono tx-r tx-m">\u20b9'+fmtm(bs.cost)+'</td>':'')+
-            '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(bs.sell)+'</td>'+
+            '<td class="mono tx-r fw6 text-success">\u20b9'+fmtm(bs.sell)+'</td>'+
           '</tr>';
         }).join('')+
         '<tr class="mini-tot">'+
           '<td colspan="'+(_userCan('view_cost')?4:3)+'">Combined Total</td>'+
           (_userCan('view_cost')?'<td class="mono tx-r">\u20b9'+fmtm(all.totalCost)+'</td>':'')+
-          '<td class="mono tx-r tT">\u20b9'+fmtm(all.totalSell)+'</td>'+
+          '<td class="mono tx-r text-success">\u20b9'+fmtm(all.totalSell)+'</td>'+
         '</tr>'+
       '</tbody></table></div>':
     '';
@@ -3843,7 +3843,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
       (BLD.boms.length>1?'<div class="alert alert-info mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
-      '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v tx-T fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
+      '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" class="form-check-input" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
@@ -3932,12 +3932,12 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             'title="BOM markup % on cost" aria-label="BOM markup percent" '+
             'onchange="setBomMargin('+i+',this.value)" '+
             'onclick="event.stopPropagation()">'+
-          '<span class="tA fw6">%</span>'+
+          '<span class="text-primary fw6">%</span>'+
         '</div>'+
       '</td>'+
       '<td class="mono tx-r tx-m" id="s3-bom-ucost-'+i+'">\u20b9'+fmtm(bs.unitCost)+'</td>':'')+
       '<td class="mono tx-r" id="s3-bom-usell-'+i+'">\u20b9'+fmtm(bs.unitSell)+'</td>'+
-      '<td class="mono tx-r fw6 tT" id="s3-bom-sell-'+i+'">\u20b9'+fmtm(bs.sell)+'</td>'+
+      '<td class="mono tx-r fw6 text-success" id="s3-bom-sell-'+i+'">\u20b9'+fmtm(bs.sell)+'</td>'+
     '</tr>';
   }).join('');
 
@@ -3970,13 +3970,13 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
               '<option value="percent"'+(BLD.discType==='amount'?'':' selected')+'>% of BOM subtotal</option>'+
               '<option value="amount"'+(BLD.discType==='amount'?' selected':'')+'>\u20b9 amount</option>'+
             '</select>'+
-            '<span id="s3-disc" class="mono fw6 tR mh-auto">\u2014</span>'+
+            '<span id="s3-disc" class="mono fw6 text-danger mh-auto">\u2014</span>'+
           '</div>'+
           '<div class="gst-box">'+
             '<div class="flex ic g2">'+
               '<input type="checkbox" class="form-check-input" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)">'+
               '<label for="s3-gst" id="s3-gst-lbl">'+esc(gstLabel())+'</label>'+
-              '<span class="mono fw6 tA mh-auto" id="sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
+              '<span class="mono fw6 text-primary mh-auto" id="sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
             '<div class="tx-xs tx-m mt1" id="s3-gst-note">'+esc(gstNoteText())+'</div>'+
           '</div>'+
@@ -4047,7 +4047,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '</tbody>'+
           '<tfoot><tr class="s3-foot">'+
             '<td colspan="'+(ncols-1)+'">BOM Subtotal (before freight, other, discount, GST)</td>'+
-            '<td class="mono tx-r tT" id="s3-sell-total">\u20b9'+fmtm(T.subtotal)+'</td>'+
+            '<td class="mono tx-r text-success" id="s3-sell-total">\u20b9'+fmtm(T.subtotal)+'</td>'+
           '</tr></tfoot>'+
         '</table></div>'+
       '</div>'+
@@ -4067,20 +4067,20 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div class="form-label mb2">Default Markup % (quote-level, on cost)</div>'+
           '<div class="flex ic g2">'+
             '<input type="range" id="mg-rng" class="grow rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
-            '<div class="mg-val tA" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
+            '<div class="mg-val text-primary" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
           '</div>'+
           '<div class="tx-xs tx-m mt1">Applies to BOMs with no markup of their own</div>'+
         '</div>':'')+
 
         '<div class="s3-panel">'+
           (vc?'<div class="sum-line"><span class="tx-m">Total Landing (cost)</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
-          '<div class="sum-line"><span class="tx-m">Markup earned</span><span class="mono fw6 tA" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
+          '<div class="sum-line"><span class="tx-m">Markup earned</span><span class="mono fw6 text-primary" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
           '<div class="sum-sep"></div>':'')+
           '<div class="sum-line"><span class="tx-m">BOM subtotal</span><span class="mono fw6" id="s3-sub">\u20b9'+fmtm(T.subtotal)+'</span></div>'+
           sumRow('s3p-fr','+ Freight','',T.freight>0,'\u20b9'+fmtm(T.freight))+
           sumRow('s3p-oth','+ Other charges','',T.other>0,'\u20b9'+fmtm(T.other))+
-          sumRow('s3p-disc','\u2212 Discount','tR',T.discount>0,'\u2212\u20b9'+fmtm(T.discount))+
-          '<div class="sum-line sum-line-top"><span class="fw6 tT">Selling (ex-GST)</span><span class="mono fw6 tT" id="s3-sell">\u20b9'+fmtm(T.taxable)+'</span></div>'+
+          sumRow('s3p-disc','\u2212 Discount','text-danger',T.discount>0,'\u2212\u20b9'+fmtm(T.discount))+
+          '<div class="sum-line sum-line-top"><span class="fw6 text-success">Selling (ex-GST)</span><span class="mono fw6 text-success" id="s3-sell">\u20b9'+fmtm(T.taxable)+'</span></div>'+
           '<div class="sum-line"><span class="tx-m" id="sg2-l">'+(BLD.gst?'+ GST @ '+Safe.num(T.gstRate,0)+'%':'GST: not added')+'</span><span class="mono" id="sg2">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'\u2014')+'</span></div>'+
           sumRow('s3p-ro','Round off','',T.roundOff!==0,(T.roundOff>0?'+':'\u2212')+'\u20b9'+fmtm(Math.abs(T.roundOff)))+
         '</div>'+
@@ -4162,7 +4162,7 @@ function rStep4() {
         '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="badge badge-primary">\u00d7 '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
         '<div class="mono tx-sm tx-m">'+Safe.num(bs.bom.items.length,0)+' items'+
           (vc?' \u00b7 Cost \u20b9'+fmtm(bs.cost):'')+
-          ' \u00b7 '+(multi?'\u20b9'+fmtm(bs.unitSell)+' \u00d7 '+Safe.num(bs.bomQty,1)+' = ':'')+'<b class="tT">\u20b9'+fmtm(bs.sell)+'</b></div>'+
+          ' \u00b7 '+(multi?'\u20b9'+fmtm(bs.unitSell)+' \u00d7 '+Safe.num(bs.bomQty,1)+' = ':'')+'<b class="text-success">\u20b9'+fmtm(bs.sell)+'</b></div>'+
       '</div>';
     var rows = bs.rows.map(function(r, i){
       var p = gPr(r.pid), b = gB(r.bid);
@@ -4174,7 +4174,7 @@ function rStep4() {
         '<td class="tx-c fw6">'+esc(String(r.qty))+'</td>'+
         (vc?'<td class="mono tx-r">\u20b9'+fmtm(r.rate)+'</td>':'')+
         '<td class="mono tx-r">\u20b9'+fmtm(r.unitSell)+'</td>'+
-        '<td class="mono tx-r fw6 tT">\u20b9'+fmtm(r.sell)+'</td>'+
+        '<td class="mono tx-r fw6 text-success">\u20b9'+fmtm(r.sell)+'</td>'+
       '</tr>';
     }).join('');
     return header+
@@ -4221,7 +4221,7 @@ function rStep4() {
           '<div class="tx-sm tx-m">'+esc(CO.tagline)+' \u00b7 '+esc((CO.address||'').split(',')[0])+'</div></div>'+
         '<div class="tx-r">'+
           '<div class="s4-doc">QUOTATION</div>'+
-          '<div class="mono tA">'+esc(BLD.qno||'(new)')+'</div>'+
+          '<div class="mono text-primary">'+esc(BLD.qno||'(new)')+'</div>'+
           '<div class="tx-sm tx-m">'+esc(fmtDate(BLD.date))+'</div>'+
         '</div>'+
       '</div>'+
@@ -4548,7 +4548,7 @@ function _quoteViewHtml(q) {
       '<td class="td-c mono">'+Safe.num(L.qty,1)+'</td>'+
       '<td class="td-num">₹'+fmtm(L.unitSell)+'</td>'+
       '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
-      (viewCost?'<td class="td-num tA">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
+      (viewCost?'<td class="td-num text-primary">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
   }).join('');
   h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
     '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Markup</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -4895,7 +4895,7 @@ function _printSelectorOpen(view) {
         '<div class="tx-sm tx-m">' + (b.items||[]).length + ' components' +
           (b.specs ? ' \xb7 ' + esc(b.specs) : '') + '</div>' +
       '</div>' +
-      '<span class="mono fw6 tT shrink">\u20b9' + fmtm(L.amount) + '</span>' +
+      '<span class="mono fw6 text-success shrink">\u20b9' + fmtm(L.amount) + '</span>' +
     '</label>';
   }).join('');
 
@@ -5288,7 +5288,7 @@ function gSearch(q, filter) {
           type: 'quote', id: q.id,
           title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
           sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(invoiceAmountFor(q)),
-          tag: q.status, tagClass: {draft:'',sent:'tB',won:'tT',lost:'tR',invoiced:'tA',void:''}[q.status]||'',
+          tag: q.status, tagClass: {draft:'',sent:'text-info',won:'text-success',lost:'text-danger',invoiced:'text-primary',void:''}[q.status]||'',
           icon: 'doc',
           action: function(id){ return function(){ openQuote(id); }; }(q.id)
         });
@@ -5306,7 +5306,7 @@ function gSearch(q, filter) {
           type: 'invoice', id: inv.id,
           title: (inv.no||'Invoice') + ' \u2014 ' + (inv.customer||'No customer'),
           sub: (inv.qno||'') + ' \u00b7 \u20b9' + fmt2(inv.amount) + (v.status === 'void' ? ' \u00b7 void' : ' \u00b7 balance \u20b9' + fmt2(v.balance)),
-          tag: v.overdue ? 'overdue' : v.status, tagClass: {paid:'tT',partial:'tB',unpaid:'tA',overdue:'tR',void:''}[v.overdue?'overdue':v.status]||'',
+          tag: v.overdue ? 'overdue' : v.status, tagClass: {paid:'text-success',partial:'text-info',unpaid:'text-primary',overdue:'text-danger',void:''}[v.overdue?'overdue':v.status]||'',
           icon: 'invoice', action: function(id){ return function(){ go('invoices'); openInvoice(id); }; }(inv.id)
         });
       }
@@ -5323,7 +5323,7 @@ function gSearch(q, filter) {
           type: 'bom', id: b.id,
           title: b.n,
           sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + ' items' + (_canViewCost() ? ' \u00b7 \u20b9' + fmt(cost) : ''),
-          tag: b.cat, tagClass: 'tA',
+          tag: b.cat, tagClass: 'text-primary',
           icon: 'box',
           action: function(bid){ return function(){ showBomBreakdown(bid); }; }(b.id)
         });
@@ -5357,7 +5357,7 @@ function gSearch(q, filter) {
           type: 'brand', id: b.id,
           title: b.n,
           sub: b.cat + (b.note?' \u00b7 '+b.note:'') + (b.on?'':' \u00b7 Inactive'),
-          tag: b.on?'Active':'Off', tagClass: b.on?'tT':'tR',
+          tag: b.on?'Active':'Off', tagClass: b.on?'text-success':'text-danger',
           icon: 'tag',
           action: function(){ mTab='brands'; go('masters'); }
         });
@@ -5375,7 +5375,7 @@ function gSearch(q, filter) {
           type:'customer',id:cust.id,
           title:cust.name+(cust.firm?' — '+cust.firm:''),
           sub:(cust.city||'')+(cust.phone?' · '+cust.phone:'')+(qc?' · '+qc+' quote'+(qc!==1?'s':''):''),
-          tag:'Customer',tagClass:'tB',
+          tag:'Customer',tagClass:'text-info',
           icon:'customer',
           action:function(){go('customers');}
         });
@@ -5395,7 +5395,7 @@ function gSearch(q, filter) {
             type: 'price',
             title: p.n + ' \u2014 ' + b.n,
             sub: p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[key]),
-            tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'tT',
+            tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'text-success',
             icon: 'rupee',
             action: function(pf){ return function(){ pmFilter = pf; go('price'); }; }(p.n)
           });
@@ -6045,7 +6045,7 @@ function rExpiryAlerts() {
   var exp = getExpiringQuotes();
   if (!exp.length) return '';
   return '<div class="alert alert-danger mb4" role="status">' +
-    '<div class="flex ic g2 mb2 tR">'+svgIcon('alert',18)+
+    '<div class="flex ic g2 mb2 text-danger">'+svgIcon('alert',18)+
     '<span class="fw6">' + exp.length + ' Quote' + (exp.length>1?'s':'')+
     ' expiring soon</span></div>' +
     '<div class="flex col g1">' +
@@ -6053,7 +6053,7 @@ function rExpiryAlerts() {
       var d = quoteExpireDays(q);
       return '<div class="flex ic jb tx-sm">'+
         '<span class="fw6">'+esc(q.qno)+' \u2014 '+esc(q.customer||'\u2014')+'</span>'+
-        '<span class="tR fw6">'+(d===0?'Expires today':Safe.num(d,0)+'d left')+'</span>'+
+        '<span class="text-danger fw6">'+(d===0?'Expires today':Safe.num(d,0)+'d left')+'</span>'+
       '</div>';
     }).join('') +
     (exp.length>5?'<div class="tx-xs tx-m">\u2026and '+(exp.length-5)+' more</div>':'')+
@@ -6430,13 +6430,13 @@ function showMarginOptimizer() {
   var body =
     '<div class="mb4">' +
       '<div class="tx-sm tx-m mb1">Cost Base: <span class="amt fw6 tx-body">\u20b9'+fmtm(now.cost)+'</span></div>' +
-      '<div class="tx-sm tx-m">Current Markup: <span class="amt fw6 tA" id="mo-cur-m">'+Safe.num(_moStart,0)+'%</span>  \u20b9<span class="amt" id="mo-cur-s">'+fmtm(now.sell)+'</span></div>' +
+      '<div class="tx-sm tx-m">Current Markup: <span class="amt fw6 text-primary" id="mo-cur-m">'+Safe.num(_moStart,0)+'%</span>  \u20b9<span class="amt" id="mo-cur-s">'+fmtm(now.sell)+'</span></div>' +
     '</div>' +
     (note ? '<div class="alert alert-info mb3 tx-sm">'+Safe.esc(note)+'</div>' : '') +
     '<div class="mb4">' +
       '<div class="flex ic jb mb2">' +
         '<label class="form-label mb0" for="mo-slider">Target Markup % (on cost)</label>' +
-        '<span class="amt m-badge good" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
+        '<span class="amt badge badge-success" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
       '<input type="range" class="w-full rng" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
       '<div class="flex jb tx-xs tx-m mt1"><span>0%</span><span>100%</span></div>' +
@@ -6449,11 +6449,11 @@ function showMarginOptimizer() {
     '<div class="card-tint box-p3">' +
       '<div class="flex jb mb2">' +
         '<span class="tx-sm tx-m">Sell Price (sub-total)</span>' +
-        '<span class="amt fw6 tT" id="mo-sell-v">\u20b9'+fmtm(now.sell)+'</span>' +
+        '<span class="amt fw6 text-success" id="mo-sell-v">\u20b9'+fmtm(now.sell)+'</span>' +
       '</div>' +
       '<div class="flex jb mb2">' +
         '<span class="tx-sm tx-m">Gross Profit</span>' +
-        '<span class="amt fw6 tT" id="mo-profit">\u20b9'+fmtm(now.profit)+'</span>' +
+        '<span class="amt fw6 text-success" id="mo-profit">\u20b9'+fmtm(now.profit)+'</span>' +
       '</div>' +
       '<div class="flex jb mb2">' +
         '<span class="tx-sm tx-m">Net payable (charges, discount, GST)</span>' +
@@ -6499,7 +6499,7 @@ function updateMO(val) {
   if (netEl)  netEl.textContent  = '₹' + fmtm(r.payable);
   if (barEl)  barEl.style.width  = Math.min(val, 100) + '%';
   if (pctEl) {
-    pctEl.className = 'amt m-badge ' + (val >= 30 ? 'good' : val >= 20 ? 'ok' : 'low');
+    pctEl.className = 'amt badge ' + (val >= 30 ? 'badge-success' : val >= 20 ? 'badge-warning' : 'badge-danger');
   }
 }
 

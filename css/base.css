@@ -57,8 +57,7 @@ html .mb0 { margin-bottom: 0; } .mb1 { margin-bottom: 4px; } .mb2 { margin-botto
  
 .tx-m { color: var(--o-text3); } .tx-r { text-align: right; }
 .fw6, .fw7 { font-weight: 500; } 
-.tA, .tx-A { color: var(--A); } .tT, .tx-T { color: var(--ok-text); } .tB { color: var(--info-text); } .tR { color: var(--err-text); }
-.tP { color: var(--A); } .or { color: var(--warn-text); } .up { color: var(--ok-text); }
+.or { color: var(--warn-text); } .up { color: var(--ok-text); }
 .lg { font-size: var(--odoo-fs-h2); font-weight: 500; }
 /* "mono" was a monospace font for numbers; Odoo uses the UI font with tabular figures */
 .mono, .td-num.mono, .kpi-v.mono { font-family: var(--ft); font-variant-numeric: tabular-nums; }

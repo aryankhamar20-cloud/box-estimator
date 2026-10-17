@@ -930,7 +930,7 @@ test('K1-dashboard-tiles-equal-lists', async function () {
   ['Draft', 'Sent', 'Won', 'Lost', 'Invoiced'].forEach(function (k) { check(cnts[k] === (byS[k.toLowerCase()] || 0), 'quotes chip ' + k + ' = rows with that status', cnts[k] + ' vs ' + (byS[k.toLowerCase()] || 0)); });
   check(cnts.All === allApi.total - (byS.void || 0), 'quotes chip All = non-void quotes (void hidden by default)', cnts.All + ' vs ' + (allApi.total - (byS.void || 0)));
   var shownSum = /₹([\d,]+(?:\.\d+)?)\s*$/m; void shownSum;
-  var totTag = await page.evaluate(function () { var t = [].slice.call(document.querySelectorAll('#cnt .tag.tT.mono')).map(function (e) { return e.innerText; }); return t[t.length - 1] || t[0]; });
+  var totTag = await page.evaluate(function () { var t = [].slice.call(document.querySelectorAll('#cnt .badge.badge-success.mono')).map(function (e) { return e.innerText; }); return t[t.length - 1] || t[0]; });
   var live = allApi.rows.filter(function (r) { return r.status !== 'void'; }).reduce(function (a, r) { return a + r.payable; }, 0);
   check(totTag && Math.abs(money(totTag) - live) < 0.005, 'quotes page total chip = sum of the listed quotes', totTag + ' vs ' + live);
   await go(page, 'invoices'); await sleep(800);

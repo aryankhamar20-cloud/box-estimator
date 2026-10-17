@@ -316,7 +316,7 @@
     if (typeof document === 'undefined') return;
     var el = document.getElementById('co-save-status'); if (!el) return;
     el.textContent = text; var good = /^Saved|^Loaded|^Nothing/.test(text);
-    if (el.classList) { el.classList.toggle('tT', good); el.classList.toggle('tA', !good); el.classList.remove('tx-m'); }
+    if (el.classList) { el.classList.toggle('text-success', good); el.classList.toggle('text-primary', !good); el.classList.remove('tx-m'); }
   };
   /* persistCO() in server mode: the browser-only preferences are written at once; on the Settings page the GST rate goes to the server (debounced by the caller) */
   MS.persistCO = function () {
