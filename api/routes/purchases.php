@@ -31,7 +31,24 @@ return function (Router $r): void {
             $like = V::like((string) Http::query('q'));
             $f['or'] = "(po_no.ilike.\"$like\",customer_name.ilike.\"$like\",qno.ilike.\"$like\")";
         }
-        Http::json(Supabase::selectPage('purchase_orders', $f, Session::token()));
+        $page = Supabase::selectPage('purchase_orders', $f, Session::token());
+        // The list carries each order's lines too (the screen shows "N items", the received progress and the total of every card): one more read for the whole page.
+        $ids = array_values(array_filter(array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $page['rows'] ?? []), static fn (int $id): bool => $id > 0));
+        $byPo = [];
+        if ($ids !== []) {
+            $lines = Supabase::selectAll('po_items', [
+                'company_id' => 'eq.' . Guard::companyId(), 'po_id' => 'in.(' . implode(',', $ids) . ')',
+                'select' => 'id,po_id,line_no,product_id,brand_id,product_name,brand_name,spec,size,unit,qty,unit_cost,received_qty,vendor,po_note,note,updated_at',
+                'order' => 'po_id.asc,line_no.asc,id.asc',
+            ], Session::token());
+            foreach ($lines as $line) {
+                $byPo[(int) $line['po_id']][] = $line;
+            }
+        }
+        foreach ($page['rows'] as $i => $row) {
+            $page['rows'][$i]['items'] = $byPo[(int) ($row['id'] ?? 0)] ?? [];
+        }
+        Http::json($page);
     });
 
     $r->get('purchase-orders/{id}', function (array $params): void {

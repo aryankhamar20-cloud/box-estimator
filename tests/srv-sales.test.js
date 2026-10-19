@@ -980,7 +980,12 @@ t('final SQL, invoices: the flat invoice JSON is mapped (list, view, print), a p
   m.run('addInvPayment(' + inv.id + ')'); await waitFor(function () { return m.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv.id + '))') === 10; }, 'payment');
   var pb = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
   ok(pb.paid_on && pb.mode === 'UPI' && pb.amount === 10, JSON.stringify(pb));
+  var balTxt = m.run('fmtm(SalesUtils.invoiceBalance(_byId(DB.invoices, ' + inv.id + ')))');
+  m.run('window.__cf = []; var __ac0 = askConfirm; askConfirm = function (msg, o, y) { window.__cf.push(String(msg)); return __ac0.apply(null, arguments); }');
   m.run('markInvoicePaid(' + inv.id + ')'); await waitFor(function () { return m.run('_byId(DB.invoices, ' + inv.id + ').status') === 'paid'; }, 'marked paid');
+  eq(m.run('window.__cf.length'), 1, 'Mark paid asks once before booking the money');
+  ok(m.run('window.__cf[0]').indexOf(m.run('_byId(DB.invoices, ' + inv.id + ').no')) >= 0 && m.run('window.__cf[0]').indexOf('₹' + balTxt) >= 0, 'the question names the invoice and the balance ' + balTxt + ': ' + m.run('window.__cf[0]'));
+  m.run('askConfirm = __ac0');
   var pb2 = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
   ok(pb2.paid_on && pb2.mode === 'Other', 'Marked paid sends a mode: ' + JSON.stringify(pb2));
   // print from the saved invoice (flat) shows the quote's one number

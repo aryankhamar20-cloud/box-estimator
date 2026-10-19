@@ -4,7 +4,7 @@ What you will learn: how to turn a quote into a purchase list for the store, ent
 
 ## Steps
 
-1. **Press the cart icon.** In **Estimates** > **Quotations** press the cart icon (**Purchase list**) in the quote's row. For a Won or Sent quote the list is made at once. For a Draft or Lost quote the app first asks you to confirm with **Generate**.
+1. **Press the cart icon.** In **Estimates** > **Quotations** press the cart icon (**Purchase list**) in the quote's row. For a Won or Sent quote the list is made at once. For a Draft or Lost quote the app first asks you: the question says the quote is still a Draft (or is marked Lost) and that a purchase list is normally made from a Won quote. Press **Make purchase list** to go on, or **Cancel**.
 2. **Open the list.** The app opens the **Purchase** page and shows a message such as **Purchase list PO/2026-27/0001 created**. The list has its own number and the status **Pending**, because nothing has been received yet.
 3. **Check the quantities.** Every part of every box is added up. Here 2 boxes with 2 breakers each need **4** breakers, and 2 boxes with 10 metres of cable each need **20** metres. The same product and brand with the same rate are merged into one line. Each line shows the item, brand, spec, quantity, the buying rate and the total; the card shows the total cost of the list.
 4. **Enter what has arrived.** When goods come in, type the received quantity of a line in **Update** (you can type up to the ordered quantity) and press Tab or click elsewhere.

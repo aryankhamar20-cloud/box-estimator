@@ -159,6 +159,33 @@ async function browserChecks() {
       await s.ctx.close();
     }
 
+    /* QA round (2026-10-19): the builder follows a quantity change, the purchase list screen shows its lines, Draft purchase list and Mark paid ask first */
+    {
+      const s = await open(1280, 'admin'), p = s.page;
+      await p.evaluate(() => { newQuote(); }); await sleep(700);
+      await p.evaluate(() => { addEmptyBOM(); BLD.step = 2; go('build'); }); await sleep(600);
+      await p.evaluate(() => { addRow(); }); await sleep(500);
+      const read = () => p.evaluate(() => ({ tab: (document.querySelector('.bom-tab-cost') || {}).textContent, br: (document.querySelector('#rbreak .br-amt') || {}).textContent, sc: (document.getElementById('sc') || {}).textContent }));
+      const b4 = await read();
+      await p.evaluate(() => { const i = activeBOM().items[0], q = document.getElementById('bqt' + i.id); q.value = 7; q.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(500);
+      const af = await read();
+      check('builder: after a quantity change the BOM tab pill, the cost-by-category panel and the sidebar total all change together', af.tab !== b4.tab && af.br !== b4.br && af.sc !== b4.sc && af.tab.replace(/[^\d]/g, '') === af.sc.replace(/[^\d.]/g, '').replace(/\.\d+$/, ''), JSON.stringify({ b4, af }));
+      await s.ctx.close();
+    }
+    {
+      const s = await open(1280, 'admin'), p = s.page;
+      await go(p, 'quotes');
+      const d = await p.evaluate(() => { const q = DB.quotes.filter(x => x.status === 'draft')[0]; if (!q) return null; genPur(q.id); const m = document.querySelector('[role=alertdialog]'); return { id: q.id, text: m ? m.innerText.replace(/\n+/g, ' | ') : '', pos: DB.purchases.length }; });
+      check('a Draft quote: "Purchase list" asks first and says the quote is still a Draft', !!d && /still a Draft/.test(d.text) && /Make the purchase list anyway/.test(d.text), JSON.stringify(d));
+      await p.evaluate(() => { const b = [...document.querySelectorAll('[role=alertdialog] button')].find(x => /Cancel/.test(x.textContent)); if (b) b.click(); }); await sleep(300);
+      const gone = await p.evaluate(() => { genPur('no-such-quote'); return (document.getElementById('toast-container') || {}).innerText || ''; });
+      check('a quote that is not in the list answers with a message, never silence', /not in the list/i.test(gone), gone);
+      await go(p, 'invoices');
+      const mp = await p.evaluate(() => { const i = DB.invoices.filter(x => !x.void && SalesUtils.invoiceBalance(x) > 0)[0]; if (!i) return null; const n = (i.payments || []).length; markInvoicePaid(i.id); const m = document.querySelector('[role=alertdialog]'); return { no: i.no, text: m ? m.innerText.replace(/\n+/g, ' | ') : '', before: n, after: (DB.invoices.filter(x => x.id === i.id)[0].payments || []).length }; });
+      check('Mark paid (full balance) opens a question with the invoice and the amount, and books nothing yet', !!mp && mp.text.indexOf(mp.no) >= 0 && /₹\s*[\d,]+\.\d\d/.test(mp.text) && mp.after === mp.before, JSON.stringify(mp));
+      await s.ctx.close();
+    }
+
     if (process.env.QA_CSS) {
     /* the margin slider is a 32 px touch row on a phone */
     {

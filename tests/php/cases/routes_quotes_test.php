@@ -313,6 +313,15 @@ t('purchase orders: create from a won quote, edit status/lines with locks, void'
     T::status($m->get("purchase-orders/{$p['id']}"), 200, 'get');
     T::status($m->get('purchase-orders/9999'), 404, 'unknown');
     T::eq($m->get('purchase-orders')->json()['total'], 1, 'list');
+    T::eq($m->get('purchase-orders')->json()['rows'][0]['items'], [], 'a list row always carries its "items" (empty when the order has no lines)');
+    Env::ctl('seed', ['tables' => ['po_items' => [
+        ['id' => 501, 'company_id' => 1, 'po_id' => $p['id'], 'line_no' => 2, 'product_id' => 1, 'brand_id' => 1, 'product_name' => 'MCB 32A', 'brand_name' => 'Havells', 'spec' => '', 'size' => '', 'unit' => 'Nos', 'qty' => '4.000', 'unit_cost' => '250.00', 'received_qty' => '0.000', 'vendor' => '', 'po_note' => '', 'note' => '', 'updated_at' => '2026-10-17T10:00:00+00:00'],
+        ['id' => 500, 'company_id' => 1, 'po_id' => $p['id'], 'line_no' => 1, 'product_id' => 2, 'brand_id' => 1, 'product_name' => 'Enclosure', 'brand_name' => 'Havells', 'spec' => '', 'size' => '', 'unit' => 'Nos', 'qty' => '1.000', 'unit_cost' => '900.00', 'received_qty' => '0.000', 'vendor' => '', 'po_note' => '', 'note' => '', 'updated_at' => '2026-10-17T10:00:00+00:00'],
+        ['id' => 502, 'company_id' => 2, 'po_id' => $p['id'], 'line_no' => 3, 'product_id' => 1, 'brand_id' => 1, 'product_name' => 'OTHER COMPANY LINE', 'brand_name' => 'X', 'spec' => '', 'size' => '', 'unit' => 'Nos', 'qty' => '9.000', 'unit_cost' => '1.00', 'received_qty' => '0.000', 'vendor' => '', 'po_note' => '', 'note' => '', 'updated_at' => '2026-10-17T10:00:00+00:00'],
+    ]]]);
+    $lines = $m->get('purchase-orders')->json()['rows'][0]['items'];
+    T::eq(array_map(static fn ($l) => $l['product_name'], $lines), ['Enclosure', 'MCB 32A'], 'the list carries the order\'s lines in line order, and only this company\'s');
+    T::eq(array_keys($lines[0]), ['id', 'po_id', 'line_no', 'product_id', 'brand_id', 'product_name', 'brand_name', 'spec', 'size', 'unit', 'qty', 'unit_cost', 'received_qty', 'vendor', 'po_note', 'note', 'updated_at'], 'exactly the line columns');
     foreach (['status=pending', 'status=ordered', 'status=partial', 'status=complete', 'status=void', 'q=PO'] as $f) { T::status($m->get("purchase-orders?$f"), 200, $f); }
     T::status($m->get('purchase-orders?status=received'), 400, 'status enum (the database knows pending / ordered / partial / complete)');
     $ok = $m->patch("purchase-orders/{$p['id']}", ['expected_updated_at' => $p['updated_at'], 'status' => 'ordered', 'note' => 'Placed']);

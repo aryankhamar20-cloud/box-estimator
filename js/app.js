@@ -1975,10 +1975,11 @@ function _doHardDeleteDraft(q) {
 
 function genPur(qid) {
   if (!_needSalesAdmin()) return;
-  const q = _byId(DB.quotes, qid); if(!q) return;
-  if (q.status === 'void') { toast('This quote is void', 'warning'); return; }
+  const q = _byId(DB.quotes, qid); if(!q) { toast('That quote is not in the list any more. Reload the page and try again.', 'warning'); return; }
+  if (q.status === 'void') { toast('This quote is void, so no purchase list can be made from it', 'warning'); return; }
   if(q.status==='draft'||q.status==='lost'){
-    askConfirm('Generate PO from "'+q.status+'" quote?', {title:'Generate purchase list', okLabel:'Generate'}, function(){ _genPurGo(q); });
+    var why = q.status==='draft' ? 'is still a Draft' : 'is marked Lost';
+    askConfirm(q.qno+' '+why+'. A purchase list is normally made from a Won quote.\nMake the purchase list anyway?', {title:'Make purchase list', okLabel:'Make purchase list'}, function(){ _genPurGo(q); });
     return;
   }
   _genPurGo(q);
@@ -2536,6 +2537,14 @@ function markInvoicePaid(id) {
   var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
   var bal = SalesUtils.invoiceBalance(inv);
   if (!(bal > 0)) { toast('Invoice is already paid'); return; }
+  /* one click must not book money: name the invoice, the person and the amount first */
+  askConfirm('Record the full balance of ₹' + fmtm(bal) + ' as paid on invoice ' + inv.no + (inv.customer ? ' (' + inv.customer + ')' : '') + '?\nThe payment is booked as "Other" with the note "Marked paid". It can be reversed from the invoice afterwards.',
+    {title:'Mark invoice paid', okLabel:'Mark paid'}, function(){ _markInvoicePaidGo(inv.id); });
+}
+function _markInvoicePaidGo(id) {
+  var inv = _byId(DB.invoices, id); if (!inv || inv.void) return;
+  var bal = SalesUtils.invoiceBalance(inv);
+  if (!(bal > 0)) { toast('Invoice is already paid'); return; }
   if (_serverMode()) { SrvSales.addPayment(inv, {paid_on: today(), amount: bal, mode: 'Other', note: 'Marked paid'}); return; }
   inv.payments = inv.payments || [];
   inv.payments.push({ id:SalesUtils.nextPaymentId(inv), date:today(), amount:bal, mode:'Other', note:'Marked paid', by:_userName() });
@@ -2630,7 +2639,6 @@ function _printInvDoc(inv, q) {
       ? '<div class="terms">' +
           '<b>Payment Terms:</b> ' + esc(q.terms||'As agreed') + '<br>' +
           '<b>Delivery:</b> '      + esc(q.delivery||'As agreed') + '<br>' +
-          '<b>Validity:</b> '      + esc(q.validity||'') + '<br>' +
           '<b>Note:</b> '          + esc(CO.noteDefault||'Thank you for your business.') +
         '</div>'
       : '') +
@@ -3848,7 +3856,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
       (_userCan('view_cost')?'<div class="form-label mt3">Default Markup % (on cost)</div>'+
       '<div class="mg-row"><input type="range" class="rng" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
-      rBreak(_allRows)+
+      '<div id="rbreak">'+rBreak(_allRows)+'</div>'+
     '<div class="step-foot">'+
       '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
       '<span class="step-foot-grp">'+
@@ -4347,6 +4355,18 @@ function updSum() {
   all.bomSummaries.forEach(function (bs) {
     bs.rows.forEach(function (r) { setT('bsell' + r.id, R(r.sell)); });
   });
+
+  /* Step 2: the cost pill on every BOM tab and the cost-by-category panel follow the rows at once (they were drawn once and went stale) */
+  var tabCost = document.querySelectorAll('.bom-tab-cost');
+  for (var ti = 0; ti < tabCost.length && ti < BLD.boms.length; ti++) {
+    var tt = '\u20b9' + fmt(bomCostOf(BLD.boms[ti]));
+    if (tabCost[ti].textContent !== tt) tabCost[ti].textContent = tt;
+  }
+  var rbox = document.getElementById('rbreak');
+  if (rbox) {
+    var act = all.bomSummaries[BLD.activeBom] || all.bomSummaries[0];
+    rbox.innerHTML = Safe.html`${Safe.raw(rBreak(act ? act.rows : []))}`;      /* rBreak escapes every name it prints */
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════
