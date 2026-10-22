@@ -447,6 +447,10 @@
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
         '<div class="dropdown-divider" role="separator"></div>' +
         (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'users\')">Team &amp; access</button>' : '') +          // add people, roles and companies: administrators only
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'companies\')">Companies</button>' : '') +
+        (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'settings\')">Backup &amp; restore</button>' : '') +   // the Data and backup part of App Settings
+        (typeof _canSalesAdmin === 'function' && _canSalesAdmin() ? '<button type="button" class="dropdown-item" role="menuitem" onclick="showActivityLog()">Activity log</button>' : '') +
         (typeof _userCan === 'function' && _userCan('manage_users') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'settings\')">Preferences</button>' : '') +      // App Settings is an administrator page: no dead item for a manager or user
         '<div class="dropdown-divider" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dropdown-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +

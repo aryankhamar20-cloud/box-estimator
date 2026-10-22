@@ -183,6 +183,20 @@ async function browserChecks() {
       await s.ctx.close();
     }
 
+    /* the account menu (the avatar) carries the shortcuts of the administration: Team & access, Companies, Backup & restore, Activity log */
+    for (const [role, want, notWant] of [['admin', ['Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences', 'Change password', 'Sign out'], []],
+                                          ['manager', ['Activity log', 'Change password', 'Sign out'], ['Team & access', 'Companies', 'Backup & restore', 'Preferences']],
+                                          ['user', ['Change password', 'Sign out'], ['Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences']]]) {
+      const s = await open(1280, role), p = s.page;
+      const items = await p.evaluate(() => { toggleUserMenu(); return [...document.querySelectorAll('#user-menu .dropdown-item')].map(b => b.textContent.replace(/Ctrl K/, '').trim()); });
+      check('account menu of ' + role + ': ' + want.join(', ') + (notWant.length ? ' (and none of ' + notWant.join(', ') + ')' : ''), want.every(w => items.indexOf(w) >= 0) && notWant.every(w => items.indexOf(w) < 0), items.join(' | '));
+      if (role === 'admin') {
+        await p.evaluate(() => { [...document.querySelectorAll('#user-menu .dropdown-item')].find(b => /Team & access/.test(b.textContent)).click(); }); await sleep(1200);
+        check('Team & access opens the Users page', await p.evaluate(() => PAGE === 'users'));
+      }
+      await s.ctx.close();
+    }
+
     /* the home screen (apps grid) must not freeze the right side of the bar: the company can be switched and the account menu opens from there */
     {
       const s = await open(1280, 'admin'), p = s.page;
