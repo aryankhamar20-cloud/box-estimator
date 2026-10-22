@@ -81,16 +81,6 @@ function expSeed(): void
             $row(1, ['quote_item_id' => 2, 'unit_cost' => 51.43, 'markup_pct' => null, 'markup_applied' => 20, 'cost' => 540, 'rate_source' => 'manual']),
         ],
         'quote_notes' => [$row(1, ['id' => 1, 'quote_id' => 1, 'note' => 'Called the customer', 'author_name' => 'Manager', 'void_at' => null])],
-        'invoices' => [
-            $row(1, ['id' => 1, 'quote_id' => 1, 'qno' => 'Q-0001', 'invoice_no' => 'INV/2026-27/0001', 'fy' => '2026-27', 'seq' => 1, 'invoice_date' => '2026-10-05', 'due_date' => '2026-10-20', 'customer_id' => 1,
-                'customer_name' => 'Seeded Customer', 'customer_snapshot' => [], 'title' => 'Roof plant', 'amount' => 1298, 'grand_total' => 1298, 'paid_amount' => 500, 'balance' => 798, 'status' => 'partial', 'is_overdue' => false,
-                'overdue_days' => 0, 'note' => '']),
-            $row(2, ['id' => 2, 'quote_id' => 3, 'qno' => 'Q-0001', 'invoice_no' => 'INV/2026-27/0001', 'fy' => '2026-27', 'seq' => 1, 'amount' => 77777, 'customer_name' => 'Other', 'status' => 'unpaid']),
-        ],
-        'invoice_payments' => [
-            $row(1, ['id' => 1, 'invoice_id' => 1, 'paid_on' => '2026-10-06', 'amount' => 600, 'mode' => 'UPI', 'reference' => '=REF1', 'note' => '', 'reversal_of' => null]),
-            $row(1, ['id' => 2, 'invoice_id' => 1, 'paid_on' => '2026-10-07', 'amount' => -100, 'mode' => 'UPI', 'reference' => '', 'note' => 'wrong amount', 'reversal_of' => 1]),
-        ],
         'purchase_orders' => [
             $row(1, ['id' => 1, 'quote_id' => 1, 'qno' => 'Q-0001', 'po_no' => 'PO/2026-27/0001', 'fy' => '2026-27', 'seq' => 3, 'po_date' => '2026-10-06', 'status' => 'pending', 'customer_name' => 'Seeded Customer', 'title' => '', 'note' => '', 'quote_changed' => false]),
             $row(2, ['id' => 2, 'quote_id' => 3, 'qno' => 'Q-0001', 'po_no' => 'PO/2026-27/0009', 'fy' => '2026-27', 'seq' => 9, 'po_date' => '2026-10-06', 'status' => 'pending']),
@@ -132,7 +122,7 @@ function expReads(string $table): array
     return array_values(array_filter(Env::dataLog(), static fn ($e) => $e['m'] === 'GET' && $e['p'] === '/rest/v1/' . $table));
 }
 
-const EXP_LISTS = ['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
+const EXP_LISTS = ['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
 
 t('export: role user is refused everywhere before the database is touched; anonymous is 401', function () {
     expSeed();
@@ -272,18 +262,13 @@ t('export cost: cost columns are in the cost roles\' files and nowhere else; mon
     T::eq([$plh[0]['category'], $plh[0]['brand'], $plh[0]['customer_ids']], ['AC', 'Alpha Brand', '2'], 'pricelist header with names and assigned customers');
 });
 
-t('export: one CSV row per payment / per item for the lines part; the header part has the document totals once', function () {
+t('export: the invoices and payments lists are gone (invoicing removed 2026-10-22); the activity list keeps its shape', function () {
     expSeed();
     $m = expAs('manager');
-    $inv = expTable($m->get('export/invoices'));
-    T::eq(count($inv), 1, 'one invoice of company 1');
-    T::eq([$inv[0]['invoice_no'], $inv[0]['amount'], $inv[0]['paid_amount'], $inv[0]['balance'], $inv[0]['status']], ['INV/2026-27/0001', '1298.00', '500.00', '798.00', 'partial'], 'invoice header');
-    $pay = expTable($m->get('export/invoices?part=lines'));
-    T::eq(array_column($pay, 'amount'), ['600.00', '-100.00'], 'payments, the reversal keeps its minus (not a formula)');
-    T::eq(array_column($pay, 'reference'), ["'=REF1", ''], 'a reference starting with = is neutralised');
-    T::eq(array_column($pay, 'reversal_of'), ['', '1'], 'reversal link');
-    $jinv = $m->get('export/invoices?format=json')->json();
-    T::eq(count($jinv['rows'][0]['payments']), 2, 'json nests the payments');
+    foreach (['export/invoices', 'export/invoices?part=lines', 'export/invoices?format=json', 'export/payments'] as $u) {
+        $x = $m->get($u);
+        T::ok($x->status >= 400 && $x->status < 500, "GET $u is refused with a 4xx, got {$x->status}");
+    }
     $act = expTable($m->get('export/activity'));
     $act = array_values(array_filter($act, static fn (array $x) => (int) $x['id'] <= 3));
     T::eq(array_column($act, 'action'), ['create', 'update'], 'activity of company 1 only');
@@ -317,7 +302,7 @@ t('export csv: hostile cell content cannot become a formula, a second cell or a 
             T::ok(true, 'cell checked');
         }
     }
-    foreach (['quotes', 'purchase-orders', 'invoices', 'products'] as $e) {
+    foreach (['quotes', 'purchase-orders', 'products'] as $e) {
         foreach (['header', 'lines'] as $part) {
             if ($part === 'lines' && !Export::hasLines($e)) { continue; }
             $x = $m->get("export/$e?part=$part");
@@ -507,11 +492,11 @@ t('export company backup: one valid document, every table of the company, nothin
     T::eq($meta['created_by'], 'Admin', 'who');
     T::eq($meta['sha256'], hash('sha256', substr($r->raw, 8, strrpos($r->raw, ',"meta":') - 8)), 'sha256 of the exact data bytes');
     T::eq($meta['sha256_of'], 'data', 'says what it covers');
-    foreach (['company', 'settings', 'cost_settings', 'units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'invoices', 'purchase_orders', 'activity', 'users', 'files'] as $k) {
+    foreach (['company', 'settings', 'cost_settings', 'units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'purchase_orders', 'activity', 'users', 'files'] as $k) {
         T::ok(array_key_exists($k, $d), "section $k present");
     }
     $want = ['units' => 1, 'product_categories' => 1, 'bom_groups' => 1, 'brands' => 2, 'products' => 2, 'prices' => 1, 'bom_templates' => 1, 'pricelists' => 1, 'customers' => 3, 'quotes' => 2,
-        'quote_notes' => 1, 'invoices' => 1, 'purchase_orders' => 1, 'activity' => 2, 'users' => 4, 'files' => 3];
+        'quote_notes' => 1, 'purchase_orders' => 1, 'activity' => 2, 'users' => 4, 'files' => 3];
     foreach ($want as $k => $n) { $k === 'activity' ? T::ok(($meta['counts'][$k] ?? 0) >= $n, 'activity has the two seeded rows and the sign-in event') : T::eq($meta['counts'][$k] ?? null, $n, "count of $k"); }
     T::eq(count($d['customers']), 3, 'customers 1, 2, 3 of company 1');
     T::eq($d['settings']['quote_prefix'], 'Q', 'settings');
@@ -519,8 +504,7 @@ t('export company backup: one valid document, every table of the company, nothin
     T::ok(!array_key_exists('logo_path', $d['settings']), 'the settings row carries no storage path');
     T::eq($d['quotes'][0]['boms'][0]['items'][1]['cost']['unit_cost'], 51.43, 'quote -> BOM -> item -> frozen cost');
     T::eq($d['quotes'][0]['payable'], 1298, 'frozen total');
-    T::eq(count($d['invoices'][0]['payments']), 2, 'invoice -> payments');
-    T::eq($d['invoices'][0]['payments'][1]['amount'], -100, 'the reversal');
+    T::ok(!array_key_exists('invoices', $d), 'the backup has no invoices section any more');
     T::eq(count($d['purchase_orders'][0]['items']), 2, 'PO -> items');
     T::eq($d['pricelists'][0]['customer_ids'], [2], 'pricelist assignments');
     T::eq($d['bom_templates'][0]['items'][0]['cost']['rate_override'], 900, 'template line cost');
@@ -530,7 +514,7 @@ t('export company backup: one valid document, every table of the company, nothin
     T::ok(!array_key_exists('category', $p2) && !array_key_exists('unit', $p2), 'no looked-up name inside a backup');
     T::eq($d['files'][1]['sha256'], str_repeat('ab', 32), 'files carry sha256');
     T::eq(array_keys($d['files'][0]), ['kind', 'path', 'mime_type', 'size_bytes', 'sha256', 'document_id', 'customer_id', 'doc_type', 'title', 'void_at', 'void_reason', 'created_at'], 'file entry keys');
-    T::eq($meta['derived_counters'], ['quote' => ['Q' => 2], 'invoice' => ['2026-27' => 1], 'po' => ['2026-27' => 3]], 'counters worked out from the data (the API cannot read number_counters)');
+    T::eq($meta['derived_counters'], ['quote' => ['Q' => 2], 'po' => ['2026-27' => 3]], 'counters worked out from the data (the API cannot read number_counters)');
     foreach (['Other Company Customer', 'Company two', 'Company Two Item', '77777', 'PO/2026-27/0009', '2/customers/4/'] as $leak) { T::lacks($r->raw, $leak, "nothing of company 2: $leak"); }
     foreach (['test-anon-key', 'service_role', '/rest/v1', 'storage_path', 'logo_path', 'eyJ'] as $needle) { T::lacks($r->raw, $needle, "no '$needle'"); }
     // damage is seen

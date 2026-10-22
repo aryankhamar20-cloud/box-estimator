@@ -57,7 +57,7 @@ return function (Router $r): void {
         $po === [] ? Http::fail(404, 'No such purchase order') : Http::json($po);
     });
 
-    // ── POST quotes/{id}/purchase-order ─ from a won / invoiced quote. audit: fn ──
+    // ── POST quotes/{id}/purchase-order ─ from a won quote. audit: fn ──
     $r->post('quotes/{id}/purchase-order', function (array $params): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();

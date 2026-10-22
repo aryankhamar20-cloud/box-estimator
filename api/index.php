@@ -50,7 +50,7 @@ $router = new Router();
 
 // Route files are listed by name (not globbed): a stray file dropped into routes/ is never executed.
 foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers',
-          'quotes', 'invoices', 'purchases', 'dashboard', 'importexport'] as $routeName) {
+          'quotes', 'purchases', 'dashboard', 'importexport'] as $routeName) {
     (require __DIR__ . '/routes/' . $routeName . '.php')($router);
 }
 

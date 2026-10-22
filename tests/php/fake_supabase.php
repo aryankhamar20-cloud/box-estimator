@@ -658,20 +658,6 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 return quote_json($s, $s['tables']['quotes'][$i], $who);
             }
             throw pt(404, 'PT404', 'No such quote.');
-        case 'create_invoice_from_quote':
-            need_writable($who, (int) $a['p_company']);
-            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
-            foreach ($s['tables']['quotes'] ?? [] as $i => $q) {
-                if ($q['id'] !== (int) $a['p_quote_id'] || $q['company_id'] !== (int) $a['p_company']) { continue; }
-                if (stale((string) $q['updated_at'], (string) $a['p_expected_quote'])) { throw pt(409, 'PT409', 'Someone else changed this quote. Reload it and try again.'); }
-                if ($q['status'] !== 'won') { throw pt(409, 'PT409', 'Only a won quote can be invoiced.'); }
-                $n = next_id($s, 'invoice_numbers');
-                $inv = insert_row($s, 'invoices', ['company_id' => (int) $a['p_company'], 'quote_id' => $q['id'], 'qno' => $q['qno'], 'invoice_no' => sprintf('INV/2026-27/%04d', $n),
-                    'invoice_date' => $a['p_invoice_date'] ?? '2026-10-14', 'due_date' => $a['p_due_date'] ?? '2026-10-29', 'amount' => $q['payable'], 'note' => $a['p_note'], 'payments' => []], $who);
-                $s['tables']['quotes'][$i]['status'] = 'invoiced'; $s['tables']['quotes'][$i]['updated_at'] = stamp($s);
-                return $inv;
-            }
-            throw pt(404, 'PT404', 'No such quote.');
         case 'restore_quote':
             need_writable($who, (int) $a['p_company']);
             if ($who['role'] !== 'admin') { throw pt(403, 'PT403', 'Only an administrator can restore a voided quote.'); }
@@ -683,53 +669,17 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 return quote_json($s, $s['tables']['quotes'][$i], $who);
             }
             throw pt(404, 'PT404', 'That quote no longer exists.');
-        case 'restore_invoice': case 'po_mark_reviewed':
+        case 'po_mark_reviewed':
             need_writable($who, (int) $a['p_company']);
-            $isInv = $fn === 'restore_invoice';
-            if ($isInv ? $who['role'] !== 'admin' : !can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to do that.'); }
-            $tbl = $isInv ? 'invoices' : 'purchase_orders';
-            foreach ($s['tables'][$tbl] ?? [] as $i => $r) {
+            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to do that.'); }
+            foreach ($s['tables']['purchase_orders'] ?? [] as $i => $r) {
                 if ($r['id'] !== (int) $a['p_id'] || $r['company_id'] !== (int) $a['p_company']) { continue; }
                 if (stale((string) $r['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this record. Reload it and try again.'); }
-                if ($isInv) { if (!isset($r['void_at'])) { throw pt(409, 'PT409', 'This invoice is not void.'); } unset($s['tables'][$tbl][$i]['void_at']); }
-                else { $s['tables'][$tbl][$i]['quote_changed'] = false; }
-                $s['tables'][$tbl][$i]['updated_at'] = stamp($s);
-                return $s['tables'][$tbl][$i];
+                $s['tables']['purchase_orders'][$i]['quote_changed'] = false;
+                $s['tables']['purchase_orders'][$i]['updated_at'] = stamp($s);
+                return $s['tables']['purchase_orders'][$i];
             }
             throw pt(404, 'PT404', 'That record no longer exists.');
-        case 'get_invoice': case 'update_invoice': case 'record_payment': case 'void_invoice':
-            need_member($who, (int) $a['p_company']); if ($fn !== 'get_invoice') { need_writable($who, (int) $a['p_company']); }
-            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to see invoices.'); }
-            $id = (int) ($a['p_id'] ?? $a['p_invoice_id'] ?? 0);
-            foreach ($s['tables']['invoices'] ?? [] as $i => $inv) {
-                if ($inv['id'] !== $id || $inv['company_id'] !== (int) $a['p_company']) { continue; }
-                if ($fn === 'record_payment') {
-                    $paid = array_sum(array_map(static fn ($p) => $p['amount'], $inv['payments']));
-                    if ((float) $a['p_amount'] > $inv['amount'] - $paid) { throw pt(409, 'PT409', 'That is more than the balance of this invoice.'); }
-                    $s['tables']['invoices'][$i]['payments'][] = ['id' => next_id($s, 'payments'), 'amount' => (float) $a['p_amount'], 'paid_on' => $a['p_paid_on'], 'mode' => $a['p_mode']];
-                } elseif ($fn === 'update_invoice') {
-                    if (stale((string) $inv['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this invoice. Reload it and try again.'); }
-                    $s['tables']['invoices'][$i]['due_date'] = $a['p_due_date']; $s['tables']['invoices'][$i]['updated_at'] = stamp($s);
-                } elseif ($fn === 'void_invoice') {
-                    if (stale((string) $inv['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this invoice. Reload it and try again.'); }
-                    $s['tables']['invoices'][$i]['void_at'] = stamp($s); $s['tables']['invoices'][$i]['updated_at'] = stamp($s);
-                }
-                return $s['tables']['invoices'][$i];
-            }
-            throw pt(404, 'PT404', 'No such invoice.');
-        case 'void_payment':
-            need_writable($who, (int) $a['p_company']);
-            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }
-            foreach ($s['tables']['invoices'] ?? [] as $i => $inv) {
-                foreach ($inv['payments'] as $pi => $p) {
-                    if ($p['id'] === (int) $a['p_payment_id'] && $inv['company_id'] === (int) $a['p_company']) {
-                        if (isset($p['void_at'])) { throw pt(409, 'PT409', 'That payment is already void.'); }
-                        $s['tables']['invoices'][$i]['payments'][$pi]['void_at'] = stamp($s);
-                        return $s['tables']['invoices'][$i];
-                    }
-                }
-            }
-            throw pt(404, 'PT404', 'No such payment.');
         case 'create_po_from_quote':
             need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }

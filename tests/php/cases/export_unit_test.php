@@ -27,7 +27,7 @@ t('export cell: real numbers are not prefixed, a leading plus of a phone number 
     T::eq(Export::cell(true), 'true', 'bool');
     T::eq(Export::cell(null), '', 'null');
     T::eq(Export::cell('+91'), '+91', 'the +91 case');
-    T::eq(Export::cell(Export::typed(-500, 'money')), '-500.00', 'a reversal payment keeps its minus');
+    T::eq(Export::cell(Export::typed(-500, 'money')), '-500.00', 'a negative money value keeps its minus');
     T::eq(Export::cell(Export::typed('+5', 'text')), '+5', 'a numeric string');
     T::eq(Export::cell("=1+1\n+2"), "\"'=1+1\n+2\"", 'only the START of the cell matters; the quotes keep the line break inside one cell');
 });

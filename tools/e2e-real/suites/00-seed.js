@@ -41,7 +41,7 @@ module.exports = {
     var st = await admin.get('settings');
     s.status(st, 200, 'admin reads settings');
     var patch = await admin.patch('settings', { expected_updated_at: st.json.updated_at, cost_expected_updated_at: st.json.cost_updated_at,
-      default_markup_pct: COSTS.markup, max_discount_pct_user: 10, gst_rate: 18, invoice_due_days: 15 });
+      default_markup_pct: COSTS.markup, max_discount_pct_user: 10, gst_rate: 18 });
     s.status(patch, 200, 'admin sets the default markup, the user discount cap and GST');
     s.eq(patch.json && Number(patch.json.default_markup_pct), COSTS.markup, 'default markup stored as typed');
     D.A.settings = patch.json;

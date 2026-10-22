@@ -52,7 +52,7 @@ final class Guard
         return self::role() === self::ADMIN;
     }
 
-    /** May change shared masters, prices, pricelists and see invoices / POs (admin, manager). */
+    /** May change shared masters, prices, pricelists and see POs (admin, manager). */
     public static function canManage(): bool
     {
         return in_array(self::role(), [self::ADMIN, self::MANAGER], true);

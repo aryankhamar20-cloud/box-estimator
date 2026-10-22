@@ -9,7 +9,7 @@
 var crypto = require('crypto');
 var sleep = require('../lib/env').sleep;
 
-var LIST_ENTITIES = ['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
+var LIST_ENTITIES = ['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
 var PURE_NUM = /^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$/, PHONE = /^\+\s?\d[\d\s.\-()]*$/, FORMULA = /^[\s ​-‏﻿\u0000-\u001f\u007f]*[=+\-@＝＋－＠]|^[\t\r]/;
 
 function csvRows(text) {
@@ -55,11 +55,11 @@ module.exports = {
     var evil = await m.post('customers', { name: '=1+1 ' + ctx.run, city: '+1+1', notes: '@SUM(A1:A9)', address: '-2+3' });
     s.status(evil, 201, 'a customer whose texts start with = + @ -');
 
-    // ── the lists as CSV (manager: 10 a minute is the limit, so exactly 10 here) ──
+    // ── the lists as CSV (manager: 10 a minute is the limit, so exactly 10 in this step: 9 lists + the quote lines) ──
     s.stepName('lists as CSV');
     var counts = {
       customers: (await m.get('customers', { query: { limit: '1' } })).json.total, quotes: (await m.get('quotes', { query: { limit: '1' } })).json.total,
-      invoices: (await m.get('invoices', { query: { limit: '1' } })).json.total, 'purchase-orders': (await m.get('purchase-orders', { query: { limit: '1' } })).json.total,
+      'purchase-orders': (await m.get('purchase-orders', { query: { limit: '1' } })).json.total,
       brands: (await m.get('brands')).json.length, products: (await m.get('products')).json.length, prices: (await m.get('prices')).json.length,
       pricelists: (await m.get('pricelists')).json.length, 'bom-templates': (await m.get('bom-templates')).json.length
     };
@@ -85,6 +85,8 @@ module.exports = {
     s.has(texts.customers || '', "'=1+1 " + ctx.run, 'the formula customer\'s name got a leading apostrophe');
     s.has(texts.customers || '', "'+1+1", 'and its city'); s.has(texts.customers || '', "'@SUM(A1:A9)", 'and its notes');
     s.has(texts.prices || '', String(137.31), 'the manager\'s price export carries the cost figures');
+    // the tenth export of the minute (the loop above made nine since invoices left the list): the quote lines part
+    s.status(await m.get('export/quotes', { query: { format: 'csv', part: 'lines' }, accept: 'text/csv' }), 200, 'manager exports the quote lines (the 10th of the minute)');
     // the eleventh export inside one minute is refused
     var lim = await m.get('export/customers', { query: { format: 'csv' } });
     s.status(lim, 429, 'the 11th export of one minute is refused'); s.match(lim.headers['retry-after'] || '', /^[1-9][0-9]*$/, 'with Retry-After'); s.match(lim.error(), /Too many exports/i, 'and a sentence');
@@ -111,12 +113,11 @@ module.exports = {
       Object.keys(meta.counts || {}).forEach(function (k) { s.ok(Array.isArray(data[k]) && data[k].length === meta.counts[k], 'count of ' + k + ' (' + meta.counts[k] + ') equals the rows in the file'); });
       s.eq(meta.counts.customers, counts.customers, 'backup holds every customer of the list');
       s.eq(meta.counts.quotes, counts.quotes, 'backup holds every quote of the list');
-      s.eq(meta.counts.invoices, counts.invoices, 'backup holds every invoice of the list');
+      s.ok(meta.counts.invoices === undefined && data.invoices === undefined, 'the backup has no invoices section (invoicing removed 2026-10-22)');
       s.ok(!/Bmark/.test(txt), 'nothing of company B in the backup');
       var qn = (data.quotes || []).map(function (q) { var mm = /^Q-(\d+)$/.exec(q.qno); return mm ? Number(mm[1]) : 0; });
       s.eq(Number(meta.derived_counters && meta.derived_counters.quote && meta.derived_counters.quote.Q || 0), qn.length ? Math.max.apply(null, qn) : 0, 'derived counter of quote numbers = the highest number in the backup');
-      var invs = {}; (data.invoices || []).forEach(function (i) { invs[i.fy] = Math.max(invs[i.fy] || 0, Number(i.seq)); });
-      Object.keys(invs).forEach(function (fy) { s.eq(Number(meta.derived_counters.invoice[fy]), invs[fy], 'derived invoice counter of ' + fy); });
+      s.ok(meta.derived_counters && meta.derived_counters.invoice === undefined, 'no derived invoice counter');
       s.ok(!JSON.stringify(data).match(/"(access_token|refresh_token|service_key|password)"/), 'no token or password key inside the backup');
     }
     var fl = await admin.get('export/files');

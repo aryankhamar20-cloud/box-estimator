@@ -263,7 +263,7 @@ t('settings: admin edits with an optimistic lock and validation', function () {
     $a = Env::as('admin');
     $cur = $a->get('settings')->json();
     $ok = $a->patch('settings', ['expected_updated_at' => $cur['updated_at'], 'legal_name' => 'Alpha Renamed', 'gstin' => '24aaaaa0000a1z5', 'pan' => 'abcde1234f',
-        'quote_prefix' => 'qq', 'gst_rate' => '18', 'invoice_due_days' => 30, 'gst_default_on' => true, 'email' => 'Accounts@Alpha.test', 'logo_pos' => 'left']);
+        'quote_prefix' => 'qq', 'gst_rate' => '18', 'gst_default_on' => true, 'email' => 'Accounts@Alpha.test', 'logo_pos' => 'left']);
     T::status($ok, 200, 'save');
     $j = $ok->json();
     T::eq([$j['legal_name'], $j['gstin'], $j['pan'], $j['quote_prefix'], $j['email']], ['Alpha Renamed', '24AAAAA0000A1Z5', 'ABCDE1234F', 'qq', 'accounts@alpha.test'], 'normalised values (the prefix keeps its case)');
@@ -274,7 +274,8 @@ t('settings: admin edits with an optimistic lock and validation', function () {
     T::eq($a->get('settings')->json()['legal_name'], 'Alpha Renamed', 'and nothing changed');
     $stamp = $j['updated_at'];
     foreach ([['gstin' => '24AAAAA0000A1Z'], ['pan' => 'ABCDE1234'], ['quote_prefix' => 'TOOLONG12'], ['quote_prefix' => '-ab'], ['gst_rate' => '101'], ['gst_rate' => 'abc'],
-              ['invoice_due_days' => 366], ['invoice_due_days' => '3.5'], ['gst_default_on' => 'yes'], ['logo_pos' => 'up'], ['email' => 'not-an-email'], ['legal_name' => '<b>'],
+              ['invoice_due_days' => 30], ['invoice_prefix' => 'INV'],   // invoicing removed 2026-10-22: refused like any unknown key
+               ['gst_default_on' => 'yes'], ['logo_pos' => 'up'], ['email' => 'not-an-email'], ['legal_name' => '<b>'],
               ['max_discount_pct_user' => 150], ['default_markup_pct' => 20], []] as $bad) {
         T::status($a->patch('settings', ['expected_updated_at' => $stamp] + $bad), 400, 'patch ' . json_encode($bad));
     }

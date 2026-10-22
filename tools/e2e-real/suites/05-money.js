@@ -1,6 +1,6 @@
 'use strict';
 /*
- * (e) The money flow, with exact numbers. Needs the real SQL (compute_quote / save_quote / numbering / invoices / payments / POs), so it
+ * (e) The money flow, with exact numbers. Needs the real SQL (compute_quote / save_quote / numbering / POs), so it
  * is skipped in --fake mode.
  *
  *   1. parity: every "compare" fixture of tests/fixtures/totals-fixtures.json (97) priced through POST quotes/preview and compared
@@ -9,8 +9,8 @@
  *   2. a priced quote whose expected numbers come from js/totals.js (the same rules the browser uses), rate order, frozen rates and
  *      a re-price, customer snapshot, hand-typed number, user discount cap
  *   3. status machine, edit rules, two editors (409)
- *   4. financial-year numbering (rollover 31 Mar -> 1 Apr), invoices, payments, reversal, overpay, void / restore, cascades, PO
- *   5. 20 parallel creates over 3 sessions on 3 PHP servers: quote numbers and invoice numbers have no gap and no repeat
+ *   4. financial-year check, void / restore cascades, PO
+ *   5. 20 parallel creates over 3 sessions on 3 PHP servers: quote numbers have no gap and no repeat
  *   6. dashboard figures equal the sums of the lists
  */
 var fs = require('fs'), path = require('path');
@@ -55,7 +55,7 @@ function linesOf(boms) {
 function expectedLines(t) { return t.lines.map(function (l) { return { qty: l.qty, unitSell: l.unitSell, amount: l.amount, cost: l.cost, items: l.items.map(function (i) { return { unitSell: i.unitSell, amount: i.amount, cost: i.cost }; }) }; }); }
 
 module.exports = {
-  name: '05-money', needsSql: true, title: 'money: 97 fixtures vs js/totals.js, saved numbers, frozen rates, status machine, FY numbering, invoices, payments, POs, parallel numbering, dashboard',
+  name: '05-money', needsSql: true, title: 'money: 97 fixtures vs js/totals.js, saved numbers, frozen rates, status machine, FY check, void cascades, POs, parallel numbering, dashboard',
   run: async function (ctx, s) {
     T = require(path.join(REPO, 'js', 'totals.js'));
     var run = ctx.run, D = ctx.data, A = D.A, cA = ctx.companies.A, today = ctx.today;
@@ -266,7 +266,7 @@ module.exports = {
     s.status(w2, 409, 'the second editor, who read the old version, is refused');
     s.eq((await m.get('quotes/' + e1.id)).json.note, 'tab one', 'the first editor\'s text is the one that stayed');
 
-    // ═══ 4. financial-year numbering, invoices, payments ═══
+    // ═══ 4. financial year, helper, void cascades ═══
     s.stepName('financial year');
     var fy = ctx.fyOf(today), boundary = (function () { var y = Number(today.slice(0, 4)); return (Number(today.slice(5, 7)) >= 4 ? y : y - 1) + '-04-01'; })();
     var before = addDays(boundary, -1), fyBefore = ctx.fyOf(before);
@@ -276,114 +276,20 @@ module.exports = {
       var w = await status(m, q, 'won'); s.status(w, 200, title + ' marked won');
       return w.json;
     }
-    async function invoice(client, q, date, note) {
-      return client.post('quotes/' + q.id + '/invoice', Object.assign({ expected_updated_at: q.updated_at }, date ? { invoice_date: date } : {}, note ? { note: note } : {}));
-    }
-    var fa = await wonQuote(before, 'fy last day'), fb = await wonQuote(boundary, 'fy first day'), fc = await wonQuote(before, 'fy last day 2');
-    var ia = await invoice(m, fa, before); s.status(ia, 201, 'invoice dated the last day of the old year');
-    s.eq(ia.json && ia.json.invoice_no, 'INV/' + fyBefore + '/0001', 'the first invoice of ' + fyBefore + ' is /0001');
-    var ib = await invoice(m, fb, boundary); s.status(ib, 201, 'invoice dated 1 April');
-    s.eq(ib.json && ib.json.invoice_no, 'INV/' + fy + '/0001', 'the numbering restarts: first invoice of ' + fy + ' is /0001');
-    var ic = await invoice(m, fc, before); s.status(ic, 201, 'a second invoice of the old year');
-    s.eq(ic.json && ic.json.invoice_no, 'INV/' + fyBefore + '/0002', 'the old year goes on with /0002');
-    s.eq(ia.json && ia.json.fy, fyBefore, 'fy stored');
-    if (addDays(boundary, 5) <= today) {
-      var late = await wonQuote(boundary, 'fy late'), early = await wonQuote(boundary, 'fy early');
-      var il = await invoice(m, late, addDays(boundary, 5)); s.status(il, 201, 'invoice dated 5 days into the year');
-      var ie = await invoice(m, early, addDays(boundary, 2));
-      s.status(ie, 400, 'an invoice dated EARLIER than the previous one of the same year is refused');
-      s.match(ie.error(), /earlier than the previous invoice/i, 'the sentence names the rule');
-    } else s.skip('invoice date order inside a year (today is within 5 days of 1 April)');
-    s.status(await invoice(m, fa, before), 409, 'a quote that is already invoiced cannot be invoiced again');
-    var fut = await wonQuote(today, 'future date'); s.status(await invoice(m, fut, addDays(today, 1)), 400, 'an invoice dated tomorrow');
-    s.status(await invoice(m, fut, addDays(today, -400)), 400, 'an invoice dated before the quote');
-    s.status(await m.post('quotes/' + fut.id + '/invoice', { expected_updated_at: fut.updated_at, invoice_date: today, due_date: addDays(today, -1) }), 400, 'a due date before the invoice date');
-    s.status(await invoice(usr, fut, today), 403, 'a user cannot invoice');
-    s.status(await m.post('quotes/' + q1.id + '/invoice', { expected_updated_at: q1.updated_at }), 409, 'a draft cannot be invoiced');
-    // the main invoice with payments
-    s.stepName('invoice and payments');
-    var mq = await wonQuote(today, 'invoice quote', boms1);
-    var inv = await invoice(m, mq, today, 'e2e note');
-    s.status(inv, 201, 'invoice from a won quote');
-    var I = inv.json, amount = num(mq.payable);
-    s.match(I.invoice_no, new RegExp('^INV/' + fy + '/\\d{4}$'), 'invoice number INV/' + fy + '/nnnn');
-    s.eq([num(I.amount), num(I.paid_amount), num(I.balance), I.status], [amount, 0, amount, 'unpaid'], 'amount = the quote total, nothing paid, unpaid');
-    s.eq(I.due_date, addDays(today, 15), 'due date = invoice date + 15 days (the company setting)');
-    s.eq([num(I.subtotal), num(I.gst_amount), num(I.grand_total), num(I.round_off)], [num(mq.subtotal), num(mq.gst_amount), num(mq.grand_total), num(mq.round_off)], 'the invoice copies the quote\'s numbers');
-    s.eq((await m.get('quotes/' + mq.id)).json.status, 'invoiced', 'the quote is now invoiced');
-    s.status(await m.put('quotes/' + mq.id, { expected_updated_at: (await m.get('quotes/' + mq.id)).json.updated_at, quote: restate((await m.get('quotes/' + mq.id)).json) }), 409, 'an invoiced quote cannot be edited');
-    var gi = await m.get('invoices/' + I.id); s.status(gi, 200, 'read the invoice'); s.eq(gi.json.payments, [], 'no payments yet');
-    var pay1 = Math.floor(amount / 3), pay2 = amount - pay1;
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: 0, mode: 'Cash' }), 400, 'a payment of 0');
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: 10.005, mode: 'Cash' }), 400, 'a payment with 3 decimals');
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: 10, mode: 'Barter' }), 400, 'an unknown payment mode');
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: addDays(today, 1), amount: 10, mode: 'Cash' }), 400, 'a payment dated tomorrow');
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: addDays(today, -1), amount: 10, mode: 'Cash' }), 400, 'a payment dated before the invoice');
-    s.status(await usr.post('invoices/' + I.id + '/payments', { paid_on: today, amount: 10, mode: 'Cash' }), 403, 'a user cannot take a payment');
-    var p1 = await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: pay1, mode: 'UPI', reference: 'REF-' + run, note: 'first part' });
-    s.status(p1, 201, 'a part payment');
-    s.eq([num(p1.json.paid_amount), num(p1.json.balance), p1.json.status], [pay1, pay2, 'partial'], 'paid ' + pay1 + ', balance ' + pay2 + ', partial');
-    s.eq(p1.json.payments.length, 1, 'one payment line'); s.eq(num(p1.json.payments[0].amount), pay1, 'its amount'); s.eq(p1.json.payments[0].reference, 'REF-' + run, 'its reference');
-    var over = await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: pay2 + 1, mode: 'Cash' });
-    s.status(over, 409, 'paying more than the balance'); s.has(over.error(), String(pay2), 'the sentence names the balance');
-    s.eq(num((await m.get('invoices/' + I.id)).json.balance), pay2, 'a refused payment changed nothing');
-    s.status(await m.post('invoices/' + I.id + '/void', { expected_updated_at: p1.json.updated_at, reason: 'x' }), 409, 'an invoice with money received cannot be voided');
-    var p2 = await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: pay2, mode: 'Bank Transfer' });
-    s.status(p2, 201, 'the rest'); s.eq([num(p2.json.paid_amount), num(p2.json.balance), p2.json.status], [amount, 0, 'paid'], 'paid in full');
-    s.status(await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: 1, mode: 'Cash' }), 409, 'a payment on a paid invoice');
-    // reversal
-    var firstId = p2.json.payments[0].id;
-    s.status(await m.post('payments/' + firstId + '/void', {}), 400, 'reverse a payment without a reason');
-    s.status(await usr.post('payments/' + firstId + '/void', { reason: 'x' }), 403, 'a user cannot reverse a payment');
-    var rv = await m.post('payments/' + firstId + '/void', { reason: 'bounced cheque ' + run });
-    s.status(rv, 200, 'reverse a payment');
-    s.eq([num(rv.json.paid_amount), num(rv.json.balance), rv.json.status], [pay2, pay1, 'partial'], 'the invoice is partial again: paid ' + pay2);
-    s.eq(rv.json.payments.length, 3, 'the original, the second and a reversal line (nothing is deleted)');
-    var orig = rv.json.payments.filter(function (x) { return x.id === firstId; })[0], revLine = rv.json.payments.filter(function (x) { return x.reversal_of === firstId; })[0];
-    s.eq(orig.reversed, true, 'the original is marked reversed'); s.eq(num(revLine.amount), -pay1, 'the reversal line is negative'); s.eq(revLine.note, 'bounced cheque ' + run, 'with the reason');
-    s.status(await m.post('payments/' + firstId + '/void', { reason: 'again' }), 409, 'reverse twice');
-    s.status(await m.post('payments/' + revLine.id + '/void', { reason: 'undo' }), 409, 'a reversal cannot be reversed');
-    var p3 = await m.post('invoices/' + I.id + '/payments', { paid_on: today, amount: pay1, mode: 'Cash' });
-    s.eq(p3.json.status, 'paid', 'paying the gap makes it paid again');
-    // void / restore of an invoice
-    s.stepName('void and restore');
-    var vq = await wonQuote(today, 'void invoice'), vi = await invoice(m, vq, today);
-    s.status(vi, 201, 'an invoice to void');
-    var vv = await m.post('invoices/' + vi.json.id + '/void', { expected_updated_at: vi.json.updated_at, reason: 'wrong customer' });
-    s.status(vv, 200, 'void an unpaid invoice'); s.eq(vv.json.status, 'void', 'status void'); s.eq(vv.json.invoice_no, vi.json.invoice_no, 'the number is kept');
-    s.eq((await m.get('quotes/' + vq.id)).json.status, 'won', 'the quote goes back to won');
-    s.status(await m.post('invoices/' + vi.json.id + '/void', { expected_updated_at: vv.json.updated_at, reason: 'again' }), 409, 'void twice');
-    s.status(await m.post('invoices/' + vi.json.id + '/payments', { paid_on: today, amount: 1, mode: 'Cash' }), 409, 'a void invoice takes no payment');
-    var vq2 = (await m.get('quotes/' + vq.id)).json, vi2 = await invoice(m, vq2, today);
-    s.status(vi2, 201, 'a new invoice for the same quote');
-    s.ok(vi2.json.invoice_no !== vi.json.invoice_no && Number(vi2.json.seq) > Number(vv.json.seq), 'a new number; the old one is never reused (' + vi.json.invoice_no + ' -> ' + vi2.json.invoice_no + ')');
-    s.status(await m.post('invoices/' + vi.json.id + '/restore', { expected_updated_at: vv.json.updated_at }), 403, 'a manager cannot restore an invoice');
-    s.status(await admin.post('invoices/' + vi.json.id + '/restore', { expected_updated_at: vv.json.updated_at }), 409, 'restore while another live invoice exists');
-    var vv2 = await m.post('invoices/' + vi2.json.id + '/void', { expected_updated_at: vi2.json.updated_at, reason: 'second void' });
-    s.status(vv2, 200, 'void the second invoice');
-    var rst = await admin.post('invoices/' + vi.json.id + '/restore', { expected_updated_at: vv.json.updated_at });
-    s.status(rst, 200, 'an administrator restores the first invoice'); s.eq(rst.json.status, 'unpaid', 'unpaid again'); s.eq((await m.get('quotes/' + vq.id)).json.status, 'invoiced', 'the quote is invoiced again');
+    // (invoices, payments and their financial-year numbering were removed 2026-10-22: the company's own system issues invoices)
     // cascades
     s.stepName('void cascade');
-    var cq = await wonQuote(today, 'cascade'), ci = await invoice(m, cq, today); s.status(ci, 201, 'cascade: invoice');
+    var cq = await wonQuote(today, 'cascade');
     var cpo = await m.post('quotes/' + cq.id + '/purchase-order', {}); s.status(cpo, 201, 'cascade: purchase order');
     var cq1 = (await m.get('quotes/' + cq.id)).json;
     s.status(await status(usr, cq1, 'void', 'user'), 403, 'a user cannot void');
     var cv = await status(m, cq1, 'void', 'cascade test ' + run);
     s.status(cv, 200, 'void the quote');
-    var ciV = (await m.get('invoices/' + ci.json.id)).json, cpoV = (await m.get('purchase-orders/' + cpo.json.id)).json;
-    s.eq(ciV.status, 'void', 'its unpaid invoice went void with it'); s.eq(num(ciV.voided_with_quote), cq.id, 'marked as voided with the quote'); s.match(ciV.void_reason, /voided/i, 'with a reason that says why');
-    s.ok(cpoV.void_at, 'its purchase order went void with it');
-    s.status(await m.post('invoices/' + ci.json.id + '/restore', { expected_updated_at: ciV.updated_at }), 403, 'a manager cannot restore the invoice');
-    s.status(await admin.post('invoices/' + ci.json.id + '/restore', { expected_updated_at: ciV.updated_at }), 409, 'an invoice voided with its quote comes back only with the quote');
+    var cpoV = (await m.get('purchase-orders/' + cpo.json.id)).json;
+        s.ok(cpoV.void_at, 'its purchase order went void with it');
     var cr = await admin.post('quotes/' + cq.id + '/restore', { expected_updated_at: cv.json.updated_at });
-    s.status(cr, 200, 'restore the quote'); s.eq(cr.json.status, 'invoiced', 'back to invoiced');
-    s.eq((await m.get('invoices/' + ci.json.id)).json.status, 'unpaid', 'the invoice came back'); s.ok(!(await m.get('purchase-orders/' + cpo.json.id)).json.void_at, 'the purchase order came back');
-    // blocked by money
-    var bq = await wonQuote(today, 'blocked by money'), bi = await invoice(m, bq, today);
-    await m.post('invoices/' + bi.json.id + '/payments', { paid_on: today, amount: 1, mode: 'Cash' });
-    var bq1 = (await m.get('quotes/' + bq.id)).json;
-    var bv = await status(m, bq1, 'void', 'blocked'); s.status(bv, 409, 'a quote whose invoice has money cannot be voided'); s.match(bv.error(), /payment/i, 'the sentence says why');
+    s.status(cr, 200, 'restore the quote'); s.eq(cr.json.status, 'won', 'back to won');
+    s.ok(!(await m.get('purchase-orders/' + cpo.json.id)).json.void_at, 'the purchase order came back');
 
     // ═══ purchase orders ═══
     s.stepName('purchase orders');
@@ -448,49 +354,31 @@ module.exports = {
     var wons = await Promise.all(okMade.map(function (q, i) { return status(sess[i % 3], q, 'won'); }));
     wons.forEach(function (r, i) { s.status(r, 200, 'parallel won #' + i); });
     var wonQs = wons.filter(function (r) { return r.status === 200; }).map(function (r) { return r.json; });
-    var invs = await Promise.all(wonQs.map(function (q, i) { return invoice(sess[i % 3], q, today); }));
-    invs.forEach(function (r, i) { s.status(r, 201, 'parallel invoice #' + i); });
-    var invNos = invs.filter(function (r) { return r.status === 201; }).map(function (r) { return Number(/\/(\d+)$/.exec(r.json.invoice_no)[1]); }).sort(function (a, b) { return a - b; });
-    s.eq(new Set(invNos).size, invNos.length, 'no invoice number was given twice');
-    s.eq(invNos.length ? invNos[invNos.length - 1] - invNos[0] : -1, invNos.length - 1, 'the ' + invNos.length + ' parallel invoice numbers are consecutive: ' + invNos.join(','));
-    // the whole company: quote numbers 1..N per prefix Q, invoice numbers 1..N per year
+    // the whole company: quote numbers 1..N per prefix Q
     var allQ = await listAll(m, 'quotes');
     var qn = allQ.map(function (q) { return qnoNum(q.qno); }).filter(function (x) { return x !== null; }).sort(function (a, b) { return a - b; });
     s.eq(qn, qn.map(function (_, i) { return i + 1; }), 'ALL quote numbers of the company (void ones included) are Q-0001 .. Q-' + String(qn.length).padStart(4, '0') + ' without a gap');
     s.eq(new Set(allQ.map(function (q) { return q.qno; })).size, allQ.length, 'and no number appears twice');
-    var allI = await listAll(m, 'invoices');
-    var byFy = {};
-    allI.forEach(function (i) { (byFy[i.fy] = byFy[i.fy] || []).push(Number(/\/(\d+)$/.exec(i.invoice_no)[1])); });
-    Object.keys(byFy).forEach(function (y) {
-      var ns = byFy[y].sort(function (a, b) { return a - b; });
-      s.eq(ns, ns.map(function (_, i) { return i + 1; }), 'ALL invoice numbers of ' + y + ' (void ones included) run 1..' + ns.length + ' without a gap');
-    });
 
     // ═══ 6. dashboard equals the lists ═══
     s.stepName('dashboard');
     var quotes = await listAll(m, 'quotes'), live = quotes.filter(function (q) { return q.status !== 'void'; });
-    var invoices = await listAll(m, 'invoices');
     var sum = function (arr, f) { var t = 0; arr.forEach(function (x) { t = money.add(t, f(x)); }); return t; };
     var dash = (await m.get('dashboard')).json, dq = dash.quotes;
     s.eq(dq.total, live.length, 'dashboard: quote total = the list without void quotes');
-    ['draft', 'sent', 'won', 'lost', 'invoiced'].forEach(function (stt) {
+    ['draft', 'sent', 'won', 'lost'].forEach(function (stt) {
       var rows = live.filter(function (q) { return q.status === stt; });
       s.eq([dq.by_status[stt] ? dq.by_status[stt].count : 0, dq.by_status[stt] ? num(dq.by_status[stt].value) : 0], [rows.length, sum(rows, function (q) { return num(q.payable); })], 'dashboard: ' + stt + ' count and value = the list');
     });
-    var wonRows = live.filter(function (q) { return q.status === 'won' || q.status === 'invoiced'; }), openRows = live.filter(function (q) { return q.status === 'draft' || q.status === 'sent'; }), lostRows = live.filter(function (q) { return q.status === 'lost'; });
-    s.eq([dq.won_count, num(dq.won_value)], [wonRows.length, sum(wonRows, function (q) { return num(q.payable); })], 'dashboard: won count and value (won + invoiced)');
+    var wonRows = live.filter(function (q) { return q.status === 'won'; }), openRows = live.filter(function (q) { return q.status === 'draft' || q.status === 'sent'; }), lostRows = live.filter(function (q) { return q.status === 'lost'; });
+    s.eq([dq.won_count, num(dq.won_value)], [wonRows.length, sum(wonRows, function (q) { return num(q.payable); })], 'dashboard: won count and value');
     s.eq([dq.open_count, num(dq.pipeline_value)], [openRows.length, sum(openRows, function (q) { return num(q.payable); })], 'dashboard: open count and pipeline value (draft + sent)');
     s.eq(dq.lost_count, lostRows.length, 'dashboard: lost count');
     s.eq(num(dq.win_rate), wonRows.length + lostRows.length > 0 ? Math.round(wonRows.length / (wonRows.length + lostRows.length) * 100) : 0, 'dashboard: win rate');
-    var di = dash.invoices, liveInv = invoices.filter(function (i) { return i.status !== 'void'; }), openInv = invoices.filter(function (i) { return i.status === 'unpaid' || i.status === 'partial'; }), od = invoices.filter(function (i) { return i.is_overdue; });
-    s.eq(di.count, liveInv.length, 'dashboard: invoice count = the list without void ones');
-    s.eq(num(di.pending_amount), sum(openInv, function (i) { return num(i.balance); }), 'dashboard: pending amount = balances of unpaid and partial invoices');
-    s.eq(num(di.received_amount), sum(liveInv, function (i) { return num(i.paid_amount); }), 'dashboard: received amount = paid amounts');
-    s.eq([di.overdue_count, num(di.overdue_amount)], [od.length, sum(od, function (i) { return num(i.balance); })], 'dashboard: overdue count and amount');
+    s.ok(dash.invoices === undefined, 'the dashboard has no invoice part (invoicing removed 2026-10-22)');
     var du = (await usr.get('dashboard')).json;
     s.eq(du.quotes, dq, 'a user\'s dashboard has the same quote figures');
     s.ok(du.invoices === undefined && du.avg_markup_pct === undefined, 'and nothing else');
     s.ok(dash.avg_markup_pct === undefined || typeof dash.avg_markup_pct === 'number', 'average markup is a number for the manager');
-    s.eq((await m.get('invoices', { query: { status: 'paid', limit: '200' } })).json.rows.every(function (i) { return i.status === 'paid' && num(i.balance) === 0; }), true, 'the invoice list filter "paid" returns paid invoices with balance 0');
   }
 };
