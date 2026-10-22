@@ -3,15 +3,15 @@
 -- ============================================================================
 -- WHAT IT DOES
 --   Creates ONE new company, "DEMO Company", and fills it so every screen can be shown: letterhead, 5 customers, brands, 8 products with a
---   price matrix, 3 BOM templates, 7 quotes (Draft, Sent, Lost, 2 x Won, 2 x Invoiced), 2 invoices (one paid, one part-paid), 1 purchase list.
+--   price matrix, 3 BOM templates, 7 quotes (Draft, 2 x Sent, Lost, 3 x Won), 1 purchase list.
 --   Every name carries "(demo)". Everything has company_id = the DEMO company, so tools/flush_demo.sql removes all of it later.
 --   MY SOLAR POWER PVT LTD (id 1), THELEX (id 15) and every other company are NOT read for data, NOT changed, and their document counters are not touched
---   (each company has its own counters: the demo gets Q-0001, INV/2026-27/0001 and PO/2026-27/0001 of ITS OWN).
+--   (each company has its own counters: the demo gets Q-0001 and PO/2026-27/0001 of ITS OWN).
 --
 -- HOW TO RUN (owner, once)  Supabase SQL editor of project lowfsejeozdqfyxqcrul > New query > paste this whole file > Run.
 --   * It is ONE transaction (a single DO block): any error = nothing is created.
---   * It acts as your first active admin login (the same way the API does: request.jwt.claims + role authenticated), so quotes, invoices,
---     payments and the purchase list are made by the SAME database functions the app uses: numbers, totals, costs and balances are the real ones.
+--   * It acts as your first active admin login (the same way the API does: request.jwt.claims + role authenticated), so quotes
+--     and the purchase list are made by the SAME database functions the app uses: numbers, totals and costs are the real ones.
 --   * It refuses to run if a company called "DEMO Company" already exists (run tools/flush_demo.sql first).
 --   * The log (audit_log) gets the usual rows for what is created here; flush_demo.sql removes them too.
 --   * After it: sign in, open the company switcher (top right) and choose "DEMO Company".
@@ -22,7 +22,7 @@ do $$
 declare
   v_admin uuid; v_co bigint; v_today date := estimator.today_ist();
   P jsonb; B jsonb; T jsonb; C jsonb;              -- code -> id maps: products, brands, templates, customers
-  r record; v_id bigint; v_q jsonb; v_inv jsonb; v_po jsonb; v_items jsonb;
+  r record; v_id bigint; v_q jsonb; v_po jsonb; v_items jsonb;
   q1 jsonb; q2 jsonb; q3 jsonb; q4 jsonb; q5 jsonb; q6 jsonb; q7 jsonb;
 begin
   if exists (select 1 from estimator.companies where lower(btrim(name)) = 'demo company') then
@@ -44,7 +44,7 @@ begin
       gstin = '24ABCDE1234F1Z5', pan = 'ABCDE1234F',
       bank_name = 'State Bank of India (demo)', bank_account = '00000000000', ifsc = 'SBIN0000000', upi = 'demo@upi',
       terms_default = '50% advance with the order, balance before dispatch.', delivery_default = '7 to 10 working days from advance',
-      validity_default = '30 Days', validity_days = 30, note_default = 'Thank you for your business. (demo data)', invoice_due_days = 15,
+      validity_default = '30 Days', validity_days = 30, note_default = 'Thank you for your business. (demo data)',
       gst_rate = 18, gst_default_on = true, max_discount_pct_user = 5
    where company_id = v_co;
 
@@ -152,7 +152,7 @@ begin
   q3 := q3->'quote';
   q3 := estimator.set_quote_status(v_co, (q3->>'id')::bigint, (q3->>'updated_at')::timestamptz, 'sent');
   q3 := estimator.set_quote_status(v_co, (q3->>'id')::bigint, (q3->>'updated_at')::timestamptz, 'lost', 'Customer chose a cheaper local box (demo).');
-  -- Q-0004 Won, with a purchase list, no invoice yet
+  -- Q-0004 Won, with a purchase list
   q4 := estimator.save_quote(v_co, null, null, jsonb_build_object('title', 'Distributor lot of DCDBs (demo)', 'customer_id', (C->>'Kutch ')::bigint,
       'project', 'Stock for Kutch region', 'site', 'Bhuj', 'quote_date', v_today - 20, 'freight', 2500, 'discount_type', 'percent', 'discount_value', 3,
       'default_markup_pct', 18, 'gst_enabled', true,
@@ -162,7 +162,7 @@ begin
   q4 := estimator.set_quote_status(v_co, (q4->>'id')::bigint, (q4->>'updated_at')::timestamptz, 'sent');
   q4 := estimator.set_quote_status(v_co, (q4->>'id')::bigint, (q4->>'updated_at')::timestamptz, 'won');
   v_po := estimator.create_po_from_quote(v_co, (q4->>'id')::bigint);
-  -- Q-0005 Won -> invoice paid in full (two payments)
+  -- Q-0005 Won (plain, no purchase list)
   q5 := estimator.save_quote(v_co, null, null, jsonb_build_object('title', 'DCDBs for Surat rooftop jobs (demo)', 'customer_id', (C->>'Sun Fi')::bigint,
       'project', '3 residential rooftops, Surat', 'site', 'Surat', 'quote_date', v_today - 35, 'freight', 500, 'default_markup_pct', 25, 'gst_enabled', true,
       'boms', jsonb_build_array(jsonb_build_object('name', 'DCDB 2in2out (demo)', 'qty', 3, 'template_id', (T->>'DCDB22')::bigint,
@@ -170,10 +170,7 @@ begin
   q5 := q5->'quote';
   q5 := estimator.set_quote_status(v_co, (q5->>'id')::bigint, (q5->>'updated_at')::timestamptz, 'sent');
   q5 := estimator.set_quote_status(v_co, (q5->>'id')::bigint, (q5->>'updated_at')::timestamptz, 'won');
-  v_inv := estimator.create_invoice_from_quote(v_co, (q5->>'id')::bigint, (q5->>'updated_at')::timestamptz, v_today - 30, null, 'Demo invoice (paid).');
-  perform estimator.record_payment(v_co, (v_inv->>'id')::bigint, v_today - 28, round((v_inv->>'amount')::numeric / 2, 2), 'UPI', 'UPI-DEMO-0001', 'Advance 50% (demo)');
-  perform estimator.record_payment(v_co, (v_inv->>'id')::bigint, v_today - 10, (v_inv->>'amount')::numeric - round((v_inv->>'amount')::numeric / 2, 2), 'Bank Transfer', 'NEFT-DEMO-0002', 'Balance (demo)');
-  -- Q-0006 Won -> invoice part-paid
+  -- Q-0006 Won (plain, no purchase list)
   q6 := estimator.save_quote(v_co, null, null, jsonb_build_object('title', 'ACDBs for 50 kW plant (demo)', 'customer_id', (C->>'Gujara')::bigint,
       'project', '50 kW plant, Vadodara', 'site', 'Vadodara', 'quote_date', v_today - 18, 'freight', 1500, 'discount_type', 'percent', 'discount_value', 2,
       'default_markup_pct', 22, 'gst_enabled', true,
@@ -182,8 +179,6 @@ begin
   q6 := q6->'quote';
   q6 := estimator.set_quote_status(v_co, (q6->>'id')::bigint, (q6->>'updated_at')::timestamptz, 'sent');
   q6 := estimator.set_quote_status(v_co, (q6->>'id')::bigint, (q6->>'updated_at')::timestamptz, 'won');
-  v_inv := estimator.create_invoice_from_quote(v_co, (q6->>'id')::bigint, (q6->>'updated_at')::timestamptz, v_today - 14, v_today + 1, 'Demo invoice (part-paid).');
-  perform estimator.record_payment(v_co, (v_inv->>'id')::bigint, v_today - 7, round((v_inv->>'amount')::numeric * 0.4, 2), 'Cheque', 'CHQ-DEMO-0003', 'Advance 40% (demo)');
   -- Q-0007 Sent (second open quote, so the pipeline shows more than one)
   q7 := estimator.save_quote(v_co, null, null, jsonb_build_object('title', 'DCDB 4in4out for school rooftop (demo)', 'customer_id', (C->>'Sun Fi')::bigint,
       'project', '15 kW school rooftop, Surat', 'site', 'Surat', 'quote_date', v_today - 3, 'freight', 900, 'default_markup_pct', 24, 'gst_enabled', true,
@@ -193,16 +188,14 @@ begin
   q7 := estimator.set_quote_status(v_co, (q7->>'id')::bigint, (q7->>'updated_at')::timestamptz, 'sent');
 
   execute 'reset role';
-  raise notice 'DEMO Company created: id %, 7 quotes, 2 invoices, 1 purchase list.', v_co;
+  raise notice 'DEMO Company created: id %, 7 quotes, 1 purchase list.', v_co;
 end $$;
 
--- CHECK (expected: 5 customers, 8 products, 18 prices, 3 templates, 7 quotes, 2 invoices, 3 payments, 1 purchase list)
+-- CHECK (expected: 5 customers, 8 products, 18 prices, 3 templates, 7 quotes, 1 purchase list)
 select (select id from estimator.companies where name = 'DEMO Company') as demo_company_id,
        (select count(*) from estimator.customers c  join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as customers,
        (select count(*) from estimator.products c   join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as products,
        (select count(*) from estimator.prices c     join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as prices,
        (select count(*) from estimator.bom_templates c join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as templates,
        (select count(*) from estimator.quotes c     join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as quotes,
-       (select count(*) from estimator.invoices c   join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as invoices,
-       (select count(*) from estimator.invoice_payments c join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as payments,
        (select count(*) from estimator.purchase_orders c join estimator.companies o on o.id = c.company_id where o.name = 'DEMO Company') as purchase_lists;

@@ -14,7 +14,7 @@ Tip: keep this page open in its own tab while you work. Use the tab bar to jump 
 
 - On a computer, the **chapters** are in the list on the left. On a phone, press the three-line button at the top left to show the list.
 - The first chapter, **Watch the demos**, shows every demo on one page. Press **Read the steps** under a demo to jump to its chapter.
-- **Search** is at the top. Press the **/** key to jump into the search box and type a word, for example *invoice* or *backup*.
+- **Search** is at the top. Press the **/** key to jump into the search box and type a word, for example *purchase* or *backup*.
 - **Previous** and **Next** at the bottom of a chapter take you to the chapter before or after.
 - **Print / PDF** prints the whole guide. The demos print as one picture each, with the written steps under it.
 
@@ -38,7 +38,7 @@ Box Estimator has three roles. Your administrator gives each person one role. Un
 | Role | What this person can do |
 |---|---|
 | **Admin** | Everything a Manager can do, plus users, companies, the company profile and backups. Only an Admin can delete masters. |
-| **Manager** | Makes estimates, sees cost and margin, edits brands, products, prices and templates, handles invoices and payments. |
+| **Manager** | Makes estimates, sees cost and margin, edits brands, products, prices and templates, handles purchase lists. |
 | **User** | Makes and prints estimates, looks up customers and selling prices. Cost price and margin are hidden. |
 
 If a menu item or button in a demo is missing on your screen, your role may not allow it. This is on purpose.

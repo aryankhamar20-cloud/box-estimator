@@ -17,7 +17,7 @@ const U = require('./_util-rec3');
     await r.hold(2600);
     await r.caption('Step 6: the tiles show quotes, pipeline value, won revenue and markup. A small (i) explains each label');
     await r.hold(2400);
-    await r.caption('Step 7: scroll down to see the Quote Pipeline: Draft, Sent, Won, Lost, Invoiced');
+    await r.caption('Step 7: scroll down to see the Quote Pipeline: Draft, Sent, Won, Lost');
     await U.scrollEl(r, '#qs-t', 380, { hold: 2300 });
     await r.caption('Step 8: Quick Start builds an estimate in one go. Choose a Box Template');
     await U.pick(r, '#qs-t', 'DCDB 2in2out', { hold: 1000 });

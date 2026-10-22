@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* QA probe for the purchase-list / mark-paid / configure-BOM fixes. DEV TOOL: fictional mock data only, never a live server.
+/* QA probe for the purchase-list / configure-BOM fixes. DEV TOOL: fictional mock data only, never a live server.
  *   node tools/mock-api.js 8880      (another shell)
  *   MOCK_BASE=http://127.0.0.1:8880 node tools/qa-fix-probe.js [--port 8880]
  * Prints one line per check: PASS / FAIL with what it saw. Exit 1 on any FAIL. */
@@ -17,7 +17,6 @@ function res(ok, what, extra) { if (!ok) fails++; console.log((ok ? 'PASS ' : 'F
   var draft = await U.makeQuote(api, { project: 'Draft one' });
   var won = await U.makeQuote(api, { project: 'Won one' });
   var w = await U.setStatus(api, won, 'sent'); won = w.quote || w; w = await U.setStatus(api, won, 'won'); won = w.quote || w;
-  var inv = await U.makeInvoice(api, won);
   var browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox'] });
   var page = await browser.newPage(); await page.setViewport({ width: 1280, height: 900 });
   var errors = []; page.on('pageerror', function (e) { errors.push(String(e.message)); });
@@ -40,22 +39,10 @@ function res(ok, what, extra) { if (!ok) fails++; console.log((ok ? 'PASS ' : 'F
   if (dlg) { await ev(function () { var b = document.querySelector('[role=alertdialog] .btn-secondary'); if (b) b.click(); }); await sleep(300); }
 
   /* 1: PO list carries items and total for a won quote */
-  await ev(function () { return Promise.resolve(SrvSales.createPO(DB.quotes.filter(function (q) { return q.status === 'won' || q.status === 'invoiced'; })[0])); }); await sleep(1500);
+  await ev(function () { return Promise.resolve(SrvSales.createPO(DB.quotes.filter(function (q) { return q.status === 'won'; })[0])); }); await sleep(1500);
   await ev(function () { return SrvSales.loadPurchases().then(function () { go('purchase'); }); }); await sleep(1200);
   var po = await ev(function () { var p = DB.purchases[0]; return { n: DB.purchases.length, items: p ? p.items.length : -1, txt: document.querySelector('#cnt, main').innerText.replace(/\n+/g, ' ').slice(0, 300) }; });
   res(po.n >= 1 && po.items > 0 && /\b\d+ items/.test(po.txt) && !/\b0 items/.test(po.txt), 'Purchase list screen shows the items of the quote after a reload', JSON.stringify(po).slice(0, 260));
-
-  /* 4: Mark paid asks first and names invoice + amount */
-  await ev(function () { go('invoices'); }); await sleep(1200);
-  var r4 = await ev(function () {
-    var i = DB.invoices.filter(function (x) { return !x.void; })[0]; window.__inv = i.id; var before = (i.payments || []).length;
-    markInvoicePaid(i.id);
-    var m = document.querySelector('[role=alertdialog]'); var shown = m ? m.innerText.replace(/\n+/g, ' | ').slice(0, 260) : '';
-    return { before: before, shown: shown, no: i.no };
-  });
-  res(/mark|paid/i.test(r4.shown) && r4.shown.indexOf(r4.no) >= 0 && /₹\s*[\d,]+/.test(r4.shown), 'Mark paid opens a confirm dialog with the invoice and the amount', r4.shown.slice(0, 160));
-  var after = await ev(function () { var i = DB.invoices.filter(function (x) { return String(x.id) === String(window.__inv); })[0]; return (i.payments || []).length; });
-  res(after === r4.before, 'no payment was recorded before the confirm', 'payments ' + r4.before + ' -> ' + after);
 
   res(!errors.length, 'no uncaught page errors', errors.join(' | ').slice(0, 160));
   await browser.close();

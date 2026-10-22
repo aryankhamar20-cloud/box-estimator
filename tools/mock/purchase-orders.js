@@ -1,7 +1,7 @@
 'use strict';
 /* purchase-orders plugin (API_CONTRACT 3.11), admin / manager only (role user: 403):
  *   GET purchase-orders (status, q, limit, offset) . GET purchase-orders/{id}
- *   POST quotes/{id}/purchase-order (a won / invoiced quote; PO/2026-27/0001 per FY; the same product + brand of all BOMs is ONE line, qty = line qty x BOM qty)
+ *   POST quotes/{id}/purchase-order (a won quote; PO/2026-27/0001 per FY; the same product + brand of all BOMs is ONE line, qty = line qty x BOM qty)
  *   PATCH purchase-orders/{id} (note) . PATCH purchase-orders/{id}/items/{itemId} (received_qty, vendor, note; the lock is the LINE's updated_at)
  *   POST purchase-orders/{id}/void (refused once goods were received) . POST purchase-orders/{id}/reviewed
  *   (no restore route: like the database, a voided PO comes back only with its quote, POST quotes/{id}/restore)

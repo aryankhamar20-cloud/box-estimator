@@ -18,7 +18,7 @@ What you will learn: how to add a customer, find one with the search box, open i
 12. **Press Attach.** A green note says "Attached" with the name. The file is listed with **View**, **Download** and **Remove** (Remove only for Admin and Manager). The Docs column of the list shows the number of files.
 13. **Close the window.** Use the x at the top right, or **Cancel**. The document is already saved; you do not need **Save changes** for it.
 14. **Sign out and look as a User.** The rest of the demo signs in as a User to show the difference.
-15. **Look at the menus.** A User has no **Purchase**, **Products** or **Configuration** menu, and the Sales menu has only **Customers** (no **Invoices**).
+15. **Look at the menus.** A User has no **Purchase**, **Products** or **Configuration** menu, and the Sales menu has only **Customers**.
 16. **Look at the customer rows.** A User can edit the customers he added himself. For every other customer the button says **View**, and the window opens read-only.
 
 ## Tips
@@ -33,7 +33,7 @@ What you will learn: how to add a customer, find one with the search box, open i
 ## Who can do this
 
 - **Admin and Manager:** can add, edit and archive every customer, attach and remove documents, and assign pricelists.
-- **User:** can add customers, and edit and attach documents to the customers he added. Other customers are View only. A User cannot assign pricelists and cannot see cost prices, markup, invoices or purchase lists.
+- **User:** can add customers, and edit and attach documents to the customers he added. Other customers are View only. A User cannot assign pricelists and cannot see cost prices, markup or purchase lists.
 
 ## If something looks different
 

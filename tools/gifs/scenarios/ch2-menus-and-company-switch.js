@@ -11,7 +11,7 @@ const U = require('./_util-rec3');
     await r.caption('Step 2: New Estimate starts a quote, Quotations lists the saved ones');
     await r.hold(1400);
     await closeMenus();
-    await r.caption('Step 3: Sales holds Customers and Invoices');
+    await r.caption('Step 3: Sales holds Customers');
     await U.menu(r, 'Sales', null, { holdMenu: 1900 });
     await closeMenus();
     await r.caption('Step 4: Purchase opens the purchase lists straight away (no sub-menu)');

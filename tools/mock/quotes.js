@@ -5,8 +5,7 @@
  *   GET/POST quotes/{id}/notes . DELETE quotes/{id}/notes/{noteId} . GET/PUT/DELETE drafts/{key}
  * Money is computed with js/totals.js (the app's own function) and frozen on the quote: cost, markup and rate source per line, the GST
  * rate and the default markup per quote, a customer snapshot. Number Q-0001 per prefix comes from js/sales-utils.js (counters in
- * bucket.counters.quoteBy) and is allocated at the first save. Void / restore use quoteVoidCheck / restoreQuotePlan (cascade to the invoice
- * and the purchase order, exactly the rules of the app). Role user: never sends or receives cost, markup or rate source, edits only its own
+ * bucket.counters.quoteBy) and is allocated at the first save. Void / restore cascade to the purchase orders (goods already received block a void). Role user: never sends or receives cost, markup or rate source, edits only its own
  * DRAFT (SalesUtils.canEditQuote), discount limited by settings.max_discount_pct_user.
  * Bucket: quotes (rows), notes, drafts {userId:key -> {payload, updated_at}}, counters.quoteBy.
  * Provides: quoteLocal(q) (the app's own quote shape for sales-utils), quoteOut(q, user), quoteSig(q).
@@ -21,8 +20,8 @@ module.exports.register = function register(api) {
   var BOM_KEYS = ['id', 'name', 'template_id', 'qty', 'specs', 'markup_pct', 'items'];
   var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'markup_pct', 'unit_cost_override'];
   var STATUSES = ['draft', 'sent', 'won', 'lost', 'void'];
-  /* db/migrations ..._quotes.sql set_quote_status: draft / sent / won / lost go to any other of the four or to void; invoiced only to void; void only by restore */
-  var NEXT = { draft: ['sent', 'won', 'lost', 'void'], sent: ['draft', 'won', 'lost', 'void'], won: ['draft', 'sent', 'lost', 'void'], lost: ['draft', 'sent', 'won', 'void'], invoiced: ['void'], 'void': [] };
+  /* db/migrations ..._quotes.sql set_quote_status: draft / sent / won / lost go to any other of the four or to void; void only by restore. */
+  var NEXT = { draft: ['sent', 'won', 'lost', 'void'], sent: ['draft', 'won', 'lost', 'void'], won: ['draft', 'sent', 'lost', 'void'], lost: ['draft', 'sent', 'won', 'void'], 'void': [] };
   function stampDay() { return api.today() + 'T' + new Date().toISOString().slice(11, 23) + '000+00:00'; }   /* won_at / sent_at / lost_at are timestamps in the database; on the mock clock's day */
 
   api.seedCompany(function (bucket) {
@@ -60,8 +59,6 @@ module.exports.register = function register(api) {
   function quoteSig(q) {
     return SU.quoteItemsSig({ boms: q.boms.map(function (b) { return { qty: b.qty, items: b.items.map(function (i) { return { pid: i.product_id, bid: i.brand_id, qty: i.qty, cr: i._c.rate_source === 'manual' ? i._c.unit_cost : null, rate: null }; }) }; }) });
   }
-  function invLocals(c) { return api.list(c, 'invoices').map(api.get('invoiceLocal')); }
-  function poLocals(c) { return api.list(c, 'purchases').map(api.get('poLocal')); }
 
   /* ---------------- output: contract section 2 ---------------- */
   function quoteOut(q, u) {
@@ -304,11 +301,10 @@ module.exports.register = function register(api) {
     var u = needUser(c), q = mustQuote(c, p);
     api.checkKeys(c.body, ['expected_updated_at', 'quote', 'reprice']);
     if (c.body.reprice && !api.canCost(u)) throw forbidden('Only an admin or manager can re-price.');
-    /* db save_quote order: owner (403), stale (409), void (409), invoiced (409), role + status (403). Manager / admin: draft, sent, won, lost. User: own DRAFT only. */
+    /* db save_quote order: owner (403), stale (409), void (409), role + status (403). Manager / admin: draft, sent, won, lost. User: own DRAFT only. */
     if (u.role === 'user' && q.created_by !== u.id) throw forbidden('You can only change quotes you created.');
     api.checkLock(q, c.body);
     if (q.status === 'void') throw conflict('A void quote cannot be edited. An administrator can restore it first.');
-    if (q.status === 'invoiced') throw conflict('This quote has an invoice. Void the invoice first, then edit the quote.');
     if (u.role === 'user' && q.status !== 'draft') throw forbidden('A ' + q.status + ' quote can only be changed by a manager.');
     if (c.body.quote && c.body.quote.qno !== undefined && c.body.quote.qno !== null && c.body.quote.qno !== '' && String(c.body.quote.qno) !== q.qno) throw bad('The quote number cannot be changed after the first save.', field('qno', 'Fixed after the first save.'));
     var r = build(c, u, c.body.quote, q, !!c.body.reprice), n = r.quote, now = api.stampNow(), before = q.payable, oldSig = quoteSig(q);
@@ -327,7 +323,7 @@ module.exports.register = function register(api) {
     api.checkKeys(b, ['expected_updated_at', 'status', 'reason']);
     if (STATUSES.indexOf(b.status) < 0) throw bad('status must be one of ' + STATUSES.join(', ') + '.', field('status', 'Choose a status.'));
     api.checkLock(q, b);
-    var from = q.status, to = b.status, now = api.stampNow(), nInv = 0, nPo = 0;
+    var from = q.status, to = b.status, now = api.stampNow(), nPo = 0;
     if (from === 'void' || NEXT[from].indexOf(to) < 0) throw conflict('This quote is ' + from + ' and cannot be changed to ' + to + '.');
     /* db: a user may send or VOID (with a reason) only an own DRAFT; refused when a purchase order exists */
     if (u.role === 'user') {
@@ -338,15 +334,10 @@ module.exports.register = function register(api) {
       var reason = typeof b.reason === 'string' ? b.reason.trim() : '';
       if (!reason) throw bad('Give a reason for voiding the quote.', field('reason', 'Required.'));
       reason = reason.slice(0, 300);
-      var ql = quoteLocal(q), invs = invLocals(c), pos = poLocals(c), chk = SU.quoteVoidCheck(ql, invs, pos);
-      if (!chk.ok) {
-        if (chk.reason === 'paid') throw conflict('Invoice ' + (chk.invoice.no || '') + ' has payments. Reverse the payments and void the invoice first.');
-        if (chk.reason === 'received') throw conflict('Goods were already received on a purchase order of this quote, so it cannot be voided.');
-        throw conflict('This quote cannot be voided.');
-      }
-      chk.invoices.forEach(function (li) { voidRec(api.list(c, 'invoices').filter(function (x) { return x.id === li.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
-      chk.purchases.forEach(function (lp) { voidRec(api.list(c, 'purchases').filter(function (x) { return x.id === lp.id; })[0], q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
-      q.prev_status = from; q.void_at = now; q.void_reason = reason; nInv = chk.invoices.length; nPo = chk.purchases.length;
+      var pos = api.list(c, 'purchases').filter(function (x) { return x.quote_id === q.id && !x.void_at; });
+      if (pos.some(function (x) { return (x.items || []).some(function (i) { return i.received_qty > 0; }); })) throw conflict('Goods were already received on a purchase order of this quote, so it cannot be voided.');
+      pos.forEach(function (x) { voidRec(x, q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
+      q.prev_status = from; q.void_at = now; q.void_reason = reason; nPo = pos.length;
     }
     /* dates follow set_quote_status */
     if (to === 'sent') { q.sent_at = stampDay(); } else if (to === 'draft') q.sent_at = null;
@@ -354,7 +345,7 @@ module.exports.register = function register(api) {
     if (to === 'lost') { q.lost_at = stampDay(); q.lost_reason = b.reason === undefined || b.reason === null ? null : str(b.reason, 'reason', 300, false); } else if (to === 'sent' || to === 'draft' || to === 'won') { q.lost_at = null; q.lost_reason = null; }
     if (to !== 'void') { q.void_at = null; q.void_reason = null; }
     q.status = to; q.updated_at = now; q.updated_by = u.id;
-    api.audit(c, 'quote_status', 'quote', q.id, { from: from, to: to, reason: (typeof b.reason === 'string' && b.reason.trim()) || null, invoices_voided: nInv, purchase_orders_voided: nPo, qno: q.qno, customer: q.customer_name });
+    api.audit(c, 'quote_status', 'quote', q.id, { from: from, to: to, reason: (typeof b.reason === 'string' && b.reason.trim()) || null, purchase_orders_voided: nPo, qno: q.qno, customer: q.customer_name });
     return quoteOut(q, u);
   });
   function voidRec(rec, q, now, why) { if (rec) { rec.void_at = now; rec.void_reason = why; rec.voided_with_quote = q.id; rec.voided_at = now; rec.updated_at = api.stampNow(); } }
@@ -363,14 +354,14 @@ module.exports.register = function register(api) {
     var u = api.needAdmin(c), q = mustQuote(c, p);
     api.checkKeys(c.body, ['expected_updated_at']);
     api.checkLock(q, c.body);
-    var plan = SU.restoreQuotePlan(quoteLocal(q), invLocals(c), poLocals(c));
-    if (!plan.ok) throw conflict(plan.error);
+    if (q.status !== 'void') throw conflict('This quote is not void');
+    var back = (q.prev_status && q.prev_status !== 'void') ? q.prev_status : 'draft';
+    var casc = api.list(c, 'purchases').filter(function (x) { return x.quote_id === q.id && x.voided_with_quote === q.id; });
     var now = api.stampNow(), wasVoid = q.void_reason;
     function unvoid(rec) { if (rec) { rec.void_at = null; rec.void_reason = null; rec.voided_with_quote = null; rec.voided_at = null; rec.updated_at = api.stampNow(); } }
-    if (plan.invoice) unvoid(api.list(c, 'invoices').filter(function (x) { return x.id === plan.invoice.id; })[0]);
-    plan.purchases.forEach(function (lp) { unvoid(api.list(c, 'purchases').filter(function (x) { return x.id === lp.id; })[0]); });
-    q.status = plan.status; q.prev_status = null; q.void_at = null; q.void_reason = null; q.updated_at = now; q.updated_by = u.id;
-    api.audit(c, 'restore_quote', 'quote', q.id, { to: q.status, was_void_because: wasVoid, invoice_restored: plan.invoice ? 1 : 0, purchase_orders_restored: plan.purchases.length, qno: q.qno, customer: q.customer_name });
+    casc.forEach(unvoid);
+    q.status = back; q.prev_status = null; q.void_at = null; q.void_reason = null; q.updated_at = now; q.updated_by = u.id;
+    api.audit(c, 'restore_quote', 'quote', q.id, { to: q.status, was_void_because: wasVoid, purchase_orders_restored: casc.length, qno: q.qno, customer: q.customer_name });
     return quoteOut(q, u);
   });
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* QA probe: the print / PDF output of a quote and an invoice, on the MOCK (fictional data). DEV TOOL.
+/* QA probe: the print / PDF output of a quote, on the MOCK (fictional data). DEV TOOL.
  *   node tools/mock-api.js 8880      (another shell)
  *   node tools/qa-print-probe.js [--port 8880] [--keep <folder>]
  * Opens the real print windows (printQ, printInv), renders each as a PDF in print mode (A4) with headless Chrome, extracts the text with
@@ -23,7 +23,6 @@ function pages(file) { var t = pdfText(file); return t.split(String.fromCharCode
   var api = await new U.Api('admin').login();
   var q = await U.makeQuote(api, { project: 'Print check' });
   var w = await U.setStatus(api, q, 'sent'); q = w.quote || w; w = await U.setStatus(api, q, 'won'); q = w.quote || w;
-  var inv = await U.makeInvoice(api, q); inv = inv.invoice || inv;
   var fullQ = await api.req('GET', 'quotes/' + q.id); fullQ = fullQ.quote || fullQ;
   var browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox'] });
   var page = await browser.newPage(); await page.setViewport({ width: 1280, height: 900 });
@@ -66,22 +65,6 @@ function pages(file) { var t = pdfText(file); return t.split(String.fromCharCode
     await qp.close();
   }
 
-  /* ---- invoice ---- */
-  await page.evaluate(function () { go('invoices'); }); await sleep(1000);
-  var ip = await popup(async function () { await page.evaluate(function (id) { printInv(id); }, inv.id); });
-  res(!!ip, 'invoice: the print window opens');
-  if (ip) {
-    var e = await toPdf(ip, 'invoice');
-    res(e.text.indexOf(inv.invoice_no || inv.no) >= 0, 'invoice: number ' + (inv.invoice_no || inv.no) + ' is printed');
-    res(/Sun Fields/.test(e.text), 'invoice: the customer is printed');
-    var amt = inv.amount !== undefined ? inv.amount : inv.payable;
-    res(e.text.replace(/,/g, '').indexOf(inr(amt).replace(/,/g, '')) >= 0, 'invoice: the amount ' + inr(amt) + ' is printed');
-    res(!/\b(cost rate|landing|markup|margin)\b/i.test(e.text), 'invoice: no cost / markup words');
-    res(e.pages >= 1 && e.pages <= 3, 'invoice: ' + e.pages + ' page(s)');
-    res(!e.overflow, 'invoice: nothing wider than the page');
-    res(!/undefined|NaN|\[object/.test(e.text), 'invoice: no undefined / NaN in the text');
-    await ip.close();
-  }
   console.log('PDFs kept in ' + OUT);
   await browser.close();
   process.exit(fails ? 1 : 0);

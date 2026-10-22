@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* QA screen walk: every page and dialog for admin/manager/user at 6 widths in light and dark; audits layout, overlap, touch targets, console, failed requests, layout shift.
    DEV TOOL (headless Chrome through puppeteer-core, fictional mock data only).
-     node tools/mock-api.js 8873          (another shell)       node tools/qa-seed.js http://127.0.0.1:8873     (once: quotes, invoice, customers)
+     node tools/mock-api.js 8873          (another shell)       node tools/qa-seed.js http://127.0.0.1:8873     (once: quotes, customers, purchase order)
      node tools/qa-ux-walk.js [--port 8873] [--roles admin,manager,user] [--widths 1440,1280,1024,768,414,375] [--themes light,dark] [--only name,name] [--shots docs/ui-check-qa]
    Prints one line per failing state and writes a screenshot (only for failures) to --shots. Exit code 0 always: it is a worklist. */
 'use strict';
@@ -19,7 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 var KNOWN = [/\/api\/drafts\/new/, /\/api\/settings\/logo/, /\/api\/auth\/me/];   // the normal 404 "nothing to restore", the missing logo, the signed-out probe
 
 /* each state: name, roles that can open it (default all), and what to do. `js` runs in the page; `pre` is run first (a page to be on). */
-var PAGES = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
+var PAGES = ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
 var STATES = [];
 PAGES.forEach(function (p) { STATES.push({ name: 'page-' + p, js: "go('" + p + "')", want: p }); });
 var D = function (name, js, o) { STATES.push(Object.assign({ name: name, js: js, dialog: true }, o || {})); };
@@ -28,9 +28,6 @@ D('dlg-cust-edit', "go('customers'); openEditCustomer(3)");
 D('dlg-quote-view', "go('quotes'); openQuoteView(1)");
 D('dlg-quote-view-void', "go('quotes'); openQuoteView(5)");
 D('dlg-print-options', "go('quotes'); printQ(1)");
-D('dlg-invoice', "go('invoices'); openInvoice(1)", { roles: ['admin', 'manager'] });
-D('dlg-reverse', "go('invoices'); openInvoice(1); setTimeout(function(){ var b=document.querySelector('#mo-b button[aria-label=\"Reverse payment\"]'); if(b) b.click(); }, 400)", { roles: ['admin', 'manager'] });
-D('dlg-void-invoice', "go('invoices'); openInvoice(1); setTimeout(function(){ voidInvoice(1); }, 400)", { roles: ['admin', 'manager'] });
 D('dlg-void-quote', "go('quotes'); voidQuote(2)", { roles: ['admin', 'manager'] });
 D('dlg-send-quote', "go('quotes'); sendMyDraft(7)", { roles: ['user'], ask: true });
 D('dlg-notes', "go('quotes'); openNotes(1)", { panel: true });

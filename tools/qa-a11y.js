@@ -12,7 +12,7 @@ var SHOTS = path.resolve(opt.shots || 'docs/ui-check-qa/a11y'); fs.mkdirSync(SHO
 var pass = 0, fail = 0;
 function check(n, ok, extra) { console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (extra ? '  ' + extra : '')); if (ok) pass++; else fail++; }
 var sleep = L.sleep;
-var PAGES = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
+var PAGES = ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
 
 var STATIC = function () {
   function name(e) {
@@ -153,7 +153,7 @@ async function tabWalk(p, max) {
   for (var theme of ['light', 'dark']) {
     var t = await L.open(browser, { width: 1280, as: ROLE, port: PORT, theme: theme });
     var all = {};
-    for (var pg3 of ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings']) {
+    for (var pg3 of ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings']) {
       await t.page.evaluate(function (x) { go(x); }, pg3); await sleep(700);
       var w = await t.page.evaluate(L.contrastWorst);
       w.forEach(function (x) { var k = x.t + '|' + x.fg + '|' + x.bg; if (!all[k] || all[k].ratio > x.ratio) { x.pg = pg3; all[k] = x; } });

@@ -4,13 +4,13 @@ The Configuration menu holds the setup pages. Only an Admin opens them: Users, C
 
 ## Users and roles
 
-An Admin adds a person with an e-mail, a name, a role and the companies they may open. The role is Admin (full access), Manager (cost, masters, invoices and purchase lists, but no users or setup pages) or User (view and quote only, no cost prices). The app suggests a temporary password and shows it once. At the first sign-in the person must choose a password of their own.
+An Admin adds a person with an e-mail, a name, a role and the companies they may open. The role is Admin (full access), Manager (cost, masters and purchase lists, but no users or setup pages) or User (view and quote only, no cost prices). The app suggests a temporary password and shows it once. At the first sign-in the person must choose a password of their own.
 
 <!-- gif:ch7-users-and-roles -->
 
 ## Companies and the Company Profile
 
-Each company keeps its own quotes, customers, invoices, purchase lists, prices and profile. The Company Profile holds the name, address, GSTIN, logo, bank details and the number prefixes that print on every quote and invoice of that company. A new company starts empty.
+Each company keeps its own quotes, customers, purchase lists, prices and profile. The Company Profile holds the name, address, GSTIN, logo, bank details and the number prefixes that print on every quote of that company. A new company starts empty.
 
 <!-- gif:ch7-companies-and-profile -->
 

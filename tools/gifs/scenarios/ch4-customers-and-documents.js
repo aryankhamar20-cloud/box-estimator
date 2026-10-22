@@ -54,7 +54,7 @@ const U = require('./_util-rec3');
     await r.type('#sl-pass', 'mock-user-pass-1', { chunk: 6, hold: 500 });
     await r.click('#sl-submit', { wait: 2200, hold: 700 });
     await U.waitFor(page, '#o-menu');
-    await r.caption('Step 15: a User has fewer menus: no Purchase, Products or Configuration, and no Invoices');
+    await r.caption('Step 15: a User has fewer menus: no Purchase, Products or Configuration');
     await U.menu(r, 'Sales', null, { holdMenu: 2400 });
     await r.click(await U.visible(page, '#o-menu .dropdown-item[data-page="customers"]'), { hold: 1500, wait: 900 });
     await r.caption('Step 16: a User can edit the customers he added. Other customers open as View only');

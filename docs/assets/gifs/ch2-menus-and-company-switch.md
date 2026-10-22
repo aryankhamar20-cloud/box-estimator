@@ -6,7 +6,7 @@ What you will learn: what each top menu holds, what the round icons do, and how 
 
 1. **Look at the top bar.** The menus are in one row: **Dashboard**, **Estimates**, **Sales**, **Purchase**, **Products** and **Configuration**. A menu with a small arrow opens a list when you click it. Click anywhere else to close it.
 2. **Open Estimates.** It holds **New Estimate** (shortcut Ctrl+N), which starts a quote, and **Quotations**, which lists every saved estimate.
-3. **Open Sales.** It holds **Customers** and **Invoices**.
+3. **Open Sales.** It holds **Customers**.
 4. **Click Purchase.** It has no list under it. It opens the purchase lists straight away. A purchase list adds up every part of an estimate so you know what to buy.
 5. **Open Products.** It holds **Price Matrix** (the cost price of each product for each brand), **Brands, Products & BOMs** (the building blocks of an estimate) and **Standard Price List**. The next three demos show these screens.
 6. **Open Configuration.** It holds **Company Profile** and **Companies** (under Company), **Users** (under Access) and **Settings**. Only an Admin sees this menu.
@@ -30,8 +30,8 @@ What you will learn: what each top menu holds, what the round icons do, and how 
 
 - **Every role** can use Dashboard, Estimates, Sales and the icons, and can switch to a company they belong to.
 - **Admin:** sees every menu, including **Configuration**, and **+ Add Company**.
-- **Manager:** also sees **Purchase**, **Products** and **Invoices**, but not Configuration and not **+ Add Company**.
-- **User:** sees only Dashboard, Estimates and Sales (with **Customers** only). A User has no **Purchase**, **Products**, **Invoices** or **Configuration** menu, and so cannot see cost prices, markup, invoices or purchase lists.
+- **Manager:** also sees **Purchase** and **Products**, but not Configuration and not **+ Add Company**.
+- **User:** sees only Dashboard, Estimates and Sales (with **Customers** only). A User has no **Purchase**, **Products** or **Configuration** menu, and so cannot see cost prices, markup or purchase lists.
 
 ## If something looks different
 

@@ -9,8 +9,8 @@ What you will learn: how to sign in, what the Dashboard tiles mean, and how Quic
 3. **Type your password.** Click the **Password** box and type it. The letters appear as dots. If you want to check what you typed, press the small **eye** at the right end of the box; press it again to hide the letters.
 4. **Press Log in.** You can also press the Enter key. The button says "Signing in..." for a moment. If something is wrong, a short message appears under the boxes and you stay on the sign-in screen.
 5. **Look at the Dashboard.** After sign-in you land on the **Dashboard**. A short green note says "Welcome" with your name for a moment. The top bar shows the menus (Dashboard, Estimates, Sales, Purchase, Products, Configuration), then the search, activity, history and help icons, your **company name** and your **initials**.
-6. **Read the tiles at the top.** **Total Quotes** counts all estimates. **Pipeline value (draft + sent)** is the money in estimates that are still open. **Won revenue** is what customers accepted. **Avg. Markup** shows the average percentage you add on cost. A small round **(i)** next to a label explains it: hover over it or press it. A second row shows **Invoiced**, **Payments pending** and **Payments received**.
-7. **Scroll down to the Quote Pipeline.** One strip shows how many estimates are in each state: **Draft**, **Sent**, **Won (not yet invoiced)**, **Lost** and **Invoiced**, each with its rupee value.
+6. **Read the tiles at the top.** **Total Quotes** counts all estimates. **Pipeline value (draft + sent)** is the money in estimates that are still open. **Won revenue** is what customers accepted. **Avg. Markup** shows the average percentage you add on cost. A small round **(i)** next to a label explains it: hover over it or press it.
+7. **Scroll down to the Quote Pipeline.** One strip shows how many estimates are in each state: **Draft**, **Sent**, **Won** and **Lost**, each with its rupee value.
 8. **Use Quick Start.** In the **Quick Start** box choose a **Box Template** (a ready-made list of parts for one type of box). Pressing the button below opens a new estimate with the parts of that template already filled in.
 9. **Choose a Brand and a Markup %, then press Generate BOM & Start.** The brand decides which prices are used (**Default** keeps the brands that the template itself names). **Empty BOM** starts a blank estimate instead. This demo only points at the button and does not press it.
 10. **See the rest of the page.** Further down are **Recent Quotes**, **Price Coverage** (how many products have a price, with a bar for each category), **Recent Activity** and **Analytics** charts. Press **Show data** under a chart to read the numbers behind it.
@@ -27,8 +27,8 @@ What you will learn: how to sign in, what the Dashboard tiles mean, and how Quic
 ## Who can do this
 
 - **Sign in and see the Dashboard:** everyone (Admin, Manager, User).
-- **Admin and Manager** see all tiles, including **Avg. Markup**, **Invoiced**, **Payments pending** and **Payments received**, and the Quick Start **Markup %** box.
-- **User** sees fewer tiles: no markup, no invoices and no payment figures (a **Waiting for answer** tile replaces them), and Quick Start has no Markup % box. A User also does not see the Prices and Masters buttons.
+- **Admin and Manager** see all tiles, including **Avg. Markup**, and the Quick Start **Markup %** box.
+- **User** sees fewer tiles: no markup figures (a **Waiting for answer** tile replaces them), and Quick Start has no Markup % box. A User also does not see the Prices and Masters buttons.
 
 ## If something looks different
 

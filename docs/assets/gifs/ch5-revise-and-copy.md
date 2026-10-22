@@ -26,8 +26,7 @@ What you will learn: how to change a saved quote (a new revision of the same num
 - Nothing is ever deleted: a wrong quote is voided with a reason so that the numbering has no gaps and the history stays.
 - Every save is a new revision of the same quote. The Activity log shows each save with its amount, so you can see how the figure changed.
 - A clone keeps the prices of the old quote. Use **Refresh prices** in the copy if you want the current Price Matrix prices.
-- A quote with a live invoice is locked. Void the invoice first, or clone the quote.
-- Voiding a quote also voids its invoice and purchase lists, unless the invoice already has payments or goods were received: then the app refuses and tells you what to reverse first.
+- Voiding a quote also voids its purchase lists, unless goods were received: then the app refuses and tells you why.
 
 ## Who can do this
 
@@ -36,7 +35,7 @@ What you will learn: how to change a saved quote (a new revision of the same num
 
 ## If something looks different
 
-- **The quote opens in a read-only window, not in the wizard.** It is void, locked by an invoice, or you are not allowed to change it (see the line at the top of the window).
+- **The quote opens in a read-only window, not in the wizard.** It is void, or you are not allowed to change it (see the line at the top of the window).
 - **A message says someone else changed the quote.** Another person saved it a moment before you. Reload the latest version; your edits stay in your draft.
-- **The Void window says the quote cannot be voided.** It has a paid invoice, or goods were received on its purchase list. Reverse the payment and void the invoice first.
+- **The Void window says the quote cannot be voided.** Goods were received on its purchase list, so it cannot be voided.
 - **There is no revision number on the screen.** The app keeps one internally; what you see is the same quote number, the new amount and the entries in the Activity log.

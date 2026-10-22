@@ -1,6 +1,6 @@
 /* Helpers of the DEMO-B2 scenarios (ch5, ch6, ch7). Not part of the shared recorder (tools/gifs/lib.js is not edited).
    - Api: a tiny client of the mock API (login with a cookie, CSRF, JSON), used ONLY to prepare fictional data before a GIF starts
-     (a saved quote, an invoice ...), so the GIF itself can show one screen without a long set-up. Everything visible in the GIF is done in the real UI.
+     (a saved quote, a purchase list ...), so the GIF itself can show one screen without a long set-up. Everything visible in the GIF is done in the real UI.
    - resetMock(): POST /api/_mock/reset so every GIF starts from the same fictional data.
    - ui helpers: go(), shot-friendly waits, toast / modal readers. */
 'use strict';
@@ -50,7 +50,6 @@ async function makeQuote(api, o) { const b = quoteBody(o); if (api.who === 'user
 
 /* status change through the API; returns the updated quote (its updated_at is the lock for the next call) */
 async function setStatus(api, q, status, reason) { return api.req('POST', 'quotes/' + q.id + '/status', { status, reason, expected_updated_at: q.updated_at }); }
-async function makeInvoice(api, q) { return api.req('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: q.updated_at }); }
 
 /* ---- the runner: node tools/gifs/scenarios/<id>.js  (run from the repository root, mock on port 8843)
    scenario(id, { as: 'admin', height: 800, setup: async (api) => {...} }, async (ctx) => {...})
@@ -98,4 +97,4 @@ async function scenario(id, opt, body) {
   if (errors.length) { console.error('CONSOLE/PAGE ERRORS:\n' + errors.join('\n')); process.exitCode = 2; }
 }
 
-module.exports = { scenario, setStatus, makeInvoice, Api, resetMock, makeQuote, quoteBody, sleep, BASE };
+module.exports = { scenario, setStatus, Api, resetMock, makeQuote, quoteBody, sleep, BASE };

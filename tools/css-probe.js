@@ -15,7 +15,7 @@ var args = process.argv.slice(2), opt = {};
 for (var i = 0; i < args.length; i++) if (args[i].slice(0, 2) === '--') opt[args[i].slice(2)] = (args[i + 1] && args[i + 1].slice(0, 2) !== '--') ? args[++i] : true;
 var PORT = opt.port || 8880;
 var ROLES = String(opt.roles || opt.as || 'admin,manager,user').split(',');
-var PAGES = (opt.pages || 'login,dash,quotes,customers,invoices,purchase,price,masters,pricelist,profile,companies,users,settings').split(',');
+var PAGES = (opt.pages || 'login,dash,quotes,customers,purchase,price,masters,pricelist,profile,companies,users,settings').split(',');
 var WIDTHS = String(opt.widths || '1280,390').split(',').map(Number);
 var ACC = { admin: ['admin@mock.test', 'mock-admin-pass-1'], manager: ['manager@mock.test', 'mock-manager-pass-1'], user: ['user@mock.test', 'mock-user-pass-1'] };
 var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };

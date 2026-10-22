@@ -55,12 +55,12 @@ scenario('ch7-companies-and-profile', {
   const fi = await page.$('input[type="file"]'); await fi.uploadFile(logo); await sleep(1800); await r.hold(2200);
   await r.caption('Step 11: choose where the logo sits in the print header');
   await r.clickText('Right', { scope: '#cnt', hold: 1200 });
-  await r.caption('Step 12: type the bank details that print on quotes and invoices');
+  await r.caption('Step 12: type the bank details that print on quotes');
   await r.type('#co-bankname', 'Mock Bank, Test branch', { hold: 300 });
   await r.type('#co-bank', 'A/C 000000000000', { hold: 300 });
   await r.type('#co-ifsc', 'MOCK0000001', { hold: 300 });
   await r.type('#co-upi', 'mockgreen@upi', { hold: 700 });
-  await r.caption('Step 13: set the numbering: the prefix of quote, invoice and purchase numbers. Hover the (i) for help');
+  await r.caption('Step 13: set the numbering: the prefix of quote and purchase numbers. Hover the (i) for help');
   await r.type('#co-qpfx', 'MG', { hold: 400 });
   await r.type('#co-ipfx', 'MGI', { hold: 400 });
   await hoverInfo(r, page, 'About Quote Prefix', 3400);
