@@ -155,18 +155,16 @@ function parseCsv(text) {
 function table(text) { var r = parseCsv(text), head = r.shift(); return r.map(function (x) { var o = {}; head.forEach(function (h, k) { o[h] = x[k]; }); return o; }); }
 function formulaLike(v) { return /^[\s ​]*[=+\-@]/.test(v) && !/^[+\-]?\d[\d.eE+\-]*$/.test(v) && !/^\+\s?\d[\d\s.\-()]*$/.test(v); }
 
-/* a quote -> won -> invoice with a payment -> PO, and a few other records, through the mock's own API */
+/* a quote -> won -> PO, and a few other records, through the mock's own API */
 async function seedBusiness() {
   var m = await api('manager');
   var body = function (extra) { return Object.assign({ title: 'Roof job', customer_id: 1, gst_enabled: true, boms: [{ name: 'DCDB', qty: 2, items: [{ product_id: 1, brand_id: 1, qty: 2 }, { product_id: 2, brand_id: 1, qty: 1 }] }] }, extra || {}); };
   var q = (await m.req('POST', 'quotes', { quote: body({ title: '=cmd|calc' }) })).body.quote;
   var q2 = (await m.req('POST', 'quotes', { quote: body({ title: 'Second' }) })).body.quote;
   var won = (await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: q.updated_at, status: 'won' })).body;
-  var inv = (await m.req('POST', 'quotes/' + q.id + '/invoice', { expected_updated_at: won.updated_at })).body;
-  var pay = await m.req('POST', 'invoices/' + inv.id + '/payments', { amount: 100, mode: 'Cash', reference: '=REF', note: 'part', paid_on: inv.invoice_date });
   var po = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {});
-  if (pay.status !== 201 || po.status !== 201) throw new Error('seed failed: ' + pay.text + ' ' + po.text);
-  return { q: q, q2: q2, inv: inv, po: po.body };
+  if (po.status !== 201) throw new Error('seed failed: ' + po.text);
+  return { q: q, q2: q2, po: po.body };
 }
 function addHostileCustomers() {
   var rows = M.state().data[1].customers, id = 100;
@@ -174,7 +172,7 @@ function addHostileCustomers() {
     rows.push({ id: id++, name: x[0], phone: x[1], notes: x[0] === 'plain, with comma' ? x[1] : '', email: '', gstin: '', pan: '', city: '\t=2', state: '', country: 'India', is_active: true, tags: ['a', 'b;c'], credit_limit: 1234.5, created_at: '2026-10-01T09:00:00.000001+00:00', updated_at: '2026-10-01T09:00:00.000001+00:00' });
   });
 }
-var LISTS = ['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
+var LISTS = ['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity'];
 
 /* ================================================================== */
 t('the shared formula cases: Safe.csvCell (the browser rule) gives the exact cell of the list the PHP tests use', function () {
@@ -189,7 +187,7 @@ t('panel by role: admin gets lists + company backup + files + masters import; ma
   eq(A.run('ExportSrv.canExport()'), true); eq(A.run('ExportSrv.canBackup()'), true);
   A.paint();
   var html = A.reg.cnt.innerHTML;
-  ['exp-customers', 'exp-quotes', 'exp-quotes-lines', 'exp-invoices-lines', 'exp-purchase-orders', 'exp-brands', 'exp-prices', 'exp-pricelists', 'exp-bom-templates', 'exp-activity', 'exp-users', 'exp-company', 'exp-files', 'exp-status'].forEach(function (id) { ok(html.indexOf('id="' + id + '"') >= 0, 'admin panel has ' + id); });
+  ['exp-customers', 'exp-quotes', 'exp-quotes-lines', 'exp-purchase-orders', 'exp-brands', 'exp-prices', 'exp-pricelists', 'exp-bom-templates', 'exp-activity', 'exp-users', 'exp-company', 'exp-files', 'exp-status'].forEach(function (id) { ok(html.indexOf('id="' + id + '"') >= 0, 'admin panel has ' + id); });
   ok(/Download full company backup \(JSON\)/.test(html) && /Files manifest/.test(html), 'backup buttons are labelled');
   ok(/Masters CSV/.test(html), 'the existing masters import card is still there for an admin');
   ok(!/Export all data/.test(html), 'and no browser-blob backup');
@@ -249,20 +247,15 @@ t('every list, both parts, JSON too: right type, name, row counts equal the list
   await resetMock();
   var s = await seedBusiness();
   var m = await api('manager'), a = await api('admin');
-  var q = await m.req('GET', 'quotes?limit=200'), inv = await m.req('GET', 'invoices?limit=200'), po = await m.req('GET', 'purchase-orders?limit=200');
+  var q = await m.req('GET', 'quotes?limit=200'), po = await m.req('GET', 'purchase-orders?limit=200');
   eq(table((await m.req('GET', 'export/quotes')).text).length, q.body.total, 'quotes = the quote list');
-  eq(table((await m.req('GET', 'export/invoices')).text).length, inv.body.total, 'invoices = the invoice list');
   eq(table((await m.req('GET', 'export/purchase-orders')).text).length, po.body.total, 'purchase orders = the PO list');
-  eq(table((await m.req('GET', 'export/invoices?part=lines')).text).length, 1, 'one payment line');
   var ql = table((await m.req('GET', 'export/quotes?part=lines')).text);
   eq(ql.length, 4, 'two quotes x two lines');
   eq(ql[0].qno, 'Q-0001'); eq(ql[0].bom_qty, '2'); eq(ql[0].unit_cost, '210.00'); eq(ql[0].amount, '504.00');
   eq(ql[0].product_name, 'MCB 2P 32A');
   var qh = table((await m.req('GET', 'export/quotes')).text);
   eq(qh[0].title, "'=cmd|calc", 'a formula title is neutralised'); eq(qh[0].payable, '3852.00'); eq(qh[0].cost_total, '2720.00'); eq(qh[0].gst_rate, '18');
-  var ih = table((await m.req('GET', 'export/invoices')).text)[0];
-  eq([ih.paid_amount, ih.balance, ih.status], ['100.00', String((3852 - 100).toFixed(2)), 'partial']);
-  eq(table((await m.req('GET', 'export/invoices?part=lines')).text)[0].reference, "'=REF");
   var pl = table((await m.req('GET', 'export/purchase-orders?part=lines')).text);
   ok(pl.length >= 2 && pl[0].unit_cost !== undefined, 'PO lines carry cost');
   for (var i = 0; i < LISTS.length; i++) {
@@ -302,7 +295,7 @@ t('hostile data: formulas, commas, quotes and line breaks stay one cell; no cell
   // nothing in any export of this company reads as a formula
   var all = LISTS.concat(['users']);
   for (var i = 0; i < all.length; i++) {
-    var parts = all[i] === 'quotes' || all[i] === 'invoices' || all[i] === 'purchase-orders' || all[i] === 'bom-templates' || all[i] === 'pricelists' ? ['', '?part=lines'] : [''];
+    var parts = all[i] === 'quotes' || all[i] === 'purchase-orders' || all[i] === 'bom-templates' || all[i] === 'pricelists' ? ['', '?part=lines'] : [''];
     for (var k = 0; k < parts.length; k++) {
       if (all[i] === 'pricelists' && parts[k]) { /* may be empty */ }
       parseCsv((await a.req('GET', 'export/' + all[i] + parts[k])).text).forEach(function (r) { r.forEach(function (v) { ok(!formulaLike(v), all[i] + ' has a formula-like cell: ' + JSON.stringify(v)); }); });
@@ -369,13 +362,13 @@ t('company backup: one JSON document that validates; damage is seen; files are l
   var j = JSON.parse(r.text), d = j.data, meta = j.meta;
   eq([meta.app, meta.kind, meta.format_version], ['box-estimator', 'company-backup', 1]); ok(/^\d{14}$/.test(meta.schema_version));
   eq(meta.company.id, 1); eq(meta.sha256, require('crypto').createHash('sha256').update(r.text.slice(8, r.text.lastIndexOf(',"meta":')), 'utf8').digest('hex'));
-  ['company', 'settings', 'cost_settings', 'units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'invoices', 'purchase_orders', 'activity', 'users', 'files']
+  ['company', 'settings', 'cost_settings', 'units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'purchase_orders', 'activity', 'users', 'files']
     .forEach(function (k) { ok(k in d, 'section ' + k); });
   eq(d.quotes.length, 2); eq(d.quotes[0].boms[0].items.length, 2); eq(d.quotes[0].boms[0].items[0].cost.unit_cost, 210);
-  eq(d.invoices[0].payments.length, 1); eq(d.purchase_orders[0].items.length > 0, true);
+  eq(d.purchase_orders[0].items.length > 0, true);
   eq(d.files.length, 2, 'two documents listed (one void)'); eq(d.files[0].sha256, 'ab'.repeat(32)); ok(/^1\/customers\/1\/[0-9a-f-]{36}\.pdf$/.test(d.files[0].path), 'path: ' + d.files[0].path);
   ok(!('data' in d.files[0]) && !('bytes' in d.files[0]) && !/base64/i.test(r.text), 'no file bytes');
-  eq(meta.derived_counters.quote, { Q: 2 }); eq(Object.keys(meta.derived_counters.invoice).length, 1);
+  eq(meta.derived_counters.quote, { Q: 2 });
   ok(!/storage_path|logo_path|service_role|apikey|SUPABASE|\/rest\/v1|supabase\.co/.test(r.text), 'no key or storage address');
   // damage
   eq(Verify.verify(r.text.replace('Second', 'Secand')).ok, false, 'a changed value');
@@ -386,7 +379,7 @@ t('company backup: one JSON document that validates; damage is seen; files are l
   var f = await a.req('GET', 'export/files'); eq(f.status, 200); eq(f.body.kind, 'files-manifest'); eq(f.body.count, 2); eq(f.body.files[1].void_reason, 'wrong');
   ok(!/http/.test(f.text), 'no URL');
   var us = table((await a.req('GET', 'export/users')).text); ok(us.some(function (x) { return x.email === 'admin@mock.test'; }) && !us.some(function (x) { return x.email === 'inactive@mock.test' && false; }), 'people');
-  ok(s.inv.invoice_no, 'seeded');
+  ok(s.po.po_no, 'seeded');
 });
 
 t('download of the backup and the files list from the page: JSON type, names, content validates', async function () {

@@ -298,24 +298,24 @@ t('sign in as each role: CURRENT_USER from the server (no PIN, no local user lis
 t('pages and menus follow the role AND the server permission list (a list beats the role; a missing permission fails closed)', function () {
   var E = serverEnv();
   return signIn(E, 'user').then(function () {
-    ['invoices', 'purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E.run('_pageAllowed("' + pg + '")'), false, 'user: ' + pg); });
+    ['purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E.run('_pageAllowed("' + pg + '")'), false, 'user: ' + pg); });
     ['dash', 'build', 'quotes', 'customers'].forEach(function (pg) { eq(E.run('_pageAllowed("' + pg + '")'), true, 'user: ' + pg); });
     E.run('CURRENT_USER.permissions = ["view", "quote", "edit_masters", "view_cost"]');          // the server grants more than the role matrix
-    eq(E.run('_pageAllowed("masters")'), true); eq(E.run('_pageAllowed("price")'), true); eq(E.run('_pageAllowed("users")'), false); eq(E.run('_pageAllowed("invoices")'), false);
-    E.run('CURRENT_USER.permissions = ["view", "quote", "sales_admin"]'); eq(E.run('_pageAllowed("invoices")'), true); eq(E.run('_pageAllowed("masters")'), false);
+    eq(E.run('_pageAllowed("masters")'), true); eq(E.run('_pageAllowed("price")'), true); eq(E.run('_pageAllowed("users")'), false); eq(E.run('_pageAllowed("purchase")'), false);
+    E.run('CURRENT_USER.permissions = ["view", "quote", "sales_admin"]'); eq(E.run('_pageAllowed("purchase")'), true); eq(E.run('_pageAllowed("masters")'), false);
     E.run('CURRENT_USER.role = "admin"; CURRENT_USER.permissions = ["view"]');                  // role says admin, the list says no
     eq(E.run('_userCan("manage_users")'), false); eq(E.run('_userCan("view_cost")'), false); eq(E.run('_pageAllowed("users")'), false);
   }).then(function () {
     var E2 = serverEnv();
     return signIn(E2, 'admin').then(function () {
-      ['invoices', 'purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist', 'profile'].forEach(function (pg) { eq(E2.run('_pageAllowed("' + pg + '")'), true, 'admin: ' + pg); });
+      ['purchase', 'users', 'companies', 'settings', 'price', 'masters', 'pricelist', 'profile'].forEach(function (pg) { eq(E2.run('_pageAllowed("' + pg + '")'), true, 'admin: ' + pg); });
       eq(E2.run('_userCan("edit_profile") && _userCan("delete_company") && _userCan("delete_masters")'), true);
     });
   }).then(function () {
     var E3 = serverEnv();
     return signIn(E3, 'manager').then(function () {
       ['users', 'companies', 'settings'].forEach(function (pg) { eq(E3.run('_pageAllowed("' + pg + '")'), false, 'manager: ' + pg); });
-      ['invoices', 'purchase', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E3.run('_pageAllowed("' + pg + '")'), true, 'manager: ' + pg); });
+      ['purchase', 'price', 'masters', 'pricelist'].forEach(function (pg) { eq(E3.run('_pageAllowed("' + pg + '")'), true, 'manager: ' + pg); });
       eq(E3.run('_userCan("edit_profile")'), false); eq(E3.run('_userCan("delete_masters")'), false);
     });
   });

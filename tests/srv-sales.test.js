@@ -2,8 +2,8 @@
 /* Server-mode sales screens (js/srv-sales.js + the hooks in js/app.js) against the mock API.
    Plain Node:   node tests/srv-sales.test.js
    The real scripts run in one vm context (tests/lib-srv-env.js, a stub browser); every network call is REAL (fetch with a cookie jar -> tools/mock-api.js).
-   Covered: the whole flow estimate -> save -> edit -> clone -> won -> invoice -> payments / reversal -> void / restore -> purchase order -> reviewed;
-   one number (screen = saved = printed = invoice); role matrix and "no cost in anything a user's browser holds"; 409 stale (two editors); preview
+   Covered: the whole flow estimate -> save -> edit -> clone -> won -> void / restore -> purchase order -> reviewed;
+   one number (screen = saved = printed); role matrix and "no cost in anything a user's browser holds"; 409 stale (two editors); preview
    debounce / newest wins; drafts per person and company; session expiry; financial-year rollover; numbering never reused; company isolation;
    hostile data; validation before a request; local mode unchanged. */
 'use strict';
@@ -61,7 +61,7 @@ t('setup: srv-sales.js registers the loader and flips the sales entities to the 
   eq(E.run('Store.mode'), 'local');
   E.run('Store.init({ mode: "server", apiBase: "/api" })');
   ok(E.run('Store.loaders().indexOf("sales") >= 0'), 'loader');
-  eq(E.run('["quotes","invoices","purchaseOrders","drafts"].every(function (e) { return Store.usesServer(e); })'), true);
+  eq(E.run('["quotes","purchaseOrders","drafts"].every(function (e) { return Store.usesServer(e); })'), true);
 });
 
 t('manager flow part 1: estimate -> save (server number, server totals) -> screen = saved = printed', async function () {
@@ -76,7 +76,7 @@ t('manager flow part 1: estimate -> save (server number, server totals) -> scree
   var q = qs(E, E.run('BLD._origId'));
   eq(q.qno, 'Q-0001', 'allocated by the server'); eq(E.run('BLD.qno'), 'Q-0001');
   eq(q.status, 'draft'); eq(q.totals.payable, screen, 'screen total = saved total');
-  eq(E.run('invoiceAmountFor(_byId(DB.quotes, BLD._origId))'), screen);
+  eq(E.run('SalesUtils.quotePayable(_byId(DB.quotes, BLD._origId))'), screen);
   ok(/Q-0001 saved/.test(lastToast(E)), lastToast(E));
   var posts = (await logOf()).slice(before).filter(function (x) { return x.method === 'POST' && x.path === 'quotes'; });
   eq(posts.length, 1, 'one create request');
@@ -131,7 +131,7 @@ t('manager flow part 2: edit -> second save updates the same quote (revision 2, 
   eq(qs(E, E.run('BLD._origId')).qno, 'Q-0002');
 });
 
-t('status, invoice, payments, reversal, void, restore (admin only), purchase order, reviewed', async function () {
+t('status, purchase order, void quote with its purchase list, restore (admin only), reviewed', async function () {
   var E = await browser('manager');
   var q = await savedQuote(E);
   var id = q.id;
@@ -143,60 +143,19 @@ t('status, invoice, payments, reversal, void, restore (admin only), purchase ord
   await waitFor(function () { return E.run('DB.purchases.length') === 1; }, 'PO');
   var po = E.run('JSON.parse(JSON.stringify(DB.purchases[0]))');
   ok(/^PO\/\d{4}-\d{2}\/0001$/.test(po.no), po.no); eq(po.items[0].qty, 2, 'item qty x box qty 1'); ok(po.items[0].pRate > 0);
-  // invoice
-  E.run('createInv(' + JSON.stringify(id) + ')');
-  await waitFor(function () { return E.run('DB.invoices.length') === 1; }, 'invoice');
-  var inv = E.run('JSON.parse(JSON.stringify(DB.invoices[0]))');
-  ok(/^INV\/\d{4}-\d{2}\/0001$/.test(inv.no), inv.no); eq(inv.amount, qs(E, id).totals.payable, 'invoice amount = quote total');
-  await waitFor(function () { return qs(E, id).status === 'invoiced'; }, 'quote invoiced');
-  // the quote is locked now: the screens show it read only
-  eq(E.run('SalesUtils.quoteLock(_byId(DB.quotes, ' + JSON.stringify(id) + '), DB.invoices).locked'), true);
-  // payments
-  E.run('openInvoice(' + JSON.stringify(inv.id) + ')');
-  await waitFor(function () { return E.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'invoice dialog');
-  E.field('pay-date', E.run('today()')); E.field('pay-amt', '100.50'); E.field('pay-mode', 'UPI'); E.field('pay-note', 'UTR1');
-  E.run('addInvPayment(' + inv.id + ')');
-  await waitFor(function () { return E.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv.id + '))') === 100.5; }, 'payment: ' + E.toasts().join(' / ') + ' | ' + JSON.stringify(E.run('JSON.stringify(_byId(DB.invoices, ' + inv.id + ').payments)')));
-  var i2 = E.run('JSON.parse(JSON.stringify(_byId(DB.invoices, ' + inv.id + ')))');
-  eq(i2.payments.length, 1); eq(i2.payments[0].amount, 100.5); ok(/UTR1/.test(i2.payments[0].note));
-  // over the balance is stopped on the screen before any request
-  await sleep(150);
-  var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
-  var n0 = await writes();
-  E.field('pay-amt', '99999999'); E.run('addInvPayment(' + inv.id + ')');
-  await sleep(100);
-  eq(await writes(), n0, 'no write request for an over-payment');
-  // reversal = a new negative line, the payment stays
-  E.run('reversePayment(' + inv.id + ', ' + JSON.stringify(i2.payments[0].id) + ')');
-  E.field('reason-txt', 'Cheque bounced'); E.run('moOk()');
-  await waitFor(function () { return E.run('_byId(DB.invoices, ' + inv.id + ').payments.length') === 2; }, 'reversal line');
-  var i3 = E.run('JSON.parse(JSON.stringify(_byId(DB.invoices, ' + inv.id + ')))');
-  eq(i3.payments[1].amount, -100.5); eq(i3.payments[1].reversalOf, i3.payments[0].id); eq(E.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv.id + '))'), 0);
-  // void the invoice (reason), the quote goes back to won
-  E.run('voidInvoice(' + inv.id + ')'); E.field('reason-txt', 'Wrong customer'); E.run('moOk()');
-  await waitFor(function () { return E.run('_byId(DB.invoices, ' + inv.id + ').void') === true; }, 'invoice void');
-  await waitFor(function () { return qs(E, id).status === 'won'; }, 'quote back to won');
-  // a manager cannot restore (admin only); an admin can
-  eq(E.run('_isAdmin()'), false);
-  E.run('restoreInvoice(' + inv.id + ')');
-  ok(/administrator/i.test(lastToast(E)), lastToast(E));
+  // void the quote: the PO goes with it, the admin restores everything
   var A = await browser('admin');
-  A.run('restoreInvoice(' + inv.id + ')');
-  await waitFor(function () { return A.run('_byId(DB.invoices, ' + inv.id + ').void') !== true; }, 'invoice restored by the admin');
-  await waitFor(function () { return qs(A, id).status === 'invoiced'; }, 'quote invoiced again');
-  // void the quote: the invoice (unpaid) and the PO go with it, the admin restores everything
   E.run('loadAllNow = 1');
   await E.run('SrvSales.loadAll()');
   E.run('voidQuote(' + JSON.stringify(id) + ')'); E.field('reason-txt', 'Customer cancelled'); E.run('moOk()');
-  await waitFor(function () { return qs(E, id).status === 'void' && E.run('DB.invoices.every(function (i) { return i.void; }) && DB.purchases.every(function (p) { return p.void; })'); }, 'quote void with invoice and purchase list');
-  eq(E.run('DB.invoices.every(function (i) { return i.void; })'), true, 'the invoice went with it');
+  await waitFor(function () { return qs(E, id).status === 'void' && E.run('DB.purchases.every(function (p) { return p.void; })'); }, 'quote void with purchase list');
   eq(E.run('DB.purchases.every(function (p) { return p.void; })'), true, 'the purchase list went with it');
   eq(E.run('_canSalesAdmin()') && E.run('_isAdmin()'), false);
   await A.run('SrvSales.loadAll()');
   eq(qs(A, id).status, 'void');
   A.run('restoreQuote(' + JSON.stringify(id) + ')');
-  await waitFor(function () { return qs(A, id).status === 'invoiced'; }, 'quote restored');
-  await waitFor(function () { return A.run('DB.invoices.length === 1 && DB.invoices.every(function (i) { return !i.void; }) && DB.purchases.length === 1 && DB.purchases.every(function (p) { return !p.void; })'); }, 'invoice and PO back');
+  await waitFor(function () { return qs(A, id).status === 'won'; }, 'quote restored to Won');
+  await waitFor(function () { return A.run('DB.purchases.length === 1 && DB.purchases.every(function (p) { return !p.void; })'); }, 'PO back');
   // quote edit while a PO exists flags it; reviewed clears it
   var po2 = M.state().data[1].purchases[0];
   ok(po2 && !po2.void_at, JSON.stringify(po2 && {v: po2.void_at, id: po2.id}) + ' n=' + M.state().data[1].purchases.length);
@@ -238,35 +197,36 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   ok(html.indexOf('Havells') >= 0, 'brand names are shown');
   eq(u.run('JSON.stringify(Store.boot.raw.prices)'), undefined, 'bootstrap has no price matrix for a user');
   eq(E_keys(u.run('Store.boot.raw')).indexOf('default_markup_pct') < 0, true);
-  eq(u.run('DB.invoices.length + DB.purchases.length'), 0, 'no invoices or purchase lists for a user');
+  eq(u.run('DB.purchases.length'), 0, 'no purchase lists for a user');
   // the brand dropdown of the builder shows names only, but still groups priced and unpriced brands
   u.run('BLD.step = 2');
   var s2 = u.run('rBuild()');
   ok(/Has price/.test(s2) && !/₹\d/.test(s2.replace(/NET PAYABLE[\s\S]*$/, '').replace(/<td[^>]*>₹[\d,.]+<\/td>/g, '').replace(/id="s[a-z]*">₹[\d,.]+/g, '')), 'brand options carry no price');
 });
+function E_payable(E, id) { return E.run("SalesUtils.quotePayable(_byId(DB.quotes, " + JSON.stringify(id) + "))"); }
 function E_keys(o) { return Object.keys(o || {}); }
 
-t('role user: pages, buttons and direct calls follow the role (no invoices / purchase / masters pages; cannot void, invoice, restore; may send its own draft)', async function () {
+t('role user: pages, buttons and direct calls follow the role (no purchase / masters pages; cannot void, restore; may send its own draft)', async function () {
   var u = await browser('user');
   var q = await savedQuote(u);
-  ['invoices', 'purchase', 'price', 'masters', 'users', 'settings'].forEach(function (pg) { eq(u.run('_pageAllowed("' + pg + '")'), false, pg); });
+  ['purchase', 'price', 'masters', 'users', 'settings'].forEach(function (pg) { eq(u.run('_pageAllowed("' + pg + '")'), false, pg); });
   var rows = u.run('rQuotes()');
-  ok(rows.indexOf('Create invoice') < 0 && rows.indexOf('Purchase list') < 0 && rows.indexOf('Void quote') < 0 && rows.indexOf('Delete my draft') < 0, 'row actions of a user in server mode');
+  ok(rows.indexOf('Purchase list') < 0 && rows.indexOf('Void quote') < 0 && rows.indexOf('Delete my draft') < 0, 'row actions of a user in server mode');
   // direct calls
   await sleep(100);
   var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
   var n0 = await writes();
-  u.run('voidQuote(' + q.id + '); createInv(' + q.id + '); genPur(' + q.id + '); restoreQuote(' + q.id + '); hardDeleteDraft(' + q.id + ')');
+  u.run('voidQuote(' + q.id + '); genPur(' + q.id + '); restoreQuote(' + q.id + '); hardDeleteDraft(' + q.id + ')');
   await sleep(150);
   eq(await writes(), n0, 'no write request from the screens');
-  var guarded = u.run('(function(){ return [SrvSales.createInvoice, SrvSales.createPO].length; })()');
-  eq(guarded, 2);
+  var guarded = u.run('(function(){ return [SrvSales.createPO].length; })()');
+  eq(guarded, 1);
   // the server refuses a forced call too
-  var err = await u.run('SrvSales.createInvoice(_byId(DB.quotes, ' + q.id + ')).then(function () { return "resolved"; }, function (e) { return "rejected"; })');
+  var err = await u.run('SrvSales.createPO(_byId(DB.quotes, ' + q.id + ')).then(function () { return "resolved"; }, function (e) { return "rejected"; })');
   void err;
   await sleep(200);
   var st = M.state().data[1].quotes[0]; eq(st.status, 'draft', 'still a draft');
-  eq(M.state().data[1].invoices.length, 0, 'no invoice was made');
+  eq(M.state().data[1].purchases.length, 0, 'no purchase list was made');
   ok(u.toasts().some(function (x) { return /Only an admin or manager|not allowed|permission|manager/i.test(x); }), 'the 403 sentence was shown: ' + u.toasts().join(' | '));
   // may send its own draft
   u.run('updQSt(' + q.id + ', "sent")');
@@ -302,28 +262,18 @@ t('ownership: a user edits only its own draft; another user\'s quote opens read-
   await waitFor(function () { return u.run('BLD._origId') === mine.id; }, 'own draft in the builder');
 });
 
-t('lock: a quote with a live invoice opens read-only and the server refuses a forced save (409); after the invoice is voided the quote is editable again; void rules: payments block, a draft is voided (never deleted)', async function () {
+t('no lock: a Won quote opens in the builder and a second save is accepted (nothing is locked); a draft is voided with a reason (never deleted)', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m);
   m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
-  m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
-  await waitFor(function () { return qs(m, q.id).status === 'invoiced'; }, 'invoiced');
   m.run('editQ(' + q.id + ')');
-  await waitFor(function () { return /locked|exists|invoice/i.test(m.run('document.getElementById("mo-b").innerHTML')) || m.run('__dlg') !== null; }, 'locked dialog');
-  eq(m.run('BLD.title'), 'Roof job', 'the builder was not replaced by the locked quote');
-  // forced save: 409 with the sentence, no change
-  m.run('_openQuoteInBuilder(_byId(DB.quotes, ' + q.id + '))'); m.run('BLD.title = "Forced"');
+  await waitFor(function () { return m.run('BLD._origId') === q.id; }, 'a Won quote opens in the builder');
+  await sleep(250);          // the latest saved version is fetched first, then the builder is replaced
+  m.run('BLD.title = "Edited while Won"');
   m.run('saveQuote()');
-  await waitFor(function () { return m.toasts().some(function (x) { return /has an invoice/i.test(x); }); }, 'invoice lock sentence: ' + m.toasts().join(' / '));
-  eq(M.state().data[1].quotes[0].title, 'Roof job');
-  // payment blocks the quote void
-  var inv = m.run('DB.invoices[0].id');
-  m.run('openInvoice(' + inv + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'dialog');
-  m.field('pay-date', m.run('today()')); m.field('pay-amt', '10'); m.field('pay-mode', 'Cash'); m.field('pay-note', '');
-  m.run('addInvPayment(' + inv + ')'); await waitFor(function () { return m.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv + '))') === 10; }, 'payment: ' + m.toasts().join(' / ') + ' | ' + JSON.stringify('-'));
-  m.run('voidQuote(' + q.id + ')'); m.field('reason-txt', 'x'); m.run('moOk()');
-  await waitFor(function () { return /payments/i.test(m.run('document.getElementById("mo-b").innerHTML')); }, 'info dialog with the server sentence');
-  eq(M.state().data[1].quotes[0].status, 'invoiced');
+  await waitFor(function () { return M.state().data[1].quotes[0].title === 'Edited while Won'; }, 'the save was accepted: ' + m.toasts().join(' / '));
+  await waitFor(function () { return m.toasts().some(function (x) { return /Q-0001 saved/.test(x); }) && m.run('!_bldDirty()'); }, 'the screen shows the save');
+  eq(M.state().data[1].quotes[0].status, 'won', 'still Won');
   // a draft is voided with a reason: the number stays used, "delete permanently" does not exist
   var d = await savedQuote(m, { title: 'Draft to void' });
   m.run('voidQuote(' + d.id + ')');
@@ -364,24 +314,19 @@ t('numbers: the server allocates (two people saving together get two numbers), t
   eq(M.state().data[1].quotes.length, 5, 'no sixth quote');
 });
 
-t('financial year: INV/2026-27/0002 on 31 March, INV/2027-28/0001 on 1 April (server clock), the number of a voided invoice is never reused', async function () {
+t('financial year: PO/2026-27/0002 on 31 March, PO/2027-28/0001 on 1 April (server clock)', async function () {
   await clock('2027-03-30');
   var m = await browser('manager');
-  async function invoiced(date) {
+  async function ordered(date) {
     var q = await savedQuote(m, { date: date });
     m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
-    var before = m.run('DB.invoices.length');
-    m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === before + 1; }, 'invoice');
-    return m.run('DB.invoices[0].no');
+    var before = m.run('DB.purchases.length');
+    m.run('genPur(' + q.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === before + 1; }, 'purchase order');
+    return m.run('DB.purchases[0].no');
   }
-  eq(await invoiced('2027-03-30'), 'INV/2026-27/0001');
-  await clock('2027-03-31'); eq(await invoiced('2027-03-31'), 'INV/2026-27/0002');
-  await clock('2027-04-01'); eq(await invoiced('2027-04-01'), 'INV/2027-28/0001');
-  // void the 0002 invoice, the next invoice of that year would be 0003 (never reused)
-  var v = m.run('DB.invoices.filter(function (i) { return i.no === "INV/2026-27/0002"; })[0].id');
-  m.run('voidInvoice(' + v + ')'); m.field('reason-txt', 'wrong'); m.run('moOk()');
-  await waitFor(function () { return m.run('_byId(DB.invoices, ' + v + ').void') === true; }, 'void');
-  eq(M.state().data[1].counters.invoice['2026-27'], 2, 'counter is not given back');
+  eq(await ordered('2027-03-30'), 'PO/2026-27/0001');
+  await clock('2027-03-31'); eq(await ordered('2027-03-31'), 'PO/2026-27/0002');
+  await clock('2027-04-01'); eq(await ordered('2027-04-01'), 'PO/2027-28/0001');
 });
 
 t('company isolation: a quote of company 1 is not in company 2, numbers start again there, a stale estimate of company 1 cannot be saved into company 2', async function () {
@@ -621,7 +566,7 @@ t('failures: a server error keeps the estimate and says nothing was saved (no "s
   eq(m.run('_bldDirty()'), true);
 });
 
-t('one number: the screen total, the saved quote, the printed NET PAYABLE (quote and invoice) and the invoice amount are the same figure, to the paisa', async function () {
+t('one number: the screen total, the saved quote, the printed NET PAYABLE and the quotes list are the same figure, to the paisa', async function () {
   var m = await browser('manager');
   startEstimate(m, { qty: 3 });
   m.run('BLD.freight = 123.45; BLD.discount = 7.5; BLD.boms[0].margin = 33.33; go("build")');
@@ -630,22 +575,17 @@ t('one number: the screen total, the saved quote, the printed NET PAYABLE (quote
   var id = m.run('BLD._origId'), q = qs(m, id);
   eq(q.totals.payable, screen, 'saved = screen (' + screen + ')');
   m.run('updQSt(' + id + ', "won")'); await waitFor(function () { return qs(m, id).status === 'won'; }, 'won');
-  m.run('createInv(' + id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
-  var inv = m.run('DB.invoices[0]');
-  eq(inv.amount, screen, 'invoice amount');
+  eq(m.run('SalesUtils.quotePayable(_byId(DB.quotes, ' + id + '))'), screen, 'payable shown by the lists');
   m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
   m.run('printQuote([0], false, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true}))');
-  m.run('printInv(' + inv.id + ')');
-  await waitFor(function () { return m.run('window.__print.length') === 2; }, 'both prints');
+  await waitFor(function () { return m.run('window.__print.length') === 1; }, 'the print');
   var money = m.run('fmtm(' + screen + ')');
   m.run('window.__print').forEach(function (body, i) {
     ok(body.indexOf('NET PAYABLE') >= 0, 'print ' + i + ' has NET PAYABLE');
     ok(body.indexOf('₹' + money) >= 0, 'print ' + i + ' prints ₹' + money);
     ok(!/Markup|Landing|unit_cost|Cost rate/i.test(body), 'print ' + i + ' has no cost words');
   });
-  ok(m.run('window.__print[1]').indexOf('INV/') >= 0, 'invoice number printed');
-  // the invoice dialog and the lists show the same figure
-  ok(m.run('rInvoices()').indexOf(m.run('fmt2(' + screen + ')')) >= 0, 'invoices list');
+  // the list shows the same figure
   ok(m.run('rQuotes()').indexOf(money) >= 0, 'quotes list');
 });
 
@@ -671,20 +611,16 @@ t('hostile data: text from the server (names, titles, notes, reasons, terms) is 
   await m.run('SrvSales.addNote(_byId(DB.quotes, ' + id + '), ' + JSON.stringify(evil) + ')');
   await waitFor(function () { return m.run('(_byId(DB.quotes, ' + id + ').notes || []).length') === 1; }, 'note');
   m.run('updQSt(' + id + ', "won")'); await waitFor(function () { return qs(m, id).status === 'won'; }, 'won');
-  m.run('createInv(' + id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
-  M.state().data[1].invoices[0].customer_name = evil; M.state().data[1].invoices[0].title = evil;
   m.run('genPur(' + id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO');
   M.state().data[1].purchases[0].customer_name = evil; M.state().data[1].purchases[0].title = evil; M.state().data[1].purchases[0].items[0].vendor = evil;
   await m.run('SrvSales.loadAll()');
-  var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rInvoices()'), m.run('rPurchase()'), m.run('rActivityLog()'), m.run('rStep4()')];
+  var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rPurchase()'), m.run('rActivityLog()'), m.run('rStep4()')];
   m.run('openQuoteView(' + id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'view');
-  pages.push(m.run('document.getElementById("mo-b").innerHTML'));
-  m.run('openInvoice(DB.invoices[0].id)'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'invoice dialog');
   pages.push(m.run('document.getElementById("mo-b").innerHTML'));
   m.field('qnotes-body', ''); m.field('qnotes-title', '');
   pages.push(m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body").innerHTML; })()'));
-  m.run('printQuote([0], true, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true})); printInv(DB.invoices[0].id); printPO(DB.purchases[0].id)');
-  await waitFor(function () { return m.run('window.__print.length') === 3; }, 'three prints');
+  m.run('printQuote([0], true, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true})); printPO(DB.purchases[0].id)');
+  await waitFor(function () { return m.run('window.__print.length') === 2; }, 'two prints');
   m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw markup in output ' + i); });
   ok(m.run('window.__print[0]').indexOf('&lt;img') >= 0 || m.run('window.__print[0]').indexOf('&lt;script') >= 0, 'the text is there, escaped');
 });
@@ -778,27 +714,24 @@ t('dashboard and activity come from the server and agree with the lists; a user 
   for (var i = 0; i < 3; i++) ids.push((await savedQuote(m, { customer: i === 2 ? '=1+1' : 'Cust ' + i })).id);
   m.run('updQSt(' + ids[0] + ', "sent")'); await waitFor(function () { return qs(m, ids[0]).status === 'sent'; }, 'sent');
   m.run('updQSt(' + ids[1] + ', "won")'); await waitFor(function () { return qs(m, ids[1]).status === 'won'; }, 'won');
-  m.run('createInv(' + ids[1] + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
   await m.run('SrvSales.loadAll()');
   var D = m.run('JSON.parse(JSON.stringify(_dashStats()))');
   var live = m.run('DB.quotes.filter(function (q) { return q.status !== "void"; })');
   eq(D.total, 3);
   var sum = function (st) { return m.run('DB.quotes.filter(function (q) { return ' + JSON.stringify(st) + '.indexOf(q.status) >= 0; }).reduce(function (s, q) { return s + q.totals.payable; }, 0)'); };
   eq(D.pipelineValue, sum(['draft', 'sent']), 'pipeline = draft + sent of the list');
-  eq(D.wonValue, sum(['won', 'invoiced']), 'won = won + invoiced of the list');
-  eq(D.byStatus.invoiced.count, 1);
+  eq(D.wonValue, sum(['won']), 'won = the Won quotes of the list');
+  eq(D.byStatus.won.count, 1);
   ok(m.run('rDash()').indexOf(m.run('fmt(' + D.pipelineValue + ')')) >= 0, 'the dashboard shows the pipeline figure');
-  var inv = m.run('JSON.parse(JSON.stringify(_dashStats && SrvSales.dashInv()))');
-  eq(inv.count, 1); eq(inv.pending, m.run('DB.invoices[0].amount'));
-  ok(m.run('rActivityLog()').indexOf('Invoice created') >= 0, 'activity feed from the audit log');
+  ok(m.run('rActivityLog()').indexOf('Quote') >= 0, 'activity feed from the audit log');
   ok(m.run('rActivityLog()').indexOf('Quote saved') >= 0 || m.run('rActivityLog()').indexOf('Quote created') >= 0);
   eq(m.run('_isAdmin()'), false); ok(m.run('(function(){ var h = ""; return h; })()') === '');
   void live;
   // CSV
   m.run('var __dl = []; downloadFile = function (n, text) { __dl.push({ n: n, text: text }); };');
-  m.run('exportQuotesCSV(); exportInvoicesCSV()');
+  m.run('exportQuotesCSV()');
   var dl = m.run('__dl');
-  eq(dl.length, 2); ok(/Q-0001/.test(dl[0].text) && /Payable/.test(dl[0].text), 'quote CSV'); ok(/INV\/\d{4}-\d{2}\/0001/.test(dl[1].text), 'invoice CSV');
+  eq(dl.length, 1); ok(/Q-0001/.test(dl[0].text) && /Payable/.test(dl[0].text), 'quote CSV');
   ok(/'=1\+1/.test(dl[0].text) && !/[,"]=1\+1/.test(dl[0].text), 'a formula cell is neutralised: ' + dl[0].text.split('\n').filter(function (l) { return /1\+1/.test(l); })[0]);
   // a user
   var u = await browser('user');
@@ -808,14 +741,13 @@ t('dashboard and activity come from the server and agree with the lists; a user 
   ok(u.run('rDash()').indexOf('Payments pending') < 0 && u.run('rDash()').indexOf('Avg. Markup') < 0);
 });
 
-t('search and palette follow the role: a manager finds invoices and purchase entries, a user does not; both find quotes from the server list', async function () {
+t('search and palette follow the role: a manager finds quotes and purchase entries, a user does not; both find quotes from the server list', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m, { customer: 'Searchable Solar' });
   m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
-  m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
   var r = m.run('gSearch("searchable", "all").map(function (x) { return x.type; })');
-  ok(r.indexOf('quote') >= 0 && r.indexOf('invoice') >= 0, JSON.stringify(r));
-  eq(m.run('gSearch("status:overdue", "invoices").length'), 0);
+  ok(r.indexOf('quote') >= 0 && r.indexOf('invoice') < 0, JSON.stringify(r));
+  eq(m.run('gSearch("status:overdue", "all").length'), 0, 'nothing is overdue: there are no invoices');
   m.field('cmd-results', ''); m.run('renderCmdResults("searchable")');
   ok(m.run('_cmdItems.some(function (c) { return c.quote; })'), 'palette lists the quote');
   var u = await browser('user');
@@ -956,7 +888,7 @@ t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by 
   eq(M.state().data[1].quotes.filter(function (q) { return q.id === d3.id; })[0].status, 'sent', 'sendMyDraft ignores a quote that is not a draft');
 });
 
-t('final SQL, invoices: the flat invoice JSON is mapped (list, view, print), a payment always carries paid_on and mode, a due-date change keeps the note, template fixed rates are applied by the server', async function () {
+t('final SQL, quotes: the flat quote JSON is mapped (list, view, print), the totals carry GST and round-off, template fixed rates are applied by the server', async function () {
   var m = await browser('manager');
   M.state().data[1]['bom-templates'][0].items[1].fixed_rate = true;                 // template line 2: rate_override 900 fixed
   await m.run('MastersSrv.load()');
@@ -965,36 +897,12 @@ t('final SQL, invoices: the flat invoice JSON is mapped (list, view, print), a p
   ok(!/unit_cost_override/.test(posted), 'a fixed template rate is applied by the server, not sent as a manual override: ' + posted.slice(0, 300));
   var sv = M.state().data[1].quotes[0].boms[0].items;
   eq(sv[1]._c.rate_source, 'template'); eq(sv[1]._c.unit_cost, 900);
-  m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
-  m.run('createInv(' + q.id + ')'); await waitFor(function () { return m.run('DB.invoices.length') === 1; }, 'invoice');
-  var inv = m.run('JSON.parse(JSON.stringify(DB.invoices[0]))');
-  eq(inv.totals.payable, inv.amount); eq(inv.totals.subtotal, qs(m, q.id).totals.subtotal); eq(inv.totals.gstRate, 18); ok(inv.customerId !== undefined, 'customer link kept'); eq(inv.seq, 1);
-  ok(inv.totals.gst > 0 && inv.totals.roundOff !== undefined);
-  M.state().data[1].invoices[0].note = 'keep this note';
-  await m.run('SrvSales.loadAll()');
-  m.run('openInvoice(' + inv.id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Add payment') >= 0; }, 'dialog');
-  m.run('setInvDue(' + inv.id + ', "2099-01-01")'); await sleep(300);
-  eq(M.state().data[1].invoices[0].note, 'keep this note', 'the due-date change did not clear the note');
-  eq(M.state().data[1].invoices[0].due_date, '2099-01-01');
-  m.field('pay-date', m.run('today()')); m.field('pay-amt', '10'); m.field('pay-mode', 'UPI'); m.field('pay-note', 'ref');
-  m.run('addInvPayment(' + inv.id + ')'); await waitFor(function () { return m.run('SalesUtils.invoicePaid(_byId(DB.invoices, ' + inv.id + '))') === 10; }, 'payment');
-  var pb = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
-  ok(pb.paid_on && pb.mode === 'UPI' && pb.amount === 10, JSON.stringify(pb));
-  var balTxt = m.run('fmtm(SalesUtils.invoiceBalance(_byId(DB.invoices, ' + inv.id + ')))');
-  m.run('window.__cf = []; var __ac0 = askConfirm; askConfirm = function (msg, o, y) { window.__cf.push(String(msg)); return __ac0.apply(null, arguments); }');
-  m.run('markInvoicePaid(' + inv.id + ')'); await waitFor(function () { return m.run('_byId(DB.invoices, ' + inv.id + ').status') === 'paid'; }, 'marked paid');
-  eq(m.run('window.__cf.length'), 1, 'Mark paid asks once before booking the money');
-  ok(m.run('window.__cf[0]').indexOf(m.run('_byId(DB.invoices, ' + inv.id + ').no')) >= 0 && m.run('window.__cf[0]').indexOf('₹' + balTxt) >= 0, 'the question names the invoice and the balance ' + balTxt + ': ' + m.run('window.__cf[0]'));
-  m.run('askConfirm = __ac0');
-  var pb2 = JSON.parse(m.seen.filter(function (s) { return s.method === 'POST' && /\/payments$/.test(s.url); }).pop().body);
-  ok(pb2.paid_on && pb2.mode === 'Other', 'Marked paid sends a mode: ' + JSON.stringify(pb2));
-  // print from the saved invoice (flat) shows the quote's one number
-  m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
-  m.run('printInv(' + inv.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'print');
-  ok(m.run('window.__print[0]').indexOf(m.run('fmtm(' + inv.amount + ')')) >= 0);
+  var qq = qs(m, q.id);
+  eq(qq.totals.payable, E_payable(m, q.id)); eq(qq.totals.gstRate, 18); ok(qq.totals.gst > 0 && qq.totals.roundOff !== undefined, 'GST and round-off are in the saved totals');
+  ok(m.run('rQuotes()').indexOf(m.run('fmtm(' + qq.totals.payable + ')')) >= 0, 'the list shows the saved payable');
   // activity wording carries the quote number and the customer
   await m.run('SrvSales.loadActivity()');
-  ok(/Invoice created: .*Q-0001/.test(m.run('DB.activity.map(function (a) { return a.msg; }).join("\\n")')), m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")'));
+  ok(/Q-0001/.test(m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")')), m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")'));
 });
 
 /* ------------------------------------------------------------------ */
