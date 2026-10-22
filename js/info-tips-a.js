@@ -32,9 +32,8 @@
   var ST = {
     draft: 'Saved but not sent to the customer yet. It can still be changed.',
     sent: 'Given to the customer and waiting for an answer.',
-    won: 'The customer accepted the quote. A manager or administrator can now create the invoice.',
-    lost: 'The customer refused the quote. It stays on record.',
-    invoiced: 'An invoice was made from this quote. The quote is locked: void the invoice first, or clone the quote for a changed copy.'
+    won: 'The customer accepted the quote. A manager or administrator can now make the purchase list.',
+    lost: 'The customer refused the quote. It stays on record.'
   };
   var CUSTOMER = 'The customer the quote is for. The smaller line under the name is the title or the project of the quote.';
   var TITLE = 'A short name for the job, for example Rooftop 5 kW. It helps you find the quote and is not printed on the quotation.';
@@ -47,18 +46,13 @@
   pre('dash', {
     'total quotes': 'How many quotes this company has, not counting void ones. The chips show how many are Sent and how many are Won. Press the tile to open the Quotes list.',
     'pipeline value (draft + sent)': 'The NET PAYABLE total (GST included) of quotes that are still Draft or Sent, so not yet decided by the customer. Void quotes are left out.',
-    'won revenue (incl. invoiced, incl. GST)': 'The NET PAYABLE total of quotes the customer accepted: status Won plus Invoiced, GST included. Win % is Won divided by Won plus Lost.',
-    'avg. markup': 'Average markup on cost over Sent, Won and Invoiced quotes: (selling amount after discount minus cost) divided by cost. Freight, other charges and GST are left out.' + MARKUP_ROLE,
+    'won revenue (incl. gst)': 'The NET PAYABLE total of quotes the customer accepted: status Won, GST included. Win % is Won divided by Won plus Lost.',
+    'avg. markup': 'Average markup on cost over Sent and Won quotes: (selling amount after discount minus cost) divided by cost. Freight, other charges and GST are left out.' + MARKUP_ROLE,
     'waiting for answer': 'How many quotes have been sent to customers and have no answer yet (status Sent). Press the tile to see them.',
-    'invoiced (live invoices)': 'The total value of invoices that are not void, and how many there are. Managers and administrators see the invoice tiles.',
-    'payments pending': 'Money still to collect: live invoice amounts minus payments received. The chip counts overdue invoices (past the due date) and their balance.' + ' Managers and administrators only.',
-    'payments received': 'The total of payments recorded on live invoices, after taking off any reversed payment. The chip shows it as a percent of the invoiced total. Managers and administrators only.',
     'quote pipeline': 'Quotes grouped by status, each with its number of quotes and its value. Press a box to open the Quotes list filtered to that status.',
     'dash|draft': ST.draft,
     'dash|sent': ST.sent,
-    'dash|won (not yet invoiced)': ST.won,
     'dash|lost': ST.lost,
-    'dash|invoiced': 'Quotes that were billed. The box counts live invoices and shows their total. The quote is then locked: void the invoice first, or clone the quote.',
     'quick start': 'Start an estimate in one step: choose a box template, a brand and a markup, and the builder opens with the parts and their prices already filled in.',
     'box template': 'A ready-made list of parts (a BOM) for one type of box, for example ACDB 5 kW. All its parts and rates are loaded into the new estimate.',
     'dash|brand': 'The make used for every part. Leave it on Default to keep the brands set in the template, or pick one brand to price all parts with it.',
@@ -67,17 +61,17 @@
     'dash|quote': 'The quote number, for example Q-0001. Numbers are given in order when a quote is first saved and are never reused.',
     'dash|customer': CUSTOMER,
     'dash|total ₹': 'The NET PAYABLE of the quote in rupees: boxes plus freight and other charges, less discount, plus GST if added, rounded to a whole rupee.',
-    'dash|status': 'Where the quote stands: Draft, Sent, Won, Lost or Invoiced. Void quotes are not listed here.',
+    'dash|status': 'Where the quote stands: Draft, Sent, Won or Lost. Void quotes are not listed here.',
     'price coverage': 'For each product category: how many prices are filled in the Price Matrix, out of all products times active brands. Green is good, red means many are missing. Only managers and administrators see the detail.',
-    'recent activity': 'The latest things done in this company: quotes saved, status changes, invoices and payments, newest first. Only managers and administrators see the list.',
-    'activity log': 'The latest actions in this company: quotes saved or changed, status changes, invoices and payments, newest first. Only managers and administrators see entries.',
+    'recent activity': 'The latest things done in this company: quotes saved, status changes and purchase lists, newest first. Only managers and administrators see the list.',
+    'activity log': 'The latest actions in this company: quotes saved or changed, status changes and purchase lists, newest first. Only managers and administrators see entries.',
     'analytics': 'Charts of your quote business. Under each chart, Show data gives the same numbers as a table.',
     'value by status': 'Bar chart of the NET PAYABLE total of the quotes in each status. Void quotes are left out. Press it to open the Quotes list.',
-    'win rate': 'Share of decided quotes that were won: Won (including Invoiced) divided by Won plus Lost. Draft and Sent quotes are not counted yet.',
+    'win rate': 'Share of decided quotes that were won: Won divided by Won plus Lost. Draft and Sent quotes are not counted yet.',
     'won, last 6 months': 'Value of quotes marked Won, by the month they were won (not the month they were made). GST included.',
     'dash|quotes': 'How many quotes are in this status.',
     'dash|value ₹': 'The NET PAYABLE total of the quotes in this status, in rupees.',
-    'dash|result': 'Won counts Won and Invoiced quotes; Lost counts quotes the customer refused.',
+    'dash|result': 'Won counts accepted quotes; Lost counts quotes the customer refused.',
     'dash|month': 'The calendar month in which the quotes were marked Won.',
     'dash|won ₹': 'The NET PAYABLE total of the quotes marked Won in that month, in rupees.'
   });
@@ -91,15 +85,15 @@
     'quotes|amount ₹': 'The amount in rupees. In the list it is the quote\'s NET PAYABLE (GST included, whole rupee); in a quote\'s box table it is unit price times quantity.',
     'quotes|markup': MARKUP_COL,
     'quotes|disc': 'The discount given, as entered on the quote (a percent of the BOM subtotal, or a rupee amount). A dash means no discount.',
-    'quotes|status': 'Draft: not sent. Sent: waiting for the customer. Won: accepted. Lost: refused. Invoiced: billed. Void: cancelled. Managers and administrators change it here; users only see it.',
-    'quotes|actions': 'Buttons for this quote: edit, print, share, clone, notes, purchase list, create invoice, void. Which ones you see depends on your role and the quote status.'
+    'quotes|status': 'Draft: not sent. Sent: waiting for the customer. Won: accepted. Lost: refused. Void: cancelled. Managers and administrators change it here; users only see it.',
+    'quotes|actions': 'Buttons for this quote: edit, print, share, clone, notes, purchase list, void. Which ones you see depends on your role and the quote status.'
   });
 
   /* dialogs that can be opened from several pages */
   var QDLG = ['quotes', 'dash', 'customers', 'build'];
   forPages(['quotes', 'dash', 'customers'], {
     'select template — new quote': 'Choose a box template to start a new quote with that box already added. Cost is shown to managers and administrators only.',
-    'void quote': 'Voiding cancels the quote but keeps it in the list with its number, which is never reused. Its unpaid invoice and purchase list are voided too. An administrator can restore it.',
+    'void quote': 'Voiding cancels the quote but keeps it in the list with its number, which is never reused. Its purchase list is voided too. An administrator can restore it.',
     'void my draft': 'Cancels your own draft. It stays in the list marked void and its number is never reused.',
     'reason (required)': 'Why this is being voided. The reason is kept with the record and cannot be left empty.'
   });
@@ -208,7 +202,7 @@
   });
 
   /* ======================= QUOTE VIEW (read-only dialog; keeps the PAGE it was opened from) ======================= */
-  var VIEW_ANY = ['dash', 'quotes', 'customers', 'invoices', 'purchase'];
+  var VIEW_ANY = ['dash', 'quotes', 'customers', 'purchase'];
   var VIEW_FEW = ['dash', 'quotes', 'customers'];
   forPages(VIEW_ANY, {
     'project': 'The project name, or the firm the quote is for.',
@@ -223,7 +217,6 @@
     'reason for voiding': 'Why this quote was voided, and who did it.',
     'purchase lists': 'Lists of the parts to buy for this quote, with how much has arrived.'
   });
-  forPages(VIEW_ANY, { 'invoices': 'Invoices made from this quote. A quote has at most one live invoice, and it is locked while that invoice exists.' });
   forPages(VIEW_FEW, {
     'customer': CUSTOMER,
     'title': TITLE,

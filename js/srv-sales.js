@@ -1,16 +1,15 @@
-/* Box Estimator - sales documents on the server (Phase 3, steps S9 quotes, S10 invoices + payments, S11 purchase orders, S12 dashboard + activity).
+/* Box Estimator - sales documents on the server (Phase 3, steps S9 quotes, S11 purchase orders, S12 dashboard + activity).
  *
  * Runs ONLY when Store.mode === 'server'. In local mode (developer PC) nothing here is called and js/app.js behaves as before.
- * The screens of js/app.js keep their in-memory shapes (DB.quotes / DB.invoices / DB.purchases, BLD): this file maps what the server sends
+ * The screens of js/app.js keep their in-memory shapes (DB.quotes / DB.purchases, BLD): this file maps what the server sends
  * into those shapes, and every change goes to the server first. A screen shows the SERVER's record after a save, never its own guess.
  *
  *   quotes      list rows (light, no BOMs) are read after login / company switch; a quote is fetched whole (Store.get) every time it is
- *               opened, edited, cloned or printed, so the numbers on the screen, in the print and on the invoice are the saved ones.
+ *               opened, edited, cloned or printed, so the numbers on the screen, and in the print are the saved ones.
  *   money       computed by the database. Admin / manager: js/totals.js is the live preview in the builder (they hold cost). Role user holds
  *               no cost: the builder shows a provisional figure from the sell rates and Store.preview() (debounced, newest wins) replaces it.
- *   numbers     Q-0001, INV/2026-27/0001, PO/2026-27/0001 are allocated by the server at the first save; the builder shows "auto".
+ *   numbers     Q-0001, PO/2026-27/0001 are allocated by the server at the first save; the builder shows "auto".
  *   drafts      the autosave goes to the server draft (per person and company); a local copy is the fallback when the server cannot be reached.
- *   invoices    list rows carry one synthetic payment line (the paid sum) so js/sales-utils.js works on them; the dialog fetches the real record.
  * Every value that reaches the page goes through the escaping helpers of js/app.js (esc / Safe.*). No cost or markup is requested for a role without it.
  */
 (function (root) {
@@ -57,7 +56,7 @@
   function quoteHead(r) {
     var cost = isObj(r.cost) ? r.cost : null;
     var q = {
-      id: r.id, qno: r.qno, status: r.status || 'draft', title: r.title || '', customer: r.customer_name || '', project: r.project || '', site: r.site || '',
+      id: r.id, qno: r.qno, status: SL.normStatus(r.status || 'draft'), title: r.title || '', customer: r.customer_name || '', project: r.project || '', site: r.site || '',
       date: r.quote_date || '', terms: r.terms || '', delivery: r.delivery || '', validity: r.validity || '', note: r.note || '',
       freight: num(r.freight), other: num(r.other_charges), gst: !!r.gst_enabled, gstRate: num(r.gst_rate, 18),
       discount: num(r.discount_value), discType: r.discount_type === 'amount' ? 'amount' : 'percent',
@@ -129,38 +128,6 @@
     return T;
   };
 
-  function invoiceHead(r) {
-    var amount = num(r.amount), paid = num(r.paid_amount);
-    var inv = { id: r.id, qid: r.quote_id, qno: r.qno || '', no: r.invoice_no, fy: r.fy, date: r.invoice_date, dueDate: r.due_date, customer: r.customer_name || '', title: r.title || '',
-      amount: amount, note: r.note || '', status: r.status || 'unpaid', createdAt: r.created_at, updatedAt: r.updated_at, _v: r.updated_at, updated_at: r.updated_at, _srv: true,
-      quoteSavedAt: r.quote_saved_at || undefined };
-    if (r.void_at) { inv.void = true; inv.status = 'void'; inv.voidReason = r.void_reason || ''; inv.voidedAt = r.void_at; if (r.voided_with_quote !== null && r.voided_with_quote !== undefined) inv.voidedWithQuote = r.voided_with_quote; }
-    /* THE INVOICE JSON IS FLAT (db get_invoice / v_invoices): money columns copied from the quote at creation; gst_rate is 0 when the quote had no GST */
-    inv.totals = { subtotal: num(r.subtotal), freight: num(r.freight), other: num(r.other_charges), discount: num(r.discount_amount), taxable: num(r.taxable), gstEnabled: num(r.gst_rate) > 0, gstRate: num(r.gst_rate),
-      gst: num(r.gst_amount), grand: r.grand_total === undefined ? undefined : num(r.grand_total), roundOff: num(r.round_off), payable: amount };
-    if (r.customer_id !== null && r.customer_id !== undefined) inv.customerId = r.customer_id;
-    inv.seq = r.seq;
-    return inv;
-  }
-  SS.mapInvoiceRow = function (r) {
-    var inv = invoiceHead(r), paid = num(r.paid_amount);
-    inv.payments = paid > 0 ? [{ id: 'sum', amount: paid, date: r.invoice_date, mode: 'Total', note: '' }] : [];       /* one synthetic line: the paid sum */
-    inv._full = false;
-    return inv;
-  };
-  SS.mapInvoice = function (r) {
-    var inv = invoiceHead(r);
-    inv.payments = (r.payments || []).map(function (p) {
-      var rev = p.reversal_of !== null && p.reversal_of !== undefined;
-      var note = rev ? (p.note || '') : [p.reference, p.note].filter(function (x) { return x; }).join(' · ');
-      var o = { id: p.id, amount: num(p.amount), date: p.paid_on, mode: p.mode || 'Other', note: note, by: '' };
-      if (rev) o.reversalOf = p.reversal_of;
-      return o;
-    });
-    inv._full = true;
-    return inv;
-  };
-
   function poHead(r) {
     var po = { id: r.id, qid: r.quote_id, qno: r.qno || '', no: r.po_no, fy: r.fy, customer: r.customer_name || '', title: r.title || '', date: r.po_date, status: r.status, note: r.note || '',
       createdAt: r.created_at, updatedAt: r.updated_at, _v: r.updated_at, updated_at: r.updated_at, _srv: true };
@@ -175,14 +142,13 @@
   }
   SS.mapPO = poHead;
 
-  var ACTIONS = { create_quote: 'Quote created', save_quote: 'Quote saved', quote_status: 'Quote status changed', restore_quote: 'Quote restored', create_invoice: 'Invoice created',
-    record_payment: 'Invoice payment recorded', void_payment: 'Invoice payment reversed', void_invoice: 'Invoice voided', restore_invoice: 'Invoice restored', create_po: 'Purchase list created',
+  var ACTIONS = { create_quote: 'Quote created', save_quote: 'Quote saved', quote_status: 'Quote status changed', restore_quote: 'Quote restored', create_po: 'Purchase list created',
     void_po: 'Purchase list voided', po_reviewed: 'Purchase list reviewed' };
   SS.mapActivity = function (r) {
     var d = isObj(r.detail) ? r.detail : {};
     var msg = ACTIONS[r.action] || String(r.action || '').replace(/_/g, ' ');
     var tail = [];
-    if (d.qno) tail.push(d.qno); if (d.invoice_no) tail.push(d.invoice_no); if (d.po_no) tail.push(d.po_no); if (d.customer) tail.push(String(d.customer));
+    if (d.qno) tail.push(d.qno); if (d.po_no) tail.push(d.po_no); if (d.customer) tail.push(String(d.customer));
     if (r.action === 'quote_status' && d.from && d.to) tail.push(d.from + ' → ' + d.to);
     if (d.amount !== undefined && d.amount !== null && isFinite(+d.amount)) tail.push('₹' + SL.fmtMoney2(+d.amount));
     if (d.payable_after !== undefined && d.payable_after !== null && r.action !== 'quote_status') tail.push('₹' + SL.fmtMoney2(+d.payable_after));
@@ -207,7 +173,6 @@
   }
   function setQuotes(rows) { DB.quotes = rows.map(SS.mapQuoteRow); }
   SS.loadQuotes = function () { return listAll('quotes').then(setQuotes); };
-  SS.loadInvoices = function () { if (!canSales()) { DB.invoices = []; return Promise.resolve(); } return listAll('invoices').then(function (rows) { DB.invoices = rows.map(SS.mapInvoiceRow); }); };
   SS.loadPurchases = function () { if (!canSales()) { DB.purchases = []; return Promise.resolve(); } return listAll('purchaseOrders').then(function (rows) { DB.purchases = rows.map(SS.mapPO); }); };
   SS.loadDash = function () { return Store.get('dashboard').then(function (d) { SS.dash = d; }); };
   SS.loadActivity = function () {
@@ -216,20 +181,20 @@
   };
   SS.loadAll = function () {
     SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
-    return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity()]).then(function () {
+    return Promise.all([SS.loadQuotes(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity()]).then(function () {
       SS.ready = true;
       try { if (typeof _seedUid === 'function') _seedUid(); if (typeof _updateCounts === 'function') _updateCounts(); } catch (e) { /* cosmetic */ }
     });
   };
   /* what a page needs when the user opens it (from another page): the lists are read again so another person's work shows up */
-  var PAGE_LOADS = { dash: ['quotes', 'invoices', 'dash', 'activity'], quotes: ['quotes', 'invoices'], invoices: ['invoices', 'quotes'], purchase: ['purchases', 'quotes'] };
+  var PAGE_LOADS = { dash: ['quotes', 'dash', 'activity'], quotes: ['quotes'], purchase: ['purchases', 'quotes'] };
   SS.enter = function (pg) {
     if (!on() || !PAGE_LOADS[pg] || !CURRENT_USER) return;
     var now = Date.now(); SS.lastFresh = SS.lastFresh || {};
     if (SS.lastFresh[pg] && now - SS.lastFresh[pg] < 4000) return;
     SS.lastFresh[pg] = now;
     var jobs = PAGE_LOADS[pg].map(function (k) {
-      return k === 'quotes' ? SS.loadQuotes() : k === 'invoices' ? SS.loadInvoices() : k === 'purchases' ? SS.loadPurchases() : k === 'dash' ? SS.loadDash() : SS.loadActivity();
+      return k === 'quotes' ? SS.loadQuotes() : k === 'purchases' ? SS.loadPurchases() : k === 'dash' ? SS.loadDash() : SS.loadActivity();
     });
     Promise.all(jobs).then(function () { if (typeof PAGE !== 'undefined' && PAGE === pg && CURRENT_USER) { _updateCounts(); go(pg); } }, function () { /* the store showed the error */ });
   };
@@ -239,14 +204,11 @@
   /* dashboard figures in the shapes rDash / the charts already use */
   SS.dashD = function () {
     var q = (SS.dash && SS.dash.quotes) || {}, by = q.by_status || {}, s = {};
-    ['draft', 'sent', 'won', 'lost', 'invoiced'].forEach(function (k) { s[k] = { count: num(by[k] && by[k].count), value: num(by[k] && by[k].value) }; });
+    ['draft', 'sent', 'won', 'lost'].forEach(function (k) { s[k] = { count: num(by[k] && by[k].count), value: num(by[k] && by[k].value) }; });
+    /* an old 'invoiced' quote (made before invoicing was removed) counts as won */
+    s.won.count += num(by.invoiced && by.invoiced.count); s.won.value += num(by.invoiced && by.invoiced.value);
     return { total: num(q.total), byStatus: s, openCount: num(q.open_count), pipelineValue: num(q.pipeline_value), wonCount: num(q.won_count), wonValue: num(q.won_value), lostCount: num(q.lost_count),
       winRate: num(q.win_rate), avgMarkup: (SS.dash && SS.dash.avg_markup_pct !== undefined && SS.dash.avg_markup_pct !== null) ? num(SS.dash.avg_markup_pct) : null };
-  };
-  SS.dashInv = function () {
-    var i = (SS.dash && SS.dash.invoices) || {};
-    var pend = num(i.pending_amount), rec = num(i.received_amount);
-    return { count: num(i.count), total: r2(pend + rec), pending: pend, received: rec, overdueCount: num(i.overdue_count), overdueAmt: num(i.overdue_amount) };
   };
   SS.monthsWon = function (n) {
     var m = (SS.dash && SS.dash.quotes && SS.dash.quotes.won_by_month) || [];
@@ -502,7 +464,7 @@
     return Store.guard('qs:' + id, function () {
       return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) {
         var nq = SS.putQuote(raw);
-        if (st === 'won') toast(nq.qno + ' marked won — use the invoice button to bill it', 3500, 'success');
+        if (st === 'won') toast(nq.qno + ' marked won — make the purchase list from the quote row', 3500, 'success');
         else if (st === 'lost') toast(nq.qno + ' marked lost', 2800, 'error');
         else toast(nq.qno + ': ' + st);
         _updateCounts(); SS.touch();
@@ -514,22 +476,22 @@
     });
   };
   SS.voidPlan = function (q) {
-    return { ok: true, invoices: (DB.invoices || []).filter(function (i) { return _eqId(i.qid, q.id) && !i.void; }), purchases: (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; }) };
+    return { ok: true, purchases: (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; }) };
   };
   SS.voidQuote = function (q, reason) {
     return Store.guard('qv:' + q.id, function () {
       return Store.action('quotes', q.id, 'status', { expected_updated_at: q._v, status: 'void', reason: reason }).then(function () {
-        return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases()]);
+        return Promise.all([SS.loadQuotes(), SS.loadPurchases()]);
       }).then(function () { _updateCounts(); toast(q.qno + ' voided', 2500); SS.touch(); go('quotes'); });
     }).catch(function (e) {
-      if (e && (e.kind === 'conflict') && e.status === 409 && /payments|received/i.test(e.message || '')) _infoDialog('Cannot void ' + esc(q.qno), esc(e.message));
+      if (e && (e.kind === 'conflict') && e.status === 409 && /received/i.test(e.message || '')) _infoDialog('Cannot void ' + esc(q.qno), esc(e.message));
       SS.fail(e, { what: q.qno, reload: function () { SS.loadQuotes().then(function () { go('quotes'); }); } });
     });
   };
   SS.restoreQuote = function (q) {
     return Store.guard('qr:' + q.id, function () {
       return Store.action('quotes', q.id, 'restore', { expected_updated_at: q._v }).then(function () {
-        return Promise.all([SS.loadQuotes(), SS.loadInvoices(), SS.loadPurchases()]);
+        return Promise.all([SS.loadQuotes(), SS.loadPurchases()]);
       }).then(function () { _updateCounts(); toast(q.qno + ' restored', 3000); SS.touch(); closeMo(); go('quotes'); });
     }).catch(function (e) { SS.fail(e, { what: q.qno, reload: function () { SS.loadQuotes().then(function () { go('quotes'); }); } }); });
   };
@@ -612,74 +574,6 @@
   };
 
   /* ====================================================================== */
-  /* invoices and payments                                                      */
-  /* ====================================================================== */
-  SS.putInvoice = function (raw, full) { var inv = full ? SS.mapInvoice(raw) : SS.mapInvoiceRow(raw); upsert(DB.invoices, inv); return inv; };
-  SS.createInvoice = function (q) {
-    return Store.guard('inv:' + q.id, function () {
-      return Store.action('quotes', q.id, 'invoice', { expected_updated_at: q._v }).then(function (raw) {
-        var inv = SS.putInvoice(raw, true);
-        return Store.get('quotes', q.id).then(function (sq) { SS.putQuote(sq); }, function () {}).then(function () {
-          _updateCounts(); toast('Invoice ' + inv.no + ' created'); SS.touch(); go('invoices');
-        });
-      });
-    }).catch(function (e) { SS.fail(e, { what: q.qno, reload: function () { SS.loadQuotes().then(function () { go('quotes'); }); } }); });
-  };
-  SS.openInvoice = function (id, fn) {
-    return Store.get('invoices', id).then(function (raw) { var inv = SS.putInvoice(raw, true); return fn(inv); }, function (e) {
-      if (e && e.kind === 'notfound') { toast('That invoice no longer exists. The list was refreshed.', 'warning'); SS.loadInvoices().then(function () { if (PAGE === 'invoices') go('invoices'); }); return; }
-      SS.fail(e);
-    });
-  };
-  function afterInvoiceChange(inv, quote) {
-    _updateCounts();
-    var p = quote ? Store.get('quotes', inv.qid).then(function (sq) { SS.putQuote(sq); }, function () {}) : Promise.resolve();
-    return p.then(function () { _refreshInvoiceViews(inv); SS.touch(); });
-  }
-  SS.addPayment = function (inv, p) {
-    return Store.guard('pay:' + inv.id, function () {
-      return Store.action('invoices', inv.id, 'payments', p).then(function (raw) {
-        var n = SS.putInvoice(raw, true);
-        toast('Payment of ₹' + fmt2(p.amount) + ' recorded' + (n.status === 'paid' ? ' — invoice paid' : ''));
-        return afterInvoiceChange(n, false);
-      });
-    }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); });
-  };
-  SS.reloadInvoice = function (id) { return Store.get('invoices', id).then(function (raw) { var n = SS.putInvoice(raw, true); _refreshInvoiceViews(n); }, function (e) { SS.fail(e); }); };
-  SS.reversePayment = function (inv, payId, note) {
-    return Store.guard('rev:' + payId, function () {
-      return Store.action('payments', payId, 'void', { reason: note }).then(function (raw) {
-        var n = SS.putInvoice(raw, true);
-        toast('Payment reversed');
-        return afterInvoiceChange(n, false).then(function () { openInvoice(n.id); });
-      });
-    }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); });
-  };
-  SS.setDue = function (inv, date) {
-    return Store.guard('due:' + inv.id, function () {
-      return Store.save('invoices', { id: inv.id, due_date: date, note: inv.note || '' }, { expectedUpdatedAt: inv._v })       /* db update_invoice(p_due_date, p_note): a missing note would clear the note */.then(function (raw) { var n = SS.putInvoice(raw, true); return afterInvoiceChange(n, false); });
-    }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); SS.reloadInvoice(inv.id); });
-  };
-  SS.voidInvoice = function (inv, reason) {
-    return Store.guard('iv:' + inv.id, function () {
-      return Store.action('invoices', inv.id, 'void', { expected_updated_at: inv._v, reason: reason }).then(function (raw) {
-        var n = SS.putInvoice(raw, true);
-        toast(n.no + ' voided', 2500);
-        return afterInvoiceChange(n, true);
-      });
-    }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); });
-  };
-  SS.restoreInvoice = function (inv) {
-    return Store.guard('ir:' + inv.id, function () {
-      return Store.action('invoices', inv.id, 'restore', { expected_updated_at: inv._v }).then(function (raw) {
-        var n = SS.putInvoice(raw, true);
-        toast(n.no + ' restored', 2500); closeMo();
-        return afterInvoiceChange(n, true);
-      });
-    }).catch(function (e) { SS.fail(e, { what: inv.no, reload: function () { SS.reloadInvoice(inv.id); } }); });
-  };
-
-  /* ====================================================================== */
   /* purchase orders                                                            */
   /* ====================================================================== */
   SS.putPO = function (raw) { var p = SS.mapPO(raw); upsert(DB.purchases, p); return p; };
@@ -716,7 +610,7 @@
   SS.on = on;
   SS.init = function () {
     if (typeof Store === 'undefined') return;
-    Store.useServer(['quotes', 'invoices', 'purchaseOrders', 'payments', 'drafts']);
+    Store.useServer(['quotes', 'purchaseOrders', 'drafts']);
     Store.registerLoader('sales', function () { return SS.loadAll(); });
   };
   SS.init();

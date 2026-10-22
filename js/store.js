@@ -71,9 +71,7 @@
   var ENTITIES = {
     customers:      { path: 'customers', local: 'customers', prefix: 'cu' },
     quotes:         { path: 'quotes', update: 'PUT', wrap: 'quote', local: 'quotes', prefix: 'q' },
-    invoices:       { path: 'invoices', local: 'invoices', prefix: 'inv' },
     purchaseOrders: { path: 'purchase-orders', local: 'purchases', prefix: 'po' },
-    payments:       { path: 'payments', serverOnly: true },
     brands:         { path: 'brands', local: 'brands', prefix: 'b' },
     products:       { path: 'products', local: 'products', prefix: 'p' },
     units:          { path: 'units', serverOnly: true },

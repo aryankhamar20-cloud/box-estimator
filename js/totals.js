@@ -1,8 +1,8 @@
 /*
  * Box Estimator - the ONE place where quote money is calculated.
  *
- * Used by: Step 2/3/4 screens, saved quote (snapshot), quote print, invoice,
- * invoice print and purchase. Pure function, no DOM, no globals read:
+ * Used by: Step 2/3/4 screens, saved quote (snapshot), quote print
+ * and purchase. Pure function, no DOM, no globals read:
  * works in the browser (window.computeTotals) and in Node (module.exports).
  *
  * RULES (do not change without an owner decision)

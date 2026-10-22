@@ -17,7 +17,7 @@
 ═══════════════════════════════════════════════════════════════════ */
 var SU = window.StoreUtils;
 var DEFAULT_BOM_GROUPS = ['DCDB', 'ACDB', 'ACDB+NVR', 'NVR', 'ACDB Combiner', 'Custom'];
-var RECORD_COLLECTIONS = ['customers', 'quotes', 'invoices', 'purchases', 'pricelists', 'brands', 'products', 'boms'];
+var RECORD_COLLECTIONS = ['customers', 'quotes', 'purchases', 'pricelists', 'brands', 'products', 'boms'];
 var _storageBlocked = {};      // key -> true when a corrupt blob could not be quarantined
 var _recHash = {};             // collection -> id -> JSON (for updatedAt)
 var _lastToast = {};
@@ -160,8 +160,8 @@ function _applyBaseMasters() {
 /* Back to a clean state before loading a company's data: nothing leaks between companies. */
 function _resetDBCollections() {
   Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) delete DB[k]; });
-  DB.customers = []; DB.quotes = []; DB.invoices = []; DB.purchases = [];
-  DB.counters = { quote: 0, invoice: {} };    // Sales numbering counters: only ever grow
+  DB.customers = []; DB.quotes = []; DB.purchases = [];
+  DB.counters = { quote: 0 };    // Sales numbering counters: only ever grow
   DB.activity = []; DB.pricelists = [];
   DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
   DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
@@ -273,7 +273,7 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
 /* ── save ───────────────────────────────────────────────────────── */
 /* DB key -> Store entity. When an entity is served by the server (Store.useServer), its DB.<key> is only a read cache: it is never
    written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
-var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', invoices: 'invoices', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
+var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
                      boms: 'bomTemplates', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups',
                      activity: 'activity' };      /* the log is the server's too: a copy in the browser would keep customer names and amounts of the company on this PC (QA-1 2026-10-16) */
 function _isServerKey(k) {
@@ -358,7 +358,7 @@ function restoreDB() {
     try { var _clean = Object.assign({}, snap); delete _clean.activity; localStorage.setItem(_ckey('db'), JSON.stringify(_clean)); } catch (e) { /* the next save removes it */ }
   }
   var legacy = !(Array.isArray(snap.brands) && Array.isArray(snap.products));   // pre-v2 blobs did not hold masters
-  var listKeys = ['customers', 'quotes', 'invoices', 'purchases', 'activity', 'pricelists', 'bomGroups', 'product_cats', 'units', 'brands', 'products', 'boms'];
+  var listKeys = ['customers', 'quotes', 'purchases', 'activity', 'pricelists', 'bomGroups', 'product_cats', 'units', 'brands', 'products', 'boms'];
   Object.keys(snap).forEach(function (k) {
     if (SU.DANGEROUS_KEYS[k] || _isTransient(k)) return;
     if (listKeys.indexOf(k) >= 0) { if (Array.isArray(snap[k])) DB[k] = snap[k]; }
@@ -429,7 +429,7 @@ function _sanitiseCollections() {
   }
   DB.boms.forEach(function (b) { plainList(b, 'items', 'boms.items'); if (b.tags !== undefined && !Array.isArray(b.tags)) b.tags = []; });
   DB.customers.forEach(function (c) { plainList(c, 'documents', 'customers.documents'); });
-  ['quotes', 'invoices', 'purchases'].forEach(function (coll) {
+  ['quotes', 'purchases'].forEach(function (coll) {
     DB[coll].forEach(function (r) {
       plainList(r, 'items', coll + '.items'); plainList(r, 'boms', coll + '.boms');
       (r.boms || []).forEach(function (b) { plainList(b, 'items', coll + '.items'); });
@@ -504,8 +504,8 @@ function buildBackup() {
   Object.keys(DB).forEach(function (k) { if (!_isTransient(k)) db[k] = DB[k]; });
   db.activity = (DB.activity || []).slice(0, ACTIVITY_MAX);
   /* Everything Sales owns is always in the file, so a restore keeps the document trail and the number sequences */
-  ['customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
-  db.counters = (DB.counters && typeof DB.counters === 'object') ? DB.counters : { quote: 0, invoice: {} };
+  ['customers', 'quotes', 'purchases', 'pricelists'].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
+  db.counters = (DB.counters && typeof DB.counters === 'object') ? DB.counters : { quote: 0 };
   var co = Object.assign({}, CO); delete co.logoData;
   var cc = (COMPANIES.find(function (c) { return c.id === CURRENT_COMPANY_ID; }) || {});
   return JSON.parse(JSON.stringify({
@@ -554,7 +554,7 @@ function processImportText(text, fname) {
   _pendingImport = res.data;
   var c = res.counts;
   var mm = SU.companyMismatch(res.data.meta, CURRENT_COMPANY_ID, CO.name);
-  var cur = { quotes: DB.quotes.length, customers: DB.customers.length, invoices: DB.invoices.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length, pricelists: (DB.pricelists || []).length };
+  var cur = { quotes: DB.quotes.length, customers: DB.customers.length, purchases: DB.purchases.length, products: DB.products.length, brands: DB.brands.length, boms: DB.boms.length, prices: Object.keys(DB.prices).length, pricelists: (DB.pricelists || []).length };
   var risk = SU.importRisk(cur, c), riskKeys = {};
   risk.shrink.forEach(function (x) { riskKeys[x.key] = 1; }); risk.zero.forEach(function (k) { riskKeys[k] = 1; });
   var lines = SU.IMPORT_ENTITIES.map(function (k) {
@@ -788,7 +788,7 @@ function _exportCards() {
   var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
   var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
   if (ExportSrv.canBackup()) {
-    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, invoices with payments, purchase orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
+    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, purchase orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking and restoring. Files (logo, customer documents) are listed in it, not included: they are copied by the server backup.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
@@ -821,7 +821,7 @@ function rDataSettings() {
             '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
         }).join(''));
   }
-  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, invoices, purchase lists, counters, company profile)',
+  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, purchase lists, counters, company profile)',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +

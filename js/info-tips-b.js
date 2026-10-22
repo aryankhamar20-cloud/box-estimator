@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
-  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Price List, Customers, Invoices, Payments, Purchase lists. See js/info.js.
-   * Keys are the visible text; "<page>|text" is used where the same word means something else on another page (page = the app's PAGE: masters, price, pricelist, customers, invoices, purchase).
-   * Facts come from js/masters.js, pricelist.js, customers.js, srv-customers.js, sales-utils.js and the invoice / purchase code of js/app.js. */
+  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Price List, Customers, Purchase lists. See js/info.js.
+   * Keys are the visible text; "<page>|text" is used where the same word means something else on another page (page = the app's PAGE: masters, price, pricelist, customers, purchase).
+   * Facts come from js/masters.js, pricelist.js, customers.js, srv-customers.js, sales-utils.js and the purchase code of js/app.js. */
   if (!root.Info) return;
   /* label-like elements of these screens that the default selector list does not match (dialog section titles, key/value labels, small cards, one warning tag) */
   if (root.Info.addSelectors) root.Info.addSelectors('.mo-section-title, .kv-l, .o_card:not(.o_card_flush) > .tx-xs, .pay-form > .fw6, .pl-saved > .fw7, .pl-rl, .badge-warn, #mo-b .mod-table .badge-neu, .row-rev .badge');
@@ -128,8 +128,8 @@
   T['industry'] = 'The line of business of the customer. For your information and reports only.';
   T['gst type'] = 'How the customer is registered for GST: Regular, Composition, Unregistered and so on.';
   T['pan'] = 'The 10-character PAN, for example AAAAA9999A. It is checked for the right format when you save.';
-  T['payment terms'] = 'The payment arrangement agreed with the customer, for example 30 Days Credit. It is a record; it does not change an invoice due date.';
-  T['credit limit (₹)'] = 'The most credit you are willing to give this customer, in rupees. It is a record for staff; the app does not block quotes or invoices.';
+  T['payment terms'] = 'The payment arrangement agreed with the customer, for example 30 Days Credit. It is a record; it does not change anything on a quote.';
+  T['credit limit (₹)'] = 'The most credit you are willing to give this customer, in rupees. It is a record for staff; the app does not block quotes.';
   T['crm'] = 'Notes that help you manage the relationship: rating, priority, where the lead came from and who looks after it.';
   T['priority'] = 'How important it is to follow this customer up: High, Medium or Low. For your own planning.';
   T['lead source'] = 'How this customer first came to you, for example Reference or Exhibition. It helps to see which source brings business.';
@@ -148,35 +148,8 @@
   T['assign an existing pricelist'] = 'Gives one of your saved pricelists to this customer so you can find it and export it for them.';
   T['customers|pricelist'] = 'A saved pricelist that is not assigned to anybody yet.';
 
-  /* ───────────── INVOICES: list and dialog ───────────── */
-  T['total invoices'] = 'How many live invoices there are; void ones are not counted. The green chip shows how many of them are fully paid.';
-  T['invoices|pending'] = 'The total of all balances still to be collected on live invoices.';
-  T['invoices|received'] = 'The total of payments received on live invoices, after reversals.';
-  T['invoices|overdue'] = 'Invoices past their due date that still have a balance. The amount underneath is what is still owed on them.';
-  T['invoice #'] = 'Looks like INV/2026-27/0001: INV, the financial year (1 April to 31 March) and a running number. A number is never reused, even if the invoice is voided.';
-  T['customer / quote'] = 'The customer, with the quote number and project underneath. Press the row to open the invoice.';
-  T['invoices|amount'] = 'The invoice total including GST, fixed when it was made. In a payments table it is the money received; a reversal shows with a minus.';
-  T['invoices|paid'] = 'The money received so far on this invoice, after any reversals.';
-  T['invoices|balance'] = 'The amount still to be paid: invoice amount minus money received.';
-  T['invoices|status'] = 'Unpaid: nothing received. Partial: some received. Paid: balance is zero. Void: cancelled. Overdue is a separate red tag.';
-  T['invoices|due'] = 'The date payment is expected. Past it, with a balance left, the invoice is Overdue.';
-  T['due date'] = 'The date payment is expected: invoice date plus the Invoice due in (days) of the Company Profile. Admin and manager can change it here.';
-  T['invoice date'] = 'The day the invoice was made. The invoice number follows the financial year of this date.';
-  T['invoices|customer'] = 'The customer the invoice was made for.';
-  T['invoices|quote'] = 'The quote this invoice was made from. An invoice amount is copied from it when the invoice is made.';
   T['project / title'] = 'The project title written on the quote.';
-  T['invoice amount'] = 'The total to pay including GST, fixed when the invoice was made. Later changes to the quote do not change it.';
-  T['invoices|actions'] = 'Quick buttons for this row: Mark Paid takes the full balance (admin and manager), Print opens the invoice for printing.';
-  T['add payment'] = 'Records money received. A payment can never be more than the balance. A wrong payment is cancelled by a reversal, never deleted.';
-  T['invoices|date'] = 'The day the money was received. It cannot be before the invoice date or in the future.';
   T['amount ₹'] = 'The money received now. It cannot be more than the balance; the box starts with the full balance.';
-  T['invoices|mode'] = 'How the customer paid: Cash, UPI, Bank Transfer, Cheque, Card or Other.';
-  T['invoices|note'] = 'A reference to find the payment later, for example the UPI reference or cheque number. On a reversal it is the reason.';
-  T['reversal'] = 'A minus line that cancels an earlier payment. The first payment stays on record and the balance goes back up.';
-  T['reversed'] = 'This payment was cancelled by a reversal line, so it no longer counts towards the money received.';
-  T['reverse payment'] = 'Cancels a payment by adding a minus line with your note. The payment is never deleted and stays visible.';
-  T['note (required)'] = 'Why the payment is reversed, for example cheque bounced or entered twice. It stays with the record.';
-  T['void invoice'] = 'Cancels an invoice that has no money received. The number is kept and never reused; the quote goes back to Won. A reason is required.';
   T['reason (required)'] = REASON;
 
   /* ───────────── PURCHASE LISTS ───────────── */

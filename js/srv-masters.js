@@ -139,13 +139,13 @@
   /* ── company profile CO <-> settings ────────────────────────────── */
   var CO_MAP = [['name', 'legal_name'], ['tagline', 'tagline'], ['address', 'address'], ['city', 'city'], ['state', 'state'], ['pin', 'pin'], ['phone', 'phone'], ['email', 'email'],
     ['website', 'website'], ['gstin', 'gstin'], ['pan', 'pan'], ['bankName', 'bank_name'], ['bank', 'bank_account'], ['ifsc', 'ifsc'], ['upi', 'upi'], ['logoPos', 'logo_pos'],
-    ['quotePrefx', 'quote_prefix'], ['invoicePrefix', 'invoice_prefix'], ['poPrefix', 'po_prefix'], ['termsDefault', 'terms_default'], ['deliveryDefault', 'delivery_default'],
-    ['validityDefault', 'validity_default'], ['validityDays', 'validity_days'], ['defaultDisc', 'default_discount_pct'], ['noteDefault', 'note_default'], ['invoiceDueDays', 'invoice_due_days'], ['gstRate', 'gst_rate'], ['gstDefaultOn', 'gst_default_on'],
+    ['quotePrefx', 'quote_prefix'], ['poPrefix', 'po_prefix'], ['termsDefault', 'terms_default'], ['deliveryDefault', 'delivery_default'],
+    ['validityDefault', 'validity_default'], ['validityDays', 'validity_days'], ['defaultDisc', 'default_discount_pct'], ['noteDefault', 'note_default'], ['gstRate', 'gst_rate'], ['gstDefaultOn', 'gst_default_on'],
     ['maxDiscountPctUser', 'max_discount_pct_user'], ['marginDefault', 'default_markup_pct']];
-  var CO_NUM = { validityDays: 1, defaultDisc: 1, invoiceDueDays: 1, gstRate: 1, maxDiscountPctUser: 1, marginDefault: 1 }, CO_BOOL = { gstDefaultOn: 1 };
+  var CO_NUM = { validityDays: 1, defaultDisc: 1, gstRate: 1, maxDiscountPctUser: 1, marginDefault: 1 }, CO_BOOL = { gstDefaultOn: 1 };
   var CO_UI = ['dateFormat', 'confirmDelete', 'denseTables', 'toastDuration', 'csvSep', 'autoSaveInt'];     /* browser-only preferences (docs/phase3/MIGRATION_MAP.md) */
   var CO_NEUTRAL = { name: '', tagline: '', address: '', city: '', state: '', pin: '', phone: '', email: '', website: '', gstin: '', pan: '', bankName: '', bank: '', ifsc: '', upi: '', logoPos: 'left',
-    quotePrefx: 'Q', invoicePrefix: 'INV', poPrefix: 'PO', termsDefault: '', deliveryDefault: '', validityDefault: '30 Days', validityDays: 30, defaultDisc: 0, noteDefault: '', invoiceDueDays: 30, gstRate: 18, gstDefaultOn: true, maxDiscountPctUser: 0 };
+    quotePrefx: 'Q', poPrefix: 'PO', termsDefault: '', deliveryDefault: '', validityDefault: '30 Days', validityDays: 30, defaultDisc: 0, noteDefault: '', gstRate: 18, gstDefaultOn: true, maxDiscountPctUser: 0 };
   MS.coMap = CO_MAP;
 
   function coValue(key, v) {
@@ -287,7 +287,7 @@
   }
   var FIELD_IDS = { legal_name: 'co-name', tagline: 'co-tag', gstin: 'co-gst', address: 'co-addr', phone: 'co-ph', email: 'co-em', website: 'co-web', bank_account: 'co-bank', ifsc: 'co-ifsc', upi: 'co-upi',
     city: 'co-city', bank_name: 'co-bankname', validity_days: 'co-val-days', default_discount_pct: 'co-default-disc', quote_prefix: 'co-qpfx', terms_default: 'co-terms', delivery_default: 'co-del', note_default: 'co-note', default_markup_pct: 'co-mgnd', validity_default: 'co-val-days',
-    gst_rate: 'co-gst-rate', pan: 'co-pan', state: 'co-state', pin: 'co-pin', invoice_prefix: 'co-ipfx', po_prefix: 'co-popfx', invoice_due_days: 'co-due-days', max_discount_pct_user: 'co-maxdisc' };
+    gst_rate: 'co-gst-rate', pan: 'co-pan', state: 'co-state', pin: 'co-pin', po_prefix: 'co-popfx', max_discount_pct_user: 'co-maxdisc' };
   function markFields(e) {
     if (!e || !isObj(e.fields) || typeof document === 'undefined') return;
     Object.keys(e.fields).forEach(function (k) { var el = document.getElementById(FIELD_IDS[k] || ''); if (el && el.classList) el.classList.add('is-invalid'); });
@@ -295,8 +295,8 @@
   /* explicit "Save Profile" */
   MS.saveProfile = function () {
     if (!_adminCan()) { tell('Only an admin can change the company profile.', 'warning'); return Promise.resolve(false); }
-    ['invoicePrefix', 'poPrefix', 'quotePrefx'].forEach(function (k) { if (typeof CO[k] === 'string') CO[k] = CO[k].trim(); });
-    var badPfx = ['invoicePrefix', 'poPrefix', 'quotePrefx'].filter(function (k) { return !MS.prefixOk(CO[k]); })[0];
+    ['poPrefix', 'quotePrefx'].forEach(function (k) { if (typeof CO[k] === 'string') CO[k] = CO[k].trim(); });
+    var badPfx = ['poPrefix', 'quotePrefx'].filter(function (k) { return !MS.prefixOk(CO[k]); })[0];
     if (badPfx) { tell('A number prefix is 1 to 8 letters or digits, with a hyphen only inside (for example Q or MS-A).', 'warning'); return Promise.resolve(false); }
     CO.gstin = String(CO.gstin || '').trim().toUpperCase(); CO.pan = String(CO.pan || '').trim().toUpperCase();
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
@@ -332,8 +332,7 @@
     function fld(label, id, val, handler, ph) { return Safe.raw(pFld(label, id, val, handler, ph)); }       /* REVIEW triaged: pFld() escapes every value; the label is a constant */
     var gst = Safe.raw('<label class="flex ic g2"><input type="checkbox" class="form-check-input" id="co-gst-on"' + (CO.gstDefaultOn ? ' checked' : '') + ' onchange="syncCOFromForm()"> <span>GST is ticked by default on new quotes</span></label>');   /* constants only */
     return Safe.html`<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
-      <div class="gr2 g2">${fld('Invoice Prefix', 'co-ipfx', CO.invoicePrefix, 'CO.invoicePrefix=this.value', 'INV')}${fld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}</div>
-      <div class="gr2 g2">${fld('Invoice due in (days)', 'co-due-days', CO.invoiceDueDays, 'syncCOFromForm()', '30')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
+      <div class="gr2 g2">${fld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
       ${gst}
       <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${fld('State', 'co-state', CO.state, 'CO.state=this.value', 'e.g. Gujarat')}</div>
       ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', '363421')}

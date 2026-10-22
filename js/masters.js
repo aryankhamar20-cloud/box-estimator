@@ -206,9 +206,9 @@ function _pmBodyHtml() {
   }
   var groups = _pmGroups(cols, used), eff = _pmEffectiveCat(groups);
   /* category chips: the chosen one is a tinted chip (aria-pressed), never a second purple primary button */
-  var chips = '<div class="inv-tabs mb3 pm-chips" role="group" aria-label="Category">' +
-    groups.map(function (g) { return '<button type="button" class="inv-tab' + (eff === g.cat ? ' on' : '') + '" aria-pressed="' + (eff === g.cat ? 'true' : 'false') + '" data-c="' + Safe.esc(g.cat) + '" onclick="pmCatSet(this.dataset.c)">' + Safe.esc(g.cat) + ' (' + g.ps.length + ')</button>'; }).join('') +
-    '<button type="button" class="inv-tab' + (eff === '*' ? ' on' : '') + '" aria-pressed="' + (eff === '*' ? 'true' : 'false') + '" data-c="*" onclick="pmCatSet(this.dataset.c)">All (' + groups.reduce(function (s, g) { return s + g.ps.length; }, 0) + ')</button></div>';
+  var chips = '<div class="chip-tabs mb3 pm-chips" role="group" aria-label="Category">' +
+    groups.map(function (g) { return '<button type="button" class="chip-tab' + (eff === g.cat ? ' on' : '') + '" aria-pressed="' + (eff === g.cat ? 'true' : 'false') + '" data-c="' + Safe.esc(g.cat) + '" onclick="pmCatSet(this.dataset.c)">' + Safe.esc(g.cat) + ' (' + g.ps.length + ')</button>'; }).join('') +
+    '<button type="button" class="chip-tab' + (eff === '*' ? ' on' : '') + '" aria-pressed="' + (eff === '*' ? 'true' : 'false') + '" data-c="*" onclick="pmCatSet(this.dataset.c)">All (' + groups.reduce(function (s, g) { return s + g.ps.length; }, 0) + ')</button></div>';
   var shown = eff === '*' ? groups : groups.filter(function (g) { return _same(g.cat, eff); });
   if (!shown.length) {
     return chips + '<div class="empty o_card"><div class="empty-title">No products match' + (eff !== '*' ? ' in ' + Safe.esc(eff) : '') + '</div>' +

@@ -871,7 +871,6 @@
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
-    invoices: { label: 'invoice', keep: true, fields: { id: ['id', 1], no: ['str'], qid: ['any'], status: ['str'], amount: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'invoices' },
     purchases: { label: 'purchase order', keep: true, fields: { id: ['id', 1], qid: ['any'], qno: ['str'], items: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'purchases' },
     activity: { label: 'activity row', fields: { msg: ['str', 1, { max: 500 }], ts: ['str', 0, { max: 60 }], at: ['str', 0, { max: 40 }], by: ['str', 0, { max: 120 }] } }
   };
@@ -901,7 +900,7 @@
    * validateBackup(textOrObject, opts)
    *   opts.validateMasters : optional function(masters) -> {errors:[],warnings:[]}
    * returns { ok, errors[], warnings[], data, counts }  -- data is only set when ok.
-   * data = { db:{brands,products,boms,prices,product_cats,bomGroups,units,pricelists,customers,quotes,invoices,purchases,activity,counters}, company, logo }
+   * data = { db:{brands,products,boms,prices,product_cats,bomGroups,units,pricelists,customers,quotes,purchases,activity,counters}, company, logo }
    */
   U.validateBackup = function (input, opts) {
     opts = opts || {};
@@ -927,7 +926,7 @@
       if (!ver.length) errors.push('This backup has no version (format) field, so it cannot be told apart from an empty or hand-made file. Nothing was imported.');
     }
     var db = {}, tracks = D();
-    ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'invoices', 'purchases', 'activity'].forEach(function (name) {
+    ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'purchases', 'activity'].forEach(function (name) {
       var arr = src[name];
       if (arr === undefined || arr === null) { db[name] = []; return; }
       if (!Array.isArray(arr)) { errors.push(name + ': expected a list'); db[name] = []; return; }
@@ -971,9 +970,9 @@
     }
     var qHint = function (r) { var n = norm(r.qno); return n ? function (q) { return norm(q.qno) === n; } : null; };
     var cHint = function (r) { var n = norm(r.customer); return n ? function (c) { return norm(c.name) === n; } : null; };
-    [['quotes', 'customerId', 'customers', cHint], ['invoices', 'customerId', 'customers', cHint], ['purchases', 'customerId', 'customers', cHint],
+    [['quotes', 'customerId', 'customers', cHint], ['purchases', 'customerId', 'customers', cHint],
      ['pricelists', 'assignedTo', 'customers', function () { return null; }],
-     ['invoices', 'qid', 'quotes', qHint], ['purchases', 'qid', 'quotes', qHint]].forEach(function (L) {
+     ['purchases', 'qid', 'quotes', qHint]].forEach(function (L) {
       var r = relink(L[0], L[1], L[2], L[3]);
       if (r.moved) warnings.push(L[0] + ': ' + r.moved + ' link(s) (' + L[1] + ') were re-pointed to records that received a new id');
       if (r.dropped) warnings.push(L[0] + ': ' + r.dropped + ' link(s) (' + L[1] + ') with an invalid id were removed');
@@ -1010,16 +1009,17 @@
       if (!r) { errors.push(name + ': expected a list of text'); db[name] = []; return; }
       db[name] = r.v.filter(function (s, i, a) { return s.trim() && a.indexOf(s) === i; });
     });
-    // counters (quote / invoice number sequences): whitelisted shape, whole numbers only; they must survive a restore
+    // counters (quote number sequences; an old 'invoice' counter in a backup is ignored): whitelisted shape, whole numbers only; they must survive a restore
     if (isObj(src.counters)) {
       var cnt = {}, cn;
       Object.keys(src.counters).forEach(function (k) {
         var v = src.counters[k];
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(k)) { warnings.push('counters: ignored a field with an unusual name'); return; }
-        if (k === 'invoice' || k === 'quoteBy') {
-          /* invoice = { '2026-27': n } per financial year; quoteBy = { 'Q': n, 'MS': n } per quote prefix (upper case) */
+        if (k === 'invoice') return;                                   // invoicing was removed from the app: an old backup's invoice counter is dropped without a warning
+        if (k === 'quoteBy') {
+          /* quoteBy = { 'Q': n, 'MS': n } per quote prefix (upper case) */
           if (!isObj(v)) { warnings.push('counters.' + k + ': expected a map, ignored'); return; }
-          var keyRe = k === 'invoice' ? /^[0-9A-Za-z_-]{1,20}$/ : /^[A-Za-z0-9 _.\/#-]{1,30}$/;
+          var keyRe = /^[A-Za-z0-9 _.\/#-]{1,30}$/;
           cnt[k] = {};
           Object.keys(v).forEach(function (mk) {
             cn = Number(v[mk]);
@@ -1056,7 +1056,7 @@
       warnings.push(orphans.length + ' price entr' + (orphans.length === 1 ? 'y' : 'ies') + ' refer to a brand or product that is not in this file and were dropped');
       orphans.forEach(function (k) { delete db.prices[k]; });
     }
-    // re-point references when ids had to change (quotes -> invoices/POs, customers -> quotes)
+    // re-point references when ids had to change (quotes -> POs, customers -> quotes)
     // Only duplicates inside the file are re-id'd; references to an id that is duplicated are ambiguous, so they keep pointing at the first record.
     // company profile + logo
     var company = null, logo = '';
@@ -1085,7 +1085,7 @@
       } catch (e) { warnings.push('Master data check could not run: ' + e.message); }
     }
     var counts = {};
-    ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'invoices', 'purchases'].forEach(function (k) { counts[k] = db[k].length; });
+    ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'purchases'].forEach(function (k) { counts[k] = db[k].length; });
     counts.prices = Object.keys(db.prices).length;
     counts.docs = db.customers.reduce(function (n, c) { return n + ((c.documents || []).filter(function (d) { return d.data; }).length); }, 0);
     if (errors.length) return { ok: false, errors: errors, warnings: warnings, counts: counts };
@@ -1095,7 +1095,7 @@
 
   /* What would an import remove? current/file = {entity: count}. Flags every entity that loses more than half of its records and
      every master list (brands, products, boms, prices) that the file leaves empty. -> {shrink:[{key,cur,file}], zero:[key], needs} */
-  U.IMPORT_ENTITIES = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'];
+  U.IMPORT_ENTITIES = ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'purchases', 'pricelists'];
   U.importRisk = function (current, file) {
     var shrink = [], zero = [];
     U.IMPORT_ENTITIES.forEach(function (k) {

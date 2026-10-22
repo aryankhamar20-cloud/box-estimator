@@ -1,7 +1,7 @@
 /* Box Estimator - export and backup downloads on the server (Phase 3, step S13).
  *
  * Loaded after js/srv-sales.js. In server mode Settings > Data offers, for an administrator or manager, one CSV per list straight from the
- * database (customers, quotes and their lines, invoices and payments, purchase orders, masters, activity, people) and, for an administrator, the
+ * database (customers, quotes and their lines, purchase orders, masters, activity, people) and, for an administrator, the
  * full company backup (one JSON document) and the list of stored files. The existing "Export CSV" buttons on the list pages are untouched: they
  * still export what is loaded in the page.
  *
@@ -28,8 +28,6 @@
     'customers':             { path: 'export/customers',                        who: 'manage', label: 'Customers' },
     'quotes':                { path: 'export/quotes',                           who: 'manage', label: 'Quotes' },
     'quotes-lines':          { path: 'export/quotes?part=lines',                who: 'manage', label: 'Quote lines' },
-    'invoices':              { path: 'export/invoices',                         who: 'manage', label: 'Invoices' },
-    'invoices-lines':        { path: 'export/invoices?part=lines',              who: 'manage', label: 'Payments' },
     'purchase-orders':       { path: 'export/purchase-orders',                  who: 'manage', label: 'Purchase orders' },
     'purchase-orders-lines': { path: 'export/purchase-orders?part=lines',       who: 'manage', label: 'Purchase order lines' },
     'brands':                { path: 'export/brands',                           who: 'manage', label: 'Brands' },
@@ -55,7 +53,6 @@
     var out = [
       { label: 'Customers', buttons: [{ key: 'customers', label: 'Export CSV' }] },
       { label: 'Quotes', buttons: [{ key: 'quotes', label: 'Export CSV' }, { key: 'quotes-lines', label: 'Lines CSV' }] },
-      { label: 'Invoices', buttons: [{ key: 'invoices', label: 'Export CSV' }, { key: 'invoices-lines', label: 'Payments CSV' }] },
       { label: 'Purchase orders', buttons: [{ key: 'purchase-orders', label: 'Export CSV' }, { key: 'purchase-orders-lines', label: 'Lines CSV' }] },
       { label: 'Masters', buttons: [{ key: 'brands', label: 'Brands' }, { key: 'products', label: 'Products' }, { key: 'prices', label: 'Prices' },
         { key: 'pricelists', label: 'Pricelists' }, { key: 'pricelists-lines', label: 'Pricelist prices' }, { key: 'bom-templates', label: 'BOM templates' }, { key: 'bom-templates-lines', label: 'BOM lines' }] },

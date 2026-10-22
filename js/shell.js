@@ -20,7 +20,6 @@
     build: svg(SOLAR),
     quotes: svg('<path d="M16 6h22l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="' + P + '"/><path d="M38 6v10a2 2 0 0 0 2 2h10z" fill="var(--odoo-primary-border-subtle)"/><rect x="21" y="28" width="22" height="4" rx="2" fill="var(--odoo-light)" opacity=".9"/><rect x="21" y="37" width="22" height="4" rx="2" fill="var(--odoo-light)" opacity=".65"/><rect x="21" y="46" width="13" height="4" rx="2" fill="' + O + '"/>'),
     customers: svg('<circle cx="42" cy="19" r="9" fill="' + T + '"/><path d="M27 52c0-9 7-15 15-15s15 6 15 15z" fill="' + T + '"/><circle cx="24" cy="24" r="10" fill="' + P + '"/><path d="M7 58c0-10 7.6-17 17-17s17 7 17 17z" fill="' + P + '"/>'),
-    invoices: svg('<path d="M12 6h34v52l-5.7-4-5.6 4-5.7-4-5.6 4-5.7-4L12 58z" fill="' + R + '"/><rect x="18" y="16" width="22" height="4" rx="2" fill="var(--odoo-light)"/><rect x="18" y="25" width="16" height="4" rx="2" fill="var(--odoo-light)" opacity=".75"/><circle cx="47" cy="44" r="12" fill="' + O + '"/><path d="M42.5 40h9M42.5 44h9M46 40c3 0 3 8-1 8l5 5" stroke="var(--odoo-light)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
     purchase: svg('<path d="M22 26v-8a10 10 0 0 1 20 0v8" fill="none" stroke="' + D + '" stroke-width="5" stroke-linecap="round"/><path d="M10 22h44l-4 34a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="' + P + '"/><path d="M10 22h44l-1.2 9H11.2z" fill="var(--odoo-dark)" opacity=".12"/>'),
     price: svg('<rect x="8" y="8" width="22" height="22" rx="4" fill="' + T + '"/><rect x="34" y="8" width="22" height="22" rx="4" fill="' + P + '"/><rect x="8" y="34" width="22" height="22" rx="4" fill="' + O + '"/><rect x="34" y="34" width="22" height="22" rx="4" fill="' + D + '"/>'),
     masters: svg('<path d="M32 6 56 18 32 30 8 18z" fill="' + T + '"/><path d="M8 18 32 30v28L8 46z" fill="' + D + '"/><path d="M56 18 32 30v28l24-12z" fill="var(--odoo-chart-14)"/>'),
@@ -39,7 +38,6 @@
     { id: 'build',     name: 'New Estimate',    run: function () { newQuote(); } },
     { id: 'quotes',    name: 'Quotations',      run: function () { go('quotes'); } },
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
-    { id: 'invoices',  name: 'Invoicing',       run: function () { go('invoices'); } },
     { id: 'purchase',  name: 'Purchase',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
     { id: 'masters',   name: 'Products & BOMs', run: function () { go('masters'); } },
@@ -334,7 +332,7 @@
   }
   /* hierarchy of the current screen (Q4-15): Home / Section / [Page /] and the current level as the page title (h1).
      Sections follow the navbar menus in index.html; a section is a label, not a page. */
-  var SECTION = { build: 'Estimates', quotes: 'Estimates', customers: 'Sales', invoices: 'Sales', price: 'Products', masters: 'Products', pricelist: 'Products',
+  var SECTION = { build: 'Estimates', quotes: 'Estimates', customers: 'Sales', price: 'Products', masters: 'Products', pricelist: 'Products',
                   profile: 'Configuration', settings: 'Configuration', users: 'Configuration', companies: 'Configuration' };
   function editingQuote() { try { return (typeof PAGE !== 'undefined' && PAGE === 'build' && typeof BLD !== 'undefined' && BLD && BLD._origId) ? BLD : null; } catch (e) { return null; } }
   function bcTrail(pg) {
