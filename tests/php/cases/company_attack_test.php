@@ -48,18 +48,13 @@ function ca_seed_company2(Client $m): array
     $q = $m->post('quotes', $body('Beta Only Quote'))->json()['quote'];
     $won = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $q['updated_at'], 'status' => 'won'])->json();
     $o['quote'] = $won;
-    $inv = $m->post("quotes/{$q['id']}/invoice", ['expected_updated_at' => $won['updated_at']])->json();
-    $o['invoice'] = $inv;
-    $withPay = $m->post("invoices/{$inv['id']}/payments", ['paid_on' => '2026-10-14', 'amount' => '10', 'mode' => 'Cash'])->json();
-    $o['payment'] = $withPay['payments'][0] ?? ['id' => 1];
-    $o['invoice'] = $withPay;
     $q2 = $m->post('quotes', $body('Beta Only Quote Two'))->json()['quote'];
     $q2 = $m->post("quotes/{$q2['id']}/status", ['expected_updated_at' => $q2['updated_at'], 'status' => 'won'])->json();
     $o['quote2'] = $q2;
     $o['po'] = $m->post("quotes/{$q2['id']}/purchase-order")->json();
     $o['doc'] = $m->upload("customers/{$o['customer']['id']}/documents", Samples::pdf(), 'beta.pdf', 'application/pdf', ['doc_type' => 'Other', 'title' => 'Beta Only Doc'])->json();
     $m->put('drafts/new', ['payload' => ['bld' => ['customer' => 'Beta Only draft']]]);
-    foreach (['customer', 'product', 'pricelist', 'template', 'quote', 'invoice', 'po', 'doc'] as $k) { T::ok(isset($o[$k]['id']), "seed: company 2 has its $k (" . json_encode($o[$k] ?? null) . ')'); }
+    foreach (['customer', 'product', 'pricelist', 'template', 'quote', 'po', 'doc'] as $k) { T::ok(isset($o[$k]['id']), "seed: company 2 has its $k (" . json_encode($o[$k] ?? null) . ')'); }
     T::status($m->post('companies/switch', ['company_id' => 1]), 200, 'seed: back to company 1');
     Env::clearLog();
     return $o;
@@ -190,8 +185,8 @@ t('ids of company 2 used while the session is in company 1: every route answers 
     $m = Env::as('manager');
     $o = ca_seed_company2($m);
     $before = [];
-    foreach (['customers', 'quotes', 'invoices', 'invoice_payments', 'purchase_orders', 'pricelists', 'bom_templates', 'brands', 'products', 'customer_documents', 'quote_drafts'] as $tb) { $before[$tb] = json_encode(ca_rows($tb)); }
-    $cid = $o['customer']['id']; $qid = $o['quote']['id']; $q2 = $o['quote2']['id']; $inv = $o['invoice']['id']; $po = $o['po']['id']; $pl = $o['pricelist']['id']; $tp = $o['template']['id'];
+    foreach (['customers', 'quotes', 'purchase_orders', 'pricelists', 'bom_templates', 'brands', 'products', 'customer_documents', 'quote_drafts'] as $tb) { $before[$tb] = json_encode(ca_rows($tb)); }
+    $cid = $o['customer']['id']; $qid = $o['quote']['id']; $q2 = $o['quote2']['id']; $po = $o['po']['id']; $pl = $o['pricelist']['id']; $tp = $o['template']['id'];
     $item = $o['po']['items'][0]['id'] ?? 1;
     $probes = [
         ['GET', "customers/$cid"], ['PATCH', "customers/$cid", ['expected_updated_at' => $o['customer']['updated_at'], 'city' => 'Hijacked']],
@@ -201,10 +196,7 @@ t('ids of company 2 used while the session is in company 1: every route answers 
         ['PUT', "quotes/$q2", ['expected_updated_at' => $o['quote2']['updated_at'], 'quote' => Env::quoteBody(['title' => 'Hijacked'])]],
         ['POST', "quotes/$q2/status", ['expected_updated_at' => $o['quote2']['updated_at'], 'status' => 'sent']],
         ['POST', "quotes/$qid/restore", ['expected_updated_at' => $o['quote']['updated_at']]],
-        ['POST', "quotes/$qid/invoice", ['expected_updated_at' => $o['quote']['updated_at']]], ['POST', "quotes/$q2/purchase-order", null],
-        ['GET', "invoices/$inv"], ['PATCH', "invoices/$inv", ['expected_updated_at' => $o['invoice']['updated_at'], 'due_date' => '2026-12-31', 'note' => 'Hijack']],
-        ['POST', "invoices/$inv/payments", ['paid_on' => '2026-10-14', 'amount' => '5', 'mode' => 'Cash']], ['POST', "invoices/$inv/void", ['expected_updated_at' => $o['invoice']['updated_at'], 'reason' => 'hijack']],
-        ['POST', "invoices/$inv/restore", ['expected_updated_at' => $o['invoice']['updated_at']]], ['POST', "payments/{$o['payment']['id']}/void", ['reason' => 'hijack']],
+        ['POST', "quotes/$q2/purchase-order", null],
         ['GET', "purchase-orders/$po"], ['PATCH', "purchase-orders/$po", ['expected_updated_at' => $o['po']['updated_at'], 'note' => 'Hijack']],
         ['PATCH', "purchase-orders/$po/items/$item", ['expected_updated_at' => '2026-10-01T00:00:00.000000+00:00', 'received_qty' => 1]],
         ['POST', "purchase-orders/$po/void", ['expected_updated_at' => $o['po']['updated_at'], 'reason' => 'hijack']], ['POST', "purchase-orders/$po/reviewed", ['expected_updated_at' => $o['po']['updated_at']]],
@@ -322,7 +314,7 @@ t('export and backup: each company\'s file holds that company only, whatever the
     T::lacks($r->raw, 'Alpha Brand', 'nor its brands');
     T::eq(json_decode($r->raw, true)['meta']['company']['id'], 2, 'meta names company 2');
     ca_scoped_to(2, 'backup of 2');
-    foreach (['customers', 'quotes', 'brands', 'invoices', 'users', 'activity'] as $entity) {
+    foreach (['customers', 'quotes', 'brands', 'users', 'activity'] as $entity) {
         Env::clearLog();
         $e = $a->get("export/$entity?format=json");
         T::status($e, 200, "export $entity (company 2)");
@@ -335,7 +327,7 @@ t('export and backup: each company\'s file holds that company only, whatever the
     $r = $a->get('export/company');
     T::status($r, 200, 'backup of company 1');
     T::contains($r->raw, 'Seeded Customer', 'it holds the Alpha customer');
-    T::lacks($r->raw, 'Beta Only', 'and nothing of Beta: no customer, quote, invoice, document or draft');
+    T::lacks($r->raw, 'Beta Only', 'and nothing of Beta: no customer, quote, document or draft');
     T::lacks($r->raw, 'Beta Brand', 'nor the Beta brand');
     T::eq(json_decode($r->raw, true)['meta']['company']['id'], 1, 'meta names company 1');
     ca_scoped_to(1, 'backup of 1');
@@ -428,7 +420,7 @@ t('a new company starts empty for everybody, sees nothing of the others, and num
     T::status($cr, 201, 'created');
     $new = $cr->json()['created'];
     T::status($a->post('companies/switch', ['company_id' => $new]), 200, 'the admin opens it');
-    foreach (['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'units', 'product-categories', 'bom-groups', 'bom-templates', 'pricelists'] as $path) {
+    foreach (['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'units', 'product-categories', 'bom-groups', 'bom-templates', 'pricelists'] as $path) {
         $r = $a->get($path);
         $j = $r->json();
         T::status($r, 200, "GET $path in the new company");

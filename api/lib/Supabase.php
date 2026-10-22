@@ -608,7 +608,7 @@ final class Supabase
     }
 
     /**
-     * An rpc that returns ONE jsonb object (save_quote, get_invoice ...): the
+     * An rpc that returns ONE jsonb object (save_quote ...): the
      * object itself, or [] when the function returned null (nothing found).
      *
      * @param array<string,mixed> $args

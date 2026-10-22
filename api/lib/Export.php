@@ -36,7 +36,7 @@ final class Export
     private const IN_CHUNK = 150;           // ids per in.() filter, keeps the URL short
 
     /** Lists with a CSV/JSON route (the part after "export/"). `users` is admin only, `prices` cost roles only. */
-    public const ENTITIES = ['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity', 'users'];
+    public const ENTITIES = ['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity', 'users'];
 
     // ── CSV cells ─────────────────────────────────────────────────────────
 
@@ -179,18 +179,6 @@ final class Export
                         ['line_no', 2, 'line_no', 'int'], ['product_name', 2, 'product_name', 'text'], ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'],
                         ['unit', 2, 'unit', 'text'], ['qty', 2, 'qty', 'qty'], ['unit_sell', 2, 'unit_sell', 'money'], ['amount', 2, 'amount', 'money'], ['price_missing', 2, 'price_missing', 'bool'], ['note', 2, 'note', 'text'],
                         ['unit_cost', 2, 'cost.unit_cost', 'money'], ['markup_applied', 2, 'cost.markup_applied', 'pct'], ['cost', 2, 'cost.cost', 'money'], ['rate_source', 2, 'cost.rate_source', 'text']]]];
-            case 'invoices':
-                return ['table' => 'v_invoices', 'order' => 'id.asc', 'cols' => [
-                    'id' => 'int', 'quote_id' => 'int', 'qno' => 'text', 'invoice_no' => 'text', 'fy' => 'text', 'seq' => 'int', 'invoice_date' => 'date', 'due_date' => 'date', 'customer_id' => 'int',
-                    'customer_name' => 'text', 'customer_snapshot' => 'jsononly', 'title' => 'text', 'subtotal' => 'money', 'freight' => 'money', 'other_charges' => 'money', 'discount_amount' => 'money',
-                    'taxable' => 'money', 'gst_rate' => 'pct', 'gst_amount' => 'money', 'grand_total' => 'money', 'round_off' => 'money', 'amount' => 'money', 'paid_amount' => 'money', 'balance' => 'money',
-                    'status' => 'text', 'is_overdue' => 'bool', 'overdue_days' => 'int', 'note' => 'text', 'void_at' => 'ts', 'void_reason' => 'text', 'voided_with_quote' => 'int'] + $stamps,
-                    'children' => ['payments' => [
-                        'table' => 'invoice_payments', 'fk' => 'invoice_id', 'order' => 'paid_on.asc,id.asc',
-                        'cols' => ['id' => 'int', 'paid_on' => 'date', 'amount' => 'money', 'mode' => 'text', 'reference' => 'text', 'note' => 'text', 'reversal_of' => 'int', 'created_at' => 'ts']]],
-                    'lines' => ['path' => ['payments'], 'cols' => [
-                        ['invoice_no', 0, 'invoice_no', 'text'], ['customer_name', 0, 'customer_name', 'text'], ['payment_id', 1, 'id', 'int'], ['paid_on', 1, 'paid_on', 'date'],
-                        ['amount', 1, 'amount', 'money'], ['mode', 1, 'mode', 'text'], ['reference', 1, 'reference', 'text'], ['note', 1, 'note', 'text'], ['reversal_of', 1, 'reversal_of', 'int']]]];
             case 'purchase-orders':
                 return ['table' => 'purchase_orders', 'order' => 'id.asc', 'cols' => [
                     'id' => 'int', 'quote_id' => 'int', 'qno' => 'text', 'po_no' => 'text', 'fy' => 'text', 'seq' => 'int', 'po_date' => 'date', 'status' => 'text', 'customer_name' => 'text',
@@ -542,10 +530,10 @@ final class Export
         return $count;
     }
 
-    private const SETTINGS_COLS = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_pos,quote_prefix,invoice_prefix,po_prefix,terms_default,delivery_default,validity_default,validity_days,note_default,invoice_due_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
+    private const SETTINGS_COLS = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_pos,quote_prefix,po_prefix,terms_default,delivery_default,validity_default,validity_days,note_default,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
 
     /** Sections of a company backup, in file order. All are read with cost columns (only an administrator makes the backup). */
-    private const BACKUP_SECTIONS = ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'invoices', 'purchase_orders', 'activity', 'users'];
+    private const BACKUP_SECTIONS = ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'purchase_orders', 'activity', 'users'];
 
     /**
      * Writes ONE company's whole logical backup to $spool (docs/PHASE3_BACKUP_RESTORE.md): {"data":{...},"meta":{...}}.
@@ -569,7 +557,7 @@ final class Export
         $put('{');
         $counts = [];
         $quoteCounter = [];
-        $fyCounter = ['invoice' => [], 'po' => []];
+        $fyCounter = ['po' => []];
 
         $put('"company":' . $enc(['id' => $company, 'name' => (string) ($companyRow['name'] ?? ''), 'short_code' => (string) ($companyRow['short_code'] ?? ''), 'is_active' => ($companyRow['is_active'] ?? true) !== false]));
         $settings = Supabase::select('company_settings', ['select' => self::SETTINGS_COLS, 'company_id' => 'eq.' . $company, 'limit' => '1'], $token);
@@ -593,7 +581,6 @@ final class Export
                         $k = strtoupper($m[1]);
                         $quoteCounter[$k] = max($quoteCounter[$k] ?? 0, (int) $m[2]);
                     }
-                    if ($section === 'invoices' && isset($row['fy'], $row['seq'])) { $fyCounter['invoice'][$row['fy']] = max($fyCounter['invoice'][$row['fy']] ?? 0, (int) $row['seq']); }
                     if ($section === 'purchase_orders' && isset($row['fy'], $row['seq'])) { $fyCounter['po'][$row['fy']] = max($fyCounter['po'][$row['fy']] ?? 0, (int) $row['seq']); }
                     $emit($row);
                 });
@@ -615,7 +602,7 @@ final class Export
             'app' => 'box-estimator', 'kind' => 'company-backup', 'format_version' => self::FORMAT_VERSION, 'schema_version' => self::SCHEMA_VERSION,
             'company' => ['id' => $company, 'name' => (string) ($companyRow['name'] ?? ''), 'short_code' => (string) ($companyRow['short_code'] ?? '')],
             'created_at' => gmdate('Y-m-d\TH:i:s\Z'), 'created_by' => $by, 'counts' => $counts,
-            'derived_counters' => ['quote' => (object) $quoteCounter, 'invoice' => (object) $fyCounter['invoice'], 'po' => (object) $fyCounter['po']],
+            'derived_counters' => ['quote' => (object) $quoteCounter, 'po' => (object) $fyCounter['po']],
             'files' => 'listed under data.files with path and sha256; the file bytes are NOT in this document',
             'sha256' => hash_final($ctx), 'sha256_of' => 'data',
         ];

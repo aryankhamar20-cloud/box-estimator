@@ -290,7 +290,7 @@ final class V
 
     /**
      * Unknown keys are refused, not ignored: a caller who thinks it set `company_id`,
-     * `role`, `payable` or `cost` must be told it did not (360 invoices.php).
+     * `role`, `payable` or `cost` must be told it did not.
      *
      * @param array<string,mixed> $body
      * @param array<int,string> $allowed

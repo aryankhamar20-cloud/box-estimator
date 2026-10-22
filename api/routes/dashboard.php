@@ -10,8 +10,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * Every figure comes from the database (rpc dashboard, migration 160000), so
  * the Dashboard cannot disagree with the lists; JS only draws it. The answer
  * has exactly the parts the caller's role may see: a `user` gets quote figures
- * only (no cost, no markup, no invoices); admin/manager also get average
- * markup and invoice figures.
+ * only (no cost, no markup); admin/manager also get average markup.
  *
  * Activity replaces DB.activity (the last-100 list kept in the browser): it is
  * the audit log, read through RLS -- an admin sees everything, a manager the
@@ -24,8 +23,9 @@ return function (Router $r): void {
     $r->get('dashboard', function (array $params): void {
         Guard::signedIn();
         $d = Supabase::rpcJson('dashboard', ['p_company' => Guard::companyId()], Session::token());
+        unset($d['invoices']);                                 // invoicing removed 2026-10-22: the database may still compute it, the app never shows it
         if (!Guard::canManage()) {
-            unset($d['invoices'], $d['avg_markup_pct']);       // quote figures only for a user, whatever the database returned
+            unset($d['avg_markup_pct']);       // quote figures only for a user, whatever the database returned
         }
         Http::json($d);
     });

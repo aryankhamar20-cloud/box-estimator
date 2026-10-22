@@ -29,9 +29,9 @@ t('document prefixes follow the SQL check: 1-8 letters/digits, hyphen only insid
     $a = Env::as('admin');
     $stamp = $a->get('settings')->json()['updated_at'];
     foreach (['Q', 'sm', 'Sm-Q', 'ABCDEFGH', 'A-B-C', 'a1-b2', 'X--Y'] as $good) {
-        $r = $a->patch('settings', ['expected_updated_at' => $stamp, 'quote_prefix' => $good, 'invoice_prefix' => $good, 'po_prefix' => $good]);
+        $r = $a->patch('settings', ['expected_updated_at' => $stamp, 'quote_prefix' => $good, 'po_prefix' => $good]);
         T::status($r, 200, "prefix $good");
-        T::eq([$r->json()['quote_prefix'], $r->json()['invoice_prefix'], $r->json()['po_prefix']], [$good, $good, $good], "$good is stored as typed (no upper-casing)");
+        T::eq([$r->json()['quote_prefix'], $r->json()['po_prefix']], [$good, $good], "$good is stored as typed (no upper-casing)");
         $stamp = $r->json()['updated_at'];
     }
     foreach (['', 'ABCDEFGHI', '-AB', 'AB-', 'A B', 'A/B', 'A_B', "A\nB", 'Ä', '-', 'A.B'] as $bad) {

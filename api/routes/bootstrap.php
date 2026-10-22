@@ -15,7 +15,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * Price data depends on the ROLE and is decided by the database, not by this file:
  *   admin/manager -> `prices` (cost per brand x product) + `default_markup_pct`
  *   user          -> `sell_prices` (sell rate per brand x product), no cost keys at all
- * Customers, quotes, invoices, POs are NOT in here: they can be thousands of rows
+ * Customers, quotes, POs are NOT in here: they can be thousands of rows
  * and are paged through their own routes.
  */
 
@@ -55,7 +55,7 @@ return function (Router $r): void {
         $c = (string) $now['company_id'];
         $byCompany = ['company_id' => 'eq.' . $c];
         $reads = [
-            'settings'   => ['company_settings', $byCompany + ['select' => 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,invoice_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,invoice_due_days,validity_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,updated_at']],
+            'settings'   => ['company_settings', $byCompany + ['select' => 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,validity_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,updated_at']],
             'units'      => ['units', $byCompany + ['select' => 'id,name,sort_order', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'categories' => ['product_categories', $byCompany + ['select' => 'id,name,sort_order', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'bom_groups' => ['bom_groups', $byCompany + ['select' => 'id,name,sort_order', 'order' => 'sort_order.asc,name.asc,id.asc']],

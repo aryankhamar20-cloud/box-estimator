@@ -7,7 +7,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 /**
  * Customers and their documents (DESIGN E8, E10).
  *
- * Quotes and invoices point at customer_id AND keep a frozen snapshot, so
+ * Quotes point at customer_id AND keep a frozen snapshot, so
  * renaming or deactivating a customer never changes a printed document.
  * Any member reads and may ADD a customer (a user quotes for new customers);
  * manager/admin (or the creator) edits; nobody deletes (is_active=false).

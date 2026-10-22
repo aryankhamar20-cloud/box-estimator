@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// quotes (preview, save, status, notes, drafts), invoices and payments, purchase orders, dashboard, activity, export/import.
+// quotes (preview, save, status, notes, drafts), purchase orders, dashboard, activity, export/import.
 
 function makeQuote(Client $c, array $over = []): array
 {
@@ -167,7 +167,7 @@ t('quotes: status changes follow the function\'s rules; the API checks the shape
     T::status($bad, 409, 'won -> won is not a change');
     T::eq($bad->error(), 'This quote is won and cannot be changed to won.', 'the function\'s sentence passes through unchanged');
     $edit = $m->put("quotes/{$q['id']}", ['expected_updated_at' => $won->json()['updated_at'], 'quote' => Env::quoteBody()]);
-    T::status($edit, 200, 'a manager may edit a won quote (no invoice yet)');
+    T::status($edit, 200, 'a manager may edit a won quote ');
     $won = $m->get("quotes/{$q['id']}");
     $userEdit = $u->put("quotes/{$q['id']}", ['expected_updated_at' => $won->json()['updated_at'], 'quote' => Env::quoteBody()]);
     T::eq([$userEdit->status, $userEdit->error()], [403, 'A won quote can only be changed by a manager.'], 'a user may not: the sentence passes through');
@@ -232,7 +232,7 @@ t('drafts: private to the user, keyed new or q<id>', function () {
     T::eq($m->get('drafts/new')->json()['payload'], ['mine' => true], 'the colleague\'s survived');
 });
 
-// ── invoices, payments, purchase orders ────────────────────────────────────
+// ── purchase orders (invoices and payments were removed 2026-10-22: see routes_sqlsync_test.php) ───────────────────────────────────
 
 function wonQuote(Client $m): array
 {
@@ -240,68 +240,6 @@ function wonQuote(Client $m): array
     $r = $m->post("quotes/{$q['id']}/status", ['expected_updated_at' => $q['updated_at'], 'status' => 'won']);
     return $r->json();
 }
-
-t('invoices: from a won quote, payments, voids; managers only', function () {
-    $m = Env::as('manager');
-    $q = wonQuote($m);
-    $inv = $m->post("quotes/{$q['id']}/invoice", ['expected_updated_at' => $q['updated_at'], 'invoice_date' => '2026-10-14', 'due_date' => '2026-10-29', 'note' => 'Thanks']);
-    T::status($inv, 201, 'create');
-    $i = $inv->json();
-    T::eq($i['invoice_no'], 'INV/2026-27/0001', 'number allocated by the database');
-    $sent = lastRpc('create_invoice_from_quote');
-    T::eq([$sent['p_company'], $sent['p_quote_id'], $sent['p_expected_quote'], $sent['p_invoice_date']], [1, $q['id'], $q['updated_at'], '2026-10-14'], 'arguments');
-    T::status($m->post("quotes/{$q['id']}/invoice", ['expected_updated_at' => $q['updated_at']]), 409, 'a second invoice for the same quote');
-    foreach ([['expected_updated_at' => $q['updated_at'], 'invoice_date' => '2026-02-30'], ['expected_updated_at' => $q['updated_at'], 'due_date' => 'soon'], [], ['expected_updated_at' => $q['updated_at'], 'amount' => 1],
-              ['expected_updated_at' => $q['updated_at'], 'note' => str_repeat('n', 601)]] as $bad) {
-        T::status($m->post("quotes/{$q['id']}/invoice", $bad), 400, 'invoice body ' . json_encode(array_keys($bad)));
-    }
-    $get = $m->get("invoices/{$i['id']}");
-    T::status($get, 200, 'get');
-    T::status($m->get('invoices/9999'), 404, 'unknown');
-    $pay = $m->post("invoices/{$i['id']}/payments", ['paid_on' => '2026-10-15', 'amount' => '50.25', 'mode' => 'UPI', 'reference' => 'UTR123', 'note' => 'part']);
-    T::status($pay, 201, 'payment');
-    $p = lastRpc('record_payment');
-    T::eq([$p['p_amount'], $p['p_mode'], $p['p_company']], ['50.25', 'UPI', 1], 'amount as an exact string, company from the session');
-    $over = $m->post("invoices/{$i['id']}/payments", ['paid_on' => '2026-10-15', 'amount' => '99999999', 'mode' => 'Cash']);
-    T::status($over, 409, 'more than the balance');
-    T::contains($over->error(), 'balance', 'the function\'s sentence');
-    foreach ([['amount' => '0'], ['amount' => '-5'], ['amount' => '1.234'], ['mode' => 'Bitcoin'], ['paid_on' => '15/10/2026'], ['reference' => '<b>'], ['status' => 'paid'], ['invoice_id' => 5]] as $bad) {
-        T::status($m->post("invoices/{$i['id']}/payments", array_merge(['paid_on' => '2026-10-15', 'amount' => '10', 'mode' => 'Cash'], $bad)), 400, 'payment ' . json_encode($bad));
-    }
-    $paymentId = $pay->json()['payments'][0]['id'];
-    T::status($m->post("payments/$paymentId/void", ['reason' => 'bounced']), 200, 'void a payment');
-    T::status($m->post("payments/$paymentId/void", ['reason' => 'again']), 409, 'void twice');
-    T::status($m->post("payments/$paymentId/void", []), 400, 'reason required');
-    T::status($m->post('payments/9999/void', ['reason' => 'x']), 404, 'unknown payment');
-    $fresh = $m->get("invoices/{$i['id']}")->json();
-    T::status($m->patch("invoices/{$i['id']}", ['expected_updated_at' => $fresh['updated_at'], 'due_date' => '2026-11-15', 'note' => 'Extended']), 200, 'due date and note');
-    T::status($m->patch("invoices/{$i['id']}", ['expected_updated_at' => $fresh['updated_at'], 'due_date' => '2026-11-20']), 409, 'stale');
-    T::status($m->patch("invoices/{$i['id']}", ['expected_updated_at' => $fresh['updated_at'], 'due_date' => '2026-11-20', 'amount' => 5]), 400, 'money is never editable');
-    $fresh = $m->get("invoices/{$i['id']}")->json();
-    T::status($m->post("invoices/{$i['id']}/void", ['expected_updated_at' => $fresh['updated_at']]), 400, 'void needs a reason');
-    T::status($m->post("invoices/{$i['id']}/void", ['expected_updated_at' => $fresh['updated_at'], 'reason' => 'Issued in error']), 200, 'void');
-    $acts = Env::auditActions();
-    T::eq(rpcCalls('create_invoice_from_quote'), 2, 'only the good call and the duplicate reached the function; the 5 refused bodies did not');
-});
-
-t('invoices: list filters; a user sees none of it', function () {
-    $m = Env::as('manager');
-    $q = wonQuote($m);
-    $m->post("quotes/{$q['id']}/invoice", ['expected_updated_at' => $q['updated_at']]);
-    $l = $m->get('invoices?limit=10');
-    T::status($l, 200, 'list');
-    T::eq(array_keys($l->json()), ['rows', 'total'], 'shape');
-    foreach (['status=paid', 'status=unpaid&overdue=1', 'q=INV', 'customer_id=3', 'from=2026-04-01&to=2027-03-31'] as $f) { T::status($m->get("invoices?$f"), 200, $f); }
-    foreach (['status=overdue', 'overdue=maybe', 'from=x', 'limit=0', 'customer_id=0'] as $bad) {
-        $r = $m->get("invoices?$bad");
-        T::ok($r->status === 400 || $bad === 'overdue=maybe', "invoices?$bad -> {$r->status}");
-    }
-    $u = Env::as('user');
-    Env::clearLog();
-    foreach (['invoices', 'invoices/1', 'purchase-orders', 'purchase-orders/1'] as $path) { T::status($u->get($path), 403, "user GET $path"); }
-    T::status($u->post("quotes/{$q['id']}/invoice", ['expected_updated_at' => $q['updated_at']]), 403, 'user cannot invoice');
-    T::eq(Env::dataLog(), [], 'and none of it reached the database');
-});
 
 t('purchase orders: create from a won quote, edit status/lines with locks, void', function () {
     $m = Env::as('manager');
@@ -344,11 +282,12 @@ t('purchase orders: create from a won quote, edit status/lines with locks, void'
 
 // ── dashboard, activity, export/import ─────────────────────────────────────
 
-t('dashboard: quote figures for everyone, cost and invoice figures only for managers', function () {
+t('dashboard: quote figures for everyone, the cost figure only for managers, never an invoice block', function () {
     makeQuote(Env::as('manager'));
     $m = Env::as('manager')->get('dashboard');
     T::status($m, 200, 'manager');
-    T::ok(isset($m->json()['avg_markup_pct']) && isset($m->json()['invoices']), 'cost and invoice parts for a manager');
+    T::ok(isset($m->json()['avg_markup_pct']), 'the cost part for a manager');
+    T::ok(!array_key_exists('invoices', $m->json()), 'no invoices block, even if the database returns one');
     Env::cfg(['leak_cost' => true]);                                     // a database that wrongly returned them to a user
     $u = Env::as('user')->get('dashboard');
     T::status($u, 200, 'user');
@@ -406,25 +345,6 @@ t('SQL rule changes pass through: a user edits only an own DRAFT and may void an
     $fresh = $u->get("quotes/{$draft['id']}")->json();
     $r = $u->put("quotes/{$draft['id']}", ['expected_updated_at' => $fresh['updated_at'], 'quote' => Env::quoteBody()]);
     T::eq([$r->status, $r->error()], [409, 'A void quote cannot be edited. An administrator can restore it first.'], 'a void quote');
-});
-
-t('invoices come back FLAT, exactly as the database builds them (no re-nesting)', function () {
-    $m = Env::as('manager');
-    $q = wonQuote($m);
-    $flat = ['subtotal' => 100, 'freight' => 0, 'other_charges' => 0, 'discount_amount' => 0, 'taxable' => 100, 'gst_rate' => 18, 'gst_amount' => 18, 'grand_total' => 118, 'round_off' => 0,
-             'customer_id' => 1, 'seq' => 1, 'quote_saved_at' => '2026-10-14T10:00:00.000001+00:00', 'voided_with_quote' => null, 'overdue_days' => 0];
-    Env::ctl('seed', ['tables' => ['invoices' => [['id' => 90, 'company_id' => 1, 'quote_id' => $q['id'], 'qno' => 'Q-0001', 'invoice_no' => 'INV/2026-27/0090', 'fy' => '2026-27',
-        'invoice_date' => '2026-10-14', 'due_date' => '2026-11-14', 'customer_name' => 'C', 'title' => 'T', 'amount' => 118, 'note' => '', 'payments' => [], 'paid_amount' => 0, 'balance' => 118,
-        'status' => 'unpaid', 'is_overdue' => false, 'updated_at' => '2026-10-14T10:00:00.000002+00:00'] + $flat]]]);
-    Env::clearLog();
-    $one = $m->get('invoices/90')->json();
-    foreach ($flat as $k => $v) { T::ok(array_key_exists($k, $one) && $one[$k] === $v, "get_invoice answers $k flat: " . json_encode($one[$k] ?? 'missing')); }
-    T::ok(!array_key_exists('totals', $one) && !array_key_exists('customer', $one), 'nothing was nested under totals / customer');
-    $list = $m->get('invoices')->json()['rows'][0];
-    $keys = ['subtotal', 'freight', 'gst_rate', 'grand_total', 'round_off', 'customer_id', 'seq', 'quote_saved_at', 'voided_with_quote', 'overdue_days'];
-    foreach ($keys as $k) { T::ok(array_key_exists($k, $list), "the list row carries $k"); }
-    $calls = array_values(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/v_invoices'));
-    foreach ($keys as $k) { T::contains((string) $calls[0]['q']['select'], $k, "the list asks for $k"); }
 });
 
 t('activity returns the audit detail untouched (qno, customer, invoice_no, po_no)', function () {

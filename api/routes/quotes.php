@@ -27,6 +27,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 
 return function (Router $r): void {
 
+    // 'invoiced' stays only so old rows can still be filtered; no route sets it any more (invoicing removed 2026-10-22).
     $statuses = ['draft', 'sent', 'won', 'lost', 'invoiced', 'void'];
 
     // A cost-side key (markup, cost override): only admin/manager may send a value; a user sending one is refused (403).
@@ -165,7 +166,7 @@ return function (Router $r): void {
     });
 
     // ── PUT quotes/{id} ─ replace the content of a draft/sent quote. Body: {expected_updated_at, quote:{...}, reprice?} ──
-    // 409 if someone saved first, or the quote is won/lost/invoiced/void. A user edits only their own quotes (database). audit: fn
+    // 409 if someone saved first, or the quote is won/lost/void. A user edits only their own quotes (database). audit: fn
     $r->put('quotes/{id}', function (array $params) use ($shape): void {
         Guard::signedIn();
         $company = Guard::requireWritableCompany();
@@ -197,7 +198,7 @@ return function (Router $r): void {
         ], Session::token()));
     });
 
-    // ── POST quotes/{id}/restore {expected_updated_at} ─ admin: a void quote (with the invoice and POs that went void with it) comes back. audit: fn ──
+    // ── POST quotes/{id}/restore {expected_updated_at} ─ admin: a void quote (with the POs that went void with it) comes back. audit: fn ──
     $r->post('quotes/{id}/restore', function (array $params): void {
         Guard::requireAdmin();
         $company = Guard::requireWritableCompany();

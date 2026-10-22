@@ -31,8 +31,9 @@ module.exports = {
       ['GET', 'customers', null, [200, 200, 200]], ['GET', 'customers/' + cid, null, [200, 200, 200]], ['GET', 'customers/' + cid + '/documents', null, [200, 200, 200]],
       ['GET', 'quotes', null, [200, 200, 200]], ['GET', 'quotes/' + qid, null, [200, 200, 200]], ['GET', 'quotes/' + qid + '/notes', null, [200, 200, 200]],
       ['GET', 'drafts/new', null, [404, 404, 404]],
-      ['GET', 'invoices', null, [200, 200, 403]], ['GET', 'purchase-orders', null, [200, 200, 403]],
-      ['GET', 'invoices/' + BIG, null, [404, 404, 403]], ['GET', 'purchase-orders/' + BIG, null, [404, 404, 403]],
+      ['GET', 'purchase-orders', null, [200, 200, 403]],
+      ['GET', 'purchase-orders/' + BIG, null, [404, 404, 403]],
+      ['GET', 'invoices', null, [404, 404, 404]], ['GET', 'invoices/' + BIG, null, [404, 404, 404]], ['GET', 'payments', null, [404, 404, 404]],
       ['GET', 'dashboard', null, [200, 200, 200]], ['GET', 'activity', null, [200, 200, 200]],
       ['GET', 'users', null, [200, 403, 403]],
       // writes that a role may not do: the wrong body shows who got past the gate (400) and who did not (403)
@@ -46,10 +47,11 @@ module.exports = {
       ['POST', 'users', {}, [400, 403, 403]], ['PATCH', 'users/' + UUID, {}, [400, 403, 403]], ['POST', 'users/' + UUID + '/reset-password', {}, [400, 403, 403]],
       ['POST', 'companies', {}, [400, 403, 403]], ['PATCH', 'companies/' + cA.id, {}, [400, 403, 403]],
       ['POST', 'import/preview', {}, [400, 403, 403]], ['POST', 'import/commit', {}, [[400, 501], 403, 403]],
-      ['POST', 'quotes/' + qid + '/restore', {}, [400, 403, 403]], ['POST', 'invoices/' + BIG + '/restore', {}, [400, 403, 403]],
-      ['POST', 'quotes/' + qid + '/invoice', {}, [400, 400, 403]], ['PATCH', 'invoices/' + BIG, {}, [400, 400, 403]],
-      ['POST', 'invoices/' + BIG + '/payments', {}, [400, 400, 403]], ['POST', 'invoices/' + BIG + '/void', {}, [400, 400, 403]],
-      ['POST', 'payments/' + BIG + '/void', {}, [400, 400, 403]],
+      ['POST', 'quotes/' + qid + '/restore', {}, [400, 403, 403]],
+      // invoicing removed 2026-10-22: these URLs no longer exist, 404 for every role
+      ['POST', 'quotes/' + qid + '/invoice', {}, [404, 404, 404]], ['PATCH', 'invoices/' + BIG, {}, [404, 404, 404]],
+      ['POST', 'invoices/' + BIG + '/restore', {}, [404, 404, 404]], ['POST', 'invoices/' + BIG + '/payments', {}, [404, 404, 404]],
+      ['POST', 'invoices/' + BIG + '/void', {}, [404, 404, 404]], ['POST', 'payments/' + BIG + '/void', {}, [404, 404, 404]],
       ['POST', 'quotes/' + BIG + '/purchase-order', {}, [404, 404, 403]], ['PATCH', 'purchase-orders/' + BIG, {}, [400, 400, 403]],
       ['PATCH', 'purchase-orders/' + BIG + '/items/' + BIG, {}, [400, 400, 403]], ['POST', 'purchase-orders/' + BIG + '/void', {}, [400, 400, 403]],
       ['POST', 'purchase-orders/' + BIG + '/reviewed', {}, [400, 400, 403]],
@@ -73,7 +75,7 @@ module.exports = {
     s.stepName('anonymous / outsider');
     var anon = ctx.anon();
     var anonRoutes = ['bootstrap', 'settings', 'companies', 'units', 'brands', 'products', 'prices', 'sell-prices', 'bom-templates', 'pricelists', 'customers', 'quotes',
-      'invoices', 'purchase-orders', 'dashboard', 'activity', 'users', 'export/quotes', 'drafts/new', 'quotes/' + qid, 'customers/' + cid + '/documents'];
+      'purchase-orders', 'dashboard', 'activity', 'users', 'export/quotes', 'drafts/new', 'quotes/' + qid, 'customers/' + cid + '/documents'];
     for (var ar of anonRoutes) s.status(await anon.get(ar, { company: cA.id }), 401, 'anonymous GET ' + ar);
     for (var aw of [['POST', 'units'], ['POST', 'quotes'], ['POST', 'customers'], ['PUT', 'prices'], ['PATCH', 'settings'], ['POST', 'users'], ['POST', 'companies/switch'], ['DELETE', 'brands/1']]) {
       s.status(await anon.request(aw[0], aw[1], { json: aw[1] === 'companies/switch' ? { company_id: cA.id } : {}, company: cA.id }), 401, 'anonymous ' + aw[0] + ' ' + aw[1]);
@@ -181,7 +183,7 @@ module.exports = {
     if (ctx.sql) s.ok(pm.json && pm.json.header && pm.json.header.cost && typeof pm.json.header.cost.cost_total === 'number', 'manager preview has the cost (positive control)');
     var du = (await usr.get('dashboard')).json, dm = (await mgr.get('dashboard')).json;
     s.ok(du.invoices === undefined && du.avg_markup_pct === undefined, 'user dashboard has quote figures only');
-    s.ok(dm.invoices !== undefined, 'manager dashboard has the invoice part');
+    s.ok(dm.invoices === undefined, 'manager dashboard has no invoice part (invoicing removed 2026-10-22)');
     var acu = await usr.get('activity'); s.eq(acu.json, { rows: [], total: 0 }, 'user activity is empty');
     // a user who sends cost fields is refused BEFORE the database
     var sendMk = await usr.post('quotes/preview', { quote: { title: 'p', customer_name: 'x', default_markup_pct: 5, boms: prev.quote.boms } });

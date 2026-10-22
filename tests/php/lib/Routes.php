@@ -47,9 +47,6 @@ final class Routes
             ['POST', 'quotes', 'any', true, true, true], ['PUT', 'quotes/{id}', 'any', true, true, true], ['POST', 'quotes/{id}/status', 'any', true, true, true], ['POST', 'quotes/{id}/restore', 'adm', true, true, true],
             ['GET', 'quotes/{id}/notes', 'any', true, false, false], ['POST', 'quotes/{id}/notes', 'any', true, true, true], ['DELETE', 'quotes/{id}/notes/{id}', 'any', true, false, true],
             ['GET', 'drafts/{key}', 'any', true, false, false], ['PUT', 'drafts/{key}', 'any', true, true, true], ['DELETE', 'drafts/{key}', 'any', true, false, true],
-            ['GET', 'invoices', 'mgr', true, false, false], ['GET', 'invoices/{id}', 'mgr', true, false, false], ['POST', 'quotes/{id}/invoice', 'mgr', true, true, true],
-            ['PATCH', 'invoices/{id}', 'mgr', true, true, true], ['POST', 'invoices/{id}/restore', 'adm', true, true, true], ['POST', 'invoices/{id}/payments', 'mgr', true, true, true], ['POST', 'payments/{id}/void', 'mgr', true, true, true],
-            ['POST', 'invoices/{id}/void', 'mgr', true, true, true],
             ['GET', 'purchase-orders', 'mgr', true, false, false], ['GET', 'purchase-orders/{id}', 'mgr', true, false, false], ['POST', 'quotes/{id}/purchase-order', 'mgr', true, false, true],
             ['PATCH', 'purchase-orders/{id}', 'mgr', true, true, true], ['PATCH', 'purchase-orders/{id}/items/{id}', 'mgr', true, true, true],
             ['POST', 'purchase-orders/{id}/void', 'mgr', true, true, true], ['POST', 'purchase-orders/{id}/reviewed', 'mgr', true, true, true],
@@ -69,7 +66,7 @@ final class Routes
     public static function registered(string $apiDir): array
     {
         $router = new Router();
-        foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers', 'quotes', 'invoices', 'purchases', 'dashboard', 'importexport'] as $name) {
+        foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers', 'quotes', 'purchases', 'dashboard', 'importexport'] as $name) {
             (require $apiDir . '/routes/' . $name . '.php')($router);
         }
         $out = [];

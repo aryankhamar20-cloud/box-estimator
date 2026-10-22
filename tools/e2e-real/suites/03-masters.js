@@ -165,7 +165,8 @@ module.exports = {
     var cur2 = t1.json;
     s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, quote_prefix: 'bad prefix!' }), 400, 'prefix with a space and !');
     s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, gst_rate: 101 }), 400, 'GST rate above 100');
-    s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, invoice_due_days: -1 }), 400, 'negative due days');
+    s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, invoice_due_days: 15 }), 400, 'invoice_due_days is refused (invoicing removed 2026-10-22)');
+    s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, invoice_prefix: 'INV' }), 400, 'invoice_prefix is refused (invoicing removed 2026-10-22)');
     s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, gstin: 'NOTAGSTIN' }), 400, 'bad GSTIN');
     s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, email: 'nope' }), 400, 'bad email');
     s.status(await admin.patch('settings', { expected_updated_at: cur2.updated_at, default_markup_pct: 30 }), 400, 'markup without cost_expected_updated_at');

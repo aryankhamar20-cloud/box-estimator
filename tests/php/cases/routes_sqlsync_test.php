@@ -37,15 +37,24 @@ t('restore routes: admin only, with the stamp, arguments as the database expects
     T::status($a->post('quotes/9999/restore', ['expected_updated_at' => $v->json()['updated_at']]), 404, 'unknown quote');
     T::status($a->post("quotes/{$q['id']}/restore", ['expected_updated_at' => $v->json()['updated_at'], 'status' => 'won']), 400, 'unknown key');
 
+    // invoicing removed 2026-10-22: the URLs are gone, they answer 404 (not 405, not 403) for every role
     $won = wonQuote($m);
-    $inv = $m->post("quotes/{$won['id']}/invoice", ['expected_updated_at' => $won['updated_at']])->json();
-    $void = $m->post("invoices/{$inv['id']}/void", ['expected_updated_at' => $inv['updated_at'], 'reason' => 'error']);
-    T::status($void, 200, 'void invoice');
-    T::status($m->post("invoices/{$inv['id']}/restore", ['expected_updated_at' => $void->json()['updated_at']]), 403, 'manager cannot restore an invoice');
-    T::status($a->post("invoices/{$inv['id']}/restore", ['expected_updated_at' => $void->json()['updated_at']]), 200, 'admin restores an invoice');
-    T::eq(lastRpc('restore_invoice')['p_id'], $inv['id'], 'invoice id forwarded');
-    T::status($a->post("invoices/{$inv['id']}/restore", ['expected_updated_at' => '2020-01-01T00:00:00.000000+00:00']), 409, 'stale');
-    T::status(Env::as('user')->post("invoices/{$inv['id']}/restore", ['expected_updated_at' => $inv['updated_at']]), 403, 'user');
+    $clients = ['admin' => $a, 'manager' => $m, 'user' => Env::as('user')];
+    Env::clearLog();
+    foreach ($clients as $who => $c) {
+        T::status($c->get('invoices'), 404, "$who: GET invoices is gone");
+        T::status($c->get('invoices/1'), 404, "$who: GET invoices/1 is gone");
+        T::status($c->get('payments'), 404, "$who: GET payments is gone");
+        T::status($c->post("quotes/{$won['id']}/invoice", ['expected_updated_at' => $won['updated_at']]), 404, "$who: POST quotes/{id}/invoice is gone");
+        T::status($c->patch('invoices/1', ['expected_updated_at' => $won['updated_at'], 'note' => 'x']), 404, "$who: PATCH invoices/1 is gone");
+        T::status($c->post('invoices/1/void', ['expected_updated_at' => $won['updated_at'], 'reason' => 'x']), 404, "$who: POST invoices/1/void is gone");
+        T::status($c->post('invoices/1/restore', ['expected_updated_at' => $won['updated_at']]), 404, "$who: POST invoices/1/restore is gone");
+        T::status($c->post('invoices/1/payments', ['paid_on' => '2026-10-14', 'amount' => '5', 'mode' => 'Cash']), 404, "$who: POST invoices/1/payments is gone");
+        T::status($c->post('payments/1/void', ['reason' => 'x']), 404, "$who: POST payments/1/void is gone");
+    }
+    T::eq(Env::dataLog(), [], 'and none of them reached the database');
+    // a quote can never be set to 'invoiced' through the status route
+    T::status($a->post("quotes/{$won['id']}/status", ['expected_updated_at' => $won['updated_at'], 'status' => 'invoiced']), 400, "status 'invoiced' is refused");
 });
 
 t('purchase order review: the "quote changed" flag is cleared by the database function', function () {

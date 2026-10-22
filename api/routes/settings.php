@@ -18,7 +18,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 
 return function (Router $r): void {
 
-    $columns = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,invoice_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,invoice_due_days,validity_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
+    $columns = 'id,legal_name,tagline,address,city,state,pin,phone,email,website,gstin,pan,bank_name,bank_account,ifsc,upi,logo_path,logo_pos,quote_prefix,po_prefix,terms_default,delivery_default,validity_default,note_default,validity_days,default_discount_pct,gst_rate,gst_default_on,max_discount_pct_user,created_at,updated_at';
 
     $out = static function (array $row): array {
         $row['has_logo'] = !empty($row['logo_path']);
@@ -56,8 +56,8 @@ return function (Router $r): void {
         $markupExpected = array_key_exists('default_markup_pct', $body) ? V::stamp($body['cost_expected_updated_at'] ?? null, 'cost_expected_updated_at') : null;
         unset($body['expected_updated_at'], $body['cost_expected_updated_at']);
         V::only($body, ['legal_name', 'tagline', 'address', 'city', 'state', 'pin', 'phone', 'email', 'website', 'gstin', 'pan',
-            'bank_name', 'bank_account', 'ifsc', 'upi', 'logo_pos', 'quote_prefix', 'invoice_prefix', 'po_prefix', 'terms_default',
-            'delivery_default', 'validity_default', 'note_default', 'invoice_due_days', 'validity_days', 'default_discount_pct', 'gst_rate', 'gst_default_on',
+            'bank_name', 'bank_account', 'ifsc', 'upi', 'logo_pos', 'quote_prefix', 'po_prefix', 'terms_default',
+            'delivery_default', 'validity_default', 'note_default', 'validity_days', 'default_discount_pct', 'gst_rate', 'gst_default_on',
             'max_discount_pct_user', 'default_markup_pct']);
 
         $set = [];
@@ -74,10 +74,9 @@ return function (Router $r): void {
         if (array_key_exists('gstin', $body))            { $set['gstin'] = V::in('gstin', fn () => V::gstin($body['gstin'])); }
         if (array_key_exists('pan', $body))              { $set['pan'] = V::in('pan', fn () => V::pan($body['pan'])); }
         if (array_key_exists('logo_pos', $body))         { $set['logo_pos'] = V::in('logo_pos', fn () => V::enum($body['logo_pos'], ['left', 'right', 'center'], 'Logo position')); }
-        foreach (['quote_prefix', 'invoice_prefix', 'po_prefix'] as $k) {
+        foreach (['quote_prefix', 'po_prefix'] as $k) {
             if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::prefix($body[$k])); }
         }
-        if (array_key_exists('invoice_due_days', $body))  { $set['invoice_due_days'] = V::in('invoice_due_days', fn () => V::int($body['invoice_due_days'], 0, 365, 'Invoice due days')); }
         if (array_key_exists('validity_days', $body))     { $set['validity_days'] = V::in('validity_days', fn () => V::int($body['validity_days'], 1, 3650, 'Quote validity (days)')); }
         if (array_key_exists('default_discount_pct', $body)) { $set['default_discount_pct'] = V::in('default_discount_pct', fn () => V::percent($body['default_discount_pct'], 'Default discount')); }
         if (array_key_exists('gst_rate', $body))          { $set['gst_rate'] = V::in('gst_rate', fn () => V::percent($body['gst_rate'], 'GST rate')); }
