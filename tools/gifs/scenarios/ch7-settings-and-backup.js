@@ -38,7 +38,7 @@ scenario('ch7-settings-and-backup', {
   await r.hold(1800);
   await r.caption('Step 10: the number prefixes (quotes, purchase lists) are in the Company Profile');
   await A(() => { try { _bldMarkClean(); } catch (e) {} go('profile'); }); await sleep(1200);
-  await r.hover('#co-ipfx', 2800);
+  await r.hover('#co-popfx', 2800);
   await r.caption('Step 11: Q-0001 is the quote prefix + a number. PO/2026-27/0001 is the purchase list prefix + financial year + number');
   await r.hover('#co-qpfx', 3000);
   await r.caption('Step 12: back in Settings, scroll down to Data and backup');

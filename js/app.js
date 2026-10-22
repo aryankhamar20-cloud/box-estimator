@@ -4534,10 +4534,13 @@ function printLetterhead(right){
   if (contact) lines.push(contact);
   var ids = [CO.gstin ? 'GSTIN: ' + esc(CO.gstin) : '', CO.pan ? 'PAN: ' + esc(CO.pan) : ''].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
   if (ids) lines.push(ids);
-  return '<div class="lh"><div class="lh-co">' +
-    (logoHtml ? '<div>' + logoHtml + '</div>' : '<div class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</div>') +
-    '<div><div class="co-name">' + esc(CO.name || 'MY SOLAR') + '</div>' + (lines.length ? '<div class="co-info">' + lines.join('<br>') + '</div>' : '') + '</div></div>' +
-    '<div class="doc-block">' + right + '</div></div>';
+  var mark = logoHtml ? '<div>' + logoHtml + '</div>' : '<div class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</div>';
+  var text = '<div><div class="co-name">' + esc(CO.name || 'MY SOLAR') + '</div>' + (lines.length ? '<div class="co-info">' + lines.join('<br>') + '</div>' : '') + '</div>';
+  var pos = CO.logoPos;                                           /* Company Profile > logo position: left (default) | center | right */
+  var co = pos === 'right' ? '<div class="lh-co">' + text + mark + '</div>'
+         : pos === 'center' ? '<div class="lh-co" style="flex-direction:column;align-items:center;text-align:center;flex:1">' + mark + text + '</div>'
+         : '<div class="lh-co">' + mark + text + '</div>';
+  return '<div class="lh">' + co + '<div class="doc-block">' + right + '</div></div>';
 }
 /* a label + value line; nothing is printed when the value is empty (no "Delivery:" with nothing after it) */
 function printKv(label, value) {

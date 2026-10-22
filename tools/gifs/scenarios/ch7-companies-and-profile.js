@@ -62,7 +62,7 @@ scenario('ch7-companies-and-profile', {
   await r.type('#co-upi', 'mockgreen@upi', { hold: 700 });
   await r.caption('Step 13: set the numbering: the prefix of quote and purchase numbers. Hover the (i) for help');
   await r.type('#co-qpfx', 'MG', { hold: 400 });
-  await r.type('#co-ipfx', 'MGI', { hold: 400 });
+  await r.type('#co-popfx', 'PUR', { hold: 400 });
   await hoverInfo(r, page, 'About Quote Prefix', 3400);
   await closeInfo(r, page);
   await r.caption('Step 14: press Save Profile');

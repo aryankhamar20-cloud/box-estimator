@@ -51,7 +51,7 @@ scenario('ch6-purchase-list', {
   await r.caption('Step 12: a void list is hidden. Press Show void to see it, with its number kept');
   await r.hold(1600);
   /* a mouse click on Filters opens and at once closes the menu (found while recording; reported): the menu is opened with the keyboard focus, as Tab would */
-  await r.hover('#pur-osb-dd-btn', 300); await page.focus('#pur-osb-dd-btn'); await sleep(400); await r.hold(1200);
+  await r.hover('#pur-osb-dd-btn', 300); await page.keyboard.press('Shift'); await page.focus('#pur-osb-dd-btn'); await sleep(400); await r.hold(1200);
   /* not clickText('Show void'): the caption of this step contains the same words and would be picked */
   const sv = (await page.evaluateHandle(() => [...document.querySelectorAll('button, a, li, div, span, label')].filter(e => e.id !== '__cap' && /^Show void \(\d+\)$/.test((e.innerText || '').trim()) && e.getBoundingClientRect().width > 2).sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0])).asElement();
   await r.click(sv, { hold: 1200 });

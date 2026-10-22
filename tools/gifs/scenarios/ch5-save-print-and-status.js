@@ -25,7 +25,7 @@ scenario('ch5-save-print-and-status', { as: 'admin', height: 800 }, async ctx =>
   await r.clickText('Summary + BOM Component Detail', { hold: 900 });
   await r.caption('Step 5: press Print / Save PDF: the quotation opens in a new window');
   const pop = await ctx.popup(() => r.clickText('Print / Save PDF', { hold: 200 }), 3500);
-  await r.caption('Step 6: the printout shows selling prices only, never cost or markup');
+  await r.caption('Step 6: letterhead, customer, items, totals, bank and signature. Selling prices only, never cost or markup');
   await r.hold(2500);
   await pop.back();
   await r.hold(600);

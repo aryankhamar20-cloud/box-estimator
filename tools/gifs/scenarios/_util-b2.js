@@ -60,6 +60,13 @@ async function scenario(id, opt, body) {
   const { openApp, Rec } = require('../lib');
   opt = opt || {};
   await resetMock();
+  /* every demo company has a complete, fictional letterhead so the printouts show the real structure (the profile of a fresh mock company is empty) */
+  try {
+    const adm = await new Api('admin').login(); const cur = await adm.req('GET', 'settings');
+    await adm.req('PATCH', 'settings', { expected_updated_at: cur.updated_at, tagline: 'Solar boxes and protection gear (demo)', address: 'Plot 14, GIDC Estate, Vatva', city: 'Ahmedabad', state: 'Gujarat', pin: '382445',
+      phone: '+91 98250 00000', email: 'demo@example.com', website: 'www.example.com', gstin: '24ABCDE1234F1Z5', pan: 'ABCDE1234F', bank_name: 'State Bank of India (demo)', bank_account: '00000000000', ifsc: 'SBIN0000000', upi: 'demo@upi',
+      terms_default: '50% advance with the order, balance before dispatch.', delivery_default: '7 to 10 working days from advance' });
+  } catch (e) { /* the demo still runs with an empty profile */ }
   if (opt.setup) { const api = await new Api(opt.setupAs || opt.as || 'admin').login(); await opt.setup(api); }
   const errors = [];
   const { page, close, browser } = await openApp({
