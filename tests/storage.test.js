@@ -198,9 +198,10 @@ function goodBackup() {
     company: { name: 'MY SOLAR', gstRate: 18, bogus: 1 }
   };
 }
-t('a good backup validates and keeps Sales-owned extra fields + counters', function () {
+t('a good backup validates and keeps Sales-owned extra fields + counters; an old invoices list / invoice counter is ignored silently', function () {
   var r = U.validateBackup(JSON.stringify(goodBackup()));
-  assert.ok(r.ok, r.errors.join('|')); assert.deepStrictEqual(r.data.db.quotes[0].newFieldFromSales, { a: 1 }); assert.deepStrictEqual(r.data.db.counters, { quote: 3, invoice: { '2026-27': 1 } });
+  assert.ok(r.ok, r.errors.join('|')); assert.deepStrictEqual(r.data.db.quotes[0].newFieldFromSales, { a: 1 }); assert.deepStrictEqual(r.data.db.counters, { quote: 3 });
+  assert.strictEqual(r.data.db.invoices, undefined); assert.ok(!r.warnings || !r.warnings.some(function (w) { return /invoice/i.test(w); }), 'no warning for the removed invoices');
   assert.strictEqual(r.counts.docs, 1); assert.strictEqual(r.data.company.name, 'MY SOLAR'); assert.strictEqual(r.data.company.bogus, undefined);
 });
 t('rejects non-JSON, wrong shape, oversize', function () {
@@ -269,25 +270,24 @@ t('duplicate ids in a backup: records get new ids and qid / customerId / assigne
   var b = goodBackup();
   b.db.customers = [{ id: 1, name: 'Ravi' }, { id: 1, name: 'Mohan' }];
   b.db.quotes = [{ id: 5, qno: 'Q001', customer: 'Ravi', customerId: 1 }, { id: 5, qno: 'Q002', customer: 'Mohan', customerId: 1 }];
-  b.db.invoices = [{ id: 7, no: 'INV/2026-27/0001', qid: 5, qno: 'Q002', amount: 1 }];
-  b.db.purchases = [{ id: 9, qid: 5, qno: 'Q001', items: [] }];
+  b.db.purchases = [{ id: 9, qid: 5, qno: 'Q001', items: [] }, { id: 10, qid: 5, qno: 'Q002', items: [] }];
   b.db.pricelists = [{ id: 'pl1', name: 'P', prices: {}, assignedTo: 1 }];
   var r = U.validateBackup(b); assert.ok(r.ok, r.errors.join('|'));
   var d = r.data.db, q = d.quotes;
   assert.notStrictEqual(String(q[0].id), String(q[1].id)); assert.notStrictEqual(String(d.customers[0].id), String(d.customers[1].id));
-  assert.strictEqual(String(d.invoices[0].qid), String(q[1].id)); assert.strictEqual(String(d.purchases[0].qid), String(q[0].id));
+  assert.strictEqual(String(d.purchases[1].qid), String(q[1].id)); assert.strictEqual(String(d.purchases[0].qid), String(q[0].id));
   assert.strictEqual(String(q[1].customerId), String(d.customers[1].id)); assert.strictEqual(String(q[0].customerId), String(d.customers[0].id));
   assert.strictEqual(String(d.pricelists[0].assignedTo), String(d.customers[0].id));
 });
 t('links that are not valid ids are removed; ids named like prototype keys are rejected', function () {
-  var b = goodBackup(); b.db.invoices[0].qid = "');alert(1);('"; var r = U.validateBackup(b);
-  assert.ok(r.ok); assert.strictEqual(r.data.db.invoices[0].qid, undefined);
+  var b = goodBackup(); b.db.purchases = [{ id: 9, qid: "');alert(1);('", items: [] }]; var r = U.validateBackup(b);
+  assert.ok(r.ok); assert.strictEqual(r.data.db.purchases[0].qid, undefined);
   b = goodBackup(); b.db.quotes.push({ id: 'constructor', qno: 'Q9' }); assert.ok(!U.validateBackup(b).ok);
 });
 t('counters keep the Sales shape and are cleaned', function () {
-  var b = goodBackup(); b.db.counters = { quote: '12', invoice: { '2026-27': 3, bad: 'x', '2025-26': 1.5 }, '<x>': 1 };
+  var b = goodBackup(); b.db.counters = { quote: '12', invoice: { '2026-27': 3, bad: 'x', '2025-26': 1.5 }, '<x>': 1 };   // the old invoice counter is dropped
   var r = U.validateBackup(b); assert.ok(r.ok);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.data.db.counters)), { quote: 12, invoice: { '2026-27': 3 } });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.data.db.counters)), { quote: 12 });
   b = goodBackup(); delete b.db.counters; assert.strictEqual(U.validateBackup(b).data.db.counters, undefined);
 });
 t('documents: pdf/png/jpeg/webp by content only; svg, html, gif, liars dropped; mime comes from the content', function () {

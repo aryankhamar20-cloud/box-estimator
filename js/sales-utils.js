@@ -192,6 +192,34 @@
 
   /* ---------- ids and money format ---------- */
   function idTail(id) { var m = /(\d+)$/.exec(String(id === null || id === undefined ? '' : id)); return m ? parseInt(m[1], 10) : 0; }
+
+  /* ---------- amount in words, Indian system: 1234567.5 -> 'Rupees Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven and Fifty Paise Only' ---------- */
+  var W_ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  var W_TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  function wordsBelow1000(n) {
+    var out = [];
+    if (n >= 100) { out.push(W_ONES[Math.floor(n / 100)] + ' Hundred'); n = n % 100; }
+    if (n >= 20) { out.push(W_TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + W_ONES[n % 10] : '')); }
+    else if (n > 0) out.push(W_ONES[n]);
+    return out.join(' ');
+  }
+  function rupeesInWords(amount) {
+    var v = round2(Math.abs(num(amount)));
+    var rupees = Math.floor(v + 1e-9), paise = Math.round((v - rupees) * 100);
+    if (paise >= 100) { rupees += 1; paise -= 100; }
+    if (rupees >= 1e11) return '';
+    var parts = [], n = rupees;
+    var crore = Math.floor(n / 10000000); n %= 10000000;
+    var lakh = Math.floor(n / 100000); n %= 100000;
+    var thousand = Math.floor(n / 1000); n %= 1000;
+    if (crore) parts.push(wordsBelow1000(crore) + ' Crore');
+    if (lakh) parts.push(wordsBelow1000(lakh) + ' Lakh');
+    if (thousand) parts.push(wordsBelow1000(thousand) + ' Thousand');
+    if (n) parts.push(wordsBelow1000(n));
+    var main = parts.length ? parts.join(' ') : 'Zero';
+    var out = 'Rupees ' + main + (paise ? ' and ' + wordsBelow1000(paise) + ' Paise' : '') + ' Only';
+    return (num(amount) < 0 ? 'Minus ' : '') + out;
+  }
   /* Indian digit grouping with 2 decimals (paise): 1234567.5 -> '12,34,567.50' */
   function fmtMoney2(n) {
     var v = round2(n), neg = v < 0;
@@ -530,7 +558,7 @@
     lastQuoteSeq: lastQuoteSeq, nextQuoteNo: nextQuoteNo, compareQuoteNo: compareQuoteNo,
     findQuoteNoClash: findQuoteNoClash, qnoKey: qnoKey, prefixKey: prefixKey,
     getQuoteCounter: getQuoteCounter, migrateQuoteCounters: migrateQuoteCounters, counterAfterSave: counterAfterSave, noteQuoteSaved: noteQuoteSaved,
-    financialYear: financialYear, fmtMoney2: fmtMoney2,
+    financialYear: financialYear, fmtMoney2: fmtMoney2, rupeesInWords: rupeesInWords,
     purchaseReceived: purchaseReceived, canVoidPurchase: canVoidPurchase,
     quoteVoidCheck: quoteVoidCheck, isCascadeVoid: isCascadeVoid, restoreQuotePlan: restoreQuotePlan, quotePayable: quotePayable, clearVoid: clearVoid,
     normRole: normRole, roleCanOpenPage: roleCanOpenPage, hiddenPagesForRole: hiddenPagesForRole, ADMIN_PAGES: ADMIN_PAGES, STAFF_PAGES: STAFF_PAGES,

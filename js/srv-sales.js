@@ -56,7 +56,7 @@
   function quoteHead(r) {
     var cost = isObj(r.cost) ? r.cost : null;
     var q = {
-      id: r.id, qno: r.qno, status: SL.normStatus(r.status || 'draft'), title: r.title || '', customer: r.customer_name || '', project: r.project || '', site: r.site || '',
+      id: r.id, qno: r.qno, status: SL.normStatus(r.status || 'draft'), title: r.title || '', customer: r.customer_name || '', customerSnap: isObj(r.customer_snapshot) ? r.customer_snapshot : null, project: r.project || '', site: r.site || '',
       date: r.quote_date || '', terms: r.terms || '', delivery: r.delivery || '', validity: r.validity || '', note: r.note || '',
       freight: num(r.freight), other: num(r.other_charges), gst: !!r.gst_enabled, gstRate: num(r.gst_rate, 18),
       discount: num(r.discount_value), discType: r.discount_type === 'amount' ? 'amount' : 'percent',

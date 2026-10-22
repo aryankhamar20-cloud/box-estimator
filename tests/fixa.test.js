@@ -322,20 +322,17 @@ t('partial print is labelled "Partial quotation: BOM 1 and 3 of 3"; the full pri
   E.run('printQuote([0,1,2], false, quoteView(BLD))');
   ok(E.opened[2].indexOf('Partial quotation') < 0, 'all BOMs selected is the full quotation');
 });
-t('quote, invoice and PO prints: rows, totals and terms never split, header repeats, A4 page, one font stack', function () {
+t('quote and PO prints: rows, totals and terms never split, header repeats, A4 page, one font stack', function () {
   var E = fresh(); bigQuoteView(E); savedQuote(E, { status: 'won' });
   E.run('printQuote(null, true, quoteView(BLD))');
-  E.run('createInv(501)');
-  var invId = E.run('DB.invoices[0].id');
-  E.run('printInv(' + invId + ')');
   poSeed(E); E.run('printPO(701)');
-  eq(E.opened.length, 3);
+  eq(E.opened.length, 2);
   var font = E.run('PRINT_FONT');
   E.opened.forEach(function (h, i) {
-    var what = ['quote', 'invoice', 'purchase order'][i];
+    var what = ['quote', 'purchase order'][i];
     ok(h.indexOf('break-inside:avoid') >= 0, what + ': break-inside:avoid');
     ok(h.indexOf('thead{display:table-header-group}') >= 0, what + ': repeated header');
-    ok(h.indexOf('@page{size:A4;margin:10mm}') >= 0, what + ': @page A4 10mm');
+    ok(/@page\{size:A4;margin:\d+mm\}/.test(h), what + ': @page A4');
     ok(h.indexOf('font-family:' + font) >= 0, what + ': shared font stack');
     ok(/tr[^{}]*\{break-inside:avoid/.test(h) || /^[^]*tr,\.terms/.test(h), what + ': rows');
     ok(h.indexOf('.terms') >= 0 || what === 'purchase order', what + ': terms rule');
@@ -344,10 +341,9 @@ t('quote, invoice and PO prints: rows, totals and terms never split, header repe
   ok(E.opened[0].indexOf('padding-right:16px') >= 0, 'Amount column right padding');
   ok(E.opened[0].indexOf('class="tot"') >= 0 && E.opened[0].indexOf('class="net"') >= 0, 'totals rows are marked');
 });
-t('quote and invoice prints carry no cost or markup words', function () {
+t('quote print carries no cost or markup words', function () {
   var E = fresh(); bigQuoteView(E); savedQuote(E, { status: 'won' });
   E.run('printQuote(null, true, quoteView(BLD))');
-  E.run('createInv(501)'); E.run('printInv(DB.invoices[0].id)');
   E.opened.forEach(function (h) {
     var text = h.replace(/<style[^]*?<\/style>/g, '').replace(/<script[^]*?<\/script>/g, '').replace(/<[^>]*>/g, ' ');   // visible text only
     ok(!/\bcost\b|markup|margin|profit/i.test(text), 'cost words in print: ' + (/\bcost\b|markup|margin|profit/i.exec(text) || [])[0]);
@@ -356,12 +352,11 @@ t('quote and invoice prints carry no cost or markup words', function () {
 t('the fallback logo is the company initials mark, never the sun emoji; with a logo there is no mark', function () {
   var E = fresh(); bigQuoteView(E);
   E.run('CO.name="Alpha Solar"; CO.logoData=""');
-  var h = E.run('printCoHeader()');
-  ok(h.indexOf('<span class="co-mark">AS</span>') >= 0, h.slice(0, 200)); ok(h.indexOf('☀') < 0, 'sun emoji');
-  E.run('printQuote(null,false,quoteView(BLD))'); ok(E.opened[0].indexOf('☀') < 0 && E.opened[0].indexOf('co-mark') >= 0);
+  E.run('printQuote(null,false,quoteView(BLD))'); var h = E.opened[0];
+  ok(/class="co-mark">AS</.test(h), 'initials mark: ' + h.slice(0, 200)); ok(h.indexOf('☀') < 0, 'sun emoji');
   E.run('_logoImg = function () { return "<img src=x alt=L>"; }');
-  var h2 = E.run('printCoHeader()');
-  ok(h2.indexOf('co-mark"') < 0 && h2.indexOf('<img') >= 0, 'logo shown, no mark');
+  E.run('printQuote(null,false,quoteView(BLD))'); var h2 = E.opened[1];
+  ok(h2.indexOf('class="co-mark"') < 0 && h2.indexOf('<img') >= 0, 'logo shown, no mark');
 });
 
 /* ====================================================================== */
@@ -377,12 +372,13 @@ t('palette: entries carry page / perm and are filtered by role; "Change Theme" i
   eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Purchase Lists"; })[0].page'), 'purchase');
   asUser(E, 'uu');
   var all = paletteAll(E, '');
-  ['Purchase Lists', 'Invoices', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
+  ['Purchase Lists', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
     ok(paletteAll(E, l.split(' ')[0].toLowerCase()).indexOf(l) < 0, 'role user is offered ' + l);
   });
   ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Estimate') >= 0, 'user keeps the quote entries: ' + all);
   asUser(E, 'um');
-  ok(paletteAll(E, 'invoices').indexOf('Invoices') >= 0 && paletteAll(E, 'price').indexOf('Export Price CSV') >= 0 && paletteAll(E, 'cost').indexOf('Cost Breakdown') >= 0, 'manager has price + invoices');
+  ok(paletteAll(E, 'invoices').indexOf('Invoices') < 0, 'no Invoices entry any more');
+  ok(paletteAll(E, 'price').indexOf('Export Price CSV') >= 0 && paletteAll(E, 'cost').indexOf('Cost Breakdown') >= 0, 'manager has price + cost');
   ok(paletteAll(E, 'profile').indexOf('Company Profile') < 0, 'manager cannot edit the profile');
   asUser(E, 'ua');
   ok(paletteAll(E, 'profile').indexOf('Company Profile') >= 0, 'admin');
@@ -401,61 +397,31 @@ t('palette: Enter runs the first result with nothing highlighted; a missing cust
   eq(E.run('_cmdItems.length'), 0);
 });
 function chips(E) { E.run('_gsQ="a"; gSearchRender()'); return E.reg['osearch-filters'].innerHTML; }
-t('global search: chips and results by role (Prices only for view_cost + edit_masters, Invoices / Products / Brands by page)', function () {
+t('global search: chips and results by role (Prices only for view_cost + edit_masters, Products / Brands by page)', function () {
   var E = fresh(); savedQuote(E, {});
-  E.run('DB.invoices=[{id:801,no:"INV/2026-27/0001",qid:501,qno:"Q-0001",customer:"Cust A",amount:1000,payments:[],date:"2026-09-01",dueDate:"2026-09-10",status:"unpaid"}];');
   asUser(E, 'uu');
   var c = chips(E);
   ok(c.indexOf('Prices') < 0 && c.indexOf('Invoices') < 0 && c.indexOf('Products') < 0 && c.indexOf('Brands') < 0, 'user chips: ' + c.replace(/<[^>]+>/g, ' '));
   ok(c.indexOf('Quotes') >= 0 && c.indexOf('Contacts') >= 0, 'user keeps quotes and contacts');
   eq(E.run('gSearch("mcb", "price").length'), 0, 'user gets no price results even when the filter is forced');
-  eq(E.run('gSearch("", "invoices").length'), 0, 'forced invoices filter gives nothing to a role user');
+  eq(E.run('gSearch("", "invoices").length'), 0, 'no invoices filter exists any more');
   eq(E.run('gSearch("", "all").filter(function (r) { return r.type === "invoice" || r.type === "price"; }).length'), 0);
   asUser(E, 'um');
-  c = chips(E); ok(c.indexOf('Prices') >= 0 && c.indexOf('Invoices') >= 0 && c.indexOf('Products') >= 0, 'manager chips');
+  c = chips(E); ok(c.indexOf('Prices') >= 0 && c.indexOf('Invoices') < 0 && c.indexOf('Products') >= 0, 'manager chips');
   ok(E.run('gSearch("mcb", "price").length') >= 1, 'manager finds prices');
   E.run('_gsFilter="price"'); asUser(E, 'uu'); E.run('_gsQ="a"; gSearchRender()'); eq(E.run('_gsFilter'), 'all', 'a hidden chip cannot stay selected');
 });
-t('global search: status: matches quotes / invoices only; status:overdue is derived; customers are counted through customerId', function () {
+t('global search: status: matches quotes only (there are no invoices); customers are counted through customerId', function () {
   var E = fresh(); savedQuote(E, { status: 'won' });
   E.run('DB.customers=[{id:"c9",name:"Cust A"},{id:"c8",name:"Other"}]; DB.quotes[0].customerId="c9"; DB.quotes[0].customer="Renamed on quote";');
-  E.run('DB.invoices=[{id:801,no:"INV/2026-27/0001",qid:501,qno:"Q-0001",customer:"Cust A",amount:1000,payments:[],date:"2020-09-01",dueDate:"2020-09-10",status:"unpaid"},' +
-        '{id:802,no:"INV/2026-27/0002",qid:502,qno:"Q-0002",customer:"B",amount:500,payments:[{id:"p1",amount:500}],date:"2020-09-01",dueDate:"2020-09-10",status:"paid"}];');
   var types = function (q) { return E.run('gSearch(' + JSON.stringify(q) + ', "all").map(function (r) { return r.type; })'); };
-  var won = types('status:won'); ok(won.length >= 1 && won.every(function (x) { return x === 'quote' || x === 'invoice'; }), 'status:won returned ' + won);
-  var od = E.run('gSearch("status:overdue", "all")'); eq(od.length, 1); eq(od[0].type, 'invoice'); eq(od[0].id, 801);
-  eq(types('status:paid'), ['invoice']);
+  var won = types('status:won'); ok(won.length >= 1 && won.every(function (x) { return x === 'quote'; }), 'status:won returned ' + won);
+  eq(E.run('gSearch("status:overdue", "all").length'), 0, 'no invoices to be overdue');
+  eq(types('status:paid'), [], 'no invoices to be paid');
   eq(types('status:zzz'), []);
   var cust = E.run('gSearch("cust a", "customers")'); eq(cust.length, 1);
   ok(/1 quote/.test(cust[0].sub), 'count through customerId: ' + cust[0].sub);
   eq(E.run('gSearch("status:won cust", "customers").length'), 0, 'a customer has no status');
-});
-
-/* ====================================================================== */
-/* Q2-H5 restoreInvoice                                                    */
-/* ====================================================================== */
-t('restoreInvoice is refused after the quote was edited; with an unchanged quote it works', function () {
-  var E = fresh(); savedQuote(E, { status: 'won', gst: false });
-  E.run('createInv(501)');
-  var inv = 'DB.invoices[0]';
-  eq(E.run(inv + '.quoteSavedAt'), '2026-10-01T10:00:00.000Z');
-  E.run('_voidInvoiceRec(' + inv + ', "test"); DB.quotes[0].status="won";');
-  clearToasts(E);
-  E.run('restoreInvoice(' + inv + '.id)');
-  eq(E.run(inv + '.void'), undefined, 'unchanged quote: restored'); eq(E.run('DB.quotes[0].status'), 'invoiced');
-  /* void again, edit the quote (new content and save stamp), try to restore */
-  E.run('_voidInvoiceRec(' + inv + ', "again"); DB.quotes[0].status="won"; DB.quotes[0].savedAt="2026-10-05T10:00:00.000Z"; DB.quotes[0].boms[0].items[0].qty=9; DB.quotes[0].totals=calcQuoteTotals(DB.quotes[0]); DB.quotes[0].final=DB.quotes[0].totals.payable;');
-  clearToasts(E);
-  E.run('restoreInvoice(' + inv + '.id)');
-  eq(E.run(inv + '.void'), true, 'still void'); eq(E.run('DB.quotes[0].status'), 'won');
-  eq(lastToast(E), 'Quote changed after this invoice: create a new invoice');
-  E.run('createInv(501)');
-  eq(E.run('DB.invoices.length'), 2, 'a new invoice can be created instead'); eq(E.run('DB.invoices[0].amount'), E.run('invoiceAmountFor(DB.quotes[0])'));
-});
-t('restoreInvoice stays admin-only', function () {
-  var E = fresh(); savedQuote(E, { status: 'won' });
-  E.run('createInv(501); _voidInvoiceRec(DB.invoices[0], "x"); DB.quotes[0].status="won";');
-  asUser(E, 'um'); E.run('restoreInvoice(DB.invoices[0].id)'); eq(E.run('DB.invoices[0].void'), true);
 });
 
 /* ====================================================================== */
@@ -567,7 +533,7 @@ t('average markup uses (subtotal - discount - cost) / cost: freight, other charg
   eq(E.run('quoteMarkupBasis({cost:800,sell:1180,freight:50,other:30,discAmt:100})'), { cost: 800, sell: 1000 }, 'old record: sell holds freight and other');
   eq(E.run('quoteMarkupBasis({cost:800,sell:1100,discAmt:100})'), { cost: 800, sell: 1000 });
   E.run('DB.quotes=[{id:1,status:"sent",totals:{cost:800,subtotal:1100,discount:100,taxable:1000,payable:1000}}]');
-  eq(E.run('Math.round(SalesUtils.dashStats(DB.quotes, invoiceAmountFor, quoteMarkupBasis).avgMarkup)'), 25);
+  eq(E.run('Math.round(SalesUtils.dashStats(DB.quotes, SalesUtils.quotePayable, quoteMarkupBasis).avgMarkup)'), 25);
 });
 t('purchase CSV total adds each rounded line', function () {
   var E = fresh();

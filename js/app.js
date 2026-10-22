@@ -2125,22 +2125,30 @@ function _printPODoc(pur) {
     const p=gPr(it.pid), b=gB(it.bid);
     const name = it.n || (p?p.n:it.pid), spec = it.tech || (p?p.spec:''), brand = it.make || (b?b.n:'');
     const rate = +(it.pRate!==undefined?it.pRate:it.rate)||0;
-    return '<tr><td>'+(i+1)+'</td><td style="font-weight:600">'+esc(name)+'</td><td style="font-size:10px">'+esc(spec||'')+'</td><td>'+esc(brand||'—')+'</td>'+
-      '<td style="text-align:center">'+esc(String(it.qty))+'</td><td style="text-align:right">₹'+fmtm(rate)+'</td>'+
-      '<td style="text-align:right;font-weight:600">₹'+fmtm(line(it))+'</td><td>'+esc(it.vendor||'—')+'</td><td>'+esc(it.poNote||it.note||'')+'</td></tr>';
+    const extra = [it.vendor ? 'Vendor: ' + it.vendor : '', it.poNote || it.note || ''].filter(Boolean).join(' · ');
+    return '<tr><td class="c">'+(i+1)+'</td>' +
+      '<td><div class="dsc">'+esc(name)+'</div>'+(spec?'<div class="sub">'+esc(spec)+'</div>':'')+(extra?'<div class="sub">'+esc(extra)+'</div>':'')+'</td>' +
+      '<td>'+(brand?esc(brand):'—')+'</td>' +
+      '<td class="c num">'+esc(String(it.qty))+'</td><td class="r num">₹'+fmtm(rate)+'</td>' +
+      '<td class="r num" style="font-weight:700">₹'+fmtm(line(it))+'</td></tr>';
   }).join('');
-  var poCss = 'body{font-family:'+PRINT_FONT+';font-size:11.5px;padding:22px;max-width:940px;margin:0 auto;color:var(--d-ink)}'+
-  'table{width:100%;border-collapse:collapse;margin:10px 0}th{background:var(--d-fill);padding:6px 8px;font-size:10.5px;border:1px solid var(--d-line6);font-weight:700}'+
-  'td{padding:5px 8px;border:1px solid var(--d-line7)}td:last-child,th:last-child{padding-right:12px}'+printBreakCss()+'@media print{button{display:none}body{padding:0}}';
   var poBody =
-  '<h2 style="color:var(--d-brand);margin:0 0 4px">'+esc(CO.name||'MY SOLAR')+' — PURCHASE ORDER</h2>'+
-  '<p style="color:var(--d-muted);font-size:11px;margin-bottom:12px">For Quote: '+esc(pur.qno)+' · '+esc(pur.title||'')+' · '+esc(pur.customer||'—')+' · '+esc(pur.date||'')+'</p>'+
-  '<table><thead><tr><th>#</th><th>Component</th><th>Spec</th><th>Brand</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th>Vendor</th><th>Note</th></tr></thead><tbody>'+
-  rows+
-  '<tr class="net" style="background:var(--d-tint);font-weight:700"><td colspan="6" style="text-align:right">TOTAL</td><td style="text-align:right">₹'+fmtm(tot)+'</td><td colspan="2"></td></tr>'+
-  '</tbody></table>'+
-  '<button onclick="window.print()" style="margin-top:12px;padding:8px 18px;background:var(--d-brand);color:var(--d-white);border:none;cursor:pointer;border-radius:5px"> Print</button>';
-  _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), poCss, poBody, ' Popup blocked — allow popups in browser settings');
+    '<div class="pg">' + printButtons() +
+    printLetterhead(
+      '<div class="doc-ttl">PURCHASE ORDER</div>' +
+      (pur.no ? '<div class="doc-no">' + esc(pur.no) + '</div>' : '') +
+      '<div class="doc-meta">Date: ' + esc(fmtDate(pur.date)||'') + '</div>' +
+      '<div class="doc-meta">Against quote: ' + esc(pur.qno || '') + '</div>') +
+    '<div class="parties">' +
+      '<div class="party"><div class="lbl">Customer</div><div class="pname">' + esc(pur.customer || '—') + '</div></div>' +
+      '<div class="party"><div class="lbl">Project</div><div class="pname">' + esc(pur.title || '—') + '</div></div>' +
+    '</div>' +
+    '<div class="items"><table><thead><tr><th class="c" style="width:30px">Sr</th><th>Item</th><th style="width:100px">Brand</th>' +
+      '<th class="c" style="width:46px">Qty</th><th class="r" style="width:90px">Rate ₹</th><th class="r" style="width:100px">Amount ₹</th></tr></thead><tbody>' + rows +
+      '<tr class="tot"><td colspan="5" class="r" style="font-weight:700">TOTAL</td><td class="r num" style="font-weight:700">₹' + fmtm(tot) + '</td></tr></tbody></table></div>' +
+    '<div class="foot"><div class="fine">' + esc(CO.name || 'MY SOLAR') + ' · ' + esc(pur.no || ('PO for ' + (pur.qno || ''))) + '</div>' + printSignature() + '</div>' +
+    '</div>';
+  _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), printCss(), poBody, ' Popup blocked — allow popups in browser settings');
 }
 
 function initResize() {
@@ -4273,7 +4281,7 @@ function quoteView(src, opts){
   boms.forEach(function(b){ if(!b.items) b.items=[]; if(!b.qty||isNaN(+b.qty)||+b.qty<1) b.qty=1; });
   var o = totalsOpts(src);
   var T = (opts && opts.useStored && src.totals) ? JSON.parse(JSON.stringify(src.totals)) : computeTotals(bomsForTotals(boms), o);
-  return {id:src.id, qno:src.qno, date:src.date, title:src.title, customer:src.customer, project:src.project, site:src.site,
+  return {id:src.id, qno:src.qno, date:src.date, title:src.title, customer:src.customer, custSnap:src.customerSnap||null, project:src.project, site:src.site,
     terms:src.terms, delivery:src.delivery, validity:src.validity, boms:boms, totals:T, opts:o,
     stored: !!(opts && opts.useStored && src.totals)};
 }
@@ -4281,77 +4289,67 @@ var _printCtx = null;
 
 /* The price table: BOM rows add up to Sub-Total, then freight, other, discount, taxable, GST, round off, NET PAYABLE. */
 function priceTableHtml(boms, T){
-  var td='padding:10px 14px;border-right:1px solid var(--d-line);';
-  var rows='', sNo=0;
+  var rows = '', sNo = 0;
   boms.forEach(function(b, i){
-    var L=T.lines[i]; if(!L) return;
-    if(!L.amount && !(b.items||[]).length) return;
+    var L = T.lines[i]; if (!L) return;
+    if (!L.amount && !(b.items||[]).length) return;
     sNo++;
-    rows+='<tr style="border-bottom:1px solid var(--d-line2)">'+
-      '<td style="padding:10px 12px;color:var(--d-grey);font-size:11px;text-align:center;border-right:1px solid var(--d-line);width:38px;vertical-align:middle">'+sNo+'</td>'+
-      '<td style="'+td+'line-height:1.45">'+
-        '<div style="font-weight:700;font-size:13.5px;color:var(--d-ink)">'+esc(b.name)+'</div>'+
-        (b.specs?'<div style="font-size:11px;color:var(--d-muted2);margin-top:2px">'+esc(b.specs)+'</div>':'')+
-        '<div style="font-size:11px;color:var(--d-grey2);margin-top:3px">'+(b.items||[]).length+' components</div>'+
-      '</td>'+
-      '<td style="'+td+'text-align:center;font-weight:600;font-size:13px;color:var(--d-ink);width:52px">'+Safe.num(L.qty,1)+'</td>'+
-      '<td style="'+td+'text-align:right;font-family:monospace;font-size:13px;color:var(--d-ink2);width:110px">₹'+fmtm(L.unitSell)+'</td>'+
-      '<td style="padding:10px 14px;text-align:right;font-family:monospace;font-size:13.5px;font-weight:700;color:var(--d-ink);width:120px">₹'+fmtm(L.amount)+'</td>'+
+    rows += '<tr>' +
+      '<td class="c" style="width:34px">' + sNo + '</td>' +
+      '<td><div class="dsc">' + esc(b.name) + '</div>' +
+        (b.specs ? '<div class="sub">' + esc(b.specs) + '</div>' : '') +
+        '<div class="sub">' + (b.items||[]).length + ' components</div></td>' +
+      '<td class="c num" style="width:50px">' + Safe.num(L.qty, 1) + '</td>' +
+      '<td class="c" style="width:44px">Nos</td>' +
+      '<td class="r num" style="width:98px">₹' + fmtm(L.unitSell) + '</td>' +
+      '<td class="r num" style="width:108px;font-weight:700">₹' + fmtm(L.amount) + '</td>' +
     '</tr>';
   });
-  // label and val are plain text (our words + formatted numbers), style / lblStyle are our own constant CSS
-  function sum(label, val, style, lblStyle){
-    return '<tr class="tot" style="border-bottom:1px solid var(--d-line2);'+Safe.raw(style||'')+'">'+
-      '<td colspan="4" style="padding:9px 14px;text-align:right;font-size:13px;'+Safe.raw(lblStyle||'color:var(--d-brown)')+'">'+esc(label)+'</td>'+
-      '<td style="padding:9px 14px;text-align:right;font-family:monospace;font-size:13px;'+Safe.raw(lblStyle||'color:var(--d-brown)')+'">'+esc(val)+'</td>'+
-    '</tr>';
-  }
-  var adj = T.freight>0||T.other>0||T.discount>0;
-  rows+=sum('Sub-Total','₹'+fmtm(T.subtotal),'background:var(--d-okfill);border-top:2px solid var(--d-okline);','color:var(--d-ok);font-weight:700');
-  if(T.freight>0) rows+=sum('Freight Charges','₹'+fmtm(T.freight));
-  if(T.other>0) rows+=sum('Other Charges','₹'+fmtm(T.other));
-  if(T.discount>0) rows+=sum('Discount'+(T.discountType==='percent'?' ('+Safe.num(T.discountPct,0)+'% of Sub-Total)':''),'− ₹'+fmtm(T.discount),'background:var(--d-paper4);','color:var(--d-warn)');
-  if(T.gstEnabled||adj) rows+=sum(T.gstEnabled?'Taxable Amount (Excl. GST)':'Total (Excl. GST)','₹'+fmtm(T.taxable),'','color:var(--d-ink);font-weight:700');
-  if(T.gstEnabled) rows+=sum('GST @ '+Safe.num(T.gstRate,0)+'%','₹'+fmtm(T.gst));
-  if(T.roundOff!==0) rows+=sum('Round off',(T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
-  rows+='<tr class="net" style="background:var(--d-brand)">'+
-    '<td colspan="4" style="padding:14px 18px;text-align:right;color:var(--d-white);font-size:15px;font-weight:800;letter-spacing:.04em">NET PAYABLE'+(T.gstEnabled?'':' (Excl. GST)')+'</td>'+
-    '<td style="padding:14px 18px;text-align:right;font-family:monospace;font-size:22px;font-weight:900;color:var(--d-white);white-space:nowrap">₹'+fmtm(T.payable)+'</td>'+
-  '</tr>';
-  return '<div class="sec-body"><table><thead><tr>'+
-    '<th class="c" style="width:38px">#</th><th>Product / Box Description</th>'+
-    '<th class="c" style="width:56px">Qty</th><th class="r" style="width:110px">Unit Rate ₹</th><th class="r" style="width:120px">Amount ₹</th>'+
-  '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  return '<div class="items"><table><thead><tr>' +
+    '<th class="c">Sr</th><th>Description</th><th class="c">Qty</th><th class="c">Unit</th><th class="r">Rate ₹</th><th class="r">Amount ₹</th>' +
+  '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+/* totals box (right) + the amount in words (left): sub-total, freight, other, discount, taxable, GST, round-off, NET PAYABLE */
+function summaryHtml(T){
+  function row(label, val, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : ' class="tot"') + '><td>' + esc(label) + '</td><td class="r num">' + esc(val) + '</td></tr>'; }
+  var adj = T.freight > 0 || T.other > 0 || T.discount > 0;
+  var r = row('Sub-total', '₹' + fmtm(T.subtotal));
+  if (T.freight > 0) r += row('Freight charges', '₹' + fmtm(T.freight));
+  if (T.other > 0) r += row('Other charges', '₹' + fmtm(T.other));
+  if (T.discount > 0) r += row('Discount' + (T.discountType === 'percent' ? ' (' + Safe.num(T.discountPct, 0) + '% of sub-total)' : ''), '− ₹' + fmtm(T.discount));
+  if (T.gstEnabled || adj) r += row(T.gstEnabled ? 'Taxable amount (excl. GST)' : 'Total (excl. GST)', '₹' + fmtm(T.taxable));
+  if (T.gstEnabled) r += row('GST @ ' + Safe.num(T.gstRate, 0) + '%', '₹' + fmtm(T.gst));
+  if (T.roundOff !== 0) r += row('Round off', (T.roundOff > 0 ? '+ ' : '− ') + '₹' + fmtm(Math.abs(T.roundOff)));
+  r += '<tr class="net"><td>NET PAYABLE' + (T.gstEnabled ? '' : ' (excl. GST)') + '</td><td class="r num">₹' + fmtm(T.payable) + '</td></tr>';
+  return '<div class="sumrow">' +
+    '<div class="words wordsline"><div class="lbl">Amount in words</div><b>' + esc(SalesUtils.rupeesInWords(T.payable)) + '</b></div>' +
+    '<div class="sumbox"><table><tbody>' + r + '</tbody></table></div></div>';
 }
 
-/* Component detail with SELL rates only. Amount = sell rate x qty for ONE box; the BOM row above multiplies by box qty. */
+/* Annexure: the components of every box with SELL rates only. Amount = sell rate x qty for ONE box; the box row of the quotation multiplies by the box qty. */
 function detailHtml(boms, T, title){
-  var out='<div class="sec-hdr" style="margin-top:0">'+esc(title||'Bill of Materials — Component Detail')+'</div>';
+  var out = '<div class="annex-ttl">' + esc(title || 'Annexure — Bill of materials') + '</div><div class="annex-sub">Components of each box with selling rates. Quantities are per box.</div>';
   boms.forEach(function(b, bi){
-    var L=T.lines[bi]; if(!L||!(b.items||[]).length) return;
-    out+='<div style="font-size:11.5px;font-weight:800;color:var(--d-brown3);padding:8px 14px;background:var(--d-tint2);border:1.5px solid var(--d-line5);border-bottom:none;margin-top:12px">'+
-      (bi+1)+'. '+esc(b.name)+(b.specs?' &middot; '+esc(b.specs):'')+' ('+b.items.length+' components, per box)</div>'+
-      '<div class="sec-body"><table><thead><tr>'+
-        '<th class="c" style="width:30px">#</th><th>Component / Specification</th><th style="width:90px">Brand</th>'+
-        '<th class="c" style="width:48px">Qty</th><th class="r" style="width:96px">Rate ₹</th><th class="r" style="width:104px">Amount ₹</th>'+
+    var L = T.lines[bi]; if (!L || !(b.items||[]).length) return;
+    out += '<div class="boxhdr">' + (bi+1) + '. ' + esc(b.name) + (b.specs ? ' · ' + esc(b.specs) : '') + ' · ' + b.items.length + ' components</div>' +
+      '<div class="items"><table><thead><tr>' +
+        '<th class="c" style="width:30px">Sr</th><th>Component</th><th style="width:96px">Brand</th>' +
+        '<th class="c" style="width:44px">Qty</th><th class="r" style="width:88px">Rate ₹</th><th class="r" style="width:98px">Amount ₹</th>' +
       '</tr></thead><tbody>';
     b.items.forEach(function(it, ii){
-      var p=gPr(it.pid), br=gB(it.bid), li=L.items[ii];
+      var p = gPr(it.pid), br = gB(it.bid), li = L.items[ii];
       var pnm = it._pn ? it._pn : (p ? p.n : it.pid), psp = it._pn ? it._sp : (p ? p.spec : ''), bnm = it._bn ? it._bn : (br ? br.n : '');      // a saved quote prints the names it was saved with
-      out+='<tr style="border-bottom:1px solid var(--d-line2)">'+
-        '<td style="color:var(--d-grey2);font-size:10.5px;text-align:center">'+(ii+1)+'</td>'+
-        '<td><b style="font-size:12.5px">'+esc(pnm)+'</b>'+(psp?'<br><span style="font-size:10.5px;color:var(--d-muted2)">'+esc(psp)+'</span>':'')+'</td>'+
-        '<td style="font-size:12px;color:var(--d-brown)">'+(bnm?esc(bnm):'&mdash;')+'</td>'+
-        '<td style="text-align:center;font-weight:700">'+esc(String(li.qty))+'</td>'+
-        '<td style="text-align:right;font-family:monospace;font-size:12px">₹'+fmtm(li.unitSell)+'</td>'+
-        '<td style="text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:var(--d-ok)">₹'+fmtm(li.amount)+'</td>'+
-      '</tr>';
+      out += '<tr><td class="c">' + (ii+1) + '</td>' +
+        '<td><div class="dsc">' + esc(pnm) + '</div>' + (psp ? '<div class="sub">' + esc(psp) + '</div>' : '') + '</td>' +
+        '<td>' + (bnm ? esc(bnm) : '—') + '</td>' +
+        '<td class="c num">' + esc(String(li.qty)) + '</td>' +
+        '<td class="r num">₹' + fmtm(li.unitSell) + '</td>' +
+        '<td class="r num" style="font-weight:700">₹' + fmtm(li.amount) + '</td></tr>';
     });
-    out+='<tr style="background:var(--d-paper2)"><td colspan="5" style="text-align:right;font-weight:700;padding:7px 12px">Price per box'+(L.qty>1?' (× '+Safe.num(L.qty,1)+' = ₹'+fmtm(L.amount)+')':'')+'</td>'+
-      '<td style="text-align:right;font-family:monospace;font-weight:800;padding:7px 12px">₹'+fmtm(L.unitSell)+'</td></tr>'+
-      '</tbody></table></div>';
+    out += '<tr class="tot"><td colspan="5" class="r" style="font-weight:700">Price per box' + (L.qty > 1 ? ' (× ' + Safe.num(L.qty, 1) + ' = ₹' + fmtm(L.amount) + ')' : '') + '</td>' +
+      '<td class="r num" style="font-weight:700">₹' + fmtm(L.unitSell) + '</td></tr></tbody></table></div>';
   });
-  return out+'<div style="height:20px"></div>';
+  return out;
 }
 
 /* BOM Print Selector.  view = a quoteView(); with no argument the wizard's current draft is printed. */
@@ -4414,7 +4412,7 @@ function _printSelectorOpen(view) {
           '<div>' +
             '<div class="fw6">Summary + BOM Component Detail</div>' +
             '<div class="tx-sm tx-m">' +
-              'Also lists every component with brand, qty and selling rate. Cost price and markup are never printed.' +
+              'Adds an annexure page that lists every component of each box with brand, qty and selling rate. Cost price and markup are never printed.' +
             '</div>' +
           '</div>' +
         '</label>' +
@@ -4455,92 +4453,120 @@ function _doPrint(n) {
 
 /* One font stack for every printed document (quote, purchase order) */
 /* Customer-document palette: the quote and purchase-order printouts are the customer's paper, not the app screen, and the print window
-   cannot read the app's CSS variables. The values are written once, here; the documents use var(--d-*). (data-parity-allow: customer documents) */
-var DOC_VARS = ':root{--d-ink:#1c1810;--d-ink2:#3e3a30;--d-ink3:#2d2a24;--d-brown:#5a4a30;--d-brown2:#7a4a20;--d-brown3:#7c3e04;--d-muted:#7a705e;--d-muted2:#9a8a78;--d-muted3:#8a7060;--d-grey:#888;--d-grey2:#bbb;--d-grey3:#c8c0b0;--d-line:#e8e0d8;--d-line2:#ede8e0;--d-line3:#d8d0c4;--d-line4:#d8c8b0;--d-line5:#e8d0b0;--d-line6:#d8d3c8;--d-line7:#e8e4dc;--d-fill:#f0ede6;--d-tint:#fdf0e0;--d-tint2:#f5ede0;--d-paper2:#faf7f2;--d-paper3:#fdfaf6;--d-paper4:#fff9f0;--d-okfill:#f0fdf4;--d-okline:#c8e8d8;--d-ok:#1a7040;--d-warn:#a04000;--d-brand:#c8700a;--d-white:#fff;}';
-var PRINT_FONT = '"Segoe UI",Arial,Helvetica,sans-serif';
-/* Page-break rules shared by every printed document (QA 4, Q4-13): rows, totals, terms, signature and the meta box are never cut
-   in half, the table header repeats on every page, a heading never sits alone at the bottom of a page, the totals rows stay together. */
+   cannot read the app's CSS variables. The values are written once, here; the documents use var(--d-*). (data-parity-allow: customer documents)
+   Structure of every document (the Hub's record-document shell): letterhead row (logo + company on the left, title + number on the right),
+   one accent rule, the body tables, a signature box, a thin footer. */
+var DOC_VARS = ':root{--d-ink:#212529;--d-ink2:#495057;--d-muted:#6c757d;--d-line:#dee2e6;--d-line2:#e9ecef;--d-fill:#f1f3f5;--d-paper:#f8f9fa;--d-brand:#714b67;--d-brand-lt:#f3eef2;--d-white:#fff;}';
+var PRINT_FONT = '"Segoe UI",Roboto,Arial,Helvetica,sans-serif';
+/* Page-break rules shared by every printed document: rows, totals, terms, signature and the party boxes are never cut in half, the table
+   header repeats on every page, a heading never sits alone at the bottom of a page, the totals rows stay together. */
 function printBreakCss() {
-  return 'tr,.terms,.foot,.sig,.meta,.mc,.doc-block,.tot,.net{break-inside:avoid;page-break-inside:avoid}' +
+  return 'tr,.terms,.bank,.sig,.party,.wordsline,.doc-block,.tot,.net,.sumbox{break-inside:avoid;page-break-inside:avoid}' +
     'thead{display:table-header-group}tfoot{display:table-footer-group}' +
-    '.sec-hdr{break-after:avoid;page-break-after:avoid}' +
+    '.sec-hdr,.annex-ttl{break-after:avoid;page-break-after:avoid}' +
     'tr.tot{break-after:avoid;page-break-after:avoid}' +
-    '@page{size:A4;margin:10mm}';
+    '@page{size:A4;margin:12mm}';
 }
-/* Shared CSS + company header for the quote print */
+/* Shared CSS for the quote and purchase-order prints */
 function printCss(){
   return '*{box-sizing:border-box;margin:0;padding:0}' +
-    'body{font-family:' + PRINT_FONT + ';font-size:12px;color:var(--d-ink);background:var(--d-white)}' +
-    '.pg{max-width:900px;margin:0 auto;padding:32px 38px 40px}' +
-    '.hdr{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:3px solid var(--d-brand);margin-bottom:20px}' +
-    '.co-name{font-size:24px;font-weight:900;color:var(--d-brand);letter-spacing:-.02em;line-height:1}' +
-    '.co-info{font-size:11px;color:var(--d-muted2);margin-top:5px;line-height:1.65}' +
-    '.doc-block{text-align:right}' +
-    '.doc-ttl{font-size:20px;font-weight:800;letter-spacing:.1em;color:var(--d-ink3)}' +
-    '.doc-no{font-size:15px;font-weight:700;color:var(--d-brand);margin-top:5px}' +
-    '.doc-meta{font-size:11px;color:var(--d-muted2);margin-top:3px}' +
-    '.meta{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--d-line3);border-radius:7px;overflow:hidden;margin-bottom:24px}' +
-    '.mc{padding:10px 15px}' +
-    '.mc:nth-child(1),.mc:nth-child(4){background:var(--d-paper2)}' +
-    '.mc:nth-child(2),.mc:nth-child(3){background:var(--d-white)}' +
-    '.mc:nth-child(2),.mc:nth-child(4){border-left:1.5px solid var(--d-line3)}' +
-    '.mc:nth-child(3),.mc:nth-child(4){border-top:1.5px solid var(--d-line3)}' +
-    '.mc-lbl{font-size:9.5px;font-weight:800;color:var(--d-muted2);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}' +
-    '.mc-val{font-size:13px;font-weight:600}' +
-    '.sec-hdr{font-size:11px;font-weight:800;color:var(--d-brown2);text-transform:uppercase;letter-spacing:.08em;padding:9px 14px;background:var(--d-tint2);border-radius:7px 7px 0 0;border:1.5px solid var(--d-line5);border-bottom:none;margin-top:26px}' +
-    '.sec-body{border:1.5px solid var(--d-line5);border-radius:0 0 7px 7px;overflow:hidden}' +
+    'body{font-family:' + PRINT_FONT + ';font-size:11.5px;line-height:1.45;color:var(--d-ink);background:var(--d-white);-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.pg{max-width:820px;margin:0 auto;padding:26px 30px 30px}' +
+    /* letterhead */
+    '.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:12px;border-bottom:2px solid var(--d-brand)}' +
+    '.lh-co{display:flex;align-items:flex-start;gap:14px;min-width:0}' +
+    '.logo-img-print{max-height:54px;max-width:170px;width:auto;height:auto;object-fit:contain}' +
+    '.co-mark{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:8px;background:var(--d-brand);color:var(--d-white);font-size:17px;font-weight:700}' +
+    '.co-name{font-size:17px;font-weight:700;color:var(--d-ink);line-height:1.2}' +
+    '.co-info{font-size:10.5px;color:var(--d-muted);margin-top:3px;line-height:1.55}' +
+    '.doc-block{text-align:right;flex-shrink:0}' +
+    '.doc-ttl{font-size:21px;font-weight:700;letter-spacing:.08em;color:var(--d-brand)}' +
+    '.doc-no{font-size:13px;font-weight:700;margin-top:3px}' +
+    '.doc-meta{font-size:10.5px;color:var(--d-muted);margin-top:1px}' +
+    /* parties */
+    '.parties{display:flex;gap:14px;margin-top:14px}' +
+    '.party{flex:1;border:1px solid var(--d-line);border-radius:6px;padding:9px 12px;min-width:0}' +
+    '.lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--d-muted);margin-bottom:3px}' +
+    '.pname{font-size:12.5px;font-weight:700}' +
+    '.ptxt{font-size:10.5px;color:var(--d-ink2);margin-top:1px}' +
+    /* tables */
     'table{width:100%;border-collapse:collapse}' +
-    'thead th{padding:9px 12px;background:var(--d-fill);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--d-muted3);border-bottom:2px solid var(--d-line3);text-align:left}' +
-    'thead th.r{text-align:right}thead th.c{text-align:center}' +
-    '.sec-body tbody td{padding:6px 12px}' +
-    '.sec-body td:last-child,.sec-body th:last-child{padding-right:16px}' +                 /* the Amount column never touches the right border */
-    '.co-mark{display:inline-block;width:42px;height:42px;line-height:42px;text-align:center;border-radius:8px;background:var(--d-brand);color:var(--d-white);font-size:17px;font-weight:800;letter-spacing:.02em;margin-right:10px;vertical-align:middle}' +
-    'tbody tr:nth-child(even):not([style*="background"]){background:var(--d-paper3)}' +
-    '.terms{margin-top:22px;padding:13px 18px;background:var(--d-paper2);border:1.5px solid var(--d-line3);border-radius:7px;font-size:12px;line-height:1.9;color:var(--d-ink2)}' +
-    '.terms b{color:var(--d-ink);min-width:110px;display:inline-block}' +
-    '.foot{margin-top:20px;padding-top:16px;border-top:1.5px solid var(--d-line3);display:flex;justify-content:space-between;align-items:flex-end;font-size:11px;color:var(--d-muted2)}' +
-    '.sig{border:1.5px dashed var(--d-grey3);border-radius:7px;padding:22px 28px;text-align:center;min-width:180px}' +
-    '.sig-ln{border-top:1px solid var(--d-line4);margin-top:36px;padding-top:6px;font-size:11px}' +
-    '.pbt{text-align:center;margin-top:22px}' +
+    '.items{margin-top:14px;border:1px solid var(--d-line);border-radius:6px;overflow:hidden}' +
+    'th{padding:7px 9px;background:var(--d-fill);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--d-ink2);text-align:left;border-bottom:1px solid var(--d-line)}' +
+    'td{padding:7px 9px;border-bottom:1px solid var(--d-line2);vertical-align:top;font-size:11px}' +
+    'tbody tr:last-child td{border-bottom:0}' +
+    '.r{text-align:right}.c{text-align:center}.num{font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '.dsc{font-weight:700;font-size:11.5px}.sub{font-size:10px;color:var(--d-muted);margin-top:1px}' +
+    /* totals + words */
+    '.sumrow{display:flex;justify-content:space-between;gap:14px;margin-top:12px;align-items:flex-start}' +
+    '.words{flex:1;font-size:10.5px;color:var(--d-ink2);padding-top:4px}.words b{color:var(--d-ink)}' +
+    '.sumbox{width:290px;border:1px solid var(--d-line);border-radius:6px;overflow:hidden}' +
+    '.sumbox table td{padding:5px 10px;font-size:11px;border-bottom:1px solid var(--d-line2)}' +
+    '.sumbox tr.net td{background:var(--d-brand);color:var(--d-white);font-weight:700;font-size:13px;border-bottom:0;padding:8px 10px}' +
+    /* bank, terms, signature */
+    '.two{display:flex;gap:14px;margin-top:14px}' +
+    '.bank,.terms{flex:1;border:1px solid var(--d-line);border-radius:6px;padding:9px 12px;font-size:10.5px;color:var(--d-ink2);min-width:0}' +
+    '.kv{display:flex;gap:6px;margin-top:2px}.kv b{min-width:84px;color:var(--d-ink);font-weight:600}' +
+    '.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px}' +
+    '.sig{min-width:200px;text-align:center}.sig-sp{height:38px}' +
+    '.sig-ln{border-top:1px solid var(--d-ink2);padding-top:4px;font-size:10.5px;font-weight:600}.sig-co{font-size:9.5px;color:var(--d-muted)}' +
+    '.fine{font-size:9.5px;color:var(--d-muted)}' +
+    /* annexure: the components of every box, on its own page */
+    '.annex{break-before:page;page-break-before:always}' +
+    '.annex-ttl{font-size:14px;font-weight:700;color:var(--d-brand);margin-bottom:2px}' +
+    '.annex-sub{font-size:10.5px;color:var(--d-muted);margin-bottom:4px}' +
+    '.boxhdr{margin-top:12px;font-size:11.5px;font-weight:700;padding:6px 9px;background:var(--d-brand-lt);border:1px solid var(--d-line);border-bottom:0;border-radius:6px 6px 0 0}' +
+    '.boxhdr+.items{margin-top:0;border-radius:0 0 6px 6px}' +
+    '.pbt{text-align:center;margin-bottom:14px}' +
+    '.pbt button{padding:8px 24px;border:1px solid var(--d-brand);background:var(--d-brand);color:var(--d-white);border-radius:5px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}' +
+    '.pbt button.sec{background:var(--d-white);color:var(--d-brand);margin-left:8px}' +
     printBreakCss() +
-    '@media print{.pbt{display:none}.pg{padding:16px 20px}}';
+    '@media print{.pbt{display:none}.pg{padding:0;max-width:none}}';
 }
-function printCoHeader(){
+/* the letterhead: company on the left, the document title + number on the right. `right` = markup of the title block (built by the caller with esc()) */
+function printLetterhead(right){
   var logoHtml = _logoImg('print');       // png / jpeg / webp data URL only (SafeUI.logoSrc), alt text escaped
-  var nameBlock =
-    '<div class="co-name">' + (logoHtml ? '' : '<span class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</span>') + esc(CO.name || 'MY SOLAR') + '</div>' +
-    '<div class="co-info">' +
-      esc(CO.tagline || 'Solar Products & Solutions') + '<br>' +
-      esc(CO.address || '') +
-      (CO.city && CO.city !== CO.address ? ' · ' + esc(CO.city) : '') + '<br>' +
-      esc(CO.phone || '') +
-      (CO.website ? ' &nbsp;&middot;&nbsp; ' + esc(CO.website) : '') +
-      (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') +
-      (CO.upi ? '<br>UPI: ' + esc(CO.upi) : '') +
-    '</div>';
-  if (CO.logoPos === 'center')
-    return '<div class="hdr" style="flex-direction:column;align-items:center;text-align:center">' +
-      (logoHtml ? '<div style="margin-bottom:10px">' + logoHtml + '</div>' : '') + nameBlock + '</div>';
-  if (CO.logoPos === 'right') return '<div class="hdr">' + nameBlock + '<div>' + logoHtml + '</div></div>';
-  return '<div class="hdr"><div style="display:flex;align-items:center;gap:16px">' +
-    (logoHtml ? '<div style="flex-shrink:0">' + logoHtml + '</div>' : '') + '<div>' + nameBlock + '</div></div></div>';
+  var lines = [];
+  if (CO.tagline) lines.push(esc(CO.tagline));
+  var addr = [CO.address, CO.city && CO.city !== CO.address ? CO.city : '', [CO.state, CO.pin].filter(Boolean).join(' ')].filter(Boolean).map(esc).join(', ');
+  if (addr) lines.push(addr);
+  var contact = [CO.phone ? 'Phone: ' + esc(CO.phone) : '', CO.email ? esc(CO.email) : '', CO.website ? esc(CO.website) : ''].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
+  if (contact) lines.push(contact);
+  var ids = [CO.gstin ? 'GSTIN: ' + esc(CO.gstin) : '', CO.pan ? 'PAN: ' + esc(CO.pan) : ''].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
+  if (ids) lines.push(ids);
+  return '<div class="lh"><div class="lh-co">' +
+    (logoHtml ? '<div>' + logoHtml + '</div>' : '<div class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</div>') +
+    '<div><div class="co-name">' + esc(CO.name || 'MY SOLAR') + '</div>' + (lines.length ? '<div class="co-info">' + lines.join('<br>') + '</div>' : '') + '</div></div>' +
+    '<div class="doc-block">' + right + '</div></div>';
 }
-function printFooter(){
-  return '<div class="foot">' +
-      '<div>' +
-        '<div style="font-weight:700;font-size:12.5px;color:var(--d-ink2);margin-bottom:4px">' + esc(CO.name || 'MY SOLAR') + '</div>' +
-        esc(CO.address || '') + '<br>' + esc(CO.phone || '') +
-        (CO.gstin ? '<br>GSTIN: ' + esc(CO.gstin) : '') +
-        (CO.bankName ? '<br>' + esc(CO.bankName) : '') +
-        ((CO.bank || CO.ifsc) ? '<br>' + (CO.bank ? esc(CO.bank) : '') + (CO.ifsc ? (CO.bank ? ' &nbsp;|&nbsp; ' : '') + 'IFSC: ' + esc(CO.ifsc) : '') : '') +
-      '</div>' +
-      '<div class="sig">Authorised Signatory<div class="sig-ln">' + esc(CO.name || 'MY SOLAR') + '</div></div>' +
-    '</div>' +
-    '<div class="pbt">' +
-      '<button onclick="window.print()" style="padding:11px 32px;background:var(--d-brand);color:var(--d-white);border:none;cursor:pointer;border-radius:7px;font-size:14px;font-weight:700;font-family:inherit">🖨 Print / Save as PDF</button>' +
-      '&nbsp;&nbsp;' +
-      '<button onclick="window.close()" style="padding:11px 20px;background:var(--d-tint2);color:var(--d-brown2);border:1.5px solid var(--d-line5);cursor:pointer;border-radius:7px;font-size:14px;font-family:inherit">Close</button>' +
-    '</div>';
+/* a label + value line; nothing is printed when the value is empty (no "Delivery:" with nothing after it) */
+function printKv(label, value) {
+  var v = String(value === null || value === undefined ? '' : value).trim();
+  return v ? '<div class="kv"><b>' + esc(label) + '</b><span>' + esc(v) + '</span></div>' : '';
+}
+/* bank block (only when the company profile has bank details), terms block, signature, screen-only buttons */
+function printBankBlock() {
+  var rows = printKv('Bank', CO.bankName) + printKv('Account no.', CO.bank) + printKv('IFSC', CO.ifsc) + printKv('UPI', CO.upi);
+  return rows ? '<div class="bank"><div class="lbl">Bank details</div>' + rows + '</div>' : '';
+}
+function printSignature() {
+  return '<div class="sig"><div class="sig-sp"></div><div class="sig-ln">Authorised Signatory</div><div class="sig-co">For ' + esc(CO.name || 'MY SOLAR') + '</div></div>';
+}
+function printButtons() {
+  return '<div class="pbt"><button onclick="window.print()">Print / Save as PDF</button><button class="sec" onclick="window.close()">Close</button></div>';
+}
+/* the customer for the "Quotation for" box: the snapshot saved with the quote (name, firm, address, GSTIN ...), else the customer record, else the name */
+function printPartyInfo(view) {
+  var snap = view.custSnap && typeof view.custSnap === 'object' ? view.custSnap : null;
+  if (!snap || !snap.name) {
+    var c = (DB.customers || []).filter(function(x){ return String(x.name || '').trim() === String(view.customer || '').trim(); })[0];
+    if (c) snap = { name: c.name, firm: c.firm, address: c.address, city: c.city, state: c.state, pin: c.pin, gstin: c.gstin, phone: c.phone, email: c.email };
+  }
+  snap = snap || { name: view.customer || '' };
+  var name = snap.firm && snap.firm !== snap.name ? snap.firm : (snap.name || view.customer || '');
+  var contact = snap.firm && snap.firm !== snap.name ? snap.name : '';
+  var addr = [snap.address, snap.city, [snap.state, snap.pin].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return { name: name || '—', lines: [contact ? 'Attn: ' + contact : '', addr, snap.gstin ? 'GSTIN: ' + snap.gstin : '', snap.phone ? 'Phone: ' + snap.phone : '', snap.email || ''].filter(Boolean) };
 }
 
 /* The ONE place a print popup is opened and written (CEO decision 2026-10-14: document.write stays for now).
@@ -4568,34 +4594,31 @@ function printQuote(selectedIndices, includeBOMDetail, view){
   }
 
   var detailSection = includeBOMDetail ? detailHtml(boms, T) : '';
+  var party = printPartyInfo(view);
   var body =
-    '<div class="pg">' +
-    printCoHeader() +
-    '<div style="display:flex;justify-content:flex-end;align-items:flex-start;margin-bottom:20px">' +
-      '<div class="doc-block">' +
-        '<div class="doc-ttl">QUOTATION</div>' +
-        '<div class="doc-no">' + esc(view.qno) + '</div>' +
-        '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
-        '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' +
-        (partialNote ? '<div class="doc-meta" style="font-weight:700;color:var(--d-brown2)">' + esc(partialNote) + '</div>' : '') +
-      '</div>' +
+    '<div class="pg">' + printButtons() +
+    printLetterhead(
+      '<div class="doc-ttl">QUOTATION</div>' +
+      '<div class="doc-no">' + esc(view.qno) + '</div>' +
+      '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
+      (view.validity ? '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' : '') +
+      (partialNote ? '<div class="doc-meta" style="font-weight:700;color:var(--d-brand)">' + esc(partialNote) + '</div>' : '')) +
+    '<div class="parties">' +
+      '<div class="party"><div class="lbl">Quotation for</div><div class="pname">' + esc(party.name) + '</div>' +
+        party.lines.map(function(l){ return '<div class="ptxt">' + esc(l) + '</div>'; }).join('') + '</div>' +
+      '<div class="party"><div class="lbl">Project / site</div><div class="pname">' + esc(view.project || view.title || '—') + '</div>' +
+        (view.site ? '<div class="ptxt">' + esc(view.site) + '</div>' : '') + '</div>' +
     '</div>' +
-    '<div class="meta">' +
-      '<div class="mc"><div class="mc-lbl">Customer / Firm</div><div class="mc-val">' + esc(view.customer || '—') + '</div></div>' +
-      '<div class="mc"><div class="mc-lbl">Project Name</div><div class="mc-val">' + esc(view.project || '—') + '</div></div>' +
-      '<div class="mc"><div class="mc-lbl">Site / Location</div><div class="mc-val">' + esc(view.site || '—') + '</div></div>' +
-      '<div class="mc"><div class="mc-lbl">Reference No.</div><div class="mc-val">' + esc(view.qno) + ' &nbsp;&middot;&nbsp; ' + esc(fmtDate(view.date)||'') + '</div></div>' +
-    '</div>' +
-    detailSection +
-    '<div class="sec-hdr"' + (includeBOMDetail ? '' : ' style="margin-top:0"') + '>Price Summary &nbsp;/&nbsp; Quotation</div>' +
     priceTableHtml(boms, T) +
-    '<div class="terms">' +
-      '<b>Payment Terms:</b> ' + esc(view.terms) + '<br>' +
-      '<b>Delivery:</b> ' + esc(view.delivery) + '<br>' +
-      '<b>Validity:</b> ' + esc(view.validity) + '<br>' +
-      '<b>Note:</b> ' + esc(CO.noteDefault || 'All prices in INR. GST as applicable per prevailing government norms.') +
+    summaryHtml(T) +
+    '<div class="two">' + printBankBlock() +
+      '<div class="terms"><div class="lbl">Terms &amp; conditions</div>' +
+        printKv('Payment', view.terms) + printKv('Delivery', view.delivery) + printKv('Validity', view.validity) +
+        printKv('Note', CO.noteDefault || 'All prices in INR. GST as applicable per prevailing government norms.') + '</div>' +
     '</div>' +
-    printFooter() +
+    '<div class="foot"><div class="fine">' + esc(CO.name || 'MY SOLAR') + ' · Quotation ' + esc(view.qno) + '</div>' + printSignature() + '</div>' +
+    (includeBOMDetail ? '<div class="annex">' + printLetterhead('<div class="doc-ttl" style="font-size:15px">ANNEXURE</div><div class="doc-no">' + esc(view.qno) + '</div><div class="doc-meta">' + esc(party.name) + '</div>') +
+      '<div style="margin-top:12px">' + detailSection + '</div></div>' : '') +
     '</div>';
   _openPrintWindow('Quotation – ' + (view.qno == null ? '' : view.qno), printCss(), body);
 }

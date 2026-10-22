@@ -220,7 +220,7 @@ function makeEnv() {
     grabLine(app, 'const today ')
   ].join('\n'), 'app-extract');
   run([
-    "var DB = { brands: [], products: [], boms: [], prices: {}, quotes: [], customers: [], invoices: [], purchases: [], pricelists: [], activity: [], counters: { quote: 0, invoice: {} }, cats: [] };",
+    "var DB = { brands: [], products: [], boms: [], prices: {}, quotes: [], customers: [], purchases: [], pricelists: [], activity: [], counters: { quote: 0 }, cats: [] };",
     "var CO = { name: " + JSON.stringify(P1) + ", address: " + JSON.stringify(P3) + ", quotePrefx: 'Q', csvSep: ',', confirmDelete: true, dateFormat: 'DD/MM/YYYY' };",
     "var COMPANIES = [{ id: 'c1', name: 'Test Co' }], CURRENT_COMPANY_ID = 'c1', CURRENT_USER = { id: 'u1', name: 'Admin', role: 'admin' };",
     "var _uidN = 5000; function uid() { return ++_uidN; } function _seedUid() {} function log(m) { DB.activity.unshift({ msg: String(m), ts: 'now' }); }",
@@ -253,7 +253,7 @@ function makeEnv() {
       return parts.join('\n');
     },
     clearScreen: function () { Object.keys(registry).forEach(function (k) { registry[k].innerHTML = ''; }); },
-    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.invoices=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0,invoice:{}};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); run("_loadedKey = null; _loadedStamp = null; _clearTabStale();"); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
+    reset: function () { run("DB.brands=[];DB.products=[];DB.boms=[];DB.prices={};DB.quotes=[];DB.customers=[];DB.purchases=[];DB.pricelists=[];DB.activity=[];DB.counters={quote:0};DB.units=['Nos'];DB.product_cats=[];DB.bomGroups=['DCDB'];"); Object.keys(store).forEach(function (k) { delete store[k]; }); run("_loadedKey = null; _loadedStamp = null; _clearTabStale();"); toasts.length = 0; downloads.length = 0; confirms.length = 0; opened.length = 0; sb.__quotaFail = false; }
   };
   return env;
 }
@@ -497,7 +497,7 @@ function goodDb() {
     boms: [{ id: 't1', n: 'T', cat: 'DCDB', items: [{ pid: 'p1', bid: 'b1', qty: 2 }] }],
     prices: { b1_p1: 100 },
     customers: [{ id: 1, name: 'Ravi' }],
-    quotes: [], invoices: [], purchases: [], pricelists: [], bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
+    quotes: [], purchases: [], pricelists: [], bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
   };
 }
 function backupOf(db, extra) { return Object.assign({ app: 'box-estimator', format: 2, db: db }, extra || {}); }
@@ -507,7 +507,7 @@ function snapshot(env) { return JSON.stringify(canon(JSON.parse(JSON.stringify(e
 
 t('malicious ids (every record type) are rejected with a message and nothing changes', function () {
   var bad = ["');alert(1);('", '"><img src=x onerror=1>', 'a b', 'x'.repeat(65), 'a.b', '', '__proto__', 'a/b'];
-  ['brands', 'products', 'boms', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (coll) {
+  ['brands', 'products', 'boms', 'customers', 'quotes', 'purchases', 'pricelists'].forEach(function (coll) {
     bad.forEach(function (id) {
       env.reset(); seedHostile(env);
       var before = snapshot(env), db = goodDb();
@@ -521,6 +521,15 @@ t('malicious ids (every record type) are rejected with a message and nothing cha
       assertInert('import report', env.screen());
     });
   });
+});
+t('an old "invoices" list in a backup is ignored silently (even with hostile ids) and never reaches DB', function () {
+  env.reset();
+  var db = goodDb(); db.invoices = [{ id: "');alert(1);('", amount: 1 }, { id: 7, no: 'INV/1', qid: 3, amount: 5 }];
+  var res = U.validateBackup(JSON.stringify(backupOf(db)));
+  assert.ok(res.ok, res.errors.join('|')); assert.strictEqual(res.data.db.invoices, undefined);
+  assert.ok(!(res.warnings || []).some(function (w) { return /invoice/i.test(w); }), 'no warning');
+  importText(env, JSON.stringify(backupOf(db))); env.run('moOk()');
+  assert.strictEqual(env.db().invoices, undefined);
 });
 t('hostile NAMES and notes in a valid backup are stored literally; the confirm dialog and every screen stay inert', function () {
   env.reset();
@@ -638,7 +647,7 @@ t('every CSV export of customers / pricelists / masters is formula-safe', functi
 });
 
 /* ------------------------------------------------------------------ */
-console.log('backup export / import keeps the Sales trail (invoices, purchases, counters)');
+console.log('backup export / import keeps the Sales trail (purchases, counters); old invoices are ignored');
 function salesDb() {
   return {
     brands: [{ id: 'b1', n: 'Havells', cat: 'Primary', on: 1 }],
@@ -650,7 +659,7 @@ function salesDb() {
       { id: 11, qno: 'Q-0008', customer: 'Mohan', customerId: 4, status: 'Sent', final: 2000, boms: [] },
       { id: 12, qno: 'Q-0009', customer: 'Ravi', customerId: 3, status: 'bogus-status', final: 3000, boms: [] }
     ],
-    invoices: [{ id: 20, invno: 'INV/2026-27/0004', qid: 10, amount: 1000, status: 'Paid', paidAmt: 1000, date: '2026-04-10' }],
+    invoices: [{ id: 20, invno: 'INV/2026-27/0004', qid: 10, amount: 1000, status: 'Paid', paidAmt: 1000, date: '2026-04-10' }],   // an old backup: ignored on import
     purchases: [{ id: 30, qid: 10, qno: 'Q-0007', items: [] }],
     pricelists: [], counters: { quote: 9, invoice: { '2026-27': 4 } },
     bomGroups: ['DCDB'], product_cats: ['AC'], units: ['Nos']
@@ -658,47 +667,46 @@ function salesDb() {
 }
 function doImport(env, obj) { importText(env, JSON.stringify(obj)); env.run('moOk()'); }
 
-t('export contains invoices, purchases and counters (even for an empty company)', function () {
+t('export contains purchases and counters (even for an empty company) and no invoices', function () {
   env.reset();
   var b = env.run('buildBackup()');
-  assert.ok(Array.isArray(b.db.invoices) && Array.isArray(b.db.purchases) && Array.isArray(b.db.quotes));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.db.counters)), { quote: 0, invoice: {} });
+  assert.ok(Array.isArray(b.db.purchases) && Array.isArray(b.db.quotes)); assert.strictEqual(b.db.invoices, undefined);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.db.counters)), { quote: 0 });
   env.reset(); doImport(env, backupOf(salesDb()));
   b = env.run('buildBackup()');
-  assert.strictEqual(b.db.invoices.length, 1); assert.strictEqual(b.db.purchases.length, 1);
-  assert.strictEqual(b.db.counters.quote, 9); assert.strictEqual(b.db.counters.invoice['2026-27'], 4);
+  assert.strictEqual(b.db.invoices, undefined); assert.strictEqual(b.db.purchases.length, 1);
+  assert.strictEqual(b.db.counters.quote, 9); assert.strictEqual(b.db.counters.invoice, undefined);
   assert.ok(env.downloads.length >= 1);
 });
-t('import runs the Sales normaliser: statuses lowercase, inv.no, payments array, counters', function () {
+t('import runs the Sales normaliser: statuses lowercase, invoices and the invoice counter ignored', function () {
   env.reset(); doImport(env, backupOf(salesDb()));
   var d = env.db();
   assert.deepStrictEqual(d.quotes.map(function (q) { return q.status; }), ['won', 'sent', 'draft']);
-  assert.strictEqual(d.invoices[0].no, 'INV/2026-27/0004'); assert.strictEqual(d.invoices[0].invno, undefined);
-  assert.ok(Array.isArray(d.invoices[0].payments) && d.invoices[0].payments.length === 1 && d.invoices[0].payments[0].amount === 1000);
-  assert.strictEqual(d.invoices[0].paidAmt, undefined);
-  assert.strictEqual(d.invoices[0].status, 'paid');
+  assert.strictEqual(d.invoices, undefined);
   assert.strictEqual(d.purchases.length, 1);
-  assert.strictEqual(d.counters.quote, 9); assert.strictEqual(d.counters.invoice['2026-27'], 4);
+  assert.strictEqual(d.counters.quote, 9); assert.strictEqual(d.counters.invoice, undefined);
+  var db = salesDb(); db.quotes[0].status = 'Invoiced'; db.quotes[1].status = 'paid';
+  env.reset(); doImport(env, backupOf(db));
+  assert.deepStrictEqual(env.db().quotes.map(function (q) { return q.status; }), ['won', 'won', 'draft'], 'old invoiced / paid quotes read as won');
 });
-t('counters per prefix (quote + quoteBy) and per financial year survive an import; invoice counters are caught up', function () {
+t('counters per prefix (quote + quoteBy) survive an import; an invoice counter is dropped', function () {
   var db = salesDb(); db.counters = { quote: 9, quoteBy: { Q: 9, MS: 3 }, invoice: { '2026-27': 4 } };
   env.reset(); doImport(env, backupOf(db));
   var c = env.db().counters;
-  assert.strictEqual(c.quote, 9); assert.deepStrictEqual(c.quoteBy, { Q: 9, MS: 3 }); assert.strictEqual(c.invoice['2026-27'], 4);
+  assert.strictEqual(c.quote, 9); assert.deepStrictEqual(c.quoteBy, { Q: 9, MS: 3 }); assert.strictEqual(c.invoice, undefined);
   db = salesDb(); db.counters = { quote: 2, quoteBy: { Q: 2 }, invoice: { '2026-27': 1 } };
   env.reset(); doImport(env, backupOf(db));
-  assert.strictEqual(env.db().counters.invoice['2026-27'], 4, 'invoice counter caught up with INV/2026-27/0004');
   assert.strictEqual(env.run('SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, "Q").no'), 'Q-0010', 'the next quote number never reuses a number in the file');
   db = salesDb(); db.counters = { quote: 50, quoteBy: { Q: 50 }, invoice: { '2026-27': 40, '2025-26': 12 } };
   env.reset(); doImport(env, backupOf(db));
-  assert.strictEqual(env.db().counters.quote, 50); assert.strictEqual(env.db().counters.invoice['2025-26'], 12);
+  assert.strictEqual(env.db().counters.quote, 50); assert.strictEqual(env.db().counters.invoice, undefined);
   db = salesDb(); delete db.counters;
   env.reset(); doImport(env, backupOf(db));
-  assert.strictEqual(env.db().counters.invoice['2026-27'], 4);
+  assert.strictEqual(env.db().counters.invoice, undefined);
   assert.strictEqual(env.run('SalesUtils.nextQuoteNo(DB.counters.quote, DB.quotes, "Q").no'), 'Q-0010');
 });
 t('an old single quote counter is mapped to the BACKUP company prefix (quoteBy), via _ensureCounters', function () {
-  var db = salesDb(); db.quotes.forEach(function (q) { q.qno = q.qno.replace('Q-', 'EST-'); }); db.counters = { quote: 9, invoice: {} };
+  var db = salesDb(); db.quotes.forEach(function (q) { q.qno = q.qno.replace('Q-', 'EST-'); }); db.counters = { quote: 9 };
   env.reset(); doImport(env, backupOf(db, { company: { quotePrefx: 'EST' } }));
   var c = env.db().counters;
   assert.deepStrictEqual(c.quoteBy, { EST: 9 }); assert.strictEqual(c.quote, 9);
@@ -709,13 +717,13 @@ t('malformed counters are cleaned (only whole numbers; odd names dropped)', func
   var db = salesDb(); db.counters = { quote: '12', invoice: { '2026-27': 'x', '2025-26': 3.5, '2024-25': 7 }, '<img>': 5, nested: { a: 1 }, neg: -3 };
   var res = U.validateBackup(JSON.stringify(backupOf(db)));
   assert.ok(res.ok, res.errors.join('|'));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 12, invoice: { '2024-25': 7 } });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 12 });
   db.counters = { quote: 1, invoice: 5 };
   res = U.validateBackup(JSON.stringify(backupOf(db)));
   assert.ok(res.ok); assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 1 });
   db.counters = { quote: 4, quoteBy: { Q: 4, MS: '7', '<b>': 1, X: -1, Y: 1.5 }, invoice: {} };
   res = U.validateBackup(JSON.stringify(backupOf(db)));
-  assert.ok(res.ok); assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 4, quoteBy: { Q: 4, MS: 7 }, invoice: {} });
+  assert.ok(res.ok); assert.deepStrictEqual(JSON.parse(JSON.stringify(res.data.db.counters)), { quote: 4, quoteBy: { Q: 4, MS: 7 } });
   db.counters = { quote: 4, quoteBy: 'x' };
   res = U.validateBackup(JSON.stringify(backupOf(db)));
   assert.ok(res.ok); assert.strictEqual(res.data.db.counters.quoteBy, undefined);
@@ -728,10 +736,6 @@ t('colliding ids are remapped and the links follow (qid, customerId, assignedTo)
     { id: 10, qno: 'Q-0008', customer: 'Mohan', customerId: 3, status: 'won', final: 2, boms: [] },   // duplicate quote id
     { id: 12, qno: 'Q-0009', customer: 'Ravi', customerId: 3, status: 'draft', final: 3, boms: [] }
   ];
-  db.invoices = [
-    { id: 20, no: 'INV/2026-27/0001', qid: 10, qno: 'Q-0007', amount: 1, status: 'unpaid', date: '2026-04-10', payments: [] },
-    { id: 20, no: 'INV/2026-27/0002', qid: 10, qno: 'Q-0008', amount: 2, status: 'unpaid', date: '2026-04-11', payments: [] }   // duplicate invoice id, points at the 2nd quote
-  ];
   db.purchases = [{ id: 30, qid: 10, qno: 'Q-0008', items: [] }, { id: 30, qid: 10, qno: 'Q-0007', items: [] }];
   db.pricelists = [{ id: 'pl1', name: 'A', prices: {}, assignedTo: 3 }];
   var res = U.validateBackup(JSON.stringify(backupOf(db)));
@@ -739,7 +743,6 @@ t('colliding ids are remapped and the links follow (qid, customerId, assignedTo)
   var d = res.data.db;
   assert.strictEqual(new Set(d.customers.map(function (c) { return String(c.id); })).size, 2, 'customer ids unique');
   assert.strictEqual(new Set(d.quotes.map(function (c) { return String(c.id); })).size, 3, 'quote ids unique');
-  assert.strictEqual(new Set(d.invoices.map(function (c) { return String(c.id); })).size, 2, 'invoice ids unique');
   assert.strictEqual(new Set(d.purchases.map(function (c) { return String(c.id); })).size, 2, 'purchase ids unique');
   d.customers.forEach(function (c) { assert.ok(U.isSafeId(c.id)); });
   var qByNo = {}; d.quotes.forEach(function (q) { qByNo[q.qno] = q; });
@@ -747,26 +750,24 @@ t('colliding ids are remapped and the links follow (qid, customerId, assignedTo)
   assert.strictEqual(String(qByNo['Q-0007'].customerId), String(cByName['Ravi'].id));
   assert.strictEqual(String(qByNo['Q-0008'].customerId), String(cByName['Mohan'].id), 'Mohan quote follows the re-id\'d Mohan');
   assert.strictEqual(String(qByNo['Q-0009'].customerId), String(cByName['Ravi'].id));
-  assert.strictEqual(String(d.invoices[0].qid), String(qByNo['Q-0007'].id));
-  assert.strictEqual(String(d.invoices[1].qid), String(qByNo['Q-0008'].id), 'second invoice follows the re-id\'d second quote');
   assert.strictEqual(String(d.purchases[0].qid), String(qByNo['Q-0008'].id)); assert.strictEqual(String(d.purchases[1].qid), String(qByNo['Q-0007'].id));
   assert.strictEqual(String(d.pricelists[0].assignedTo), String(d.customers[0].id), 'no hint: stays with the first record');
   assert.ok(res.warnings.some(function (w) { return /re-pointed/.test(w); }));
   // and the same through the real import path
   env.reset(); doImport(env, backupOf(db));
-  assert.strictEqual(env.db().quotes.length, 3); assert.strictEqual(env.db().invoices.length, 2);
+  assert.strictEqual(env.db().quotes.length, 3);
 });
 t('link fields that are not valid ids are removed (never reach a sink); unknown quote links are warned', function () {
-  var db = salesDb(); db.invoices[0].qid = "');alert(1);('"; db.purchases[0].qid = 999; db.quotes[0].customerId = '<img src=x>';
+  var db = salesDb(); db.purchases[0].qid = 999; db.quotes[0].customerId = '<img src=x>';
   var res = U.validateBackup(JSON.stringify(backupOf(db)));
   assert.ok(res.ok, res.errors.join('|'));
-  assert.strictEqual(res.data.db.invoices[0].qid, undefined); assert.strictEqual(res.data.db.quotes[0].customerId, undefined);
+  assert.strictEqual(res.data.db.quotes[0].customerId, undefined);
   assert.ok(res.warnings.some(function (w) { return /refer to a quote that is not in this file/.test(w); }));
 });
 t('all-or-nothing: a rejected file changes nothing (data, counters, activity untouched)', function () {
   env.reset(); doImport(env, backupOf(salesDb()));
   var before = snapshot(env), cBefore = JSON.stringify(env.db().counters);
-  var bad = salesDb(); bad.invoices.push({ id: "x'y", amount: 1 });
+  var bad = salesDb(); bad.purchases.push({ id: "x'y", items: [] });
   importText(env, JSON.stringify(backupOf(bad)));
   assert.strictEqual(snapshot(env), before); assert.strictEqual(JSON.stringify(env.db().counters), cBefore);
   importText(env, '{"app":"other-app","db":{"quotes":[]}}'); assert.strictEqual(snapshot(env), before);
@@ -775,7 +776,7 @@ t('all-or-nothing: a rejected file changes nothing (data, counters, activity unt
 t('rollback: when saving the imported data fails, the previous data AND counters come back exactly', function () {
   env.reset(); doImport(env, backupOf(salesDb()));
   var before = snapshot(env), co = JSON.stringify(env.run('CO'));
-  var other = salesDb(); other.counters = { quote: 77, invoice: { '2026-27': 55 } }; other.quotes[0].qno = 'Q-0077'; other.customers = [{ id: 99, name: 'Other' }];
+  var other = salesDb(); other.counters = { quote: 77 }; other.quotes[0].qno = 'Q-0077'; other.customers = [{ id: 99, name: 'Other' }];
   importText(env, JSON.stringify(backupOf(other, { company: { name: 'Changed Co' } })));
   env.sb.__quotaFail = true;                                   // localStorage refuses every write
   env.run('moOk()');
@@ -1068,12 +1069,12 @@ t('role user and customers: may add, may change the notes of an existing custome
   asRole(env, 'admin'); env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 1);
   openUp(env);
 });
-t('page matrix: role user has no Price Matrix, Masters, Price List, Purchase, Invoices or admin pages; manager has everything but the admin pages; admin everything', function () {
+t('page matrix: role user has no Price Matrix, Masters, Price List, Purchase or admin pages; manager has everything but the admin pages; admin everything', function () {
   env.run(grabLine(APP, 'var MASTERS_PAGES')); env.run(grabFn(APP, '_pageAllowed'));
-  var pages = ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase', 'invoices', 'users', 'companies', 'settings'];
+  var pages = ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase', 'users', 'companies', 'settings'];
   var want = {
     user: ['dash', 'build', 'quotes', 'customers', 'profile'],
-    manager: ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase', 'invoices'],
+    manager: ['dash', 'build', 'quotes', 'customers', 'profile', 'price', 'masters', 'pricelist', 'purchase'],
     admin: pages
   };
   Object.keys(want).forEach(function (role) {
@@ -1095,8 +1096,8 @@ function sqEnv() {
   env.reset(); openUp(env);
   env.run([
     grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
-    grabFn(APP, 'invoiceAmountFor'), grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
-    "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function _invFor() { return null; } function _syncInv() {} function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
+    grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
+    "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
     "function _confirmDiscardBld(w, y) { if (y) y(); return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
     "function newBomEntry(n) { return { name: n, items: [] }; } ",
     "var BLD = { boms: [{ name: 'B', qty: 1, items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 100 }] }], qno: 'Q-1', date: '2026-10-14', title: 'T', customer: '', margin: 20, freight: 0, other: 0, gst: false, discount: 0, discType: 'percent', _cid: 'c1' };"
@@ -1311,7 +1312,7 @@ t('null / number / empty-object entries are dropped, counted, a copy is kept, an
     products: [null, { id: 'p1', n: 'Good prod', cat: 'AC', unit: 'Nos', on: 1 }, 7],
     boms: [null, { id: 't1', n: 'T', cat: 'DCDB', items: [null, 3, { pid: 'p1', bid: 'b1', qty: 1 }] }, { id: 't2', n: 'T2', cat: 'DCDB', items: 5 }],
     customers: [null, { id: 'c1', name: 'Cust', documents: [null, 4, { id: 'd1', name: 'doc' }] }], quotes: [null, 1, { id: 5, qno: 'Q-1', boms: [null, { name: 'x', items: [null] }] }],
-    invoices: [null], purchases: [7], pricelists: [null, { id: 'pl1', name: 'L', prices: {} }], activity: [null, { msg: 'm', ts: 't' }, 3],
+    purchases: [7], pricelists: [null, { id: 'pl1', name: 'L', prices: {} }], activity: [null, { msg: 'm', ts: 't' }, 3],
     units: ['Nos', null, 4], product_cats: ['AC', null], bomGroups: ['DCDB', {}], prices: { b1_p1: 10 }, _v: 2, _savedAt: 'T0'
   }));
   var ok = env.run('restoreDB()'); assert.strictEqual(ok, true);
@@ -1322,7 +1323,7 @@ t('null / number / empty-object entries are dropped, counted, a copy is kept, an
   assert.strictEqual(d.boms[0].items.length, 1); assert.deepStrictEqual(d.boms[1].items, []);
   assert.strictEqual(d.customers.length, 1); assert.strictEqual(d.customers[0].documents.length, 1);
   assert.deepStrictEqual(d.units, ['Nos']); assert.ok(d.product_cats.indexOf('AC') >= 0 && d.product_cats.every(function (c) { return typeof c === 'string'; }));
-  assert.deepStrictEqual(d.invoices, []); assert.deepStrictEqual(d.purchases, []);
+  assert.deepStrictEqual(d.purchases, []);
   var rep = env.run('_lastSanitised');
   assert.ok(rep && rep.dropped >= 12, 'dropped count: ' + JSON.stringify(rep));
   assert.ok(rep.copyKey && /^ms_cc1_db_corrupt_\d+$/.test(rep.copyKey), 'quarantine copy key: ' + rep.copyKey);
@@ -1362,7 +1363,8 @@ t('the dialog shows the count per entity, in the file against now', function () 
   seedMasters(env); openUp(env);
   importText(env, JSON.stringify(backupOf(goodDb())));
   var body = env.dlg().body;
-  ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'invoices', 'purchases', 'pricelists'].forEach(function (k) { assert.ok(body.indexOf('<td>' + k + '</td>') >= 0, k + ' row missing'); });
+  ['brands', 'products', 'boms', 'prices', 'customers', 'quotes', 'purchases', 'pricelists'].forEach(function (k) { assert.ok(body.indexOf('<td>' + k + '</td>') >= 0, k + ' row missing'); });
+  assert.ok(body.indexOf('<td>invoices</td>') < 0, 'no invoices row');
   assert.ok(/<th class="td-r">Now<\/th><th class="td-r">In file<\/th><th class="td-r">Change<\/th>/.test(body));
   env.run('closeMo()');
 });
