@@ -175,11 +175,7 @@ th[onclick]:hover { color: var(--o-heading); }
 .iet, .bom-t { width: 100%; border-collapse: collapse; font-size: 14px; }
 .iet td, .bom-t td { padding: 4px 4.8px; border-bottom: 1px solid var(--o-border); vertical-align: middle; }
 .iet td input:not(.form-check-input), .iet td select, .bom-t td input:not(.form-check-input), .bom-t td select, .pm-table input[type=number] {
-  width: 100%; min-height: 0; padding: 2px 4px; font-size: 14px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--o-text); box-shadow: none; }
-.iet td input:not([type=checkbox]):not([type=radio]):not([type=range]), .bom-t td input:not([type=checkbox]):not([type=radio]):not([type=range]) {
-  min-height: 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; box-shadow: none; }
-.iet td input:hover:not([type=checkbox]):not([type=radio]):not([type=range]), .iet td select:hover, .bom-t td input:hover:not([type=checkbox]):not([type=radio]):not([type=range]), .bom-t td select:hover, .pm-table input[type=number]:hover:not([type=checkbox]):not([type=radio]):not([type=range]) { border-bottom-color: var(--o-border-input); }
-.iet td input:focus:not([type=checkbox]):not([type=radio]):not([type=range]), .iet td select:focus, .bom-t td input:focus:not([type=checkbox]):not([type=radio]):not([type=range]), .bom-t td select:focus, .pm-table input[type=number]:focus:not([type=checkbox]):not([type=radio]):not([type=range]) { border-bottom-color: var(--odoo-link); box-shadow: none; }
+  width: 100%; font-size: 14px; color: var(--o-text); }   /* the box itself (border, background, hover, focus) comes from css/entry-boxes.css */
 .iet td.td-r { text-align: right; }
 .bom-row-no { width: 30px; text-align: center; color: var(--o-text3); font-size: 12px; }
 

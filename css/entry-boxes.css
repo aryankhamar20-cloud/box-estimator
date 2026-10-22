@@ -1,0 +1,55 @@
+/* Data-entry fields are clear BOXES (owner decision 2026-10-22, same as Sales release c684f00).
+   Problem: users could not see WHERE to type: the app drew inputs as a thin bottom line that reads as plain text.
+   Rules: every fillable control (text, number, date, e-mail, tel, password, select, textarea; NOT checkbox, radio, range, file, hidden, buttons) is a box:
+   1px border, light background, radius, padding 6px 8px, package input height; darker border on hover, teal focus ring, red border when invalid,
+   dimmed but still boxed when disabled. Read-only and calculated values stay plain text (no border). Blocks where people type get a faint teal band
+   with a 3px accent on the left; calculated blocks (totals, scores) stay plain. Inside list tables the box does not make rows taller.
+   Tokens only (var(--odoo-*)), no raw colours, no !important. Loaded LAST (index.html) so it wins over the older flat-line rules.
+   Not boxed on purpose: the search boxes of the control panels (their frame is the box), the login screens (already .form-control boxes). */
+
+/* ── the box ─────────────────────────────────────────────────────────────── */
+:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=color], [readonly], .o_auth *, .o_searchview *, .osb-wrap *)) {
+  box-sizing: border-box; height: var(--odoo-input-h); min-height: var(--odoo-input-h); padding: 6px 8px;
+  border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); background-color: var(--odoo-light);
+  box-shadow: none; line-height: 1.4;
+}
+:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=color], [readonly], .o_auth *, .o_searchview *, .osb-wrap *)):hover:not(:disabled) {
+  border-color: var(--odoo-gray-500);
+}
+:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=color], [readonly], .o_auth *, .o_searchview *, .osb-wrap *)):focus {
+  border-color: var(--odoo-focus-border); box-shadow: var(--odoo-focus-ring); outline: 0;
+}
+:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=color], [readonly], .o_auth *, .o_searchview *, .osb-wrap *)).is-invalid {
+  border-color: var(--odoo-danger);
+}
+:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=color], [readonly], .o_auth *, .o_searchview *, .osb-wrap *)):disabled {
+  border-color: var(--odoo-gray-300); background-color: var(--odoo-gray-100); opacity: .65; cursor: not-allowed;
+}
+/* a textarea grows with its text */
+textarea:not(:is([readonly], .o_auth *)) { height: auto; min-height: 52px; resize: vertical; }
+/* selects keep their arrow inside the box */
+select:not(:is([readonly], .o_auth *, .status-select)) { padding-right: 24px; background-position: right 8px center; }
+/* the status choice of a quote row is a coloured chip with a dropdown: it keeps its tint, and gets a frame so it reads as a choice */
+select.status-select { border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
+
+/* ── inside list tables the box overlaps the cell padding by the difference, so rows stay at the package height ───────────────────────────── */
+table td :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden], [readonly], .o_searchview *, .osb-wrap *)) {
+  margin: calc((23.7px - var(--odoo-input-h)) / 2) 0;
+}
+
+/* ── "fill here": a faint teal band with a 3px accent where people type ─────────────────────────────────────────────────────────────────── */
+.mo-field-row:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
+.card-body:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=hidden], [readonly]))),
+.gr2.g2:has(> div > :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
+.gr3.g2:has(> div > :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
+.modal-body > div:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=hidden], [readonly]))),
+.o_card:has(#qs-t) {
+  background: color-mix(in srgb, var(--odoo-teal-tint) 35%, var(--odoo-light));
+  border-left: 3px solid var(--odoo-focus-border); border-radius: var(--odoo-radius); padding: 8px 12px;
+}
+/* table cells that hold a field */
+td:has(> :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
+td:has(> .flex > :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))) {
+  background: color-mix(in srgb, var(--odoo-teal-tint) 35%, var(--odoo-light));
+}
+@media print { :is(input, select, textarea) { border-color: transparent; } .mo-field-row, .card-body, td { background: none; border-left: 0; } }
