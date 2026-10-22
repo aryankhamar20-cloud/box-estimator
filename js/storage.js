@@ -364,6 +364,7 @@ function restoreDB() {
     if (listKeys.indexOf(k) >= 0) { if (Array.isArray(snap[k])) DB[k] = snap[k]; }
     else if (k === 'prices') { if (_isPlain(snap.prices)) DB.prices = snap.prices; }
     else if (k === 'customBoms' || k === 'brands_custom') { /* legacy, handled below */ }
+    else if (k === 'invoices') { /* invoicing was removed: an old stored blob's invoices are left out (the next save drops them) */ }
     else DB[k] = snap[k];                                  // unknown fields (counters, ...) stay untouched
   });
   if (legacy) {

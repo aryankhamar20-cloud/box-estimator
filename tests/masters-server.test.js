@@ -443,30 +443,32 @@ t('settings: CO is filled from the server (0 % GST is valid), Save Profile sends
     });
   });
 });
-t('settings: the new fields (invoice / PO prefix, due days, user discount limit, validity days, default discount, GST default) are read and written; display preferences stay in the browser, not on the server', function () {
+t('settings: the new fields (PO prefix, user discount limit, validity days, default discount, GST default) are read and written; display preferences stay in the browser, not on the server', function () {
   return resetMock().then(function () { return signIn('admin'); }).then(function (E) {
     E.run('PAGE = "profile"');
-    E.run('CO.invoicePrefix = "TAX-1"; CO.poPrefix = "PO"; CO.invoiceDueDays = 45; CO.maxDiscountPctUser = 7.5; CO.validityDays = 60; CO.validityDefault = "60 Days"; CO.defaultDisc = 2; CO.gstDefaultOn = false; CO.dateFormat = "YYYY-MM-DD"');
+    E.run('CO.poPrefix = "PO-X"; CO.maxDiscountPctUser = 7.5; CO.validityDays = 60; CO.validityDefault = "60 Days"; CO.defaultDisc = 2; CO.gstDefaultOn = false; CO.dateFormat = "YYYY-MM-DD"');
     return E.run('MastersSrv.saveProfile()').then(function (okk) {
       eq(okk, true);
       var s = M.state().data[1].settings;
-      eq([s.invoice_prefix, s.invoice_due_days, s.max_discount_pct_user, s.validity_days, s.default_discount_pct, s.gst_default_on], ['TAX-1', 45, 7.5, 60, 2, false]);
+      eq([s.po_prefix, s.max_discount_pct_user, s.validity_days, s.default_discount_pct, s.gst_default_on], ['PO-X', 7.5, 60, 2, false]);
+      ok(!('invoice_prefix' in s) && !('invoice_due_days' in s), 'no invoice settings on the server');
       ok(!('dateFormat' in s) && !('date_format' in s), 'display preferences are not sent');
       E.run('persistCO()');
       ok(/YYYY-MM-DD/.test(E.store['ms_c1_ui'] || ''), 'saved in the browser under the _ui key'); ok(!E.store['ms_c1_co'], 'the old profile blob is not written');
-      E.run('CO.invoicePrefix = "-bad-"');
+      E.run('CO.poPrefix = "-bad-"');
       return E.run('MastersSrv.saveProfile()');
-    }).then(function (okk) { eq(okk, false, 'prefix rule'); eq(M.state().data[1].settings.invoice_prefix, 'TAX-1'); });
+    }).then(function (okk) { eq(okk, false, 'prefix rule'); eq(M.state().data[1].settings.po_prefix, 'PO-X'); });
   });
 });
 t('Company Profile page in server mode: the server-only fields are drawn (escaped), local mode draws none of them', function () {
   return resetMock().then(function () { return signIn('admin'); }).then(function (E) {
-    E.run('CO.state = "<b>Guj</b>"; CO.invoicePrefix = "TX"');
+    E.run('CO.state = "<b>Guj</b>"');
     var h = E.run('rProfile()');
-    ok(/id="co-ipfx"/.test(h) && /id="co-due-days"/.test(h) && /id="co-gst-on"/.test(h) && /id="co-pan"/.test(h), 'server-only fields');
+    ok(/id="co-popfx"/.test(h) && /id="co-gst-on"/.test(h) && /id="co-pan"/.test(h), 'server-only fields');
+    ok(!/co-ipfx|co-due-days|[Ii]nvoice/.test(h), 'no invoice prefix / due days fields');
     ok(h.indexOf('<b>Guj') < 0 && h.indexOf('&lt;b&gt;Guj') >= 0, 'escaped');
     var E2 = makeEnv(); E2.run('Store.reset(); Store.init({ mode: "local" }); CURRENT_USER = {id:"u", role:"admin", name:"A"};');
-    ok(!/co-ipfx|co-gst-on/.test(E2.run('rProfile()')), 'local mode unchanged');
+    ok(!/co-popfx|co-gst-on/.test(E2.run('rProfile()')), 'local mode unchanged');
   });
 });
 t('bank on the profile: two fields (bank name -> bank_name, account / UPI -> bank_account, 40 chars), printed on two lines; an older single "bank" value becomes the bank name in local mode', function () {
@@ -475,8 +477,8 @@ t('bank on the profile: two fields (bank name -> bank_name, account / UPI -> ban
     return E.run('MastersSrv.saveProfile()').then(function (okk) {
       eq(okk, true); var s = M.state().data[1].settings;
       eq([s.bank_name, s.bank_account, s.ifsc], ['HDFC Bank, Limbdi', 'A/C 123456789', 'HDFC0001234']);
-      var f = E.run('printFooter()');
-      ok(f.indexOf('HDFC Bank, Limbdi<br>A/C 123456789 &nbsp;|&nbsp; IFSC: HDFC0001234') >= 0, f);
+      var f = E.run('printBankBlock()');   // the print redesign replaced printFooter: one labelled line per bank field
+      ok(f.indexOf('<span>HDFC Bank, Limbdi</span>') >= 0 && f.indexOf('<span>A/C 123456789</span>') >= 0 && f.indexOf('<span>HDFC0001234</span>') >= 0, f);
       var pf = E.run('rProfile()'); ok(pf.indexOf('id="co-bankname"') >= 0 && pf.indexOf('Account No. / UPI') >= 0);
       E.run('CO.bank = new Array(42).join("9")');
       return E.run('MastersSrv.saveProfile()');

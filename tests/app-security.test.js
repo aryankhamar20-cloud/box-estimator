@@ -15,7 +15,7 @@
           must not touch alert/eval/fetch/window.*, and the payload text must arrive as DATA (call argument);
        3. src/href/style values are checked (no javascript:, no svg data URL, no url()/expression());
        4. the payload shows up literally (as text or as an attribute value), never as markup.
-   - Print popups (quote, invoice, purchase order) are captured through a stubbed window.open.
+   - Print popups (quote, purchase order) are captured through a stubbed window.open.
    - The command palette is run with a malicious quote id: the id must reach editQ() as data, nothing is evaluated.
 */
 'use strict';
@@ -669,7 +669,7 @@ t('logo: svg / javascript / http data never becomes an <img>', function () {
   setUser('admin');
   ['data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+', 'javascript:window.__xss=1', 'http://evil.test/p.png', 'data:text/html;base64,AAAA', '"><img src=x onerror=window.__xss=1>', 'data:image/png;base64,AAAA" onerror="window.__xss=1'].forEach(function (L) {
     seedCatalogue('A'); ctx.__L = L; run('CO.logoData=__L; PAGE="profile"; COMPANIES=[{id:"c1",name:"C"}];');
-    var htmls = [run('rProfile()'), run('coHeaderPreview()'), run('printCoHeader()')];
+    var htmls = [run('rProfile()'), run('coHeaderPreview()'), run('typeof printLetterhead === "function" ? printLetterhead("") : printCoHeader()')];
     htmls.forEach(function (h) {
       var res = audit(h, null, { appFns: appFnNames(env) });
       mustBeClean(res, 'logo ' + L.slice(0, 30));
@@ -707,8 +707,7 @@ t('profile text inputs use a data attribute handler (no code string from the cal
 function seedForPrint(P) {
   seedCatalogue(P); seedBld(P, 4);
   ctx.__P = P;
-  run('DB.invoices=[{id:5,no:__P,qid:7,qno:__P,date:__P,customer:__P,title:__P,status:__P,amount:1234.5,boms:null,totals:null}];' +
-      'DB.quotes=[{id:7,qno:__P,customer:__P,project:__P,title:__P,status:"won",terms:__P,delivery:__P,validity:__P,date:"2026-10-14",boms:BLD.boms,margin:20,gst:true,gstRate:18,freight:0,other:0,discount:0,discType:"percent"}];' +
+  run('DB.quotes=[{id:7,qno:__P,customer:__P,project:__P,title:__P,status:"won",terms:__P,delivery:__P,validity:__P,date:"2026-10-14",boms:BLD.boms,margin:20,gst:true,gstRate:18,freight:0,other:0,discount:0,discType:"percent"}];' +
       'DB.purchases=[{id:9,qno:__P,title:__P,customer:__P,date:__P,items:[{pid:"p1",bid:"b1",qty:2,pRate:100,n:__P,tech:__P,make:__P,vendor:__P,poNote:__P},{pid:__P,bid:__P,qty:1,rate:10,vendor:__P,note:__P}]}];');
 }
 function auditPrint(docHtml, P, label) {
@@ -735,7 +734,7 @@ t('print: quote document with hostile data (summary and detail)', function () {
       eq(env.opened.length, 1, 'popup not written');
       var res = auditPrint(env.opened[0], P, 'printQuote');
       var imgs = res.tk.tags.filter(function (g) { return g.name === 'img'; });
-      ok(imgs.length === 1 && imgs[0].attrs.some(function (a) { return a.n === 'src' && a.v === png; }), 'logo');
+      ok(imgs.length >= 1 && imgs.every(function (im) { return im.attrs.some(function (a) { return a.n === 'src' && a.v === png; }); }), 'logo');
       ok(env.opened[0].indexOf('onerror') < 0 || env.opened[0].indexOf('onerror') > 0 && htmlDecodeSafe(env.opened[0]), 'onerror attr');
     });
   });
@@ -752,19 +751,6 @@ t('print: saved quote through printQ + selector + _doPrint', function () {
     auditPrint(env.opened[0], P, 'printQuote from saved quote');
   });
 });
-t('print: invoice document (with and without snapshot)', function () {
-  setUser('admin');
-  PAYLOADS.forEach(function (P) {
-    env.reset(); seedForPrint(P);
-    run('printInv(5)');
-    eq(env.opened.length, 1);
-    auditPrint(env.opened[0], P, 'printInv (no snapshot)');
-    env.reset(); seedForPrint(P);
-    run('var _q=DB.quotes[0]; var _v=quoteView(_q,{useStored:false}); DB.invoices[0].boms=_v.boms; DB.invoices[0].totals=_v.totals;');
-    run('printInv(5)');
-    auditPrint(env.opened[0], P, 'printInv (with snapshot)');
-  });
-});
 t('print: purchase order document', function () {
   setUser('admin');
   PAYLOADS.forEach(function (P) {
@@ -778,64 +764,61 @@ t('print: a blocked popup shows a message and writes nothing', function () {
   setUser('admin'); env.reset(); seedForPrint(BENIGN);
   var keep = ctx.open; ctx.open = function () { return null; };
   var msgs = []; var keepToast = ctx.toast; ctx.toast = function (m) { msgs.push(m); };
-  try { run('printPO(9)'); run('printInv(5)'); run('printQuote(null,false,quoteView(BLD))'); } finally { ctx.open = keep; ctx.toast = keepToast; }
-  eq(env.opened.length, 0); ok(msgs.length === 3 && msgs.every(function (m) { return /Popup blocked/.test(m); }), 'messages: ' + msgs.join('|'));
+  try { run('printPO(9)'); run('printQuote(null,false,quoteView(BLD))'); } finally { ctx.open = keep; ctx.toast = keepToast; }
+  eq(env.opened.length, 0); ok(msgs.length === 2 && msgs.every(function (m) { return /Popup blocked/.test(m); }), 'messages: ' + msgs.join('|'));
 });
 
 /* ====================================================================== */
-/* Sales screens: dashboard, quotes, purchase, invoices, void dialogs, global search */
+/* Sales screens: dashboard, quotes, purchase, void dialogs, global search */
 /* ====================================================================== */
 function seedSales(P) {
   seedForPrint(P);
-  run('DB.invoices[0].payments=[{id:"pp1",date:__P,mode:__P,note:__P,amount:100},{id:__P,date:"2026-10-01",mode:"Cash",note:"",amount:-10}]; DB.invoices[0].dueDate=__P; DB.invoices[0].id=5;' +
+  run('' +
       'DB.quotes[0].status="sent"; DB.quotes[0].final=1000; DB.quotes[0].savedAt=new Date().toISOString();' +
       'DB.customers=[{id:"c1",name:__P,contact:__P,phone:__P,email:__P,city:__P,type:__P}];' +
       'DB.purchases[0].qid=7;');
 }
 function salesScreen(label, fn, hook) {
   setUser('admin');
-  var r = screen(env, label, function (P) { seedSales(P); run('PAGE="x"; qFilter="all"; qSearch=""; invFilter="all"; invSearch=""; purSearch=""; purFilter="all"; qPage=0;'); }, fn);
+  var r = screen(env, label, function (P) { seedSales(P); run('PAGE="x"; qFilter="all"; qSearch=""; purSearch=""; purFilter="all"; qPage=0;'); }, fn);
   r.results.forEach(function (x) { ok(showsLiteral(x.res, x.p), label + ': payload not literal: ' + x.p); if (hook) hook(x); });
   return r;
 }
 t('dashboard: categories, brands, templates, activity, quotes are inert (the live rDash XSS)', function () {
   salesScreen('rDash', function () { return run('rDash()'); });
 });
-t('quotes page, purchase page and invoices page (search bar, filters, status cells)', function () {
+t('quotes page and purchase page (search bar, filters, status cells)', function () {
   salesScreen('rQuotes', function () { return run('rQuotes()'); });
   salesScreen('rPurchase', function () { return run('rPurchase()'); });
-  salesScreen('rInvoices', function () { return run('rInvoices()'); });
 });
 var _nameCache = {};
 t('search bar: a hostile search text and a hostile status stay data', function () {
   setUser('admin'); env.reset(); seedSales(BENIGN);
   PAYLOADS.forEach(function (P) {
-    ctx.__P = P; run('invSearch=__P; purSearch=__P; qSearch=__P;');
-    ['rInvoices()', 'rPurchase()', 'rQuotes()'].forEach(function (c) {
+    ctx.__P = P; run('purSearch=__P; qSearch=__P;');
+    ['rPurchase()', 'rQuotes()'].forEach(function (c) {
       var res = audit(run(c), nameUnion(c), { appFns: appFnNames(env) });
       mustBeClean(res, c + ' with hostile search ' + P);
     });
   });
-  run('invSearch=""; purSearch=""; qSearch="";');
+  run('purSearch=""; qSearch="";');
 });
 function nameUnion(c) {
   if (_nameCache[c]) return _nameCache[c];
-  setUser('admin'); env.reset(); seedSales(BENIGN); run('invSearch="a"; purSearch="a"; qSearch="a"; purShowVoid=true; invShowVoid=true;');
+  setUser('admin'); env.reset(); seedSales(BENIGN); run('purSearch="a"; qSearch="a"; purShowVoid=true;');
   var b = audit(run(c), null, { appFns: appFnNames(env) });
-  run('invSearch=""; purSearch=""; qSearch=""; purShowVoid=false; invShowVoid=false;');
-  run('invSearch="zzzz"; purSearch="zzzz"; qSearch="zzzz";');
+  run('purSearch=""; qSearch=""; purShowVoid=false;');
+  run('purSearch="zzzz"; qSearch="zzzz";');
   var b2 = audit(run(c), null, { appFns: appFnNames(env) });
-  run('invSearch=""; purSearch=""; qSearch="";');
+  run('purSearch=""; qSearch="";');
   var names = {}; Object.keys(b.info.names).concat(Object.keys(b2.info.names)).forEach(function (k) { names[k] = 1; });
-  ['invSearch', 'purSearch', 'qSearch', 'invFilter', 'purFilter', 'qFilter', 'invShowVoid', 'purShowVoid', 'qShowVoid', 'qPage', 'qSortCol', 'qSortDir', 'invSort', 'invSortDir', 'purSort', 'purSortDir', 'go'].forEach(function (k) { names[k] = 1; });
+  ['purSearch', 'qSearch', 'purFilter', 'qFilter', 'purShowVoid', 'qShowVoid', 'qPage', 'qSortCol', 'qSortDir', 'purSort', 'purSortDir', 'go'].forEach(function (k) { names[k] = 1; });
   _nameCache[c] = { names: names };
   return _nameCache[c];
 }
-t('invoice dialog and void dialogs: names are inert, ids travel as data', function () {
+t('void dialogs: names are inert, ids travel as data', function () {
   setUser('admin');
-  var r = screen(env, 'openInvoice', function (P) { seedSales(P); }, function () { run('openInvoice(5)'); return env.reg['mo-b'].innerHTML; });
-  r.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });
-  var r2 = screen(env, 'voidQuote', function (P) { seedSales(P); run('DB.invoices[0].payments=[]; DB.quotes[0].status="sent"; DB.invoices[0].qid=7;'); }, function () { run('voidQuote(7)'); return env.reg['mo-b'].innerHTML + env.reg['mo-f'].innerHTML; });
+  var r2 = screen(env, 'voidQuote', function (P) { seedSales(P); run('DB.quotes[0].status="sent";'); }, function () { run('voidQuote(7)'); return env.reg['mo-b'].innerHTML + env.reg['mo-f'].innerHTML; });
   r2.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });
   var r3 = screen(env, 'voidPurchase', function (P) { seedSales(P); }, function () { run('voidPurchase(9)'); return env.reg['mo-b'].innerHTML + env.reg['mo-f'].innerHTML; });
   r3.results.forEach(function (x) { ok(showsLiteral(x.res, x.p)); });

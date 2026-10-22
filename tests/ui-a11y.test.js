@@ -130,7 +130,6 @@ function seed(P) {
       '{id:"q1",qno:"Q-0001",customer:__L,project:__L,title:__L,status:"draft",date:"2026-10-14",boms:BLD.boms,margin:20,gst:true,gstRate:18,freight:0,other:0,discount:0,discType:"percent",validity:"30 days",notes:[{text:"hello",author:"A",ts:"2026-10-14T10:30:00"}]},' +
       '{id:"q2",qno:"Q-0002",customer:__P,project:"p",title:__P,status:"won",date:"2026-10-13",boms:BLD.boms,margin:20,gst:true,gstRate:18,freight:0,other:0,discount:0,discType:"percent"},' +
       '{id:"q3",qno:"Q-0003",customer:"Plain",project:"p",title:"t",status:"void",date:"2026-10-12",boms:BLD.boms,margin:20}];' +
-    'DB.invoices=[{id:"i1",no:"INV/2026-27/0001",qid:"q2",qno:"Q-0002",date:"2026-10-14",dueDate:"2026-10-28",customer:__L,title:__L,status:"unpaid",amount:1234.5,payments:[]}];' +
     'DB.purchases=[{id:"u1",qno:"Q-0002",qid:"q2",title:__L,customer:__L,date:"2026-10-14",items:[{pid:"p1",bid:"b1",qty:2,pRate:100,n:__P},{pid:"p2",bid:"b2",qty:1,rate:10}]}];' +
   '})()');
 }
@@ -165,7 +164,7 @@ t('quotes list: phone card rows, row opens the quote, actions as icons and as a 
   tags(h, 'button').forEach(function (b) { if (hasClass(b, 'xs')) ok(attr(b, 'aria-label'), 'icon button without a name: ' + b); });
   ok(/shell\.js/.test('shell.js') && /closest\('tr\[data-qid\]'\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'shell.js'), 'utf8')), 'delegated row click missing in shell.js');
 });
-t('long and hostile names: ellipsis + title tooltip, escaped (quotes, invoices, dashboard, purchase)', function () {
+t('long and hostile names: ellipsis + title tooltip, escaped (quotes, dashboard, purchase)', function () {
   seed(HOSTILE);
   var q = page('rQuotes()');
   ok(q.indexOf(HOSTILE) < 0 && q.indexOf('<img src=x') < 0, 'raw payload in the quotes page');
@@ -176,8 +175,6 @@ t('long and hostile names: ellipsis + title tooltip, escaped (quotes, invoices, 
   var d = page('rDash()');
   ok(d.indexOf('title="' + LONG + '"') >= 0, 'dashboard recent quotes: no tooltip');
   ok(d.indexOf('<img src=x') < 0, 'raw payload on the dashboard');
-  var i = page('rInvoices()');
-  ok(i.indexOf('title="' + LONG + '"') >= 0 && /class="ell cr-cu"/.test(i), 'invoices: no tooltip / ellipsis');
   var p = page('rPurchase()');
   ok(p.indexOf('<img src=x') < 0 && /table class="mod-table cards pur-items o_list_table"/.test(p), 'purchase card rows / escaping');
 });
@@ -197,7 +194,7 @@ t('dashboard: KPI, pipeline and chart tiles are keyboard links; chart data table
 });
 t('one purple primary (.btn-primary) per page, counting the control-panel buttons; the dashboard has no Backup / Restore / CSV', function () {
   seed('Customer');
-  var pages = { dash: 'rDash()', quotes: 'rQuotes()', invoices: 'rInvoices()', purchase: 'rPurchase()' };
+  var pages = { dash: 'rDash()', quotes: 'rQuotes()', purchase: 'rPurchase()' };
   Object.keys(pages).forEach(function (pg) {
     var n = countClass(page(pages[pg]), 'btn-primary') + countClass(toolbar(pg), 'btn-primary');
     ok(n <= 1, pg + ' has ' + n + ' purple buttons');
@@ -219,9 +216,8 @@ t('every clickable element is keyboard reachable: a native control, or tabindex=
   run('COMPANIES=[{id:\"c1\",name:\"C\"}]; USERS=[{id:\"u1\",name:\"Admin\",role:\"admin\",pin:\"\",companyIds:[\"c1\"]}]; CURRENT_COMPANY_ID=\"c1\";');
   var native = /^(button|a|input|select|textarea|summary|label|option)$/i;
   var htmls = {};
-  ['rDash()', 'rQuotes()', 'rInvoices()', 'rPurchase()', 'rManageUsers()', 'rManageCompanies()'].forEach(function (c) { htmls[c] = page(c); });
+  ['rDash()', 'rQuotes()', 'rPurchase()', 'rManageUsers()', 'rManageCompanies()'].forEach(function (c) { htmls[c] = page(c); });
   [1, 2, 3, 4].forEach(function (st) { run('BLD.step=' + st + '; PAGE=\"build\"'); htmls['rBuild step ' + st] = page('rBuild()'); });
-  run('PAGE=\"invoices\"'); htmls.filterMenu = page('rInvoices()');
   Object.keys(htmls).forEach(function (k) {
     (htmls[k].match(/<[a-z0-9]+\s[^>]*\sonclick="[^"]*"[^>]*>/gi) || []).forEach(function (tg) {
       var name = /^<([a-z0-9]+)/i.exec(tg)[1]; clickable++;
@@ -254,20 +250,14 @@ t('dates follow the company date format in lists, dialogs, notes and the share t
   seed('Customer');
   var q = page('rQuotes()');
   ok(q.indexOf('>10/14/2026<') >= 0, 'quotes list date'); ok(q.indexOf('>2026-10-14<') < 0, 'ISO date shown in quotes list');
-  var i = page('rInvoices()');
-  ok(i.indexOf('10/14/2026') >= 0 && i.indexOf('10/28/2026') >= 0, 'invoice date / due date'); ok(!/>2026-10-1\d</.test(i) && !/>2026-10-28</.test(i), 'ISO in invoices list');
   var p = page('rPurchase()'); ok(p.indexOf('10/14/2026') >= 0 && !/ · 2026-10-14/.test(p), 'purchase date');
   var d = page('rDash()'); ok(/Quote Pipeline<\/div>\s*<div class="card-hdr-sub">\d\d\/\d\d\/\d{4}</.test(d), 'dashboard date uses fmtDate');
   eq(page('fmtDateTime("2026-10-14T10:30:00").slice(0,10)'), '10/14/2026', 'notes date');
-  run('openInvoice("i1")'); var mo = env.reg['mo-b'].innerHTML;
-  ok(mo.indexOf('10/14/2026') >= 0 && mo.indexOf('Invoice date') >= 0, 'invoice dialog date');
-  var inp = tags(mo, 'input').filter(function (x) { return attr(x, 'type') === 'date'; })[0];
-  ok(inp && attr(inp, 'value') === '2026-10-28', 'due date input keeps ISO');
   var csv = page('(function(){var r=[];return String(DB.quotes[0].date);})()'); eq(csv, '2026-10-14', 'stored date is ISO');
 });
 t('no emoji or dingbat glyph in the templates (print windows excluded)', function () {
   // static: every function of app.js / shell.js / index.html except the print documents
-  var skip = { printPO: 1, _printPODoc: 1, printInv: 1, _printInvDoc: 1, printQuote: 1, printQ: 1, printCss: 1, printCoHeader: 1, printFooter: 1, _openPrintWindow: 1, printWithBOMSelector: 1, _doPrint: 1, cloneQuote: 1 };
+  var skip = { printPO: 1, _printPODoc: 1, printQuote: 1, printQ: 1, printCss: 1, printCoHeader: 1, printFooter: 1, _openPrintWindow: 1, printWithBOMSelector: 1, _doPrint: 1, cloneQuote: 1 };
   ['app.js', 'shell.js'].forEach(function (f) {
     var lines = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').split('\n'), fn = '', bad = [];
     lines.forEach(function (l, i) {
@@ -279,7 +269,7 @@ t('no emoji or dingbat glyph in the templates (print windows excluded)', functio
   ok(!EMOJI.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), 'index.html has a glyph');
   // rendered
   seed('Customer');
-  ['rDash()', 'rQuotes()', 'rInvoices()', 'rPurchase()', 'rExpiryAlerts()', 'rActivityLog()', 'rManageUsers()'].forEach(function (c) { ok(!EMOJI.test(page(c)), c + ' renders a glyph'); });
+  ['rDash()', 'rQuotes()', 'rPurchase()', 'rExpiryAlerts()', 'rActivityLog()', 'rManageUsers()'].forEach(function (c) { ok(!EMOJI.test(page(c)), c + ' renders a glyph'); });
   [1, 2, 3, 4].forEach(function (st) { run('BLD.step=' + st); var wh = page('rBuild()'); var gm = EMOJI.exec(wh); ok(!gm, 'wizard step ' + st + ' renders a glyph: ' + (gm ? JSON.stringify(wh.slice(Math.max(0, gm.index - 60), gm.index + 10)) : '')); });
   run('showActivityLog()'); ok(env.reg['mo-h'].textContent === 'Activity Log', 'activity log title: "' + env.reg['mo-h'].textContent + '"');
   ['showHowTo()', 'showKeyboardShortcuts()', 'showQuickRef()'].forEach(function (c) { run(c); ok(!EMOJI.test(env.reg['mo-b'].innerHTML), c + ' renders a glyph'); ok(!/^\s/.test(env.reg['mo-h'].textContent), 'dialog title starts with a blank'); });
@@ -300,7 +290,6 @@ t('breadcrumbs are hierarchical: Home / Section / Page / Record, the current lev
   var trail = function (pg) { return JSON.parse(JSON.stringify(run('window._bcTrail("' + pg + '")'))).map(function (x) { return x.label; }).join(' / '); };
   eq(trail('dash'), '', 'dashboard: no breadcrumb');
   eq(trail('quotes'), 'Home / Estimates');
-  eq(trail('invoices'), 'Home / Sales');
   eq(trail('purchase'), 'Home', 'a page that is its own menu entry has no section');
   run('PAGE="build"; BLD._origId="q1"');
   eq(trail('build'), 'Home / Estimates / Quotes', 'editing a saved quote: the quote number is the title');

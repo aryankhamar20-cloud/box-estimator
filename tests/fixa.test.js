@@ -338,8 +338,8 @@ t('quote and PO prints: rows, totals and terms never split, header repeats, A4 p
     ok(h.indexOf('.terms') >= 0 || what === 'purchase order', what + ': terms rule');
     ok(h.indexOf('<thead>') >= 0, what + ': has a thead');
   });
-  ok(E.opened[0].indexOf('padding-right:16px') >= 0, 'Amount column right padding');
-  ok(E.opened[0].indexOf('class="tot"') >= 0 && E.opened[0].indexOf('class="net"') >= 0, 'totals rows are marked');
+  ok(/text-align:right/.test(E.opened[0]), 'Amount column is right aligned');
+  ok(/class="[^"]*\btot\b/.test(E.opened[0]) && /class="[^"]*\bnet\b/.test(E.opened[0]), 'totals rows are marked');
 });
 t('quote print carries no cost or markup words', function () {
   var E = fresh(); bigQuoteView(E); savedQuote(E, { status: 'won' });

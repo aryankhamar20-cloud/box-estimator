@@ -162,10 +162,10 @@ t('switchCompany resets list filters and selections (resetPageState)', function 
   var E = fresh();
   E.run('go = function () {}; persistDB = function () { return true; }; restoreDB = function () {}; persistCO = function () { return true; };');
   asUser(E, 'ua');
-  E.run('pmFilter="x"; pmBrand="b"; _plFilter="y"; _plCat="c"; _plBrand="b"; _plPriceMin="1"; _plPriceMax="9"; _plSel=new Set(["a","b"]); custSearch="z"; custShowArchived=true; qSearch="q"; qFilter="won"; qPage=3; brandSearch="s"; prodCatFilter="p"; _bomTagFilter="t"; invSearch="i"; purSearch="p"; tmplSearch="m"; bomSearch="n"; pmOnlyMissing=true;');
+  E.run('pmFilter="x"; pmBrand="b"; _plFilter="y"; _plCat="c"; _plBrand="b"; _plPriceMin="1"; _plPriceMax="9"; _plSel=new Set(["a","b"]); custSearch="z"; custShowArchived=true; qSearch="q"; qFilter="won"; qPage=3; brandSearch="s"; prodCatFilter="p"; _bomTagFilter="t"; purSearch="p"; tmplSearch="m"; bomSearch="n"; pmOnlyMissing=true;');
   E.run('switchCompany("c2")');
-  eq(E.run('[pmFilter,pmBrand,_plFilter,_plCat,_plBrand,_plPriceMin,_plPriceMax,_plSel.size,custSearch,custShowArchived,qSearch,qFilter,qPage,brandSearch,prodCatFilter,_bomTagFilter,invSearch,purSearch,tmplSearch,bomSearch,pmOnlyMissing]'),
-     ['', '', '', '', '', '', '', 0, '', false, '', 'all', 0, '', '', '', '', '', '', '', false]);
+  eq(E.run('[pmFilter,pmBrand,_plFilter,_plCat,_plBrand,_plPriceMin,_plPriceMax,_plSel.size,custSearch,custShowArchived,qSearch,qFilter,qPage,brandSearch,prodCatFilter,_bomTagFilter,purSearch,tmplSearch,bomSearch,pmOnlyMissing]'),
+     ['', '', '', '', '', '', '', 0, '', false, '', 'all', 0, '', '', '', '', '', '', false]);
 });
 t('session restore: a stored company the user may not open is ignored (session and ms_last_company)', function () {
   var E = fresh();
@@ -633,18 +633,18 @@ t('Q3-13f: a "last company" that does not exist any more is forgotten', function
   E.store.ms_last_company = 'c2'; E.run('_loadCompanies()'); eq(E.store.ms_last_company, 'c2');
   E.store.ms_last_company = 'c3'; E.run('_loadCompanies()'); ok(E.store.ms_last_company === undefined, 'an archived company is not a valid last company');
 });
-t('Q3-12: valid JSON with null / number entries loads and EVERY page renders (dashboard, quotes, masters, price, pricelist, customers, purchase, invoices)', function () {
+t('Q3-12: valid JSON with null / number entries loads and EVERY page renders (dashboard, quotes, masters, price, pricelist, customers, purchase)', function () {
   var E = makeEnv();
   E.run('COMPANIES=[{id:"c1",name:"A"}]; CURRENT_COMPANY_ID="c1"; CURRENT_USER={id:"u",role:"admin",companyIds:["c1"]}; go=go; __toasts.length=0;');
   E.store.ms_cc1_db = JSON.stringify({
     brands: [null, 5, {}, { id: 'b1', n: 'Brand', cat: 'Primary', on: 1 }], products: [null, { id: 'p1', n: 'Prod', cat: 'AC', unit: 'Nos', on: 1 }, 'x'],
     boms: [null, { id: 't1', n: 'T', cat: 'DCDB', items: [null, { pid: 'p1', bid: 'b1', qty: 1 }] }],
     customers: [null, { id: 'c1', name: 'Cust' }], quotes: [null, 3, { id: 1, qno: 'Q-1', customer: 'Cust', status: 'draft', boms: [null, { name: 'B', items: [null, { pid: 'p1', bid: 'b1', qty: 1, rate: 5 }] }], final: 10 }],
-    invoices: [null, 1], purchases: [null], pricelists: [null], activity: [null, 2], prices: { b1_p1: 5 }, _v: 2, _savedAt: 'T0'
+    purchases: [null], pricelists: [null], activity: [null, 2], prices: { b1_p1: 5 }, _v: 2, _savedAt: 'T0'
   });
   E.run('restoreDB()');
   eq(E.run('DB.brands.length'), 1); eq(E.run('DB.quotes.length'), 1);
-  ['dash', 'quotes', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'customers', 'companies', 'settings'].forEach(function (pg) {
+  ['dash', 'quotes', 'purchase', 'price', 'masters', 'pricelist', 'customers', 'companies', 'settings'].forEach(function (pg) {
     E.reg.cnt = E.reg.cnt || { innerHTML: '' };
     try { E.run('go(' + JSON.stringify(pg) + ')'); } catch (e) { throw new Error('page ' + pg + ' does not render: ' + e.message); }
   });

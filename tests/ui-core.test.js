@@ -111,10 +111,8 @@ function seed(P, role) {
     'var b1=[bom(__P,1,25)], b2=[bom("Box B",2,null)], b3=[bom("Box C",3,null)];' +
     'DB.quotes=[' +
       '{id:"q1",qno:"Q-0001",customer:__P,project:__P,title:__P,status:"draft",date:"2026-10-14",boms:b1,margin:20,freight:50,other:30,gst:true,gstRate:18,discount:10,discType:"percent",validity:"30 Days",note:"Prices valid " + __P,notes:[{text:__P,author:__P,ts:"2026-10-14T10:30:00.000Z"}],totals:tot(b1),createdBy:"u1"},' +
-      '{id:"q2",qno:"Q-0002",customer:"Won Customer",project:"p",title:"t",status:"invoiced",date:"2026-10-13",boms:b2,margin:20,freight:50,other:30,gst:true,gstRate:18,discount:10,discType:"percent",totals:tot(b2)},' +
+      '{id:"q2",qno:"Q-0002",customer:"Won Customer",project:"p",title:"t",status:"won",date:"2026-10-13",boms:b2,margin:20,freight:50,other:30,gst:true,gstRate:18,discount:10,discType:"percent",totals:tot(b2)},' +
       '{id:"q3",qno:"Q-0003",customer:"Void Customer",project:"p",title:"t",status:"void",voidReason:"Customer left " + __P,voidedBy:"Admin",voidedAt:"2026-10-15T09:00:00.000Z",prevStatus:"sent",date:"2026-10-12",boms:b3,margin:20,totals:tot(b3)}];' +
-    'var T2=DB.quotes[1].totals;' +
-    'DB.invoices=[{id:"i1",no:"INV/2026-27/0001",qid:"q2",qno:"Q-0002",date:"2026-10-14",dueDate:"2026-10-28",customer:"Won Customer",title:"t",status:"partial",amount:T2.payable,payments:[{id:1,date:"2026-10-15",amount:100,mode:"UPI",note:"",by:"Admin"}]}];' +
     'DB.purchases=[{id:"u1",qno:"Q-0002",qid:"q2",title:"t",customer:"Won Customer",date:"2026-10-14",quoteChanged:true,quoteChangedAt:"2026-10-15",items:[{pid:"p1",bid:"b1",qty:2,pRate:100,n:__P}]}];' +
   '})()');
 }
@@ -149,24 +147,22 @@ t('setMoSize swaps css classes; the inline max-width is gone from the engine', f
 });
 
 /* ====================================================================== */
-t('quote view: header, BOM table, totals chain, linked invoice and notes (admin)', function () {
+t('quote view: header, BOM table, totals chain, purchase lists and notes (admin)', function () {
   seed('Plain Customer');
   run('openQuoteView("q2")');
   var d = dlg();
   eq(d.title, 'Quote Q-0002');
-  ok(/Q-0002/.test(d.body) && /Won Customer/.test(d.body) && />Invoiced</.test(d.body), 'header');
+  ok(/Q-0002/.test(d.body) && /Won Customer/.test(d.body) && />Won</.test(d.body), 'header');
   ok(/13\/10\/2026/.test(d.body), 'date in the company format');
   ok(/Bill of materials/.test(d.body) && /Box B/.test(d.body) && /<th[^>]*>Qty<\/th>/.test(d.body), 'BOM table');
   ['Subtotal', 'Freight', 'Other charges', 'Discount', 'Taxable amount', 'GST @ 18%', 'Payable'].forEach(function (x) { ok(d.body.indexOf(x) >= 0, 'totals chain lacks ' + x); });
   var payable = run('DB.quotes[1].totals.payable');
   ok(d.body.indexOf(run('fmtm(' + payable + ')')) >= 0, 'payable comes from the saved snapshot');
-  ok(/Invoices/.test(d.body) && /INV\/2026-27\/0001/.test(d.body) && /Balance/.test(d.body), 'invoice section');
-  ok(d.body.indexOf(run('fmt2(' + payable + '-100)')) >= 0, 'invoice balance = amount - payments');
   ok(/Purchase lists/.test(d.body), 'purchase section');
   ok(/Markup/.test(d.body) && />20%</.test(d.body), 'admin sees the markup per BOM');
   ok(/Print/.test(d.foot) && /Clone/.test(d.foot) && /Void quote/.test(d.foot), 'footer buttons');
-  ok(!/>\s*Edit\s*</.test(d.foot) && !/Restore/.test(d.foot), 'a locked quote has no Edit, a live quote no Restore');
-  ok(/Invoice INV\/2026-27\/0001 exists/.test(d.body), 'lock reason is shown');
+  ok(/>\s*Edit\s*</.test(d.foot) && !/Restore/.test(d.foot), 'a Won quote is not locked: it has Edit, and a live quote no Restore');
+  ok(!/Invoices/.test(d.body) && !/Balance/.test(d.body) && !/Locked|INV\//.test(d.body), 'no invoice section and no lock reason any more');
 });
 t('quote view: void quote shows the reason and the admin gets Restore; the manager does not', function () {
   seed('Plain Customer');
@@ -186,7 +182,7 @@ t('quote view: a role without view_cost sees no cost, markup, margin or profit w
     ok(/Subtotal/.test(d.body) && /Payable/.test(d.body), id + ': totals missing');
   });
   run('openQuoteView("q2")'); var d2 = dlg();
-  ok(!/Invoices/.test(d2.body) && !/Purchase lists/.test(d2.body), 'role user has no Invoices / Purchase pages, so no linked records');
+  ok(!/Purchase lists/.test(d2.body), 'role user has no Purchase page, so no linked records');
   ok(!/Void quote/.test(d2.foot), 'role user cannot void');
 });
 t('quote view: hostile names, notes, void reason stay inert (everything escaped)', function () {
@@ -200,11 +196,12 @@ t('quote view: hostile names, notes, void reason stay inert (everything escaped)
   ok(!/onclick="[^"]*__xss/.test(d1.foot + d1.body));
   eq(ctx.__xss, undefined);
 });
-t('openQuote: void / locked / not-yours quotes open the view, editable ones go to the builder', function () {
+t('openQuote: void / not-yours quotes open the view, editable ones (a Won quote too, nothing is locked) go to the builder', function () {
   seed('Plain Customer');
   run('var __edited = null; editQ = function (id) { __edited = id; };');
   run('openQuote("q1")'); eq(run('__edited'), 'q1', 'a draft goes to the builder');
-  run('__edited = null; openQuote("q2")'); eq(run('__edited'), null, 'locked'); eq(dlg().title, 'Quote Q-0002');
+  run('__edited = null; openQuote("q2")'); eq(run('__edited'), 'q2', 'a Won quote is not locked');
+  seed('Plain Customer', 'user'); run('__edited = null; openQuote("q2")'); eq(run('__edited'), null, 'a user opens a Won quote read-only'); eq(dlg().title, 'Quote Q-0002'); seed('Plain Customer');
   run('openQuote("q3")'); eq(run('__edited'), null, 'void'); eq(dlg().title, 'Quote Q-0003');
   seed('Plain Customer', 'user'); run('DB.quotes[0].createdBy = "someone-else"; __edited = null; openQuote("q1")');
   eq(run('__edited'), null, 'a draft of somebody else opens read-only'); eq(dlg().title, 'Quote Q-0001');
@@ -257,33 +254,17 @@ t('Settings > Data: storage usage with a warning from 70 %', function () {
 });
 
 /* ====================================================================== */
-t('dashboard: clear KPI labels, Payments pending / received from the invoices', function () {
+t('dashboard: clear KPI labels; the Won tile adds the saved payable of the Won quotes; no invoice or payment tiles for any role', function () {
   seed('Plain Customer');
-  run('DB.invoices = [' +
-    '{id:"i1",no:"INV/2026-27/0001",qid:"q2",qno:"Q-0002",date:"2026-10-14",dueDate:"2099-01-01",customer:"c",title:"t",amount:1000,payments:[{id:1,date:"2026-10-15",amount:400,mode:"UPI",note:"",by:"A"}]},' +
-    '{id:"i2",no:"INV/2026-27/0002",qid:"q1",qno:"Q-0001",date:"2026-10-14",dueDate:"2000-01-01",customer:"c",title:"t",amount:500,payments:[]},' +
-    '{id:"i3",no:"INV/2026-27/0003",qid:"q3",qno:"Q-0003",date:"2026-10-14",customer:"c",title:"t",amount:9999,void:true,status:"void",payments:[]}];');
   var h = page('rDash()');
-  ok(h.indexOf('Won revenue (incl. invoiced, incl. GST)') >= 0, 'won revenue label');
-  ok(h.indexOf('Won (not yet invoiced)') >= 0, 'pipeline won label');
+  ok(h.indexOf('Won revenue (incl. GST)') >= 0, 'won revenue label');
   ok(h.indexOf('Pipeline value (draft + sent)') >= 0, 'pipeline label');
-  ok(/id="kpi-pay-pending"[^>]*>\u20b91,100</.test(h), 'pending = 600 + 500 (void invoice left out): ' + (/id="kpi-pay-pending"[^>]*>[^<]*/.exec(h) || [''])[0]);
-  ok(/id="kpi-pay-received"[^>]*>\u20b9400</.test(h), 'received = 400');
-  ok(/1 overdue \(\u20b9500\)/.test(h), 'overdue chip');
-  ok(h.indexOf('Payments pending') >= 0 && h.indexOf('Payments received') >= 0);
+  ok(h.indexOf('Won (not yet invoiced)') < 0 && h.indexOf('incl. invoiced') < 0, 'no invoice wording');
+  ok(h.indexOf('₹' + run('fmt(DB.quotes[1].totals.payable)')) >= 0, 'Won revenue = saved payable of the Won quote');
+  ok(h.indexOf('Payments pending') < 0 && h.indexOf('Payments received') < 0 && h.indexOf('kpi-pay') < 0 && h.indexOf('Invoiced') < 0, 'no invoice KPIs');
   seed('Plain Customer', 'user');
   var u = page('rDash()');
   ok(u.indexOf('Payments pending') < 0 && u.indexOf('kpi-pay-received') < 0, 'role user has no invoice KPIs');
-  seed('Plain Customer', 'manager'); run('DB.invoices = []');
-  var m = page('rDash()'); ok(/id="kpi-pay-pending"[^>]*>\u20b90</.test(m), 'zero invoices: zero pending');
-});
-t('dashboard: payment tiles keep the paise (QA-2: they showed 10,774 while the Invoices page showed 10,774.23)', function () {
-  seed('Plain Customer');
-  run('DB.invoices = [{id:"i1",no:"INV/2026-27/0001",qid:"q2",qno:"Q-0002",date:"2026-10-14",dueDate:"2000-01-01",customer:"c",title:"t",amount:1000.5,payments:[{id:1,date:"2026-10-15",amount:400.25,mode:"UPI",note:"",by:"A"}]}];');
-  var h = page('rDash()');
-  ok(/id="kpi-pay-pending"[^>]*>₹600\.25</.test(h), 'pending 600.25: ' + (/id="kpi-pay-pending"[^>]*>[^<]*/.exec(h) || [''])[0]);
-  ok(/id="kpi-pay-received"[^>]*>₹400\.25</.test(h), 'received 400.25: ' + (/id="kpi-pay-received"[^>]*>[^<]*/.exec(h) || [''])[0]);
-  ok(/1 overdue \(₹600\.25\)/.test(h), 'overdue chip keeps the paise');
 });
 t('dashboard toolbar keeps one purple button', function () {
   seed('Plain Customer'); run('PAGE="dash"; go("dash")');
