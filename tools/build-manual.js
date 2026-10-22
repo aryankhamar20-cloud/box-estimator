@@ -28,7 +28,7 @@ const MD_DIR = 'docs/manual', GIF_DIR = 'docs/assets/gifs';
 
 /* the fixed demo ids (the recording agents use exactly these); a GIF that is not on this list is still shown (after the others) with a warning */
 const GIF_IDS = ['ch2-sign-in-and-home', 'ch2-menus-and-company-switch', 'ch2-name-menu-and-password', 'ch2-info-icons', 'ch3-brands-products-bom-templates', 'ch3-price-matrix', 'ch3-price-list',
-  'ch4-customers-and-documents', 'ch5-new-estimate', 'ch5-save-print-and-status', 'ch5-revise-and-copy', 'ch6-invoice-and-payments', 'ch6-purchase-list',
+  'ch4-customers-and-documents', 'ch5-new-estimate', 'ch5-save-print-and-status', 'ch5-revise-and-copy', 'ch6-purchase-list',
   'ch7-users-and-roles', 'ch7-companies-and-profile', 'ch7-settings-and-backup'];
 const ROLES = ['Admin', 'Manager', 'User'];
 
@@ -226,7 +226,7 @@ const html = '<!DOCTYPE html>\n<html lang="en" data-app="Box Estimator"><head><m
   '<a class="skip" href="#main">Skip to the text</a>' +
   '<header class="top"><button id="menubtn" class="btn o" type="button" aria-label="Show the chapters" aria-expanded="false" aria-controls="side">&#9776;</button>' +
   '<a class="btn o" id="backApp" href="./">&larr; Back to Box Estimator</a><span class="logo">MY SOLAR<small>Demo &amp; instructions</small></span><span class="sp"></span>' +
-  '<div class="srch"><input id="q" type="search" placeholder="Search (press /)" title="Search the demos and instructions, for example: invoice, backup, margin" aria-label="Search the demos and instructions" autocomplete="off"><div id="res"></div></div>' +
+  '<div class="srch"><input id="q" type="search" placeholder="Search (press /)" title="Search the demos and instructions, for example: purchase, backup, margin" aria-label="Search the demos and instructions" autocomplete="off"><div id="res"></div></div>' +
   '<button id="pr" class="btn o" type="button">Print / PDF</button></header>' +
   '<div class="wrap"><nav id="side" aria-label="Chapters"><div class="t">Chapters</div><ul>' + nav + '</ul></nav>' +
   '<main id="main"><div class="crumb" id="crumb"></div>' + sections + '<div class="pager" id="pager"></div></main>' +

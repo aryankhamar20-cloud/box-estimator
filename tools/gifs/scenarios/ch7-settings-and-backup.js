@@ -18,7 +18,7 @@ scenario('ch7-settings-and-backup', {
   await r.hover('#co-confirm-del', 1800).catch(async () => { await r.hold(1500); });
   await r.caption('Step 4: Auto-save interval: how often your unsaved estimate is kept as a draft');
   await r.hover('#co-autosave', 2000);
-  await r.caption('Step 5: GST rate: type the percentage used on new quotes and invoices');
+  await r.caption('Step 5: GST rate: type the percentage used on new quotes');
   await r.type('#co-gst-rate', '12', { hold: 1800 });
   await r.caption('Step 6: Default discount % fills the discount of every new estimate');
   await r.hover('#co-default-disc', 1800);
@@ -36,10 +36,10 @@ scenario('ch7-settings-and-backup', {
   await r.caption('Step 9: a quote that is already saved keeps the GST rate it was saved with');
   await A(() => { BLD._dirty = false; });
   await r.hold(1800);
-  await r.caption('Step 10: the number prefixes (quotes, invoices, purchase lists) are in the Company Profile');
+  await r.caption('Step 10: the number prefixes (quotes, purchase lists) are in the Company Profile');
   await A(() => { try { _bldMarkClean(); } catch (e) {} go('profile'); }); await sleep(1200);
   await r.hover('#co-ipfx', 2800);
-  await r.caption('Step 11: Q-0001 is the quote prefix + a number. INV/2026-27/0001 is the invoice prefix + financial year + number');
+  await r.caption('Step 11: Q-0001 is the quote prefix + a number. PO/2026-27/0001 is the purchase list prefix + financial year + number');
   await r.hover('#co-qpfx', 3000);
   await r.caption('Step 12: back in Settings, scroll down to Data and backup');
   await A(() => go('settings')); await sleep(1200);
@@ -51,7 +51,7 @@ scenario('ch7-settings-and-backup', {
   await r.hold(2800);
   await r.caption('Step 14: Download full company backup saves everything of this company in one file. Keep it private');
   await mid('#exp-company'); await r.hover('#exp-company', 3000);
-  await r.caption('Step 15: Export lists (CSV) open in Excel: customers, quotes, invoices, purchase orders, masters, activity log, people');
+  await r.caption('Step 15: Export lists (CSV) open in Excel: customers, quotes, purchase orders, masters, activity log, people');
   await mid('#exp-quotes'); await r.hover('#exp-quotes', 3000);
   await r.caption('Step 16: Masters CSV loads brands, products, prices and BOM templates from Excel; each file is checked first');
   const imp = await r.byText('Import CSV').then(h => h.asElement()); await mid(imp); await r.hover(imp, 3000);

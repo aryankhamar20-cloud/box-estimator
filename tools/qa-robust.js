@@ -12,7 +12,7 @@ var B2 = require('./gifs/scenarios/_util-b2.js');
 var pass = 0, fail = 0;
 function check(n, ok, extra) { console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (extra ? '  ' + extra : '')); if (ok) pass++; else fail++; }
 var sleep = L.sleep;
-var PAGES = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
+var PAGES = ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
 var KNOWN = /api\/drafts\/new|api\/settings\/logo|api\/auth\/me/;
 
 (async function () {
@@ -40,7 +40,7 @@ var KNOWN = /api\/drafts\/new|api\/settings\/logo|api\/auth\/me/;
   s.log.console.length = 0; s.log.pageErrors.length = 0;
   await p.setOfflineMode(true);
   var offTxt = [];
-  for (var pg2 of ['quotes', 'customers', 'invoices', 'dash']) {
+  for (var pg2 of ['quotes', 'customers', 'dash']) {
     await p.evaluate(function (x) { go(x); }, pg2); await sleep(1500);
     var o = await p.evaluate(function () { return { blank: document.getElementById('cnt').innerText.trim().length < 5, toast: [].map.call(document.querySelectorAll('#toast-container > *'), function (e) { return e.innerText.replace(/\s+/g, ' ').trim(); }), banner: [].map.call(document.querySelectorAll('[role=alert], .offline, #offline-banner, .srv-banner'), function (e) { return e.innerText.replace(/\s+/g, ' ').trim().slice(0, 100); }), text: document.getElementById('cnt').innerText.replace(/\s+/g, ' ').slice(0, 160) }; });
     offTxt.push(pg2 + ': ' + (o.blank ? 'BLANK ' : '') + 'toast=' + JSON.stringify(o.toast) + ' banner=' + JSON.stringify(o.banner) + ' text="' + o.text.slice(0, 80) + '"');
@@ -94,7 +94,7 @@ var KNOWN = /api\/drafts\/new|api\/settings\/logo|api\/auth\/me/;
   var s4 = await L.open(browser, { width: 1280, as: 'admin', port: PORT }); var r4 = s4.page;
   s4.log.console.length = 0; s4.log.pageErrors.length = 0;
   var last = await r4.evaluate(function () {
-    var ids = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'companies', 'users'];
+    var ids = ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'companies', 'users'];
     var lastPg = null;
     for (var i = 0; i < 100; i++) { var pgn = ids[(i * 7) % ids.length]; var b = document.getElementById('sni-' + pgn); if (b) { b.click(); lastPg = pgn; } }
     return lastPg;

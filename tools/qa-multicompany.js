@@ -162,7 +162,7 @@ function foreign(d, own) {
   return bad;
 }
 
-var PAGES = ['dash', 'quotes', 'customers', 'masters', 'price', 'pricelist', 'invoices', 'purchase', 'profile', 'settings', 'companies', 'users'];
+var PAGES = ['dash', 'quotes', 'customers', 'masters', 'price', 'pricelist', 'purchase', 'profile', 'settings', 'companies', 'users'];
 async function showPage(page, pg) { await page.evaluate(function (p) { go(p); }, pg); await settle(page, 150); }
 /* every page, every Masters tab, the activity dialog and the global search of the company that is open now */
 async function tour(page, own, label, o) {
@@ -304,7 +304,7 @@ test('rapid-switching', async function () {
     for (var round = 0; round < 2; round++) {
       var from = round === 0 ? '2' : '1', to = round === 0 ? '1' : '2';
       if ((await active(page)).ui !== from) { await uiSwitch(page, from); }
-      page.__rules = [{ re: /\/api\/(quotes|invoices|purchase-orders|dashboard|activity|customers|brands|products|prices|sell-prices|pricelists|bom-templates|units|product-categories|bom-groups|settings)/, ms: 1800, company: to }];
+      page.__rules = [{ re: /\/api\/(quotes|purchase-orders|dashboard|activity|customers|brands|products|prices|sell-prices|pricelists|bom-templates|units|product-categories|bom-groups|settings)/, ms: 1800, company: to }];
       await page.evaluate(function (c) { switchCompany(c); }, to);
       await page.waitForFunction('CURRENT_COMPANY_ID === "' + to + '"', { timeout: 20000 });
       await sleep(250);
@@ -564,10 +564,10 @@ test('new-company-and-archive', async function () {
   // empty on every page
   var problems = await tour(p, 3, 'new company ZZC3', { aspect: 'new company' });
   var counts = await p.evaluate(function () {
-    return { customers: DB.customers.length, quotes: DB.quotes.length, invoices: DB.invoices.length, purchases: DB.purchases.length, pricelists: DB.pricelists.length, templates: DB.boms.length,
+    return { customers: DB.customers.length, quotes: DB.quotes.length, purchases: DB.purchases.length, pricelists: DB.pricelists.length, templates: DB.boms.length,
       brands: DB.brands.length, products: DB.products.length, prices: Object.keys(DB.prices || {}).length, activity: DB.activity.length, units: DB.units.length, dashTotal: SrvSales.dash && SrvSales.dash.quotes && SrvSales.dash.quotes.total };
   });
-  var allZero = ['customers', 'quotes', 'invoices', 'purchases', 'pricelists', 'templates', 'brands', 'products', 'prices'].every(function (k) { return counts[k] === 0; }) && (counts.dashTotal === 0);
+  var allZero = ['customers', 'quotes', 'purchases', 'pricelists', 'templates', 'brands', 'products', 'prices'].every(function (k) { return counts[k] === 0; }) && (counts.dashTotal === 0);
   check('new company', 'the new company starts EMPTY: ' + JSON.stringify(counts), allZero, JSON.stringify(counts));
   await showPage(p, 'profile');
   var prof = await p.evaluate(function () { return { vals: Array.prototype.map.call(document.querySelectorAll('#cnt input, #cnt textarea'), function (e) { return e.value; }).join(' | '), logo: (CO.logoData || '').length }; });
@@ -700,7 +700,6 @@ test('forgotten-places', async function () {
       await p.evaluate(function () { exportQuotesCSV(); });
       await showPage(p, 'customers'); await p.evaluate(function () { exportCustomersCSV(); }); await sleep(900);
       await showPage(p, 'price'); await p.evaluate(function () { exportPriceCSV(); }); await sleep(500);
-      await showPage(p, 'invoices'); await p.evaluate(function () { exportInvoicesCSV(); }); await sleep(300);
       await showPage(p, 'purchase'); await p.evaluate(function () { exportPurchaseCSV(); }); await sleep(300);
       var files = await p.evaluate(async function () {
         var out = window.__dl.map(function (d) { return { n: d.n, t: d.t }; });

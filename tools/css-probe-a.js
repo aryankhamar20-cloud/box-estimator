@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* CSS-A probe: the coordinator's own parity probe (read from the package, never copied) on MORE states than tools/css-probe.js:
- * seeded quotes / invoices / purchase orders, the wizard steps 1-4, quote view, dialogs. Also numeric checks of the QA findings.
+ * seeded quotes / purchase orders, the wizard steps 1-4, quote view, dialogs. Also numeric checks of the QA findings.
  *   node tools/mock-api.js 8881      (another shell; fictional data only; this tool resets it and seeds it with --seed)
  *   node tools/css-probe-a.js --port 8881 [--as admin|manager|user] [--seed] [--states dash,quotes,...] [--widths 1280,390] [--detail] [--shot dir]
- * States: dash quotes invoices purchase wiz1 wiz1b wiz2 wiz3 wiz4 quoteview invview activity status tmpl
+ * States: dash quotes purchase wiz1 wiz1b wiz2 wiz3 wiz4 quoteview activity status tmpl
  * Also reports: horizontal page scroll at 360, console errors, and the QA numbers (column widths, slider heights, NET PAYABLE wrap). DEV TOOL, never shipped. */
 'use strict';
 var fs = require('fs'), path = require('path');
@@ -13,7 +13,7 @@ var PROBE = fs.readFileSync('C:/My solar/mysolar-ui/dist/parity-probe.js', 'utf8
 var args = process.argv.slice(2), opt = {};
 for (var i = 0; i < args.length; i++) if (args[i].slice(0, 2) === '--') opt[args[i].slice(2)] = (args[i + 1] && args[i + 1].slice(0, 2) !== '--') ? args[++i] : true;
 var PORT = opt.port || 8881, AS = opt.as || 'admin', BASE = 'http://127.0.0.1:' + PORT;
-var STATES = (opt.states || 'dash,quotes,invoices,purchase,wiz1,wiz2,wiz3,wiz4,quoteview,invview,activity').split(',');
+var STATES = (opt.states || 'dash,quotes,purchase,wiz1,wiz2,wiz3,wiz4,quoteview,activity').split(',');
 var WIDTHS = String(opt.widths || '1280,390').split(',').map(Number);
 var ACC = { admin: ['admin@mock.test', 'mock-admin-pass-1'], manager: ['manager@mock.test', 'mock-manager-pass-1'], user: ['user@mock.test', 'mock-user-pass-1'] }[AS];
 var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -34,9 +34,7 @@ async function seed() {
   var s = await mk('Sent: factory roof', 'sent'); ids.sent = s.id;
   var l = await mk('Lost: godown', 'lost'); ids.lost = l.id;
   var w = await mk('Won: school', 'won'); ids.won = w.id;
-  var w2 = await mk('Invoiced: hospital with a long title to test the Title column at narrow widths', 'won'); ids.inv = w2.id;
-  var inv = await m.req('POST', 'quotes/' + w2.id + '/invoice', { expected_updated_at: w2.updated_at }); ids.invoice = inv.body && inv.body.id;
-  if (ids.invoice) await m.req('POST', 'invoices/' + ids.invoice + '/payments', { amount: 100, mode: 'Cash', paid_on: new Date().toISOString().slice(0, 10) });
+  var w2 = await mk('Won: hospital with a long title to test the Title column at narrow widths', 'won'); ids.inv = w2.id;
   await m.req('POST', 'quotes/' + w.id + '/purchase-order', {});
   return ids;
 }
@@ -58,7 +56,7 @@ async function seed() {
   async function firstId(kind) {   /* ids of the seeded rows, read from the quotes list in the DOM */
     await ev("go('quotes')"); await sleep(900);
     return page.evaluate(function (k) {
-      var rows = Array.from(document.querySelectorAll('#cnt tr[data-qid]')), re = { draft: /draft/i, won: /won|invoiced/i, inv: /invoiced/i }[k];
+      var rows = Array.from(document.querySelectorAll('#cnt tr[data-qid]')), re = { draft: /draft/i, won: /won/i }[k];
       var r = rows.filter(function (tr) { return !re || re.test(tr.textContent); })[0] || rows[0];
       return r ? r.getAttribute('data-qid') : null;
     }, kind);
@@ -66,7 +64,6 @@ async function seed() {
   var OPEN = {
     dash: function () { return ev("go('dash')"); },
     quotes: function () { return ev("go('quotes')"); },
-    invoices: function () { return ev("go('invoices')"); },
     purchase: function () { return ev("go('purchase')"); },
     wiz1: function () { return ev("BLD={};try{newQuote(true)}catch(e){};go('build')"); },
     wiz1b: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("BLD.step=1;go('build')"); },
@@ -74,7 +71,6 @@ async function seed() {
     wiz3: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("stepNext(2)"); },
     wiz4: async function () { var id = await firstId('draft'); await ev("openQuote(" + JSON.stringify(id) + ")"); await sleep(500); await ev("stepNext(2)"); await sleep(400); await ev("stepNext(3)"); },
     quoteview: async function () { var id = await firstId('won'); await ev("openQuoteView(" + JSON.stringify(id) + ")"); },
-    invview: async function () { var id = await firstId('inv'); await ev("viewQuoteInvoice(" + JSON.stringify(id) + ")"); },
     activity: function () { return ev("showActivityLog()"); },
     tmpl: function () { return ev("openTmplPicker()"); }
   };

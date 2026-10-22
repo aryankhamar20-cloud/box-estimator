@@ -8,7 +8,7 @@
  * No dependencies, no database, no files written: everything lives in memory and is re-seeded by POST /api/_mock/reset.
  * THIS FILE IS THE CORE ONLY: http server, static files, sessions, CSRF, company header, failure injection, the plugin loader.
  * Every entity lives in its own plugin file  tools/mock/<name>.js  (loaded in alphabetical order):
- *     auth bootstrap bom-templates companies customers dashboard export invoices masters prices-pricelists purchase-orders quotes settings users
+ *     auth bootstrap bom-templates companies customers dashboard export masters prices-pricelists purchase-orders quotes settings users
  * so parallel jobs only touch their own file. Plugin contract:
  *     exports.register = function register(api) { ... }
  *   api.route(method, pattern, handler)   handler(c, params, res) -> body | { _status: 201, body }   pattern like 'quotes/{id}/status'

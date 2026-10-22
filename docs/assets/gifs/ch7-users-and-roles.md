@@ -20,7 +20,7 @@ What you will learn: how an Admin adds a person with a temporary password, choos
 14. **The first sign-in.** The new person opens the app and signs in with the e-mail and the temporary password.
 15. **They must choose a new password.** Before anything else opens, a screen called **Choose a new password** asks for the **Temporary password**, the **New password** (8 to 72 characters, different from the temporary one) and the same password again under **Repeat new password**.
 16. **Check the length.** The new password must have 8 to 72 characters: the box stops at 72 and the app says so if it is shorter than 8. The sign-in screens carry no (i) icons.
-17. **Save new password.** Press **Save new password**. The app opens on its home screen; press **Dashboard** and the top bar shows only the menus of the person's role. A User sees Dashboard, Estimates and Sales (customers), and no Invoices, Purchase or Configuration pages.
+17. **Save new password.** Press **Save new password**. The app opens on its home screen; press **Dashboard** and the top bar shows only the menus of the person's role. A User sees Dashboard, Estimates and Sales (customers), and no Purchase or Configuration pages.
 
 ## Tips
 
@@ -29,13 +29,13 @@ What you will learn: how an Admin adds a person with a temporary password, choos
 - The last active Admin cannot be demoted or deactivated, and nobody can deactivate themself. Make a second Admin before you change the first.
 - The same login can also open the MySolar 360 app. If the e-mail already has a login there, the app asks whether to give that person access with their current password, and a changed or reset password applies to both apps.
 - A person can change their own password any time from their name menu in the top right.
-- Give the role **User** to people who only make quotes: it hides cost prices, markup, invoices, purchase lists and the setup pages.
+- Give the role **User** to people who only make quotes: it hides cost prices, markup, purchase lists and the setup pages.
 
 ## Who can do this
 
 - **Admin:** the only role that can open the Users page, add people, change roles and companies, reset passwords and deactivate people.
-- **Manager:** cannot see the Users page. A Manager sees cost and markup, can edit masters and customers, and handles invoices and purchase lists, but cannot manage users, companies, the Company Profile or the App Settings.
-- **User:** cannot see the Users page, and also cannot see cost prices, markup, invoices or purchase lists. A User can make quotes and edit only their own draft quotes.
+- **Manager:** cannot see the Users page. A Manager sees cost and markup, can edit masters and customers, and handles purchase lists, but cannot manage users, companies, the Company Profile or the App Settings.
+- **User:** cannot see the Users page, and also cannot see cost prices, markup or purchase lists. A User can make quotes and edit only their own draft quotes.
 
 ## If something looks different
 

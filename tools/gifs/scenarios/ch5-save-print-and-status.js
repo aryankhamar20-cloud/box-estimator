@@ -34,8 +34,8 @@ scenario('ch5-save-print-and-status', { as: 'admin', height: 800 }, async ctx =>
   await r.caption('Step 8: set it to Won when the customer says yes (Admin or Manager only)');
   await ctx.pick('tr[data-qid] select', 'won', 1500);
   await r.hold(1500);
-  await r.caption('Step 9: a Won quote gets the Create invoice button (see the invoice demo)');
-  await r.hover('tr[data-qid] button[aria-label="Create invoice"]', 2200);
+  await r.caption('Step 9: a Won quote is ready for its Purchase list (see the purchase list demo)');
+  await r.hover('tr[data-qid] button[aria-label="Purchase list"]', 2200);
   await r.caption('Step 10: Lost is for a quote the customer refused: pick it from the same list');
   await r.hover('tr[data-qid] select', 1400);
   await r.caption('Step 11: a person with the role User signs in ...');

@@ -1,7 +1,7 @@
 'use strict';
 /* export plugin (API_CONTRACT 3.13, built as api/routes/importexport.php + api/lib/Export.php):
  *   GET export/{entity}?format=csv|json&part=header|lines   admin / manager (users: admin only; prices: cost roles only)
- *        entity: customers quotes invoices purchase-orders brands products prices pricelists bom-templates activity users
+ *        entity: customers quotes purchase-orders brands products prices pricelists bom-templates activity users
  *   GET export/company   admin: {"data":{...},"meta":{...}}  one JSON document, meta.sha256 = SHA-256 of the exact bytes of the data object
  *   GET export/files     admin: the list of stored files (path, mime, size, sha256), never bytes
  * The mock follows the PHP: same columns and order, money with 2 places, UTF-8 BOM, CRLF lines, cells neutralised with js/safe.js (Safe.csvCell:
@@ -17,7 +17,7 @@ module.exports.register = function register(api) {
   var SU = api.lib.SalesUtils;
   var route = api.route, needMgr = api.needMgr, needAdmin = api.needAdmin, bad = api.bad, forbidden = api.forbidden, clone = api.clone;
   var MAX_CELL = 32000, MAX_ROWS = 200000;
-  var ENTITIES = ['customers', 'quotes', 'invoices', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity', 'users'];
+  var ENTITIES = ['customers', 'quotes', 'purchase-orders', 'brands', 'products', 'prices', 'pricelists', 'bom-templates', 'activity', 'users'];
   var SCHEMA_VERSION = '20261016160000';
 
   /* ---------------- cells ---------------- */
@@ -63,9 +63,6 @@ module.exports.register = function register(api) {
       site: 'text', quote_date: 'date', terms: 'text', delivery: 'text', validity: 'text', note: 'text', pricelist_id: 'int', freight: 'money', other_charges: 'money', discount_type: 'text', discount_value: 'money',
       discount_base: 'text', gst_enabled: 'bool', gst_rate: 'pct', subtotal: 'money', discount_amount: 'money', taxable: 'money', gst_amount: 'money', grand_total: 'money', round_off: 'money', payable: 'money',
       saved_at: 'ts', priced_at: 'ts', sent_at: 'ts', won_at: 'ts', lost_at: 'ts', lost_reason: 'text', void_at: 'ts', void_reason: 'text' }, STAMPS),
-    invoices: cols({ id: 'int', quote_id: 'int', qno: 'text', invoice_no: 'text', fy: 'text', seq: 'int', invoice_date: 'date', due_date: 'date', customer_id: 'int', customer_name: 'text', customer_snapshot: 'jsononly',
-      title: 'text', subtotal: 'money', freight: 'money', other_charges: 'money', discount_amount: 'money', taxable: 'money', gst_rate: 'pct', gst_amount: 'money', grand_total: 'money', round_off: 'money', amount: 'money',
-      paid_amount: 'money', balance: 'money', status: 'text', is_overdue: 'bool', overdue_days: 'int', note: 'text', void_at: 'ts', void_reason: 'text', voided_with_quote: 'int' }, STAMPS),
     'purchase-orders': cols({ id: 'int', quote_id: 'int', qno: 'text', po_no: 'text', fy: 'text', seq: 'int', po_date: 'date', status: 'text', customer_name: 'text', title: 'text', note: 'text', quote_changed: 'bool',
       quote_changed_at: 'ts', void_at: 'ts', void_reason: 'text', voided_with_quote: 'int' }, STAMPS),
     brands: cols({ id: 'int', code: 'text', name: 'text', category: 'text', note: 'text', is_active: 'bool', sort_order: 'int' }, STAMPS),
@@ -87,8 +84,6 @@ module.exports.register = function register(api) {
       ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'], ['unit', 2, 'unit', 'text'], ['qty', 2, 'qty', 'qty'], ['unit_sell', 2, 'unit_sell', 'money'],
       ['amount', 2, 'amount', 'money'], ['price_missing', 2, 'price_missing', 'bool'], ['note', 2, 'note', 'text'], ['unit_cost', 2, 'cost.unit_cost', 'money'], ['markup_applied', 2, 'cost.markup_applied', 'pct'],
       ['cost', 2, 'cost.cost', 'money'], ['rate_source', 2, 'cost.rate_source', 'text']] },
-    invoices: { path: ['payments'], cols: [['invoice_no', 0, 'invoice_no', 'text'], ['customer_name', 0, 'customer_name', 'text'], ['payment_id', 1, 'id', 'int'], ['paid_on', 1, 'paid_on', 'date'],
-      ['amount', 1, 'amount', 'money'], ['mode', 1, 'mode', 'text'], ['reference', 1, 'reference', 'text'], ['note', 1, 'note', 'text'], ['reversal_of', 1, 'reversal_of', 'int']] },
     'purchase-orders': { path: ['items'], cols: [['po_no', 0, 'po_no', 'text'], ['qno', 0, 'qno', 'text'], ['line_no', 1, 'line_no', 'int'], ['product_name', 1, 'product_name', 'text'], ['brand_name', 1, 'brand_name', 'text'],
       ['spec', 1, 'spec', 'text'], ['size', 1, 'size', 'text'], ['unit', 1, 'unit', 'text'], ['qty', 1, 'qty', 'qty'], ['received_qty', 1, 'received_qty', 'qty'], ['vendor', 1, 'vendor', 'text'],
       ['po_note', 1, 'po_note', 'text'], ['note', 1, 'note', 'text'], ['unit_cost', 1, 'cost.unit_cost', 'money']] },
@@ -128,17 +123,6 @@ module.exports.register = function register(api) {
     });
     return r;
   }
-  function invOut(inv) {
-    var l = api.get('invoiceLocal')(inv), t = inv.totals || {}, today = api.today();
-    var r = pick(inv, C.invoices);
-    Object.assign(r, { subtotal: t.subtotal, freight: t.freight, other_charges: t.other, discount_amount: t.discount, taxable: t.taxable, gst_rate: t.gstRate, gst_amount: t.gst,
-      grand_total: t.taxable === undefined ? null : Math.round((t.taxable + t.gst) * 100) / 100, round_off: t.roundOff, paid_amount: SU.invoicePaid(l), balance: SU.invoiceBalance(l), status: SU.invoiceStatus(l),
-      is_overdue: !!SU.isOverdue(l, today), overdue_days: 0, customer_snapshot: inv.customer_snapshot || {} });
-    r.payments = (inv.payments || []).map(function (p) {
-      return { id: p.id, paid_on: p.paid_on, amount: p.amount, mode: p.mode, reference: p.reference || '', note: p.note || '', reversal_of: p.reversal_of === undefined ? null : p.reversal_of, created_at: p.created_at };
-    });
-    return r;
-  }
   function poOut(po, cost) {
     var pr = SU.purchaseProgress(api.get('poLocal')(po));
     var r = pick(po, C['purchase-orders']);
@@ -156,7 +140,6 @@ module.exports.register = function register(api) {
     switch (entity) {
       case 'customers': return d.customers.map(function (x) { return pick(x, C.customers); });
       case 'quotes': return d.quotes.map(function (q) { return qOut(q, cost); });
-      case 'invoices': return d.invoices.map(invOut);
       case 'purchase-orders': return d.purchases.map(function (p) { return poOut(p, cost); });
       case 'brands': return d.brands.map(function (x) { return pick(x, C.brands); });
       case 'products': return d.products.map(function (x) {
@@ -254,17 +237,16 @@ module.exports.register = function register(api) {
     sections.bom_templates = rowsOf('bom-templates', c, true, false); sections.pricelists = rowsOf('pricelists', c, true, false);
     sections.customers = rowsOf('customers', c, true, false); sections.quotes = rowsOf('quotes', c, true, false);
     sections.quote_notes = (d.notes || []).map(function (n) { return { id: n.id, quote_id: n.quote_id, note: n.note, author_name: n.author_name, void_at: n.void_at || null, created_at: n.created_at }; });
-    sections.invoices = rowsOf('invoices', c, true, false); sections.purchase_orders = rowsOf('purchase-orders', c, true, false);
+    sections.purchase_orders = rowsOf('purchase-orders', c, true, false);
     sections.activity = rowsOf('activity', c, true, false); sections.users = rowsOf('users', c, true, false); sections.files = filesList(c);
-    var counts = {}, qc = {}, ic = {}, pc = {};
-    ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'invoices', 'purchase_orders', 'activity', 'users', 'files']
+    var counts = {}, qc = {}, pc = {};
+    ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists', 'customers', 'quotes', 'quote_notes', 'purchase_orders', 'activity', 'users', 'files']
       .forEach(function (k) { counts[k] = sections[k].length; });
     sections.quotes.forEach(function (q) { var m = /^(.+)-(\d+)$/.exec(q.qno || ''); if (m && q.qno_manual !== true) { var k = m[1].toUpperCase(); qc[k] = Math.max(qc[k] || 0, +m[2]); } });
-    sections.invoices.forEach(function (i) { ic[i.fy] = Math.max(ic[i.fy] || 0, i.seq); });
     sections.purchase_orders.forEach(function (p) { pc[p.fy] = Math.max(pc[p.fy] || 0, p.seq); });
     var dataText = '{' + Object.keys(sections).map(function (k) { return JSON.stringify(k) + ':' + (Array.isArray(sections[k]) ? '[' + sections[k].map(jsonOut).join(',') + ']' : jsonOut(sections[k])); }).join(',') + '}';
     var meta = { app: 'box-estimator', kind: 'company-backup', format_version: 1, schema_version: SCHEMA_VERSION, company: { id: id, name: co.name, short_code: co.short_code || '' },
-      created_at: nowZ(), created_by: u.full_name || u.email, counts: counts, derived_counters: { quote: qc, invoice: ic, po: pc },
+      created_at: nowZ(), created_by: u.full_name || u.email, counts: counts, derived_counters: { quote: qc, po: pc },
       files: 'listed under data.files with path and sha256; the file bytes are NOT in this document', sha256: crypto.createHash('sha256').update(dataText, 'utf8').digest('hex'), sha256_of: 'data' };
     var rows = Object.keys(counts).reduce(function (a, k) { return a + counts[k]; }, 0);
     api.audit(c, 'export', 'company', '', { format: 'json', rows: rows, counts: counts });

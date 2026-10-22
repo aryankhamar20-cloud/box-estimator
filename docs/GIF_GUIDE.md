@@ -26,7 +26,7 @@ The demo ids are fixed (list at the top of `tools/build-manual.js`, `GIF_IDS`). 
 | 03 Prices and masters | `ch3-brands-products-bom-templates`, `ch3-price-matrix`, `ch3-price-list` |
 | 04 Customers | `ch4-customers-and-documents` |
 | 05 Estimates | `ch5-new-estimate`, `ch5-save-print-and-status`, `ch5-revise-and-copy` |
-| 06 Sales | `ch6-invoice-and-payments`, `ch6-purchase-list` |
+| 06 Sales | `ch6-purchase-list` |
 | 07 Admin | `ch7-users-and-roles`, `ch7-companies-and-profile`, `ch7-settings-and-backup` |
 
 `docs/manual/00-about-this-page.md` explains the page itself (how to open it, how to play a GIF, the roles). The chapter **Watch the demos** is made by the build and has no file.

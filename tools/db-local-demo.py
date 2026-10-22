@@ -8,9 +8,8 @@ Nothing here touches Supabase or any remote server.
 What it shows
   1. the 7 migrations are applied; two "real" companies (MY SOLAR id 1, THELEX id 2 here) get data and their own document counters;
   2. seed_demo.sql creates "DEMO Company" with the expected rows; a second run refuses;
-  3. numbers: Q-0001..Q-0007, INV/<FY>/0001..0002, PO/<FY>/0001 for the demo, and the counters of the other companies are UNCHANGED;
-  4. money: every quote's totals re-computed independently from its lines; invoice amount = quote payable; one invoice paid (balance 0),
-     one part-paid (balance = 60 %); purchase list lines = quote line qty x box qty, total = sum(qty x cost); costs = the price matrix;
+  3. numbers: Q-0001..Q-0007, PO/<FY>/0001 for the demo, and the counters of the other companies are UNCHANGED;
+  4. money: every quote's totals re-computed independently from its lines; purchase list lines = quote line qty x box qty, total = sum(qty x cost); costs = the price matrix;
   5. flush_demo.sql removes every row of the demo (audit_log included), refuses a wrong name, and leaves the other companies exactly as they were.
 """
 import glob, importlib.util, os, sys, tempfile
@@ -81,7 +80,7 @@ def main():
             c.execute("insert into estimator.company_settings (company_id, legal_name) select id, name from estimator.companies where id = %s", (cid,))
             c.execute("insert into estimator.company_cost_settings (company_id) values (%s)", (cid,))
             c.execute("insert into estimator.customers (company_id, name) values (%s, 'Real customer')", (cid,))
-        c.execute("insert into estimator.number_counters (company_id, series, period, last_value) values (%s,'quote','Q',41),(%s,'invoice','2026-27',7),(%s,'po','2026-27',3),(%s,'quote','Q',5)", (ms, ms, ms, th))
+        c.execute("insert into estimator.number_counters (company_id, series, period, last_value) values (%s,'quote','Q',41),(%s,'po','2026-27',3),(%s,'quote','Q',5)", (ms, ms, th))
         before = {cid: snapshot(c, cid) for cid in (ms, th)}
         counters_before = rows(c, "select company_id, series, period, last_value from estimator.number_counters where company_id in (%s,%s) order by 1,2,3", (ms, th))
         companies_before = rows(c, "select id, name, is_active from estimator.companies order by id")
@@ -97,7 +96,7 @@ def main():
         demo = one(c, "select id from estimator.companies where name = 'DEMO Company'")
         check(demo is not None and demo not in (ms, th), "a company named DEMO Company exists with its own id")
         cnt = lambda t: one(c, f"select count(*) from estimator.{t} where company_id = %s", (demo,))
-        check(last and tuple(last[0][1:]) == (5, 8, 18, 3, 7, 2, 3, 1), "the check query of the file answers 5 customers, 8 products, 18 prices, 3 templates, 7 quotes, 2 invoices, 3 payments, 1 purchase list", last)
+        check(last and tuple(last[0][1:]) == (5, 8, 18, 3, 7, 1), "the check query of the file answers 5 customers, 8 products, 18 prices, 3 templates, 7 quotes, 1 purchase list", last)
         check(cnt("quote_items") > 10 and cnt("quote_boms") >= 8 and cnt("po_items") >= 5, "quote lines, BOM boxes and purchase list lines exist")
         check(one(c, "select count(*) from estimator.audit_log where company_id = %s", (demo,)) > 20, "the log carries the demo's own rows")
 
@@ -108,14 +107,12 @@ def main():
         qn = [r[0] for r in rows(c, "select qno from estimator.quotes where company_id = %s order by id", (demo,))]
         check(qn == ["Q-000%d" % i for i in range(1, 8)], "quotes are Q-0001 .. Q-0007", qn)
         st = [r[0] for r in rows(c, "select status from estimator.quotes where company_id = %s order by id", (demo,))]
-        check(st == ["draft", "sent", "lost", "won", "invoiced", "invoiced", "sent"], "statuses: Draft, Sent, Lost, Won, Invoiced, Invoiced, Sent", st)
-        inv = rows(c, "select invoice_no, amount from estimator.invoices where company_id = %s order by id", (demo,))
+        check(st == ["draft", "sent", "lost", "won", "won", "won", "sent"], "statuses: Draft, Sent, Lost, Won, Won, Won, Sent", st)
         fy = one(c, "select estimator.fy_of(estimator.today_ist())")
-        check([r[0] for r in inv] == [f"INV/{fy}/0001", f"INV/{fy}/0002"], "invoices are INV/<FY>/0001 and 0002", inv)
         po = rows(c, "select po_no from estimator.purchase_orders where company_id = %s", (demo,))
         check([r[0] for r in po] == [f"PO/{fy}/0001"], "the purchase list is PO/<FY>/0001", po)
         check(rows(c, "select company_id, series, period, last_value from estimator.number_counters where company_id in (%s,%s) order by 1,2,3", (ms, th)) == counters_before, "the counters of MY SOLAR and THELEX are unchanged")
-        check(rows(c, "select series, period, last_value from estimator.number_counters where company_id = %s order by 1,2", (demo,)) == [("invoice", fy, 2), ("po", fy, 1), ("quote", "Q", 7)], "the demo has its own counters", rows(c, "select series, period, last_value from estimator.number_counters where company_id = %s order by 1,2", (demo,)))
+        check(rows(c, "select series, period, last_value from estimator.number_counters where company_id = %s order by 1,2", (demo,)) == [("po", fy, 1), ("quote", "Q", 7)], "the demo has its own counters", rows(c, "select series, period, last_value from estimator.number_counters where company_id = %s order by 1,2", (demo,)))
 
         print("== money")
         bad = rows(c, """
@@ -136,13 +133,6 @@ def main():
             select i.id from estimator.quote_items i join estimator.quote_item_costs c on c.quote_item_id = i.id
              where i.company_id = %s and c.unit_cost is distinct from (select p.unit_cost from estimator.prices p where p.company_id = i.company_id and p.product_id = i.product_id and p.brand_id = i.brand_id)""", (demo,))
         check(not bad, "every line's cost is the price matrix cost of its brand and product", bad)
-        bad = rows(c, "select i.invoice_no from estimator.invoices i join estimator.quotes q on q.id = i.quote_id where i.company_id = %s and (i.amount <> q.payable or q.status <> 'invoiced')", (demo,))
-        check(not bad, "each invoice amount = its quote's payable and the quote is Invoiced", bad)
-        bal = rows(c, """
-            select i.invoice_no, i.amount, coalesce((select sum(p.amount) from estimator.invoice_payments p where p.invoice_id = i.id), 0)
-              from estimator.invoices i where i.company_id = %s order by i.id""", (demo,))
-        check(bal[0][1] - bal[0][2] == 0, "invoice 1 is paid in full (balance 0)", bal[0])
-        check(0 < bal[1][2] < bal[1][1] and abs(float(bal[1][1] - bal[1][2]) - float(bal[1][1]) * 0.6) < 0.02, "invoice 2 is part-paid (40 % paid, balance 60 %)", bal[1])
         pol = rows(c, """
             select o.po_no, (select count(*) from estimator.po_items i where i.po_id = o.id), (select coalesce(sum(i.qty * i.unit_cost), 0) from estimator.po_items i where i.po_id = o.id)
               from estimator.purchase_orders o where o.company_id = %s""", (demo,))

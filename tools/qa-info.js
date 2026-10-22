@@ -13,7 +13,7 @@ var SHOTS = path.resolve(opt.shots || 'docs/ui-check-qa/info'); fs.mkdirSync(SHO
 var pass = 0, fail = 0;
 function check(n, ok, extra) { console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (extra ? '  ' + extra : '')); if (ok) pass++; else fail++; }
 var sleep = L.sleep;
-var PAGES = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
+var PAGES = ['dash', 'quotes', 'customers', 'purchase', 'price', 'masters', 'pricelist', 'profile', 'companies', 'users', 'settings'];
 
 (async function () {
   var browser = await L.launch();
@@ -194,7 +194,7 @@ var PAGES = ['dash', 'quotes', 'customers', 'invoices', 'purchase', 'price', 'ma
   try {
     var pf = await L.open(browser, { width: 1280, as: 'admin', port: PERF });
     var perf = {};
-    for (var pg5 of ['quotes', 'customers', 'dash', 'masters', 'price', 'pricelist', 'invoices']) {
+    for (var pg5 of ['quotes', 'customers', 'dash', 'masters', 'price', 'pricelist']) {
       var m = await pf.page.evaluate(function (x) {
         return new Promise(function (res) {
           var times = [], orig = Info.decorate; Info.decorate = function (sc) { var t0 = performance.now(); var r = orig.call(Info, sc); times.push(performance.now() - t0); return r; };

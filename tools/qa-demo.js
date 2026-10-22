@@ -100,9 +100,9 @@ async function newPage(browser, w, o) {
   await p.keyboard.press('/'); await sleep(100);
   var focusSearch = await p.evaluate(function () { return document.activeElement && document.activeElement.id; });
   check('"/" focuses the search box', focusSearch === 'q', focusSearch);
-  await p.keyboard.type('invoice'); await sleep(300);
+  await p.keyboard.type('quote'); await sleep(300);
   var res = await p.evaluate(function () { var r = document.getElementById('res'); return { shown: r.style.display, n: r.querySelectorAll('a').length, first: (r.querySelector('a') || {}).textContent }; });
-  check('search "invoice" finds sections', res.shown === 'block' && res.n > 0, JSON.stringify(res));
+  check('search "quote" finds sections', res.shown === 'block' && res.n > 0, JSON.stringify(res));
   await p.keyboard.press('ArrowDown'); await sleep(100);
   var inRes = await p.evaluate(function () { return document.activeElement && document.activeElement.closest('#res') !== null; });
   check('ArrowDown moves into the results', inRes);

@@ -98,33 +98,6 @@ async function toasts(p) { return p.evaluate(function () { return [].map.call(do
   check('ch4 step 13: footer has Cancel and Save changes', has(foot2, /Cancel/) && has(foot2, /Save changes/), foot2.join(','));
   await s2.ctx.close();
 
-  /* ---------- ch6 invoices (admin) ---------- */
-  var s3 = await L.open(browser, { width: 1280, as: 'admin', port: PORT }); var v = s3.page;
-  await v.evaluate(function () { go('quotes'); }); await sleep(900);
-  var rowIc = await v.evaluate(function () { return [].map.call(document.querySelectorAll('tr[data-qid="3"] [aria-label]'), function (b) { return b.getAttribute('aria-label'); }); });
-  console.log('INFO  actions of the won/invoiced quote 3: ' + rowIc.join(' | '));
-  await v.evaluate(function () { go('invoices'); }); await sleep(900);
-  var cards = await T(v, '.kpi, .kpi-l, .stat-l'); var tabsI = await T(v, '#cnt button');
-  console.log('INFO  invoice cards: ' + cards.join(' | ').slice(0, 250) + ' ; chips: ' + tabsI.join(' | ').slice(0, 300));
-  check('ch6 step 3: cards Total Invoices, Pending, Received, Overdue', has(cards, /Total Invoices/i) && has(cards, /Pending/i) && has(cards, /Received/i) && has(cards, /Overdue/i));
-  check('ch6 step 3: tabs All, Unpaid, Partial, Paid, Overdue', has(tabsI, /^All/) && has(tabsI, /^Unpaid/) && has(tabsI, /^Partial/) && has(tabsI, /^Paid/) && has(tabsI, /^Overdue/));
-  await v.evaluate(function () { openInvoice(1); }); await sleep(900);
-  var box = (await T(v, '#mo-b')).join(' '); console.log('INFO  invoice dialog: ' + box.slice(0, 500));
-  check('ch6 step 5: Due date, Invoice amount, Received, Balance shown', /Due date/i.test(box) && /Invoice amount/i.test(box) && /Received/i.test(box) && /Balance/i.test(box));
-  var amt = await v.evaluate(function () { var a = document.getElementById('pay-amt'); return a ? a.value : null; });
-  console.log('INFO  Add payment amount default: ' + amt);
-  var lab6 = await T(v, '#mo-b label, #mo-b .pay-form > .fw6'); console.log('INFO  payment form: ' + lab6.join(' | '));
-  check('ch6 step 6/7: Add payment form: Amount, Date, Mode, Note', has(lab6, /Amount/) && has(lab6, /Date/) && has(lab6, /Mode/) && has(lab6, /Note/), lab6.join(','));
-  var modes = await v.evaluate(function () { var m = document.getElementById('pay-mode'); return m ? [].map.call(m.options, function (o) { return o.text; }) : null; });
-  check('ch6 step 7: modes Cash, UPI, Bank Transfer, Cheque, Card, Other', !!modes && ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other'].every(function (x) { return modes.indexOf(x) >= 0; }), JSON.stringify(modes));
-  await v.evaluate(function () { document.getElementById('pay-amt').value = '99999'; }); await clickText(v, '#mo-b button', /Add payment/); await sleep(700);
-  var tt = (await toasts(v)).join(' ; '); var bodyT = (await T(v, '#mo-b')).join(' ');
-  check('ch6 step 10: paying too much says "Payment is more than the balance"', /more than the balance/i.test(tt + ' ' + bodyT), tt);
-  var rev = await v.evaluate(function () { return !!document.querySelector('#mo-b button[aria-label="Reverse payment"]'); });
-  check('ch6 step 12: a payment line has a Reverse button', rev);
-  await v.evaluate(function () { closeMo(); });
-  await s3.ctx.close();
-
   /* ---------- ch7 users ---------- */
   var s4 = await L.open(browser, { width: 1280, as: 'admin', port: PORT }); var u = s4.page;
   await u.evaluate(function () { go('users'); }); await sleep(900);

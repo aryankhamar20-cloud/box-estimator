@@ -41,13 +41,11 @@ var OVERLAY = function () {
   var customers = [['Shree Ganesh Electricals (demo)', 'Retailer', 'Rajkot'], ['Gujarat Solar EPC LLP (demo)', 'EPC Contractor', 'Vadodara'], ['Kutch Green Energy (demo)', 'Distributor', 'Bhuj']];
   for (var k = 0; k < customers.length; k++) { try { await api.req('POST', 'customers', { name: customers[k][0], customer_type: customers[k][1], city: customers[k][2], state: 'Gujarat', phone: '+91 98250 0000' + k }); } catch (e) { /* the mock may refuse: the two seeded customers are enough */ } }
   var qWon = await U.makeQuote(api, { project: '25 kW commercial plant, Vadodara', qty: 3 });
-  var qInv = await U.makeQuote(api, { project: '3 rooftops, Surat', qty: 2 });
+  var qWon2 = await U.makeQuote(api, { project: '3 rooftops, Surat', qty: 2 });
   var qSent = await U.makeQuote(api, { project: '15 kW school rooftop', qty: 2 });
   await U.makeQuote(api, { project: '5 kW rooftop, Rajkot', qty: 1 });
   var s = await U.setStatus(api, qWon, 'sent'); qWon = s.quote || s; s = await U.setStatus(api, qWon, 'won'); qWon = s.quote || s;
-  s = await U.setStatus(api, qInv, 'sent'); qInv = s.quote || s; s = await U.setStatus(api, qInv, 'won'); qInv = s.quote || s;
-  var inv = await U.makeInvoice(api, qInv); inv = inv.invoice || inv;
-  try { await api.req('POST', 'invoices/' + inv.id + '/payments', { paid_on: '2026-10-18', amount: Math.round(inv.amount * 0.4 * 100) / 100, mode: 'UPI', reference: 'UPI-DEMO-1', note: 'Advance' }); } catch (e) { /* optional */ }
+  s = await U.setStatus(api, qWon2, 'sent'); qWon2 = s.quote || s; s = await U.setStatus(api, qWon2, 'won'); qWon2 = s.quote || s;
   s = await U.setStatus(api, qSent, 'sent');
   try { await api.req('POST', 'quotes/' + qWon.id + '/purchase-order', {}); } catch (e) { /* optional */ }
 
@@ -68,7 +66,7 @@ var OVERLAY = function () {
   await page.goto('http://127.0.0.1:' + PORT + '/?api=1'); await page.waitForSelector('#sl-email'); await sleep(600);
 
   /* 1 sign in */
-  await cap('Box Estimator: quotes, invoices and price lists for solar and electrical boxes', 2600);
+  await cap('Box Estimator: quotes and price lists for solar and electrical boxes', 2600);
   await cap('Sign in with your e-mail and password', 800);
   await type('#sl-email', 'admin@mock.test'); await type('#sl-pass', 'mock-admin-pass-1', 400);
   await click('#sl-submit', 0); await page.waitForSelector('#sl-email', { state: 'hidden' }); await sleep(2000);
@@ -76,11 +74,11 @@ var OVERLAY = function () {
   if (PHONE) {
     await cap('The Dashboard on a phone', 2200); await scroll(500, 1600); await scroll(500, 1600);
     await cap('Quotes list', 600); await go('quotes', 2200); await scroll(350, 1500);
-    await cap('Invoices', 600); await go('invoices', 2400);
+    await cap('Purchase lists', 600); await go('purchase', 2400);
     await cap('Open the menu with the grid icon', 800); await click('.o_menu_toggle, [aria-label*="menu" i]', 1800).catch(function () {});
   } else {
     /* 2 dashboard */
-    await cap('Dashboard: quotes, pipeline value, won revenue, invoiced and payments pending', 3000);
+    await cap('Dashboard: quotes, pipeline value, won revenue and win rate', 3000);
     await scroll(420, 2000); await cap('The quote pipeline by status, and recent quotes', 2400); await scroll(500, 1800); await scroll(-900, 700);
     /* 3 customers */
     await cap('Customers: one list for installers, EPC contractors, distributors', 600); await go('customers', 2600);
@@ -122,15 +120,10 @@ var OVERLAY = function () {
     /* 7 won quote -> purchase list */
     await cap('A Won quote can become a Purchase list for the store', 700); await go('purchase', 1600);
     await cap('Items, quantities and the total to buy; tick what was received', 2800); await scroll(300, 1600); await scroll(-300, 500);
-    /* 8 invoices */
-    await cap('Invoices: paid, part-paid and unpaid', 700); await go('invoices', 2600);
-    await cap('Mark paid (full balance) asks before it books any money', 600);
-    await ev(function () { var i = DB.invoices.filter(function (x) { return !x.void && SalesUtils.invoiceBalance(x) > 0; })[0]; if (i) markInvoicePaid(i.id); }); await sleep(2800);
-    await ev(function () { var b = [].slice.call(document.querySelectorAll('[role=alertdialog] button')).filter(function (x) { return /Cancel/.test(x.textContent); })[0]; if (b) b.click(); }); await sleep(900);
-    /* 9 reports / activity */
+    /* 8 reports / activity */
     await cap('Reports: the dashboard charts and the activity log', 700); await go('dash', 800); await scroll(900, 2200); await scroll(500, 1600);
     await go('activity', 2200); await cap('Every change is logged with who and when', 2400);
-    await cap('Box Estimator: one place for quotes, invoices and purchase lists', 2600);
+    await cap('Box Estimator: one place for quotes and purchase lists', 2600);
   }
   await page.evaluate(function () { window.__cap && window.__cap(''); });
   var video = page.video();

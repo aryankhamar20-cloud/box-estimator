@@ -1,4 +1,4 @@
-/* Seeds the MOCK (fictional data only) with a realistic spread for the QA walk: quotes in every status, an invoice with payments, a purchase order,
+/* Seeds the MOCK (fictional data only) with a realistic spread for the QA walk: quotes in every status, a purchase order,
    customers with hostile names (very long, Gujarati, Hindi, emoji). Run: node tools/qa-seed.js [base] [many]   (default http://127.0.0.1:8873, many = extra rows for perf) */
 'use strict';
 var path = require('path');
@@ -26,7 +26,6 @@ async function seed(base, many) {
   var w = await st(api, q3, 'won'); q3 = w.quote || w;
   var l = await st(api, q4, 'lost', 'Customer chose another vendor'); q4 = l.quote || l;
   await st(api, q5, 'void', 'Duplicate quote');
-  try { var inv = await B2.makeInvoice(api, q3); out.invoice = inv.invoice ? inv.invoice.id : inv.id; await api.req('POST', 'invoices/' + out.invoice + '/payments', { paid_on: '2026-10-16', amount: 3000, mode: 'UPI', reference: 'UPI 4821', note: 'first part' }); } catch (e) { out.invoiceErr = e.message.slice(0, 200); }
   try { var po = await api.req('POST', 'quotes/' + q3.id + '/purchase-order', {}); out.po = po.id || (po.purchase_order && po.purchase_order.id); } catch (e) { out.poErr = e.message.slice(0, 200); }
   try { var uapi = await new Api('user').login(); var uq = await mk(uapi, { project: 'My own draft (user)' }); out.userDraft = uq.id; } catch (e) { out.userDraftErr = e.message.slice(0, 160); }
   out.quotes = qs.map(function (q) { return q.id; });

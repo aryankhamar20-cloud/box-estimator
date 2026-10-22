@@ -48,7 +48,7 @@ async function browserChecks() {
     const L = require(path.join(REPO, 'tools/qa-ux-lib.js'));
     require('fs').rmSync(path.join(require('os').tmpdir(), 'qa-ux-cookies.json'), { force: true });   // sessions of an older mock are dead
     const seed = await require(path.join(REPO, 'tools/qa-seed.js')).seed('http://127.0.0.1:' + PORT, 0);
-    check('the mock is seeded (quotes, an invoice, a draft of the role user)', seed.quotes && seed.quotes.length === 6 && seed.invoice === 1 && !!seed.userDraft, JSON.stringify(seed).slice(0, 120));
+    check('the mock is seeded (quotes, a purchase list, a draft of the role user)', seed.quotes && seed.quotes.length === 6 && !!seed.po && !!seed.userDraft, JSON.stringify(seed).slice(0, 120));
     browser = await L.launch();
     const open = (w, as, theme) => L.open(browser, { width: w, height: 800, as: as || 'admin', port: PORT, theme });
     const T = {};   // helper: evaluate in page
@@ -116,7 +116,7 @@ async function browserChecks() {
     /* every visible form field has a programmatic name (a real label, aria-label ...), not just text beside it */
     {
       const s = await open(1280, 'admin'), p = s.page; const bad = [];
-      for (const pg of ['profile', 'settings', 'invoices', 'purchase', 'customers', 'users', 'masters', 'price']) {
+      for (const pg of ['profile', 'settings', 'purchase', 'customers', 'users', 'masters', 'price']) {
         await go(p, pg);
         const r = await p.evaluate(() => [...document.querySelectorAll('input:not([type=hidden]):not([type=button]):not([type=submit]), select, textarea')].filter(e => e.getBoundingClientRect().width > 0 && !((e.getAttribute('aria-label') || '').trim() || e.getAttribute('aria-labelledby') || (e.labels && e.labels.length) || e.closest('label') || e.title)).map(e => e.tagName.toLowerCase() + '#' + e.id));
         r.forEach(x => bad.push(pg + ':' + x));
@@ -139,7 +139,7 @@ async function browserChecks() {
     /* text contrast >= 4.5:1 for the text of the main pages, light and dark (info icon, success badges, logo position chips, user avatar) */
     for (const theme of ['light', 'dark']) {
       const s = await open(1280, 'admin', theme), p = s.page; const fails = [];
-      for (const pg of ['dash', 'quotes', 'customers', 'invoices', 'masters', 'profile', 'companies', 'settings']) {
+      for (const pg of ['dash', 'quotes', 'customers', 'masters', 'profile', 'companies', 'settings']) {
         await go(p, pg);
         (await p.evaluate(L.contrastWorst)).filter(x => !/o-notif-x/.test(x.t)).forEach(x => fails.push(pg + ' ' + x.ratio + ' ' + x.t));
       }
@@ -159,7 +159,7 @@ async function browserChecks() {
       await s.ctx.close();
     }
 
-    /* QA round (2026-10-19): the builder follows a quantity change, the purchase list screen shows its lines, Draft purchase list and Mark paid ask first */
+    /* QA round (2026-10-19): the builder follows a quantity change, the purchase list screen shows its lines, Draft purchase list asks first */
     {
       const s = await open(1280, 'admin'), p = s.page;
       await p.evaluate(() => { newQuote(); }); await sleep(700);
@@ -180,9 +180,6 @@ async function browserChecks() {
       await p.evaluate(() => { const b = [...document.querySelectorAll('[role=alertdialog] button')].find(x => /Cancel/.test(x.textContent)); if (b) b.click(); }); await sleep(300);
       const gone = await p.evaluate(() => { genPur('no-such-quote'); return (document.getElementById('toast-container') || {}).innerText || ''; });
       check('a quote that is not in the list answers with a message, never silence', /not in the list/i.test(gone), gone);
-      await go(p, 'invoices');
-      const mp = await p.evaluate(() => { const i = DB.invoices.filter(x => !x.void && SalesUtils.invoiceBalance(x) > 0)[0]; if (!i) return null; const n = (i.payments || []).length; markInvoicePaid(i.id); const m = document.querySelector('[role=alertdialog]'); return { no: i.no, text: m ? m.innerText.replace(/\n+/g, ' | ') : '', before: n, after: (DB.invoices.filter(x => x.id === i.id)[0].payments || []).length }; });
-      check('Mark paid (full balance) opens a question with the invoice and the amount, and books nothing yet', !!mp && mp.text.indexOf(mp.no) >= 0 && /₹\s*[\d,]+\.\d\d/.test(mp.text) && mp.after === mp.before, JSON.stringify(mp));
       await s.ctx.close();
     }
 
