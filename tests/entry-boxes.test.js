@@ -8,7 +8,8 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { spawn, spawnSync } = require('child_process');
 const REPO = path.resolve(__dirname, '..');
-const PORT = +(process.env.ENTRY_BOXES_PORT || 8878);
+let PORT = +(process.env.ENTRY_BOXES_PORT || 0);   /* 0 = ask the system for a free port (a fixed port may be taken by another tool) */
+const freePort = () => new Promise((res, rej) => { const srv = require('net').createServer(); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => res(p)); }); srv.on('error', rej); });
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passes = 0, fails = 0;
@@ -25,6 +26,7 @@ check('the old flat-line table rules are gone from components.css', !/\.iet td i
 
 (async () => {
   if (!fs.existsSync(CHROME)) { console.log('NOTE  Chrome not found: the browser audit is skipped'); return finish(); }
+  if (!PORT) PORT = await freePort();
   const mock = spawn('node', [path.join(REPO, 'tools/mock-api.js'), String(PORT)], { cwd: REPO, stdio: 'ignore' });
   try {
     let up = false; for (let k = 0; k < 40 && !up; k++) { await sleep(250); up = await new Promise(r => http.get('http://127.0.0.1:' + PORT + '/', res => { res.resume(); r(res.statusCode === 200); }).on('error', () => r(false))); }

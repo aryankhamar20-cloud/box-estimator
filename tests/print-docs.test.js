@@ -9,7 +9,8 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { spawn } = require('child_process');
 const REPO = path.resolve(__dirname, '..');
-const PORT = +(process.env.PRINT_DOCS_PORT || 8877);
+let PORT = +(process.env.PRINT_DOCS_PORT || 0);   /* 0 = ask the system for a free port (a fixed port may be taken by another tool) */
+const freePort = () => new Promise((res, rej) => { const srv = require('net').createServer(); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => res(p)); }); srv.on('error', rej); });
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passes = 0, fails = 0;
@@ -34,6 +35,7 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
 
 (async () => {
   if (!puppeteer || !fs.existsSync(CHROME)) { console.log('NOTE  puppeteer-core or Chrome not found: the browser checks are skipped'); return finish(); }
+  if (!PORT) PORT = await freePort();
   const mock = spawn('node', [path.join(REPO, 'tools/mock-api.js'), String(PORT)], { cwd: REPO, stdio: 'ignore' });
   let browser = null;
   try {
