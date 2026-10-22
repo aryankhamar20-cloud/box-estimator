@@ -130,7 +130,9 @@
       if (next >= 0 && next < tiles.length) { e.preventDefault(); focusEl(tiles[next]); }
     });
   }
-  function homeBackground() { return [document.querySelector('.lay'), $('o-menu'), document.querySelector('.o-brand'), document.querySelector('.hd-actions')]; }
+  /* what the open home screen puts behind it: the page and the menu bar. The right side of the bar (search, history, help, company switch, user menu) stays usable:
+     the company and the account can be changed from the home screen. */
+  function homeBackground() { return [document.querySelector('.lay'), $('o-menu'), document.querySelector('.o-brand')]; }
   window.oOpenHome = function () {
     buildHome(); closeMenus(); closeSystray();
     if (!document.body.classList.contains('o-home-open')) homeReturn = document.activeElement;
@@ -148,11 +150,11 @@
     homeReturn = null;
   };
   window.oToggleHome = function () { document.body.classList.contains('o-home-open') ? oCloseHome() : oOpenHome(); };
-  /* focus trap: the navbar toggle + everything inside the home screen */
+  /* focus trap: the navbar toggle + everything inside the home screen + the right side of the bar (company, account) */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab' || !document.body.classList.contains('o-home-open')) return;
     var home = $('o-home'), t = $('o-home-toggle');
-    var list = [t].concat(focusables(home)).filter(Boolean), a = document.activeElement, i = list.indexOf(a);
+    var list = [t].concat(focusables(home), focusables(document.querySelector('.hd-actions'))).filter(Boolean), a = document.activeElement, i = list.indexOf(a);
     e.preventDefault();
     var n = i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length;
     focusEl(list[n]);
