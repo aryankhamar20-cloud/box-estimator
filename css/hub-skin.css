@@ -116,3 +116,6 @@ a:not([class]):hover { color: var(--hs-accent-t-hover); }
 /* Increase Contrast / forced colours: hairlines become solid control lines */
 @media (prefers-contrast: more) { :root { --hs-sep: rgba(60,60,67,.55); --hs-label2: #33353A; --hs-ctl-line: #55575C; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+/* "Sign in with MySolar Hub" button: label centred in the box, same height as Log in (it sat high in the 44 px box) */
+.o_auth_hub .btn { display: flex; align-items: center; justify-content: center; min-height: 48px; padding-block: 0; text-align: center; }
