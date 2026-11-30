@@ -207,8 +207,10 @@ async function browserChecks() {
       const open1 = await p.evaluate(() => getComputedStyle(document.getElementById('co-dd')).display);
       check('home screen: pressing the company name opens the company list', open1 !== 'none');
       const before = await p.evaluate(() => (document.getElementById('hd-company-name') || {}).textContent);
-      await p.evaluate(() => { const b = [...document.querySelectorAll('#co-dd .o_switch_company_item')].find(x => !/is-current/.test(x.className)); if (b) b.click(); }); await sleep(2200);
-      const after = await p.evaluate(() => (document.getElementById('hd-company-name') || {}).textContent);
+      await p.evaluate(() => { const b = [...document.querySelectorAll('#co-dd .o_switch_company_item')].find(x => !/is-current/.test(x.className)); if (b) b.click(); });
+      /* poll up to 10 s for the name to change (a fixed 2.2 s wait failed on a busy PC; the assertion itself is unchanged) */
+      let after = before;
+      for (let i = 0; i < 40 && after === before; i++) { await sleep(250); after = await p.evaluate(() => (document.getElementById('hd-company-name') || {}).textContent); }
       check('home screen: choosing another company switches it (the name in the bar changes)', !!before && !!after && before !== after, before + ' -> ' + after);
       await p.click('.hd-user-chip'); await sleep(400);
       const open2 = await p.evaluate(() => getComputedStyle(document.getElementById('user-menu')).display);
