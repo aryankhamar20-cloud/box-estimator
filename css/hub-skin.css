@@ -2,6 +2,10 @@
    Look and layout only: restyles shared classes with the Hub values (UI_REDESIGN D1 to D7). No markup, id, handler or function changes.
    Tokens: css/hub-skin-tokens.css (--hs-*). Print documents use their own stylesheet and are not touched. */
 
+/* ---- text colours that are NOT chips: Apple's accessible hues (4.5:1 or better on white). Chips keep black words (tokens file). ---- */
+:root { --ok-text: #248A3D; --ok-dk: #248A3D; --warn-text: #C93400; --warn-dk: #C93400; --err-text: #D70015; --err-dk: #D70015; --info-text: #0040DD; --info-dk: #0040DD; }
+.badge-success.mono, .ni-badge.blue { color: var(--hs-label); }
+
 /* ---- base type (D1): 15/22, Inter after the Apple fonts, pure white page ---- */
 html { font-family: var(--hs-font); }
 body { font-family: var(--hs-font); font-size: var(--hs-fs-body); line-height: var(--hs-lh-body); color: var(--hs-label);
@@ -9,6 +13,7 @@ body { font-family: var(--hs-font); font-size: var(--hs-fs-body); line-height: v
 button, input, select, textarea { font-family: inherit; }
 td, th, .btn, .form-control, .form-select, input, select, textarea, .menu-item, .dropdown-item { font-size: var(--hs-fs-body); }
 small, .small, .text-muted, .form-text, .o_scorecard_sub { font-size: 14px; }
+.text-muted, .o_arrow_button:not(.current):not(.done), .o_arrow_button:not(.current):not(.done) .ws-txt { color: var(--hs-label2); }   /* was 4.34:1 (a literal rgba in mysolar-ui.css); #55575C is 7.6:1 */
 .badge, .o_tag, .chip, th { font-size: var(--hs-fs-cap); }
 b, strong, .fw-bold { font-weight: 600; }
 h1, .h1 { font-size: var(--hs-fs-h1); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
@@ -41,7 +46,8 @@ input:not([type=checkbox]):not([type=radio]):hover, select:hover, textarea:hover
 input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, select:focus, textarea:focus {
   border-color: var(--hs-accent); box-shadow: 0 0 0 3px color-mix(in srgb, #007AFF 35%, transparent); outline: none; }
 input::placeholder, textarea::placeholder { color: var(--hs-label2); opacity: 1; }
-label, .form-label { font-weight: 600; font-size: 14px; color: var(--hs-label); }
+label { font-weight: 500; }
+.form-label { font-weight: 600; font-size: 14px; color: var(--hs-label); }
 .invalid-feedback, .field-err, .is-invalid ~ .msg { color: var(--hs-bad-t); font-size: 14px; }
 input.is-invalid, select.is-invalid { border-color: var(--hs-red); }
 input[type=checkbox], input[type=radio] { accent-color: var(--hs-accent-solid); }
@@ -51,7 +57,7 @@ table th { background: var(--hs-bg); color: var(--hs-label2); font-weight: 600; 
   border-bottom: 1px solid var(--hs-sep); height: var(--hs-rh-th); }
 table td { border-bottom: 1px solid var(--hs-sep); }
 table.o_list_table:not(.iet):not(.bom-t) tbody td, table.cards tbody td { height: var(--hs-rh); }
-table tbody tr:nth-child(even) td { background: transparent; }
+.tot-row td { background: var(--hs-fill-soft); font-weight: 600; color: var(--hs-label); }   /* total rows keep a faint fill (the grey token is now white) */
 table tbody tr:hover td { background: var(--hs-fill-soft); }
 table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody tr[aria-selected="true"] td { background: var(--hs-accent-fill); }
 
@@ -86,8 +92,8 @@ table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody t
 .o_info_btn:hover { background: var(--hs-accent-fill); border-color: var(--hs-accent); }
 
 /* ---- links ---- */
-a { color: var(--hs-accent-t); }
-a:hover { color: var(--hs-accent-t-hover); }
+a:not([class]) { color: var(--hs-accent-t); }
+a:not([class]):hover { color: var(--hs-accent-t-hover); }
 
 /* ---- phone (600 px and below): 44 px targets, 16 px inputs (no iOS zoom), page padding 16 ---- */
 @media (max-width: 599px) {
