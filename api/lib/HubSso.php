@@ -386,10 +386,7 @@ final class HubSso
         $text = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $back = htmlspecialchars(self::appBase(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>Box Estimator sign-in</title><style>body{font-family:system-ui,sans-serif;background:#f9fafb;color:#212529;margin:0;'
-            . 'display:flex;min-height:100vh;align-items:center;justify-content:center}main{background:#fff;border:1px solid #d8dadd;'
-            . 'border-radius:4px;padding:24px 28px;max-width:420px}a{display:inline-block;margin-top:12px;background:#714b67;color:#fff;'
-            . 'padding:6px 14px;border-radius:4px;text-decoration:none}</style></head><body><main><h1 style="font-size:18px;margin:0 0 8px">'
+            . '<title>Box Estimator sign-in</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",system-ui,sans-serif;background:#fff;color:#1c1c1e;margin:0;padding:24px 16px;box-sizing:border-box;display:flex;min-height:100vh;align-items:center;justify-content:center;font-size:15px;line-height:22px}main{background:#fff;border:1px solid rgba(60,60,67,.18);border-radius:14px;padding:24px;width:100%;max-width:400px;box-sizing:border-box}h1{font-size:20px;line-height:26px;margin:0 0 8px;font-weight:700}p{margin:0 0 16px}a{display:block;text-align:center;background:#0071e3;color:#fff;font-weight:600;padding:12px 16px;min-height:48px;box-sizing:border-box;border-radius:8px;text-decoration:none}a:focus-visible{outline:3px solid #007aff;outline-offset:2px}</style></head><body><main><h1>'
             . 'Sign-in not finished</h1><p>' . $text . '</p><a href="' . $back . '">Back to sign in</a></main></body></html>';
         exit;
     }

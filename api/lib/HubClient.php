@@ -60,6 +60,8 @@ final class HubClient
     private const MAX_LIFETIME_S     = 600;      // an assertion may live at most 10 minutes
     private const LEEWAY_S           = 60;       // clock skew allowed between the Hub and this server
     private const MAX_RESPONSE_BYTES = 1048576;
+    /** The sign-in itself (code exchange, role lookup) may take longer than a background ping: the Hub's database is far away (Sydney). A 5 s limit made every real sign-in fail with 'MySolar Hub could not be reached' (Hub log: 499). */
+    private const SIGN_IN_TIMEOUT_S  = 20;
 
     private string $slug;
     private string $hubUrl;
@@ -213,7 +215,7 @@ final class HubClient
         }
         $this->requirePingKey();
         // The Hub echoes `nonce` into the assertion; verifyToken() below proves the answer belongs to THIS request.
-        $res = $this->hubPost('/api/sso/token', ['code' => $code, 'code_verifier' => $codeVerifier, 'nonce' => $state]);
+        $res = $this->hubPost('/api/sso/token', ['code' => $code, 'code_verifier' => $codeVerifier, 'nonce' => $state], self::SIGN_IN_TIMEOUT_S);
         if ($res['status'] === 400 || $res['status'] === 401 || $res['status'] === 403) {
             throw new HubClientException('denied', 'The Hub refused this sign-in.');
         }
@@ -334,7 +336,7 @@ final class HubClient
             'Accept: application/json',
             'Content-Profile: hub',
             'Accept-Profile: hub',
-        ], '{}', $this->timeout);
+        ], '{}', self::SIGN_IN_TIMEOUT_S);
         if ($res['status'] === 401 || $res['status'] === 403) {
             return null;                                           // bad/expired token or no rights: no access
         }
@@ -445,7 +447,7 @@ final class HubClient
     }
 
     /** @param array<string,mixed> $payload @return array{status:int,body:string} */
-    private function hubPost(string $path, array $payload): array
+    private function hubPost(string $path, array $payload, ?int $timeout = null): array
     {
         $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return ($this->transport)('POST', $this->hubUrl . $path, [
@@ -453,7 +455,7 @@ final class HubClient
             'X-Hub-Key: ' . $this->pingKey,
             'Content-Type: application/json',
             'Accept: application/json',
-        ], $json, $this->timeout);
+        ], $json, $timeout ?? $this->timeout);
     }
 
     private static function bad(string $why): HubClientException
