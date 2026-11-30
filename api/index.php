@@ -13,6 +13,8 @@ define('ESTIMATOR_APP', true);
 require_once __DIR__ . '/lib/Config.php';
 require_once __DIR__ . '/lib/Http.php';
 require_once __DIR__ . '/lib/Supabase.php';
+require_once __DIR__ . '/lib/HubClient.php';
+require_once __DIR__ . '/lib/HubSso.php';
 require_once __DIR__ . '/lib/Session.php';
 require_once __DIR__ . '/lib/Guard.php';
 require_once __DIR__ . '/lib/Audit.php';
@@ -46,10 +48,13 @@ if (!Config::isConfigured()) {
 // Session::ENDED as a 401 (see PermissionDenied below).
 Session::start();
 
+// Admin Hub sign-in: ends a session the Hub no longer stands behind (checked at most once a minute). A no-op in "legacy" mode.
+HubSso::enforce();
+
 $router = new Router();
 
 // Route files are listed by name (not globbed): a stray file dropped into routes/ is never executed.
-foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers',
+foreach (['auth', 'sso', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers',
           'quotes', 'purchases', 'dashboard', 'importexport'] as $routeName) {
     (require __DIR__ . '/routes/' . $routeName . '.php')($router);
 }

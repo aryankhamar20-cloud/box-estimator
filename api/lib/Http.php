@@ -163,9 +163,14 @@ final class Http
     public static function fail(int $status, string $message): never
     {
         // Error bodies carry no data, so they skip the scrub and cannot recurse.
+        $body = ['error' => $message];
+        // Admin Hub sign-in: tells the sign-in screen which buttons to show. Never present in "legacy" mode.
+        if ($status === 401 && class_exists('HubSso', false) && ($hub = HubSso::publicInfo()) !== null) {
+            $body['hub'] = $hub;
+        }
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
     }
 }

@@ -706,6 +706,9 @@
       companies: nc.list, activeCompanyId: activeId, canManageCompanies: nc.canManage, csrf: csrf
     };
   }
+  /* Admin Hub sign-in: what the server last said about the sign-in screen ({mode, legacy_form, logout_url?}). It sends nothing while HUB_AUTH_MODE is "legacy". */
+  S.hub = null;
+  function noteHub(d) { if (d && typeof d === 'object' && d.hub && typeof d.hub === 'object') S.hub = d.hub; }
   S.login = function (email, password) {
     return request('POST', 'auth/login', { body: { email: email, password: password }, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) {
       S.session = sessionFrom(r.data || {}, null, null);
@@ -716,7 +719,7 @@
   S.logout = function () {
     var mine = S.session;
     var done = function () { if (S.session === mine) { S.session = null; S.boot = null; epoch++; } };      /* a new sign-in that already happened is not wiped */
-    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(done, done);
+    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) { noteHub(r && r.data); done(); }, done);
   };
   S.me = function () {
     return request('GET', 'auth/me', { noAuthEvent: true, noCompany: true, quiet: true, noShare: true }).then(function (r) {
@@ -724,7 +727,7 @@
       if (keep && keep.companies && keep.companies.length) { S.session.companies = keep.companies; S.session.activeCompanyId = keep.activeCompanyId; }
       return r.data;
     }, function (e) {
-      if (e.status === 401) { S.session = null; return null; }
+      if (e.status === 401) { S.session = null; noteHub(e.body); return null; }
       throw e;
     });
   };

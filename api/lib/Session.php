@@ -30,6 +30,7 @@ final class Session
     private const KEY_COMPANY   = 'estimator_company_id';
     private const KEY_IMPORT    = 'estimator_import';
     private const KEY_CSRF      = 'estimator_csrf';
+    private const KEY_HUB       = 'estimator_hub';          // Admin Hub sign-in: ['sid' => Hub SSO session id, 'checked' => last Hub check, 'ok' => last good one]; only on a session the Hub opened
     private const KEY_CREATED   = 'estimator_created_at';   // when this login began: the absolute lifetime counts from here and use never extends it
 
     /** The one sentence for a session that ended by the clock (idle or absolute) or by Supabase refusing its token. */
@@ -54,6 +55,13 @@ final class Session
             return;
         }
         self::$started = true;
+        // With Hub sign-in switched on, the cookie is the __Host- kind (Secure, Path=/, no Domain): a sibling
+        // subdomain can neither overwrite nor plant it (review M2), and PHP refuses a session id it did not
+        // issue (strict mode). Off (the default, "legacy"), the old name and settings are used exactly.
+        $hub = self::hubOn();
+        if ($hub) {
+            ini_set('session.use_strict_mode', '1');
+        }
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
@@ -61,14 +69,14 @@ final class Session
             'secure'   => self::secureCookie(),
             'samesite' => 'Lax',
         ]);
-        session_name(self::COOKIE);
+        session_name(self::cookieName());
         session_cache_limiter('');         // index.php sets Cache-Control: no-store; PHP must not replace it
         // PHP's default garbage collection (24 minutes) would end a session long before the idle limit. Only ever raised.
         $keep = Config::idleMinutes() * 60 + 600;
         if ((int) ini_get('session.gc_maxlifetime') < $keep) {
             @ini_set('session.gc_maxlifetime', (string) $keep);
         }
-        if (!isset($_COOKIE[self::COOKIE])) {
+        if (!isset($_COOKIE[self::cookieName()])) {
             return;      // a visitor with no session cookie: nothing to read, and no cookie or file is created for them
         }
         session_start(['read_and_close' => true, 'use_only_cookies' => '1']);
@@ -166,7 +174,19 @@ final class Session
     }
 
     /** Secure unless this server was told it is a development machine (APP_ENV=development, plain http). */
-    private static function secureCookie(): bool
+    /** True when HUB_AUTH_MODE is "hub" or "both" and the Hub settings are complete. */
+    private static function hubOn(): bool
+    {
+        return class_exists('HubSso', false) && HubSso::mode() !== 'legacy';
+    }
+
+    /** The session cookie's name: with Hub sign-in on and a Secure cookie, the __Host- kind. */
+    private static function cookieName(): string
+    {
+        return self::hubOn() && self::secureCookie() ? '__Host-' . self::COOKIE : self::COOKIE;
+    }
+
+    public static function secureCookie(): bool
     {
         return self::isHttps() || Config::isProduction();
     }
@@ -431,10 +451,110 @@ final class Session
                 'must_change_password' => ($profile['must_change_password'] ?? false) === true,
             ];
             // A new sign-in starts from its own companies, never a previous login's.
-            unset($_SESSION[self::KEY_COMPANIES], $_SESSION[self::KEY_COMPANY], $_SESSION[self::KEY_IMPORT]);
+            unset($_SESSION[self::KEY_COMPANIES], $_SESSION[self::KEY_COMPANY], $_SESSION[self::KEY_IMPORT], $_SESSION[self::KEY_HUB]);
         });
         self::setCompanies($read['companies']);
         return $profile;
+    }
+
+    /**
+     * Opens a session from what the Admin Hub handed over after a code was redeemed: this app's own Supabase
+     * tokens for $userId. Same steps as signIn() (fresh session id, new CSRF token, creation stamp for the
+     * absolute clock, profile and companies read with the user's own token), plus two refusals the password path
+     * does not need: the estimator profile must be active, and its role must equal $role, the role the Hub
+     * assertion mapped to. A mismatch means the Hub change has not reached this app's profile yet: the person is
+     * refused rather than given either role.
+     *
+     * @param array<string,mixed> $tokens access_token, refresh_token, expires_in
+     * @param string|null $refusal set to 'profile' | 'inactive' | 'role' when null is returned
+     * @return array<string,mixed>|null the profile, or null (the session is destroyed)
+     */
+    public static function signInHub(array $tokens, string $userId, string $email, string $sid, string $role, ?string &$refusal = null): ?array
+    {
+        $refusal = null;
+        self::write(static function () use ($tokens): void {
+            session_regenerate_id(true);   // defeats session fixation; the old id is deleted
+            $_SESSION = [];                // nothing of an earlier login may carry over
+            $_SESSION[self::KEY_CSRF] = bin2hex(random_bytes(24));
+            $_SESSION[self::KEY_CREATED] = time();
+            self::storeTokens($tokens);
+        });
+
+        try {
+            $read = Supabase::selectMany([
+                'profile'   => ['profiles', [
+                    'user_id' => 'eq.' . $userId,
+                    'select'  => 'user_id,email,full_name,role,is_active,must_change_password',
+                ]],
+                'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
+            ], (string) $tokens['access_token']);
+        } catch (Throwable $e) {
+            self::destroy();
+            throw $e;
+        }
+
+        $profile = $read['profile'][0] ?? null;
+        if ($profile === null) {
+            $refusal = 'profile';
+        } elseif (($profile['is_active'] ?? false) !== true) {
+            $refusal = 'inactive';
+        } elseif (($profile['role'] ?? null) !== $role) {
+            $refusal = 'role';
+        }
+        if ($refusal !== null) {
+            self::destroy();
+            return null;
+        }
+
+        $profile['email'] = (string) ($profile['email'] ?? '') !== '' ? $profile['email'] : $email;
+        $now = time();
+        self::write(static function () use ($profile, $sid, $now): void {
+            $_SESSION[self::KEY_USER] = [
+                'user_id'   => (string) $profile['user_id'],
+                'email'     => (string) $profile['email'],
+                'full_name' => (string) ($profile['full_name'] ?? ''),
+                'role'      => (string) ($profile['role'] ?? 'user'),
+                'is_active' => true,
+                'must_change_password' => ($profile['must_change_password'] ?? false) === true,
+            ];
+            $_SESSION[self::KEY_HUB] = ['sid' => $sid, 'checked' => $now, 'ok' => $now];
+        });
+        self::setCompanies($read['companies']);
+        return $profile;
+    }
+
+    /**
+     * The Hub side of the session, or null for a session the password form opened.
+     *
+     * @return array{sid:string,checked:int,ok:int}|null
+     */
+    public static function hubSession(): ?array
+    {
+        self::start();
+        $hub = $_SESSION[self::KEY_HUB] ?? null;
+        if (!is_array($hub) || !is_string($hub['sid'] ?? null)) {
+            return null;
+        }
+        return ['sid' => $hub['sid'], 'checked' => (int) ($hub['checked'] ?? 0), 'ok' => (int) ($hub['ok'] ?? 0)];
+    }
+
+    /** Records that the Hub was asked at $checked, and (when $ok is given) answered "ok" at $ok. */
+    public static function hubStamp(int $checked, ?int $ok = null): void
+    {
+        self::write(static function () use ($checked, $ok): void {
+            if (isset($_SESSION[self::KEY_HUB]) && is_array($_SESSION[self::KEY_HUB])) {
+                $_SESSION[self::KEY_HUB]['checked'] = $checked;
+                if ($ok !== null) {
+                    $_SESSION[self::KEY_HUB]['ok'] = $ok;
+                }
+            }
+        });
+    }
+
+    /** Ends the session because the Hub no longer stands behind it; the caller then sees the usual "session has ended". */
+    public static function endForHub(): void
+    {
+        self::end('hub');
     }
 
     public static function destroy(): void
@@ -461,7 +581,7 @@ final class Session
         });
         $_SESSION = [];
         if (ini_get('session.use_cookies') && !headers_sent()) {
-            setcookie(self::COOKIE, '', ['expires' => time() - 42000, 'path' => '/', 'httponly' => true, 'secure' => self::secureCookie(), 'samesite' => 'Lax']);
+            setcookie(self::cookieName(), '', ['expires' => time() - 42000, 'path' => '/', 'httponly' => true, 'secure' => self::secureCookie(), 'samesite' => 'Lax']);
         }
     }
 }

@@ -148,9 +148,26 @@
       <button type="submit" id="sl-submit" class="btn btn-primary">Log in</button>
       <div id="sl-note" class="alert alert-success mt-3" role="status" hidden></div>
       <p class="o_auth_links"><button type="button" id="sl-forgot" class="btn btn-link" onclick="return slForgot(event)">Forgot password?</button></p>
+      <p id="sl-hub" class="o_auth_hub" hidden><a id="sl-hub-btn" class="btn btn-secondary" href="api/sso/login">Sign in with MySolar Hub</a></p>
     </form>`;
+    slHub();
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var e = $('sl-email'); if (e && e.focus) e.focus(); }, 30);
+  }
+  /* Admin Hub sign-in: the server names the mode in its 401 / sign-out answers (Store.hub). Shows "Sign in with MySolar Hub" and, in "hub" mode,
+     hides the password form. Says nothing and changes nothing in "legacy" mode (Store.hub stays null). */
+  function slHub() {
+    var info = Store.hub, box = $('sl-hub'), form = $('sl-form');
+    if (!box || !form || !info || (info.mode !== 'hub' && info.mode !== 'both')) return;     /* legacy: nothing is touched */
+    var formOff = info.legacy_form === false;
+    box.hidden = false;
+    [].slice.call(form.querySelectorAll('.o_auth_field, #sl-submit, .o_auth_links')).forEach(function (el) { el.style.display = formOff ? 'none' : ''; });
+    var btn = $('sl-hub-btn'); if (btn) btn.className = 'btn ' + (formOff ? 'btn-primary' : 'btn-secondary');
+  }
+  /* After Sign out the server may name the Hub's own sign-out page (https, on the Hub's host): going there signs out of the Hub too. */
+  function hubLogoutRedirect() {
+    var h = Store.hub;
+    if (h && typeof h.logout_url === 'string' && /^https:[/][/]/.test(h.logout_url)) { try { location.assign(h.logout_url); } catch (e) { /* stay on the sign-in screen */ } }
   }
   function slErr(text) {
     var er = $('sl-err'); if (!er) return;
@@ -437,12 +454,12 @@
       CURRENT_USER = null;
       showServerLogin('');
     };
-    try { Store.logout().then(done, done); } catch (e) { done(); }                       /* the session is cleared locally either way */
+    try { Store.logout().then(function () { done(); hubLogoutRedirect(); }, done); } catch (e) { done(); }        /* the session is cleared locally either way */
     return false;
   }
 
   function serverSignOut() {
-    try { Store.logout(); } catch (e) { /* the session is cleared locally either way */ }
+    try { Store.logout().then(hubLogoutRedirect, function () { /* the session is cleared locally either way */ }); } catch (e) { /* the session is cleared locally either way */ }
   }
 
   /* ── change password (user menu) ────────────────────────────────── */

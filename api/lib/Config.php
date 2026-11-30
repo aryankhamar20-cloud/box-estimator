@@ -42,6 +42,18 @@ final class Config
         'USE_V_CUSTOMERS',       // '1' once estimator.v_customers exists (customers + quote_count, doc_count): lists and gets read from it
         'SESSION_IDLE_MINUTES',  // optional: sign a person out after this many minutes without a request (1..1440, default 120)
         'SESSION_MAX_HOURS',     // optional: a session ends this many hours after sign-in, however busy (1..72, default 12)
+        // Admin Hub sign-in (SSO). All optional: with HUB_AUTH_MODE unset or "legacy" nothing below is read.
+        'HUB_AUTH_MODE',         // legacy (default) | both | hub
+        'HUB_URL',               // https://app.mysolarhome.net
+        'HUB_APP_SLUG',          // this app's slug in the Hub (default "estimator")
+        'HUB_PUBLIC_KEY',        // Hub signing public key(s), base64, comma separated (1 to 3, rotation); not secret
+        'HUB_APP_KEY',           // this app's X-Hub-Key (SECRET: keep it in the config file outside the web root)
+        'HUB_ROLE_MAP',          // JSON {"<Hub app_role>":"<estimator role>"}; default is one to one
+        'HUB_BREAK_GLASS',       // 1 = the password form works even in "hub" mode (documented emergency switch)
+        'HUB_FALLBACK_LOGIN_ALLOWED', // 1 = in "hub" mode the password form works while the Hub is down
+        'HUB_LOGOUT_URL',        // optional https URL on the Hub's host the browser visits after Sign out
+        'HUB_STATE_DIR',         // writable folder for the one-time-token and health memory (default: system temp)
+        'HUB_TEST_INSECURE_HTTP', // tests only: honoured only when APP_ENV is not production
     ];
 
     public static function load(): void

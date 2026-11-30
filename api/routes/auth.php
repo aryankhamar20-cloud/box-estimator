@@ -40,6 +40,10 @@ return function (Router $r): void {
 
     // ── POST auth/login ─ audit: api (Audit::security for failures / throttle, Audit::record for success) ──
     $r->post('auth/login', function (array $params) use ($throttle, $clientIp): void {
+        // Admin Hub sign-in in "hub" mode: the password form is closed (always open in legacy and both).
+        if (!HubSso::legacyLoginAllowed()) {
+            Http::fail(403, 'Please sign in with MySolar Hub.');
+        }
         if (!Http::isJson()) {
             // A cross-site <form> cannot send application/json without a CORS preflight, which this API never grants.
             Http::fail(415, 'Send the sign-in as JSON.');
@@ -79,7 +83,11 @@ return function (Router $r): void {
         $user = Guard::signedIn();
         Audit::record('logout', 'session', (string) ($user['user_id'] ?? ''));   // flushed before the token is revoked
         Session::destroy();
-        Http::json(['ok' => true]);
+        $out = ['ok' => true];
+        if (($hub = HubSso::publicInfo()) !== null) {
+            $out['hub'] = $hub;   // Admin Hub sign-in: may carry the Hub's sign-out address
+        }
+        Http::json($out);
     });
 
     // ── GET auth/me ─ re-reads, so a role change or deactivation applies on the next page load ──
@@ -164,6 +172,9 @@ return function (Router $r): void {
     // ALWAYS the same 200 answer (known address, unknown address, a mail error): nobody learns who has a login. Rate limit = the sign-in
     // throttle (per address and per IP, 15 minutes); a limited caller gets the same 429 whatever the address is.
     $r->post('auth/forgot', function (array $params) use ($throttle, $clientIp): void {
+        if (!HubSso::legacyLoginAllowed()) {
+            Http::fail(403, 'Passwords are managed in MySolar Hub. Please sign in with MySolar Hub.');
+        }
         if (!Http::isJson()) {
             Http::fail(415, 'Send the request as JSON.');
         }

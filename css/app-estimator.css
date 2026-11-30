@@ -104,3 +104,6 @@ td:has(> .badge + .o_info_btn), td:has(> .o_tag + .o_info_btn) { white-space: no
 
 .o_auth .mt-3 { margin-top: 12px; }                 /* a notice right under the button (Hub: tailwind mt-3) */
 .o_auth_links .btn-link { padding: 0; }
+/* login with the Admin Hub (only shown when the server says so): a full-width button under the form */
+.o_auth_hub { margin: 16px 0 0; }
+.o_auth_hub .btn { display: block; width: 100%; text-align: center; }
