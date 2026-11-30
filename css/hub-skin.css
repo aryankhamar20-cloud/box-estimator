@@ -1,0 +1,102 @@
+/* Box Estimator: Hub skin, step 2 of 2 (components). Loaded LAST, after css/entry-boxes.css.
+   Look and layout only: restyles shared classes with the Hub values (UI_REDESIGN D1 to D7). No markup, id, handler or function changes.
+   Tokens: css/hub-skin-tokens.css (--hs-*). Print documents use their own stylesheet and are not touched. */
+
+/* ---- base type (D1): 15/22, Inter after the Apple fonts, pure white page ---- */
+html { font-family: var(--hs-font); }
+body { font-family: var(--hs-font); font-size: var(--hs-fs-body); line-height: var(--hs-lh-body); color: var(--hs-label);
+  background: var(--hs-bg); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, input, select, textarea { font-family: inherit; }
+td, th, .btn, .form-control, .form-select, input, select, textarea, .menu-item, .dropdown-item { font-size: var(--hs-fs-body); }
+small, .small, .text-muted, .form-text, .o_scorecard_sub { font-size: 14px; }
+.badge, .o_tag, .chip, th { font-size: var(--hs-fs-cap); }
+b, strong, .fw-bold { font-weight: 600; }
+h1, .h1 { font-size: var(--hs-fs-h1); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+h2, .h2 { font-size: var(--hs-fs-h2); line-height: 1.3; font-weight: 700; letter-spacing: -.015em; }
+h3, .h3, .card-hdr-title { font-size: var(--hs-fs-h3); line-height: 1.35; font-weight: 600; letter-spacing: -.01em; }
+td.tx-r, th.tx-r, .o_scorecard_value, .num, td[data-num] { font-variant-numeric: tabular-nums; }
+.o_scorecard_value, .kpi-v { font-size: var(--hs-fs-h1); line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+table { font-variant-numeric: tabular-nums; }
+
+/* ---- keyboard focus ring (skill rule 8): 3 px accent, 2 px offset ---- */
+:focus-visible { outline: 3px solid var(--hs-accent); outline-offset: 2px; box-shadow: none; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+
+/* ---- buttons (D2): Prominent / Gray / Plain / Destructive, 40 px, small 32 ---- */
+.btn { font-weight: 600; letter-spacing: -.006em; border-radius: var(--hs-r1); min-height: var(--hs-ch); padding-inline: 14px; }
+.btn-sm, .btn.btn-sm { min-height: var(--hs-ch-sm); font-size: 14px; padding-inline: 10px; }
+.btn-primary { background: var(--hs-accent-solid); border-color: var(--hs-accent-solid); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--hs-accent-solid-hover); border-color: var(--hs-accent-solid-hover); }
+.btn-secondary, .btn-outline-secondary { background: var(--hs-bg); color: var(--hs-label); border: 1px solid var(--hs-ctl-line); font-weight: 500; }
+.btn-secondary:hover:not(:disabled) { background: var(--hs-fill-soft); }
+.btn-danger, .btn-outline-danger { color: var(--hs-bad-t); }
+.btn-danger:hover:not(:disabled) { background: var(--hs-red); color: #fff; }
+.btn:disabled, .btn[disabled] { opacity: 1; color: var(--hs-label2); background: var(--hs-fill); border-color: transparent; }
+
+/* ---- fields (D2, D7): 40 px, radius 8, 1 px control line, label above ---- */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]):not([type=file]),
+select, textarea { border: 1px solid var(--hs-ctl-line); border-radius: var(--hs-r1); background: var(--hs-bg); color: var(--hs-label);
+  min-height: var(--hs-ch); line-height: 20px; }
+input:not([type=checkbox]):not([type=radio]):hover, select:hover, textarea:hover { border-color: var(--hs-label2); }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, select:focus, textarea:focus {
+  border-color: var(--hs-accent); box-shadow: 0 0 0 3px color-mix(in srgb, #007AFF 35%, transparent); outline: none; }
+input::placeholder, textarea::placeholder { color: var(--hs-label2); opacity: 1; }
+label, .form-label { font-weight: 600; font-size: 14px; color: var(--hs-label); }
+.invalid-feedback, .field-err, .is-invalid ~ .msg { color: var(--hs-bad-t); font-size: 14px; }
+input.is-invalid, select.is-invalid { border-color: var(--hs-red); }
+input[type=checkbox], input[type=radio] { accent-color: var(--hs-accent-solid); }
+
+/* ---- tables (D2, D5): sticky head 44, rows 56, hairlines, no stripes ---- */
+table th { background: var(--hs-bg); color: var(--hs-label2); font-weight: 600; text-transform: none; letter-spacing: 0;
+  border-bottom: 1px solid var(--hs-sep); height: var(--hs-rh-th); }
+table td { border-bottom: 1px solid var(--hs-sep); }
+table.o_list_table:not(.iet):not(.bom-t) tbody td, table.cards tbody td { height: var(--hs-rh); }
+table tbody tr:nth-child(even) td { background: transparent; }
+table tbody tr:hover td { background: var(--hs-fill-soft); }
+table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody tr[aria-selected="true"] td { background: var(--hs-accent-fill); }
+
+/* ---- cards and panels: hairline, radius 12, no shadow, no grey fills ---- */
+.card, .o_scorecard, .o_form_sheet, .panel, .box { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r3); box-shadow: none; }
+.card-hdr { background: var(--hs-bg); border-bottom: 1px solid var(--hs-sep); min-height: 48px; }
+.card-tint { background: var(--hs-bg); }   /* the pale blue fill is out: hairline only */
+.o_scorecard { padding: 12px 16px; }
+
+/* ---- status chips (skill: icon/shape colour, words black) ---- */
+.badge, .o_tag, .ni-badge { border-radius: 999px; font-weight: 600; color: var(--hs-label); padding: 2px 10px; line-height: 18px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 0%, transparent); }
+.badge.text-bg-success, .badge-success, .badge.bg-success-subtle { background: var(--hs-ok-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, #34C759 55%, transparent); }
+.badge.text-bg-info, .badge-info { background: var(--hs-info-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, #007AFF 55%, transparent); }
+.badge.text-bg-warning, .badge-warning { background: var(--hs-warn-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF9500 55%, transparent); }
+.badge.text-bg-danger, .badge-danger { background: var(--hs-bad-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF3B30 55%, transparent); }
+
+/* ---- menus, popovers, dialogs (radius 10 / 14, hairline, one soft shadow) ---- */
+.dropdown-menu, .row-menu-pop, .menu-pop, .popover { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); box-shadow: var(--hs-shadow); }
+.menu-item, .dropdown-item { min-height: var(--hs-rh-menu); border-radius: var(--hs-r1); }
+.menu-item:hover, .dropdown-item:hover { background: var(--hs-fill); }
+.modal-content, .ask-box, .o_dialog { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r4); box-shadow: var(--hs-shadow); }
+.modal-header, .modal-footer { border-color: var(--hs-sep); }
+.modal-title { font-size: var(--hs-fs-h2); font-weight: 700; }
+
+/* ---- navigation: flat pills, current page = tinted blue ---- */
+.o_nav_entry, .nav-link, .chip-tab { border-radius: var(--hs-r1); font-weight: 500; }
+.o_nav_entry.active, .nav-link.active, .chip-tab.on { background: var(--hs-accent-fill); color: var(--hs-label); font-weight: 600; box-shadow: none; }
+
+/* ---- (i) info button (D8): 24 px round, 40 px hit area (kept), Apple tint ---- */
+.o_info_btn { width: 24px; height: 24px; font-size: 13px; border: 1px solid var(--hs-ctl-line); background: var(--hs-bg); color: var(--hs-label); }
+.o_info_btn:hover { background: var(--hs-accent-fill); border-color: var(--hs-accent); }
+
+/* ---- links ---- */
+a { color: var(--hs-accent-t); }
+a:hover { color: var(--hs-accent-t-hover); }
+
+/* ---- phone (600 px and below): 44 px targets, 16 px inputs (no iOS zoom), page padding 16 ---- */
+@media (max-width: 599px) {
+  .btn { min-height: 44px; }
+  .btn-sm, .btn.btn-sm { min-height: 36px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea { min-height: 44px; font-size: 16px; }
+  table td, table th { font-size: 15px; }
+  .menu-item, .dropdown-item { min-height: 44px; }
+}
+/* Increase Contrast / forced colours: hairlines become solid control lines */
+@media (prefers-contrast: more) { :root { --hs-sep: rgba(60,60,67,.55); --hs-label2: #33353A; --hs-ctl-line: #55575C; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

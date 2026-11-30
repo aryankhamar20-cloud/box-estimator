@@ -21,7 +21,7 @@ const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
 const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
 check('entry-boxes.css uses no raw colour (tokens only)', !/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(code));
 check('entry-boxes.css has no !important', !/!important/.test(code));
-check('entry-boxes.css is the LAST stylesheet in index.html', (() => { const l = html.match(/<link rel="stylesheet" href="css\/[^"]+"/g) || []; return /entry-boxes\.css/.test(l[l.length - 1] || ''); })());
+check('entry-boxes.css is the last app stylesheet in index.html (the Hub skin layer may follow it)', (() => { const l = (html.match(/<link rel="stylesheet" href="css\/[^"]+"/g) || []).filter((x) => !/hub-skin/.test(x)); return /entry-boxes\.css/.test(l[l.length - 1] || ''); })());
 check('the old flat-line table rules are gone from components.css', !/\.iet td input:not\(\[type=checkbox\]\)[^{]*\{[^}]*border: 0;/.test(fs.readFileSync(path.join(REPO, 'css/components.css'), 'utf8')));
 
 (async () => {

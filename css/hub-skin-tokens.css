@@ -1,0 +1,88 @@
+/* Box Estimator: Hub skin, step 1 of 2 (tokens). Loaded right after css/mysolar-ui.css.
+   The app's own tokens (--o-*, --A ...) are built from the Odoo names (--odoo-*), so changing the --odoo-* VALUES here
+   re-skins the whole app with no markup change. Look only: no function, id or class is touched.
+   Source of the look: MySolar Hub (apple-erp-design, demo v6) docs/UI_REDESIGN.md D1 to D7.
+   Hub-only tokens use the prefix --hs- because the Estimator already owns --ease, --ok, --err, --r2 ... */
+
+/* Inter (SIL OFL, fonts/Inter-LICENSE.txt), self-hosted, after the Apple system fonts (Hub deviation D6). */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("../fonts/InterVariable-latin.woff2") format("woff2"); }
+
+:root {
+  /* ---- Hub tokens (copied from the Hub tokens.css; only the values this skin needs) ---- */
+  --hs-bg: #FFFFFF; --hs-fill: rgba(60,60,67,.10); --hs-fill-soft: rgba(60,60,67,.05);
+  --hs-label: #1C1C1E; --hs-label2: #55575C;
+  --hs-sep: rgba(60,60,67,.18); --hs-ctl-line: #85878D;
+  --hs-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --hs-accent: #007AFF;          /* icons, charts, rings */
+  --hs-accent-solid: #0071E3;    /* filled surfaces that carry words (4.70:1 with white) */
+  --hs-accent-solid-hover: #0066CC;
+  --hs-accent-t: #0040DD;        /* tinted text and links */
+  --hs-accent-t-hover: #002FA8;
+  --hs-accent-fill: color-mix(in srgb, #007AFF 14%, #FFFFFF);
+  --hs-bad-t: #D70015;
+  --hs-red: #FF3B30; --hs-orange: #FF9500; --hs-green: #34C759; --hs-teal: #30B0C7; --hs-blue: #007AFF;
+  --hs-indigo: #5856D6; --hs-purple: #AF52DE; --hs-pink: #FF2D55; --hs-gray: #8E8E93;
+  --hs-ok-bg: color-mix(in srgb, #34C759 14%, #FFFFFF);   --hs-warn-bg: color-mix(in srgb, #FF9500 16%, #FFFFFF);
+  --hs-bad-bg: color-mix(in srgb, #FF3B30 12%, #FFFFFF);  --hs-info-bg: color-mix(in srgb, #007AFF 12%, #FFFFFF);
+  --hs-shadow: 0 1px 2px rgba(0,0,0,.08), 0 10px 36px rgba(0,0,0,.14);
+  /* sizes (UI_REDESIGN D1, D2) */
+  --hs-fs-body: 15px; --hs-lh-body: 22px; --hs-fs-cap: 13px; --hs-fs-h1: 28px; --hs-fs-h2: 20px; --hs-fs-h3: 18px;
+  --hs-ch: 40px; --hs-ch-sm: 32px; --hs-rh: 56px; --hs-rh-th: 44px; --hs-rh-menu: 40px;
+  --hs-r1: 8px; --hs-r2: 10px; --hs-r3: 12px; --hs-r4: 14px;
+
+  /* ---- remap of the Odoo tokens to the Hub values ---- */
+  /* colours: action = system blue (filled, with words) / tinted blue (text); no plum, no teal */
+  --odoo-primary: var(--hs-accent-solid);      --odoo-primary-hover: var(--hs-accent-solid-hover);
+  --odoo-primary-active-bg: var(--hs-accent-fill);
+  --odoo-link: var(--hs-accent-t);             --odoo-link-hover: var(--hs-accent-t-hover);
+  --odoo-action: var(--hs-accent-t);           --odoo-teal-tint: var(--hs-accent-fill);
+  --odoo-secondary: var(--hs-label2);
+  --odoo-success: var(--hs-green);  --odoo-info: var(--hs-blue);  --odoo-warning: var(--hs-orange);  --odoo-danger: var(--hs-red);
+  --odoo-primary-bg-subtle: var(--hs-accent-fill);  --odoo-secondary-bg-subtle: var(--hs-fill);
+  --odoo-success-bg-subtle: var(--hs-ok-bg);  --odoo-info-bg-subtle: var(--hs-info-bg);
+  --odoo-warning-bg-subtle: var(--hs-warn-bg); --odoo-danger-bg-subtle: var(--hs-bad-bg);
+  /* base: pure white page, hairlines instead of grey fills */
+  --odoo-body-bg: var(--hs-bg);  --odoo-light: var(--hs-bg);
+  --odoo-gray-100: var(--hs-bg);  --odoo-gray-200: var(--hs-fill);  --odoo-gray-300: var(--hs-sep);
+  --odoo-gray-400: var(--hs-ctl-line);  --odoo-gray-500: var(--hs-ctl-line);
+  --odoo-gray-600: var(--hs-label2);  --odoo-gray-700: var(--hs-label2);  --odoo-gray-800: var(--hs-label);  --odoo-gray-900: var(--hs-label);
+  --odoo-body-color: var(--hs-label);  --odoo-heading-color: var(--hs-label);
+  --odoo-secondary-color: var(--hs-label2);  --odoo-tertiary-color: var(--hs-label2);
+  --odoo-border-color: var(--hs-sep);  --odoo-input-border-color: var(--hs-ctl-line);
+  --odoo-hover-bg: var(--hs-fill);  --odoo-row-hover: var(--hs-fill-soft);  --odoo-row-selected: var(--hs-accent-fill);
+  --odoo-focus-border: var(--hs-accent);
+  --odoo-focus-ring: 0 0 0 3px color-mix(in srgb, #007AFF 45%, transparent);
+  --odoo-danger-text: var(--hs-bad-t);
+  --odoo-backdrop: rgba(0, 0, 0, .32);
+  /* status chips: tinted fill, black words (Hub rule: colour only in shapes) */
+  --odoo-badge-primary-bg: var(--hs-accent-fill);  --odoo-badge-primary-text: var(--hs-label);
+  --odoo-badge-secondary-bg: var(--hs-fill);       --odoo-badge-secondary-text: var(--hs-label);
+  --odoo-badge-success-bg: var(--hs-ok-bg);        --odoo-badge-success-text: var(--hs-label);
+  --odoo-badge-info-bg: var(--hs-info-bg);         --odoo-badge-info-text: var(--hs-label);
+  --odoo-badge-warning-bg: var(--hs-warn-bg);      --odoo-badge-warning-text: var(--hs-label);
+  --odoo-badge-danger-bg: var(--hs-bad-bg);        --odoo-badge-danger-text: var(--hs-label);
+  --odoo-badge-grey-bg: var(--hs-fill);            --odoo-badge-grey-text: var(--hs-label);
+  --odoo-success-alert-text: var(--hs-label);  --odoo-warning-alert-text: var(--hs-label);  --odoo-danger-alert-text: var(--hs-label);
+  /* type */
+  --odoo-font: var(--hs-font);
+  --odoo-fs-base: .9375rem;  --odoo-fs-small: .8125rem;
+  --odoo-fs-h1: 1.75rem;  --odoo-fs-h2: 1.25rem;  --odoo-fs-h3: 1.125rem;  --odoo-fs-h4: 1rem;  --odoo-fs-h5: .9375rem;  --odoo-fs-h6: .9375rem;
+  /* shape: no card shadows, popover shadow only */
+  --odoo-radius: 8px;  --odoo-radius-sm: 6px;  --odoo-radius-lg: 12px;  --odoo-radius-xl: 14px;  --odoo-radius-switcher: 10px;
+  --odoo-shadow-sm: none;  --odoo-shadow: var(--hs-shadow);  --odoo-shadow-lg: var(--hs-shadow);
+  --odoo-popover-shadow: var(--hs-shadow);  --odoo-toast-shadow: var(--hs-shadow);  --odoo-dash-shadow: none;
+  /* sizes */
+  --odoo-navbar-h: 56px;  --odoo-btn-h: 40px;  --odoo-btn-sm-h: 32px;  --odoo-input-h: 40px;  --odoo-searchbox-h: 40px;
+  --odoo-list-row-h: 56px;  --odoo-list-head-h: 44px;
+  /* charts: system hues (status meaning stays: blue info, green ok, orange action, red hold) */
+  --odoo-chart-1: var(--hs-blue);   --odoo-chart-2: var(--hs-indigo);  --odoo-chart-3: var(--hs-teal);   --odoo-chart-4: var(--hs-gray);
+  --odoo-chart-5: var(--hs-purple); --odoo-chart-6: var(--hs-indigo);  --odoo-chart-7: var(--hs-purple); --odoo-chart-8: var(--hs-gray);
+  --odoo-chart-9: var(--hs-pink);   --odoo-chart-10: var(--hs-red);    --odoo-chart-11: var(--hs-red);    --odoo-chart-12: var(--hs-red);
+  --odoo-chart-13: var(--hs-teal);  --odoo-chart-14: var(--hs-green);
+  --odoo-chart-sum: var(--hs-label);
+  --odoo-dash-title: var(--hs-label);
+}
+@media (max-width: 599px) {
+  :root { --odoo-fs-base: 1rem; --odoo-fs-h1: 1.5rem; --odoo-btn-h: 44px; --odoo-input-h: 44px; --odoo-btn-sm-h: 36px; --odoo-searchbox-h: 44px; --hs-ch: 44px; --hs-ch-sm: 36px; --hs-rh-menu: 44px; }
+}
