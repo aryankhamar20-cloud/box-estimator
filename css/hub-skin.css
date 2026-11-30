@@ -79,6 +79,7 @@ table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody t
 .dropdown-menu, .row-menu-pop, .menu-pop, .popover { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); box-shadow: var(--hs-shadow); }
 .menu-item, .dropdown-item { min-height: var(--hs-rh-menu); border-radius: var(--hs-r1); }
 .menu-item:hover, .dropdown-item:hover { background: var(--hs-fill); }
+.row-menu-pop .menu-item { white-space: normal; overflow-wrap: anywhere; line-height: 20px; padding-block: 10px; }   /* "Archive customer <long name>" no longer spills out of the 280 px popover */
 .modal-content, .ask-box, .o_dialog { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r4); box-shadow: var(--hs-shadow); }
 .modal-header, .modal-footer { border-color: var(--hs-sep); }
 .modal-title { font-size: var(--hs-fs-h2); font-weight: 700; }
@@ -91,6 +92,14 @@ table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody t
 .o_info_btn { width: 24px; height: 24px; font-size: 13px; border: 1px solid var(--hs-ctl-line); background: var(--hs-bg); color: var(--hs-label); }
 .o_info_btn:hover { background: var(--hs-accent-fill); border-color: var(--hs-accent); }
 
+/* ---- sign-in screens: same geometry as the MySolar Hub sign-in (UI_REDESIGN 5.5; measured live: card 400, padding 24, radius 14,
+        fields 40, Sign in 48 full width, link buttons 44). Applies to sign-in, forgot, reset and the forced new-password dialog. ---- */
+.o_auth_card { max-width: 400px; padding: 24px; border: 1px solid var(--hs-sep); border-radius: var(--hs-r4); box-shadow: none; }
+.o_auth_card .btn-primary, .o_auth_card button[type=submit] { min-height: 48px; width: 100%; }
+.o_auth_card .btn-link, .o_auth_links .btn-link, .o_auth_card #sl-forgot { min-height: 44px; }
+.o_auth_card .btn-secondary { min-height: 44px; width: 100%; }
+.o_auth_card label { margin-bottom: 4px; }
+
 /* ---- links ---- */
 a:not([class]) { color: var(--hs-accent-t); }
 a:not([class]):hover { color: var(--hs-accent-t-hover); }
@@ -102,6 +111,7 @@ a:not([class]):hover { color: var(--hs-accent-t-hover); }
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea { min-height: 44px; font-size: 16px; }
   table td, table th { font-size: 15px; }
   .menu-item, .dropdown-item { min-height: 44px; }
+  .o-brand { max-width: 136px; }   /* Inter is wider than the system font: "Box Estimator" was 5 px too long for the 112 px box */
 }
 /* Increase Contrast / forced colours: hairlines become solid control lines */
 @media (prefers-contrast: more) { :root { --hs-sep: rgba(60,60,67,.55); --hs-label2: #33353A; --hs-ctl-line: #55575C; } }
