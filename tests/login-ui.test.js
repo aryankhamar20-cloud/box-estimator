@@ -145,7 +145,7 @@ t('login screen: email + password form in markup, labelled, escaped message, NO 
   ok(/<label[^>]*for="sl-email"[^>]*>Email<\/label>/.test(h) && /<label[^>]*for="sl-pass"[^>]*>Password<\/label>/.test(h), 'labels');
   ok(/id="sl-email"/.test(h) && /placeholder="name@company\.com"/.test(h), 'email input');
   ok(/autocomplete="username"/.test(h) && /autocomplete="current-password"/.test(h), 'autocomplete hints for password managers');
-  ok(/>Log in</.test(h) && /Forgot password\?/.test(h) && /o_auth_eye/.test(h) && /o_auth_logo/.test(h) && />Box Estimator</.test(h), 'buttons, link and brand text (LOGIN_SPEC.md)');
+  ok(/>Log in</.test(h) && /Forgot password\?/.test(h) && /o_auth_eye/.test(h) && !/o_auth_logo/.test(h) && />Box Estimator</.test(h), 'buttons, link and brand text, no logo image (owner 2026-11-30)');
   ok(!/No account yet/.test(h) && !/Powered by/.test(h), 'one links line only');
   ok(!/PIN/i.test(h) && !/login-pin/.test(h) && !/lu-card/.test(h) && !/Choose your account/.test(h), 'PIN prototype elements in the server login');
   ok(E.hidden('sl-caps') && E.hidden('sl-err') && E.hidden('sl-msg'), 'hints start hidden');

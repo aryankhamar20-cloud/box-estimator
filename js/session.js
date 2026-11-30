@@ -133,7 +133,7 @@
     var ls = authShell();
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
-      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+      <div class="o_auth_brand">
         <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
       <div class="o_auth_field"><label class="form-label" for="sl-email">Email</label>
         <input id="sl-email" name="username" class="form-control" type="text" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="name@company.com" aria-describedby="sl-err" required></div>
@@ -240,7 +240,7 @@
   function showResetPassword() {
     var ls = authShell();
     ls.innerHTML = Safe.html`<form id="rst-form" class="o_auth_card" autocomplete="off" onsubmit="return doReset(event)" novalidate>
-      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+      <div class="o_auth_brand">
         <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
       <h2 class="o_auth_title">Choose a new password</h2>
       <div class="o_auth_field"><label class="form-label" for="rst-new">New password</label>
@@ -370,7 +370,7 @@
     ov.style.display = 'grid';
     var mark = Safe.raw(window.O_SOLAR_MARK || '');
     ov.innerHTML = Safe.html`<form id="mcp-form" class="o_auth_card" autocomplete="off" onsubmit="return doMustChange(event)" novalidate>
-      <div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">
+      <div class="o_auth_brand">
         <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
       <h2 id="mcp-title" class="o_auth_title">Choose a new password</h2>
       <div class="alert alert-warning" role="status">Your password was set by an administrator. Choose your own before you continue. This is the same password you use for MySolar 360.</div>
