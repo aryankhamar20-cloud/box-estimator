@@ -38,6 +38,10 @@
     var ls = $('auth-screen'); if (ls) ls.style.display = 'none';
     var el = ensureBoot();
     el.style.display = 'flex';
+    if (!retry) {                                                   /* plain loading screen: name, one line, a thin progress bar (same look as the sign-in) */
+      el.innerHTML = Safe.html`<div class="boot-load"><div class="boot-load-title">${title}</div>${detail ? Safe.html`<div class="boot-load-msg">${detail}</div>` : ''}<div class="boot-bar" aria-hidden="true"><i></i></div></div>`;
+      return;
+    }
     el.innerHTML = Safe.html`<div class="boot-card">
       ${retry ? Safe.raw('<div class="boot-ico" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2L1 17h18z" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v1" stroke-linecap="round"/></svg></div>') : Safe.raw('<span class="boot-spin" aria-hidden="true"></span>')}
       <div class="boot-title">${title}</div>
@@ -77,7 +81,7 @@
       return Promise.resolve();
     }
     starting = true;
-    showBootScreen('Loading Box Estimator', 'Checking your session...', false);
+    showBootScreen('Box Estimator', 'Loading your workspace...', false);
     return Store.me().then(function (p) {
       if (!p) { starting = false; showServerLogin(''); return null; }
       var must = Store.session && Store.session.mustChange ? askNewPassword() : Promise.resolve();      /* a temporary password: choose a new one before anything loads */
@@ -129,9 +133,29 @@
     ls.style.display = 'grid';
     return ls;
   }
+  /* Hub sign-in only (owner 2026-12-02): when the server says the Hub is the way in ("both" or "hub"), the sign-in screen is the app name and ONE button.
+     The old e-mail + password form is not shown. Break-glass for an administrator if the Hub is down: open the page with ?legacy=1 (the server still
+     decides who may use a password). In "legacy" mode (no Hub) the old form is shown as before. */
+  var HUB_ICON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8"/><path d="M3 10h9"/><path d="M9 6.5L12.5 10 9 13.5"/></svg>';
+  function ssoOnly() {
+    var h = Store.hub;
+    if (!h || (h.mode !== 'hub' && h.mode !== 'both')) return false;
+    try { if (typeof location !== 'undefined' && /[?&]legacy=1(&|$)/.test(String(location.search || ''))) return false; } catch (e) { /* ignore */ }
+    return true;
+  }
   function showServerLogin(msg, kind) {
     var ls = authShell();
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
+    if (ssoOnly()) {
+      ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card sso-only" onsubmit="return false" novalidate>
+        <h1 class="o_auth_app">Box Estimator</h1>
+        <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-success' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
+        <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
+        <p id="sl-hub" class="o_auth_hub"><a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Sign in with MySolar Hub</a></p>
+      </form>`;
+      try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
+      return;
+    }
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
       <div class="o_auth_brand">
         <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>

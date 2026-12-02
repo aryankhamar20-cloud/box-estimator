@@ -138,6 +138,26 @@ function signIn(E, who) {
 function mockPost(p, body) { return fetch(base + '/api/_mock/' + p, { method: 'POST', body: JSON.stringify(body || {}) }); }
 
 /* ====================================================================== */
+t('Hub sign-in only (owner 2026-12-02): with the Hub mode "both" the sign-in screen is the name and ONE button, no e-mail, no password, no links', function () {
+  var E = serverEnv();
+  E.run('Store.hub = { mode: "both", legacy_form: true }; showServerLogin("")');
+  var h = E.html('auth-screen');
+  ok(/class="o_auth_card sso-only"/.test(h) && /<h1 class="o_auth_app">Box Estimator<\/h1>/.test(h), 'card and app name');
+  ok(/id="sl-hub-btn"[^>]*href="api\/sso\/login"/.test(h) && /Sign in with MySolar Hub/.test(h), 'the one Hub button');
+  ok(!/sl-email|sl-pass|type="password"|Forgot password|Log in|o_auth_sub|<input/.test(h), 'no e-mail, password, forgot link, subtitle or input');
+  E.run('showServerLogin("Your session ended.")');
+  ok(/Your session ended\./.test(E.html('auth-screen')), 'a message (session ended) still shows above the button');
+  E.run('Store.hub = null; showServerLogin("")');
+  ok(/id="sl-email"/.test(E.html('auth-screen')) && !/sso-only/.test(E.html('auth-screen')), 'without a Hub (legacy mode) the old form is shown as before');
+});
+t('loading screen: the app name, one line and a thin progress bar (same look as the sign-in); errors keep the card with Retry', function () {
+  var E = serverEnv();
+  E.run('showBootScreen("Box Estimator", "Loading your workspace...", false)');
+  var h = E.html('boot-screen');
+  ok(/boot-load-title">Box Estimator</.test(h) && /Loading your workspace\.\.\./.test(h) && /class="boot-bar"/.test(h) && !/Retry/.test(h), 'loading markup');
+  E.run('showBootScreen("Cannot reach the server", "Check your internet connection, then try again.", true)');
+  ok(/boot-card/.test(E.html('boot-screen')) && /id="boot-retry"/.test(E.html('boot-screen')), 'server-down card with Retry kept');
+});
 t('login screen: email + password form in markup, labelled, escaped message, NO PIN, no account cards', function () {
   var E = serverEnv();
   E.run('showLoginScreen()');
