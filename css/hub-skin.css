@@ -233,3 +233,6 @@ td.cr-st { background: transparent; }
 #o-home .o-apps-empty { grid-column: 1 / -1; }
 @media (max-width: 999px) { #o-home .o_apps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) { #o-home .o_apps { grid-template-columns: 1fr; gap: 12px; } #o-home .o-welcome-h { font-size: 26px; line-height: 32px; } #o-home .o-home-search { max-width: none; } }
+
+/* info icons switched off in the account menu */
+body.no-info .o_info_btn { display: none; }

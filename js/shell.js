@@ -77,6 +77,18 @@
     else if (!e.shiftKey && a === last) { e.preventDefault(); focusEl(first); }
   }
 
+  /* (i) info icons are optional (owner 2026-12-03): a switch in the account menu, remembered on this device, On by default */
+  var INFO_KEY = 'be_info_icons';
+  function infoIconsOn() { try { return localStorage.getItem(INFO_KEY) !== 'off'; } catch (e) { return true; } }
+  function applyInfoIcons() { if (document.body && document.body.classList) document.body.classList.toggle('no-info', !infoIconsOn()); }
+  window.toggleInfoIcons = function () {
+    try { localStorage.setItem(INFO_KEY, infoIconsOn() ? 'off' : 'on'); } catch (e) { /* private window: the switch holds for this page only */ document.body.classList.toggle('no-info'); }
+    applyInfoIcons();
+    var b = document.getElementById('menuInfo');
+    if (b) { var on = infoIconsOn(); b.textContent = 'Show info icons: ' + (on ? 'On' : 'Off'); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+  };
+  applyInfoIcons();
+
   /* ── HOME MENU ── */
   var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
   /* home cards (owner 2026-12-03): one line saying what the screen is for, and a real count where there is one */
@@ -464,6 +476,7 @@
         '<a id="menuManual" class="dropdown-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showHowTo()">Documentation</button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()">Show info icons: ' + (infoIconsOn() ? 'On' : 'Off') + '</button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
         '<div class="dropdown-divider" role="separator"></div>' +
         (typeof _userCan === 'function' && _userCan('edit_profile') ? '<button type="button" class="dropdown-item" role="menuitem" onclick="go(\'profile\')">My company</button>' : '') +
