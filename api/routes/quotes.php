@@ -111,7 +111,7 @@ return function (Router $r): void {
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . $company, 'limit' => (string) $limit, 'offset' => (string) $offset,
-              'select' => 'id,qno,revision,status,title,customer_id,customer_name,quote_date,freight,discount_amount,gst_amount,payable,won_at,sent_at,void_at,created_by,created_at,updated_at'];
+              'select' => 'id,qno,revision,status,title,customer_id,customer_name,project,site,quote_date,freight,discount_amount,gst_amount,payable,won_at,sent_at,void_at,created_by,created_at,updated_at'];
         if (Http::query('status') !== null) {
             $f['status'] = 'in.(' . implode(',', array_map(static fn (string $s): string => V::enum($s, $statuses, 'Status'), explode(',', (string) Http::query('status')))) . ')';
         }

@@ -905,6 +905,36 @@ t('final SQL, quotes: the flat quote JSON is mapped (list, view, print), the tot
   ok(/Q-0001/.test(m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")')), m.run('DB.activity.map(function (a) { return a.msg; }).join(" | ")'));
 });
 
+t('the Quotes list finds a quote by project and by site; the API list selects both columns', async function () {
+  var php = fs.readFileSync(path.join(__dirname, '..', 'api', 'routes', 'quotes.php'), 'utf8');      /* the mock row always has them: check the real select */
+  var cols = /'select' => '(id,qno,[^']*)'/.exec(php)[1].split(',');
+  ok(cols.indexOf('project') >= 0 && cols.indexOf('site') >= 0, 'GET quotes selects project and site: ' + cols.join(','));
+  var m = await browser('manager');
+  startEstimate(m); m.run('BLD.project = "Zebra Farm"; BLD.site = "Plot 9, Hosur Road"'); await saveBuilder(m);
+  var full = M.state().data[1].quotes[0], row = {};
+  cols.forEach(function (c) { row[c] = full[c]; });                                                   /* exactly the real list columns */
+  m.run('DB.quotes = [SrvSales.mapQuoteRow(' + JSON.stringify(row) + ')]');
+  ['zebra', 'hosur'].forEach(function (s) { m.run('qSearch = "' + s + '"'); ok(m.run('rQuotes()').indexOf(full.qno) >= 0, 'found by ' + s); });
+  m.run('qSearch = "nowhere"'); ok(m.run('rQuotes()').indexOf(full.qno) < 0, 'a word it does not have');
+});
+
+t('activity log: Load more adds the older events; a failed load says so and offers Retry', async function () {
+  var m = await browser('manager');
+  var audit = M.state().audit;
+  for (var i = 0; i < 130; i++) audit.push({ id: 9000 + i, company_id: 1, at: '2026-10-15T10:00:00Z', actor: 'x', action: 'save_quote', entity: 'quote', entity_id: i, detail: { qno: 'EV-' + i + '.' } });
+  var total = audit.filter(function (a) { return a.company_id === 1; }).length;
+  m.run('showActivityLog()'); await waitFor(function () { return /EV-129\./.test(m.html('mo-b')); }, 'first page'); m.flush();
+  eq(m.run('DB.activity.length'), 100); ok(!/EV-0\./.test(m.html('mo-b')), 'the oldest is not on the first page');
+  ok(m.html('mo-f').indexOf('loadMoreActivity') >= 0, 'Load more offered');
+  m.run('loadMoreActivity()'); await waitFor(function () { return /EV-0\./.test(m.html('mo-b')); }, 'second page');
+  eq(m.run('DB.activity.length'), total, 'every event once');
+  ok(m.html('mo-f').indexOf('loadMoreActivity') < 0, 'nothing more to load');
+  await mockPost('fail', { path: 'activity', method: 'GET', status: 500, times: 1 });
+  m.run('showActivityLog()'); await waitFor(function () { return /could not be loaded/.test(m.html('mo-b')); }, 'error sentence'); m.flush();
+  ok(m.html('mo-f').indexOf('Retry') >= 0, 'Retry offered');
+  m.run('showActivityLog()'); await waitFor(function () { return /EV-129\./.test(m.html('mo-b')); }, 'retry loads');
+});
+
 /* ------------------------------------------------------------------ */
 L.startMock().then(function (m) {
   M = m; base = m.url; H.setBase(base);

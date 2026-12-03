@@ -5550,7 +5550,7 @@ function rExpiryAlerts() {
 function rActivityLog() {
   if (!DB.activity.length) return '<div class="tx-sm tx-m tx-c p4">No activity yet</div>';
   return '<div class="flex col">' +
-    DB.activity.slice(0,100).map(function(a, i) {
+    (_serverMode() ? DB.activity : DB.activity.slice(0,100)).map(function(a, i) {
       var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
       var dotCls = am.includes('saved')||am.includes('Quote') ? 'dot-a' :
           am.includes('Purchase') ? 'dot-t' :
@@ -5566,14 +5566,29 @@ function rActivityLog() {
 }
 
 function showActivityLog() {
-  if (_serverMode() && typeof SrvSales !== 'undefined') { SrvSales.loadActivity().then(_showActivityNow, _showActivityNow); return; }
+  if (_serverMode() && typeof SrvSales !== 'undefined') { SrvSales.loadActivity().then(_showActivityNow, _showActivityFailed); return; }
   _showActivityNow();
 }
 function _showActivityNow() {
   openMo('Activity Log', rActivityLog(), null);
+  setTimeout(function(){ setMoSize('sm'); _activityFooter(); },30);
+}
+function _activityFooter() {
+  var more = _serverMode() && typeof SrvSales !== 'undefined' && DB.activity.length < SrvSales.activityTotal;
+  var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(more?'<button class="btn btn-secondary" onclick="loadMoreActivity()">Load more</button>':'')+(_isAdmin()&&!_serverMode()?'<button class="btn btn-secondary" onclick="clearActivityLog()">Clear</button>':'')+'<button class="btn btn-secondary" onclick="closeMo()">Close</button>';
+}
+function loadMoreActivity() {
+  SrvSales.loadActivity(true).then(function () {
+    if (document.getElementById('mo-h').textContent !== 'Activity Log') return;      // another dialog is open by now
+    document.getElementById('mo-b').innerHTML = Safe.raw(rActivityLog()); _activityFooter();
+  }, function () { /* the store showed the error; the button stays for another try */ });
+}
+function _showActivityFailed(e) {
+  if (e && (e.sessionEnded || e.kind === 'mustchange' || e.name === 'SupersededError')) return;   // these have their own screen
+  openMo('Activity Log', '<div class="tx-sm tx-c p4" role="alert">The activity log could not be loaded. Check your connection and try again.</div>', null);
   setTimeout(function(){
     setMoSize('sm');
-    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML=(_isAdmin()&&!_serverMode()?'<button class="btn btn-secondary" onclick="clearActivityLog()">Clear</button>':'')+'<button class="btn btn-secondary" onclick="closeMo()">Close</button>';
+    var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="btn btn-primary" onclick="showActivityLog()">Retry</button><button class="btn btn-secondary" onclick="closeMo()">Close</button>';
   },30);
 }
 /* Only an administrator may clear the log (QA 2, Q2-M6); the clearing itself is the first entry of the new log. */
