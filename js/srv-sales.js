@@ -175,9 +175,10 @@
   SS.loadQuotes = function () { return listAll('quotes').then(setQuotes); };
   SS.loadPurchases = function () { if (!canSales()) { DB.purchases = []; return Promise.resolve(); } return listAll('purchaseOrders').then(function (rows) { DB.purchases = rows.map(SS.mapPO); }); };
   SS.loadDash = function () { return Store.get('dashboard').then(function (d) { SS.dash = d; }); };
-  SS.loadActivity = function () {
-    if (!canSales()) { DB.activity = []; return Promise.resolve(); }
-    return Store.list('activity', { limit: 100 }).then(function (r) { DB.activity = r.rows.map(SS.mapActivity); });
+  SS.loadActivity = function (more) {                       /* more: the next page is added to what is shown */
+    if (!canSales()) { DB.activity = []; SS.activityTotal = 0; return Promise.resolve(); }
+    var have = more ? DB.activity : [];
+    return Store.list('activity', { limit: 100, offset: have.length }).then(function (r) { DB.activity = have.concat(r.rows.map(SS.mapActivity)); SS.activityTotal = r.total; });
   };
   SS.loadAll = function () {
     SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
