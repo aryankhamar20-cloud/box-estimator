@@ -36,7 +36,7 @@
   var APPS = [
     { id: 'dash',      name: 'Dashboard',       run: function () { go('dash'); } },
     { id: 'build',     name: 'New Estimate',    run: function () { newQuote(); } },
-    { id: 'quotes',    name: 'Quotations',      run: function () { go('quotes'); } },
+    { id: 'quotes',    name: 'Quotes',      run: function () { go('quotes'); } },
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Purchase',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },

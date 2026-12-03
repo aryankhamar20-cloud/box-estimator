@@ -171,7 +171,18 @@ td.pl-pr { color: #1E7A36; }
 /* E1: home menu: white page, white tiles with a hairline, one-colour icons */
 .o_home_menu, #o-home { background: var(--hs-bg); background-image: none; }
 .o_app_icon { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r3); box-shadow: none; padding: 12px; }
-.o_app_icon img, .o_app_icon svg { filter: grayscale(1) sepia(1) saturate(7) hue-rotate(182deg) brightness(.85); }
+.o_app_icon img, .o_app_icon svg { filter: grayscale(1) sepia(1) saturate(7) hue-rotate(var(--ic, 175deg)) brightness(.85); }
+/* light colour per app (owner 2026-12-03): soft tile tint + matching icon. Colour stays in icons and shapes; words stay black. */
+.o_app { --tint: #007AFF; --ic: 175deg; }
+.o_app .o_app_icon { background: color-mix(in srgb, var(--tint) 10%, #fff); border-color: color-mix(in srgb, var(--tint) 28%, #fff); }
+.o_app[data-app="build"] { --tint: #34C759; --ic: 90deg; }
+.o_app[data-app="quotes"], .o_app[data-app="activity"] { --tint: #5856D6; --ic: 202deg; }
+.o_app[data-app="customers"], .o_app[data-app="users"] { --tint: #FF9500; --ic: -10deg; }
+.o_app[data-app="purchase"], .o_app[data-app="profile"] { --tint: #AF52DE; --ic: 235deg; }
+.o_app[data-app="price"], .o_app[data-app="masters"] { --tint: #30B0C7; --ic: 150deg; }
+.o_app[data-app="pricelist"] { --tint: #FF2D55; --ic: 300deg; }
+.o_app[data-app="settings"], .o_app[data-app="help"] { --tint: #8E8E93; }
+.o_app[data-app="settings"] .o_app_icon svg, .o_app[data-app="help"] .o_app_icon svg { filter: grayscale(1) brightness(.75); }
 /* E4: no tinted "fill here" bands; the fields themselves are the boxes */
 /* same specificity as css/entry-boxes.css (its :has() carries a :not), and later in the file */
 .mo-field-row.mo-field-row:has(:is(input, select, textarea)), .card-body.card-body:has(:is(input, select, textarea)), .gr2.g2.g2:has(> div > :is(input, select, textarea)),
@@ -185,3 +196,21 @@ td.cr-st { background: transparent; }
 @media (max-width: 599px) { .tbar > .tbar-acts { margin-left: 0; justify-content: flex-start; } .tbar #tbt.tbar-title { line-height: 30px; } }
 #o-home-q, #o-home-q:focus, #o-home-q:hover { border: 0; box-shadow: none; background: transparent; min-height: 0; }   /* the search pill draws the one outline */
 .o_info_btn::before { font-style: normal; }
+
+/* light colour on the dashboard numbers: a soft wash and a thin top line per card; values keep their meaning colours */
+.o_scorecard_grid > .o_scorecard { --tint: #007AFF; border-color: color-mix(in srgb, var(--tint) 25%, #fff); border-top: 3px solid var(--tint);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 7%, #fff) 0%, #fff 75%); }
+.o_scorecard_grid > .o_scorecard:nth-child(2) { --tint: #30B0C7; }
+.o_scorecard_grid > .o_scorecard:nth-child(3) { --tint: #34C759; }
+.o_scorecard_grid > .o_scorecard:nth-child(4) { --tint: #AF52DE; }
+.pipe { border-top: 3px solid #8E8E93; background: linear-gradient(180deg, rgba(142,142,147,.07), transparent 70%); }
+.pipe:nth-child(2) { border-top-color: #007AFF; background: linear-gradient(180deg, rgba(0,122,255,.07), transparent 70%); }
+.pipe:nth-child(3) { border-top-color: #34C759; background: linear-gradient(180deg, rgba(52,199,89,.08), transparent 70%); }
+.pipe:nth-child(4) { border-top-color: #FF3B30; background: linear-gradient(180deg, rgba(255,59,48,.06), transparent 70%); }
+/* Settings and Company Profile use the width like the other screens (QA U15) */
+.profile-wrap, .settings-wrap { max-width: 1200px; }
+/* phone quote cards: name the two bare numbers (QA U17) */
+@media (max-width: 767px) {
+  td.cr-mk::before { content: "Markup "; font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+  td.cr-di::before { content: "Discount "; font-family: var(--hs-font); color: var(--hs-label2); }
+}
