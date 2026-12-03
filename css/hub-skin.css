@@ -241,3 +241,9 @@ body.no-info .o_info_btn { display: none; }
 #user-menu { width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 72px); overflow-y: auto; overscroll-behavior: contain; }
 #user-menu .um-head > div:last-child { min-width: 0; }
 #user-menu .um-mail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: var(--hs-fs-cap); }
+
+/* phones: a row's actions menu opens as a sheet at the bottom of the screen (opening upward hid Edit and Print behind the header) */
+@media (max-width: 767.98px) {
+  .row-menu .row-menu-pop, table.q-table .row-menu-pop { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    min-width: 0; max-width: none; max-height: 70vh; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 32px rgba(0,0,0,.22); }
+}
