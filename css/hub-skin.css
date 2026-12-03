@@ -236,3 +236,8 @@ td.cr-st { background: transparent; }
 
 /* info icons switched off in the account menu */
 body.no-info .o_info_btn { display: none; }
+
+/* account menu: always fits the screen (it was cut off at the bottom) and a long e-mail stays on one line */
+#user-menu { width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+#user-menu .um-head > div:last-child { min-width: 0; }
+#user-menu .um-mail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: var(--hs-fs-cap); }

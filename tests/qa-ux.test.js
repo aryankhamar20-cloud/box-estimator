@@ -183,17 +183,12 @@ async function browserChecks() {
       await s.ctx.close();
     }
 
-    /* the account menu (the avatar) carries the shortcuts of the administration: Team & access, Companies, Backup & restore, Activity log */
-    for (const [role, want, notWant] of [['admin', ['Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences', 'Change password', 'Sign out'], []],
-                                          ['manager', ['Activity log', 'Change password', 'Sign out'], ['Team & access', 'Companies', 'Backup & restore', 'Preferences']],
-                                          ['user', ['Change password', 'Sign out'], ['Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences']]]) {
+    /* owner 2026-12-03: what has a home card (Documentation, company, team, companies, backup, activity, preferences) is not repeated in the account menu */
+    for (const role of ['admin', 'manager', 'user']) {
       const s = await open(1280, role), p = s.page;
       const items = await p.evaluate(() => { toggleUserMenu(); return [...document.querySelectorAll('#user-menu .dropdown-item')].map(b => b.textContent.replace(/Ctrl K/, '').trim()); });
-      check('account menu of ' + role + ': ' + want.join(', ') + (notWant.length ? ' (and none of ' + notWant.join(', ') + ')' : ''), want.every(w => items.indexOf(w) >= 0) && notWant.every(w => items.indexOf(w) < 0), items.join(' | '));
-      if (role === 'admin') {
-        await p.evaluate(() => { [...document.querySelectorAll('#user-menu .dropdown-item')].find(b => /Team & access/.test(b.textContent)).click(); }); await sleep(1200);
-        check('Team & access opens the Users page', await p.evaluate(() => PAGE === 'users'));
-      }
+      const want = ['Demo & instructions', 'Change password', 'Sign out'], gone = ['Documentation', 'My company', 'Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences'];
+      check('account menu of ' + role + ': ' + want.join(', ') + ' and no duplicates of the home cards', want.every(w => items.indexOf(w) >= 0) && gone.every(w => items.indexOf(w) < 0), items.join(' | '));
       await s.ctx.close();
     }
 
