@@ -79,7 +79,26 @@
 
   /* ── HOME MENU ── */
   var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
+  /* home cards (owner 2026-12-03): one line saying what the screen is for, and a real count where there is one */
+  var APP_DESC = { dash: 'Numbers and recent activity', build: 'Build a new quotation', quotes: 'All quotations and their status', customers: 'Customers and contacts',
+    purchase: 'Purchase lists from won quotes', price: 'Buying prices by brand', masters: 'Brands, products and box templates', pricelist: 'Standard price list to share',
+    activity: 'Who did what and when', users: 'People and what they may do', companies: 'Switch and manage companies', profile: 'Details printed on documents',
+    settings: 'Defaults, GST, import and backup', help: 'How to use the app' };
+  function appCount(id) {
+    if (typeof DB === 'undefined' || !DB) return 0;
+    var list = { quotes: DB.quotes, customers: DB.customers, purchase: DB.purchases, masters: DB.products, pricelist: DB.pricelists }[id];
+    if (id === 'price') return DB.prices ? Object.keys(DB.prices).length : 0;
+    return list && list.length ? list.length : 0;
+  }
+  function renderWelcome() {
+    var w = $('o-welcome'); if (!w) return;
+    var who = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.name || CURRENT_USER.full_name)) || '';
+    var co = (($('hd-company-name') || {}).textContent || '').trim(), day = '';
+    try { day = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { /* ignore */ }
+    w.innerHTML = '<h1 class="o-welcome-h">Welcome' + (who ? ', ' + escH(String(who).trim().split(/\s+/)[0]) : '') + '</h1><p class="o-welcome-s">' + escH([co, day].filter(Boolean).join(' · ')) + '</p>';
+  }
   function renderApps() {
+    renderWelcome();
     var box = $('o-apps'); if (!box) return;
     var q = homeQ.trim().toLowerCase();
     homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
@@ -87,7 +106,8 @@
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
       return '<button type="button" class="o_app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
         '<span class="o_app_icon">' + Safe.raw(ICONS[a.id] || ICONS.masters) + '</span>' +   /* constant icon markup */
-        '<span class="o_caption" title="' + escH(a.name) + '">' + escH(a.name) + '</span></button>';
+        '<span class="o_app_text"><span class="o_caption" title="' + escH(a.name) + '">' + escH(a.name) + '</span><span class="o_app_desc">' + escH(APP_DESC[a.id] || '') + '</span></span>' +
+        (appCount(a.id) ? '<span class="o_app_count">' + escH(String(appCount(a.id))) + '</span>' : '') + '</button>';
     }).join('') : '<div class="o-apps-empty" role="status">No app matches “' + escH(homeQ) + '”</div>';
   }
   function launch(id) {
@@ -102,7 +122,7 @@
     var home = $('o-home'); if (!home || home.dataset.ready) return;
     home.dataset.ready = '1';
     home.setAttribute('role', 'dialog'); home.setAttribute('aria-label', 'Apps');
-    home.innerHTML = '<div class="o-home-inner">' +
+    home.innerHTML = '<div class="o-home-inner">' + '<div class="o-welcome" id="o-welcome"></div>' +
       '<div class="o_searchview o-home-search"><svg class="o_searchview_icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5" stroke-linecap="round"/></svg>' +
       '<input id="o-home-q" class="o_searchview_input" type="search" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps"></div>' +
       '<div class="o_apps" id="o-apps" role="group" aria-label="Apps"></div></div>';

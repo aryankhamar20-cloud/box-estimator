@@ -214,3 +214,22 @@ td.cr-st { background: transparent; }
   td.cr-mk::before { content: "Markup "; font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
   td.cr-di::before { content: "Discount "; font-family: var(--hs-font); color: var(--hs-label2); }
 }
+
+/* ===== Home screen (owner reference 2026-12-03): welcome line and cards, four in a row ===== */
+#o-home, .o_home_menu { background: #F5F5F7; }
+#o-home .o-home-inner { max-width: 1280px; width: 100%; margin: 0 auto; padding: 24px 16px 48px; }
+#o-home .o-welcome-h { margin: 0; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -.02em; color: var(--hs-label); }
+#o-home .o-welcome-s { margin: 2px 0 0; font-size: 15px; line-height: 22px; color: var(--hs-label2); }
+#o-home .o-home-search { margin: 16px 0 20px; max-width: 360px; background: #fff; }
+#o-home .o_apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: 100%; max-width: none; margin: 0; justify-items: stretch; }
+#o-home .o_apps .o_app { position: relative; display: flex; flex-direction: row; align-items: center; gap: 16px; width: 100%; min-height: 104px; height: auto; margin: 0; padding: 20px;
+  background: #fff; border: 1px solid rgba(60,60,67,.12); border-radius: 16px; text-align: left; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+#o-home .o_apps .o_app:hover, #o-home .o_apps .o_app.kb { background: #fff; border-color: var(--tint); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+#o-home .o_apps .o_app .o_app_icon { flex: none; width: 52px; height: 52px; padding: 12px; margin: 0; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--tint) 12%, #fff); }
+#o-home .o_app_text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#o-home .o_apps .o_app .o_caption { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--hs-label); text-align: left; white-space: normal; }
+#o-home .o_app_desc { font-size: 14px; line-height: 20px; color: var(--hs-label2); }
+#o-home .o_app_count { position: absolute; top: 12px; right: 12px; min-width: 28px; padding: 1px 8px; border-radius: 999px; background: var(--hs-fill); font-size: 12px; line-height: 18px; font-weight: 600; text-align: center; color: var(--hs-label); font-variant-numeric: tabular-nums; }
+#o-home .o-apps-empty { grid-column: 1 / -1; }
+@media (max-width: 999px) { #o-home .o_apps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px) { #o-home .o_apps { grid-template-columns: 1fr; gap: 12px; } #o-home .o-welcome-h { font-size: 26px; line-height: 32px; } #o-home .o-home-search { max-width: none; } }
