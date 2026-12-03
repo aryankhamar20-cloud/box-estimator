@@ -5,11 +5,10 @@ Two pages. Keep it handy for your first week. (Draft: screens and button names a
 ## 1. Sign in
 
 1. Open **https://estimator.mysolarhome.net** on your computer or phone. Bookmark it; on a phone use *Add to Home Screen*.
-2. Type the **e-mail** and **temporary password** your manager gave you. Press **Sign in**.
-3. Right away: click your **name** (top right) → **Password** and choose your own password (at least 8 characters, one you use nowhere else).
-4. When you finish, click your name → **Sign out** — always on a shared computer.
+2. Press **Sign in with MySolar Hub** and sign in on the MySolar Hub page with your Hub login.
+3. When you finish, click your name → **Sign out**, always on a shared computer.
 
-Forgot your password? Ask the administrator; he sets a new temporary one. **Never share your password** and never send it by WhatsApp, e-mail or chat. Nobody from MY SOLAR will ask you for it.
+Forgot your Hub password? Use **Forgot password?** on the MySolar Hub sign-in page, or ask the administrator. **Never share your password** and never send it by WhatsApp, e-mail or chat. Nobody from MY SOLAR will ask you for it.
 
 ## 2. Make an estimate (quotation) — step by step
 
