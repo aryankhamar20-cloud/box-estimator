@@ -89,8 +89,11 @@ table tbody tr.selected td, table tbody tr.o_data_row_selected td, table tbody t
 .o_nav_entry.active, .nav-link.active, .chip-tab.on { background: var(--hs-accent-fill); color: var(--hs-label); font-weight: 600; box-shadow: none; }
 
 /* ---- (i) info button (D8): 24 px round, 40 px hit area (kept), Apple tint ---- */
-.o_info_btn { width: 24px; height: 24px; font-size: 13px; border: 1px solid var(--hs-ctl-line); background: var(--hs-bg); color: var(--hs-label); }
-.o_info_btn:hover { background: var(--hs-accent-fill); border-color: var(--hs-accent); }
+.o_info_btn { width: 16px; height: 16px; font-style: normal; font-family: var(--hs-font); font-size: 11px; line-height: 1; font-weight: 600; border: 1.3px solid var(--hs-label2); background: transparent; color: var(--hs-label2); }   /* owner reference 2026-12-03: small outlined circle */
+.o_info_btn::after { inset: -12px; }   /* the tap area stays 40 px */
+.o_info_btn:hover, .o_info_btn:focus-visible { background: transparent; border-color: var(--hs-accent); color: var(--hs-accent-t); }
+.o_scorecard { position: relative; }
+.o_scorecard .o_info_btn { position: absolute; top: 12px; right: 12px; }   /* top right of a number card, as in the reference */
 
 /* ---- sign-in screens: same geometry as the MySolar Hub sign-in (UI_REDESIGN 5.5; measured live: card 400, padding 24, radius 14,
         fields 40, Sign in 48 full width, link buttons 44). Applies to sign-in, forgot, reset and the forced new-password dialog. ---- */
@@ -181,3 +184,4 @@ td.cr-st { background: transparent; }
 .alert-info, .alert.alert-info { background: var(--hs-bg); border: 1px solid var(--hs-sep); color: var(--hs-label); }
 @media (max-width: 599px) { .tbar > .tbar-acts { margin-left: 0; justify-content: flex-start; } .tbar #tbt.tbar-title { line-height: 30px; } }
 #o-home-q, #o-home-q:focus, #o-home-q:hover { border: 0; box-shadow: none; background: transparent; min-height: 0; }   /* the search pill draws the one outline */
+.o_info_btn::before { font-style: normal; }
