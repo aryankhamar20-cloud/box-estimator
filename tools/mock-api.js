@@ -354,7 +354,12 @@ function createServer(opts) {
           finish(out.status);
           return send(res, out.status, out.body, out.headers);
         } catch (e) {
-          if (e instanceof HttpErr) { finish(e.status); return send(res, e.status, e.body, e.headers); }
+          if (e instanceof HttpErr) {
+            finish(e.status);
+            /* preview switch (dev only): MOCK_HUB=both makes every 401 name the Hub mode, like the real server, so the Hub-only sign-in screen shows */
+            var hubBody = (e.status === 401 && process.env.MOCK_HUB && e.body && typeof e.body === 'object') ? Object.assign({}, e.body, { hub: { mode: process.env.MOCK_HUB, legacy_form: true } }) : e.body;
+            return send(res, e.status, hubBody, e.headers);
+          }
           finish(500);
           console.error('mock-api error:', e && e.stack || e);
           return send(res, 500, { error: 'The server had a problem.' });
