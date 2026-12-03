@@ -4463,7 +4463,7 @@ function _doPrint(n) {
    cannot read the app's CSS variables. The values are written once, here; the documents use var(--d-*). (data-parity-allow: customer documents)
    Structure of every document (the Hub's record-document shell): letterhead row (logo + company on the left, title + number on the right),
    one accent rule, the body tables, a signature box, a thin footer. */
-var DOC_VARS = ':root{--d-ink:#212529;--d-ink2:#495057;--d-muted:#6c757d;--d-line:#dee2e6;--d-line2:#e9ecef;--d-fill:#f1f3f5;--d-paper:#f8f9fa;--d-brand:#714b67;--d-brand-lt:#f3eef2;--d-white:#fff;}';
+var DOC_VARS = ':root{--d-ink:#212529;--d-ink2:#495057;--d-muted:#6c757d;--d-line:#dee2e6;--d-line2:#e9ecef;--d-fill:#f1f3f5;--d-paper:#f8f9fa;--d-brand:#0071e3;--d-brand-lt:#eaf2fd;--d-white:#fff;}';
 var PRINT_FONT = '"Segoe UI",Roboto,Arial,Helvetica,sans-serif';
 /* Page-break rules shared by every printed document: rows, totals, terms, signature and the party boxes are never cut in half, the table
    header repeats on every page, a heading never sits alone at the bottom of a page, the totals rows stay together. */

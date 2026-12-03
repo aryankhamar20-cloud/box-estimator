@@ -77,7 +77,7 @@ function startServer() {
     /* the page and the pictures come from the temporary set; css / js / icons from the repository */
     const fromTmp = p === '/manual.html' || p.indexOf('/docs/assets/gifs/') === 0;
     const base = fromTmp ? TMP : REPO, full = path.resolve(base, '.' + p);
-    const allowed = fromTmp || /^\/(css|js|icons)\//.test(p);
+    const allowed = fromTmp || /^\/(css|js|icons|fonts)\//.test(p);
     if (!allowed || full.indexOf(base) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) { res.writeHead(404); return res.end('no'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
     fs.createReadStream(full).pipe(res);
@@ -173,11 +173,11 @@ async function browserChecks() {
       check(L + 'no console errors, no failed requests, no CSP violation', msgs.length === 0, msgs.slice(0, 3).join(' | '));
       await ctx.close();
     }
-    /* light theme only: the page background is the Odoo grey whatever the system setting says */
+    /* light theme only: the page background is the Hub white (owner E5, 2026-12-03) whatever the system setting says */
     const colour = async (opts) => { const { p, ctx } = await openPage(b, base, 1280, opts); const c = await p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor })); await ctx.close(); return c; };
     const light = await colour({ scheme: 'light' }), sysDark = await colour({ scheme: 'dark' });
-    check('light: page background is the Odoo grey', light.bg === 'rgb(248, 249, 250)', light.bg);
-    check('light only: a dark system setting does not darken the page', sysDark.bg === 'rgb(248, 249, 250)', sysDark.bg);
+    check('light: page background is the Hub white', light.bg === 'rgb(255, 255, 255)', light.bg);
+    check('light only: a dark system setting does not darken the page', sysDark.bg === 'rgb(255, 255, 255)', sysDark.bg);
     /* print */
     const pr = await openPage(b, base, 1280);
     await pr.p.emulateMediaType('print');

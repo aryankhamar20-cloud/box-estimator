@@ -152,3 +152,32 @@ td.pl-pr { color: #1E7A36; }
   .btn-sm, .btn.btn-sm, .nav-link, .chip-tab, .opt-chip, .osb-btn, .appl-seg-btn, select.status-select, summary.row-more { min-height: 44px; }
   summary.row-more { min-width: 44px; }
 }
+
+/* ===== Phase E (2026-12-03): one look on every screen (owner approved the recommendations E1-E5) ===== */
+/* E2/E3: one 28 px title per screen, trail above it, main actions on the right */
+.tbar { align-items: flex-end; gap: 12px 16px; }
+.tbar > .tbar-info { order: 1; flex: 1 1 260px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.tbar > .tbar-acts { display: flex; gap: 8px; order: 2; margin-left: auto; justify-content: flex-end; flex-wrap: wrap; }
+.tbar > .tbar-acts > * { order: 0; margin-left: 0; }
+.tbar > .tbar-acts > .btn-primary { order: 1; }   /* the main action is the rightmost */
+.tbar #breadcrumb { order: 0; font-size: var(--hs-fs-cap); color: var(--hs-label2); }
+.tbar #tbt.tbar-title { order: 1; font-size: var(--hs-fs-h1); line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--hs-label); }
+.tbar #tbs { order: 2; }
+.page-title { display: none; }   /* it repeated the screen title (Company Profile) */
+.sh-title, .card-hdr-title { font-size: var(--hs-fs-h3); line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
+/* E1: home menu: white page, white tiles with a hairline, one-colour icons */
+.o_home_menu, #o-home { background: var(--hs-bg); background-image: none; }
+.o_app_icon { background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r3); box-shadow: none; padding: 12px; }
+.o_app_icon img, .o_app_icon svg { filter: grayscale(1) sepia(1) saturate(7) hue-rotate(182deg) brightness(.85); }
+/* E4: no tinted "fill here" bands; the fields themselves are the boxes */
+/* same specificity as css/entry-boxes.css (its :has() carries a :not), and later in the file */
+.mo-field-row.mo-field-row:has(:is(input, select, textarea)), .card-body.card-body:has(:is(input, select, textarea)), .gr2.g2.g2:has(> div > :is(input, select, textarea)),
+.gr3.g2.g2:has(> div > :is(input, select, textarea)), .modal-body.modal-body > div:has(:is(input, select, textarea)), .o_card.o_card:has(#qs-t) { background: transparent; border-left: 0; padding-left: 0; padding-right: 0; }
+.card-body.card-body:has(:is(input, select, textarea)), .o_card.o_card:has(#qs-t) { padding-left: 16px; padding-right: 16px; }
+td:has(> :is(input, select, textarea)):has(*), td:has(> .flex > :is(input, select, textarea)):has(*) { background: transparent; }
+select.status-select { border-radius: 999px; background-color: var(--hs-bg); border: 1px solid var(--hs-sep); font-weight: 600; }
+td.cr-st { background: transparent; }
+.o_searchview, .o_searchview_input_container, input[type=search] { border-radius: var(--hs-r1); }
+.alert-info, .alert.alert-info { background: var(--hs-bg); border: 1px solid var(--hs-sep); color: var(--hs-label); }
+@media (max-width: 599px) { .tbar > .tbar-acts { margin-left: 0; justify-content: flex-start; } .tbar #tbt.tbar-title { line-height: 30px; } }
+#o-home-q, #o-home-q:focus, #o-home-q:hover { border: 0; box-shadow: none; background: transparent; min-height: 0; }   /* the search pill draws the one outline */

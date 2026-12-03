@@ -221,7 +221,7 @@ const html = '<!DOCTYPE html>\n<html lang="en" data-app="Box Estimator"><head><m
   '<meta name="color-scheme" content="light"><meta name="robots" content="noindex">' +
   '<title>Demo &amp; instructions - Box Estimator</title>' +
   '<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">' +
-  '<link rel="stylesheet" href="' + stamp('css/mysolar-ui.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/mysolar-manual.css', cssFile) + '">' +
+  '<link rel="stylesheet" href="' + stamp('css/mysolar-ui.css', tokFile) + '"><link rel="stylesheet" href="' + stamp('css/mysolar-manual.css', cssFile) + '"><link rel="stylesheet" href="css/hub-skin-tokens.css"><link rel="stylesheet" href="css/hub-skin.css">' +
   '<script src="' + stamp('js/mysolar-manual.js', jsFile) + '"></script></head><body>' +
   '<a class="skip" href="#main">Skip to the text</a>' +
   '<header class="top"><button id="menubtn" class="btn o" type="button" aria-label="Show the chapters" aria-expanded="false" aria-controls="side">&#9776;</button>' +
