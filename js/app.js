@@ -5397,6 +5397,8 @@ function fmtK(n) {
 
 /* ── 3. EXPORT (CSV) ──────────────────────────────────────── */
 function exportQuotesCSV() {
+  /* server mode: the list rows carry no cost, subtotal, tax or project columns, so ask the server for the full file */
+  if (_serverMode() && window.ExportSrv && ExportSrv.canExport()) { ExportSrv.run('quotes'); return; }
   var cost = _canViewCost();
   /* every money column on its own: subtotal, freight, other, discount, taxable, GST, round-off, payable (QA 2, Q2-L13) */
   var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(SalesUtils.QUOTE_CSV_MONEY).concat(cost?['Markup%']:[]).concat(['Saved At','BOMs','Void reason']);
@@ -5761,7 +5763,10 @@ function _offerDraft(d) {
     if (isNaN(dt)) { autoSaveClear(); return; }
     // newer than the last save? (a draft of a quote that was saved afterwards is stale)
     var saved = d.bld._origId ? _byId(DB.quotes, d.bld._origId) : null;
-    if (saved && String(saved.updatedAt || saved.savedAt || '') >= String(d.ts)) { autoSaveClear(); return; }
+    var movedOn = false;
+    if (saved && saved._v !== undefined && saved._v !== null) {      // server quote: its times are the SERVER's clock, d.ts is this PC's. Compare revisions, never delete.
+      movedOn = String(d.bld._v || '') !== String(saved._v);
+    } else if (saved && String(saved.updatedAt || saved.savedAt || '') >= String(d.ts)) { autoSaveClear(); return; }   // local mode: both times are this PC's
     if (_bldDirty()) return;             // the user already started something new
     var mins = Math.round((Date.now() - dt.getTime()) / 60000);
     var label;
@@ -5775,6 +5780,7 @@ function _offerDraft(d) {
     openMo('Unsaved draft found',
       '<div class="dlg-text">An estimate you were working on was not saved ('+esc(label)+').<br>'+
       '<b>'+esc(d.bld.qno||'—')+'</b>'+(d.bld.customer?' \u2014 '+esc(d.bld.customer):'')+' \u00b7 '+Safe.num(d.bld.boms.length,0)+' BOM'+(d.bld.boms.length!==1?'s':'')+', '+Safe.num(nItems,0)+' item'+(nItems!==1?'s':'')+'.<br>'+
+      (movedOn ? '<b>This quote was saved after this draft was typed.</b> Restoring brings your typed version back.<br>' : '')+
       '<span class="tx-m">Restore it, or discard it and start fresh.</span></div>', null);
     _moFooter('<button class="btn btn-secondary" onclick="discardDraft()">Discard</button><button class="btn btn-primary" onclick="restoreDraft()">Restore draft</button>');
   } catch(e) { console.warn('draft check failed:', e.message); }

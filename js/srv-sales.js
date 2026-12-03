@@ -415,8 +415,8 @@
     }).catch(function (e) {
       SS.fail(e, { what: old ? old.qno : 'this quote', kept: 'Your edits are kept as a draft.', reload: function () {
         SS.saveDraftNow(true);
-        var id = BLD._origId;
-        SS.openFresh(id, function (q) { closeMo(); _openQuoteInBuilder(q); toast('Loaded the latest ' + q.qno + '. Your edits stay in your draft.', 5000, 'info'); });
+        var id = BLD._origId, mine = JSON.parse(JSON.stringify(BLD));
+        SS.openFresh(id, function (q) { closeMo(); _openQuoteInBuilder(q); SS.offerEditsBack(mine, q); });
       } });
       return null;
     });
@@ -544,6 +544,21 @@
       } catch (e) { /* ignore */ }
       return true;
     }, function () { return false; });
+  };
+  /* The latest version is on screen; the person decides whether their typed edits go back on top of it (saving then replaces that version). */
+  var heldEdits = null;
+  SS.offerEditsBack = function (mine, q) {
+    heldEdits = { bld: mine, v: q._v };
+    openMo('This quote changed', '<div class="dlg-text">Someone saved <b>' + esc(q.qno) + '</b> while you were editing. The latest version is now loaded.<br><span class="tx-m">Put your typed edits back on top of it? Saving then replaces the latest version with yours.</span></div>', null);
+    _moFooter('<button class="btn btn-secondary" onclick="SrvSales.keepLatest()">Keep the latest</button><button class="btn btn-primary" onclick="SrvSales.putEditsBack()">Put my edits back</button>');
+  };
+  SS.keepLatest = function () { heldEdits = null; closeMo(); };
+  SS.putEditsBack = function () {
+    var h = heldEdits; heldEdits = null; closeMo();
+    if (!h) return;
+    BLD = Safe.clean(h.bld); BLD._v = h.v;                 /* based on the latest revision, so Save works and does not hit the same conflict again */
+    _bldBase = null; autoSaveNow(); go('build');
+    toast('Your edits are back. Check them, then Save.', 5000, 'info');
   };
   SS.dropDrafts = function () {
     if (!on() || !CURRENT_USER) return;

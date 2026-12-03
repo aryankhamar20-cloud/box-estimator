@@ -695,6 +695,11 @@
   MS.applyCsv = function (kind, next) {
     var steps = [], tmp = { brands: Object.create(null), products: Object.create(null) };
     function note(n, what) { if (n) steps.push(n + ' ' + what); }
+    /* the server refuses < > and " in names: check the whole file BEFORE the first write, so nothing is left half-imported */
+    var bad = [].concat((next.brands || []).map(function (b) { return [b.n, b.note]; }),
+        (next.products || []).map(function (x) { return [x.n, x.spec, x.size, x.unit, x.cat]; }),
+        (next.boms || []).map(function (t) { return [t.n]; })).filter(function (a) { return /[<>"]/.test(a.join('')); });
+    if (bad.length) return Promise.resolve({ ok: false, steps: [], error: bad.length + ' name(s) contain < > or " which the server does not accept (first: ' + String(bad[0][0]).slice(0, 40) + '). Nothing was written. Change them in the file and import again.' });
     var sendCount = { units: 0, cats: 0, groups: 0, brands: 0, products: 0, cells: 0, tpls: 0 };
     return Store.guard('csv-import', function () {
       var chain = Promise.resolve();

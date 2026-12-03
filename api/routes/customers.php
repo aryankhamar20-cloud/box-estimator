@@ -45,11 +45,12 @@ return function (Router $r): void {
         };
         if ($full || array_key_exists('name', $body)) { $set['name'] = $try('name', fn () => V::name($body['name'] ?? null, 'Customer name', 200), is_string($body['name'] ?? null) && preg_match('/[<>"]/', $body['name']) === 1 ? 'The name cannot contain < > or ".' : null); }
         if (array_key_exists('firm', $body)) { $set['firm'] = $try('firm', fn () => V::name($body['firm'], 'Firm', 200, false), is_string($body['firm']) && preg_match('/[<>"]/', $body['firm']) === 1 ? 'The firm name cannot contain < > or ".' : null); }
-        foreach (['customer_type' => 60, 'industry' => 60, 'phone' => 40, 'phone2' => 40, 'website' => 200, 'address' => 400,
+        foreach (['customer_type' => 60, 'industry' => 60, 'phone' => 40, 'phone2' => 40, 'website' => 200,
                   'city' => 80, 'state' => 60, 'pin' => 12, 'country' => 60, 'gst_type' => 40, 'pay_terms' => 120, 'rating' => 4, 'priority' => 12,
                   'source' => 60, 'salesperson' => 120, 'bank_name' => 120, 'bank_account' => 40, 'ifsc' => 20] as $k => $max) {
             if (array_key_exists($k, $body)) { $set[$k] = $try($k, fn () => V::name($body[$k], $k, $max, false)); }
         }
+        if (array_key_exists('address', $body))      { $set['address'] = $try('address', fn () => V::text($body['address'], 'address', 400, false)); }
         if (array_key_exists('email', $body))        { $set['email'] = $try('email', fn () => ($body['email'] === null || $body['email'] === '') ? '' : V::email($body['email']), 'That email does not look right.'); }
         if (array_key_exists('gstin', $body))        { $set['gstin'] = $try('gstin', fn () => V::gstin($body['gstin']), 'That GSTIN does not look right.'); }
         if (array_key_exists('pan', $body))          { $set['pan'] = $try('pan', fn () => V::pan($body['pan']), 'That PAN does not look right.'); }
