@@ -2204,6 +2204,13 @@ function openMo(a, b, c, d) {
   if(_moov){_moov.setAttribute('aria-label', title);_moov.removeAttribute('aria-hidden');}
   // body is dialog MARKUP built by the caller (every data value in it already went through esc / Safe.*); title is text (textContent above)
   document.getElementById('mo-b').innerHTML = Safe.raw(body);
+  var rows = document.getElementById('mo-b').querySelectorAll ? document.getElementById('mo-b').querySelectorAll('.mo-field-row') : [];
+  Array.prototype.forEach.call(rows, function (row) {                 // a visible label that is not a <label for> still names its field
+    var lbl = row.querySelector('.mo-field-lbl'); if (!lbl) return;
+    Array.prototype.forEach.call(row.querySelectorAll('input,select,textarea'), function (f) {
+      if (!f.getAttribute('aria-label') && !(f.labels && f.labels.length)) f.setAttribute('aria-label', lbl.textContent.trim());
+    });
+  });
   document.getElementById('mo').classList.add('on');
   _moOk = ok || null;
   var _okBtn = document.getElementById('mo-ok');
@@ -3086,7 +3093,7 @@ function rStep1(){
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
     return '<div class="mb3">'+
-      '<div class="flex ic g2 mb2">'+catTag(cat)+'<span class="tx-xs tx-m">'+cb.length+' templates</span></div>'+
+      '<div class="flex ic g2 mb2">'+catTag(cat)+'<span class="tx-xs tx-m">'+cb.length+' template'+(cb.length===1?'':'s')+'</span></div>'+
       '<div class="tc-grid">'+
       cb.map(function(t){
         var cost=tmplCost(t);

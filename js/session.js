@@ -154,6 +154,7 @@
         <p id="sl-hub" class="o_auth_hub"><a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Sign in with MySolar Hub</a></p>
       </form>`;
       try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
+      setTimeout(function () { var h = $('sl-hub-btn'); if (h && h.focus) h.focus(); }, 30);
       return;
     }
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>

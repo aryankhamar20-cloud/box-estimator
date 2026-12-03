@@ -141,3 +141,14 @@ a:not([class]):hover { color: var(--hs-accent-t-hover); }
 .boot-bar i { position: absolute; top: 0; left: 0; height: 100%; width: 34px; border-radius: 2px; background: var(--hs-accent-solid); animation: bootBar 1.3s ease-in-out infinite; }
 @keyframes bootBar { 0% { transform: translateX(0); } 50% { transform: translateX(136px); } 100% { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .boot-bar i { animation: none; } }
+
+/* Phase D (2026-12-03): small readability and phone fixes from the UI QA (U10, U11, U13, U14) */
+::placeholder, .dropdown-header, .dropdown-hint, .srv-note-t, .o_breadcrumb .breadcrumb-item + .breadcrumb-item::before { color: var(--hs-label2); }
+.opt-chip.on { color: var(--hs-accent-t); }
+td.pl-pr { color: #1E7A36; }
+.opt-chip { white-space: nowrap; min-width: max-content; }
+.tx-xs, .o_scorecard_label, .company-sub { font-size: var(--hs-fs-cap); }
+@media (max-width: 599px) {
+  .btn-sm, .btn.btn-sm, .nav-link, .chip-tab, .opt-chip, .osb-btn, .appl-seg-btn, select.status-select, summary.row-more { min-height: 44px; }
+  summary.row-more { min-width: 44px; }
+}
