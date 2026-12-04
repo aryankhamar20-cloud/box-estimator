@@ -1464,7 +1464,7 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">No quotes yet</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button></div>`}
+      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button></div>`}
     </div>
   </div>
 
@@ -1684,7 +1684,7 @@ function rQuotes() {
     if (!isVoid) al.push({i:'edit',l:'Edit',f:'editQ'});
     if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:''});
     al.push({i:'print',l:'Print',f:'printQ',c:''});
-    al.push({i:'share',l:'Share',f:'shareQuote'});
+    if (!isVoid) al.push({i:'share',l:'Share',f:'shareQuote'});
     al.push({i:'clone',l:'Clone',f:'cloneQuote'});
     al.push({i:'note',l:'Notes',f:'openNotes'});
     if (canAdmin && !isVoid) al.push({i:'cart',l:'Purchase list',f:'genPur'});
@@ -1719,7 +1719,7 @@ function rQuotes() {
     '</div>'+
     sortSel+
   '</div>'+
-  (list.length===0 ?
+  (list.length===0 && _loadFailed() ? _loadFailed() : list.length===0 ?
     '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
       (_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':'')+
@@ -1945,6 +1945,7 @@ function rPurchase() {
   var _pf  = purFilter || 'all';
   var voidCount = DB.purchases.filter(function(p){return p.void;}).length;
 
+  if (!DB.purchases.length && _loadFailed()) return _loadFailed();
   if (!DB.purchases.length) return '<div class="o_view_nocontent o_view_nocontent_card">'+
     '<div class="o_view_nocontent_title">No purchase lists</div>'+
     '<div class="o_nocontent_help">Go to Quotes and click the cart icon on any quote to auto-generate a purchase list.</div>'+
@@ -3631,15 +3632,28 @@ function setCharge(key, val, commit) {
 }
 function setDiscount(val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
-  if (BLD.discType !== 'amount') n = Math.min(n, 100);
+  var say = function (m) { if (typeof toast === 'function') toast(m, 5000, 'warning'); };
+  var box = document.getElementById('s3-discount');
+  /* a percent above 100 is a typing mistake (200 meant rupees): never turn it silently into 100% off */
+  if (BLD.discType !== 'amount' && n > 100) {
+    if (!commit) return;
+    n = 0; say('A percent discount cannot be more than 100. For rupees, choose "₹ amount".');
+  }
+  /* a user's discount limit is applied while typing, so the totals never show what the server will refuse */
+  var lim = (_serverMode() && typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.role === 'user' && typeof CO !== 'undefined') ? Number(CO.maxDiscountPctUser) : NaN;
+  if (typeof CO !== 'undefined' && CO && CO.maxDiscountPctUser !== null && CO.maxDiscountPctUser !== '' && lim >= 0 && lim < 100 && n > 0) {
+    var sub = BLD.discType === 'amount' ? calcQuoteTotals(BLD).subtotal : 0;
+    var max = BLD.discType === 'amount' ? round2(sub * lim / 100) : lim;
+    if (n > max) {
+      if (!commit) return;
+      n = max; say('Your discount limit is ' + lim + '%. It is set to the limit; ask a manager for more.');
+    }
+  }
   if (_serverMode()) n = Math.min(9999999999.99, round2(n));
   if (BLD.discount !== n) bldSnapDebounced('Set discount');
   BLD.discount = n;
   autoSaveSchedule();
-  if (commit) {
-    var di = document.getElementById('s3-discount');
-    if (di && +di.value !== n) di.value = n;
-  }
+  if (commit && box && +box.value !== n) box.value = n;
   updSum();
 }
 /* Switching % <-> amount converts the discount on the BOM subtotal (the base computeTotals uses) instead of resetting it to 0 (QA 1, Q1-8). */
@@ -4290,7 +4304,7 @@ function quoteView(src, opts){
   var T = (opts && opts.useStored && src.totals) ? JSON.parse(JSON.stringify(src.totals)) : computeTotals(bomsForTotals(boms), o);
   return {id:src.id, qno:src.qno, date:src.date, title:src.title, customer:src.customer, custSnap:src.customerSnap||null, project:src.project, site:src.site,
     terms:src.terms, delivery:src.delivery, validity:src.validity, boms:boms, totals:T, opts:o,
-    stored: !!(opts && opts.useStored && src.totals)};
+    stored: !!(opts && opts.useStored && src.totals), isVoid: src.status === 'void'};
 }
 var _printCtx = null;
 
@@ -4608,7 +4622,8 @@ function printQuote(selectedIndices, includeBOMDetail, view){
   var body =
     '<div class="pg">' + printButtons() +
     printLetterhead(
-      '<div class="doc-ttl">QUOTATION</div>' +
+      (view.isVoid ? '<div style="position:fixed;top:42%;left:0;right:0;text-align:center;font-size:130px;font-weight:800;letter-spacing:.1em;color:rgba(215,0,21,.20);transform:rotate(-22deg);pointer-events:none;z-index:9">VOID</div>' : '') +
+      '<div class="doc-ttl">' + (view.isVoid ? 'QUOTATION (VOID)' : 'QUOTATION') + '</div>' +
       '<div class="doc-no">' + esc(view.qno) + '</div>' +
       '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
       (view.validity ? '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' : '') +
@@ -5403,6 +5418,13 @@ function fmtK(n) {
 }
 
 /* ── 3. EXPORT (CSV) ──────────────────────────────────────── */
+/* the lists failed to load: say so and offer Retry, never "nothing here yet" */
+function _loadFailed() {
+  if (typeof SrvSales === 'undefined' || !SrvSales.loadError) return '';
+  return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Could not load your data</div>' +
+    '<div class="o_nocontent_help">Nothing is lost: it is on the server. Check the internet connection, then try again.</div>' +
+    '<button type="button" class="btn btn-primary mt3" onclick="SrvSales.retryLoad()">Retry</button></div>';
+}
 function exportQuotesCSV() {
   /* server mode: the list rows carry no cost, subtotal, tax or project columns, so ask the server for the full file */
   if (_serverMode() && window.ExportSrv && ExportSrv.canExport()) { ExportSrv.run('quotes'); return; }
@@ -5465,6 +5487,7 @@ function getExpiringQuotes() {
 function shareQuote(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
+  if (q.status === 'void') { toast('This quote is void and cannot be shared. Use Clone to make a new one.', 5000, 'warning'); return; }
   var expiring = expiryBadge(q);
   var msg =
     '*Quotation from ' + (CO.name||'MY SOLAR') + '*\n\n' +

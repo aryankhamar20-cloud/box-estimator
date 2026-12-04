@@ -688,7 +688,7 @@ t('validation before a request: the screen keeps numbers inside what the databas
   startEstimate(m);
   m.run('setCharge("freight", "1.239", true)'); eq(m.run('BLD.freight'), 1.24, 'freight rounded to 2 decimals');
   m.run('setCharge("other", "-5", true)'); eq(m.run('BLD.other'), 0, 'no negatives');
-  m.run('setDiscount("150", true)'); eq(m.run('BLD.discount'), 100, 'percent discount capped at 100');
+  m.run('setDiscount("150", true)'); eq(m.run('BLD.discount'), 0, 'a percent above 100 is refused, not turned into 100% off');
   m.run('setDiscount("12.3456", true)'); eq(m.run('BLD.discount'), 12.35);
   m.run('setBomQty(0, 99999)'); eq(m.run('BLD.boms[0].qty'), 10000, 'boxes capped at 10,000');
   m.run('onRate(BLD.boms[0].items[0].id, 12.3456)'); eq(m.run('BLD.boms[0].items[0].cr'), 12.35);

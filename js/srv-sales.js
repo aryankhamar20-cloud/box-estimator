@@ -183,9 +183,13 @@
   SS.loadAll = function () {
     SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
     return Promise.all([SS.loadQuotes(), SS.loadPurchases(), SS.loadDash(), SS.loadActivity()]).then(function () {
-      SS.ready = true;
+      SS.ready = true; SS.loadError = false;
       try { if (typeof _seedUid === 'function') _seedUid(); if (typeof _updateCounts === 'function') _updateCounts(); } catch (e) { /* cosmetic */ }
-    });
+    }, function (e) { if (!(e && e.kind === 'superseded')) SS.loadError = true; throw e; });
+  };
+  SS.retryLoad = function () {
+    var again = function () { try { if (typeof _updateCounts === 'function') _updateCounts(); go(PAGE); } catch (e) { /* ignore */ } };
+    SS.loadAll().then(again, again);
   };
   /* what a page needs when the user opens it (from another page): the lists are read again so another person's work shows up */
   var PAGE_LOADS = { dash: ['quotes', 'dash', 'activity'], quotes: ['quotes'], purchase: ['purchases', 'quotes'] };
@@ -197,7 +201,10 @@
     var jobs = PAGE_LOADS[pg].map(function (k) {
       return k === 'quotes' ? SS.loadQuotes() : k === 'purchases' ? SS.loadPurchases() : k === 'dash' ? SS.loadDash() : SS.loadActivity();
     });
-    Promise.all(jobs).then(function () { if (typeof PAGE !== 'undefined' && PAGE === pg && CURRENT_USER) { _updateCounts(); go(pg); } }, function () { /* the store showed the error */ });
+    Promise.all(jobs).then(function () { SS.loadError = false; if (typeof PAGE !== 'undefined' && PAGE === pg && CURRENT_USER) { _updateCounts(); go(pg); } }, function (e) {
+      if (e && e.kind === 'superseded') return;
+      SS.loadError = true; if (typeof PAGE !== 'undefined' && PAGE === pg && CURRENT_USER) go(pg);      /* an empty list must not read as "no quotes" */
+    });
   };
   /* after a change: the dashboard and the activity feed follow (background) */
   SS.touch = function () { if (!on()) return; SS.loadDash().then(function () { return SS.loadActivity(); }).then(function () { if (typeof PAGE !== 'undefined' && PAGE === 'dash') go('dash'); }, function () {}); };
