@@ -249,7 +249,14 @@ final class Supabase
             ['refresh_token' => $refreshToken],
             ['apikey: ' . Config::require('SUPABASE_ANON_KEY')]
         );
-        return $response['status'] === 200 && is_array($response['body']) ? $response['body'] : null;
+        if ($response['status'] === 200 && is_array($response['body'])) {
+            return $response['body'];
+        }
+        $status = (int) $response['status'];
+        if ($status >= 400 && $status < 500 && $status !== 429) {
+            return null;   // Supabase refuses this token: sign out
+        }
+        throw new RuntimeException('Cannot refresh the sign-in right now (status ' . $status . ').');
     }
 
     /**

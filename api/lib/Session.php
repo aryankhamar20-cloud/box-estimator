@@ -87,12 +87,14 @@ final class Session
             //   idle:     SESSION_IDLE_MINUTES (120) without any request.
             // A session without a creation stamp predates this rule and is not trusted.
             $created = $_SESSION[self::KEY_CREATED] ?? null;
-            if (!is_int($created) || time() - $created > Config::absoluteHours() * 3600) {
+            // A Hub sign-in is ended by the Hub at 05:00 India time, not by the two clocks below (owner 2026-12-03).
+            $viaHub = $hub && is_array($_SESSION[self::KEY_HUB] ?? null);
+            if (!is_int($created) || time() - $created > ($viaHub ? 93600 : Config::absoluteHours() * 3600)) {
                 self::end('absolute');
                 return;
             }
             $seen = $_SESSION[self::KEY_TOUCHED] ?? null;
-            if (is_int($seen) && time() - $seen > Config::idleMinutes() * 60) {
+            if (is_int($seen) && time() - $seen > ($viaHub ? 93600 : Config::idleMinutes() * 60)) {
                 self::end('idle');
                 return;
             }
