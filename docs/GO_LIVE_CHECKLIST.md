@@ -1,5 +1,7 @@
 # Box Estimator — go-live checklist (deploy, real data, go live)
 
+> **Note 2026-12-04: historical.** The site is live; the "not yet run" status and unticked boxes below are not a record of what was done (see `../TRACKER.md`). Invoicing and password sign-in steps no longer apply. Use [RUNBOOK.md](RUNBOOK.md).
+
 **FINAL TEXT, NOT YET RUN (refreshed 2026-10-16, Phase 3 wave C, step S14).** Adapted from MySolar 360's `GO_LIVE_CHECKLIST.md`. Do the steps **in this order**; each has a check; do not start the next step until the check passes. Tick the box and write the date. The commands are in [DEPLOY_PLAN.md](DEPLOY_PLAN.md) (same step numbers D1, S0–S11); the acceptance script is [UAT_SCRIPT.md](UAT_SCRIPT.md).
 
 **What goes live:** the static app (`index.html`, `css/`, `js/`, `config.js`) **and** the PHP API (`api/`, PHP-FPM 8.2) behind nginx on the client's Contabo server, talking to the MySolar 360 Supabase project through schema `estimator`. Config and keys live only in `/www/estimator/estimator-config.php` (outside the web root).

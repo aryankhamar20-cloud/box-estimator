@@ -1,5 +1,7 @@
 # Box Estimator: backup and restore (step S13)
 
+> **WARNING 2026-12-04: proposal, not applied.** The nightly backup does **not** include schema `estimator` or its files, and a restore has never been rehearsed. Everything below that says "every night" describes the plan, not today. Current status: [RUNBOOK.md](RUNBOOK.md) section 2.
+
 For the owner, in plain language. Technical readers: section 6 onward. Nothing in this file has been run against the live Supabase project or the server; the commands are proposals for the owner to approve (Plan Phase 3, safety rule 6).
 
 ## 1. The short version
