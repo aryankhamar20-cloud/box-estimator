@@ -265,6 +265,13 @@ function _pmParse(raw) {
   if (v === 0) return { kind: 'clear', zero: true };
   return { kind: 'set', v: Math.round(v * 100) / 100 };
 }
+/* a cleared cell is saved at once: say what was removed, so it can be typed again */
+function _pmSayCleared(el, res, was) {
+  if (res.kind !== 'clear') return;
+  if (was === undefined) { if (res.zero) toast('0 means "no price".', 3000, 'info'); return; }
+  var b = gB(el.dataset.b), p = gPr(el.dataset.p);
+  toast('Price removed: ' + (b ? b.n : '') + ', ' + (p ? p.n : '') + ' (was ₹' + fmtm(was) + '). Type it again to put it back.' + (res.zero ? ' 0 means "no price".' : ''), 8000, 'info');
+}
 function _pmDo(key, res) { if (res.kind === 'set') DB.prices[key] = res.v; else delete DB.prices[key]; }
 /* put the cell on screen in line with the data; the red outline follows "used by a template but no price" */
 function _pmSync(el) {
@@ -287,18 +294,18 @@ function pmBlur(el) {
   el.value = nv !== undefined ? _numIN(nv) : '';
 }
 function pmCellChange(el) { if (!_need('edit_masters')) return;
-  var key = SU.priceKey(el.dataset.b, el.dataset.p), res = _pmParse(el.value), sv = _savePrice(key), ok = true;
+  var key = SU.priceKey(el.dataset.b, el.dataset.p), res = _pmParse(el.value), sv = _savePrice(key), ok = true, was = DB.prices[key];
   if (res.kind === 'bad') { _pmSync(el); toast('Enter a valid price (a number, no negatives).', 3500, 'warning'); return; }
   if (_srv()) {                                       // the server first; the cell shows the old price again when it refuses
     MastersSrv.savePrices([{ bid: el.dataset.b, pid: el.dataset.p, v: res.kind === 'set' ? res.v : null }], 'the price').then(function (ok2) {
       _pmSync(el); _pmStatsRefresh();
-      if (ok2 && res.zero) toast('0 means "no price" - the price was cleared.', 3000, 'info');
+      if (ok2) _pmSayCleared(el, res, was);
     });
     return;
   }
   ok = commit(function () { _pmDo(key, res); }, function () { _restorePrice(sv); }, 'the price');
   _pmSync(el);                                   // after a refused save the cell shows the old price again
-  if (ok && res.zero) toast('0 means "no price" - the price was cleared.', 3000, 'info');
+  if (ok) _pmSayCleared(el, res, was);
   _pmStatsRefresh();
 }
 function pmPaste(ev, el) { if (!_need('edit_masters')) return;
@@ -801,7 +808,7 @@ function _bomListHtml() {
     '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = 0;
-      items.forEach(function (i) { var r = tmplRate(i); if (!r) unpriced++; cost += round2((+i.qty || 0) * (r || 0)); });
+      items.forEach(function (i) { var r = tmplRate(i); if (!r && !(typeof _ratesHidden === 'function' && _ratesHidden())) unpriced++; cost += round2((+i.qty || 0) * (r || 0)); });
       cost = round2(cost);
       var custom = t.custom || /^(custom_|bom_)/.test(String(t.id)), n = Safe.num(ti);
       var main = '<tr class="bom-row" id="btr-main-' + n + '" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '"><td class="bm-ch"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></td>' +

@@ -258,7 +258,7 @@ t('received quantity: decimals for metres, whole numbers for nos, never above or
   E.run('setPurRcvd(701, 0, "14.5")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'metres keep 14.5');
   E.run('setPurRcvd(701, 1, "14.5")'); eq(E.run('DB.purchases[0].items[1].rcvd'), 15, 'nos are whole');
   clearToasts(E);
-  E.run('setPurRcvd(701, 0, "99")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 20); ok(/more than ordered/.test(lastToast(E)));
+  E.run('setPurRcvd(701, 0, "99")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'refused, nothing changes'); ok(/more than the 20 ordered.*Nothing was recorded/.test(lastToast(E)), lastToast(E));
   E.run('setPurRcvd(701, 0, "-2")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 0);
   /* step attributes are set after the page is drawn (no template edit) */
   var a = E.makeEl('r0'); a.dataset = { id: '701', ii: '0' }; var b = E.makeEl('r1'); b.dataset = { id: '701', ii: '1' };
@@ -619,6 +619,65 @@ t('toast timing: errors 8 s, success 3.2 s; hover / focus pauses, leaving resume
   ok(E.timers.some(function (x) { return x.ms === 3200; }), 'warning: 3.2 s');
   var close = toastEl(E).querySelector('.o_notification_content'); ok(close, 'message node');
 });
+/* ====================================================================== */
+/* audit 2026-12-03 behaviour findings                                     */
+/* ====================================================================== */
+function srvUser(E) {   // server mode, role without cost, the server's preview has arrived
+  asUser(E, 'uu'); giveBld(E);
+  E.run('BLD.boms[0].items[1].rate=0; var __T={lines:[{items:[{unitSell:120},{unitSell:12}]}]}; var SrvSales={on:function(){return true;},previewTotals:function(){return __T;},schedulePreview:function(){},sellRate:function(){}};');
+}
+t('E2: a role without cost is not told a line is unpriced when the server figure prices it', function () {
+  var E = fresh(); srvUser(E);
+  eq(E.run('zeroRateItems(BLD.boms)'), []);
+  eq(E.run('_ratesHidden()'), true);
+  E.run('__T.lines[0].items[1].unitSell=0'); eq(E.run('zeroRateItems(BLD.boms).length'), 1, 'a real zero is still reported');
+});
+t('E16: Batch Brand leaves a priced row as it was when the new brand has no price', function () {
+  var E = fresh(); giveBld(E); E.run('DB.prices={b1_p1:100,b1_p2:10,b2_p1:50}');
+  E.field('bb-b', 'b2'); clearToasts(E); E.run('batchBrand()');
+  eq(E.run('BLD.boms[0].items.map(function(i){return [i.bid,i.rate];})'), [['b2', 50], ['b1', 10]]);
+  ok(/1 of 2 rows has no price for Brand Two and was left as it was/.test(lastToast(E)), lastToast(E));
+});
+t('E7: a GST rate above 100 is shown as the 100 that is kept, with a message', function () {
+  var E = fresh(); var box = E.field('co-gst-rate', '150'); clearToasts(E);
+  E.run('PAGE="x"; syncCOFromForm()');
+  eq(E.run('CO.gstRate'), 100); eq(String(box.value), '100'); ok(/100 was entered instead of 150/.test(lastToast(E)), lastToast(E));
+});
+t('E8: leaving Company Profile with unsaved edits says so', function () {
+  var E = fresh(); clearToasts(E);
+  eq(E.run('_warnUnsavedProfile()'), false);
+  E.run('PAGE="profile"; coField({dataset:{k:"name"},value:"Typo Co"})');
+  eq(E.run('_warnUnsavedProfile()'), true); ok(/not saved yet/.test(lastToast(E)), lastToast(E));
+});
+t('E9: Save changes with a chosen but not attached document asks first', function () {
+  var E = fresh(); E.run('var __asked=""; window.askConfirm=function(m){__asked=m;}; _cw={id:"x",name:"A"};');
+  E.field('doc-file', '').files = [{ name: 'licence.pdf' }];
+  E.run('saveCustomerForm()');
+  ok(/licence\.pdf.*not attached/.test(E.run('__asked')), E.run('__asked'));
+});
+t('E13: print does not use the default title as project / site', function () {
+  var E = fresh(); savedQuote(E, { title: 'New Estimate', project: '' });
+  E.run('_printSelectorOpen = function () {}; _openPrintWindow = function (t, c, b) { __body = b; return true; }; var __body="";');
+  E.run('printQuote([0], false, quoteView(DB.quotes[0]))');
+  ok(E.run('__body').indexOf('New Estimate') < 0, 'default title printed');
+});
+t('E15: clearing a price cell says what was removed', function () {
+  var E = fresh(); clearToasts(E);
+  var el = E.makeEl('c'); el.dataset = { b: 'b1', p: 'p1' }; el.value = ''; E.ctx.__el = el;
+  E.run('pmCellChange(__el)');
+  ok(/Price removed.*MCB 16A.*100\.00/.test(lastToast(E)), lastToast(E));
+});
+t('V11: the price list shows paise', function () {
+  var E = fresh(); E.run('DB.prices={b1_p1:38.5}');
+  var h = E.run('_plListHtml ? _plListHtml(DB.products, "") : ""');
+  ok(h.indexOf('38.50') >= 0, h.slice(0, 300));
+});
+t('V18: a dialog with nothing to save offers Close, not Discard', function () {
+  var E = fresh(); var b = E.makeEl('c'); E.ctx.document.querySelector = function (s) { return s === '#mo-f .btn-secondary' ? b : null; };
+  E.run('openMo("Help", "x", null)'); eq(b.textContent, 'Close');
+  E.run('openMo("Edit", "x", function(){})'); eq(b.textContent, 'Discard');
+});
+
 /* ====================================================================== */
 /* hygiene                                                                 */
 /* ====================================================================== */

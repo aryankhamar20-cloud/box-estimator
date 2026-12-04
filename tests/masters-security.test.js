@@ -211,7 +211,7 @@ function makeEnv() {
   run(read('js/totals.js'), 'totals.js');
   run(read('js/sales-utils.js'), 'sales-utils.js');
   run([
-    grabLine(app, 'const _DEV_HOST'), grabFn(app, '_devHook'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), grabLine(app, 'const fd '),
+    grabLine(app, 'const _DEV_HOST'), grabFn(app, '_devHook'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), 'var fmtm = function (n) { return Number(n).toFixed(2); };', grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
     grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),

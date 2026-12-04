@@ -449,6 +449,20 @@ t('stale tab: a company switch in another tab makes a save fail with the server 
 });
 
 /* ------------------------------------------------------------------ */
+t('audit E2: role user, a template line priced only by the template rate is not reported as having no price (the server figure includes it)', async function () {
+  var st = M.state().data[1];
+  st.prices = st.prices.filter(function (p) { return !(p.brand_id === 1 && p.product_id === 2); });
+  st['bom-templates'][0].items[1].rate_override = 900;
+  var u = await browser('user');
+  startEstimate(u, { qty: 1 });
+  u.run('updSum()'); u.flush();
+  await waitFor(function () { return u.run('SrvSales.previewTotals()') !== null; }, 'server preview');
+  eq(u.run('effRate(BLD.boms[0].items[1])'), 0, 'control: the browser has no price for this line');
+  ok(u.run('SrvSales.previewTotals().lines[0].items[1].unitSell') > 0, 'the server priced it');
+  eq(u.run('JSON.stringify(zeroRateItems(BLD.boms))'), '[]');
+  ok(u.run('rBuild()').indexOf('unpriced') < 0, 'no unpriced badge for a role that cannot know');
+});
+
 t('preview: many keystrokes are one request (debounce); a slow older answer never replaces a newer one (newest wins); a manager makes no preview request', async function () {
   var u = await browser('user');
   
@@ -772,7 +786,7 @@ t('purchase orders: from a won quote (qty x boxes), received quantities with the
   eq(m.run('DB.purchases[0].status'), 'partial');
   var before = (await logOf()).length;
   m.run('setPurRcvd(' + po.id + ', 0, "99")'); await sleep(200);
-  eq(m.run('DB.purchases[0].items[0].rcvd'), 6, 'clamped to the ordered quantity');
+  eq(m.run('DB.purchases[0].items[0].rcvd'), 2, 'more than ordered is refused: nothing recorded');
   // void is blocked once goods are received (screen pre-check, then the server)
   m.run('voidPurchase(' + po.id + ')'); ok(/received/i.test(m.run('document.getElementById("mo-b").innerHTML')), 'blocked with the received count');
   m.run('setPurRcvd(' + po.id + ', 0, "0")'); await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 0; }, 'back to 0');

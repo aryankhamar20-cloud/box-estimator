@@ -170,7 +170,7 @@
         <div id="sl-caps" class="form-text" hidden>Caps Lock is on.</div></div>
       <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-success' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
       <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
-      <button type="submit" id="sl-submit" class="btn btn-primary">Log in</button>
+      <button type="submit" id="sl-submit" class="btn btn-primary">Sign in</button>
       <div id="sl-note" class="alert alert-success mt-3" role="status" hidden></div>
       <p class="o_auth_links"><button type="button" id="sl-forgot" class="btn btn-link" onclick="return slForgot(event)">Forgot password?</button></p>
       <p id="sl-hub" class="o_auth_hub" hidden><a id="sl-hub-btn" class="btn btn-secondary" href="api/sso/login">Sign in with MySolar Hub</a></p>
@@ -280,7 +280,7 @@
         </div></div>
       <div id="rst-err" class="alert alert-danger" role="alert" hidden></div>
       <button type="submit" id="rst-submit" class="btn btn-primary">Save new password</button>
-      <p class="o_auth_links"><button type="button" class="btn btn-link" onclick="return rstBack(event)">Back to log in</button></p>
+      <p class="o_auth_links"><button type="button" class="btn btn-link" onclick="return rstBack(event)">Back to sign in</button></p>
     </form>`;
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var f = $('rst-new'); if (f && f.focus) f.focus(); }, 30);
@@ -300,7 +300,7 @@
       if (btn) btn.textContent = 'Saving...';
       return Store.resetPassword(recov.token, nw).then(function () {
         recov = null; rstWipe();
-        showServerLogin('Password changed, log in', 'ok');
+        showServerLogin('Password changed, sign in', 'ok');
       });
     }).catch(function (e) {
       if (btn) btn.textContent = 'Save new password';

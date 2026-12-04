@@ -100,7 +100,7 @@
     if (typeof DB === 'undefined' || !DB) return 0;
     var list = { quotes: DB.quotes, customers: DB.customers, purchase: DB.purchases, masters: DB.products, pricelist: DB.pricelists }[id];
     if (id === 'price') return DB.prices ? Object.keys(DB.prices).length : 0;
-    return list && list.length ? list.length : 0;
+    return list && list.length ? list.filter(function (x) { return !(x && (x.void || (id === 'quotes' && x.status === 'void'))); }).length : 0;
   }
   function renderWelcome() {
     var w = $('o-welcome'); if (!w) return;

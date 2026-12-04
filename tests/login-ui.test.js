@@ -165,7 +165,7 @@ t('login screen: email + password form in markup, labelled, escaped message, NO 
   ok(/<label[^>]*for="sl-email"[^>]*>Email<\/label>/.test(h) && /<label[^>]*for="sl-pass"[^>]*>Password<\/label>/.test(h), 'labels');
   ok(/id="sl-email"/.test(h) && /placeholder="name@company\.com"/.test(h), 'email input');
   ok(/autocomplete="username"/.test(h) && /autocomplete="current-password"/.test(h), 'autocomplete hints for password managers');
-  ok(/>Log in</.test(h) && /Forgot password\?/.test(h) && /o_auth_eye/.test(h) && !/o_auth_logo/.test(h) && />Box Estimator</.test(h), 'buttons, link and brand text, no logo image (owner 2026-11-30)');
+  ok(/>Sign in</.test(h) && /Forgot password\?/.test(h) && /o_auth_eye/.test(h) && !/o_auth_logo/.test(h) && />Box Estimator</.test(h), 'buttons, link and brand text, no logo image (owner 2026-11-30)');
   ok(!/No account yet/.test(h) && !/Powered by/.test(h), 'one links line only');
   ok(!/PIN/i.test(h) && !/login-pin/.test(h) && !/lu-card/.test(h) && !/Choose your account/.test(h), 'PIN prototype elements in the server login');
   ok(E.hidden('sl-caps') && E.hidden('sl-err') && E.hidden('sl-msg'), 'hints start hidden');
@@ -252,7 +252,7 @@ t('recovery link: the hash is parsed and cleaned at once, the reset card replace
     eq(E.ctx.__replaced, '/', 'the fragment was taken out of the address bar at once');
     ok(!E.seen.some(function (s) { return /auth\/me$/.test(s.url); }), 'no session check: the link comes first');
     var h = E.html('auth-screen');
-    ok(/Choose a new password/.test(h) && /id="rst-toggle"/.test(h) && /id="rst-toggle2"/.test(h) && />Save new password</.test(h) && />Back to log in</.test(h), 'card content');
+    ok(/Choose a new password/.test(h) && /id="rst-toggle"/.test(h) && /id="rst-toggle2"/.test(h) && />Save new password</.test(h) && />Back to sign in</.test(h), 'card content');
     ok(h.indexOf('o_info_btn') < 0, 'no (i) icons here');
     E.field('rst-new', 'short'); E.field('rst-new2', 'short'); E.run('doReset({ preventDefault: function () {} })');
     ok(/at least 8/.test(E.text('rst-err')), 'short'); E.field('rst-new', 'long-enough-1'); E.field('rst-new2', 'long-enough-2'); E.run('doReset({ preventDefault: function () {} })');
@@ -263,7 +263,7 @@ t('recovery link: the hash is parsed and cleaned at once, the reset card replace
     return waitFor(function () { return /sl-email/.test(E.html('auth-screen')); }, 'back at the login card');
   }).then(function () {
     var h = E.html('auth-screen');
-    ok(/alert alert-success"[^>]*role="status">Password changed, log in</.test(h), 'the green "Password changed, log in"');
+    ok(/alert alert-success"[^>]*role="status">Password changed, sign in</.test(h), 'the green "Password changed, sign in"');
     eq(E.reg['rst-new'].value, '', 'password fields wiped');
     ok(E.seen.every(function (s) { return String(s.url).indexOf('mock-recovery-token') < 0; }), 'the token never went into a URL');
     ok(Object.keys(E.store).every(function (k) { return String(E.store[k]).indexOf('mock-recovery-token') < 0; }), 'nor into web storage');

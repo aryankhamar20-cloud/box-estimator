@@ -112,7 +112,7 @@ function _plListHtml(list, brand) {
   var rows = shownList.map(function (p) {
     var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
     var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
-      : (st ? '₹' + fmt(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span class="tx-m">—</span>');
+      : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       '<td class="pl-ck" style="text-align:center"><input type="checkbox" class="form-check-input" ' + (sel ? 'checked' : '') + ' aria-label="Select ' + Safe.esc(p.n) + '" data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
@@ -121,8 +121,8 @@ function _plListHtml(list, brand) {
       '<td class="pl-sp tx-xs tx-m" title="' + Safe.esc(spec) + '">' + Safe.esc(spec || '—') + '</td>' +
       '<td class="pl-un tx-xs tx-m">' + u + '</td>' +
       '<td class="pl-pr">' + priceCell + '</td>' +
-      (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmt(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmt(st.max) : '—') + '</td>' : '') +
-      '<td class="pl-cv">' + (st ? '<span class="badge badge-primary">' + Safe.num(st.cnt) + (brand ? '' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>') + '</td>' +
+      (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
+      '<td class="pl-cv">' + (st ? '<span class="badge badge-primary">' + Safe.num(st.cnt) + (brand ? '' : st.cnt === 1 ? ' brand' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>') + '</td>' +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openEditProductPrice', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
@@ -138,12 +138,12 @@ function _plPivotHtml(list, brand) {
     if (!ps || shown >= _plLimit) return;
     if (ps.length > _plLimit - shown) ps = ps.slice(0, _plLimit - shown);
     shown += ps.length;
-    rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + ' products)</span></td></tr>';
+    rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + (byCat[cat].length === 1 ? ' product' : ' products') + ')</span></td></tr>';
     ps.forEach(function (p) {
       var st = _plStats(p.id, brand);
       rows += '<tr class="hov"><th scope="row" class="pl-pvn">' + Safe.esc(p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span></th>' +
         cols.map(function (b) { return '<td class="pl-pc">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '</td>'; }).join('') +
-        '<td class="tx-xs tx-m pl-avg">' + (st ? '₹' + fmt(st.avg) : '') + '</td></tr>';
+        '<td class="tx-xs tx-m pl-avg">' + (st ? '₹' + fmtm(st.avg) : '') + '</td></tr>';
     });
   });
   return '<div class="pm-wrap" style="overflow-x:auto"><table class="pl-pivot" style="min-width:600px"><thead><tr><th scope="col" class="pl-pvh" style="min-width:180px">Product</th>' + cols.map(function (b) { return '<th scope="col" style="text-align:right;min-width:100px">' + Safe.esc(b.n) + '</th>'; }).join('') + '<th scope="col" style="text-align:right">Avg</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -209,7 +209,7 @@ function plBulkSetPrice() { if (!_need('edit_masters')) return;
       var keys = []; sel.forEach(function (p) { targets.forEach(function (b) { keys.push(SU.priceKey(b.id, p.id)); }); });
       if (commit(function () { keys.forEach(function (k) { DB.prices[k] = Math.round(v * 100) / 100; }); }, _priceSnap(keys), 'the prices')) { plRefresh(); toast('Price set for ' + sel.length + ' product(s)'); }
     }
-    if (!brand) askConfirm('This sets ₹' + fmt(v) + ' for ' + sel.length + ' product(s) x ' + targets.length + ' brands = ' + sel.length * targets.length + ' prices. Continue?', { title: 'Set prices for all brands', okLabel: 'Set ' + sel.length * targets.length + ' prices' }, apply);
+    if (!brand) askConfirm('This sets ₹' + fmtm(v) + ' for ' + sel.length + ' product(s) x ' + targets.length + ' brands = ' + sel.length * targets.length + ' prices. Continue?', { title: 'Set prices for all brands', okLabel: 'Set ' + sel.length * targets.length + ' prices' }, apply);
     else apply();
   });
 }
@@ -538,9 +538,9 @@ function printPricelist() { if (!_need('edit_masters')) return;
     var st = _plStats(p.id, brand);
     var cover = st ? Safe.esc(st.cnt + ' brand' + (st.cnt > 1 ? 's' : '')) : '<span class="unp">Unpriced</span>';   // literal markup, no data
     return '<tr><td class="c">' + Safe.num(i + 1) + '</td><td><b>' + Safe.esc(p.n) + '</b></td><td>' + Safe.esc(p.cat || '') + '</td><td>' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</td><td class="c">' + Safe.esc(p.unit || 'Nos') + '</td>' +
-      '<td class="r"><b>' + (st ? '₹' + Safe.esc(fmt(st.avg)) : '—') + '</b></td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.min)) : '—') + '</td><td class="r">' + (st ? '₹' + Safe.esc(fmt(st.max)) : '—') + '</td><td class="c">' + cover + '</td></tr>';
+      '<td class="r"><b>' + (st ? '₹' + Safe.esc(fmtm(st.avg)) : '—') + '</b></td><td class="r">' + (st ? '₹' + Safe.esc(fmtm(st.min)) : '—') + '</td><td class="r">' + (st ? '₹' + Safe.esc(fmtm(st.max)) : '—') + '</td><td class="c">' + cover + '</td></tr>';
   }).join('');
-  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:">' +
     '<title>' + Safe.esc((CO.name || '') + ' - Standard Price List') + '</title><style>' +
     'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}h1{font-size:20px;margin:0 0 2px}.sub{font-size:12px;color:#666;margin-bottom:16px}' +

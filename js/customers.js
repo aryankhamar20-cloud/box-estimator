@@ -86,10 +86,10 @@ function _custRows() {
       '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
-  if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="status"><div class="empty-title">Loading customers...</div></td></tr>'), count: 0 };
-  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></td></tr>'), count: 0 };
-  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="8" class="empty" style="padding:32px"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
-    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</td></tr>'), count: list.length };
+  if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty" role="status"><div class="empty-title">Loading customers...</div></div></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
+  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
+    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</div></td></tr>'), count: list.length };
 }
 /* sortable header (button in th + aria-sort); Rating starts with the best customers first */
 function _custTh(col, label, cls) {
@@ -288,6 +288,8 @@ function custReloadRecord() {
   });
 }
 function custTab(i) {
+  var chosen = _custChosenFile();
+  if (chosen && i !== _cwTab) toast(SU.qt(chosen.name) + ' was chosen but not attached. Open Documents, choose it again and click Attach.', 6000, 'warning');
   _custCollect(); _cwTab = i;
   var ae = document.activeElement, fromTab = !!(ae && ae.getAttribute && ae.getAttribute('role') === 'tab');
   _custRender();
@@ -313,7 +315,14 @@ function openAddCustomer(existing) {
   _custAfterRender();
   if (_cwRO) toast('You can view this customer. Only an admin, a manager or the person who added it can change it.', 5000, 'info');
 }
-function saveCustomerForm() {
+/* the file chosen on the Documents tab but not attached yet (saving or redrawing would drop it) */
+function _custChosenFile() { var f = document.getElementById('doc-file'); return (f && f.files && f.files[0]) || null; }
+function saveCustomerForm(withoutFile) {
+  var chosen = _custChosenFile();
+  if (chosen && withoutFile !== true) {
+    askConfirm(SU.qt(chosen.name) + ' is chosen but not attached. To keep it, click Cancel and then Attach.', { title: 'Document not attached', okLabel: 'Save without it' }, function () { saveCustomerForm(true); });
+    return;
+  }
   if (_srvCust()) { _srvSaveForm(); return; }
   if (_cwOrig && !_userCan('edit_masters')) {
     /* role "user": may add customers and write notes on an existing one; every other field of an existing customer stays as it is */

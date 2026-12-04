@@ -45,7 +45,7 @@
   function printDoc(o) {
     o = o || {};
     var ST = '<' + 'style>', SE = '<' + '/style>';
-    return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>' + Safe.esc(o.title) + '</title>' +
       ST + String(o.css == null ? '' : o.css).replace(/<\/style/gi, '<\\/style') + SE +
       '</head><body>' + String(o.body == null ? '' : o.body) + '</body></html>';

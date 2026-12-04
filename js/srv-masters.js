@@ -304,6 +304,7 @@
         writeUi();
         var hprev = document.getElementById('co-hdr-preview'); if (hprev && typeof coHeaderPreview === 'function') hprev.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
         MS.profileStatus(r.saved ? 'Saved on the server' : 'Nothing changed');
+        if (typeof _coUnsaved !== 'undefined') _coUnsaved = false;
         tell(r.saved ? 'Company Profile saved' : 'Nothing to save: the profile is already up to date.', r.saved ? 'success' : 'info');
         return true;
       }
