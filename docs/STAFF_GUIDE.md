@@ -5,7 +5,7 @@ Keep it handy for your first week.
 ## 1. Sign in
 
 1. Open **https://estimator.mysolarhome.net** on your computer or phone. Bookmark it; on a phone use *Add to Home Screen*.
-2. Press **Sign in with MySolar Hub** and sign in with your Hub login.
+2. Press **Login with Ops 360** and sign in with your Hub login.
 3. When you finish, click your name, then **Sign out**, always on a shared computer.
 
 Passwords are managed in the **MySolar Hub** only. If you forgot yours, use the Hub or ask the administrator. Do not use **Change password** inside Box Estimator. **Never share your password** or send it by WhatsApp, e-mail or chat.

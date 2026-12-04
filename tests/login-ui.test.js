@@ -143,7 +143,7 @@ t('Hub sign-in only (owner 2026-12-02): with the Hub mode "both" the sign-in scr
   E.run('Store.hub = { mode: "both", legacy_form: true }; showServerLogin("")');
   var h = E.html('auth-screen');
   ok(/class="o_auth_card sso-only"/.test(h) && /<h1 class="o_auth_app">Box Estimator<\/h1>/.test(h), 'card and app name');
-  ok(/id="sl-hub-btn"[^>]*href="api\/sso\/login"/.test(h) && /Sign in with MySolar Hub/.test(h), 'the one Hub button');
+  ok(/id="sl-hub-btn"[^>]*href="api\/sso\/login"/.test(h) && /Login with Ops 360/.test(h), 'the one Hub button');
   ok(!/sl-email|sl-pass|type="password"|Forgot password|Log in|o_auth_sub|<input/.test(h), 'no e-mail, password, forgot link, subtitle or input');
   E.run('showServerLogin("Your session ended.")');
   ok(/Your session ended\./.test(E.html('auth-screen')), 'a message (session ended) still shows above the button');

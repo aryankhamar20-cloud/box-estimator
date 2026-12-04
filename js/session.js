@@ -151,7 +151,7 @@
         <h1 class="o_auth_app">Box Estimator</h1>
         <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-success' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
         <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
-        <p id="sl-hub" class="o_auth_hub"><a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Sign in with MySolar Hub</a></p>
+        <p id="sl-hub" class="o_auth_hub"><a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Login with Ops 360</a></p>
       </form>`;
       try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
       setTimeout(function () { var h = $('sl-hub-btn'); if (h && h.focus) h.focus(); }, 30);
@@ -173,13 +173,13 @@
       <button type="submit" id="sl-submit" class="btn btn-primary">Sign in</button>
       <div id="sl-note" class="alert alert-success mt-3" role="status" hidden></div>
       <p class="o_auth_links"><button type="button" id="sl-forgot" class="btn btn-link" onclick="return slForgot(event)">Forgot password?</button></p>
-      <p id="sl-hub" class="o_auth_hub" hidden><a id="sl-hub-btn" class="btn btn-secondary" href="api/sso/login">Sign in with MySolar Hub</a></p>
+      <p id="sl-hub" class="o_auth_hub" hidden><a id="sl-hub-btn" class="btn btn-secondary" href="api/sso/login">Login with Ops 360</a></p>
     </form>`;
     slHub();
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var e = $('sl-email'); if (e && e.focus) e.focus(); }, 30);
   }
-  /* Admin Hub sign-in: the server names the mode in its 401 / sign-out answers (Store.hub). Shows "Sign in with MySolar Hub" and, in "hub" mode,
+  /* Admin Hub sign-in: the server names the mode in its 401 / sign-out answers (Store.hub). Shows "Login with Ops 360" and, in "hub" mode,
      hides the password form. Says nothing and changes nothing in "legacy" mode (Store.hub stays null). */
   function slHub() {
     var info = Store.hub, box = $('sl-hub'), form = $('sl-form');

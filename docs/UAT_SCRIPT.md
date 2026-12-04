@@ -19,7 +19,7 @@ Tick each box. Anything that does not match **Expected** goes in **Notes**. Writ
 
 | # | Do this | Expected | ✓ | Notes |
 |---|---|---|---|---|
-| 1.1 | Open the address signed out | App name and one button, **Sign in with MySolar Hub**; no e-mail or password fields | ☐ | |
+| 1.1 | Open the address signed out | App name and one button, **Login with Ops 360**; no e-mail or password fields | ☐ | |
 | 1.2 | Sign in as TEST admin through the Hub | Home screen with cards, including Users, Companies, Company Profile, Settings, Activity Log | ☐ | |
 | 1.3 | Click your name | Only: Demo & instructions, Shortcuts, Show info icons, Command palette, Change password, Sign out | ☐ | |
 | 1.4 | **Sign out** | Signed out; back at the sign-in screen (or the Hub's sign-out page) | ☐ | |

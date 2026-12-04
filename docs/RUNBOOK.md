@@ -59,7 +59,7 @@ Developer only, with the owner's OK. Needs Node, git, Git Bash and SSH access to
 3. Dry run (contacts nothing): `bash tools/deploy_estimator.sh`
 4. Real release: `bash tools/deploy_estimator.sh --yes-really-deploy`
    It runs checks and tests, builds, backs up the live folder, uploads and checks the live site. If the uploaded files are wrong it restores the backup itself. If only the server set-up fails the check, it leaves the new files and says what to fix.
-5. Check by hand: the script does **not** test Hub sign-in. Sign in with MySolar Hub, open a quote, open a print preview.
+5. Check by hand: the script does **not** test Hub sign-in. Login with Ops 360, open a quote, open a print preview.
 6. Write the release id, commit, backup stamp and undo command in `../TRACKER.md`.
 
 Known: some timing tests fail on a busy PC. Run the named test alone and, if it passes, deploy again. PHP lint and PHP tests do not run on a PC without PHP.
@@ -82,7 +82,7 @@ bash tools/deploy_estimator.sh --rollback <STAMP> --yes-really-deploy
 What happens:
 
 * People already signed in through the Hub can keep working for about 30 minutes after the last successful check, then they are signed out.
-* **Sign in with MySolar Hub** does not work.
+* **Login with Ops 360** does not work.
 
 **Today (server mode `both`):** open `https://estimator.mysolarhome.net/?legacy=1` and sign in with e-mail and the existing password. This works for any active Estimator person who has a password, not only administrators. Share the address only when needed.
 
