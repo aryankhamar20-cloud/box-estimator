@@ -486,6 +486,7 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
     '<div id="cpl-manual" style="display:none" class="mo-field-row"><span class="mo-field-lbl">Name</span><div class="mo-field-val"><input id="cpl-name" placeholder="Customer name"></div></div></div>' +
     '<div class="mo-field-group" style="margin-bottom:10px"><div class="mo-field-row"><span class="mo-field-lbl">Base pricelist</span><div class="mo-field-val"><select id="cpl-pl"><option value="">Current price matrix</option>' +
       DB.pricelists.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '"' + (sourcePl && _same(sourcePl.id, pl.id) ? ' selected' : '') + '>' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl req">Markup % on cost</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-mk" value="' + Safe.esc(typeof coMarkupDefault === 'function' ? coMarkupDefault() : 20) + '"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Discount %</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-disc" value="0"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Category</span><div class="mo-field-val"><select id="cpl-cat"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div></div>',
     function cplGo() {
@@ -502,6 +503,9 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
       if (isNaN(d)) { toast('Discount must be a number.', 'warning'); return; }
       var disc = Math.max(0, Math.min(80, d));
       if (disc !== d) toast('Discount limited to 0-80%.', 'info');
+      var mk = SU.parsePrice(document.getElementById('cpl-mk').value);
+      if (mk === null || isNaN(mk) || mk < 0 || mk > 500) { toast('Enter the markup % on cost (0 to 500). The customer must not get your buying prices.', 5000, 'warning'); return; }
+      var sell = function (v) { return Math.round(v * (1 + mk / 100) * 100) / 100; };
       var selId = document.getElementById('cpl-pl').value, cat = document.getElementById('cpl-cat').value;
       var base = selId ? DB.pricelists.find(function (pl) { return _same(pl.id, selId); }) : null;
       if (selId && !base) { toast('The chosen base pricelist no longer exists.', 'warning'); return; }
@@ -509,7 +513,7 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
       var prods = activeProducts().filter(function (p) { return !cat || _same(p.cat, cat); });
       var rows = [['#', 'Product', 'Category', 'Specification', 'Size', 'Unit'].concat(ab.map(function (b) { return b.n + ' List (₹)'; })).concat(['Avg list (₹)', 'Disc %', 'Net (₹)'])], sr = 1;
       prods.forEach(function (p) {
-        var vals = ab.map(function (b) { var v = ref[SU.priceKey(b.id, p.id)]; return v > 0 ? v : ''; }), nums = vals.filter(function (v) { return v !== ''; });
+        var vals = ab.map(function (b) { var v = ref[SU.priceKey(b.id, p.id)]; return v > 0 ? sell(Number(v)) : ''; }), nums = vals.filter(function (v) { return v !== ''; });
         var avg = nums.length ? Math.round(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length * 100) / 100 : '';
         rows.push([sr++, p.n, p.cat, p.spec || '', p.size || '', p.unit || 'Nos'].concat(vals).concat([avg, disc, avg === '' ? '' : Math.round(avg * (1 - disc / 100) * 100) / 100]));
       });

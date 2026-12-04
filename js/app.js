@@ -3985,7 +3985,7 @@ function _freshBld() {
     step:1, qno:an, _autoQno:an, date:today(), title:'New Estimate',
     customer:'', project:'', site:'',
     boms:[], activeBom:0,
-    margin: coMarkupDefault(), freight:0, other:0, gst:false,
+    margin: coMarkupDefault(), freight:0, other:0, gst: !!CO.gstDefaultOn,
     gstRate: coGstRate(),                 // frozen on the quote; changing the company setting later does not move it
     discount: Math.max(0, numOr(CO.defaultDisc, 0)), discType:'percent',
     terms:CO.termsDefault||'70% Advance + 30% Before Dispatch',
