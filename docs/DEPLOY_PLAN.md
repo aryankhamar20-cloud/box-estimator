@@ -1,5 +1,7 @@
 # Box Estimator — deploy plan (runbook for the real architecture)
 
+> **Note 2026-12-04: historical.** This was the first-installation plan; its "not yet run" status is out of date because the site is live. For deploy, rollback and certificate work today use [RUNBOOK.md](RUNBOOK.md).
+
 **Status: FINAL TEXT, NOT YET RUN (refreshed 2026-10-16, Phase 3 wave C, step S14).** No SSH, no upload, no DNS change and no Supabase call has been made while writing it. Every server step is marked **needs owner OK**: it is named in one line, the owner says "ok", then it is run (by the owner, or by Claude from the dev PC using the SSH key already on the server). The tick-box version with the checks is [GO_LIVE_CHECKLIST.md](GO_LIVE_CHECKLIST.md); this file holds the commands.
 
 ## Architecture (what is being deployed)
