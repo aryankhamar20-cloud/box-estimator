@@ -130,7 +130,7 @@
     'browser storage used': 'How much of this browser\'s space (about 5 MB) is used. Large customer documents take most of it. Export a backup before it fills up.',
     'export all data (json)': 'Download one backup file with all data of this company. Keep it somewhere safe.',
     'import backup (json)': 'Replaces ALL data of this company with a backup file, after a full check. Nothing changes if the file has a problem.',
-    'backup and restore': 'The server copies the database and stored files every night. You can also download your own copy below.',
+    'backup and restore': 'Download the company backup regularly and keep it safe. Do not rely on an automatic server copy.',
     'export lists (csv)': 'Download lists such as customers, quotes and purchase orders as CSV files for Excel. They include cost columns, so keep them private.',
     'company backup': 'One file with everything of this company. Keep it somewhere safe: it holds cost prices and customer details.',
     'full company backup (json)': 'A copy of all company data for checking or restoring. Files such as the logo are listed, not included: the server backup copies them.',
