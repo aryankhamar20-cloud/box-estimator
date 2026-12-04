@@ -247,3 +247,169 @@ body.no-info .o_info_btn { display: none; }
   .row-menu .row-menu-pop, table.q-table .row-menu-pop { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     min-width: 0; max-width: none; max-height: 70vh; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 32px rgba(0,0,0,.22); }
 }
+
+/* ===== Audit 2026-12-03: layout and phone fixes (look only; screen only) ===== */
+@media screen {
+  /* V4, V5: long names and project texts wrap inside their own box */
+  .cust-name, .cust-firm, .kv-v, td.cc-nm, td.cc-ct { overflow-wrap: anywhere; }
+  .auto-grid > * { min-width: 0; }
+  /* V23: a phone number never breaks in the middle */
+  td.cust-phone { white-space: nowrap; overflow-wrap: normal; }
+  /* V9: after a company switch the app moves focus to the page area; no ring around the whole page */
+  main#cnt:focus, main#cnt:focus-visible { outline: none; }
+  /* V10, E27: messages at the bottom, away from the header buttons; at the top while a dialog is open, away from its buttons */
+  #toast-container { top: auto; bottom: calc(16px + var(--safe-b, 0px)); }
+  body:has(.mo-ov.on, .ask-ov) #toast-container { top: calc(8px + var(--safe-t, 0px)); bottom: auto; }
+  /* V14: (i) is visible on the blue NET PAYABLE bar */
+  .net-pay .o_info_btn { color: #fff; border-color: #fff; }
+  /* V15: a message with a list or line breaks reads as one text, not as columns */
+  .alert:has(> br), .alert:has(> ul) { display: block; }
+  .alert > ul { margin: 4px 0 0; }
+  /* V19: toolbar buttons never touch */
+  .tbar > .tbar-acts > .btn.btn { margin-left: 0; }
+  /* V22: padding in the Companies information box */
+  .o_card.srv-note { padding: 12px 16px; }
+  /* V28: the hidden sort arrow no longer pushes the (i) away from its heading */
+  th .th-sort:not(.on) .th-arrow { display: none; }
+  /* V29: no empty row in Settings (it returns when it has a message); a switch that can be seen */
+  .appl-section-row:has(> .appl-row-l:only-child > .notice[hidden]:only-child) { display: none; }
+  .settings-wrap .form-switch .form-check-input { width: 44px; height: 26px; border-radius: 26px; background-size: contain; }
+  /* V30: Save Profile stays in reach while scrolling */
+  .profile-wrap > div:first-child { position: sticky; top: 0; z-index: 20; background: var(--hs-bg); padding-block: 8px; }
+  /* V31: one border only on the Purchase search */
+  #cnt .osb-wrap input:not([type=checkbox]), #cnt .osb-wrap input:not([type=checkbox]):hover, #cnt .osb-wrap input:not([type=checkbox]):focus { border: 0; box-shadow: none; background: transparent; }
+  /* V33: the small grey dot in the corner shows only while saving or just saved */
+  #autosave-dot:not(.saving):not(.saved) { opacity: 0; }
+  /* E14: "Added to quote": the box name has its own full line */
+  .ad-row { flex-wrap: wrap; }
+  .ad-row .ad-name { flex: 1 1 calc(100% - 32px); width: auto; }
+  .ad-row .ad-qty { width: 64px; }
+  .ad-row .ad-mk { width: 72px; }
+  /* L2: price matrix: brand names stay on top, product names stay on the left, scrolling happens inside the box */
+  #pmx-body .pm-wrap { max-height: calc(100vh - 220px); min-height: 160px; overflow: auto; }
+  .pm-table thead th { position: sticky; top: 0; z-index: 2; background: var(--hs-bg); }
+  .pm-table thead th.pm-prodh { z-index: 3; }
+}
+
+/* V21: the Title column takes no room when no quote has a title */
+@media screen and (min-width: 992px) {
+  table.q-table:not(:has(tbody td.cr-ti:not(:empty))) :is(th.cr-ti, td.cr-ti) { display: none; }
+}
+
+/* L1: New Estimate: template categories sit side by side and use the width */
+@media screen and (min-width: 992px) {
+  .s1-grid > div:not(.s1-side) { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; column-gap: 16px; }
+  .s1-grid > div:not(.s1-side) > * { flex: 0 0 100%; min-width: 0; }
+  .s1-grid > div:not(.s1-side) > .btn { flex: 0 0 auto; }
+  .s1-grid > div:not(.s1-side) > div:has(> .tc-grid > .tc:only-child) { flex: 0 0 calc((100% - 32px) / 3); }
+  .s1-grid > div:not(.s1-side) > div:has(> .tc-grid > .tc:nth-child(2):last-child) { flex: 0 0 calc((100% - 32px) / 3 * 2 + 16px); }
+  .s1-grid > div:not(.s1-side) .tc-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+}
+
+/* V7: tablets: nothing cut off on the right (the row actions move into the "..." menu) */
+@media screen and (min-width: 768px) and (max-width: 991.98px) {
+  table.cust-table .row-acts, table.m-boms .row-acts { display: none; }
+  table.cust-table .row-menu, table.m-boms .row-menu { display: block; }
+  table.cust-table .row-menu-pop, table.m-boms .row-menu-pop { position: fixed; left: auto; right: 16px; top: auto; bottom: 16px; max-height: 70vh; overflow-y: auto; z-index: 2000; }
+  #cnt :is(table.cust-table, table.m-boms, table.m-prods, table.pl-list) :is(th, td) { padding-inline: 4px; }
+  #cnt :is(table.cust-table, table.m-boms, table.m-prods, table.pl-list) :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.m-prods th { min-width: 0 !important; }   /* the widths are written in the page itself */
+  #cnt table.m-prods td :is(input, select) { width: 100%; min-width: 0; padding-inline: 6px; }
+  /* the unit is already beside every price ("/ Mtr"); the column heading tips stay in the other columns */
+  #cnt table.pl-list:not(.pl-brand):has(td.pl-ck) :is(th:nth-child(5), td.pl-un) { display: none; }
+  #cnt table.pl-list th.tx-r .o_info_btn { display: none; }
+}
+
+@media screen and (max-width: 767.98px) {
+  /* V4, V32: phone cards are only as tall as their text */
+  #cnt table.cards tbody td, .mo-bx table.cards tbody td { height: auto; }
+  /* V32, E23: the bare values have names */
+  #cnt table.cust-table td.cc-ph::before { content: "Phone "; }
+  #cnt table.cust-table td.cc-ct::before { content: "City "; }
+  #cnt table.cust-table td.cc-gs::before { content: "GSTIN "; }
+  #cnt table.cust-table td.cc-dc:has(> .tx-m)::before { content: "Documents "; }
+  #cnt table.pl-list td.pl-sp::before { content: "Spec "; }
+  #cnt table.m-boms td.bm-co::before { content: "Cost "; }
+  #cnt table :is(td.cc-ph, td.cc-ct, td.cc-gs, td.cc-dc, td.pl-sp, td.bm-co)::before { font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+  #cnt table.m-boms td.bm-co { text-align: left; white-space: nowrap; }
+  /* V8: purchase lines: every value named, "Received" beside its box */
+  #cnt table.pur-items.cards tbody tr.cr { grid-template-areas: "it rc" "br br" "sp sp" "qt tt" "rt rt" "up up"; }
+  #cnt table.pur-items.cards tbody tr > td.cr-n { display: none; }
+  #cnt table.pur-items td.cr-rt { grid-area: rt; text-align: left; }
+  #cnt table.pur-items td.cr-br::before { content: "Make "; }
+  #cnt table.pur-items td.cr-sp::before { content: "Spec "; }
+  #cnt table.pur-items td.cr-rt::before { content: "Rate "; }
+  #cnt table.pur-items td.cr-tt::before { content: "Total "; }
+  #cnt table.pur-items :is(td.cr-br, td.cr-sp, td.cr-rt, td.cr-tt)::before { font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+  #cnt table.pur-items.cards tbody tr > td.cr-up { display: flex; align-items: center; gap: 8px; }
+  #cnt table.pur-items td.cr-up::before { flex: none; margin: 0; }
+  #cnt table.pur-items td.cr-up input { flex: 1; min-width: 0; }
+  /* V6: quote view: all columns and totals fit the phone */
+  .mo-bx table.mod-table.o_list_table:not(.cards), .mo-bx table.dlg-tbl { min-width: 0; width: 100%; }
+  .mo-bx table.mod-table:not(.cards) :is(th, td) { padding-inline: 3px; font-size: 13px; white-space: normal; }
+  .mo-bx table.mod-table.o_list_table:not(.cards) th .o_info_btn { display: none; }
+  /* V6, L2: price matrix: narrow product column, two brands visible, the rest by side scroll */
+  .pm-table { min-width: 0; }
+  .pm-table .pm-prodh, .pm-table .pm-prodc { min-width: 130px; max-width: 140px; overflow-wrap: anywhere; }
+  .pm-table th.pm-hd, .pm-table td.pm-cell { min-width: 96px; padding-inline: 4px; }
+  /* V6: wizard, Configure BOM: each line is a card */
+  #cnt table.bom-t, #cnt table.bom-t tbody { display: block; width: 100%; min-width: 0; }
+  #cnt table.bom-t thead { display: none; }
+  #cnt table.bom-t tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 12px; border-bottom: 1px solid var(--hs-sep); }
+  #cnt table.bom-t tbody tr > td { display: block; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; grid-column: 1 / -1; }
+  #cnt table.bom-t td :is(input, select):not([type=checkbox]) { width: 100%; min-width: 0; }
+  #cnt table.bom-t td.bom-row-no { grid-column: 1 / 6; grid-row: 1; align-self: center; font-weight: 600; }
+  #cnt table.bom-t td.bom-row-no::before { content: "Line "; }
+  #cnt table.bom-t td:has([aria-label="Remove row"]) { grid-column: 6; grid-row: 1; justify-self: end; }
+  #cnt table.bom-t td:has(.bom-qty-in) { grid-column: span 2; }
+  #cnt table.bom-t td:has(.bom-rate-in) { grid-column: span 2; }
+  #cnt table.bom-t td.bom-sell { grid-column: span 2; align-self: end; padding-bottom: 10px; white-space: nowrap; }
+  #cnt table.bom-t td:has(.bom-qty-in)::before { content: "Qty"; }
+  #cnt table.bom-t td:has(.bom-rate-in)::before { content: "Cost rate ₹"; }
+  #cnt table.bom-t td.bom-sell::before { content: "Sell "; }
+  #cnt table.bom-t :is(td:has(.bom-qty-in), td:has(.bom-rate-in))::before { display: block; font-size: 13px; color: var(--hs-label2); }
+  #cnt table.bom-t td.bom-sell::before { font-family: var(--hs-font); font-size: 13px; color: var(--hs-label2); }
+  /* V6: wizard, Pricing: boxes summary as cards */
+  #cnt table.s3-tbl, #cnt table.s3-tbl :is(tbody, tfoot) { display: block; width: 100%; min-width: 0; }
+  #cnt table.s3-tbl thead { display: none; }
+  #cnt table.s3-tbl tr:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--hs-sep); }
+  #cnt table.s3-tbl tr > td { display: block; padding: 0; border: 0; min-width: 0; }
+  #cnt table.s3-tbl tr.bom-pick > td:first-child { flex: 1 0 100%; }
+  #cnt table.s3-tbl tr.bom-pick > td { background: transparent; }
+  #cnt table.s3-tbl tr.bom-pick.on { background: var(--hs-accent-fill); }
+  #cnt table.s3-tbl tr.bom-pick > td:nth-child(2)::before { content: "Items "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.stepper)::before { content: "BOM qty "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.mk-in)::before { content: "Markup "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.stepper), #cnt table.s3-tbl tr.bom-pick > td:has(.mk-in) { display: flex; align-items: center; gap: 8px; }
+  #cnt table.s3-tbl td[id^="s3-bom-ucost"]::before { content: "Unit cost "; }
+  #cnt table.s3-tbl td[id^="s3-bom-usell"]::before { content: "Unit sell "; }
+  #cnt table.s3-tbl td[id^="s3-bom-sell"]::before { content: "Total sell "; }
+  #cnt table.s3-tbl tr.bom-pick > td::before { font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+  /* V6, V31: template builder: each line is a card, nothing clipped */
+  .mo-bx table.bb-table, .mo-bx table.bb-table :is(tbody, tfoot) { display: block; width: 100%; min-width: 0; }
+  .mo-bx table.bb-table thead { display: none; }
+  .mo-bx table.bb-table tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 10px 8px; }
+  .mo-bx table.bb-table tbody tr > td { display: block; width: auto; min-width: 0; height: auto; padding: 0; text-align: left; grid-column: 1 / -1; }
+  .mo-bx table.bb-table td :is(select, input[type=text]) { width: 100%; min-width: 0; }
+  .mo-bx table.bb-table tbody td.bb-n { grid-column: 1 / 6; grid-row: 1; width: auto; align-self: center; text-align: left; font-size: 14px; font-weight: 600; }
+  .mo-bx table.bb-table tbody td.bb-n::before { content: "Line "; }
+  .mo-bx table.bb-table tbody td.bb-x { grid-column: 6; grid-row: 1; width: auto; justify-self: end; }
+  .mo-bx table.bb-table tbody td.bb-qc { grid-column: span 2; white-space: normal; }
+  .mo-bx table.bb-table tbody td:has(.bb-rate) { grid-column: span 2; }
+  .mo-bx table.bb-table tbody td.bb-tot { grid-column: span 2; align-self: center; }
+  .mo-bx table.bb-table tbody td.bb-qc::before { content: "Qty"; display: block; font-size: 13px; color: var(--hs-label2); }
+  .mo-bx table.bb-table tbody td:has(.bb-rate)::before { content: "Rate ₹"; display: block; font-size: 13px; color: var(--hs-label2); }
+  .mo-bx table.bb-table tbody td.bb-tot::before { content: "Total "; font-weight: 400; color: var(--hs-label2); }
+  .mo-bx table.bb-table tfoot tr { display: flex; justify-content: space-between; gap: 8px; }
+  .mo-bx table.bb-table tfoot td { display: block; }
+  .mo-bx table.bb-table tfoot td:empty { display: none; }
+  /* table inputs bleed upwards on desktop rows; inside phone cards they must not cover the line above */
+  #cnt table.cards td :is(input, select), #cnt table.bom-t td :is(input, select), #cnt table.s3-tbl td :is(input, select), .mo-bx table.bb-table td :is(input, select) { margin-block: 0; }
+  .pm-table thead th.pm-prodh { white-space: normal; }
+  .pm-table th.pm-prodc > div { flex-wrap: wrap; white-space: normal; }
+  .mo-bx table.bb-table tbody td, #cnt table.bom-t tbody tr > td { background: transparent; border: 0; }
+  /* V20, E20: phone toolbar buttons keep their words */
+  .tbar > .tbar-acts > .btn:not(.btn-primary) { gap: 6px; padding-inline: 10px; text-indent: 0; overflow: visible; }
+  .tbar > .tbar-acts > :not(.btn-primary) .tbar-lbl { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+  .pur-card-hdr .act-btns .btn.text-danger::after { content: "Void"; margin-left: 6px; }
+}
