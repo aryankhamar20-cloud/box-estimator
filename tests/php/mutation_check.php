@@ -41,7 +41,7 @@ $mutations = [
     ['polyglot check removed from uploads', 'lib/Files.php', "if (!self::endsCleanly(\$bytes, \$mime)) {", "if (false) {", 'polyglots'],
     ['upload path may point into another company', 'lib/Files.php', "if (\$company !== null && (int) \$m[1] !== \$company) {", "if (false) {", 'checkPath allows only'],
     ['audit event removed from a document upload', 'routes/customers.php', "Audit::record('upload_document',", "if (false) Audit::record('upload_document',", 'every write route leaves an audit trail'],
-    ['internal error text shown to the user', 'index.php', "'Something went wrong. Please try again, and tell your administrator if it continues (reference ' . \$ref . ').'", "\$e->getMessage()", 'unknown database errors are a generic 500'],
+    ['internal error text shown to the user', 'index.php', "'The server could not finish this. Reload and check the record before trying again. If it happens again, give your administrator reference ' . \$ref . '.'", "\$e->getMessage()", 'unknown database errors are a generic 500'],
 ];
 $mutations[] = ['data calls sent without the user\'s token (anonymous)', 'lib/Supabase.php',
     "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), \$token),\n            [self::profileHeader(\$method)],", "self::keyHeaders(Config::require('SUPABASE_ANON_KEY'), null),\n            [self::profileHeader(\$method)],", 'carries the user'];

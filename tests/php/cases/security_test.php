@@ -65,8 +65,8 @@ t('database errors map to the right status with the function\'s own sentence', f
         T::eq($r->error(), $sentence, "$code: the function's sentence is shown");
     }
     $table = [
-        ['23505', 409, 'already exists', null], ['23514', 400, 'out of range', null], ['22P02', 400, 'out of range', null], ['22003', 400, 'out of range', null], ['42501', 403, 'permission', null],
-        ['23503', 409, 'Deactivate it instead', 'Key (id)=(5) is still referenced from table "quote_items".'], ['23503', 409, 'does not exist', 'Key (brand_id)=(99) is not present in table "brands".'],
+        ['23505', 409, 'already exists', null], ['23514', 400, 'outside the allowed limit', null], ['22P02', 400, 'outside the allowed limit', null], ['22003', 400, 'outside the allowed limit', null], ['42501', 403, 'does not allow', null],
+        ['23503', 409, 'Deactivate it instead', 'Key (id)=(5) is still referenced from table "quote_items".'], ['23503', 409, 'no longer exists', 'Key (brand_id)=(99) is not present in table "brands".'],
     ];
     foreach ($table as [$code, $want, $contains, $details]) {
         Env::failNext('#POST /rest/v1/brands#', $want === 409 ? 409 : 400, ['code' => $code, 'message' => 'raw database text that must not be shown', 'details' => $details]);
@@ -88,8 +88,8 @@ t('unknown database errors are a generic 500 with a reference; the detail goes t
         Env::failNext('#POST /rest/v1/brands#', $http, ['code' => 'XX000', 'message' => $secret, 'details' => 'Key (x)=(1)', 'hint' => 'check pg_hba.conf']);
         $r = $m->post('brands', ['name' => 'Z' . $http]);
         T::status($r, 500, "unknown error with HTTP $http");
-        T::contains($r->error(), 'Something went wrong', 'plain sentence');
-        T::ok(preg_match('/reference [0-9a-f]{6}\)/', $r->error()) === 1, 'with a reference to quote to the administrator');
+        T::contains($r->error(), 'The server could not finish this', 'plain sentence');
+        T::ok(preg_match('/reference [0-9a-f]{6}\./', $r->error()) === 1, 'with a reference to quote to the administrator');
         foreach (['relation', 'estimator.', 'SELECT', '/var/www', '.php', 'pg_hba', 'XX000', 'Key (x)'] as $leak) { T::lacks($r->raw, $leak, "no $leak in the answer"); }
     }
     T::contains(Env::errorLog(), 'XX000', 'the code is in the server log');

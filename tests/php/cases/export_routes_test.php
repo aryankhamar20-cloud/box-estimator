@@ -375,7 +375,7 @@ t('export: a database error half way is a clean 500, never a half file with a 20
     Env::failNext('#GET /rest/v1/quote_items#', 500, ['message' => 'relation "estimator.quote_items" exploded at /var/www/api/lib/Supabase.php:99']);
     $r = $m->get('export/quotes?part=lines');
     T::status($r, 500, 'the failure');
-    T::contains($r->error(), 'Something went wrong', 'a plain sentence');
+    T::contains($r->error(), 'The server could not finish this', 'a plain sentence');
     T::lacks($r->raw, 'quote_items', 'nothing about the table');
     T::lacks($r->raw, '/var/www', 'no path');
     T::ok(!isset($r->headers['content-disposition']), 'no attachment was started');
