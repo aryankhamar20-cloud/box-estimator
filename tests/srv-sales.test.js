@@ -51,6 +51,12 @@ function saveBuilder(E) {
   return waitFor(function () { return E.run('BLD._origId !== undefined && BLD._origId !== null && !_bldDirty()'); }, 'quote saved');
 }
 async function savedQuote(E, o) { startEstimate(E, o); await saveBuilder(E); return E.run('JSON.parse(JSON.stringify(_byId(DB.quotes, BLD._origId)))'); }
+/* editQ reads the quote from the server first: wait until the builder has been REPLACED. After a save the builder already
+   holds this quote, so its id and version prove nothing and a late load would overwrite what the test does next. */
+function openForEdit(E, id, what) {
+  E.run('BLD.__before = true; editQ(' + id + ')');
+  return waitFor(function () { return E.run('!BLD.__before && BLD._origId === ' + id); }, what);
+}
 function lastToast(E) { var a = E.toasts(); return a[a.length - 1] || ''; }
 function qs(E, id) { return E.run('JSON.parse(JSON.stringify(_byId(DB.quotes, ' + JSON.stringify(id) + ')))'); }
 
@@ -258,17 +264,14 @@ t('ownership: a user edits only its own draft; another user\'s quote opens read-
   // its own draft: editable
   var mine = await savedQuote(u);
   eq(u.run('_canEditQuote(_byId(DB.quotes, ' + mine.id + '))'), true);
-  u.run('editQ(' + mine.id + ')');
-  await waitFor(function () { return u.run('BLD._origId') === mine.id; }, 'own draft in the builder');
+  await openForEdit(u, mine.id, 'own draft in the builder');
 });
 
 t('no lock: a Won quote opens in the builder and a second save is accepted (nothing is locked); a draft is voided with a reason (never deleted)', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m);
   m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
-  m.run('editQ(' + q.id + ')');
-  await waitFor(function () { return m.run('BLD._origId') === q.id; }, 'a Won quote opens in the builder');
-  await sleep(250);          // the latest saved version is fetched first, then the builder is replaced
+  await openForEdit(m, q.id, 'a Won quote opens in the builder');
   m.run('BLD.title = "Edited while Won"');
   m.run('saveQuote()');
   await waitFor(function () { return M.state().data[1].quotes[0].title === 'Edited while Won'; }, 'the save was accepted: ' + m.toasts().join(' / '));
@@ -646,7 +649,7 @@ t('re-price: a plain save keeps the frozen rates when the matrix moved; "Refresh
   M.state().data[1].prices[0].unit_cost = 300;                               // matrix: product 1 x brand 1
   await m.run('MastersSrv.load()');
   eq(m.run('DB.prices["1_1"]'), 300);
-  m.run('editQ(' + q.id + ')'); await waitFor(function () { return m.run('BLD._origId') === q.id && m.run('BLD._v') === m.run('_byId(DB.quotes, ' + q.id + ')._v'); }, 'editing');
+  await openForEdit(m, q.id, 'editing');
   var v0 = m.run('BLD._v');
   m.run('BLD.title = "Plain edit"'); m.run('saveQuote()');
   await waitFor(function () { return m.run('BLD._v') !== v0; }, 'plain save');
@@ -791,7 +794,7 @@ t('purchase orders: from a won quote (qty x boxes), received quantities with the
   m.run('voidPurchase(' + po.id + ')'); ok(/received/i.test(m.run('document.getElementById("mo-b").innerHTML')), 'blocked with the received count');
   m.run('setPurRcvd(' + po.id + ', 0, "0")'); await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 0; }, 'back to 0');
   // quote edit that changes the lines flags the PO
-  m.run('editQ(' + q.id + ')'); await waitFor(function () { return m.run('BLD._origId') === q.id && m.run('BLD._v') === m.run('_byId(DB.quotes, ' + q.id + ')._v'); }, 'editing a won quote (manager), latest version loaded');
+  await openForEdit(m, q.id, 'editing a won quote (manager), latest version loaded');
   var v0 = m.run('BLD._v');
   m.run('BLD.boms[0].items[0].qty = 5'); m.run('saveQuote()');
   await waitFor(function () { return m.run('BLD._v') !== v0; }, 'saved');
