@@ -1259,7 +1259,7 @@ function _headerActs(pg) {
   };
   const canEdit = function () { return _userCan('edit_masters'); };
   if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']], 0, 'tb-phone');
-  if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _qa([['printWithBOMSelector()','Print / PDF']]);
+  if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesCSV()','Export Excel (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
   if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
@@ -1268,7 +1268,7 @@ function _headerActs(pg) {
     if (typeof _plSel !== 'undefined' && _plSel.size && _plView === 'list') { all = _plSel.size; shown = visibleProducts().filter(function (p) { return _plSel.has(p.id); }).length; }
     var picked = shown > 0 ? [['', shown + ' selected' + (shown < all ? ' (' + (all - shown) + ' hidden by the filters are not changed)' : '')],
       ['plBulkSetPrice()','Set price'], ['plBulkExport()','Export selection'], ['plBulkClearPrices()','Clear prices'], ['plDeselect()','Deselect'], ['', 'All products']] : [];
-    return _tb('btn btn-primary','openAddProductMo(null)','product','Add Product') + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['printPricelist()','Print / PDF'], ['exportPricelistCSV()','Export Excel (CSV)']]), shown);
+    return _tb('btn btn-primary','openAddProductMo(null)','product','Add Product') + _tb('btn btn-secondary','printPricelist()','print','Print / PDF') + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']]), shown);
   }
   if (pg === 'masters') {
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
@@ -2165,8 +2165,8 @@ function rPurchase() {
             '<td class="td-num fw6 cr-tt">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
             '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="badge '+(done?'badge-success':'badge-secondary')+'" title="Only admin and manager can update received quantities">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span>':
-              '<input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
-              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+'</span>')+
+              '<span class="rcvd-wrap"><input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
+              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+'</span></span>')+
             '</td>'+
           '</tr>';
         }).join('')+
@@ -4304,7 +4304,7 @@ function _showQuoteView(q) {
 function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
-  var menu = act('printQ(this.dataset.id)', 'Print') + (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
+  var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
     act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Purchase list') : '') +
     ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
@@ -4315,7 +4315,7 @@ function _quoteRecordBar(q) {
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
   return '<div class="rec-bar"><button type="button" class="btn btn-secondary" onclick="closeMo();newQuote()">New</button>' +
-    '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) +
+    '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) + act('printQ(this.dataset.id)', 'Print / PDF') +
     '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">Quick actions</summary><div class="tb-exp-pop">' + menu + '</div></details>' + stage + '</div>' +
     '<div class="rec-counts"><span>Boxes <b>'+Safe.num(boms.length,0)+'</b></span><span>Components <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
 }

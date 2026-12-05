@@ -854,3 +854,23 @@ details.adv > summary { display: none; }
 @media (min-width: 768px) {
   #cnt table.bom-t :is(td.bom-sell, th.w85) { white-space: nowrap; min-width: 100px; padding-inline: 6px; }
 }
+
+/* Customer add / edit, every tab: label above the box, even columns */
+#cpanel .mo-field-group, #cpanel .doc-attach:not(.is-off) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; align-items: start; }
+#cpanel .mo-pair { display: contents; }
+#cpanel .mo-field-row:has(> .mo-field-val) { display: flex; flex-direction: column; gap: 2px; padding: 0; min-width: 0; }
+#cpanel .mo-field-row > .mo-field-lbl:has(+ .mo-field-val) { width: auto; padding: 0; }
+#cpanel .mo-field-row > .mo-field-val { width: 100%; flex: none; }
+.mo-bx #cpanel .mo-field-val > :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100%; max-width: none; }
+#cpanel .mo-field-row:has(textarea), #cpanel .mo-field-group > :is(.doc-item, .m-empty, .alert), #cpanel .doc-attach > .doc-attach-t, #cpanel .mo-field-group > .mo-field-row:not(:has(> .mo-field-val)) { grid-column: 1 / -1; }
+#cpanel .o_horizontal_separator { margin: 10px 0 8px; }
+@media (max-width: 900px) { #cpanel .mo-field-group, #cpanel .doc-attach:not(.is-off) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { #cpanel .mo-field-group, #cpanel .doc-attach:not(.is-off) { grid-template-columns: minmax(0, 1fr); } }
+
+/* Purchase list: card values line up; the received box and "of N" stay on one line, inside the row */
+#cnt .pur-c .link-btn { padding: 0; margin: 0; height: auto; min-height: 0; border: 0; line-height: 1.5; vertical-align: baseline; }
+#cnt .pur-card-hdr .pur-c > .pur-l + * { min-height: 24px; display: inline-flex; align-items: center; }
+#cnt .rcvd-wrap { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#cnt table.pur-items .rcvd-wrap input.rcvd-in { margin: 0; height: 32px; min-height: 32px; width: 64px; }
+#cnt table.pur-items tbody td { vertical-align: middle; }
+@media (max-width: 767.98px) { #cnt table.pur-items .rcvd-wrap { flex: 1; } #cnt table.pur-items .rcvd-wrap input.rcvd-in { flex: 1; width: auto; } }

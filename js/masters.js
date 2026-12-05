@@ -166,16 +166,20 @@ function _pmProducts() {
   var q = _q(pmFilter);
   return activeProducts().filter(function (p) { return !q || _q(p.n + ' ' + p.cat + ' ' + p.spec + ' ' + p.size).indexOf(q) >= 0; });
 }
+/* A group shows the brands that have a price (or are used in a box template without one); the rest on request.
+   A group with no such brand shows them all, so the first price can be typed. */
+var pmAllBrands = false;
+function _pmShownCols(cols, ps, used) {
+  if (pmAllBrands || cols.length <= 1) return cols;
+  var some = cols.filter(function (b) { return ps.some(function (p) { var k = SU.priceKey(b.id, p.id); return DB.prices[k] !== undefined || used[k]; }); });
+  return some.length ? some : cols;
+}
+function pmToggleBrands() { pmAllBrands = !pmAllBrands; pmRefresh(); }
 /* One pass over the prices (O(n)), the key split by the prefix index of SU.makePriceParser. */
 function _pmStatsHtml() {
-  var ab = aB(), prods = activeProducts(), used = _usedPairs(), idsB = Object.create(null), idsP = Object.create(null), n = 0, missing = 0;
-  ab.forEach(function (b) { idsB[b.id] = 1; }); prods.forEach(function (p) { idsP[p.id] = 1; });
-  var parse = SU.makePriceParser(DB.brands.map(function (b) { return b.id; }), DB.products.map(function (x) { return x.id; }));
-  Object.keys(DB.prices).forEach(function (k) { var p = parse(k); if (p && !p.orphan && idsB[p.bid] && idsP[p.pid]) n++; });
+  var used = _usedPairs(), missing = 0;
   Object.keys(used).forEach(function (k) { if (DB.prices[k] === undefined) missing++; });
-  var poss = ab.length * prods.length;
-  return '<span class="badge badge-primary">' + n + ' prices</span> <span class="tx-sm tx-m pm-pct">' + (poss ? Math.round(n / poss * 100) : 0) + '% of active products x brands</span> ' +
-    (missing ? '' : '<span class="badge badge-success">all template items priced</span>');
+  return missing ? '' : '<span class="badge badge-success">all template items priced</span>';
 }
 /* the groups [{cat, ps}] that have at least one product after the search / brand / "used but unpriced" filters */
 function _pmGroups(cols, used) {
@@ -222,12 +226,14 @@ function _pmBodyHtml() {
     if (budget <= 0) return;
     var ps = g.ps.length > budget ? g.ps.slice(0, budget) : g.ps;
     budget -= ps.length; rows += ps.length;
-    out += '<div class="mb4"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pm-cat-ttl">' + Safe.esc(g.cat) + '</span><span class="tx-xs tx-m">' + g.ps.length + ' product' + (g.ps.length > 1 ? 's' : '') + ' x ' + cols.length + ' brand' + (cols.length > 1 ? 's' : '') + '</span></div>' +
+    var gc = _pmShownCols(cols, g.ps, used);
+    out += '<div class="mb4"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pm-cat-ttl">' + Safe.esc(g.cat) + '</span><span class="tx-xs tx-m">' + g.ps.length + ' product' + (g.ps.length > 1 ? 's' : '') + ' · ' + (gc.length < cols.length ? gc.length + ' of ' + cols.length : cols.length) + ' brand' + (cols.length > 1 ? 's' : '') + '</span>' +
+      (gc.length < cols.length || (pmAllBrands && cols.length > 1) ? '<button type="button" class="btn btn-secondary btn-sm" onclick="pmToggleBrands()">' + (pmAllBrands ? 'Only brands with a price' : 'Show all brands') + '</button>' : '') + '</div>' +
       '<div class="pm pm-wrap"><table class="pm-table"><thead><tr><th scope="col" class="pm-prodh">Product / Spec <span class="tx-xs tx-m">(price per unit)</span></th>' +
-      cols.map(function (b) { return '<th scope="col" class="pm-hd">' + Safe.esc(b.n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      gc.map(function (b) { return '<th scope="col" class="pm-hd">' + Safe.esc(b.n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       ps.map(function (p) {
         return '<tr><th scope="row" class="pm-prodc"><div class="fw6 tx-sm">' + Safe.esc(p.n) + ' <span class="badge badge-secondary tx-cap pm-unit">/ ' + Safe.esc(p.unit || 'Nos') + '</span></div><div class="tx-xs tx-m">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div></th>' +
-          Safe.raw(cols.map(function (b) { return _pmCell(b, p, used); }).join('')) + '</tr>';      /* REVIEW triaged: _pmCell escapes every value */
+          Safe.raw(gc.map(function (b) { return _pmCell(b, p, used); }).join('')) + '</tr>';      /* REVIEW triaged: _pmCell escapes every value */
       }).join('') + '</tbody></table></div></div>';
   });
   if (rows < total) {
@@ -246,9 +252,9 @@ function rPrice() {
       'pmClearFilters()') +
     '<span id="pmx-warn">' + _pmWarnHtml() + '</span>' +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span>') +
+    '<div class="tx-sm tx-m mb2" title="₹ and commas are fine. Clear a box to remove the price. A block copied from Excel can be pasted to fill several boxes.">Price (₹ per unit) of each product, brand wise. Type in a box to add or change it. Red box = used in a box template but no price yet.</div>' +
     '<div id="pmx-body">' + _pmBodyHtml() + '</div>' +
-    '<div class="lh-count" id="pmx-stats">' + _pmStatsHtml() + '</div>' +
-    '<div class="tx-xs tx-m" style="margin-top:6px">Type or paste a price (₹ and commas are fine). Clear a cell to remove the price. Paste a block copied from Excel to fill several cells (an empty pasted cell leaves the price as it is). Red outline = used in a BOM template but unpriced. One category is shown at a time; choose another in Filter.</div>';
+    '<div class="lh-count" id="pmx-stats">' + _pmStatsHtml() + '</div>';
 }
 /* the table body only (focus stays in the search box); the stats line is refreshed by the price edits themselves */
 function pmRefresh() {
@@ -517,7 +523,7 @@ function drillProductPrices(id) {
   var p = gPr(id); if (!p) return;
   var price = function (b) { return DB.prices[SU.priceKey(b.id, p.id)]; };
   drillList('Brands with a price for ' + p.n, [['Brand'], ['Price ₹', 1]],
-    DB.brands.filter(function (b) { return price(b) !== undefined; }).map(function (b) { return { id: b.id, cells: [Safe.esc(b.n), Safe.esc(_numIN(price(b)))] }; }), 'No prices for this product yet.');
+    aB().filter(function (b) { return price(b) !== undefined; }).map(function (b) { return { id: b.id, cells: [Safe.esc(b.n), Safe.esc(_numIN(price(b)))] }; }), 'No prices for this product yet.');
 }
 function drillCatProducts(name) { drillProducts(name, ''); }
 function drillUnitProducts(name) {

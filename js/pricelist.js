@@ -122,8 +122,10 @@ function _plKpisRefresh(priced) {
   if (kp) kp.innerHTML = '<div class="o_kpi_strip">' +
     _plKpi('Total products', all, '') + _plKpi('Priced', priced, '') + _plKpi('Unpriced', all - priced, all - priced > 0 ? 'kv-bad' : '') + _plKpi('Active brands', aB().length, '') + '</div>';
 }
-function _plCoverHtml(st, brand) {
-  return st ? '<span class="badge badge-primary">' + Safe.num(st.cnt) + (brand ? '' : st.cnt === 1 ? ' brand' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>';
+/* "3 brands" is clickable: it lists those brands and their prices */
+function _plCoverHtml(st, brand, pid) {
+  var open = (st && !brand && pid != null && typeof _opens === 'function') ? _opens('drillProductPrices', pid) + ' title="Show these brands and prices"' : '';
+  return st ? '<span class="badge badge-primary"' + Safe.raw(open) + '>' + Safe.num(st.cnt) + (brand ? '' : st.cnt === 1 ? ' brand' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>';
 }
 /* after one inline price save: the KPI tiles, the warning count and this row's figures follow, without redrawing the table (the focus stays) */
 function _plAfterPrice(el) {
@@ -133,7 +135,7 @@ function _plAfterPrice(el) {
   var tr = el.closest ? el.closest('tr') : null;
   if (!tr || !tr.querySelector) return;
   var st = _plStats(el.dataset.p, brand), cv = tr.querySelector('.pl-cv'), avg = tr.querySelector('.pl-avg');
-  if (cv) cv.innerHTML = Safe.raw(_plCoverHtml(st, brand));
+  if (cv) cv.innerHTML = Safe.raw(_plCoverHtml(st, brand, el.dataset.p));
   if (avg) avg.textContent = st ? '₹' + fmtm(st.avg) : '';
 }
 function _plTh(col, label, cls) {
@@ -160,7 +162,7 @@ function _plListHtml(list, brand) {
       '<td class="pl-un tx-xs tx-m">' + u + '</td>' +
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
-      '<td class="pl-cv">' + _plCoverHtml(st, brand) + '</td>' +
+      '<td class="pl-cv">' + _plCoverHtml(st, brand, p.id) + '</td>' +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openEditProductPrice', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
