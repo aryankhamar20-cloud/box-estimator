@@ -272,9 +272,10 @@ t('dashboard toolbar keeps one purple button', function () {
 });
 
 /* ====================================================================== */
-t('wizard footers: Review stays in the same group as Save Quote (it cannot wrap alone)', function () {
+t('wizard footers: Review stays in its own group, step 3 has no second Save', function () {
   var src = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
-  ok(/step-foot-grp[^]{0,200}Save Quote[^]{0,200}stepNext\(3\)">Review/.test(src), 'step 3 group');
+  ok(/step-foot-grp[^]{0,200}stepNext\(3\)">Review/.test(src), 'step 3 group');
+  ok(src.indexOf('>Save Quote</button>') < 0, 'no second Save button in the wizard');
   ok(/step-foot-grp[^]{0,260}stepNext\(2\)">Pricing/.test(src), 'step 2 group');
   var css = fs.readFileSync(path.join(ROOT, 'css', 'components.css'), 'utf8');
   ok(/\.step-foot-grp\s*\{[^}]*flex-wrap:\s*nowrap/.test(css), 'group does not wrap inside itself');

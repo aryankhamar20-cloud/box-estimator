@@ -5,7 +5,7 @@ Keep it handy for your first week.
 ## 1. Sign in
 
 1. Open **https://estimator.mysolarhome.net** on your computer or phone. Bookmark it; on a phone use *Add to Home Screen*.
-2. Press **Login with Ops 360** and sign in with your Hub login.
+2. Press **Login with OPS 360** and sign in with your Hub login.
 3. When you finish, click your name, then **Sign out**, always on a shared computer.
 
 Passwords are managed in the **MySolar Hub** only. If you forgot yours, use the Hub or ask the administrator. Do not use **Change password** inside Box Estimator. **Never share your password** or send it by WhatsApp, e-mail or chat.
@@ -18,7 +18,7 @@ Passwords are managed in the **MySolar Hub** only. If you forgot yours, use the 
 
 ## 3. Make a quotation
 
-1. Home screen, **New Estimate** (or **Ctrl+N**).
+1. Home screen, **New Quote** (or **Ctrl+N**).
 2. **Customer:** type a name or choose an existing one. For a new customer press **+ New customer**.
 3. **Choose the box templates** (for example an ACDB or DCDB box), then set the **QTY** (how many boxes). Parts and rates fill in.
 4. **Check the parts.** If a part shows a rate of **0** or a warning, tell your manager. Do not guess a price.
@@ -26,8 +26,8 @@ Passwords are managed in the **MySolar Hub** only. If you forgot yours, use the 
 6. **GST:** look at the **Add GST** box every time. It starts ticked or not according to the company setting. The rate is shown beside it.
 7. **Pricing & Terms:** type **Freight** and **Other Charges** in rupees if any.
 8. **Discount** is a **percentage** unless you switch it to **₹ amount**. Check which one is selected before typing. Your role may have a discount limit; ask a manager for more.
-9. Fill in **Project / Site** (otherwise the print may show "New Estimate").
-10. Check **NET PAYABLE** (rounded to whole rupees), then press **Save Quote**. The quote gets a number such as **Q-0001**.
+9. Fill in **Project / Site** (otherwise the print may show "New Quote").
+10. Check **NET PAYABLE** (rounded to whole rupees), then press **Save**. The quote gets a number such as **Q-0001**.
 11. To send it: open the quote, **Print**, choose the boxes, keep **Summary Only**, **Print / Save as PDF**, then send the PDF.
 
 If you close the browser by mistake, the app offers the unsaved work next time: press **Restore draft**.
@@ -46,7 +46,7 @@ If you close the browser by mistake, the app offers the unsaved work next time: 
 
 | | User | Manager | Administrator |
 |---|---|---|---|
-| Dashboard, New Estimate, Quotes, Customers | yes | yes | yes |
+| Dashboard, New Quote, Quotes, Customers | yes | yes | yes |
 | Cost price and markup | **no** | yes | yes |
 | Purchase lists | no | yes | yes |
 | Price Matrix, Products & BOMs, Price List | **no** | yes | yes |

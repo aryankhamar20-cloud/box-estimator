@@ -285,16 +285,16 @@ t('command palette rows show an icon (svg), not a letter; every entry has one', 
   run('renderCmdResults("q-000")');
   ok(/<div class="cmd-ico2"><svg/.test(env.reg['cmd-results'].innerHTML), 'quote result icon');
 });
-t('breadcrumbs are hierarchical: Home / Section / Page / Record, the current level is the h1', function () {
+t('breadcrumbs are hierarchical: Home / Section or list, the current level is the h1', function () {
   seed('Customer');
   var trail = function (pg) { return JSON.parse(JSON.stringify(run('window._bcTrail("' + pg + '")'))).map(function (x) { return x.label; }).join(' / '); };
   eq(trail('dash'), '', 'dashboard: no breadcrumb');
-  eq(trail('quotes'), 'Home / Estimates');
+  eq(trail('quotes'), 'Home');
   eq(trail('purchase'), 'Home', 'a page that is its own menu entry has no section');
   run('PAGE="build"; BLD._origId="q1"');
-  eq(trail('build'), 'Home / Estimates / Quotes', 'editing a saved quote: the quote number is the title');
+  eq(trail('build'), 'Home / Quotes', 'editing a saved quote: the quote number is the title');
   run('delete BLD._origId');
-  eq(trail('build'), 'Home / Estimates');
+  eq(trail('build'), 'Home');
   var html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   eq((html.match(/<h1[\s>]/g) || []).length, 1, 'one h1 in index.html');
   ok(/<h1 class="tbar-title" id="tbt">/.test(html), 'the page title is the h1');

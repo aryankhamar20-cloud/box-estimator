@@ -90,7 +90,7 @@ function plRefresh() {
     '<button class="btn btn-secondary text-danger" onclick="plBulkClearPrices()">Clear prices</button><button class="btn btn-secondary" onclick="plDeselect()">Deselect</button></div>' : '';
   body.innerHTML = bulk + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
     '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
-    '<div class="pl-head-acts"><button class="btn btn-secondary" onclick="openAddProductMo(null)">' + _ico('plus') + 'Add Product</button><button class="btn btn-secondary" onclick="openCustomerPricelist()">Customer Pricelist</button></div></div>' +
+    '</div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
     (list.length ? '' : '<div class="empty"><div class="empty-title">' + (DB.products.length ? 'No products match' : 'No products yet') + '</div></div>') + '</div></div>' +
     '<div class="tx-xs tx-m" style="padding:8px 0;text-align:right">' + Safe.esc(fmtDate(today())) + ' · all prices ₹ per unit, ex-GST · pick a brand to edit prices inline</div>';

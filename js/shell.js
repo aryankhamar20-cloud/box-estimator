@@ -35,12 +35,12 @@
 
   var APPS = [
     { id: 'dash',      name: 'Dashboard',       run: function () { go('dash'); } },
-    { id: 'build',     name: 'New Estimate',    run: function () { newQuote(); } },
+    { id: 'build',     name: 'New Quote',       run: function () { newQuote(); } },
     { id: 'quotes',    name: 'Quotes',      run: function () { go('quotes'); } },
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Purchase',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
-    { id: 'masters',   name: 'Products & BOMs', run: function () { go('masters'); } },
+    { id: 'masters',   name: 'Products & Boxes', run: function () { go('masters'); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },
     { id: 'activity',  name: 'Activity Log',    run: function () { if (typeof showActivityLog === 'function') showActivityLog(); } },
     { id: 'users',     name: 'Users',           run: function () { go('users'); } },
@@ -366,7 +366,7 @@
   }
   /* hierarchy of the current screen (Q4-15): Home / Section / [Page /] and the current level as the page title (h1).
      Sections follow the navbar menus in index.html; a section is a label, not a page. */
-  var SECTION = { build: 'Estimates', quotes: 'Estimates', customers: 'Sales', price: 'Products', masters: 'Products', pricelist: 'Products',
+  var SECTION = { price: 'Products', masters: 'Products', pricelist: 'Products',
                   profile: 'Configuration', settings: 'Configuration', users: 'Configuration', companies: 'Configuration' };
   function editingQuote() { try { return (typeof PAGE !== 'undefined' && PAGE === 'build' && typeof BLD !== 'undefined' && BLD && BLD._origId) ? BLD : null; } catch (e) { return null; } }
   function bcTrail(pg) {

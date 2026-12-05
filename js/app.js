@@ -1144,15 +1144,15 @@ var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purS
 
 const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
-  build:    ['New Estimate', 'Step-by-step BOM builder'],
+  build:    ['New Quote', 'Step-by-step BOM builder'],
   quotes:   ['Quotes', 'Manage quotations · Track status'],
   purchase: ['Purchase Lists', 'Component procurement lists'],
   price:    ['Price Matrix', 'Brand × Product pricing — edit inline'],
-  masters:  ['All Masters', 'Brands · Products · BOM Templates'],
+  masters:  ['Products & Boxes', 'Brands · Products · BOM Templates'],
   customers:['Customers', 'Customer database · Contacts · Quote history'],
-  settings: ['App Settings', 'Theme · Preferences · Data'],
+  settings: ['Settings', 'Theme · Preferences · Data'],
   profile:  ['Company Profile', 'Logo · Address · GSTIN · Bank details'],
-  pricelist:['Standard Pricelist', 'All products with standard prices · Download · Print'],
+  pricelist:['Price List', 'All products with standard prices · Download · Print'],
   users:    ['Users', 'Access rights · PIN · Companies'],
   companies:['Companies', 'Multi-company management'],
 };
@@ -1199,12 +1199,12 @@ function go(pg) {
   // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
   const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
   const acts = {
-    dash:     _tb('btn btn-primary','newQuote()','plus','New Estimate')+_tb('btn btn-secondary','showActivityLog()','activity','Activity'),
-    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tb('btn btn-secondary no-print','showMarginOptimizer()','gear','Optimize')+_tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print'),
+    dash:     _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','showActivityLog()','activity','Activity'),
+    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tb('btn btn-secondary no-print','showMarginOptimizer()','gear','Markup')+_tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print'),
     quotes:   _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','openTmplPicker()','template','Template')+_tb('btn btn-secondary','exportQuotesCSV()','download','Export CSV'),
     purchase: _tb('btn btn-secondary','exportPurchaseCSV()','download','Export CSV'),
     price:    _tb('btn btn-primary','addPriceMo()','plus','Add Price')+_tb('btn btn-secondary','exportPriceCSV()','download','Export CSV'),
-    pricelist:_tb('btn btn-primary','printPricelist()','print','Print')+_tb('btn btn-secondary','exportPricelistCSV()','download','CSV')+_tb('btn btn-secondary','openAddProductMo(null)','product','Add Product')+_tb('btn btn-secondary','openCustomerPricelist()','list','Customer'),
+    pricelist:_tb('btn btn-primary','printPricelist()','print','Print')+_tb('btn btn-secondary','exportPricelistCSV()','download','CSV')+_tb('btn btn-secondary','openAddProductMo(null)','product','Add Product')+_tb('btn btn-secondary','openCustomerPricelist()','list','Customer Price List'),
     masters:  _tb('btn btn-primary','','plus','Add','m-addbtn'),
     customers:_tb('btn btn-primary','openAddCustomer()','plus','Add Customer')+_tb('btn btn-secondary','exportCustomersCSV()','download','Export CSV'),
   };
@@ -1433,13 +1433,6 @@ function rDash() {
           </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
         </div>
         <button class="btn btn-secondary btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
-        <div class="dv"></div>
-        <div class="gr2 g2">
-          <button class="btn btn-secondary btn-block" onclick="newQuote()">${svgIcon('doc')}Empty BOM</button>
-          <button class="btn btn-secondary btn-block" onclick="go('quotes')">${svgIcon('doc')}All Quotes</button>
-          ${_userCan('edit_masters') ? `<button class="btn btn-secondary btn-block" onclick="go('price')">${svgIcon('chart')}Prices</button>
-          <button class="btn btn-secondary btn-block" onclick="go('masters')">${svgIcon('box')}Masters</button>` : ''}
-        </div>
       </div>
     </div>
 
@@ -1697,9 +1690,9 @@ function rQuotes() {
       statusCell = '<span title="'+esc(isVoid ? 'Voided'+(q.voidReason?': '+q.voidReason:'') : '')+'">'+stBadge('quote', q.status)+'</span>';
     }
     var al = [];
-    if (!isVoid) al.push({i:'edit',l:'Edit',f:'editQ'});
+    if (!isVoid) al.push({i:'edit',l:'Edit',t:'Edit',f:'editQ'});
     if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:''});
-    al.push({i:'print',l:'Print',f:'printQ',c:''});
+    al.push({i:'print',l:'Print',t:'Print',f:'printQ',c:''});
     if (!isVoid) al.push({i:'share',l:'Share',f:'shareQuote'});
     al.push({i:'clone',l:'Clone',f:'cloneQuote'});
     al.push({i:'note',l:'Notes',f:'openNotes'});
@@ -2152,13 +2145,13 @@ function _printPODoc(pur) {
   var poBody =
     '<div class="pg">' + printButtons() +
     printLetterhead(
-      '<div class="doc-ttl">PURCHASE ORDER</div>' +
+      '<div class="doc-ttl">PURCHASE LIST</div>' +
       (pur.no ? '<div class="doc-no">' + esc(pur.no) + '</div>' : '') +
       '<div class="doc-meta">Date: ' + esc(fmtDate(pur.date)||'') + '</div>' +
       '<div class="doc-meta">Against quote: ' + esc(pur.qno || '') + '</div>') +
     '<div class="parties">' +
       '<div class="party"><div class="lbl">Customer</div><div class="pname">' + esc(pur.customer || '—') + '</div></div>' +
-      '<div class="party"><div class="lbl">Project</div><div class="pname">' + esc((pur.title !== 'New Estimate' && pur.title) || '—') + '</div></div>' +
+      '<div class="party"><div class="lbl">Project</div><div class="pname">' + esc((!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '—') + '</div></div>' +
     '</div>' +
     '<div class="items"><table><thead><tr><th class="c" style="width:30px">Sr</th><th>Item</th><th style="width:100px">Brand</th>' +
       '<th class="c" style="width:46px">Qty</th><th class="r" style="width:90px">Rate ₹</th><th class="r" style="width:100px">Amount ₹</th></tr></thead><tbody>' + rows +
@@ -2364,10 +2357,10 @@ function _rAppSettings() {
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
         ], 'Date format')) +
-      _srow('Toast duration', 'How long notification messages stay visible',
+      _srow('Message time', 'How long notification messages stay visible',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ], 'Toast duration'))) +
+        ], 'Message time'))) +
     settingsCard('Export', 'CSV and report export preferences',
       _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
@@ -3138,7 +3131,7 @@ function rStep1(){
           '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
           '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
-          (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' landing</div>':'')+
+          (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' cost</div>':'')+
           '<div class="tc-actions">'+
             '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
             '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
@@ -3160,9 +3153,9 @@ function rStep1(){
         '<span class="ad-num">'+(i+1)+'</span>'+
         '<input class="ad-name" value="'+esc(b.name)+'" title="'+esc(b.name)+'" oninput="BLD.boms['+i+'].name=this.value;this.title=this.value">'+
         '<span class="ad-meta">'+(b.items||[]).length+((b.items||[]).length===1?' item':' items')+'</span>'+
-        '<span class="ad-sep">×</span>'+
+        '<span class="ad-sep">Qty</span>'+
         '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
-        (_userCan('view_cost')?'<input type="number" class="ad-in ad-mk" value="'+Safe.num(b.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
+        (_userCan('view_cost')?'<span class="ad-sep">Markup</span><input type="number" class="ad-in ad-mk" value="'+Safe.num(b.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
         '<span class="ad-sep">%</span>':'')+
         (BLD.boms.length>1?'<button type="button" class="ad-del" aria-label="Remove this BOM" onclick="removeBOM('+i+')">\u00d7</button>':'')+
       '</div>';
@@ -3240,7 +3233,7 @@ function s1Preview(tmplId){
       '<th scope="col" class="tx-r">Total</th>':'')+
     '</tr></thead><tbody>'+rows+'</tbody>'+
     (vc?'<tfoot><tr class="dlg-tot">'+
-      '<td colspan="6" class="tx-r">Total Landing</td>'+
+      '<td colspan="6" class="tx-r">Total cost</td>'+
       '<td class="mono tx-r">\u20b9'+fmtm(cost)+'</td>'+
     '</tr></tfoot>':'')+'</table></div>',
     null);
@@ -3353,7 +3346,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="gr3 g2 mb2 bld-hdr-grid">'+
           '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
           '<div><label class="form-label" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
-            '<div class="field-hint" id="b-dt-fmt">'+esc(fmtDate(BLD.date))+'</div></div>'+
+            '<div class="field-hint" id="b-dt-fmt"'+(typeof navigator!=='undefined'&&/^en-(IN|GB)/.test(navigator.language||'')?' hidden':'')+'>'+esc(fmtDate(BLD.date))+'</div></div>'+
           '<div><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
         '<div class="gr2 g2">'+
@@ -3365,7 +3358,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="form-label lbl-inline">&#8226; BOM MARKUP%</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="form-label lbl-inline">Markup %</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -3391,7 +3384,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     '<div class="sum">'+
       '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
       (BLD.boms.length>1?'<div class="alert alert-info mb1">'+BLD.boms.length+' BOMs combined</div>':'')+
-      (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total Landing (cost)</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
+      (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total cost</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" class="form-check-input" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
@@ -3534,18 +3527,8 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 
   var customerCard =
       '<div class="o_card o_card_flush">'+
-        '<div class="card-hdr"><div class="card-hdr-title">Customer &amp; Terms</div></div>'+
+        '<div class="card-hdr"><div class="card-hdr-title">Site &amp; Terms</div></div>'+
         '<div class="card-body">'+
-          '<div class="gr2 g3 mb3">'+
-            '<div>'+
-              '<span class="form-label">Customer</span>'+
-              '<input id="s3-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value">'+
-            '</div>'+
-            '<div>'+
-              '<span class="form-label">Project / Site</span>'+
-              '<input id="s3-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value">'+
-            '</div>'+
-          '</div>'+
           '<div class="mb3">'+
             '<span class="form-label">Site Address</span>'+
             '<input id="s3-site" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
@@ -3622,7 +3605,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</div>':'')+
 
         '<div class="s3-panel">'+
-          (vc?'<div class="sum-line"><span class="tx-m">Total Landing (cost)</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
+          (vc?'<div class="sum-line"><span class="tx-m">Total cost</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
           '<div class="sum-line"><span class="tx-m">Markup earned</span><span class="mono fw6 text-primary" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
           '<div class="sum-sep"></div>':'')+
           '<div class="sum-line"><span class="tx-m">BOM subtotal</span><span class="mono fw6" id="s3-sub">\u20b9'+fmtm(T.subtotal)+'</span></div>'+
@@ -3642,7 +3625,6 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="step-foot">'+
           '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
-            '<button type="button" class="btn btn-secondary" onclick="saveQuote()">Save Quote</button>'+
             '<button type="button" class="btn btn-primary" onclick="stepNext(3)">Review</button>'+
           '</span>'+
         '</div>'+
@@ -3819,6 +3801,7 @@ function rBuild() {
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
   var miss=rows.filter(function(r){return r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
+  if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ var c=document.getElementById('cnt'); if(c) c.scrollTop=0; },0); }
   return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
     '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Estimate steps">'+
       STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+esc(txt)+'</span></button>';}).join('')+
@@ -4033,7 +4016,7 @@ function _confirmDiscardBld(what, onYes, onNo) {
 function _freshBld() {
   var an = _serverMode() ? '' : autoQno();               // server mode: the number is allocated by the server at the first save
   return {
-    step:1, qno:an, _autoQno:an, date:today(), title:'New Estimate',
+    step:1, qno:an, _autoQno:an, date:today(), title:'New Quote',
     customer:'', project:'', site:'',
     boms:[], activeBom:0,
     margin: coMarkupDefault(), freight:0, other:0, gst: !!CO.gstDefaultOn,
@@ -4663,12 +4646,11 @@ function printQuote(selectedIndices, includeBOMDetail, view){
       '<div class="doc-ttl">' + (view.isVoid ? 'QUOTATION (VOID)' : 'QUOTATION') + '</div>' +
       '<div class="doc-no">' + esc(view.qno) + '</div>' +
       '<div class="doc-meta">Date: ' + esc(fmtDate(view.date)||'') + '</div>' +
-      (view.validity ? '<div class="doc-meta">Valid: ' + esc(view.validity) + '</div>' : '') +
       (partialNote ? '<div class="doc-meta" style="font-weight:700;color:var(--d-brand)">' + esc(partialNote) + '</div>' : '')) +
     '<div class="parties">' +
       '<div class="party"><div class="lbl">Quotation for</div><div class="pname">' + esc(party.name) + '</div>' +
         party.lines.map(function(l){ return '<div class="ptxt">' + esc(l) + '</div>'; }).join('') + '</div>' +
-      '<div class="party"><div class="lbl">Project / site</div><div class="pname">' + esc(view.project || (view.title !== 'New Estimate' && view.title) || '—') + '</div>' +
+      '<div class="party"><div class="lbl">Project / site</div><div class="pname">' + esc(view.project || (!/^New (Estimate|Quote)$/.test(view.title) && view.title) || '—') + '</div>' +
         (view.site ? '<div class="ptxt">' + esc(view.site) + '</div>' : '') + '</div>' +
     '</div>' +
     priceTableHtml(boms, T) +
@@ -5533,7 +5515,7 @@ function shareQuote(qid) {
     'Project: '  + (q.project||'—')  + '\n' +
     'Date: '     + fmtDate(q.date) + '\n' +
     'Validity: ' + (q.validity||'30 Days') + '\n\n' +
-    'Total Amount: \u20b9' + fmt(SalesUtils.quotePayable(q)) + (q.discount?' ('+(q.discType==='amount'?'₹'+q.discount:q.discount+'%')+' disc)':'') + '\n\n' +
+    'Net payable: \u20b9' + fmt(SalesUtils.quotePayable(q)) + (q.discount?' ('+(q.discType==='amount'?'₹'+q.discount:q.discount+'%')+' disc)':'') + '\n\n' +
     'Terms: ' + (q.terms||'') + '\n\n' +
     'Please confirm your order.\n' +
     'For queries, call: ' + (CO.phone||'') + '\n' +
@@ -5676,7 +5658,7 @@ var _cmdItems = [];
 /* Every palette entry carries a function (run), never a code string: nothing is evaluated, and a record id
    (quote search results) is only ever captured as DATA in a closure. */
 var CMD_ACTIONS = [
-  {ico:'',  label:'New Estimate',          sub:'Start a new quote wizard',        key:'N',  perm:'quote', run:function(){ newQuote(); }},
+  {ico:'',  label:'New Quote',             sub:'Start a new quote wizard',        key:'N',  perm:'quote', run:function(){ newQuote(); }},
   {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  page:'quotes',    run:function(){ go('quotes'); }},
   {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  page:'dash',      run:function(){ go('dash'); }},
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
@@ -5717,7 +5699,7 @@ function closeCmdPal() {
   _cmdIdx  = -1;
 }
 /* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
-var _CMD_ICON = {'New Estimate':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Purchase Lists':'cart','Price Matrix':'rupee','Masters':'box',
+var _CMD_ICON = {'New Quote':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Purchase Lists':'cart','Price Matrix':'rupee','Masters':'box',
   'Company Profile':'home','Change Theme':'moon','Cost Breakdown':'box','Save Quote':'save','Print / PDF':'print','Export Quotes CSV':'download','Export Price CSV':'download',
   'Activity Log':'activity','How to Use':'book','Keyboard Shortcuts':'keyboard'};
 function renderCmdResults(q) {
@@ -6103,42 +6085,6 @@ function _cloneInto(q) {
 /* ── DYNAMIC UI ENHANCER ─────────────────────────────────────── */
 (function () {
   'use strict';
-
-  /* ── 2. KPI number counter animation ───────────────────────── */
-  function animateNum(el) {
-    var raw = el.textContent.trim();
-    var isRs = raw.startsWith('₹');
-    if (!/^₹?[0-9,]+$/.test(raw)) return;          // only plain whole numbers count up: a value with %, paise or text (e.g. "20.5%") must stay exactly as written
-    var num = parseFloat(raw.replace(/[₹,]/g, ''));
-    if (!num || num < 2 || !isFinite(num)) return;
-    var dur = 600, t0 = null, pfx = isRs ? '₹' : '';
-    el.textContent = pfx + '0';
-    function step(ts) {
-      if (!t0) t0 = ts;
-      var p = Math.min((ts - t0) / dur, 1);
-      var v = Math.round(num * (1 - Math.pow(1 - p, 3)));
-      el.textContent = pfx + (num >= 1000 ? v.toLocaleString('en-IN') : v);
-      if (p < 1) requestAnimationFrame(step);
-      else el.textContent = raw;
-    }
-    requestAnimationFrame(step);
-  }
-
-  /* ── 3. Observe #cnt for new KPI values ─────────────────────── */
-  var cnt = document.getElementById('cnt');
-  if (cnt && window.MutationObserver) {
-    new MutationObserver(function (muts) {
-      muts.forEach(function (m) {
-        m.addedNodes.forEach(function (node) {
-          if (node.nodeType !== 1) return;
-          var els = node.querySelectorAll ? node.querySelectorAll('.kpi-v, .o_scorecard_value') : [];
-          Array.prototype.forEach.call(els, function (el) {
-            setTimeout(function () { animateNum(el); }, 90);
-          });
-        });
-      });
-    }).observe(cnt, { childList: true, subtree: false });
-  }
 
   /* ── 5. Sidebar nav item hover: subtle translateX ───────────── */
   document.querySelectorAll('.sni,.ni').forEach(function (el) {

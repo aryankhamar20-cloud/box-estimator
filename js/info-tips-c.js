@@ -125,7 +125,7 @@
     'gst rate %': 'The GST percentage added when "Add GST" is ticked on a quote. A saved quote keeps the rate it was saved with.',
     'default discount %': 'The discount percentage already filled in on new quotes, from 0 to 50. Can be changed on each quote.',
     'date format': 'How dates look on screens, quotes and prints. Exported files keep the ISO format (year-month-day).',
-    'toast duration': 'How long the small message boxes stay on screen after an action.',
+    'message time': 'How long the small message boxes stay on screen after an action.',
     'csv separator': 'The character between values in downloaded CSV files. Choose semicolon if Excel puts everything in one column.',
     'browser storage used': 'How much of this browser\'s space (about 5 MB) is used. Large customer documents take most of it. Export a backup before it fills up.',
     'export all data (json)': 'Download one backup file with all data of this company. Keep it somewhere safe.',

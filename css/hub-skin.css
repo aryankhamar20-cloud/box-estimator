@@ -413,3 +413,70 @@ body.no-info .o_info_btn { display: none; }
   .tbar > .tbar-acts > :not(.btn-primary) .tbar-lbl { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
   .pur-card-hdr .act-btns .btn.text-danger::after { content: "Void"; margin-left: 6px; }
 }
+
+/* ===== UI fixes 2026-12-05 (owner's list): overlap, header space, columns, duplication. No redesign. ===== */
+/* header: trail and title on one line, a line under it so scrolled content never looks stacked on the header */
+#tbar-wrap { border-bottom: 1px solid var(--hs-sep); }
+.tbar { align-items: center; padding-bottom: 8px; }
+.tbar > .tbar-info { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.tbar #tbt.tbar-title { font-size: 22px; line-height: 30px; }
+/* quote steps: the stepper already names the step */
+.o_form_statusbar.wiz .wiz-hdr { display: none; }
+.o_form_statusbar.wiz { justify-content: flex-end; }
+.s1-grid .sh .tx-xs { display: none; }
+/* one Save and one Print per step; nothing to mark up or print before a box is added */
+body:has(.s4-card) #tbar-acts > :is([onclick^="saveQuote"], [onclick^="printWithBOMSelector"]),
+body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimizer"], [onclick^="printWithBOMSelector"]) { display: none; }
+/* words and numbers never break in the middle; row numbers stay on one line */
+#cnt table.bom-t td.bom-row-no { white-space: nowrap; }
+#cnt .s4-card table :is(th, td) { overflow-wrap: normal; word-break: normal; }
+#cnt .s4-card table tr > :first-child, #cnt .s4-card table tr > :nth-child(3) { white-space: nowrap; }
+/* the product box must not cover the specification under it */
+#cnt table.bom-t td :is(input, select):not([type=checkbox]) { margin-block: 0; }
+#cnt .pl-list td.pl-sp { white-space: normal; overflow: visible; }
+/* row actions with a word beside the icon */
+.row-acts .btn { width: auto; gap: 4px; white-space: nowrap; }
+/* settings and profile sit in the middle, like the other limited-width pages */
+.profile-wrap, .settings-wrap { margin-inline: auto; }
+.pl-filters #pl-search { flex: 1 1 180px; min-width: 160px; }
+.pl-filters select { max-width: 170px; }
+.o_kpi { padding-block: 8px; }
+
+@media (min-width: 768px) {
+  /* one height for every control in the box toolbar */
+  .bom-toolbar :is(input:not([type=checkbox]), select, .btn, .stepper button) { height: 32px; min-height: 32px; margin-block: 0; }
+  .bom-toolbar .stepper { height: 32px; align-items: center; }
+  input.bom-name-in { min-width: 220px; max-width: 280px; }
+  .bom-toolbar #bb-b { min-width: 170px; }
+}
+@media (min-width: 1200px) {
+  /* quotation details in one row of equal-height fields */
+  .o_card:has(> .bld-hdr-grid) { display: grid; grid-template-columns: .8fr 1fr 1.1fr 1.2fr 1.2fr; gap: 8px; align-items: start; }
+  .o_card:has(> .bld-hdr-grid) > .form-label { grid-column: 1 / -1; margin: 0; }
+  .o_card:has(> .bld-hdr-grid) > :is(.bld-hdr-grid, .bld-hdr-grid + .gr2) { display: contents; }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .bld-hdr-grid + .gr2 { grid-template-columns: 2fr 1fr; }
+}
+@media (max-width: 991.98px) { .s1-side:has(.ad-list:empty) { display: none; } }
+@media (max-width: 767.98px) {
+  #cnt :has(> .o_kpi), #cnt :has(> .o_scorecard) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tbar #tbt.tbar-title { font-size: 20px; }
+}
+@media (min-width: 992px) {
+  /* "added to quote": name on its own line, then items, quantity and markup on one line */
+  .s1-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .ad-list .ad-row { flex-wrap: wrap; column-gap: 6px; }
+  .ad-list .ad-row .ad-name { flex: 1 1 calc(100% - 52px); width: auto; }
+  .ad-list .ad-row .ad-qty { width: 44px; }
+  .ad-list .ad-row .ad-mk { width: 48px; }
+}
+/* the top menu must fit beside the icons: the brand link already opens the Dashboard */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  #o-menu > .dropdown[data-pages="dash"] { display: none; }
+  #o-menu .o_nav_entry { padding-inline: 6px; }
+}
+@media (max-width: 599px) {
+  .tbar > .tbar-info { flex: 1 1 140px; }
+  .tbar > .tbar-acts { margin-left: auto; }
+}

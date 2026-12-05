@@ -803,7 +803,7 @@ t('purchase orders: from a won quote (qty x boxes), received quantities with the
   // print from the saved PO
   m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
   m.run('printPO(' + po.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'PO print');
-  ok(/PURCHASE ORDER/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
+  ok(/PURCHASE LIST/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
   // void now (nothing received)
   m.run('voidPurchase(' + po.id + ')'); m.field('reason-txt', 'Ordered elsewhere'); m.run('moOk()');
   await waitFor(function () { return m.run('DB.purchases[0].void') === true; }, 'void');

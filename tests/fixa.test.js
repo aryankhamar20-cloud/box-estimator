@@ -375,7 +375,7 @@ t('palette: entries carry page / perm and are filtered by role; "Change Theme" i
   ['Purchase Lists', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
     ok(paletteAll(E, l.split(' ')[0].toLowerCase()).indexOf(l) < 0, 'role user is offered ' + l);
   });
-  ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Estimate') >= 0, 'user keeps the quote entries: ' + all);
+  ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Quote') >= 0, 'user keeps the quote entries: ' + all);
   asUser(E, 'um');
   ok(paletteAll(E, 'invoices').indexOf('Invoices') < 0, 'no Invoices entry any more');
   ok(paletteAll(E, 'price').indexOf('Export Price CSV') >= 0 && paletteAll(E, 'cost').indexOf('Cost Breakdown') >= 0, 'manager has price + cost');

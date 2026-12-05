@@ -90,7 +90,7 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
     await setCo({ name: 'DEMO Company (demo)', address: 'Plot 14, GIDC Estate, Vatva', gstin: '24ABCDE1234F1Z5' });
     const poDoc = await page.evaluate(async () => { await SrvSales.loadPurchases(); window.__docs = []; const po = DB.purchases[0]; _printPODoc(po); return window.__docs[0] && window.__docs[0].html; });
     const pt = await text(poDoc || '');
-    check('purchase order: same letterhead, PURCHASE ORDER title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PURCHASE ORDER', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
+    check('purchase order: same letterhead, PURCHASE LIST title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PURCHASE LIST', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
     check('purchase order: no undefined / NaN', !/undefined|NaN|\[object/.test(pt));
   } finally { if (browser) await browser.close().catch(() => {}); mock.kill(); }
   finish();

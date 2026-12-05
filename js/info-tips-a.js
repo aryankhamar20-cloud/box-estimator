@@ -119,7 +119,6 @@
     'build|date': 'The quote date. The validity period counts from this day.',
     'build|title': 'A short name for the job, for example Rooftop 5 kW. It appears in the Quotes list and is not printed on the quotation.',
     'build|qty': 'Quantity. Next to the box name: how many boxes of this BOM you quote. In a parts table: how many of that part go into ONE box.',
-    '• bom markup%': 'Markup % for this box only, added on top of its cost. Leave it empty to use the quote\'s default markup.' + MARKUP_ROLE,
     'build|product': 'The part used in this row, for example a cable, breaker or enclosure. Choose it from the list; its specification shows below.',
     'build|brand': 'The make of the part. Brands that have a price in the Price Matrix are listed first.',
     'cost rate ₹': 'What we pay for one unit of the part, from the Price Matrix for the chosen brand. Type a value to override it for this quote only.' + COST_ROLE,
@@ -133,7 +132,7 @@
     'build|cost': 'The cost of this box line: the cost of one box times the number of boxes.' + COST_ROLE,
     'build|sell': 'The selling amount of this box line: the price of one box times the number of boxes.',
     'combined total': 'The cost and selling amounts of all boxes together, before freight, other charges, discount and GST.',
-    'total landing (cost)': 'What all the boxes cost us at the cost rates (rate times quantity), before markup. Freight, charges and GST are not in it.' + COST_ROLE,
+    'total cost': 'What all the boxes cost us at the cost rates (rate times quantity), before markup. Freight, charges and GST are not in it.' + COST_ROLE,
     'total selling (boms)': 'The selling amount of all boxes together (cost plus markup), before freight, other charges, discount and GST.',
     'net payable': 'What the customer pays: boxes plus freight and other charges, less discount, plus GST if added, rounded to a whole rupee.'
   });
@@ -152,7 +151,7 @@
     'freight ₹': 'Transport charged to the customer, in rupees. It is added to the total, and GST is worked out on it too.',
     'other charges ₹': 'Any other extra charge, such as packing or installation, in rupees. It is added to the total, and GST is worked out on it too.',
     'discount': 'Discount for the customer: a percent of the BOM subtotal or a rupee amount (pick in the list). It never exceeds the subtotal. A user can give only up to the limit the company has set.',
-    'customer & terms': 'Who the quote is for and the terms printed on the quotation.',
+    'site & terms': 'The site address and the terms printed on the quotation.',
     'site address': 'Where the system will be installed. It is printed on the quotation as Site / Location.',
     'payment terms': 'How and when the customer pays, for example 70% advance and 30% before dispatch. Printed on the quotation.',
     'delivery': 'How long delivery takes, for example 7-8 working days. Printed on the quotation.',
