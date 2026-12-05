@@ -2132,21 +2132,17 @@ function rPurchase() {
     var stCls = pur.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info';
     var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+pct+'%)';
     var pid = esc(pur.id);
-    return '<div class="o_card o_card_flush mb3'+(pur.void?' row-void':'')+'">'+
+    var ref = (!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '';
+    var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
+    return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+'">'+
       '<div class="pur-card-hdr">'+
-        '<div class="f1">'+
-          '<div class="flex ic g2 mb1">'+
-            '<span class="mono fw6 text-primary">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':'')+
-            '<span class="badge badge-secondary">'+items.length+(items.length===1?' item':' items')+'</span>'+
-            '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+
-          '</div>'+
-          '<div class="pur-card-meta">'+esc(pur.customer||'—')+' · '+esc((!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '—')+' · '+esc(fmtDate(pur.date)||'')+(pur.void&&pur.voidReason?' · '+esc(pur.voidReason):'')+'</div>'+
-          '<div class="pur-progress">'+
-            '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>'+
-            '<span class="tx-xs fw6 '+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+'">'+rcvd+'/'+items.length+' received</span>'+
-            (viewCost?'<span class="mono fw6 text-success mh-auto">₹'+fmtm(tc)+'</span>':'')+
-          '</div>'+
-        '</div>'+
+        col('Quote', '<span class="mono fw6 text-primary">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
+        col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
+        col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
+        col('Status', '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<span class="pur-card-meta">'+esc(pur.voidReason)+'</span>':''))+
+        col('Received', '<span class="'+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+' fw6">'+rcvd+'/'+items.length+(items.length===1?' item':' items')+'</span>'+
+          '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>')+
+        col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>':'', 'pur-c-amt')+
         '<div class="act-btns shrink">'+
           (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
           (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
