@@ -259,13 +259,14 @@ function _pmMissing() { var used = _usedPairs(); return Object.keys(used).filter
 function _pmWarnHtml() { return lhWarn([{ label: 'Used in a box but no price', n: _pmMissing(), on: pmOnlyMissing, code: 'pmFlipMissing()' }]); }
 function _pmCatOptions() {
   var cols = _pmCols(), used = _usedPairs(), groups = DB.products.length && aB().length ? _pmGroups(cols, used) : [], eff = groups.length ? _pmEffectiveCat(groups) : '*';
-  return '<option value="*"' + (eff === '*' ? ' selected' : '') + '>All (' + Safe.num(groups.reduce(function (s, g) { return s + g.ps.length; }, 0)) + ')</option>' +
+  var none = eff !== '*' && !groups.some(function (g) { return g.cat === eff; }) ? '<option value="' + Safe.esc(eff) + '" selected>' + Safe.esc(eff) + ' (0)</option>' : '';
+  return '<option value="*"' + (eff === '*' ? ' selected' : '') + '>All (' + Safe.num(groups.reduce(function (s, g) { return s + g.ps.length; }, 0)) + ')</option>' + none +
     groups.map(function (g) { return '<option value="' + Safe.esc(g.cat) + '"' + (eff === g.cat ? ' selected' : '') + '>' + Safe.esc(g.cat) + ' (' + Safe.num(g.ps.length) + ')</option>'; }).join('');
 }
 /* the first category is shown until another is chosen, so it counts as a filter too */
 function _pmFilterCount() { var one = pmCat !== null ? pmCat !== '*' : !String(pmFilter || '').trim() && DB.products.length > 0 && aB().length > 0; return (pmBrand ? 1 : 0) + (pmOnlyMissing ? 1 : 0) + (one ? 1 : 0); }
 function _pmHeadRefresh() {
-  var f = document.querySelector('.lh-flt [data-lh-toggle]'); if (f && typeof PAGE === 'string' && PAGE === 'price') f.textContent = lhFilterLabel(_pmFilterCount());
+  if (typeof _lhFilterState === 'function' && typeof PAGE === 'string' && PAGE === 'price') _lhFilterState(_pmFilterCount());
   var c = document.getElementById('pmx-cat'); if (c) c.innerHTML = Safe.raw(_pmCatOptions());
   var w = document.getElementById('pmx-warn'); if (w) w.innerHTML = Safe.raw(_pmWarnHtml());
 }
@@ -830,9 +831,7 @@ function _bomTagsHtml() {
 }
 function bomTagSet(tg) {
   _bomTagFilter = (_q(_bomTagFilter) === _q(tg)) ? '' : tg;
-  var l = document.getElementById('bom-list'), t = document.getElementById('bom-tags');
-  if (l) l.innerHTML = _bomListHtml();
-  if (t) t.innerHTML = _bomTagsHtml();
+  go('masters');                    // the list, the tags and the Filter count in the title line
 }
 function _bomListHtml() {
   var list = _bomFiltered();

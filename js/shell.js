@@ -363,6 +363,7 @@
     labelButtons($('tbar-acts')); labelButtons($('cnt'));
     arr(($('cnt') || document).querySelectorAll('th:not([scope])')).forEach(function (th) { th.setAttribute('scope', 'col'); });
     syncTabs($('cnt'));
+    if ($('tbar-flt')) syncTabs($('tbar-flt'));
   }
   /* hierarchy of the current screen (Q4-15): Home / Section / [Page /] and the current level as the page title (h1).
      Sections follow the navbar menus in index.html; a section is a label, not a page. */
@@ -617,7 +618,7 @@
   var pendingTab = null;
   document.addEventListener('keydown', function (e) {
     var t = e.target; if (!(e.key === 'Enter' || e.key === ' ') || !t || !t.closest || t.getAttribute('role') !== 'tab') return;
-    var lists = arr(document.querySelectorAll('#cnt [role="tablist"]')), list = t.closest('[role="tablist"]');
+    var lists = arr(document.querySelectorAll('#cnt [role="tablist"], #tbar-flt [role="tablist"]')), list = t.closest('[role="tablist"]');
     if (list && lists.indexOf(list) >= 0) pendingTab = { l: lists.indexOf(list), i: tabsOf(list).indexOf(t) };
   }, true);
   /* An action on a list (Send quote, a status change, Archive ...) draws the page again in place, which removes the button that had the keyboard focus:
@@ -625,21 +626,23 @@
      the SAME page, restoreFocusKey() puts it back on the same control (same id, or the same row and label), else on the first control of the row, else on the
      page content (tabindex -1). Text fields are left alone (typing in a search box has its own rule in js/app.js, _osbRestoreFocus). */
   var ROW_ATTRS = ['data-qid', 'data-id', 'data-cid', 'data-iid', 'data-pid', 'data-uid'];
+  function inHead(el) { var h = $('tbar-flt'); return !!(h && h.contains && h.contains(el)); }
   function focusKey(pg) {
     var ae = document.activeElement, cnt = $('cnt');
-    if (!ae || ae === document.body || !cnt || !cnt.contains(ae)) return null;
+    if (!ae || ae === document.body || !cnt || !(cnt.contains(ae) || inHead(ae))) return null;
     if (typeof PAGE === 'undefined' || PAGE !== pg) return null;                 /* only the same page: a real navigation has its own rules */
     if (/^(INPUT|TEXTAREA)$/.test(ae.tagName) && !/^(checkbox|radio|button|submit)$/.test(ae.type || '')) return null;
     if (ae === cnt) return null;
-    var k = { id: ae.id || '', tag: ae.tagName, label: (ae.getAttribute('aria-label') || ae.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60), cls: String(ae.className || '').split(' ')[0] };
+    var k = { id: ae.id || '', tag: ae.tagName, label: (ae.getAttribute('aria-label') || ae.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60), cls: String(ae.className || '').split(' ')[0], head: inHead(ae) };
     var row = ae.closest('[' + ROW_ATTRS.join('],[') + ']');
     if (row) for (var i = 0; i < ROW_ATTRS.length; i++) { var v = row.getAttribute(ROW_ATTRS[i]); if (v !== null) { k.rowAttr = ROW_ATTRS[i]; k.rowVal = v; break; } }
     return k;
   }
   function restoreFocusKey(k) {
     var cnt = $('cnt'); if (!cnt) return;
-    var ae = document.activeElement; if (ae && ae !== document.body && cnt.contains(ae)) return;        /* something already took the focus: leave it */
+    var ae = document.activeElement; if (ae && ae !== document.body && (cnt.contains(ae) || inHead(ae))) return;        /* something already took the focus: leave it */
     var el = k.id ? document.getElementById(k.id) : null;
+    if (!el && k.head && $('tbar-flt')) el = arr($('tbar-flt').querySelectorAll(k.tag)).filter(function (c) { return (c.getAttribute('aria-label') || c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) === k.label; })[0] || null;
     if (!el && k.rowAttr) {
       var rows = arr(cnt.querySelectorAll('[' + k.rowAttr + ']')).filter(function (r) { return r.getAttribute(k.rowAttr) === k.rowVal; });
       var row = rows[0];
@@ -654,7 +657,7 @@
 
   function restoreTabFocus() {
     var p = pendingTab; pendingTab = null; if (!p) return;
-    var list = arr(document.querySelectorAll('#cnt [role="tablist"]'))[p.l]; if (!list) return;
+    var list = arr(document.querySelectorAll('#cnt [role="tablist"], #tbar-flt [role="tablist"]'))[p.l]; if (!list) return;
     var tabs = tabsOf(list); if (tabs[p.i] && !tabs[p.i].contains(document.activeElement)) focusEl(tabs[p.i]);
   }
 

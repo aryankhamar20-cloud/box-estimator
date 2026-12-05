@@ -80,7 +80,7 @@ function _plWarnHtml(n) {            // n = products with no price, when the cal
 function plToggleWarn() { _plWarn = _plWarn ? '' : 'unpriced'; _plLimit = PL_PAGE; plRefresh(); }
 /* the Filter count, the warning count and the Quick actions count follow the data */
 function _plHeadRefresh(unpriced) {
-  var f = document.querySelector('.lh-flt [data-lh-toggle]'); if (f) f.textContent = lhFilterLabel(_plFilterCount());
+  if (typeof _lhFilterState === 'function') _lhFilterState(_plFilterCount());
   var w = document.getElementById('pl-warn'); if (w) w.innerHTML = Safe.raw(_plWarnHtml(unpriced));
   if (typeof _lhOpen !== 'undefined' && _lhOpen && typeof _lhSync === 'function') _lhSync();
   if (typeof _qaRefresh === 'function') _qaRefresh();

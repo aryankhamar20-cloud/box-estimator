@@ -739,7 +739,7 @@ details.adv > summary { display: none; }
   .tb-exp[open] > .tb-exp-pop.two { display: grid; grid-template-columns: 1fr 1fr; width: max-content; }
   .tb-exp-pop.two > .tb-exp-head { grid-column: 1 / -1; }
 }
-#tbar-wrap > .tbar-acts > .tb-exp > .tb-exp-pop { left: 0; right: auto; }
+@media (min-width: 768px) { #tbar-wrap > .tbar-acts > .tb-exp > .tb-exp-pop { left: 0; right: auto; } }
 /* record page: the whole screen, so the list behind is not seen */
 .mo-bx.mo-record { width: 100vw !important; max-width: 100vw !important; height: 100vh; height: 100dvh; max-height: 100dvh !important; margin: 0 !important; border-radius: 0; display: flex; flex-direction: column; }
 .mo-bx.mo-record > .modal-body { flex: 1 1 auto; max-height: none; overflow: auto; width: 100%; max-width: 1040px; margin-inline: auto; }
@@ -786,3 +786,26 @@ details.adv > summary { display: none; }
   #cnt .card > .card-body, #cnt .o_card > .card-body { padding-block: 10px; }
 }
 #cnt .cust-table td.cc-gs, #cnt .cust-table td.cc-gs .mono { white-space: nowrap; word-break: normal; }
+@media screen and (min-width: 768px) { #tbar-acts > .tb-exp.tb-phone { display: none; } }   /* the clock icon in the top bar does the same */
+
+/* phone: name and buttons first, the list tools on their own full-width row */
+@media screen and (max-width: 767.98px) {
+  #tbar-wrap > .tbar-flt { flex: 1 0 100%; }
+  #tbar-wrap > .tbar-acts { flex-wrap: wrap; }
+  #tbar-wrap .btn, #tbar-wrap .tb-exp > summary { padding-inline: 10px; }
+  #tbar-wrap .lh-search { flex: 1 1 110px; max-width: none; }
+  #tbar-wrap .lh-stage { max-width: 150px; }
+  #tbar-wrap .lh-tabs { max-width: 100%; overflow-x: auto; }
+  .rec-bar .tb-exp-pop { left: auto; right: 0; }
+}
+@media screen and (max-width: 599px) {
+  #tbar-wrap.tbar { column-gap: 6px; padding-inline: 8px; }
+  #tbar-wrap > .tbar-info { max-width: 38%; }
+  #tbar-wrap #tbt.tbar-title { font-size: 16px; line-height: 20px; }
+  #tbar-wrap .btn, #tbar-wrap .tb-exp > summary, #tbar-wrap .lh-stage { font-size: 13px; }
+  #tbar-wrap .btn, #tbar-wrap .tb-exp > summary { padding-inline: 8px; gap: 4px; }
+  #tbar-wrap .tb-qa > summary svg { display: none; }
+  #tbar-wrap > .tbar-flt { gap: 4px; }
+  #tbar-wrap .lh-search { flex: 1 1 70px; min-width: 70px; }
+  #tbar-wrap .lh-stage { max-width: 126px; padding-inline: 6px 20px; }
+}

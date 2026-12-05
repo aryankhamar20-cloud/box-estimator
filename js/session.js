@@ -838,8 +838,8 @@
   }
   function serverCompaniesPage() {
     loadCompanies();
-    return '<div class="fin"><div class="srv-head"><div class="srv-head-t"><div class="pgt">Companies</div><div class="pgt-sub" id="srv-co-sub">Completely isolated data per company</div></div>'
-      + '<button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
+    return '<div class="fin"><div class="pgt-sub mb3" id="srv-co-sub">Completely isolated data per company</div>'
+      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="o_card o_card_flush srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
       + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';

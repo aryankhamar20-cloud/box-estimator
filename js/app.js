@@ -332,6 +332,7 @@ function _wipeSessionMemory() {
   try { if (typeof SrvSales !== 'undefined' && SrvSales.wipe) SrvSales.wipe(); } catch (e) { /* ignore */ }
   try { if (typeof MastersSrv !== 'undefined' && MastersSrv.wipe) MastersSrv.wipe(); } catch (e) { /* ignore */ }
   try { var cnt = document.getElementById('cnt'); if (cnt) cnt.innerHTML = ''; } catch (e) { /* ignore */ }
+  try { ['tbar-flt', 'tbar-acts'].forEach(function (id) { var el = document.getElementById(id); if (el) el.innerHTML = ''; }); _lhOpen = ''; } catch (e) { /* ignore */ }
 }
 function userLogout() {
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
@@ -1188,6 +1189,13 @@ function lhWarn(items) {
     return '<button type="button" class="btn btn-secondary' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '">' + Safe.esc(i.label) + ' (' + Safe.num(i.n, 0) + ')</button>';
   }).join(''), 'lh-warn', 'Things to fix: ' + total, 'alert');
 }
+function _lhFilterState(n) {
+  var d = document.querySelector('#tbar-flt .lh-flt'), b = d && d.querySelector('[data-lh-toggle]');
+  if (!b) return;
+  b.textContent = lhFilterLabel(n);
+  b.setAttribute('aria-label', n ? 'Filter, ' + n + ' applied' : 'Filter');
+  if (d.classList) d.classList.toggle('on', !!n);
+}
 function _lhMount() {
   try {
     var slot = document.getElementById('tbar-flt');
@@ -1240,17 +1248,17 @@ if (typeof document !== 'undefined' && document.addEventListener) {
    cls / click / icon / label / id are literals written here (click = constant handler code, never data) */
 function _headerActs(pg) {
   const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
-  const _qa = function (items, n) {
+  const _qa = function (items, n, cls) {
     if (!items.length) return '';
     var count = items.filter(function (i) { return i[0]; }).length;
-    return '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">' + svgIcon('list') + '<span class="tbar-lbl">Quick actions' + (n ? ' (' + Safe.num(n, 0) + ')' : '') + '</span> ▾</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
+    return '<details class="tb-exp tb-qa' + (cls ? ' ' + cls : '') + '"><summary class="btn btn-secondary">' + svgIcon('list') + '<span class="tbar-lbl">Quick actions' + (n ? ' (' + Safe.num(n, 0) + ')' : '') + '</span> ▾</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
       + items.map(function (i) {
         if (!i[0]) return '<div class="tb-exp-head">' + esc(i[1]) + '</div>';
         return '<button type="button" class="btn btn-secondary" onclick="var d=this.closest(\'details\');d.open=false;d.querySelector(\'summary\').focus();' + Safe.raw(i[0]) + '">' + esc(i[1]) + '</button>';
       }).join('') + '</div></details>';
   };
   const canEdit = function () { return _userCan('edit_masters'); };
-  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']]);
+  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']], 0, 'tb-phone');
   if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _qa([['printWithBOMSelector()','Print / PDF']]);
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesCSV()','Export Excel (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
@@ -4291,6 +4299,7 @@ function _showQuoteView(q) {
   _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>'+
     ((!isVoid && _canEditQuote(q)) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : ''));
   setTimeout(function(){ setMoSize('record'); }, 30);
+  setTimeout(function(){ var c = document.querySelector('#mo-f button'); if (c && c.focus) c.focus(); }, 90);      // Close, not New, has the keyboard
 }
 /* header line of the record: New, number, Saved, Quick actions, Stage; the counters in one small strip below */
 function _quoteRecordBar(q) {
@@ -4310,8 +4319,10 @@ function _quoteRecordBar(q) {
     '<div class="rec-counts"><span>Boxes <b>'+Safe.num(boms.length,0)+'</b></span><span>Components <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
 }
 function recStage(id, value) {
+  var pg = PAGE;
   updQSt(id, value);
   if (_serverMode()) { closeMo(); return; }      // the list shows the new stage when the server has accepted it
+  if (PAGE !== pg) go(pg);
   var q = _byId(DB.quotes, id); if (q) _showQuoteView(q);
 }
 
