@@ -143,16 +143,36 @@
   SS.mapPO = poHead;
 
   var ACTIONS = { create_quote: 'Quote created', save_quote: 'Quote saved', quote_status: 'Quote status changed', restore_quote: 'Quote restored', create_po: 'Purchase list created',
-    void_po: 'Purchase list voided', po_reviewed: 'Purchase list reviewed' };
+    void_po: 'Purchase list voided', po_reviewed: 'Purchase list reviewed',
+    login: 'Signed in', logout: 'Signed out', login_failed: 'Wrong password at sign-in', login_throttled: 'Sign-in paused after too many tries', hub_login_refused: 'Hub sign-in refused',
+    change_password: 'Password changed', change_password_failed: 'Password change failed', reset_password: 'Password reset by an administrator', password_reset: 'Password reset',
+    password_reset_requested: 'Password reset asked for', password_reset_failed: 'Password reset failed', password_reset_throttled: 'Password reset paused after too many tries',
+    add_note: 'Note added to a quote', void_note: 'Quote note removed', assign_pricelist: 'Pricelist given to a customer', update_prices: 'Prices changed', update_item: 'Purchase list row changed',
+    create_company: 'Company added', update_company: 'Company details changed', update_settings: 'Settings changed', create_user: 'User added', update_user: 'User changed',
+    upload_logo: 'Logo uploaded', remove_logo: 'Logo removed', upload_document: 'Document uploaded', download_document: 'Document downloaded', void_document: 'Document removed', switch: 'Company switched' };
+  var THINGS = { brands: 'Brand', products: 'Product', customers: 'Customer', pricelists: 'Pricelist', bom_templates: 'Box template', bom_groups: 'Template group', product_categories: 'Category',
+    categories: 'Category', units: 'Unit', prices: 'Price', quotes: 'Quote', purchase_orders: 'Purchase list' };
+  var VERBS = { create: 'added', update: 'changed', 'delete': 'deleted' };
+  function actionText(r) {
+    var a = String(r.action || ''), e = String(r.entity || '');
+    if (ACTIONS[a]) return ACTIONS[a];
+    var thing = THINGS[e] || THINGS[e + 's'] || '';
+    if (VERBS[a] && thing) return thing + ' ' + VERBS[a];
+    var what = e.replace(/[-_]/g, ' ');
+    if (a === 'export') return e === 'company' ? 'Company backup downloaded' : e === 'files' ? 'Backup files downloaded' : 'Exported ' + (what.replace('bom templates', 'box templates') || 'data');
+    if (a === 'import') return what ? 'Imported ' + what : 'Imported';
+    return (a + (thing ? ' ' + thing.toLowerCase() : '')).replace(/_/g, ' ');
+  }
   SS.mapActivity = function (r) {
     var d = isObj(r.detail) ? r.detail : {};
-    var msg = ACTIONS[r.action] || String(r.action || '').replace(/_/g, ' ');
+    var msg = actionText(r);
     var tail = [];
     if (d.qno) tail.push(d.qno); if (d.po_no) tail.push(d.po_no); if (d.customer) tail.push(String(d.customer));
     if (r.action === 'quote_status' && d.from && d.to) tail.push(d.from + ' → ' + d.to);
     if (d.amount !== undefined && d.amount !== null && isFinite(+d.amount)) tail.push('₹' + SL.fmtMoney2(+d.amount));
     if (d.payable_after !== undefined && d.payable_after !== null && r.action !== 'quote_status') tail.push('₹' + SL.fmtMoney2(+d.payable_after));
     if (d.reason) tail.push(String(d.reason));
+    if (d.name && !d.customer) tail.push(String(d.name));
     if (!d.qno && r.entity === 'quote' && r.entity_id) tail.unshift('#' + r.entity_id);
     return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.actor || r.username || '', ts: SL.fmtLogTime(r.at) };
   };
@@ -337,15 +357,15 @@
       var zb = b.boms[z]; lines += (zb.items || []).length;
       if ((zb.items || []).length > 500) return 'A BOM can have at most 500 rows.';
       if (/[<>"]/.test(String(zb.name || ''))) return 'The BOM name "' + str(zb.name, 30) + '" cannot contain < > or ".';
-      for (var y = 0; y < (zb.items || []).length; y++) if (/[<>"]/.test(String(zb.items[y].note || ''))) return 'A row note in "' + str(zb.name, 30) + '" cannot contain < > or ".';
+      for (var y = 0; y < (zb.items || []).length; y++) if (/[<>"]/.test(String(zb.items[y].note || ''))) return 'BOM "' + str(zb.name, 30) + '", row ' + (y + 1) + ': remove < > or " from the note, then Save.';
     }
     if (lines > 2000) return 'A quote can have at most 2000 rows.';
-    if (b.date && (b.date < '2020-01-01' || b.date > new Date(Date.now() + 366 * 86400000).toISOString().slice(0, 10))) return 'The quote date looks wrong.';
+    if (b.date && (b.date < '2020-01-01' || b.date > new Date(Date.now() + 366 * 86400000).toISOString().slice(0, 10))) return 'Quote date ' + b.date + ' is not allowed. Choose a date from 2020 up to one year from today.';
     var lim = [['title', 'Title', 200], ['customer', 'Customer', 200], ['project', 'Project', 200], ['site', 'Site address', 200], ['terms', 'Payment terms', 600], ['delivery', 'Delivery', 200], ['validity', 'Validity', 60]];
     for (var i = 0; i < lim.length; i++) if (String(b[lim[i][0]] || '').length > lim[i][2]) return lim[i][1] + ' is too long (at most ' + lim[i][2] + ' characters).';
     if (b.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.date))) return 'Enter a valid quote date.';
     var money = [['freight', 'Freight'], ['other', 'Other charges'], ['discount', 'Discount']];
-    for (var m = 0; m < money.length; m++) { var v = num(b[money[m][0]]); if (v < 0 || v > 9999999999.99) return money[m][1] + ' is out of range.'; }
+    for (var m = 0; m < money.length; m++) { var v = num(b[money[m][0]]); if (v < 0 || v > 9999999999.99) return money[m][1] + ' must be 0 or more (at most 9999999999.99). Correct it, then Save.'; }
     if (b.discType !== 'amount' && num(b.discount) > 100) return 'A percent discount cannot be more than 100.';
     for (var k = 0; k < (b.boms || []).length; k++) {
       var bom = b.boms[k];
@@ -353,9 +373,9 @@
       if (String(bom.specs || '').length > 300) return 'The specification of "' + str(bom.name, 30) + '" is too long (at most 300 characters).';
       for (var j = 0; j < (bom.items || []).length; j++) {
         var it = bom.items[j];
-        if (String(it.note || '').length > 300) return 'A row note in "' + str(bom.name, 30) + '" is too long (at most 300 characters).';
-        if (!(num(it.qty) >= 0) || num(it.qty) > 999999.999) return 'A quantity in "' + str(bom.name, 30) + '" is out of range.';
-        var cr = it.cr; if (cr !== null && cr !== undefined && cr !== '' && (isNaN(+cr) || +cr < 0 || +cr > 999999999.99)) return 'A rate in "' + str(bom.name, 30) + '" is out of range.';
+        if (String(it.note || '').length > 300) return 'BOM "' + str(bom.name, 30) + '", row ' + (j + 1) + ': the note is too long (at most 300 characters). Shorten it, then Save.';
+        if (!(num(it.qty) >= 0) || num(it.qty) > 999999.999) return 'BOM "' + str(bom.name, 30) + '", row ' + (j + 1) + ': the quantity must be from 0 to 999999.999. Correct it, then Save.';
+        var cr = it.cr; if (cr !== null && cr !== undefined && cr !== '' && (isNaN(+cr) || +cr < 0 || +cr > 999999999.99)) return 'BOM "' + str(bom.name, 30) + '", row ' + (j + 1) + ': the rate must be from 0 to 999999999.99. Correct it, then Save.';
       }
     }
     if (b.qno && b._origId === undefined) {
@@ -473,7 +493,7 @@
       return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) {
         var nq = SS.putQuote(raw);
         if (st === 'won') toast(nq.qno + ' marked won — make the purchase list from the quote row', 3500, 'success');
-        else if (st === 'lost') toast(nq.qno + ' marked lost', 2800, 'error');
+        else if (st === 'lost') toast(nq.qno + ' marked lost', 2800);
         else toast(nq.qno + ': ' + st);
         _updateCounts(); SS.touch();
         go(PAGE === 'dash' ? 'dash' : 'quotes');
@@ -512,14 +532,20 @@
     pan.classList.add('open');
     q.notes = q.notes || [];
     renderNotes(q);
-    Store.action('quotes', q.id, 'notes', undefined, { method: 'GET' }).then(function (rows) { q.notes = (rows || []).map(SS.mapNote); if (_eqId(_notesQid, q.id)) renderNotes(q); }, function () {});
+    Store.action('quotes', q.id, 'notes', undefined, { method: 'GET' }).then(function (rows) { q.notes = (rows || []).map(SS.mapNote); if (_eqId(_notesQid, q.id)) renderNotes(q); }, function () {
+      if (_eqId(_notesQid, q.id)) toast('Could not load the notes of ' + q.qno + '. Close Notes and open it again.', 5000, 'warning');
+    });
   };
   SS.addNote = function (q, text) {
     return Store.guard('qn:' + q.id, function () {
       return Store.action('quotes', q.id, 'notes', { note: text }).then(function () {
         return Store.action('quotes', q.id, 'notes', undefined, { method: 'GET' });
       }).then(function (rows) { q.notes = (rows || []).map(SS.mapNote); if (_eqId(_notesQid, q.id)) renderNotes(q); SS.touch(); });
-    }).catch(function (e) { SS.fail(e); });
+    }).catch(function (e) {
+      var ta = document.getElementById('note-text');
+      if (ta && !ta.value && _eqId(_notesQid, q.id)) ta.value = text;      // a failed save keeps what was typed
+      SS.fail(e);
+    });
   };
   SS.deleteNote = function (q, idx) {
     var n = (q.notes || [])[idx]; if (!n) return Promise.resolve();
@@ -588,7 +614,7 @@
 
   /* ---- print: from the SAVED record ---- */
   SS.printFromBuilder = function () {
-    if (!BLD || !BLD.boms || !BLD.boms.some(function (b) { return (b.items || []).length; })) { toast('No BOM data to print', 'warning'); return; }
+    if (!BLD || !BLD.boms || !BLD.boms.some(function (b) { return (b.items || []).length; })) { toast('Nothing to print. Add at least one item to a BOM first.', 'warning'); return; }
     var saved = (BLD._origId !== undefined && BLD._origId !== null) && !_bldDirty();
     if (saved) { printQ(BLD._origId); return; }
     askConfirm('The printout is made from the SAVED quote, so the estimate is saved first.\n\nSave it now and print?', { title: 'Save before printing', okLabel: 'Save and print' }, function () {
@@ -612,7 +638,7 @@
   SS.setReceived = function (po, ii, n) {
     var it = po.items[ii]; if (!it) return Promise.resolve();
     return Store.guard('rc:' + po.id + ':' + it.id, function () {
-      return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { return SS.reloadPO(po.id); });
+      return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved', 1500); return SS.reloadPO(po.id); });
     }).catch(function (e) { SS.fail(e, { what: 'this purchase list', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
   };
   SS.voidPO = function (po, reason) {

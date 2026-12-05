@@ -107,5 +107,5 @@ try {
     // The detail goes to the server log with a short reference; the user gets a plain sentence.
     $ref = bin2hex(random_bytes(3));
     error_log('[estimator] ' . $ref . ' ' . $e::class . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
-    Http::fail(500, 'Something went wrong. Please try again, and tell your administrator if it continues (reference ' . $ref . ').');
+    Http::fail(500, 'The server could not finish this. Reload and check the record before trying again. If it happens again, give your administrator reference ' . $ref . '.');
 }

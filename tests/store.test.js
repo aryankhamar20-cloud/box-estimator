@@ -199,7 +199,7 @@ t('save: a stale record raises StaleError (409), fires conflict + error events, 
     mine.city = 'Mumbai';
     return rejects(Store.save('customers', mine), function (e) {
       ok(e instanceof Store.StaleError, 'not a StaleError: ' + e.name); eq(e.status, 409); eq(e.kind, 'stale'); eq(e.code, 'stale');
-      eq(Store.messageFor(e), 'Someone else changed this: reload.');
+      eq(Store.messageFor(e), 'Someone else changed this record, so your change was not saved. Reload, then make the change again.');
     }).then(function () {
       eq(ev.map(function (x) { return x.n; }), ['conflict', 'error']);
       return Store.get('customers', mine.id);
@@ -299,7 +299,7 @@ t('retry is for GET only: two 503 on GET -> list succeeds on the 3rd attempt; on
     eq(r.rows.length, 2); return post('fail', { path: 'customers', status: 503, times: 1, method: 'POST' });
   }).then(function () {
     var before = seen.length;
-    return rejects(Store.save('customers', { name: 'Once Co' }), function (e) { eq(e.status, 503); eq(Store.messageFor(e), 'The server had a problem. Try again in a moment.'); }).then(function () {
+    return rejects(Store.save('customers', { name: 'Once Co' }), function (e) { eq(e.status, 503); eq(Store.messageFor(e), 'The server had a problem. Reload and check whether it was saved, then try again. If it happens again, tell your administrator.'); }).then(function () {
       eq(seen.length - before, 1, 'POST attempts');
       return Store.list('customers', { q: 'once' });
     });
@@ -310,10 +310,10 @@ t('network down: NetworkError, offline + error events, message says the change w
     var calls = 0;
     Store.init({ fetch: function () { calls++; return Promise.reject(new TypeError('fetch failed')); } });
     var ev = events(['offline', 'error']);
-    return rejects(Store.save('customers', { name: 'X' }), function (e) { ok(e instanceof Store.NetworkError); eq(Store.messageFor(e), 'Cannot reach the server. Your change was not saved.'); }).then(function () {
+    return rejects(Store.save('customers', { name: 'X' }), function (e) { ok(e instanceof Store.NetworkError); eq(Store.messageFor(e), 'Not saved: the server cannot be reached. Check the internet, then press Save again.'); }).then(function () {
       eq(calls, 1); eq(ev.map(function (x) { return x.n; }), ['offline', 'error']);
       calls = 0;
-      return rejects(Store.list('customers'), function (e) { eq(Store.messageFor(e), 'Cannot reach the server. Check the connection and try again.'); });
+      return rejects(Store.list('customers'), function (e) { eq(Store.messageFor(e), 'The server cannot be reached. Check the internet, then reload the page.'); });
     }).then(function () { eq(calls, 3, 'GET: 1 + 2 retries'); });
   });
 });

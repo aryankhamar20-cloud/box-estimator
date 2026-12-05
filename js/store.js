@@ -206,7 +206,7 @@
         .then(function () { return { name: n, ok: true }; }, function (e) { return { name: n, ok: false, error: e }; });
     })).then(function (res) {
       var bad = res.filter(function (r) { return !r.ok && !(r.error && r.error.kind === 'superseded'); });      /* a read the person left behind (company switched) is not a load error */
-      if (bad.length) { var err = new Error('Could not load: ' + bad.map(function (b) { return b.name; }).join(', ')); err.failed = bad; err.kind = 'load'; emit('error', err); }
+      if (bad.length) { var err = new Error('Could not load: ' + bad.map(function (b) { return b.name; }).join(', ') + '. Check the internet, then reload the page.'); err.failed = bad; err.kind = 'load'; emit('error', err); }
       return res;
     });
   };
@@ -215,17 +215,19 @@
   /* messages                                                             */
   /* ------------------------------------------------------------------ */
   S.messageFor = function (e) {
-    if (!e) return 'Something went wrong.';
-    if (e.kind === 'stale') return 'Someone else changed this: reload.';
+    if (!e) return 'The action did not finish. Reload, check the record, then try again.';
+    if (e.kind === 'stale') return 'Someone else changed this record, so your change was not saved. Reload, then make the change again.';
     if (e.kind === 'unauth' && e.sessionEnded) return SESSION_ENDED;
     if (e.kind === 'mustchange') return 'Choose a new password before you continue.';
     if (e.kind === 'company') return (e.message && e.message !== 'Request failed.') ? e.message : 'You switched company in another tab or window. Reload this page.';
     if (e.kind === 'timeout') return e.write ? 'The server took too long to answer. Your change may not have been saved: reload and check.' : 'The server took too long to answer. Try again.';
-    if (e.kind === 'network') return e.write ? 'Cannot reach the server. Your change was not saved.' : 'Cannot reach the server. Check the connection and try again.';
-    if (e.status >= 500) return 'The server had a problem. Try again in a moment.';
+    if (e.kind === 'network') return e.write ? 'Not saved: the server cannot be reached. Check the internet, then press Save again.' : 'The server cannot be reached. Check the internet, then reload the page.';
+    if (e.status >= 500) return 'The server had a problem. Reload and check whether it was saved, then try again. If it happens again, tell your administrator.';
     if (e.status === 429) return (e.message && e.message !== 'Request failed.') ? e.message : 'Too many attempts. Try again in ' + (e.retryAfter || 60) + ' seconds.';
-    if (e.status === 403 && (!e.message || e.message === 'Request failed.')) return 'You are not allowed to do this.';
-    return e.message || 'Something went wrong.';
+    if (e.status === 403 && (!e.message || e.message === 'Request failed.')) return 'Your role does not allow this. Ask an administrator to do it or to give you access.';
+    if (e.message === 'Request failed.') return 'The server refused this step, so nothing was saved. Reload the page and try again. If it happens again, tell your administrator.';
+    if (/^(TypeError|SyntaxError|ReferenceError|RangeError)$/.test(e.name)) return 'The action did not finish. Reload, check the record, then try again.';
+    return e.message || 'The action did not finish. Reload, check the record, then try again.';
   };
 
   /* ------------------------------------------------------------------ */
@@ -275,7 +277,7 @@
     if (status === 429 && res && res.headers && typeof res.headers.get === 'function') { var ra = parseInt(res.headers.get('retry-after'), 10); if (ra > 0) extra.retryAfter = ra; }
     /* stale = the API's code 'stale', or (no code) the database's own sentence "Someone else changed this ...". Any other 409 is a business rule: its sentence is shown as it is. */
     if (status === 409 && o.expectUpdatedAt && (code === 'stale' || (!code && /someone else changed/i.test(msg)))) return new StaleError(msg || undefined, extra);
-    var e = new ApiError(status, msg || (status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Request failed.'), extra);
+    var e = new ApiError(status, msg || (status >= 500 ? 'The server had a problem. Reload and check whether it was saved, then try again. If it happens again, tell your administrator.' : 'Request failed.'), extra);
     if (status === 400 || status === 422) e.kind = 'validation';
     else if (status === 401) e.kind = 'unauth';
     else if (status === 403) e.kind = code === MUST_CHANGE ? 'mustchange' : 'forbidden';
@@ -311,7 +313,7 @@
         if (text) {
           try { data = parseJSON(text); }
           catch (e) {
-            if (res.ok) throw new ApiError(res.status || 502, 'The server answered with something this page cannot read.', { kind: 'server', write: write });
+            if (res.ok) throw new ApiError(res.status || 502, 'The server reply could not be read. Reload and check whether it was saved before trying again.', { kind: 'server', write: write });
             data = null;
           }
         }

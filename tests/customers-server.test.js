@@ -408,7 +408,7 @@ t('network failure and 5xx while saving: the form stays open with the typed valu
     openNew(E); E.field('c-name', 'Offline Co'); E.run('Store.init({ apiBase: "http://127.0.0.1:9/api" })'); save(E);
     return waitFor(function () { return E.run('_cwErr') !== null; }, 'network error shown');
   }).then(function () {
-    eq(E.run('_cwErr.text'), 'Cannot reach the server. Your change was not saved.'); eq(E.reg['c-name'].value, 'Offline Co');
+    eq(E.run('_cwErr.text'), 'Not saved: the server cannot be reached. Check the internet, then press Save again.'); eq(E.reg['c-name'].value, 'Offline Co');
     ok(E.run('_moOk') !== null); eq(E.run('DB.customers.length'), 2); ok(!E.toasts().some(function (m) { return /Customer added/.test(m); }));
     E.run('Store.init({ apiBase: __base })');                                          // back online (same session)
     return mockPost('fail', { path: 'customers', method: 'POST', status: 503, times: 1 });
@@ -456,7 +456,7 @@ t('no delete in server mode: no Delete button for any role, deleteCustomer only 
     return waitFor(function () { return E.run('DB.customers.filter(function (c) { return c.id === 1; })[0].archived') === true; }, 'archived instead');
   }).then(function () {
     eq(E.seen.filter(function (s) { return s.method === 'DELETE'; }).length, 0, 'no DELETE request');
-    ok(/cannot be removed/.test(E.confirms[0]) && /archived/.test(E.confirms[0]), E.confirms[0]);
+    ok(/^Archive customer/.test(E.confirms[0]) && /hidden from the list/.test(E.confirms[0]), E.confirms[0]);   // the quotes sentence shows only for a customer with quotes
     return client('admin');
   }).then(function (cc) { c = cc; return c.req('DELETE', 'customers/2'); }).then(function (r) {
     ok(r.status === 404 || r.status === 405, 'no customer delete route: ' + r.status);

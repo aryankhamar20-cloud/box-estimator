@@ -82,7 +82,8 @@ function _custRows() {
       '<td class="cust-meta cc-ct">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-num cc-gs">' + (c.gstin ? '<span class="mono tx-sm">' + Safe.esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-c cc-rt">' + Safe.raw(_starsHtml(c.rating)) + '</td>' +
-      '<td class="td-c cc-qt"><span class="badge ' + (qcnt > 0 ? 'badge-primary' : 'badge-secondary') + '" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></span></td>' +
+      (qcnt > 0 ? '<td class="td-c cc-qt" onclick="event.stopPropagation()"><button type="button" class="badge badge-primary" style="border:0;cursor:pointer" title="Show quotes" data-id="' + id + '" onclick="custQuotes(this.dataset.id)">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></button></td>'
+        : '<td class="td-c cc-qt"><span class="badge badge-secondary" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></span></td>') +
       '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
@@ -109,10 +110,10 @@ function rCustomers() {
   var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
   var r = _custRows();
   var kpi = '<div class="o_kpi_strip">' +
-    '<div class="o_kpi"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
-    '<div class="o_kpi"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
-    '<div class="o_kpi"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
-    '<div class="o_kpi"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
+    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'\',\'All customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
+    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'Installer\',\'Installers\')"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
+    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_docs\',\'With documents\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
+    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
     '<div class="filter-col"><select aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
@@ -183,25 +184,25 @@ function _custBody(tab) {
   if (tab === 0) {
     return '<div class="mo-section"><div class="o_horizontal_separator">Contact Information</div><div class="mo-field-group">' +
       _fld('Contact Name', inp('c-name', 'name', 'Customer name'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Company name')) +
-      _fld('Mobile', inp('c-phone', 'phone', '+91')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91')) +
+      '<div class="mo-pair">' + _fld('Mobile', inp('c-phone', 'phone', '+91')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91')) + '</div>' +
       _fld('Email', inp('c-email', 'email', 'name@example.com')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
       '<div class="o_horizontal_separator">Address</div><div class="mo-field-group">' +
       _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'City')) +
-      _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '6 digits', 6, 'numeric')) + _fld('Country', inp('c-country', 'country', 'Country')) + '</div></div>';
+      '<div class="mo-pair">' + _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '6 digits', 6, 'numeric')) + '</div>' + _fld('Country',inp('c-country', 'country', 'Country')) + '</div></div>';
   }
   if (tab === 1) {
     return '<div class="mo-section"><div class="o_horizontal_separator">Business Details</div><div class="mo-field-group">' +
       _fld('Customer Type', '<select id="c-type">' + _opts(ML.customerTypes, c.type, 'Select type...') + '</select>') + _fld('Industry', '<select id="c-industry">' + _opts(ML.industries, c.industry, 'Select industry...') + '</select>') +
-      _fld('GSTIN', inp('c-gstin', 'gstin', '15 characters', 15)) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') +
-      _fld('PAN', inp('c-pan', 'pan', '10 characters', 10)) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') +
+      '<div class="mo-pair">' + _fld('GSTIN', inp('c-gstin', 'gstin', '15 characters', 15)) + _fld('GST Type', '<select id="c-gsttype">' + _opts(ML.gstTypes, c.gstType, 'Select GST type...') + '</select>') + '</div>' +
+      '<div class="mo-pair">' + _fld('PAN', inp('c-pan', 'pan', '10 characters', 10)) + _fld('Payment Terms', '<select id="c-terms">' + _opts(ML.paymentTerms, c.payTerms, 'Select terms...') + '</select>') + '</div>' +
       _fld('Credit Limit (₹)', inp('c-credit', 'creditLimit', '0', 0, 'decimal')) + '</div>' +
       '<div class="o_horizontal_separator">CRM</div><div class="mo-field-group">' +
-      _fld('Rating', '<select id="c-rating">' + _opts(ML.ratings, c.rating, 'No rating') + '</select>') + _fld('Priority', '<select id="c-priority">' + _opts(ML.priorities, c.priority, 'Select...') + '</select>') +
+      '<div class="mo-pair">' + _fld('Rating', '<select id="c-rating">' + _opts(ML.ratings, c.rating, 'No rating') + '</select>') + _fld('Priority', '<select id="c-priority">' + _opts(ML.priorities, c.priority, 'Select...') + '</select>') + '</div>' +
       _fld('Lead Source', '<select id="c-source">' + _opts(ML.leadSources, c.source, 'Select source...') + '</select>') +
       _fld('Tags', '<input id="c-tags" value="' + Safe.esc((c.tags || []).join(', ')) + '" placeholder="Comma separated">') + _fld('Salesperson', inp('c-sales', 'salesperson', '')) +
       _fld('Notes', '<textarea id="c-notes" rows="2" style="resize:vertical">' + Safe.esc(c.notes || '') + '</textarea>') + '</div>' +
       '<div class="o_horizontal_separator">Bank Details</div><div class="mo-field-group">' +
-      _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', '11 characters')) + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
+      '<div class="mo-pair">' + _fld('Account No.', inp('c-bank', 'bank', '')) + _fld('IFSC', inp('c-ifsc', 'ifsc', '11 characters')) + '</div>' + _fld('Bank Name', inp('c-bankname', 'bankName', '')) + '</div></div>';
   }
   if (tab === 2) {
     if (_srvCust()) return _custDocsServer();
@@ -213,17 +214,18 @@ function _custBody(tab) {
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
     return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
-      '<details class="doc-more"' + (/No documents/i.test(rows) ? ' open' : '') + '><summary class="btn btn-secondary btn-sm">Add document</summary><div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
+      (/No documents/i.test(rows) ? '<div class="doc-attach">' : '<button type="button" class="btn btn-secondary btn-sm" onclick="var n=this.nextElementSibling;if(n){n.className=\x27doc-attach\x27;this.disabled=true}">Add document</button><div class="doc-attach is-off">') + '<div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
       _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
       _fld('Name', '<input id="doc-name" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-      '<button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></details></div>';
+      '<button type="button" class="btn btn-secondary" style="margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
   }
   var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
   var free = DB.pricelists.filter(function (pl) { return pl.assignedTo == null && pl.status !== 'archived'; });
   if (!_cw.id) return '<div class="mo-section"><div class="alert alert-info">Save the customer first, then assign pricelists here.</div></div>';
+  if (typeof _userCan === 'function' && !_userCan('edit_masters')) return '<div class="mo-section"><div class="alert alert-info">Pricelists are given to customers by a manager or an administrator.' + (pls.length ? ' Assigned: ' + Safe.esc(pls.map(function (pl) { return pl.name; }).join(', ')) + '.' : '') + '</div></div>';
   return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' +
     (pls.length ? pls.map(function (pl) {
-      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + Object.keys(pl.prices || {}).length + '</span></div>' +
+      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + (_plOnServer() && !pl._loaded ? Safe.num(pl.priceCount || 0) : Object.keys(pl.prices || {}).length) + '</span></div>' +
         '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary btn-sm text-danger" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
@@ -299,7 +301,7 @@ function custTab(i) {
 
 function openEditCustomer(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
-  if (!c) { toast('Customer not found.', 'warning'); return; }
+  if (!c) { toast('That customer is not in the list any more. Reload the page.', 'warning'); return; }
   openAddCustomer(c);
 }
 function openAddCustomer(existing) {
@@ -328,7 +330,7 @@ function saveCustomerForm(withoutFile) {
     /* role "user": may add customers and write notes on an existing one; every other field of an existing customer stays as it is */
     _custCollect();
     var cur = DB.customers.find(function (x) { return _same(x.id, _cwOrig.id); });
-    if (!cur) { toast('Customer not found.', 'warning'); return; }
+    if (!cur) { toast('That customer is not in the list any more, so the notes were not saved. Reload the page.', 'warning'); return; }
     var svN = _saveFields(cur, ['notes']), newNotes = String((_cw && _cw.notes) || '').trim().slice(0, 2000);
     if (!commit(function () { cur.notes = newNotes; }, function () { _restoreFields(cur, svN); }, 'the notes')) return;
     _cw = null; _cwOrig = null; closeMo(); go('customers'); toast('Notes saved', 3000, 'success');
@@ -402,7 +404,7 @@ function _srvSaveGo(name) {
   }
   if (Object.keys(errs).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: errs }); return; }
   if (w.phone && !SU.checkPhone(w.phone)) notes.push('Mobile number should have 10 digits');
-  if (w.pin && !/^d{6}$/.test(w.pin)) notes.push('PIN code should be 6 digits');
+  if (w.pin && !/^\d{6}$/.test(w.pin)) notes.push('PIN code should be 6 digits');
   _cwErr = null;
   var isNew = !_cwOrig, btn = document.getElementById('mo-ok');
   Store.guard(btn || 'cust-save', function () { return SrvCustomers.save(w, _cwOrig); }).then(function (r) {
@@ -434,13 +436,13 @@ function custDocAdd() { if (_srvCust()) { _srvDocAdd(); return; } if (!_need('ed
     var data = String(e.target.result || '');
     /* the browser-declared type can be wrong or forged: the first bytes must really be that kind of file */
     var chk = SU.checkDataUrl(data, SU.DOC_MIMES, SU.MAX_DOC_DATA_CHARS);
-    if (!chk.ok) { toast('This file cannot be attached (' + chk.reason + '). Only real PDF, JPG, PNG or WebP files up to 512 KB are accepted.', 7000, 'error'); return; }
+    if (!chk.ok) { toast('This file cannot be attached. Choose a real PDF, JPG, PNG or WebP file up to 512 KB.', 7000, 'error'); return; }
     if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast('Browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
     _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: chk.mime });
     _cwTab = 2; _custRender();
     toast('Attached: ' + name + ' (' + Math.round(file.size / 1024) + ' KB). Press Save to keep it.', 4000, 'success');
   };
-  reader.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
+  reader.onerror = function () { toast('Could not read the file. Choose it again, or save a new copy of it.', 5000, 'error'); };
   reader.readAsDataURL(file);
 }
 function custDocDel(did) { if (_srvCust()) { _srvDocDel(did); return; } if (!_need('edit_masters')) return; _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
@@ -489,10 +491,10 @@ function _custDocsServer() {
   }).join('');
   return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
-    '<details class="doc-more"' + (/No documents/i.test(rows) ? ' open' : '') + '><summary class="btn btn-secondary btn-sm">Add document</summary><div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
+    (/No documents/i.test(rows) ? '<div class="doc-attach">' : '<button type="button" class="btn btn-secondary btn-sm" onclick="var n=this.nextElementSibling;if(n){n.className=\x27doc-attach\x27;this.disabled=true}">Add document</button><div class="doc-attach is-off">') + '<div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
     _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
     _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-    '<button type="button" id="doc-attach" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></details></div>';
+    '<button type="button" id="doc-attach" class="btn btn-secondary" style="margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
 }
 function _custDocMsg(text) {
   _cwDocsMsg = text || '';
@@ -573,11 +575,17 @@ function _srvPlAssign(assign, plId) {
   var pl = DB.pricelists.find(function (p) { return _same(p.id, id); }); if (!pl) return;
   var cur = (Array.isArray(pl.customer_ids) ? pl.customer_ids : (pl.assignedTo != null ? [pl.assignedTo] : [])).map(String);
   var next = assign ? cur.filter(function (x) { return x !== String(cid); }).concat([String(cid)]) : cur.filter(function (x) { return x !== String(cid); });
-  MastersSrv.assignPricelist(id, next).then(function (ok) {
-    if (!ok) return;                                  // MastersSrv already told the person why
-    if (_cw && _same(_cw.id, cid)) _custRender();
-    toast(assign ? 'Pricelist assigned' : 'Unassigned');
-  });
+  function send() {
+    MastersSrv.assignPricelist(id, next).then(function (ok) {
+      if (!ok) return;                                  // MastersSrv already told the person why
+      if (_cw && _same(_cw.id, cid)) _custRender();
+      toast(assign ? 'Pricelist assigned' : 'Unassigned');
+    });
+  }
+  /* the server keeps one list per customer: say which one this takes away */
+  var had = assign && DB.pricelists.find(function (p) { return p !== pl && p.assignedTo != null && _same(p.assignedTo, cid); });
+  if (had) { askConfirm('This replaces ' + SU.qt(had.name) + ' for this customer. A customer has one pricelist at a time.', { title: 'Replace pricelist', okLabel: 'Replace' }, send); return; }
+  send();
 }
 function custAssignPl() { if (!_need('edit_masters')) return;
   _custCollect();
@@ -599,6 +607,15 @@ function custUnassignPl(plId) { if (!_need('edit_masters')) return;
   }
 }
 
+/* the quote count in the list: a popup with those quotes, each row opens the quote */
+function custQuotes(id) {
+  var c = DB.customers.find(function (x) { return _same(x.id, id); });
+  if (!c || typeof drillList !== 'function') return;
+  var list = SU.customerQuotes(DB, c);
+  drillList('Quotes of ' + c.name, [['Quote'], ['Date'], ['Status']], list.map(function (q) {
+    return { id: q.id, open: 'openQuote', cells: [Safe.esc(q.qno || q.id), Safe.esc(q.date ? fmtDate(q.date) : '—'), Safe.esc(q.status || '')] };
+  }), 'Open the Quotes page to see them.');
+}
 /* "New quote for this customer" */
 function useCustomer(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
@@ -657,7 +674,7 @@ function _srvActErr(e, id) {
 function archiveCustomer(id) {
   if (!_need('edit_masters')) return;
   var c = SrvCustomers.find(id); if (!c) return;
-  askConfirm('Archive customer ' + SU.qt(c.name) + '? A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.', { title: 'Archive customer', okLabel: 'Archive customer' }, function () {
+  askConfirm('Archive customer ' + SU.qt(c.name) + '? ' + (_qN(c) > 0 ? 'A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.' : 'It is hidden from the list and the customer pickers, and you can restore it later.'),{ title: 'Archive customer', okLabel: 'Archive customer' }, function () {
     Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast('Customer archived'); }, function (e) { _srvActErr(e, id); });
   });
 }

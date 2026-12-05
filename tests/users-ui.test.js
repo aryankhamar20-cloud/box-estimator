@@ -671,7 +671,7 @@ t('screen: companies page - list with user counts, add (empty), rename, duplicat
     ok(/Mock Solar Pvt Ltd/.test(h) && /Mock Power Co/.test(h) && /3 users/.test(h) && /2 users/.test(h), h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
     ok(/Current/.test(h), 'current company marked'); ok(/Switch/.test(h));
     E.run('openAddCompanyForm()'); ok(/starts empty/.test(E.dlg()));
-    E.field('cof-name', ''); E.run('moOk()'); ok(/name required/i.test(E.text('co-err')));
+    E.field('cof-name', ''); E.run('moOk()'); ok(/Type the company name/.test(E.text('co-err')));
     E.field('cof-name', 'mock power co'); E.run('moOk()');
     return waitFor(function () { return /already exists/.test(E.text('co-err')); }, '409 sentence');
   }).then(function () {

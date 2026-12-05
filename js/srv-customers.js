@@ -151,7 +151,7 @@
   }
   function setActive(id, active) {
     var cur = find(id);
-    if (!cur) return Promise.reject(new Error('Customer not found.'));
+    if (!cur) return Promise.reject(new Error('That customer is not in the list any more, so nothing was saved. Reload the page.'));
     return Store().save('customers', { id: cur.id, _v: cur._v, is_active: !!active }, { quiet: true }).then(function (row) { return cacheSet(fromServer(row)); });
   }
   function reloadOne(id) {
@@ -199,7 +199,7 @@
       if (res.ok) return o.blob ? res.blob().then(function (b) { return { blob: b, type: res.headers.get('content-type') || '' }; }) : res.text().then(function (t) { return t ? JSON.parse(t) : null; });
       return res.text().then(function (t) {
         var data = null; try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
-        var msg = isObj(data) && typeof data.error === 'string' ? data.error : (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Request failed.');
+        var msg = isObj(data) && typeof data.error === 'string' ? data.error : (res.status >= 500 ? 'The server had a problem. Reload and check whether it was saved, then try again. If it happens again, tell your administrator.' : 'Request failed.');
         var e = new st.ApiError(res.status, msg, { body: data, code: isObj(data) && typeof data.code === 'string' ? data.code : '', write: write, fields: isObj(data) && isObj(data.fields) ? data.fields : null });
         e.kind = res.status === 400 || res.status === 422 ? 'validation' : res.status === 401 ? 'unauth' : res.status === 403 ? 'forbidden' : res.status === 404 ? 'notfound' : res.status === 409 ? 'conflict' : res.status >= 500 ? 'server' : 'api';
         if (res.status === 413) { e.kind = 'validation'; e.message = 'The file is too big. The limit is 5 MB.'; }
@@ -252,7 +252,7 @@
   /* { text, fields: {serverKey: message}, stale: bool, dup: bool } from any error of the calls above */
   function explain(e) {
     var st = Store();
-    var out = { text: st ? st.messageFor(e) : String(e && e.message || 'Something went wrong.'), fields: {}, stale: !!(e && e.kind === 'stale'), dup: !!(e && e.status === 409 && e.code === 'exists'), kind: e && e.kind };
+    var out = { text: st ? st.messageFor(e) : String(e && e.message || 'The action did not finish. Reload, check the record, then try again.'), fields: {}, stale: !!(e && e.kind === 'stale'), dup: !!(e && e.status === 409 && e.code === 'exists'), kind: e && e.kind };
     if (e && isObj(e.fields)) Object.keys(e.fields).forEach(function (k) { out.fields[k] = String(e.fields[k]); });
     if (out.dup && !out.fields.gstin) out.fields.gstin = out.text;
     return out;

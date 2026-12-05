@@ -48,9 +48,10 @@ return function (Router $r): void {
         foreach (['customer_type' => 60, 'industry' => 60, 'phone' => 40, 'phone2' => 40, 'website' => 200,
                   'city' => 80, 'state' => 60, 'pin' => 12, 'country' => 60, 'gst_type' => 40, 'pay_terms' => 120, 'rating' => 4, 'priority' => 12,
                   'source' => 60, 'salesperson' => 120, 'bank_name' => 120, 'bank_account' => 40, 'ifsc' => 20] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = $try($k, fn () => V::name($body[$k], $k, $max, false)); }
+            $label = ['pin' => 'PIN code', 'phone2' => 'Second phone', 'gst_type' => 'GST type', 'pay_terms' => 'Payment terms', 'ifsc' => 'IFSC'][$k] ?? ucfirst(str_replace('_', ' ', $k));
+            if (array_key_exists($k, $body)) { $set[$k] = $try($k, fn () => V::name($body[$k], $label, $max, false)); }
         }
-        if (array_key_exists('address', $body))      { $set['address'] = $try('address', fn () => V::text($body['address'], 'address', 400, false)); }
+        if (array_key_exists('address', $body))      { $set['address'] = $try('address', fn () => V::text($body['address'], 'Address', 400, false)); }
         if (array_key_exists('email', $body))        { $set['email'] = $try('email', fn () => ($body['email'] === null || $body['email'] === '') ? '' : V::email($body['email']), 'That email does not look right.'); }
         if (array_key_exists('gstin', $body))        { $set['gstin'] = $try('gstin', fn () => V::gstin($body['gstin']), 'That GSTIN does not look right.'); }
         if (array_key_exists('pan', $body))          { $set['pan'] = $try('pan', fn () => V::pan($body['pan']), 'That PAN does not look right.'); }

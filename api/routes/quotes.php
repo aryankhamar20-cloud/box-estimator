@@ -55,10 +55,10 @@ return function (Router $r): void {
             $out['qno'] = V::in('qno', fn () => V::name($q['qno'], 'Quote number', 40));
         }
         foreach (['title' => 200, 'customer_name' => 200, 'project' => 200, 'site' => 200] as $k => $max) {
-            if (array_key_exists($k, $q)) { $out[$k] = V::name($q[$k], $k, $max, false); }
+            if (array_key_exists($k, $q)) { $out[$k] = V::name($q[$k], ucfirst(str_replace('_', ' ', $k)), $max, false); }
         }
         foreach (['terms' => 600, 'delivery' => 200, 'validity' => 60, 'note' => 600] as $k => $max) {
-            if (array_key_exists($k, $q)) { $out[$k] = V::text($q[$k], $k, $max); }
+            if (array_key_exists($k, $q)) { $out[$k] = V::text($q[$k], ucfirst($k), $max); }
         }
         if (array_key_exists('customer_id', $q))  { $out['customer_id'] = V::idOrNull($q['customer_id'], 'Customer'); }
         if (array_key_exists('pricelist_id', $q)) { $out['pricelist_id'] = V::idOrNull($q['pricelist_id'], 'Pricelist'); }

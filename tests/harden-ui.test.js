@@ -287,7 +287,7 @@ t('Store sentences: session ended, forbidden, company changed', async function (
   eq([forb.kind, forb.status, forb.message, forb.shown], ['forbidden', 403, 'Only an administrator can do that.', 'Only an administrator can do that.'], 'forbidden');
   ok(E.run('CURRENT_USER') !== null, 'a 403 does not sign anyone out');
   /* a 403 with no sentence at all gets the plain one */
-  eq(E.run('Store.messageFor({status: 403, kind: "forbidden", message: ""})'), 'You are not allowed to do this.');
+  eq(E.run('Store.messageFor({status: 403, kind: "forbidden", message: ""})'), 'Your role does not allow this. Ask an administrator to do it or to give you access.');
   /* company changed: another tab switched; the sentence is the server's, kind company, the page offers Reload */
   E.hook = function (u, i) { if (/customers/.test(u)) { i.headers = Object.assign({}, i.headers, { 'X-Estimator-Company': '2' }); } return i; };
   var co = await E.run('Store.list("customers")').then(function () { return null; }, function (e) { return { kind: e.kind, status: e.status, code: e.code, shown: E.ctx.Store.messageFor(e) }; });

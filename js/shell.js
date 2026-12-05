@@ -43,9 +43,9 @@
     { id: 'masters',   name: 'Products & Boxes', run: function () { go('masters'); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },
     { id: 'activity',  name: 'Activity Log',    run: function () { if (typeof showActivityLog === 'function') showActivityLog(); } },
-    { id: 'users',     name: 'Users',           run: function () { go('users'); } },
-    { id: 'companies', name: 'Companies',       run: function () { go('companies'); } },
     { id: 'profile',   name: 'Company Profile', run: function () { go('profile'); } },
+    { id: 'companies', name: 'Companies',       run: function () { go('companies'); } },
+    { id: 'users',     name: 'Users',           run: function () { go('users'); } },
     { id: 'settings',  name: 'Settings',        run: function () { go('settings'); } },
     { id: 'help',      name: 'Documentation',   run: function () { if (typeof showHowTo === 'function') showHowTo(); } }
   ];

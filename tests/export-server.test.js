@@ -416,7 +416,7 @@ t('errors: 401 ends the session, 403, 429 with the wait, 500, 503, network, wron
   // network down
   var realFetch = E.ctx.fetch;
   E.ctx.fetch = function () { return Promise.reject(new TypeError('failed')); };
-  await E.run('ExportSrv.run("customers")'); ok(/Cannot reach the server/.test(E.status()), 'network: ' + E.status());
+  await E.run('ExportSrv.run("customers")'); ok(/server cannot be reached/.test(E.status()), 'network: ' + E.status());
   // a proxy answers HTML with 200
   E.ctx.fetch = function () { return Promise.resolve(new Response('<html><script>alert(1)</script></html>', { status: 200, headers: { 'content-type': 'text/html' } })); };
   await E.run('ExportSrv.run("customers")'); ok(/cannot save/.test(E.status()), 'html: ' + E.status());

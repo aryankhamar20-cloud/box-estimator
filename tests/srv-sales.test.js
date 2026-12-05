@@ -564,7 +564,7 @@ t('failures: a server error keeps the estimate and says nothing was saved (no "s
   await mockPost('fail', { path: 'quotes', method: 'POST', status: 503, times: 1 });
   m.run('saveQuote()');
   await waitFor(function () { return m.toasts().some(function (x) { return /server had a problem/i.test(x); }); }, 'error toast');
-  ok(!m.toasts().some(function (x) { return /saved/.test(x); }), 'a "saved" toast after a failure');
+  ok(!m.toasts().some(function (x) { return /saved/.test(x) && !/server had a problem/i.test(x); }), 'a "saved" toast after a failure');
   eq(m.run('BLD._origId === undefined'), true); eq(m.run('_bldDirty()'), true, 'still unsaved');
   eq(M.state().data[1].quotes.length, 0);
   // a double click: one request, one quote
@@ -579,7 +579,7 @@ t('failures: a server error keeps the estimate and says nothing was saved (no "s
   await mockPost('fail', { path: 'quotes', method: 'PUT', status: 500, times: 1 });
   m.hook = function (url, init) { if (init && init.method === 'PUT' && /quotes\//.test(url)) { init = Object.assign({}, init); init.headers = Object.assign({}, init.headers, { 'x-mock-fail': 'network' }); } return init; };
   m.run('saveQuote()');
-  await waitFor(function () { return m.toasts().some(function (x) { return /Cannot reach the server/i.test(x); }); }, 'offline sentence');
+  await waitFor(function () { return m.toasts().some(function (x) { return /server cannot be reached/i.test(x); }); }, 'offline sentence');
   eq(m.run('_bldDirty()'), true);
 });
 
@@ -684,7 +684,7 @@ t('names with < > " (the database refuses them in title, customer, project, site
   var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
   await sleep(100); var n0 = await writes();
   var cases = [['title', 'BLD.title = "a<b"', /Title cannot contain/], ['project', 'BLD.title = "ok"; BLD.project = "p\\"q"', /Project cannot contain/], ['site', 'BLD.project = ""; BLD.site = "s>t"', /Site address cannot contain/],
-    ['bom', 'BLD.site = ""; BLD.boms[0].name = "x<y"', /BOM name .* cannot contain/], ['note', 'BLD.boms[0].name = "Box"; BLD.boms[0].items[0].note = "n<m"', /row note .* cannot contain/]];
+    ['bom', 'BLD.site = ""; BLD.boms[0].name = "x<y"', /BOM name .* cannot contain/], ['note', 'BLD.boms[0].name = "Box"; BLD.boms[0].items[0].note = "n<m"', /row 1: remove < > or " from the note/]];
   for (var i = 0; i < cases.length; i++) {
     m.toasts().length = 0;
     m.run(cases[i][1]); m.run('saveQuote()'); await sleep(120);
@@ -692,7 +692,7 @@ t('names with < > " (the database refuses them in title, customer, project, site
   }
   eq(await writes(), n0, 'not one write request');
   m.run('BLD.boms[0].items[0].note = ""; BLD.date = "2001-01-01"'); m.run('saveQuote()'); await sleep(120);
-  ok(m.toasts().some(function (x) { return /quote date looks wrong/i.test(x); }));
+  ok(m.toasts().some(function (x) { return /quote date .* is not allowed/i.test(x); }));
   eq(await writes(), n0);
   // the server itself says the same when the screen is bypassed
   m.run('BLD.date = ""; BLD.title = "ok"');
@@ -721,7 +721,7 @@ t('validation before a request: the screen keeps numbers inside what the databas
   ok(m.toasts().some(function (x) { return /quote number can use letters/i.test(x); }));
   eq(await writes(), n0, 'no request for a bad number');
   m.run('BLD.qno = ""; BLD.boms[0].items[0].note = "' + new Array(302).join('n') + '"'); m.run('saveQuote()'); await sleep(150);
-  ok(m.toasts().some(function (x) { return /row note.*too long/i.test(x); }));
+  ok(m.toasts().some(function (x) { return /row \d+: the note is too long/i.test(x); }));
   eq(await writes(), n0);
 });
 

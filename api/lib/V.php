@@ -50,7 +50,7 @@ final class V
         $ok = (is_int($v) && $v >= 1 && $v <= 999999999999999999)
             || (is_string($v) && preg_match('/^[1-9]\d{0,17}\z/', $v) === 1);
         if (!$ok) {
-            throw new InvalidArgumentException("{$label} id must be a whole number");
+            throw new InvalidArgumentException("The {$label} chosen is not valid, so nothing was saved. Reload the page and choose it again.");
         }
         return (int) $v;
     }
@@ -101,13 +101,13 @@ final class V
             return '';
         }
         if (mb_strlen($t) > $max) {
-            throw new InvalidArgumentException("{$label} is too long ({$max} characters maximum)");
+            throw new InvalidArgumentException("{$label} is too long. Shorten it to {$max} characters or fewer.");
         }
         if (preg_match('/[\x00-\x1F\x7F]/', $t) === 1) {
-            throw new InvalidArgumentException("{$label} contains a character that is not allowed");
+            throw new InvalidArgumentException("{$label} has a hidden character. Delete the text and type it again.");
         }
         if (preg_match('/[<>"]/', $t) === 1) {
-            throw new InvalidArgumentException("{$label} cannot contain < > or \" characters");
+            throw new InvalidArgumentException("{$label} cannot contain < > or \" characters. Remove them, then save again.");
         }
         return $t;
     }
@@ -129,10 +129,10 @@ final class V
             throw new InvalidArgumentException("{$label} cannot be empty");
         }
         if (mb_strlen($t) > $max) {
-            throw new InvalidArgumentException("{$label} is too long ({$max} characters maximum)");
+            throw new InvalidArgumentException("{$label} is too long. Shorten it to {$max} characters or fewer.");
         }
         if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $t) === 1) {
-            throw new InvalidArgumentException("{$label} contains a character that is not allowed");
+            throw new InvalidArgumentException("{$label} has a hidden character. Delete the text and type it again.");
         }
         return $t;
     }

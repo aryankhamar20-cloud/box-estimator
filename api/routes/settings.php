@@ -63,13 +63,15 @@ return function (Router $r): void {
         $set = [];
         foreach (['legal_name' => 160, 'tagline' => 200, 'address' => 400, 'city' => 80, 'state' => 60, 'pin' => 12, 'phone' => 40,
                   'website' => 200, 'bank_name' => 120, 'bank_account' => 40, 'ifsc' => 20, 'upi' => 80] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::name($body[$k], $k, $max, false)); }
+            $label = ['pin' => 'PIN code', 'ifsc' => 'IFSC', 'upi' => 'UPI ID'][$k] ?? ucfirst(str_replace('_', ' ', $k));
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::name($body[$k], $label, $max, false)); }
         }
         if (array_key_exists('email', $body)) {
             $set['email'] = V::in('email', fn () => $body['email'] === '' || $body['email'] === null ? '' : V::email($body['email']));
         }
         foreach (['terms_default' => 600, 'delivery_default' => 200, 'validity_default' => 60, 'note_default' => 600] as $k => $max) {
-            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::text($body[$k], $k, $max)); }
+            $label = ['terms_default' => 'Default terms', 'delivery_default' => 'Default delivery', 'validity_default' => 'Default validity', 'note_default' => 'Default note'][$k];
+            if (array_key_exists($k, $body)) { $set[$k] = V::in($k, fn () => V::text($body[$k], $label, $max)); }
         }
         if (array_key_exists('gstin', $body))            { $set['gstin'] = V::in('gstin', fn () => V::gstin($body['gstin'])); }
         if (array_key_exists('pan', $body))              { $set['pan'] = V::in('pan', fn () => V::pan($body['pan'])); }

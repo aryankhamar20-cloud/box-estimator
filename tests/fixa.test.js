@@ -259,7 +259,8 @@ t('received quantity: decimals for metres, whole numbers for nos, never above or
   E.run('setPurRcvd(701, 1, "14.5")'); eq(E.run('DB.purchases[0].items[1].rcvd'), 15, 'nos are whole');
   clearToasts(E);
   E.run('setPurRcvd(701, 0, "99")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'refused, nothing changes'); ok(/more than the 20 ordered.*Nothing was recorded/.test(lastToast(E)), lastToast(E));
-  E.run('setPurRcvd(701, 0, "-2")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 0);
+  E.run('setPurRcvd(701, 0, "-2")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'negative refused, nothing changes');
+  E.run('setPurRcvd(701, 0, "0")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 0);
   /* step attributes are set after the page is drawn (no template edit) */
   var a = E.makeEl('r0'); a.dataset = { id: '701', ii: '0' }; var b = E.makeEl('r1'); b.dataset = { id: '701', ii: '1' };
   E.ctx.document.querySelectorAll = function (sel) { return sel === 'input[data-ii]' ? [a, b] : []; };

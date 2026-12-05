@@ -793,7 +793,7 @@ t('rollback: when the Sales normaliser throws, the import fails and the previous
   env.run('moOk()');
   env.run('_normaliseSalesData = __norm;');
   assert.strictEqual(snapshot(env), before);
-  assert.ok(env.toasts.some(function (m) { return /Import failed \(boom\)/.test(m); }), env.toasts.join('|'));
+  assert.ok(env.toasts.some(function (m) { return /Import failed/.test(m) && /restored/.test(m); }), env.toasts.join('|'));
 });
 t('a restore round trip (export -> import into an empty company) keeps everything', function () {
   env.reset(); doImport(env, backupOf(salesDb()));
@@ -1205,7 +1205,7 @@ t('safety copy: removed after a successful import, kept out of the browser when 
   env.reset(); openUp(env); doImport(env, profileBackup()); env.sb.__store[SAFE] = 'stale copy';
   importText(env, JSON.stringify(profileBackup()));
   env.run('var __n = _normaliseSalesData, __c = 0; _normaliseSalesData = function () { if (++__c === 1) throw new Error("boom"); return __n(); };'); env.run('moOk()'); env.run('_normaliseSalesData = __n;');
-  assert.ok(env.toasts.some(function (m) { return /Import failed \(boom\)/.test(m); }));
+  assert.ok(env.toasts.some(function (m) { return /Import failed/.test(m); }));
   assert.strictEqual(env.sb.__store[SAFE], undefined, 'rolled back: the copy equals what is live, it is not kept');
   /* the CSV import goes through the same path */
   env.reset(); openUp(env); env.run("DB.brands=[{id:'b1',n:'A',cat:'Primary',on:1}]; DB.products=[]; DB.product_cats=[]; DB.units=['Nos'];");

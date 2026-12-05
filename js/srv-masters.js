@@ -333,10 +333,18 @@
   MS.profileExtras = function () {
     function fld(label, id, val, handler, ph) { return Safe.raw(pFld(label, id, val, handler, ph)); }       /* REVIEW triaged: pFld() escapes every value; the label is a constant */
     var gst = Safe.raw('<label class="flex ic g2"><input type="checkbox" class="form-check-input" id="co-gst-on"' + (CO.gstDefaultOn ? ' checked' : '') + ' onchange="syncCOFromForm()"> <span>GST is ticked by default on new quotes</span></label>');   /* constants only */
+    /* State is a known set: the same list the customer form uses. A stored value that is not in the list stays selectable, so saving never loses it. */
+    function stateFld() {
+      var list = typeof ML === 'object' && ML && ML.indiaStates;
+      if (!list) return fld('State', 'co-state', CO.state, 'CO.state=this.value', 'e.g. Gujarat');
+      var v = String(CO.state || ''), opts = v && list.indexOf(v) < 0 ? [v].concat(list) : list;
+      return Safe.raw('<div><label class="form-label" for="co-state">State</label><select id="co-state" onchange="syncCOFromForm()"><option value="">Select state...</option>' +
+        opts.map(function (s) { return '<option value="' + Safe.esc(s) + '"' + (s === v ? ' selected' : '') + '>' + Safe.esc(s) + '</option>'; }).join('') + '</select></div>');
+    }
     return Safe.html`<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
       <div class="gr2 g2">${fld('Purchase Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
       ${gst}
-      <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${fld('State', 'co-state', CO.state, 'CO.state=this.value', 'e.g. Gujarat')}</div>
+      <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${stateFld()}</div>
       ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', '363421')}
       </div></div>`;
   };

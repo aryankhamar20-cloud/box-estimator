@@ -75,7 +75,7 @@
     if (e && e.kind === 'ratelimit') return (e.message && e.message !== 'Request failed.') ? e.message : 'Too many exports. Try again in ' + (e.retryAfter || 60) + ' seconds.';
     if (e && e.kind === 'unauth') return 'Your session has ended. Sign in again.';
     if (e && e.kind === 'local') return e.message;
-    return st ? st.messageFor(e) : String(e && e.message || 'Something went wrong.');
+    return st ? st.messageFor(e) : String(e && e.message || 'The action did not finish. Reload, check the record, then try again.');
   }
 
   /* ── the request ──────────────────────────────────────────────────── */
@@ -116,7 +116,7 @@
         done();
         return res.text().then(function (t) {
           var data = null; try { data = t ? JSON.parse(t) : null; } catch (x) { data = null; }
-          var msg = isObj(data) && typeof data.error === 'string' ? data.error : (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'Request failed.');
+          var msg = isObj(data) && typeof data.error === 'string' ? data.error : (res.status >= 500 ? 'The server had a problem. Reload and check whether it was saved, then try again. If it happens again, tell your administrator.' : 'Request failed.');
           var ra = parseInt(res.headers.get('retry-after'), 10);
           throw apiError(res.status, msg, { body: null, code: isObj(data) && typeof data.code === 'string' ? data.code : '', write: false, retryAfter: ra > 0 ? ra : undefined });
         });

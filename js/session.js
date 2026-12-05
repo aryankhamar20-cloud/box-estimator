@@ -884,7 +884,7 @@
   function serverCompanySave() {
     var name = (($('cof-name') || {}).value || '').trim();
     inlineErr('co-err', '');
-    if (!name) return inlineErr('co-err', 'Company name required.');
+    if (!name) return inlineErr('co-err', 'Type the company name, then press Save.');
     if (/[<>"]/.test(name)) return inlineErr('co-err', 'The name cannot contain < > or ".');
     var id = window._srvCoId, rec = id ? { id: numId(id), name: name } : { name: name };
     Store.guard('save-company', function () {
@@ -898,7 +898,7 @@
   function serverArchiveCompany(cid) {
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can archive a company.', 'warning'); return; }
     var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c || c.archived) return;
-    if (COMPANIES.filter(function (x) { return !x.archived; }).length <= 1) { toast('The last active company cannot be archived.', 'warning'); return; }
+    if (COMPANIES.filter(function (x) { return !x.archived; }).length <= 1) { toast('This is the last active company, so it was not archived. Create or restore another one first.', 'warning'); return; }
     var n = typeof c.members === 'number' ? c.members : null;
     askConfirm('Archive "' + c.name + '"?\nNobody can open it until you restore it. Its quotes, customers, prices and settings are kept' + (n !== null ? ', and its ' + n + ' user' + (n === 1 ? '' : 's') + ' keep their access for when it is restored' : '') + '.',
       { title: 'Archive company', okLabel: 'Archive company', danger: true }, function () {

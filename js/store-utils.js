@@ -1082,7 +1082,7 @@
         var base = opts.currentMasterIssues || {};
         (vr.errors || []).forEach(function (e) { var s = U.issueText(e); if (!base[s]) warnings.push('Check: ' + s); });
         (vr.warnings || []).forEach(function (e) { var s = U.issueText(e); if (!base[s]) warnings.push('Check: ' + s); });
-      } catch (e) { warnings.push('Master data check could not run: ' + e.message); }
+      } catch (e) { warnings.push('Master data check could not run. Reload the page and import the file again.'); }
     }
     var counts = {};
     ['brands', 'products', 'boms', 'pricelists', 'customers', 'quotes', 'purchases'].forEach(function (k) { counts[k] = db[k].length; });

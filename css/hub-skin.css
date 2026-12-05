@@ -425,8 +425,7 @@ body.no-info .o_info_btn { display: none; }
 .o_form_statusbar.wiz { justify-content: flex-end; }
 .s1-grid .sh .tx-xs { display: none; }
 /* one Save and one Print per step; nothing to mark up or print before a box is added */
-body:has(.s4-card) #tbar-acts > :is([onclick^="saveQuote"], [onclick^="printWithBOMSelector"]),
-body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimizer"], [onclick^="printWithBOMSelector"]) { display: none; }
+body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimizer"], [onclick^="printWithBOMSelector"]), body:has(.s1-grid .ad-list:empty) #tbar-acts > .tb-exp { display: none; }
 /* words and numbers never break in the middle; row numbers stay on one line */
 #cnt table.bom-t td.bom-row-no { white-space: nowrap; }
 #cnt .s4-card table :is(th, td) { overflow-wrap: normal; word-break: normal; }
@@ -566,8 +565,8 @@ details.adv > summary { display: inline-flex; margin-block: 8px; cursor: pointer
 @media (min-width: 768px) { .tbar-acts button[onclick="showActivityLog()"] { display: none; } }   /* the clock icon in the top bar does the same */
 
 /* 1024px: nothing is cut, nothing overlaps */
-details.doc-more > summary, details.cost-bd > summary { cursor: pointer; }
-details.doc-more > summary { display: inline-flex; list-style: none; }
+details.cost-bd > summary { cursor: pointer; }
+.doc-attach.is-off { display: none !important; }
 #cnt table.bom-t td.bom-sell { white-space: nowrap; }
 @media (min-width: 768px) and (max-width: 1199.98px) {
   .o_nav_entry, .o-nav-btn { padding-inline: 5px; }
@@ -595,3 +594,109 @@ details.doc-more > summary { display: inline-flex; list-style: none; }
 .sum .step-foot-grp, .bld-grid-2col .step-foot-grp { flex-wrap: wrap; max-width: 100%; justify-content: flex-end; }
 @media (min-width: 992px) and (max-width: 1199.98px) { .bld-grid-2col .step-foot { flex-wrap: wrap; } }
 @media (min-width: 992px) and (max-width: 1199.98px) { .sum .br-row, .sum .br-r .br-bar, .bld-grid-2col .br-r .br-bar { display: none; } }   /* narrow side panel: the names stay whole */
+
+/* 16: one Export button in the title line; 17: figures open their records */
+.tb-exp { position: relative; }
+.tb-exp > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tb-exp > summary::-webkit-details-marker { display: none; }
+.tb-exp-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 4px; min-width: 190px; padding: 6px; background: var(--hs-bg, #fff); border: 1px solid var(--o-border, #d1d1d6); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.tb-exp-pop .btn { justify-content: flex-start; white-space: nowrap; }
+details.adv > summary { display: none; }
+.drillable { cursor: pointer; }
+.drill { max-height: 60vh; overflow: auto; }
+.drill tbody tr[role=link] { cursor: pointer; }
+/* 1024px: the top menu never runs under the icons, even with a long company name */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .o_menu_sections .o_nav_entry, .o_menu_sections button { font-size: 13px; padding-inline: 4px; }
+  .o_menu_systray .o_navbar_btn.hd-btn, .o_menu_systray > div.o-hide-m button { min-width: 30px; width: 30px; padding-inline: 0; }
+  .o_menu_systray > div.o-hide-m { width: 30px; }
+  .o_menu_systray > div:nth-last-child(2), .o_menu_systray > div:nth-last-child(2) button { max-width: 104px; }
+  .o_menu_systray > div:nth-last-child(2) * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+}
+/* 1024px: each list toolbar stays on one line */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt input#q-search[type=search] { max-width: 220px; }
+  .pl-filters { flex-wrap: nowrap; gap: 6px; padding-inline: 8px; }
+  .pl-filters > #pl-search { flex: 1 1 0; min-width: 80px; }
+  .pl-filters > select { flex: 0 1 126px; min-width: 96px; }
+  .pl-filters > .pl-pn { flex: 0 0 60px; width: 60px; }
+  .pl-filters > :is(.pl-rl, .pl-seg, button) { flex: 0 0 auto; white-space: nowrap; }
+  .pm-bar { flex-wrap: nowrap !important; }
+  .pm-bar #pmx-filter { flex: 0 1 200px; min-width: 120px; }
+  .pm-bar label { white-space: nowrap; }
+  .pm-bar #pmx-stats { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pm-bar .pm-pct { display: none; }
+}
+
+/* Dialog and form boxes sized to their content (css/components.css gives every field width:100% at zero specificity) */
+@media (min-width: 768px) {
+  .mo-bx .mo-field-val > :is(input:not([type=checkbox]):not([type=radio]), select), .mo-bx .mo-field-val > .srv-pw-row,
+  .mo-bx .form-label + :is(input, select), .mo-bx #gg-new { max-width: 360px; }
+  .mo-bx :is(#cof-qpfx, #c-pin, #cpl-mk, #cpl-disc, #nu-name) { max-width: 96px; }
+  .mo-bx :is(#c-ifsc, #c-pan, #c-credit, #ap-v, #np-unit, #np-size, #epl-status, #spl-from, #spl-to, #epl-from, #epl-to, .ep-in, .np-pr) { max-width: 160px; }
+  .mo-bx :is(#c-phone, #c-phone2, #cof-phone) { max-width: 180px; }
+  .mo-bx :is(#c-gstin, #cof-gstin, #c-city, #c-state, #c-country, #c-type, #c-industry, #c-gsttype, #c-rating, #c-priority, #c-source, #c-bank, #doc-type,
+    #u-role, #ua-role, #ue-role, #np-cat, #np-newcat, #nb-cat, #nc-name, #dc-target, #bb-cat, #st-cat, #spl-type, #epl-type) { max-width: 240px; }
+  .mo-bx #u-pin { max-width: 240px; }
+  .mo-bx :is(#cp-cur, #cp-new, #cp-new2) { max-width: 280px; }
+  #co-pin, #co-popfx, #co-maxdisc { max-width: 110px; }
+  #co-pan { max-width: 170px; }
+  #co-state { max-width: 240px; }
+  #login-pin, #fr-pin, #fr-pin2 { max-width: 160px; }
+  /* two short fields on one row, label above */
+  .mo-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
+  .mo-pair .mo-field-row { flex-direction: column; gap: 0; }
+  .mo-pair .mo-field-lbl { width: auto; }
+  .mo-pair .mo-field-val { width: 100%; }
+}
+
+/* review fixes 2026-12-05: Export / Import is not a .btn, so the old header rules clipped its list and pushed its word out on phones */
+.tbar > .tbar-acts > .tb-exp { margin-left: 0; padding: 0; overflow: visible; text-indent: 0; }
+@media (max-width: 767.98px) {
+  .tbar > .tbar-acts > .tb-exp > .tb-exp-pop { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-height: 70vh; overflow-y: auto; z-index: 2000; }
+}
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .pl-filters { flex-wrap: wrap; }
+  .pl-filters > #pl-search { flex: 1 1 180px; }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .o_menu_sections .dropdown-menu button.dropdown-item { font-size: var(--hs-fs-body); padding-inline: 20px; }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .sum .br-r, .bld-grid-2col .br-r { grid-template-columns: 8px minmax(0, 1fr) auto; }   /* the bar is hidden here: the amount keeps its own width */
+  .bld-grid-2col.s3-grid { grid-template-columns: minmax(0, 1fr) 280px; }                /* the narrow side panel is for step 2 only */
+}
+@media screen and (min-width: 1200px) and (pointer: coarse) {
+  table.q-table th.w270 { width: 372px; }   /* 40px touch buttons */
+}
+/* owner: a small quantity stepper, and no text touching the edge of a box */
+#cnt .stepper, .mo-bx .stepper { height: 28px; min-height: 28px; align-items: stretch; }
+#cnt .stepper button, .mo-bx .stepper button { width: 26px; min-width: 26px; height: 26px; min-height: 26px; padding: 0; line-height: 24px; text-align: center; border-radius: 0; }
+#cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { width: 40px; min-width: 40px; height: 26px; min-height: 26px; padding: 0; text-align: center; }
+#cnt :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea), .mo-bx :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea) { padding-inline: 10px; }
+#cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { padding-inline: 0; }
+#cnt :is(input[type=number], input[inputmode=decimal], input[inputmode=numeric]), .mo-bx :is(input[type=number], input[inputmode=decimal], input[inputmode=numeric]) { text-align: center !important; }
+#cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { padding-block: 0 !important; margin: 0; border-radius: 0 !important; line-height: normal; font-size: 14px; box-shadow: none; appearance: textfield; -moz-appearance: textfield; }
+#cnt .stepper input[type=number]::-webkit-inner-spin-button, .mo-bx .stepper input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* long brand / product names end with an ellipsis (the full name is in the tooltip) */
+#mpanel td.mc-nm input { text-overflow: ellipsis; }
+/* step 3: Freight, Other and Discount in one aligned row, label above each box */
+#cnt .chg-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px; margin-bottom: 12px; }
+#cnt .chg-row .form-label { display: block; margin-bottom: 4px; }
+#cnt .chg-row input[type=number] { width: 112px; }
+#cnt .chg-disc { display: flex; align-items: center; gap: 6px; }
+#cnt .chg-disc input[type=number] { width: 80px; }
+#cnt .chg-disc select { width: auto; max-width: 190px; }
+/* margin line in the summary: label, value and Change on one line */
+#cnt .mg-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+#cnt .mg-line > .tx-m { font-size: 13px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#cnt .mg-line .btn { height: 28px; min-height: 28px; padding: 0 8px; }
+/* about 1024px: title, steps, Save and Export stay on one line */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  #tbar-wrap { flex-wrap: nowrap; column-gap: 8px; }
+  #tbar-wrap > .tbar-info { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  #tbar-wrap > #tbar-steps { flex: 0 1 auto; min-width: 0; margin-left: 0; }
+  #tbar-steps .o_form_statusbar button, #tbar-steps .o_form_statusbar [class*=step] { font-size: 13px; padding-inline: 10px; }
+  #tbar-wrap > #tbar-acts { flex: 0 0 auto; margin-left: 0; }
+  #tbar-wrap .tbar-info .tbt, #tbar-wrap .tbar-info #autosave-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

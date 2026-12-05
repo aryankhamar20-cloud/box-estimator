@@ -58,7 +58,7 @@ function commit(mutateFn, undoFn, what) {
   catch (e) {
     undo();
     console.error('change failed:', e);
-    if (typeof toast === 'function') toast('Could not apply the change: ' + (e && e.message ? e.message : e), 6000, 'error');
+    if (typeof toast === 'function') toast('The change was not applied (' + (e && e.message ? e.message : e) + '). Reload the page and make it again.', 6000, 'error');
     return false;
   }
   if (persistDB()) return true;
@@ -326,7 +326,7 @@ function persistDB() {
     return true;
   } catch (e) {
     console.error('persistDB failed:', e);
-    _oneToast('p', 'Save failed: ' + (e && e.message), 'error');
+    _oneToast('p', 'Not saved in this browser (' + (e && e.message) + '). Keep this tab open, download a backup in Settings, then tell your administrator.', 'error');
     _lastPersistOk = false;
     return false;
   }
@@ -541,7 +541,7 @@ function importDataJSON() {
     if (f.size > SU.MAX_IMPORT_BYTES) { _showImportReport('Import blocked', ['File is ' + (f.size / 1048576).toFixed(1) + ' MB; the limit is 10 MB.'], [], null); return; }
     var r = new FileReader();
     r.onload = function (ev) { processImportText(String(ev.target.result || ''), f.name); };
-    r.onerror = function () { toast('Could not read the file.', 5000, 'error'); };
+    r.onerror = function () { toast('Could not read the file. Choose it again, or save a new copy of it.', 5000, 'error'); };
     r.readAsText(f);
   };
   inp.click();
@@ -661,8 +661,9 @@ function _applyImportNow(data, fname) {
       dropSafetyCopy();
     } catch (e2) { restored = false; console.error('rollback failed:', e2); }
     closeMo();
-    toast(restored ? 'Import failed (' + err.message + '). Your previous data was restored.'
-                   : 'Import failed (' + err.message + ') and the previous data could not be re-applied. Do not close this tab: restore from the file BoxEstimator_before-import that was just downloaded.', 12000, 'error');
+    console.error('import failed:', err);
+    toast(restored ? 'Import failed: the data in this file could not be loaded. Your previous data was restored. Check the file and import it again.'
+                   : 'Import failed: the data in this file could not be loaded, and the previous data could not be re-applied. Do not close this tab: restore from the file BoxEstimator_before-import that was just downloaded.', 12000, 'error');
     return;
   }
   closeMo();

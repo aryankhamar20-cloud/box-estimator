@@ -90,7 +90,7 @@
     'profile|email': 'The email address printed on documents, for example info@yourcompany.com. It is checked when you save.',
     'profile|website': 'Your website, printed in the header. Optional.',
     'profile|bank name': 'The name of your bank and branch, printed with the payment details on quotes.',
-    'account no.': 'Your bank account number (or UPI), printed on the quote footer. Customers use it to pay.',
+    'profile|account no.': 'Your bank account number (or UPI), printed on the quote footer. Customers use it to pay.',
     'ifsc code': 'The IFSC code of your bank branch, printed with your account number.',
     'city / location': 'The city (and state) of your business, for example Ahmedabad, Gujarat.',
     'upi id': 'Your UPI address for payments, for example name@bank. Printed with the bank details. Optional.',

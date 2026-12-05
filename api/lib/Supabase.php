@@ -564,7 +564,7 @@ final class Supabase
         }
         $now = self::select($table, $filters + ['select' => 'updated_at', 'limit' => '1'], $token)[0] ?? null;
         if ($now === null) {
-            throw new NotFoundError('That record no longer exists.');
+            throw new NotFoundError('That record no longer exists. Reload the list and choose another.');
         }
         if (self::sameInstant((string) ($now['updated_at'] ?? ''), $expected)) {
             throw new PermissionDenied($deniedMessage);
@@ -701,26 +701,26 @@ final class Supabase
         $own = self::publicText($message);        // the SQL function's sentence, if it is safe to show
 
         if ($code === 'PT400') { throw new InvalidArgumentException($own ?? 'That request cannot be accepted.'); }
-        if ($code === 'PT403') { throw new PermissionDenied($own ?? 'You do not have permission for that.'); }
-        if ($code === 'PT404') { throw new NotFoundError($own ?? 'That record no longer exists.'); }
+        if ($code === 'PT403') { throw new PermissionDenied($own ?? 'Your role does not allow this. Ask an administrator to do it or to give you access.'); }
+        if ($code === 'PT404') { throw new NotFoundError($own ?? 'That record no longer exists. Reload the list and choose another.'); }
         if ($code === 'PT409') { throw new ConflictError($own ?? 'That conflicts with the current state. Reload and try again.', $own !== null && stripos($own, 'deactivate') !== false ? 'in_use' : ''); }
 
         if ($status === 401 && $code !== '42501') {
             throw new AuthExpired(Session::ENDED);
         }
         if ($status === 403 || $code === '42501' || str_contains($message, 'row-level security')) {
-            throw new PermissionDenied('You do not have permission for that.');
+            throw new PermissionDenied('Your role does not allow this. Ask an administrator to do it or to give you access.');
         }
         if ($code === '23503') {
             throw str_contains($details, 'is still referenced')
                 ? new ConflictError('This record is still used elsewhere. Deactivate it instead of deleting it.', 'in_use')
-                : new ConflictError('This refers to a record that does not exist.');
+                : new ConflictError('Something chosen here no longer exists. Reload and choose it again.');
         }
         if ($code === '23505') {
-            throw new ConflictError('That already exists.', 'exists');
+            throw new ConflictError('A record with the same name or number already exists. Change it, or open the existing one.', 'exists');
         }
         if ($code === '23514' || str_starts_with($code, '22')) {
-            throw new InvalidArgumentException('A value is out of range.');
+            throw new InvalidArgumentException('One of the numbers or texts is outside the allowed limit. Correct it, then save again.');
         }
         throw new DatabaseError('Database error ' . $status . ' ' . $code . ': ' . $message, $code, $message);
     }
