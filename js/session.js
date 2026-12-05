@@ -615,8 +615,8 @@
   /* ── Users page ──────────────────────────────────────────────────── */
   function serverUsersPage() {
     loadUsers();
-    return '<div class="mod-wrap"><div class="srv-head"><div class="srv-head-t"><div class="pgt">User Management</div><div class="pgt-sub" id="srv-users-sub">People who can sign in to Box Estimator</div></div>'
-      + '<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
+    return '<div class="mod-wrap"><div class="pgt-sub mb3" id="srv-users-sub">People who can sign in to Box Estimator</div>'
+      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
       + '<div class="o_card o_card_flush" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="notice" style="margin-top:10px">Click a row to change a person\'s role or companies, reset their password or deactivate them. Users are never deleted: their quotes and history stay. '
       + 'A person who already has a MySolar 360 login keeps the same email and password here.</div></div>';

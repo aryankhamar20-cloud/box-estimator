@@ -8,7 +8,7 @@
    ever acts on rows the user cannot see.
 ═══════════════════════════════════════════════════════════════════ */
 var PL_PAGE = 200, _plLimit = PL_PAGE;      // rows shown at once (list and pivot): 2,000 products must not mean 60,000 inputs
-var _plFilter = '', _plCat = '', _plBrand = '', _plView = 'list', _plSel = new Set(), _plPriceMin = '', _plPriceMax = '', _plSortCol = 'n', _plSortDir = 1, _plShowArch = false;
+var _plFilter = '', _plCat = '', _plBrand = '', _plView = 'list', _plSel = new Set(), _plPriceMin = '', _plPriceMax = '', _plSortCol = 'n', _plSortDir = 1, _plShowArch = false, _plWarn = '';
 
 function _plBrandOk() {
   if (_plBrand && !DB.brands.some(function (b) { return _same(b.id, _plBrand); })) _plBrand = '';
@@ -30,6 +30,7 @@ function visibleProducts() {
   var list = DB.products.filter(function (p) {
     if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat).indexOf(q) < 0) return false;
     if (_plCat && !_same(_catOf(p), _plCat)) return false;
+    if (_plWarn === 'unpriced' && _plStats(p.id, brand)) return false;
     if (pmin !== null || pmax !== null) {
       var st = _plStats(p.id, brand);
       if (!st) return false;
@@ -57,18 +58,32 @@ function rPricelist() {
   var brandList = ab.slice(); var cur = brand ? gB(brand) : null; if (cur && brandList.indexOf(cur) < 0) brandList.push(cur);
   return '<div class="fin pl-page" style="max-width:1200px"><div id="pl-kpis"></div>' +
     '<div id="pl-tpls"></div>' +
-    '<div class="pl-filters flex">' +
-      '<input id="pl-search" aria-label="Search products" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" class="pl-q" autocomplete="off">' +
-      '<select aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
-      '<select aria-label="Brand" onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</select>' +
-      '<span class="tx-xs tx-m pl-rl">₹ range</span>' +
-      '<input id="pl-min" aria-label="Minimum price" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" class="pl-pn" autocomplete="off">' +
-      '<input id="pl-max" aria-label="Maximum price" placeholder="Max" value="' + Safe.esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" class="pl-pn" autocomplete="off">' +
+    lhTools('<input id="pl-search" class="lh-search" aria-label="Search products" placeholder="Search…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" autocomplete="off">' +
+      lhFilter(_plFilterCount(),
+        '<label class="lh-f">Category<select aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="lh-f">Brand<select aria-label="Brand" onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="lh-f">₹ price range<div class="lh-range"><input id="pl-min" aria-label="Minimum price" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" autocomplete="off">' +
+        '<input id="pl-max" aria-label="Maximum price" placeholder="Max" value="' + Safe.esc(_plPriceMax) + '" inputmode="decimal" oninput="plFilterInput(\'max\',this.value)" autocomplete="off"></div></div>' +
+        '<label class="lh-f only-phone">Sort by<select aria-label="Sort by" onchange="plSortSel(this.value)">' + [['n|1', 'Product A-Z'], ['n|-1', 'Product Z-A'], ['cat|1', 'Category'], ['price|-1', 'Price high to low'], ['price|1', 'Price low to high']].map(function (o) {
+          var p = o[0].split('|'); return '<option value="' + Safe.attr(o[0]) + '"' + (_plSortCol === p[0] && _plSortDir === +p[1] ? ' selected' : '') + '>' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select></label>',
+        'plClearFilters()') +
+      '<span id="pl-warn">' + _plWarnHtml() + '</span>' +
       '<div class="appl-seg pl-seg" role="group" aria-label="View"><button type="button" class="appl-seg-btn' + (_plView === 'list' ? ' on' : '') + '" aria-pressed="' + (_plView === 'list' ? 'true' : 'false') + '" onclick="plSetView(\'list\')">List</button><button type="button" class="appl-seg-btn' + (_plView === 'pivot' ? ' on' : '') + '" aria-pressed="' + (_plView === 'pivot' ? 'true' : 'false') + '" onclick="plSetView(\'pivot\')">Pivot</button></div>' +
-      '<select class="only-phone" aria-label="Sort by" onchange="plSortSel(this.value)">' + [['n|1', 'Product A-Z'], ['n|-1', 'Product Z-A'], ['cat|1', 'Category'], ['price|-1', 'Price high to low'], ['price|1', 'Price low to high']].map(function (o) {
-        var p = o[0].split('|'); return '<option value="' + Safe.attr(o[0]) + '"' + (_plSortCol === p[0] && _plSortDir === +p[1] ? ' selected' : '') + '>' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select>' +
-      '<button class="btn btn-secondary" onclick="plClearFilters()">Clear filters</button></div>' +
+      (_plView === 'pivot' ? '<button type="button" class="btn btn-secondary lh-done" onclick="plSetView(\'list\')">Done editing</button>' : '')) +
     '<div id="pl-body"></div></div>';
+}
+function _plFilterCount() { return (_plCat ? 1 : 0) + (_plBrand ? 1 : 0) + (String(_plPriceMin).trim() || String(_plPriceMax).trim() ? 1 : 0) + (_plWarn ? 1 : 0); }
+function _plWarnHtml(n) {            // n = products with no price, when the caller has already counted them
+  if (n === undefined) { var brand = _plBrandOk(); n = DB.products.filter(function (p) { return !_plStats(p.id, brand); }).length; }
+  return lhWarn([{ label: 'Products with no price', n: n, on: _plWarn === 'unpriced', code: 'plToggleWarn()' }]);
+}
+function plToggleWarn() { _plWarn = _plWarn ? '' : 'unpriced'; _plLimit = PL_PAGE; plRefresh(); }
+/* the Filter count, the warning count and the Quick actions count follow the data */
+function _plHeadRefresh(unpriced) {
+  var f = document.querySelector('.lh-flt [data-lh-toggle]'); if (f) f.textContent = lhFilterLabel(_plFilterCount());
+  var w = document.getElementById('pl-warn'); if (w) w.innerHTML = Safe.raw(_plWarnHtml(unpriced));
+  if (typeof _lhOpen !== 'undefined' && _lhOpen && typeof _lhSync === 'function') _lhSync();
+  if (typeof _qaRefresh === 'function') _qaRefresh();
 }
 /* fill the dynamic parts after the static page is in the DOM */
 function plRefresh() {
@@ -84,12 +99,8 @@ function plRefresh() {
     (DB.pricelists.length ? DB.pricelists.filter(function (pl) { return _plShowArch || pl.status !== 'archived'; }).map(function (pl) { return '<button class="btn btn-secondary" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + Safe.attr(pl.name) + '" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span class="tx-xs tx-m">None saved yet</span>') +
     (DB.pricelists.some(function (pl) { return pl.status === 'archived'; }) ? '<button type="button" class="btn btn-secondary" onclick="plToggleArch()">' + (_plShowArch ? 'Hide archived' : 'Show archived (' + Safe.num(DB.pricelists.filter(function (pl) { return pl.status === 'archived'; }).length) + ')') + '</button>' : '') +
     '<button class="btn btn-secondary" onclick="savePricelistTpl()">' + _ico('plus') + 'Save current prices</button></div>';
-  var sel = list.filter(function (p) { return _plSel.has(p.id); }).length;
-  var bulk = sel > 0 && _plView === 'list' ?'<div class="pl-bulk" role="region" aria-label="Selected products">' +
-    '<span class="pl-bulk-n">' + sel + ' selected' + (sel < _plSel.size ? ' <span class="tx-xs tx-m">(' + (_plSel.size - sel) + ' more hidden by the filters are NOT affected)</span>' : '') + '</span>' +
-    '<button class="btn btn-secondary" onclick="plBulkSetPrice()">Set price</button><button class="btn btn-secondary" onclick="plBulkExport()">Export selection</button>' +
-    '<button class="btn btn-secondary text-danger" onclick="plBulkClearPrices()">Clear prices</button><button class="btn btn-secondary" onclick="plDeselect()">Deselect</button></div>' : '';
-  body.innerHTML = bulk + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
+  _plHeadRefresh(DB.products.length - priced);
+  body.innerHTML = '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
     '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span></div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
@@ -174,7 +185,7 @@ function plFilterInput(which, val) {
 }
 function plFilterSet(which, val) { if (which === 'cat') _plCat = val; else _plBrand = val; _plLimit = PL_PAGE; plRefresh(); }
 function plSetView(v) { _plView = v; go('pricelist'); }
-function plClearFilters() { _plFilter = ''; _plCat = ''; _plBrand = ''; _plPriceMin = ''; _plPriceMax = ''; _plLimit = PL_PAGE; go('pricelist'); }
+function plClearFilters() { _plFilter = ''; _plCat = ''; _plBrand = ''; _plPriceMin = ''; _plPriceMax = ''; _plWarn = ''; _plLimit = PL_PAGE; go('pricelist'); }
 function plSortSel(v) { var p = String(v).split('|'); if (['n', 'cat', 'price'].indexOf(p[0]) < 0) return; _plSortCol = p[0]; _plSortDir = +p[1] === -1 ? -1 : 1; plRefresh(); }
 function plSort(col) {
   if (['n', 'cat', 'price', 'min', 'max'].indexOf(col) < 0) return;

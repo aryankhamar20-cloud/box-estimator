@@ -32,10 +32,8 @@ function rManageCompanies() {
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
-    +'<div class="flex ic jb mb4">'
-      +'<div><div class="pgt">&#127962; Companies</div><div class="pgt-sub">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div></div>'
-      +(srv?'':'<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>')
-    +'</div>'
+    +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div>'
+    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'<div class="o_card o_card_flush card-iso">'
       +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
@@ -154,13 +152,15 @@ function resetPageState() {
   if (typeof pmFilter!=='undefined') pmFilter='';
   if (typeof pmBrand!=='undefined') pmBrand='';
   if (typeof pmOnlyMissing!=='undefined') { pmOnlyMissing=false; pmCat=null; pmLimit=PM_PAGE; }
+  if (typeof brandNoPrice!=='undefined') { brandNoPrice=false; prodNoPrice=false; }
+  if (typeof _plWarn!=='undefined') _plWarn='';
   if (typeof brandSearch!=='undefined') { brandSearch=''; brandCatFilter=''; prodSearch=''; prodCatFilter=''; prodLimit=PROD_PAGE; }
   if (typeof _bomTagFilter!=='undefined') _bomTagFilter='';
   if (typeof bomSearch!=='undefined') bomSearch='';
   if (typeof tmplSearch!=='undefined') tmplSearch='';
   if (typeof _plFilter!=='undefined') { _plFilter=''; _plCat=''; _plBrand=''; _plPriceMin=''; _plPriceMax=''; _plSel=new Set(); _plLimit=PL_PAGE; }
   if (typeof custSearch!=='undefined') { custSearch=''; custTypeFilter=''; custShowArchived=false; }
-  if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; }
+  if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; qDue=''; }
   if (typeof qShowVoid!=='undefined') qShowVoid=false;
   if (typeof purSearch!=='undefined') { purSearch=''; purFilter='all'; purShowVoid=false; }
 }
@@ -600,10 +600,8 @@ function rManageUsers() {
     '</tr>';
   }).join('');
   return '<div class="mod-wrap">'+
-    '<div class="flex ic jb mb3">'+
-      '<div><div class="pgt">User Management</div><div class="pgt-sub">'+USERS.length+' user'+(USERS.length!==1?'s':'')+' · manage access & roles</div></div>'+
-      '<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>'+
-    '</div>'+
+    '<div class="pgt-sub mb3">'+USERS.length+' user'+(USERS.length!==1?'s':'')+' · manage access & roles</div>'+
+    lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>')+
     '<div class="o_card o_card_flush" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table compact o_list_table"><thead><tr>'+
         '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
@@ -1144,7 +1142,7 @@ function autoQno() {
 /* ══════════════════════════════════════════════════════
    NAVIGATION
 ══════════════════════════════════════════════════════ */
-let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0;
+let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0, qDue = '';
 var _qSrchT = null;
 // list state for Quotes / Purchase (declared here so strict mode never sees an undeclared name)
 var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false;
@@ -1167,6 +1165,118 @@ const META = {
 // Pages only an admin may open (menu entries are hidden for other roles in _applyRoleMenus)
 var ADMIN_PAGES = { users: 1, companies: 1, settings: 1 };
 
+/* ── One title line for every list page (UI rules 21-29): name, New, Quick actions, Search, Filter, Stage, warnings, view buttons ──
+   A page draws its tools in <div class="lh-tools">; _lhMount moves them into the title line. The code strings are literals written in this app, never data. */
+var _lhOpen = '';
+function lhTools(inner) { return '<div class="lh-tools">' + inner + '</div>'; }
+function lhDrop(key, label, body, cls, name, icon) {
+  var on = _lhOpen === key;
+  return '<div class="lh-dd ' + Safe.attr(cls || '') + (on ? ' open' : '') + '" data-lh="' + Safe.attr(key) + '">' +
+    '<button type="button" class="btn btn-secondary lh-btn" aria-haspopup="true" aria-expanded="' + (on ? 'true' : 'false') + '" aria-label="' + Safe.attr(name || label) + '" data-lh-toggle="' + Safe.attr(key) + '">' + (icon && typeof svgIcon === 'function' ? svgIcon(icon, 14) + ' ' : '') + Safe.esc(label) + '</button>' +
+    '<div class="lh-pop" role="group" aria-label="' + Safe.attr(name || label) + '">' + body + '</div></div>';
+}
+function lhFilterLabel(n) { return 'Filter' + (n ? ' (' + n + ')' : ''); }   // the small arrow is drawn by CSS
+function lhFilter(n, body, clearCode) {
+  return lhDrop('filter', lhFilterLabel(n), body + '<button type="button" class="btn btn-secondary lh-clear" data-lh-close onclick="' + clearCode + '">Clear filters</button>', 'lh-flt' + (n ? ' on' : ''), n ? 'Filter, ' + n + ' applied' : 'Filter');
+}
+/* things to put right, real counts only: [{label, n, code, on}] */
+function lhWarn(items) {
+  var list = items.filter(function (i) { return i.n > 0 || i.on; });
+  if (!list.length) return '';
+  var total = list.reduce(function (s, i) { return s + i.n; }, 0);
+  return lhDrop('warn', String(total), list.map(function (i) {
+    return '<button type="button" class="btn btn-secondary' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '">' + Safe.esc(i.label) + ' (' + Safe.num(i.n, 0) + ')</button>';
+  }).join(''), 'lh-warn', 'Things to fix: ' + total, 'alert');
+}
+function _lhMount() {
+  try {
+    var slot = document.getElementById('tbar-flt');
+    if (!slot) return;
+    slot.innerHTML = '';
+    Array.prototype.forEach.call(document.querySelectorAll('#cnt .lh-tools') || [], function (src) {
+      if (!slot.appendChild) return;
+      while (src.firstChild) slot.appendChild(src.firstChild);
+      if (src.remove) src.remove();
+    });
+  } catch (e) { /* the tools stay where the page drew them */ }
+}
+/* a menu always stays inside the screen (rule 28) */
+function _fitPop(p) {
+  if (!p || !p.getBoundingClientRect || typeof window === 'undefined') return;
+  p.style.transform = ''; p.style.maxHeight = '';
+  var r = p.getBoundingClientRect(), w = window.innerWidth, h = window.innerHeight;
+  var dx = r.right > w - 8 ? w - 8 - r.right : (r.left < 8 ? 8 - r.left : 0);
+  if (dx) p.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+  p.style.maxHeight = Math.max(160, Math.floor(h - r.top - 8)) + 'px';
+}
+function _lhSync() {
+  Array.prototype.forEach.call(document.querySelectorAll('.lh-dd') || [], function (d) {
+    var on = d.getAttribute('data-lh') === _lhOpen;
+    d.classList.toggle('open', on);
+    var b = d.querySelector('[data-lh-toggle]'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) _fitPop(d.querySelector('.lh-pop'));
+  });
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var b = t.closest('[data-lh-toggle]');
+    if (b) { var k = b.getAttribute('data-lh-toggle'); _lhOpen = _lhOpen === k ? '' : k; }
+    else if (t.closest('[data-lh-close]') || !t.closest('.lh-dd')) { if (!_lhOpen) return; _lhOpen = ''; }
+    else return;
+    _lhSync();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !_lhOpen) return;
+    var b = document.querySelector('.lh-dd.open [data-lh-toggle]');
+    _lhOpen = ''; _lhSync(); if (b) b.focus();
+  });
+  document.addEventListener('toggle', function (e) {          // the Quick actions list, kept inside the screen too
+    var d = e.target; if (d && d.open && d.classList && d.classList.contains('tb-exp')) _fitPop(d.querySelector('.tb-exp-pop'));
+  }, true);
+}
+
+/* the title line buttons of a page: New (and Save while editing) outside, everything else in ONE "Quick actions" list (rule 22).
+   cls / click / icon / label / id are literals written here (click = constant handler code, never data) */
+function _headerActs(pg) {
+  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
+  const _qa = function (items, n) {
+    if (!items.length) return '';
+    var count = items.filter(function (i) { return i[0]; }).length;
+    return '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">' + svgIcon('list') + '<span class="tbar-lbl">Quick actions' + (n ? ' (' + Safe.num(n, 0) + ')' : '') + '</span> ▾</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
+      + items.map(function (i) {
+        if (!i[0]) return '<div class="tb-exp-head">' + esc(i[1]) + '</div>';
+        return '<button type="button" class="btn btn-secondary" onclick="var d=this.closest(\'details\');d.open=false;d.querySelector(\'summary\').focus();' + Safe.raw(i[0]) + '">' + esc(i[1]) + '</button>';
+      }).join('') + '</div></details>';
+  };
+  const canEdit = function () { return _userCan('edit_masters'); };
+  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']]);
+  if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _qa([['printWithBOMSelector()','Print / PDF']]);
+  if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesCSV()','Export Excel (CSV)']]);
+  if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
+  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']]);
+  if (pg === 'pricelist') {
+    var shown = 0, all = 0;
+    if (typeof _plSel !== 'undefined' && _plSel.size && _plView === 'list') { all = _plSel.size; shown = visibleProducts().filter(function (p) { return _plSel.has(p.id); }).length; }
+    var picked = shown > 0 ? [['', shown + ' selected' + (shown < all ? ' (' + (all - shown) + ' hidden by the filters are not changed)' : '')],
+      ['plBulkSetPrice()','Set price'], ['plBulkExport()','Export selection'], ['plBulkClearPrices()','Clear prices'], ['plDeselect()','Deselect'], ['', 'All products']] : [];
+    return _tb('btn btn-primary','openAddProductMo(null)','product','Add Product') + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['printPricelist()','Print / PDF'], ['exportPricelistCSV()','Export Excel (CSV)']]), shown);
+  }
+  if (pg === 'masters') {
+    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
+    return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
+      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.map(function (k) { return ["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)']; })) : []));
+  }
+  if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;a.scrollIntoView();}",'Export / Import']]);
+  if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add Customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export Excel (CSV)']] : []);
+  return '';
+}
+/* selected rows changed: the Quick actions button shows how many (rule 29) */
+function _qaRefresh() {
+  var ta = document.getElementById('tbar-acts');
+  if (ta && typeof PAGE === 'string') ta.innerHTML = Safe.raw(_headerActs(PAGE));
+}
+
 function go(pg) {
   if (!_pageAllowed(pg)) {
     if (CURRENT_USER) toast(ADMIN_PAGES[pg] ? 'Only an admin can open this page. Ask an administrator.' : 'Your role cannot open this page. Ask an administrator if you need it.', 'warning');
@@ -1174,6 +1284,7 @@ function go(pg) {
   }
   if (!_osbFiring) { clearTimeout(_osbTimer); _osbKeep = null; }   // a pending search redraw must not pull the user back to the old page
   var _prevPage = PAGE;
+  if (_prevPage !== pg) _lhOpen = '';
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
@@ -1196,31 +1307,22 @@ function go(pg) {
   // every page renderer returns MARKUP in which each stored value was escaped by its builder (esc / Safe.*)
   var _render = Object.prototype.hasOwnProperty.call(renders, pg) ? renders[pg] : rDash;
   document.getElementById('cnt').innerHTML = `<div class="fin">${Safe.raw(_render())}</div>`;
+  _lhMount();                     // before the focus comes back: a moved search box would lose it
+  if (pg === 'build' && typeof BLD === 'object' && BLD) {
+    var _bq = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
+    if (_bq && _tbt) _tbt.textContent = _bq.qno;
+    var _slot = document.getElementById('tbar-flt');
+    if (_slot) _slot.innerHTML = Safe.raw('<span class="lh-stage-ro">Stage: ' + esc(_bq ? stLabel(_bq.status) : 'New') + '</span>');
+  }
   _osbRestoreFocus();
+  if (_lhOpen) _lhSync();
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
   _afterRender(pg);
   if (_prevPage !== pg && !_osbFiring && typeof SrvSales !== 'undefined' && SrvSales.on()) setTimeout(function(){ SrvSales.enter(pg); }, 0);   // another person's work shows up
 
-  // top-right toolbar of each page: one purple primary at most; icons come from svgIcon (stroke 1.6, currentColor)
-  // cls / click / icon / label / id are literals written in the table below (click = constant handler code, never data)
-  const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
-  const _tbx = function (label, icon, items) { return '<details class="tb-exp"><summary class="btn btn-secondary">' + svgIcon(icon) + '<span class="tbar-lbl">' + esc(label) + '</span> ▾</summary><div class="tb-exp-pop">'
-    + items.map(function (i) { return '<button type="button" class="btn btn-secondary" onclick="var d=this.closest(\'details\');d.open=false;d.querySelector(\'summary\').focus();' + Safe.raw(i[0]) + '">' + esc(i[1]) + '</button>'; }).join('') + '</div></details>'; };
-  const _csvKinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
-  const acts = {
-    dash:     _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','showActivityLog()','activity','Activity'),
-    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tbx('Export','download',[['printWithBOMSelector()','Print / PDF']]),
-    quotes:   _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','openTmplPicker()','template','Template')+_tbx('Export','download',[['exportQuotesCSV()','Excel (CSV)']]),
-    purchase: _tbx('Export','download',[['exportPurchaseCSV()','Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Item lines (CSV)']] : [])),
-    price:    _tb('btn btn-primary','addPriceMo()','plus','Add Price')+_tbx('Export','download',[['exportPriceCSV()','Excel (CSV)']]),
-    pricelist:_tb('btn btn-primary','openAddProductMo(null)','product','Add Product')+_tbx('Export','download',[['printPricelist()','Print / PDF'],['exportPricelistCSV()','Excel (CSV)']])+_tb('btn btn-secondary','openCustomerPricelist()','list','Customer Price List'),
-    masters:  _tb('btn btn-primary','','plus','Add','m-addbtn')+(_userCan('edit_masters')?_tbx('Export','download',_csvKinds.map(function(k){return ['exportMastersCSV(\''+k[0]+'\')',k[1]+' (CSV)'];}))+_tbx('Import','upload',_csvKinds.map(function(k){return ['importMastersCSV(\''+k[0]+'\')',k[1]+' (CSV)'];})):''),
-    settings: _tb('btn btn-secondary',"var d=document.querySelector('#cnt details.adv');if(d){d.open=true;d.scrollIntoView();}",'download','Export / Import'),
-    customers:_tb('btn btn-primary','openAddCustomer()','plus','Add Customer')+(_userCan('edit_masters')?_tbx('Export','download',[['exportCustomersCSV()','Excel (CSV)']]):''),
-  };
-    var _ta = document.getElementById('tbar-acts');
-  if (_ta) { _ta.innerHTML = Safe.raw(Object.prototype.hasOwnProperty.call(acts, pg) ? acts[pg] : ''); }   // constant toolbar buttons defined above
+  var _ta = document.getElementById('tbar-acts');
+  if (_ta) { _ta.innerHTML = Safe.raw(_headerActs(pg)); }   // constant toolbar buttons (see _headerActs)
   var _sb=document.getElementById('tbar-set-btn');
   if(_sb) _sb.classList.toggle('active', pg==='profile');
   var _ug=document.getElementById('undoBtn');
@@ -1291,62 +1393,6 @@ function _osbRestoreFocus() {
   try { el.setSelectionRange(k.s, k.e); } catch (e) {}
   var dd = document.getElementById(k.id.replace(/-inp$/, '') + '-dd');   // focus handler re-opens the filter menu; keep it closed while typing
   if (dd) dd.style.display = 'none';
-}
-function _osbHtml(cfg) {
-  /* cfg = { id, val, placeholder, filters:[], groupBys:[], sortBys:[], activeFilters:[] }
-     The action / remove / onInput / onClear strings are handler CODE written as literals by our two callers (rPurchase,
-     rPurchase); they never contain data. Labels are text and are escaped. id is escaped in attributes and Safe.js'd in handlers. */
-  var id   = cfg.id || 'osb';
-  var val  = cfg.val || '';
-  var ph   = cfg.placeholder || 'Search…';
-  var afs  = cfg.activeFilters || [];
-  var pills = afs.map(function(af) {
-    return '<button type="button" class="osb-pill" onclick="'+Safe.raw(af.remove)+'" aria-label="Remove filter: '+esc(af.label)+'">'+esc(af.label)+'<span class="osb-pill-close" aria-hidden="true">×</span></button>';
-  }).join('');
-  var filterItems = (cfg.filters||[]).map(function(f) {
-    return '<button type="button" class="osb-row" onclick="'+Safe.raw(f.action)+'"'+(f.active?' aria-pressed="true"':'')+'>'+
-      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M6 10h8M9 14h2"/></svg>'+
-      '<span>'+esc(f.label)+'</span>'+(f.active?'<svg viewBox="0 0 20 20" fill="currentColor"><path d="M7 10l2 2 4-4" stroke="white" stroke-width="2" fill="none"/></svg>':'')+
-    '</button>';
-  }).join('');
-  var groupItems = (cfg.groupBys||[]).map(function(g) {
-    return '<button type="button" class="osb-row" onclick="'+Safe.raw(g.action)+'">'+
-      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="16" height="4" rx="1"/><rect x="2" y="10" width="16" height="4" rx="1"/><rect x="2" y="16" width="10" height="2" rx="1"/></svg>'+
-      '<span>'+esc(g.label)+'</span>'+
-    '</button>';
-  }).join('');
-  var sortItems = (cfg.sortBys||[]).map(function(s) {
-    return '<button type="button" class="osb-row" onclick="'+Safe.raw(s.action)+'"'+(s.active?' aria-pressed="true"':'')+'>'+
-      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M6 10h8M8 14h4"/></svg>'+
-      '<span>'+esc(s.label)+'</span>'+(s.active?'<span class="osb-dir '+(s.dir==='asc'?'asc':'desc')+'" role="img" aria-label="'+(s.dir==='asc'?'ascending':'descending')+'"></span>':'')+
-    '</button>';
-  }).join('');
-  var dropdown = (filterItems||groupItems||sortItems) ? 
-    '<div class="osb-dropdown" id="'+esc(id)+'-dd" style="display:none" onkeydown="if(event.key===\'Escape\'){this.style.display=\'none\';var _i=document.getElementById(\''+Safe.js(id)+'-inp\');if(_i)_i.focus()}">'+
-      (filterItems?'<div class="osb-dd-section"><div class="osb-dd-title">Filters</div>'+filterItems+'</div>':'') +
-      (filterItems&&groupItems?'<div class="osb-sep"></div>':'')+
-      (groupItems?'<div class="osb-dd-section"><div class="osb-dd-title">Group By</div>'+groupItems+'</div>':'') +
-      (sortItems?(filterItems||groupItems?'<div class="osb-sep"></div>':'')+'<div class="osb-dd-section"><div class="osb-dd-title">Sort By</div>'+sortItems+'</div>':'') +
-    '</div>' : '';
-  return '<div class="act-filter-wrap grow">'+
-    (afs.length?'<div class="act-filters mb2">'+pills+'</div>':'')+
-    '<div class="osb-wrap" id="'+esc(id)+'">'+
-      '<svg class="osb-lens" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M15 15l3 3"/></svg>'+
-      '<input placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" value="'+esc(val)+'" id="'+esc(id)+'-inp" '+
-        'oninput="var _e=this;_osbDefer(_e,function(){(function(){'+Safe.raw(cfg.onInput)+'}).call(_e);})" '+
-        'onkeydown="if(event.key===\'Escape\'){this.value=\'\';'+Safe.raw(cfg.onClear)+'}" '+
-        'onfocus="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'" '+
-        'onblur="setTimeout(function(){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');var w=document.getElementById(\''+Safe.js(id)+'\');if(dd&&!(w&&w.parentNode.contains(document.activeElement)))dd.style.display=\'none\'},200)" '+
-      '>'+
-      (val?'<button type="button" class="osb-btn osb-btn-x" title="Clear" aria-label="Clear search" onclick="'+Safe.raw(cfg.onClear)+'">×</button>':'') +
-      (dropdown?'<div class="osb-divider"></div><button type="button" class="osb-btn" id="'+esc(id)+'-dd-btn" '+
-        'onfocus="if(!this.matches||this.matches(\':focus-visible\')){var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=\'block\'}" '+
-        'onclick="var dd=document.getElementById(\''+Safe.js(id)+'-dd\');if(dd)dd.style.display=dd.style.display===\'none\'?\'block\':\'none\'">'+
-        '<svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M6 10h8M9 14h2"/></svg> Filters'+
-      '</button>':'') +
-    '</div>'+
-    dropdown+
-  '</div>';
 }
 
 
@@ -1720,7 +1766,10 @@ function rQuotes() {
   var _qPSz = 25;
   var voidCount = DB.quotes.filter(function(q){return q.status==='void';}).length;
   var visible = DB.quotes.filter(function(q){ return qShowVoid || q.status !== 'void'; });
+  var due = function(q){ if (_quoteIsClosed(q)) return ''; var d = quoteExpireDays(q); return d === null ? '' : d < 0 ? 'expired' : SalesUtils.isExpiringSoon(d, 7) ? 'soon' : ''; };
+  var nExp = DB.quotes.filter(function(q){ return due(q)==='expired'; }).length, nSoon = DB.quotes.filter(function(q){ return due(q)==='soon'; }).length;
   var list = visible.filter(function(q){ return f==='all' || q.status===f; })
+    .filter(function(q){ return !qDue || due(q)===qDue; })
     .filter(function(q){
       if (!_qs) return true;
       return [q.qno,q.customer,q.project,q.title,q.site,q.status].join(' ').toLowerCase().includes(_qs);
@@ -1737,22 +1786,24 @@ function rQuotes() {
   var totalPages = Math.max(1,Math.ceil(list.length/_qPSz));
   qPage = Math.max(0, Math.min(qPage, totalPages-1));
   var pageList = list.slice(qPage*_qPSz, (qPage+1)*_qPSz);
-  var _ea = rExpiryAlerts();
   // sortable header: a real button inside the th, aria-sort on the th (Q4-6); the arrow is drawn by CSS (no glyph)
   var sortTh = function(col, label, cls){
     var on = qSortCol===col, st = on ? (qSortDir>0?'ascending':'descending') : 'none';
     return '<th scope="col" class="'+Safe.attr(cls||'')+'" aria-sort="'+st+'"><button type="button" class="th-sort'+(on?' on':'')+'" onclick="qSortCol=\''+col+'\';qSortDir*=-1;qPage=0;go(\'quotes\')">'+esc(label)+'<span class="th-arrow" aria-hidden="true"></span></button></th>';
   };
   // phones have no column headers (card rows): the same sorting as a select
-  var sortSel = '<select class="only-phone q-sort" aria-label="Sort quotes" onchange="var v=this.value.split(\':\');qSortCol=v[0];qSortDir=+v[1];qPage=0;go(\'quotes\')">'+
+  var sortSel = '<label class="lh-f only-phone">Sort by<select class="only-phone q-sort" aria-label="Sort quotes" onchange="var v=this.value.split(\':\');qSortCol=v[0];qSortDir=+v[1];qPage=0;go(\'quotes\')">'+
     [['savedAt',-1,'Newest first'],['savedAt',1,'Oldest first'],['qno',-1,'Quote # (high to low)'],['qno',1,'Quote # (low to high)'],['customer',1,'Customer A to Z'],['final',-1,'Amount (high to low)'],['final',1,'Amount (low to high)']].map(function(o){
-      return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(qSortCol===o[0]&&qSortDir===o[1]?' selected':'')+'>'+esc(o[2])+'</option>'; }).join('')+'</select>';
+      return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(qSortCol===o[0]&&qSortDir===o[1]?' selected':'')+'>'+esc(o[2])+'</option>'; }).join('')+'</select></label>';
 
-  var chips = ['all'].concat(STATUSES).map(function(s){
+  var stageSel = '<select class="lh-stage" aria-label="Stage" onchange="qFilter=this.value;qPage=0;go(\'quotes\')">' + ['all'].concat(STATUSES).map(function(s){
     var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
-    return '<button type="button" class="btn btn-secondary'+(f===s?' on':'')+'" aria-pressed="'+(f===s?'true':'false')+'" onclick="qFilter=\''+Safe.js(s)+'\';qPage=0;go(\'quotes\')">'+esc(stLabel(s))+' ('+cnt+')</button>';
-  }).join('');
-  var voidBtn = '<button type="button" class="btn btn-secondary'+(qShowVoid?' on':'')+'" aria-pressed="'+(qShowVoid?'true':'false')+'" onclick="qShowVoid=!qShowVoid;qPage=0;go(\'quotes\')" title="Include voided quotes in the list">Show void ('+voidCount+')</button>';
+    return '<option value="'+Safe.attr(s)+'"'+(f===s?' selected':'')+'>Stage: '+esc(stLabel(s))+' ('+cnt+')</option>';
+  }).join('') + '</select>';
+  var filterBody = '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(qShowVoid?' checked':'')+' onchange="qShowVoid=this.checked;qPage=0;go(\'quotes\')"> Show void ('+voidCount+')</label>' + sortSel;
+  var warn = lhWarn([
+    {label:'Expired quotes', n:nExp, on:qDue==='expired', code:"qDue=qDue==='expired'?'':'expired';qPage=0;go('quotes')"},
+    {label:'Expiring within 7 days', n:nSoon, on:qDue==='soon', code:"qDue=qDue==='soon'?'':'soon';qPage=0;go('quotes')"}]);
 
   var rows = pageList.map(function(q){
     var isVoid = q.status === 'void';
@@ -1791,24 +1842,18 @@ function rQuotes() {
     '</tr>';
   }).join('');
 
-  return (_ea||'') +
-  '<div class="flex ic g2 mb3 wrap">'+
-    '<input id="q-search" type="search" placeholder="Search quotes…" aria-label="Search quotes" value="'+esc(qSearch||'')+'" '+
+  return lhTools(
+    '<input id="q-search" class="lh-search" type="search" placeholder="Search quotes…" aria-label="Search quotes" value="'+esc(qSearch||'')+'" '+
       'oninput="qSearch=this.value;qPage=0;_osbDefer(this,function(){go(\'quotes\')})" '+
       'onkeydown="if(event.key===\'Escape\'){qSearch=\'\';this.value=\'\';go(\'quotes\');}" '+
       'autocomplete="off" spellcheck="false">'+
-    '<div class="flex g1 wrap" role="group" aria-label="Filter quotes by status">'+chips+voidBtn+'</div>'+
-    '<div class="act-btns mh-auto">'+
-      '<span class="tx-xs tx-m">'+list.length+' quote'+(list.length!==1?'s':'')+'</span>'+
-      '<span class="badge badge-success mono">₹'+fmtm(totV)+'</span>'+
-    '</div>'+
-    sortSel+
-  '</div>'+
+    lhFilter((qShowVoid?1:0)+(qDue?1:0), filterBody, "qDue='';qShowVoid=false;qFilter='all';qPage=0;go('quotes')") +
+    stageSel + warn) +
   (list.length===0 && _loadFailed() ? _loadFailed() : list.length===0 ?
     '<div class="o_view_nocontent o_view_nocontent_card">'+
-      '<div class="o_view_nocontent_title">'+(f!=='all'||_qs?'No matching quotes':'No quotes yet')+'</div>'+
+      '<div class="o_view_nocontent_title">'+(f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
       (_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':'')+
-      ((f!=='all'||_qs)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';go(\'quotes\')">Clear filters</button> ':'')+
+      ((f!=='all'||_qs||qDue)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';go(\'quotes\')">Clear filters</button> ':'')+
       '<button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button>'+
     '</div>' :
   '<div class="rt-wrap"><table class="cards fixed q-table o_list_table">'+
@@ -1825,6 +1870,7 @@ function rQuotes() {
     '</tr></thead>'+
     '<tbody id="pm-tbody">'+rows+'</tbody>'+
   '</table></div>'+
+  '<div class="lh-count">'+list.length+' quote'+(list.length!==1?'s':'')+' · ₹'+fmtm(totV)+'</div>'+
   (totalPages>1 ? '<div class="pager">'+
     '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
     '<span class="pager-info">'+(qPage+1)+' of '+totalPages+' &nbsp;&bull;&nbsp; '+list.length+(list.length===1?' quote':' quotes')+'</span>'+
@@ -2036,28 +2082,6 @@ function rPurchase() {
     '<div class="o_nocontent_help">Go to Quotes, open a quote’s actions and choose Purchase list.</div>'+
     '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
-  var afs = [];
-  if (_ps) afs.push({label:'Search: '+_ps, remove:"purSearch='';go('purchase')"});
-  if (_pf!=='all') afs.push({label:'Status: '+_pf, remove:"purFilter='all';go('purchase')"});
-  if (purShowVoid) afs.push({label:'Showing void', remove:"purShowVoid=false;go('purchase')"});
-
-  var searchBar = _osbHtml({
-    id:'pur-osb', val:_ps, placeholder:'Search quote, customer, item…',
-    onInput:"purSearch=this.value;go('purchase')",
-    onClear:"purSearch='';go('purchase')",
-    activeFilters:afs,
-    filters:[
-      {label:'Pending',  action:"purFilter='pending';go('purchase')",  active:_pf==='pending'},
-      {label:'Partial',  action:"purFilter='partial';go('purchase')",  active:_pf==='partial'},
-      {label:'Complete', action:"purFilter='complete';go('purchase')", active:_pf==='complete'},
-      {label:'Show void ('+voidCount+')', action:"purShowVoid=!purShowVoid;go('purchase')", active:purShowVoid},
-    ],
-    sortBys:[
-      {label:'Newest First', action:"purSort='date';purSortDir=-1;go('purchase')", active:purSort==='date', dir:'desc'},
-      {label:'Customer A to Z', action:"purSort='customer';purSortDir=1;go('purchase')", active:purSort==='customer'},
-      {label:'Total (high to low)', action:"purSort='total';purSortDir=-1;go('purchase')",   active:purSort==='total'},
-    ]
-  });
   var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
 
   var list = DB.purchases.filter(function(pur){
@@ -2077,9 +2101,19 @@ function rPurchase() {
     return purSortDir*c;
   });
 
-  var toolbar = '<div class="list-toolbar">'+searchBar+
-    '<span class="list-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' list':' lists')+'</span>'+
-  '</div>';
+  var pool = DB.purchases.filter(function(p){ return purShowVoid || !p.void; });
+  var stageSel = '<select class="lh-stage" aria-label="Stage" onchange="purFilter=this.value;go(\'purchase\')">' + [['all','All'],['pending','Pending'],['partial','Partial'],['complete','Complete']].map(function(o){
+    var n = o[0]==='all' ? pool.length : pool.filter(function(p){ return _purStatus(p)===o[0]; }).length;
+    return '<option value="'+Safe.attr(o[0])+'"'+(_pf===o[0]?' selected':'')+'>Stage: '+esc(o[1])+' ('+n+')</option>';
+  }).join('') + '</select>';
+  var sortSel = '<label class="lh-f">Sort by<select aria-label="Sort purchase lists" onchange="var v=this.value.split(\':\');purSort=v[0];purSortDir=+v[1];go(\'purchase\')">' + [['date',-1,'Newest first'],['customer',1,'Customer A to Z'],['total',-1,'Total (high to low)']].map(function(o){
+    return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(purSort===o[0]?' selected':'')+'>'+esc(o[2])+'</option>';
+  }).join('') + '</select></label>';
+  var toolbar = lhTools(
+    '<input id="pur-osb" class="lh-search" type="search" placeholder="Search quote, customer, item…" aria-label="Search purchase lists" value="'+esc(_ps)+'" '+
+      'oninput="purSearch=this.value;_osbDefer(this,function(){go(\'purchase\')})" onkeydown="if(event.key===\'Escape\'){purSearch=\'\';this.value=\'\';go(\'purchase\');}" autocomplete="off" spellcheck="false">'+
+    lhFilter(purShowVoid?1:0, '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(purShowVoid?' checked':'')+' onchange="purShowVoid=this.checked;go(\'purchase\')"> Show void ('+voidCount+')</label>' + sortSel, "purShowVoid=false;purFilter='all';go('purchase')") +
+    stageSel);
 
   var cards = list.length ? list.map(function(pur){
     var items = pur.items || [];
@@ -2141,7 +2175,8 @@ function rPurchase() {
   }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching purchase lists</div>'+
     '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
-  return '<div class="mod-wrap">'+toolbar+cards+'</div>';
+  return '<div class="mod-wrap">'+toolbar+cards+
+    '<div class="lh-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' list':' lists')+'</div></div>';
 }
 
 /* "Quote changed" flag: admin / manager confirm they checked the list against the changed quote (Fix-A follow-up, CEO decision). */
@@ -2314,7 +2349,7 @@ function openMo(a, b, c, d) {
   },60);
 }
 /* Dialog width by CSS class (css/shell.css .mo-xs/.mo-sm/.mo-md/.mo-lg), not by inline style. A new dialog starts at the default width. */
-var MO_SIZES = ['xs', 'sm', 'md', 'lg'];
+var MO_SIZES = ['xs', 'sm', 'md', 'lg', 'record'];
 function setMoSize(size) {
   var bx = document.querySelector('.mo-bx'); if (!bx) return;
   MO_SIZES.forEach(function (s) { bx.classList.remove('mo-' + s); });
@@ -4181,7 +4216,7 @@ function _quoteViewHtml(q) {
   var qv = quoteView(q, {useStored:true}), T = qv.totals;
   var isVoid = q.status === 'void';
   var kv = function(label, val) { return '<div><div class="kv-l">'+esc(label)+'</div><div class="kv-v">'+Safe.raw(val)+'</div></div>'; };   // val is markup built here (esc() on every value)
-  var h = '<div class="flex ic g3 wrap mb3"><span class="mono doc-no">'+esc(q.qno)+'</span>'+stBadge('quote', q.status)+Safe.raw(isVoid?'':expiryBadge(q))+'</div>';
+  var h = '';
   if (isVoid) {
     h += '<div class="o_card p3 mb3"><div class="fw6">Reason for voiding</div><div class="tx-sm">'+esc(q.voidReason||'No reason recorded')+
       (q.voidedBy||q.voidedAt?' &middot; '+esc(q.voidedBy||'')+(q.voidedAt?' '+esc(fmtDate(String(q.voidedAt).slice(0,10))):''):'')+'</div></div>';
@@ -4252,14 +4287,32 @@ function _showQuoteView(q) {
   var id = q.id;
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin();
   var qid = esc(q.id);
-  openMo('Quote ' + q.qno, _quoteViewHtml(q), null);
+  openMo('Quote ' + q.qno, _quoteRecordBar(q) + _quoteViewHtml(q), null);
   _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>'+
-    '<button class="btn btn-secondary" data-id="'+qid+'" onclick="printQ(this.dataset.id)">'+svgIcon('print',13)+' Print</button>'+
-    '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();cloneQuote(this.dataset.id)">'+svgIcon('clone',13)+' Clone</button>'+
-    ((!isVoid && _canEditQuote(q)) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : '')+
-    ((isVoid && _isAdmin()) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="restoreQuote(this.dataset.id)">'+svgIcon('restore',13)+' Restore</button>' : '')+
-    ((canAdmin && !isVoid) ? '<button class="btn btn-secondary btn-text-danger" data-id="'+qid+'" onclick="voidQuote(this.dataset.id)">'+svgIcon('void',13)+' Void quote</button>' : ''));
-  setTimeout(function(){ setMoSize('lg'); }, 30);
+    ((!isVoid && _canEditQuote(q)) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : ''));
+  setTimeout(function(){ setMoSize('record'); }, 30);
+}
+/* header line of the record: New, number, Saved, Quick actions, Stage; the counters in one small strip below */
+function _quoteRecordBar(q) {
+  var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
+  var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
+  var menu = act('printQ(this.dataset.id)', 'Print') + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
+    ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
+    ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
+  var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
+    ? '<select class="lh-stage" aria-label="Stage" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Stage: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
+    : '<span class="lh-stage-ro">Stage: '+esc(stLabel(q.status))+'</span>';
+  var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
+  var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
+  return '<div class="rec-bar"><button type="button" class="btn btn-secondary" onclick="closeMo();newQuote()">New</button>' +
+    '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) +
+    '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">Quick actions</summary><div class="tb-exp-pop">' + menu + '</div></details>' + stage + '</div>' +
+    '<div class="rec-counts"><span>Boxes <b>'+Safe.num(boms.length,0)+'</b></span><span>Components <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
+}
+function recStage(id, value) {
+  updQSt(id, value);
+  if (_serverMode()) { closeMo(); return; }      // the list shows the new stage when the server has accepted it
+  var q = _byId(DB.quotes, id); if (q) _showQuoteView(q);
 }
 
 /* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
@@ -4719,7 +4772,7 @@ function printPartyInfo(view) {
    Returns false when the browser blocked the popup. */
 function _openPrintWindow(title, css, body, blockedMsg) {
   var W = window.open('', '_blank');
-  if (!W || W.closed) { toast(blockedMsg || '⚠ Popup blocked — allow popups in browser address bar and retry'); return false; }
+  if (!W || W.closed) { toast(blockedMsg || 'warning Popup blocked — allow popups in browser address bar and retry'); return false; }
   W.document.write(SafeUI.printDoc({title: title, css: DOC_VARS + css, body: body}));   // REVIEW-accepted: see the comment above
   W.document.close();
   return true;

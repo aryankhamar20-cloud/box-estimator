@@ -13,6 +13,8 @@
      request, "removed" = voided. Local mode (developer PC) keeps working exactly as before: every server branch starts with _srvCust().
 ═══════════════════════════════════════════════════════════════════ */
 var custSearch = '', custTypeFilter = '', custSort = 'name', custSortDir = 1, custShowArchived = false;
+/* 'no phone' is one of the type filter's values (set from the warning list) */
+function _custNoPhone(c) { return !String(c.phone || '').trim() && !String(c.phone2 || '').trim(); }
 var _cw = null, _cwTab = 0, _cwOrig = null;     // working copy, active tab, record being edited (or null)
 var _cwRO = false;                              // server mode: the open customer is view-only for this person
 var _cwErr = null;                              // server mode: { text, fields, stale } shown at the top of the open editor
@@ -37,6 +39,7 @@ function _custList() {
     if (c.archived && !custShowArchived) return false;
     if (q && _q([c.name, c.firm, c.phone, c.city, c.gstin, c.type].join(' ')).indexOf(q) < 0) return false;
     if (custTypeFilter === '_docs') return _docN(c) > 0;
+    if (custTypeFilter === '_nophone') return _custNoPhone(c);
     if (custTypeFilter === '_pl') return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); });
     if (custTypeFilter) return c.type === custTypeFilter;
     return true;
@@ -115,14 +118,18 @@ function rCustomers() {
     '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_docs\',\'With documents\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
     '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
-  var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
-    '<div class="filter-col"><select aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
-      _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
-      '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option></select>' +
-    '<select class="only-phone" aria-label="Sort by" style="width:auto" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select>' +
-    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label></div>' +
-    '<span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div></div>';
+  var noPhone = DB.customers.filter(function (c) { return !c.archived && _custNoPhone(c); }).length;
+  var typeSel = '<label class="lh-f">Type<select aria-label="Filter by type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
+    _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
+    '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option>' +
+    (custTypeFilter === '_nophone' ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
+  var sortBox = '<label class="lh-f only-phone">Sort by<select aria-label="Sort by" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select></label>';
+  var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label>';
+  var toolbar = lhTools('<input id="cust-search" class="lh-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off">' +
+    lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
+    lhWarn([{ label: 'No phone number', n: noPhone, on: custTypeFilter === '_nophone', code: "custToggleNoPhone()" }]));
+  var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
@@ -150,6 +157,8 @@ function custFilterInput(v) {
 }
 function custReload() { if (!_srvCust()) return; Store.guard('cust-reload', function () { return SrvCustomers.load(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
 function custLoadMore(btn) { if (!_srvCust()) return; Store.guard(btn || 'cust-more', function () { return SrvCustomers.loadMore(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
+function custClearFilters() { custTypeFilter = ''; custShowArchived = false; go('customers'); }
+function custToggleNoPhone() { custTypeFilter = custTypeFilter === '_nophone' ? '' : '_nophone'; go('customers'); }
 function custSetSort(v) { var p = v.split('|'); custSort = p[0]; custSortDir = +p[1]; go('customers'); }
 
 /* ── editor ─────────────────────────────────────────────────────── */
@@ -313,7 +322,8 @@ function openAddCustomer(existing) {
   _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
   if (!_cw.documents) _cw.documents = [];
   _cwTab = 0;
-  openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'New customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer', width: '640px' });
+  openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'New customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer' });
+  if (typeof setMoSize === 'function') setMoSize('record');      // a record page: the whole screen
   _custAfterRender();
   if (_cwRO) toast('You can view this customer. Only an admin, a manager or the person who added it can change it.', 5000, 'info');
 }

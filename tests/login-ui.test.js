@@ -356,7 +356,7 @@ t('server mode has no PIN anywhere: createFirstAdmin / doLogin / selectLoginUser
   }).then(function () {
     E.run('PAGE = "users"');
     var h = E.run('rManageUsers()'); E.reg.cnt.innerHTML = h;
-    ok(!/PIN/.test(h) && /User Management/.test(h) && /srv-users/.test(h), 'server users page');
+    ok(!/PIN/.test(h) && /Add User/.test(h) && /srv-users/.test(h), 'server users page');
     return waitFor(function () { return /manager@mock\.test/.test(E.html('srv-users')); }, 'users list from the server');
   }).then(function () {
     var h = E.html('srv-users');

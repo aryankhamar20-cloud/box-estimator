@@ -73,10 +73,11 @@ t('no native confirm() or prompt() is left in masters.js, pricelist.js, customer
 
 t('one purple primary per area: the page header (app.js) carries it, the cards carry none', function () {
   var app = read('js/app.js');
+  var acts = E.grabFn(app, '_headerActs');
   ['masters', 'pricelist', 'customers'].forEach(function (k) {
-    var line = app.split('\n').filter(function (l) { return new RegExp('^\\s+' + k + ':\\s*_tb\\(').test(l); })[0];
-    assert.ok(line, 'acts entry for ' + k);
-    assert.strictEqual(count(/_tb\('btn btn-primary/g, line), 1, k + ': exactly one primary button in the page header');
+    var i = acts.indexOf("if (pg === '" + k + "')"); assert.ok(i >= 0, 'header buttons for ' + k);
+    var j = acts.indexOf("if (pg === '", i + 5), block = acts.slice(i, j < 0 ? acts.length : j);
+    assert.strictEqual(count(/_tb\('btn btn-primary/g, block), 1, k + ': exactly one primary button in the page header');
   });
   seed();
   var pages = pageMarkup();

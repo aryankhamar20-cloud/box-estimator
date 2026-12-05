@@ -172,7 +172,7 @@ function _pmStatsHtml() {
   Object.keys(used).forEach(function (k) { if (DB.prices[k] === undefined) missing++; });
   var poss = ab.length * prods.length;
   return '<span class="badge badge-primary">' + n + ' prices</span> <span class="tx-sm tx-m pm-pct">' + (poss ? Math.round(n / poss * 100) : 0) + '% of active products x brands</span> ' +
-    (missing ? '<span class="badge badge-danger" title="Brand + product pairs used in BOM templates that have no price">' + missing + ' used in templates but unpriced</span>' : '<span class="badge badge-success">all template items priced</span>');
+    (missing ? '' : '<span class="badge badge-success">all template items priced</span>');
 }
 /* the groups [{cat, ps}] that have at least one product after the search / brand / "used but unpriced" filters */
 function _pmGroups(cols, used) {
@@ -208,10 +208,7 @@ function _pmBodyHtml() {
     return '<div class="empty o_card"><div class="empty-title">' + (!DB.products.length ? 'No products yet' : 'No active brands') + '</div><div class="empty-sub">Add brands and products in Masters first, or import them from CSV (Settings &gt; Data).</div><button class="btn btn-secondary mt2" onclick="go(\'masters\')">Open Masters</button></div>';
   }
   var groups = _pmGroups(cols, used), eff = _pmEffectiveCat(groups);
-  /* category chips: the chosen one is a tinted chip (aria-pressed), never a second purple primary button */
-  var chips = '<div class="chip-tabs mb3 pm-chips" role="group" aria-label="Category">' +
-    groups.map(function (g) { return '<button type="button" class="chip-tab' + (eff === g.cat ? ' on' : '') + '" aria-pressed="' + (eff === g.cat ? 'true' : 'false') + '" data-c="' + Safe.esc(g.cat) + '" onclick="pmCatSet(this.dataset.c)">' + Safe.esc(g.cat) + ' (' + g.ps.length + ')</button>'; }).join('') +
-    '<button type="button" class="chip-tab' + (eff === '*' ? ' on' : '') + '" aria-pressed="' + (eff === '*' ? 'true' : 'false') + '" data-c="*" onclick="pmCatSet(this.dataset.c)">All (' + groups.reduce(function (s, g) { return s + g.ps.length; }, 0) + ')</button></div>';
+  var chips = '';   // the category is chosen in Filter, in the title line (rule 23)
   var shown = eff === '*' ? groups : groups.filter(function (g) { return _same(g.cat, eff); });
   if (!shown.length) {
     return chips + '<div class="empty o_card"><div class="empty-title">No products match' + (eff !== '*' ? ' in ' + Safe.esc(eff) : '') + '</div>' +
@@ -238,22 +235,42 @@ function _pmBodyHtml() {
 }
 function rPrice() {
   var ab = aB();
-  return '<div class="flex ic g2 mb3 pm-bar" style="flex-wrap:wrap">' +
-    '<input id="pmx-filter" aria-label="Filter products" placeholder="Filter products…" value="' + Safe.esc(pmFilter) + '" oninput="pmFilterInput(this.value)" style="width:220px" autocomplete="off">' +
-    '<select id="pmx-brand" aria-label="Brand" style="max-width:170px" onchange="pmBrandChange(this.value)"><option value="">All brands</option>' +
-      ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select>' +
-    '<label class="flex ic g1 tx-sm" style="cursor:pointer"><input type="checkbox" class="form-check-input" id="pmx-miss" ' + (pmOnlyMissing ? 'checked' : '') + ' onchange="pmToggleMissing(this.checked)"> Used but unpriced only</label>' +
-    '<span id="px-save" role="status" class="tx-xs tx-m"></span><span id="pmx-stats">' + _pmStatsHtml() + '</span></div>' +
+  return lhTools('<input id="pmx-filter" class="lh-search" aria-label="Filter products" placeholder="Search products…" value="' + Safe.esc(pmFilter) + '" oninput="pmFilterInput(this.value)" autocomplete="off">' +
+    lhFilter(_pmFilterCount(),
+      '<label class="lh-f">Category<select id="pmx-cat" aria-label="Category" onchange="pmCatSet(this.value)">' + _pmCatOptions() + '</select></label>' +
+      '<label class="lh-f">Brand<select id="pmx-brand" aria-label="Brand" onchange="pmBrandChange(this.value)"><option value="">All brands</option>' +
+        ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></label>',
+      'pmClearFilters()') +
+    '<span id="pmx-warn">' + _pmWarnHtml() + '</span>' +
+    '<span id="px-save" role="status" class="tx-xs tx-m"></span>') +
     '<div id="pmx-body">' + _pmBodyHtml() + '</div>' +
-    '<div class="tx-xs tx-m" style="margin-top:6px">Type or paste a price (₹ and commas are fine). Clear a cell to remove the price. Paste a block copied from Excel to fill several cells (an empty pasted cell leaves the price as it is). Red outline = used in a BOM template but unpriced. One category is shown at a time; use the category buttons or the filter.</div>';
+    '<div class="lh-count" id="pmx-stats">' + _pmStatsHtml() + '</div>' +
+    '<div class="tx-xs tx-m" style="margin-top:6px">Type or paste a price (₹ and commas are fine). Clear a cell to remove the price. Paste a block copied from Excel to fill several cells (an empty pasted cell leaves the price as it is). Red outline = used in a BOM template but unpriced. One category is shown at a time; choose another in Filter.</div>';
 }
 /* the table body only (focus stays in the search box); the stats line is refreshed by the price edits themselves */
 function pmRefresh() {
   var b = document.getElementById('pmx-body');
   if (!b) { if (PAGE === 'price') go('price'); return; }
   b.innerHTML = _pmBodyHtml();
+  _pmHeadRefresh();
 }
-function _pmStatsRefresh() { var s = document.getElementById('pmx-stats'); if (s) s.innerHTML = _pmStatsHtml(); }
+function _pmStatsRefresh() { var s = document.getElementById('pmx-stats'); if (s) s.innerHTML = _pmStatsHtml(); _pmHeadRefresh(); }
+function _pmMissing() { var used = _usedPairs(); return Object.keys(used).filter(function (k) { return DB.prices[k] === undefined; }).length; }
+function _pmWarnHtml() { return lhWarn([{ label: 'Used in a box but no price', n: _pmMissing(), on: pmOnlyMissing, code: 'pmFlipMissing()' }]); }
+function _pmCatOptions() {
+  var cols = _pmCols(), used = _usedPairs(), groups = DB.products.length && aB().length ? _pmGroups(cols, used) : [], eff = groups.length ? _pmEffectiveCat(groups) : '*';
+  return '<option value="*"' + (eff === '*' ? ' selected' : '') + '>All (' + Safe.num(groups.reduce(function (s, g) { return s + g.ps.length; }, 0)) + ')</option>' +
+    groups.map(function (g) { return '<option value="' + Safe.esc(g.cat) + '"' + (eff === g.cat ? ' selected' : '') + '>' + Safe.esc(g.cat) + ' (' + Safe.num(g.ps.length) + ')</option>'; }).join('');
+}
+/* the first category is shown until another is chosen, so it counts as a filter too */
+function _pmFilterCount() { var one = pmCat !== null ? pmCat !== '*' : !String(pmFilter || '').trim() && DB.products.length > 0 && aB().length > 0; return (pmBrand ? 1 : 0) + (pmOnlyMissing ? 1 : 0) + (one ? 1 : 0); }
+function _pmHeadRefresh() {
+  var f = document.querySelector('.lh-flt [data-lh-toggle]'); if (f && typeof PAGE === 'string' && PAGE === 'price') f.textContent = lhFilterLabel(_pmFilterCount());
+  var c = document.getElementById('pmx-cat'); if (c) c.innerHTML = Safe.raw(_pmCatOptions());
+  var w = document.getElementById('pmx-warn'); if (w) w.innerHTML = Safe.raw(_pmWarnHtml());
+}
+function pmFlipMissing() { pmToggleMissing(!pmOnlyMissing); }
+function pmClearFilters() { pmBrand = ''; pmCat = '*'; pmOnlyMissing = false; pmLimit = PM_PAGE; go('price'); }
 function pmFilterInput(val) { pmFilter = val; pmLimit = PM_PAGE; _timer('pm', pmRefresh, 250); }
 function pmBrandChange(v) { pmBrand = v; pmLimit = PM_PAGE; pmRefresh(); }
 function pmToggleMissing(on) { pmOnlyMissing = !!on; pmLimit = PM_PAGE; pmRefresh(); }
@@ -394,7 +411,7 @@ function exportPriceCSV() { exportMastersCSV('prices'); }
 /* ═══════════════════════════════════════════════════════════════════
    MASTERS PAGE
 ═══════════════════════════════════════════════════════════════════ */
-var brandSearch = '', brandCatFilter = '', prodSearch = '', prodCatFilter = '', _bomTagFilter = '';
+var brandSearch = '', brandCatFilter = '', prodSearch = '', prodCatFilter = '', _bomTagFilter = '', brandNoPrice = false, prodNoPrice = false;
 var PROD_PAGE = 200, prodLimit = PROD_PAGE;      // product rows shown at once (Q3-13a)
 
 /* the ONE purple button of the Masters page is the control-panel "Add ..." button (page header, app.js); this sets its label and action
@@ -421,8 +438,8 @@ function rMasters() {
     return '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
   }).join('');
   /* role=tablist / tab / tabpanel; arrow keys, Home and End are handled by shell.js (tabsKeyNav), only the selected tab is in the Tab order */
-  return '<div class="nav-tabs" role="tablist" aria-label="Masters sections" style="margin-bottom:18px">' + th + '</div>' +
-    '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>';
+  return '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>' +
+    lhTools('<div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
 function switchMTab(t) { mTab = t; go('masters'); }
 
@@ -478,6 +495,7 @@ function _brandRows() {
   var list = DB.brands.filter(function (b) {
     if (q && _q(b.n).indexOf(q) < 0 && _q(b.note).indexOf(q) < 0) return false;
     if (brandCatFilter && b.cat !== brandCatFilter) return false;
+    if (brandNoPrice && pc.b[b.id]) return false;
     return true;
   });
   list = _mSorted(list, 'brands', function (b, c) { return c === 'prices' ? (pc.b[b.id] || 0) : _q(b[c]); });
@@ -496,14 +514,14 @@ function _brandRows() {
 }
 function rMBrands() {
   var r = _brandRows();
-  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Brands</span>' +
-    '<span class="badge badge-secondary">' + DB.brands.length + ' total</span><span class="badge badge-success">' + DB.brands.filter(function (b) { return b.on; }).length + ' active</span></div></div>' +
-    '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
-      '<input id="br-search" aria-label="Search brands" placeholder="Search brand name or note…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
-      '<select aria-label="Filter by category" onchange="mFilterSet(\'brandCat\',this.value)"><option value="">All categories</option>' + SU.BRAND_CATS.map(function (c) { return '<option' + (brandCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
-      '<span class="tx-xs tx-m" id="br-count">' + r.count + ' shown</span></div></div>' +
+  var pc = _priceCounts(), none = DB.brands.filter(function (x) { return !pc.b[x.id]; }).length;
+  return lhTools('<input id="br-search" class="lh-search" aria-label="Search brands" placeholder="Search brands…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" autocomplete="off">' +
+      lhFilter((brandCatFilter ? 1 : 0) + (brandNoPrice ? 1 : 0), '<label class="lh-f">Category<select aria-label="Filter by category" onchange="mFilterSet(\'brandCat\',this.value)"><option value="">All categories</option>' + SU.BRAND_CATS.map(function (c) { return '<option' + (brandCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('brand')") +
+      lhWarn([{ label: 'Brands with no price', n: none, on: brandNoPrice, code: "mToggleNoPrice('brand')" }])) +
+    '<div class="o_card o_card_flush" style="overflow:hidden">' +
     '<div class="o_list_renderer"><table class="o_list_table iet cards m-brands"><thead><tr>' + _mTh('brands', 'n', 'Brand Name', '', 'min-width:130px') + _mTh('brands', 'cat', 'Category', '', 'width:110px') + '<th scope="col" style="min-width:160px">Note / Description</th><th scope="col" style="width:60px" class="td-c">Active</th>' + _mTh('brands', 'prices', 'Prices', 'td-c', 'width:70px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mb-body">' + Safe.esc(r.html) + '</tbody></table></div>' +
+    '<div class="lh-count"><span id="br-count">' + r.count + ' shown</span> of ' + DB.brands.length + ' · ' + DB.brands.filter(function (b) { return b.on; }).length + ' active</div>' +
     '<div class="alert alert-info m-foot">Edit inline. Untick Active to hide a brand from dropdowns. A brand used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';
 }
 function mFilterInput(which, val) {
@@ -511,6 +529,8 @@ function mFilterInput(which, val) {
   else if (which === 'prod') { prodSearch = val; prodLimit = PROD_PAGE; _timer('mp', function () { var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; }); }
   else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); }); }
 }
+function mClearFilters(which) { if (which === 'brand') { brandCatFilter = ''; brandNoPrice = false; } else { prodCatFilter = ''; prodNoPrice = false; prodLimit = PROD_PAGE; } go('masters'); }
+function mToggleNoPrice(which) { if (which === 'brand') brandNoPrice = !brandNoPrice; else { prodNoPrice = !prodNoPrice; prodLimit = PROD_PAGE; } go('masters'); }
 function mFilterSet(which, val) {
   if (which === 'brandCat') brandCatFilter = val; else if (which === 'prodCat') { prodCatFilter = val; prodLimit = PROD_PAGE; }
   go('masters');
@@ -692,6 +712,7 @@ function _prodRows() {
   var list = DB.products.filter(function (p) {
     if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat).indexOf(q) < 0) return false;
     if (prodCatFilter && p.cat !== prodCatFilter) return false;
+    if (prodNoPrice && pc.p[p.id]) return false;
     return true;
   });
   list = _mSorted(list, 'products', function (p, c) { return c === 'prices' ? (pc.p[p.id] || 0) : _q(p[c]); });
@@ -717,13 +738,14 @@ function _prodRows() {
 }
 function rMProds() {
   var r = _prodRows();
-  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="card-hdr"><div class="flex ic g2"><span class="fw7">Products</span><span class="badge badge-secondary">' + DB.products.length + ' items</span></div></div>' +
-    '<div class="m-bar"><div class="flex ic g2" style="flex-wrap:wrap">' +
-      '<input id="pr-search" aria-label="Search products" placeholder="Search product name, spec or size…" value="' + Safe.esc(prodSearch) + '" oninput="mFilterInput(\'prod\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
-      '<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select>' +
-      '<span class="tx-xs tx-m" id="pr-count">' + r.count + ' shown</span></div></div>' +
+  var pc = _priceCounts(), none = DB.products.filter(function (x) { return !pc.p[x.id]; }).length;
+  return lhTools('<input id="pr-search" class="lh-search" aria-label="Search products" placeholder="Search products…" value="' + Safe.esc(prodSearch) + '" oninput="mFilterInput(\'prod\',this.value)" autocomplete="off">' +
+      lhFilter((prodCatFilter ? 1 : 0) + (prodNoPrice ? 1 : 0), '<label class="lh-f">Category<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('prod')") +
+      lhWarn([{ label: 'Products with no price', n: none, on: prodNoPrice, code: "mToggleNoPrice('prod')" }])) +
+    '<div class="o_card o_card_flush" style="overflow:hidden">' +
     '<div class="o_list_renderer"><table class="o_list_table iet cards m-prods"><thead><tr>' + _mTh('products', 'n', 'Product Name', '', 'min-width:155px') + _mTh('products', 'cat', 'Category', '', 'width:130px') + '<th scope="col" style="min-width:160px">Default Spec</th><th scope="col" style="min-width:110px">Size</th>' + _mTh('products', 'unit', 'Unit', '', 'width:70px') + '<th scope="col" style="width:56px" class="td-c">Active</th>' + _mTh('products', 'prices', 'Brands', 'td-c', 'width:64px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mp-body">' + Safe.esc(r.html) + '</tbody></table></div>' +
+    '<div class="lh-count"><span id="pr-count">' + r.count + ' shown</span> of ' + DB.products.length + '</div>' +
     '<div class="alert alert-info m-foot">Edit inline. Brands = number of brands with a price for the product. A product used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';
 }
 function prodEdit(id, field, val, el) { if (!_need('edit_masters')) return false;
@@ -852,10 +874,10 @@ function _bomTotalLabel(items) {
   return 'Total (matrix cost' + (fx ? ' + ' + fx + ' fixed price' + (fx > 1 ? 's' : '') : '') + (tp ? ' + ' + tp + ' template price' + (tp > 1 ? 's' : '') : '') + ')';
 }
 function rMBoms() {
-  return '<div class="flex col g2 mb3"><div class="flex ic g2" style="flex-wrap:wrap">' +
-    '<input id="bom-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" style="flex:1;min-width:200px" autocomplete="off">' +
-    '<button class="btn btn-secondary" onclick="openBomGroupManager()">Manage Groups</button></div>' +
-    '<div class="flex ic g1" id="bom-tags" style="flex-wrap:wrap">' + _bomTagsHtml() + '</div></div><div id="bom-list">' + _bomListHtml() + '</div>';
+  var tags = _bomTagsHtml();
+  return lhTools('<input id="bom-search" class="lh-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
+      (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '')) +
+    '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
 function toggleBomRow(idx) {
   var sub = document.getElementById('btr-sub-' + idx), main = document.getElementById('btr-main-' + idx);

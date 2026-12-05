@@ -213,7 +213,7 @@ function makeEnv() {
   run([
     grabLine(app, 'const _DEV_HOST'), grabFn(app, '_devHook'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), 'var fmtm = function (n) { return Number(n).toFixed(2); };', grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
-    grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
+    grabLine(app, 'var _lhOpen'), grabFn(app, 'lhTools'), grabFn(app, 'lhDrop'), grabFn(app, 'lhFilterLabel'), grabFn(app, 'lhFilter'), grabFn(app, 'lhWarn'), grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),
     grabFn(app, '_ckey'), grabLine(app, 'var DEFAULT_PRODUCT_CATS'),
     grabLine(app, 'let PAGE = ').replace(/^let /, 'var '),
@@ -1439,7 +1439,8 @@ t('the matrix shows one category (or 150 rows) at a time with a "show more" butt
   var html = env.run('_pmBodyHtml()');
   var rows = (html.match(/<input type="text"/g) || []).length;
   assert.strictEqual(rows, 150, 'first page = 150 rows x 1 brand'); assert.ok(/Show 150 more/.test(html) && /Showing 150 of 300/.test(html));
-  assert.ok(/Big cat \(300\)/.test(html) && /Small cat \(100\)/.test(html) && !/>Small cat</.test(html.replace(/Small cat \(100\)/, '')), 'only the first category is rendered');
+  var opts = env.run('_pmCatOptions()');      // the category is chosen in Filter (a drop-down with counts)
+  assert.ok(/Big cat \(300\)/.test(opts) && /Small cat \(100\)/.test(opts) && !/Small cat/.test(html), 'only the first category is rendered');
   env.run('pmMore()'); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 300);
   env.run("pmCatSet('Small cat')"); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 100);
   env.run("pmCat = null; pmLimit = PM_PAGE; pmFilter = 'prod 399'"); var s = env.run('_pmBodyHtml()');
