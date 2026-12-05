@@ -154,11 +154,11 @@ t('loading screen: the app name, one line and a thin progress bar (same look as 
   var E = serverEnv();
   E.run('showBootScreen("Box Estimator", "Loading your workspace...", false)');
   var h = E.html('boot-screen');
-  ok(/boot-load-title">Box Estimator</.test(h) && /Loading your workspace\.\.\./.test(h) && /class="boot-bar"/.test(h) && !/Retry/.test(h), 'loading markup');
+  ok(/boot-load-title">Box Estimator</.test(h) && /Loading your workspace\.\.\./.test(h) && /class="boot-bar"/.test(h) && !/Retry/.test(h), 'loading margin');
   E.run('showBootScreen("Cannot reach the server", "Check your internet connection, then try again.", true)');
   ok(/boot-card/.test(E.html('boot-screen')) && /id="boot-retry"/.test(E.html('boot-screen')), 'server-down card with Retry kept');
 });
-t('login screen: email + password form in markup, labelled, escaped message, NO PIN, no account cards', function () {
+t('login screen: email + password form in margin, labelled, escaped message, NO PIN, no account cards', function () {
   var E = serverEnv();
   E.run('showLoginScreen()');
   var h = E.html('auth-screen');

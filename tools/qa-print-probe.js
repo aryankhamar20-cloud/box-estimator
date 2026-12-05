@@ -58,7 +58,7 @@ function pages(file) { var t = pdfText(file); return t.split(String.fromCharCode
     res(/Sun Fields/.test(d.text), 'quote: the customer is printed');
     var payable = fullQ.payable !== undefined ? fullQ.payable : fullQ.grand_total;
     res(d.text.replace(/,/g, '').indexOf(inr(payable).replace(/,/g, '')) >= 0, 'quote: the payable amount ' + inr(payable) + ' is printed', 'payable from the API');
-    res(!/\b(cost rate|landing|markup|margin)\b/i.test(d.text), 'quote: no cost / markup / margin words on the customer copy');
+    res(!/\b(cost rate|landing|markup|margin)\b/i.test(d.text), 'quote: no cost / margin / margin words on the customer copy');
     res(d.pages >= 1 && d.pages <= 3, 'quote: ' + d.pages + ' page(s) (1 to 3 expected)');
     res(!d.overflow, 'quote: nothing wider than the page');
     res(!/undefined|NaN|\[object/.test(d.text), 'quote: no undefined / NaN in the text');

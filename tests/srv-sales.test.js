@@ -635,11 +635,11 @@ t('hostile data: text from the server (names, titles, notes, reasons, terms) is 
   pages.push(m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body").innerHTML; })()'));
   m.run('printQuote([0], true, quoteView(_byId(DB.quotes, ' + id + '), {useStored:true})); printPO(DB.purchases[0].id)');
   await waitFor(function () { return m.run('window.__print.length') === 2; }, 'two prints');
-  m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw markup in output ' + i); });
+  m.run('window.__print').concat(pages).forEach(function (h, i) { ok(h.indexOf('<img src=x') < 0 && h.indexOf('<script>alert') < 0, 'raw margin in output ' + i); });
   ok(m.run('window.__print[0]').indexOf('&lt;img') >= 0 || m.run('window.__print[0]').indexOf('&lt;script') >= 0, 'the text is there, escaped');
 });
 
-t('re-price: a plain save keeps the frozen rates when the matrix moved; "Refresh prices" (admin / manager) makes the next save re-read the matrix, hand-typed rates stay; a user has no Refresh button and no markup / cost in what it sends', async function () {
+t('re-price: a plain save keeps the frozen rates when the matrix moved; "Refresh prices" (admin / manager) makes the next save re-read the matrix, hand-typed rates stay; a user has no Refresh button and no margin / cost in what it sends', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m);
   var r0 = q.boms[0].items[0].rate, unit0 = q.boms[0].items[0].rate;
@@ -752,7 +752,7 @@ t('dashboard and activity come from the server and agree with the lists; a user 
   var du = u.run('JSON.stringify(SrvSales.dash)');
   ok(!/avg_markup|invoices|cost/i.test(du), 'user dashboard has no cost / invoice part');
   eq(u.run('DB.activity.length'), 0, 'no activity for a user');
-  ok(u.run('rDash()').indexOf('Payments pending') < 0 && u.run('rDash()').indexOf('Avg. Markup') < 0);
+  ok(u.run('rDash()').indexOf('Payments pending') < 0 && u.run('rDash()').indexOf('Avg. Margin') < 0);
 });
 
 t('search and palette follow the role: a manager finds quotes and purchase entries, a user does not; both find quotes from the server list', async function () {
@@ -803,7 +803,7 @@ t('purchase orders: from a won quote (qty x boxes), received quantities with the
   // print from the saved PO
   m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
   m.run('printPO(' + po.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'PO print');
-  ok(/PURCHASE LIST/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
+  ok(/PURCHASE ORDER/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
   // void now (nothing received)
   m.run('voidPurchase(' + po.id + ')'); m.field('reason-txt', 'Ordered elsewhere'); m.run('moOk()');
   await waitFor(function () { return m.run('DB.purchases[0].void') === true; }, 'void');

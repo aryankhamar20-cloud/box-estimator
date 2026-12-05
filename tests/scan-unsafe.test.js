@@ -37,7 +37,7 @@ t('template literals', function () {
   eq(st('function f(q){ return `<td>${Safe.esc(q.name)}</td>`; }', 'Safe.esc'), 'SAFE');
   eq(st('function f(l){ return `<ul>${l.map(x => `<li>${x.n}</li>`).join("")}</ul>`; }', 'x.n'), 'UNSAFE');
   eq(run('function f(l){ return `<ul>${l.map(x => `<li>${esc(x.n)}</li>`).join("")}</ul>`; }').findings.filter(function (f) { return f.status !== 'SAFE'; }).length, 0, 'nested map/join is composed, not flagged');
-  eq(run('function f(a){ return `Q-${a}`; }').findings.length, 0, 'not markup');
+  eq(run('function f(a){ return `Q-${a}`; }').findings.length, 0, 'not margin');
 });
 t('attribute context', function () {
   eq(st("function f(q){ return '<input value=\"'+q.name+'\">'; }", 'q.name'), 'UNSAFE');
@@ -69,7 +69,7 @@ t('urls and styles', function () {
   eq(run("function f(){ return '<i style=\"a:b\"></i><i style=\"c:d\"></i>'; }").stats.styleAttrs, 2);
 });
 t('variables', function () {
-  eq(st("function f(q){ var rows=''; rows+='<tr><td>'+esc(q.n)+'</td></tr>'; return '<table>'+rows+'</table>'; }", 'rows'), 'SAFE', 'markup built only from markup');
+  eq(st("function f(q){ var rows=''; rows+='<tr><td>'+esc(q.n)+'</td></tr>'; return '<table>'+rows+'</table>'; }", 'rows'), 'SAFE', 'margin built only from margin');
   eq(st("function f(rows){ return '<table>'+rows+'</table>'; }", 'rows'), 'REVIEW', 'parameter');
   eq(st("function f(q){ var n=q.name; return '<b>'+n+'</b>'; }", 'n'), 'UNSAFE', 'taint flows through the variable');
   eq(st("function f(q){ var n=esc(q.name); return '<b>'+n+'</b>'; }", 'n'), 'SAFE');

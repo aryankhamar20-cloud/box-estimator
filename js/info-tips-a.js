@@ -38,7 +38,7 @@
   var CUSTOMER = 'The customer the quote is for. The smaller line under the name is the title or the project of the quote.';
   var TITLE = 'A short name for the job, for example Rooftop 5 kW. It helps you find the quote and is not printed on the quotation.';
   var DATE = 'The quote date. The validity period counts from this day.';
-  var MARKUP_COL = 'The markup % on cost. In the list it is the quote default; in a box table it is the markup used for that box. Only managers and administrators see this.';
+  var MARKUP_COL = 'The margin % on cost. In the list it is the quote default; in a box table it is the margin used for that box. Only managers and administrators see this.';
   var MARKUP_ROLE = ' Only managers and administrators see this.';
   var COST_ROLE = ' Only managers and administrators see cost.';
 
@@ -47,16 +47,16 @@
     'total quotes': 'How many quotes this company has, not counting void ones. The chips show how many are Sent and how many are Won. Press the tile to open the Quotes list.',
     'pipeline value (draft + sent)': 'The NET PAYABLE total (GST included) of quotes that are still Draft or Sent, so not yet decided by the customer. Void quotes are left out.',
     'won revenue (incl. gst)': 'The NET PAYABLE total of quotes the customer accepted: status Won, GST included. Win % is Won divided by Won plus Lost.',
-    'avg. markup': 'Average markup on cost over Sent and Won quotes: (selling amount after discount minus cost) divided by cost. Freight, other charges and GST are left out.' + MARKUP_ROLE,
+    'avg. margin': 'Average margin on cost over Sent and Won quotes: (selling amount after discount minus cost) divided by cost. Freight, other charges and GST are left out.' + MARKUP_ROLE,
     'waiting for answer': 'How many quotes have been sent to customers and have no answer yet (status Sent). Press the tile to see them.',
     'quote pipeline': 'Quotes grouped by status, each with its number of quotes and its value. Press a box to open the Quotes list filtered to that status.',
     'dash|draft': ST.draft,
     'dash|sent': ST.sent,
     'dash|lost': ST.lost,
-    'quick start': 'Start an estimate in one step: choose a box template, a brand and a markup, and the builder opens with the parts and their prices already filled in.',
+    'quick start': 'Start an estimate in one step: choose a box template, a brand and a margin, and the builder opens with the parts and their prices already filled in.',
     'box template': 'A ready-made list of parts (a BOM) for one type of box, for example ACDB 5 kW. All its parts and rates are loaded into the new estimate.',
     'dash|brand': 'The make used for every part. Leave it on Default to keep the brands set in the template, or pick one brand to price all parts with it.',
-    'dash|markup %': 'The profit added on top of cost for this estimate: selling price = cost + markup % of cost. You can change it later in the builder.' + MARKUP_ROLE,
+    'dash|margin %': 'The profit added on top of cost for this estimate: selling price = cost + margin % of cost. You can change it later in the builder.' + MARKUP_ROLE,
     'recent quotes': 'The six quotes saved or changed most recently, void ones left out. Press a row to open the quote.',
     'dash|quote': 'The quote number, for example Q-0001. Numbers are given in order when a quote is first saved and are never reused.',
     'dash|customer': CUSTOMER,
@@ -83,7 +83,7 @@
     'quotes|title': TITLE,
     'quotes|date': DATE,
     'quotes|amount ₹': 'The amount in rupees. In the list it is the quote\'s NET PAYABLE (GST included, whole rupee); in a quote\'s box table it is unit price times quantity.',
-    'quotes|markup': MARKUP_COL,
+    'quotes|margin': MARKUP_COL,
     'quotes|disc': 'The discount given, as entered on the quote (a percent of the BOM subtotal, or a rupee amount). A dash means no discount.',
     'quotes|status': 'Draft: not sent. Sent: waiting for the customer. Won: accepted. Lost: refused. Void: cancelled. Managers and administrators change it here; users only see it.',
     'quotes|actions': 'Buttons for this quote: edit, print, share, clone, notes, purchase list, void. Which ones you see depends on your role and the quote status.'
@@ -102,10 +102,10 @@
   pre('build', {
     'estimate wizard — select template': 'Step 1 of 4. Say who the estimate is for and add one or more ready box templates, or start with an empty box.',
     'estimate wizard — configure bom': 'Step 2 of 4. Check the parts of each box: product, brand, quantity and rate. Change anything, add rows, and watch the totals on the right.',
-    'estimate wizard — pricing & terms': 'Step 3 of 4. Set markup, freight, other charges, discount, GST and the customer terms. The summary shows the total as you type.',
+    'estimate wizard — pricing & terms': 'Step 3 of 4. Set margin, freight, other charges, discount, GST and the customer terms. The summary shows the total as you type.',
     'estimate wizard — review': 'Step 4 of 4. The quotation as the customer will read it. Nothing is saved until you press Save.',
     'select templates': 'Choose the ready-made box lists (BOMs) to put in this quote. You can add several box types, and the same template more than once.',
-    'added to quote': 'The boxes in this quote so far. You can rename a box, set how many boxes you quote and, for managers, give it its own markup %.',
+    'added to quote': 'The boxes in this quote so far. You can rename a box and set how many boxes you quote. The margin is set once, beside the customer.',
     'build|customer': 'Who the estimate is for. Type a name or choose an existing customer: an exact match links the quote to that customer record.',
     'build|project / site': 'The project name, or the firm it is for. It is printed on the quotation as Project Name.',
     'build|project': 'The project name, or the firm it is for. It is printed on the quotation as Project Name.',
@@ -122,27 +122,27 @@
     'build|product': 'The part used in this row, for example a cable, breaker or enclosure. Choose it from the list; its specification shows below.',
     'build|brand': 'The make of the part. Brands that have a price in the Price Matrix are listed first.',
     'cost rate ₹': 'What we pay for one unit of the part, from the Price Matrix for the chosen brand. Type a value to override it for this quote only.' + COST_ROLE,
-    'build|sell ₹': 'The selling amount of this row: quantity times the sell rate, which is the cost rate plus markup.',
+    'build|sell ₹': 'The selling amount of this row: quantity times the sell rate, which is the cost rate plus margin.',
     'build|note': 'A remark for this row. It is kept with the quote and is not printed on the quotation.',
-    'default markup % (on cost)': 'The markup added to the cost of every box that has no markup of its own: selling price = cost + markup % of cost.' + MARKUP_ROLE,
+    'margin % (on cost)': 'The one margin of this quote, added on top of cost for every box. Example: cost ₹100 with 20% sells at ₹120. Set it at the start of the quote.' + MARKUP_ROLE,
     'all boms combined': 'One line for each box type in this quote, with its quantity and amounts. Press a line to make that box the active one.',
     'build|bom': 'The box (a BOM is its list of parts). The name is yours to change.',
     'build|items': 'How many part lines the box has.',
-    'build|markup': 'The markup % used for this box.' + MARKUP_ROLE,
+    'build|margin': 'The margin % used for this box.' + MARKUP_ROLE,
     'build|cost': 'The cost of this box line: the cost of one box times the number of boxes.' + COST_ROLE,
     'build|sell': 'The selling amount of this box line: the price of one box times the number of boxes.',
     'combined total': 'The cost and selling amounts of all boxes together, before freight, other charges, discount and GST.',
-    'total cost': 'What all the boxes cost us at the cost rates (rate times quantity), before markup. Freight, charges and GST are not in it.' + COST_ROLE,
-    'total selling (boms)': 'The selling amount of all boxes together (cost plus markup), before freight, other charges, discount and GST.',
+    'total cost': 'What all the boxes cost us at the cost rates (rate times quantity), before margin. Freight, charges and GST are not in it.' + COST_ROLE,
+    'total selling (boms)': 'The selling amount of all boxes together (cost plus margin), before freight, other charges, discount and GST.',
     'net payable': 'What the customer pays: boxes plus freight and other charges, less discount, plus GST if added, rounded to a whole rupee.'
   });
 
   /* ======================= BUILDER: step 3 (pricing and terms) ======================= */
   pre('build', {
     'build|bom qty': 'How many boxes of this BOM the customer buys. A whole number, at least 1.',
-    'build|markup %': 'The markup on cost for this box. Leave the quote\'s default or give this box its own.' + MARKUP_ROLE,
+    'build|margin %': 'The margin on cost for this box. Leave the quote\'s default or give this box its own.' + MARKUP_ROLE,
     'unit cost': 'The cost of ONE box of this BOM: its part costs added up.' + COST_ROLE,
-    'unit sell': 'The selling price of ONE box: its part costs plus markup, added up.',
+    'unit sell': 'The selling price of ONE box: its part costs plus margin, added up.',
     'total sell': 'Unit sell times the number of boxes.',
     'freight charges': 'Transport charged to the customer. It is added to the quote and GST is worked out on it too.',
     'other charges': 'Any other extra charge added to the quote. GST is worked out on it too.',
@@ -155,9 +155,9 @@
     'site address': 'Where the system will be installed. It is printed on the quotation as Site / Location.',
     'payment terms': 'How and when the customer pays, for example 70% advance and 30% before dispatch. Printed on the quotation.',
     'delivery': 'How long delivery takes, for example 7-8 working days. Printed on the quotation.',
-    'quote summary': 'The live total of this quote: cost, markup earned, subtotal, charges, GST, round-off and NET PAYABLE.',
-    'default markup % (quote-level, on cost)': 'The markup added to the cost of every box that has no markup of its own: selling price = cost + markup % of cost.' + MARKUP_ROLE,
-    'markup earned': 'The BOM subtotal minus cost, in rupees, with the percent of cost in brackets. Discount is not taken off here.' + MARKUP_ROLE,
+    'quote summary': 'The live total of this quote: cost, margin earned, subtotal, charges, GST, round-off and NET PAYABLE.',
+    'margin % (on cost)': 'The one margin of this quote, added on top of cost for every box. Example: cost ₹100 with 20% sells at ₹120. Set it at the start of the quote.' + MARKUP_ROLE,
+    'margin earned': 'The BOM subtotal minus cost, in rupees, with the percent of cost in brackets. Discount is not taken off here.' + MARKUP_ROLE,
     'bom subtotal': 'The selling amount of all boxes together, before freight, other charges, discount and GST.',
     '+ freight': 'Transport charged to the customer.',
     '+ other charges': 'Any other extra charge added to the quote.',
@@ -175,10 +175,10 @@
   /* ======================= BUILDER: step 4 (review) and the template dialogs ======================= */
   pre('build', {
     'build|component': 'A part of the box, such as a cable, breaker or enclosure, with its specification.',
-    'build|sell rate ₹': 'The selling price of one unit of the part: its cost rate plus markup.',
+    'build|sell rate ₹': 'The selling price of one unit of the part: its cost rate plus margin.',
     'build|amount ₹': 'The sell rate times the quantity, for one box.',
     'build|cost ₹': 'The cost of this row for one box: cost rate times quantity.' + COST_ROLE,
-    'build|markup%': 'The markup on this row: the profit added on top of its cost, as a percent of cost.' + MARKUP_ROLE,
+    'build|margin%': 'The margin on this row: the profit added on top of its cost, as a percent of cost.' + MARKUP_ROLE,
     'build|cost rate': 'What we pay for one unit of the part, from the Price Matrix.' + COST_ROLE,
     'build|total': 'The cost of this row for one box: cost rate times quantity.' + COST_ROLE,
     'build|spec': 'The specification of the part, such as size or rating.',
@@ -187,15 +187,15 @@
     'build|specs': 'A short description of the box, such as its rating or size, shown on the template card.',
     'save bom as template': 'Saves this box\'s parts as a reusable template so you can add it in one click next time. A rate you typed by hand is saved as a fixed rate. Managers and administrators only.',
     'refresh prices': 'Re-reads every rate from the current Price Matrix. A saved quote keeps its old rates until you do this. Hand-typed rates stay unless you tick the box.',
-    'markup optimizer': 'Try other markup percentages and see the selling price and profit change before you apply one. Managers and administrators only.',
-    'target markup % (on cost)': 'The markup you want, as a percent of cost. Only boxes and rows without a markup of their own move with the slider.',
-    'sell price (sub-total)': 'The selling amount of all boxes at the chosen markup, before freight, other charges, discount and GST.',
+    'margin optimizer': 'Try other margin percentages and see the selling price and profit change before you apply one. Managers and administrators only.',
+    'target margin % (on cost)': 'The margin you want, as a percent of cost. Only boxes and rows without a margin of their own move with the slider.',
+    'sell price (sub-total)': 'The selling amount of all boxes at the chosen margin, before freight, other charges, discount and GST.',
     'gross profit': 'Selling subtotal minus cost, in rupees. Freight, discount and GST are not part of it.',
-    'net payable (charges, discount, gst)': 'The final amount for the customer at this markup, with freight, other charges, discount, GST and round-off.'
+    'net payable (charges, discount, gst)': 'The final amount for the customer at this margin, with freight, other charges, discount, GST and round-off.'
   });
 
   forPages(QDLG, {
-    'print quotation options': 'Choose which boxes and how much detail go on the customer\'s printout. Cost and markup are never printed.',
+    'print quotation options': 'Choose which boxes and how much detail go on the customer\'s printout. Cost and margin are never printed.',
     'step 1 — select boms to include': 'Tick the boxes to print. If you leave some out, the printout is marked as a partial quotation and adds up only the chosen boxes.',
     'step 2 — print content': 'Summary Only prints box names, quantities and amounts. The detail version also lists every part with its brand, quantity and selling rate.'
   });
@@ -223,7 +223,7 @@
     'bom': 'The box (a BOM is its list of parts).',
     'qty': 'How many boxes of this BOM are quoted.',
     'amount ₹': 'The amount in rupees. In the list it is the quote\'s NET PAYABLE (GST included, whole rupee); in a quote\'s box table it is unit price times quantity.',
-    'markup': MARKUP_COL,
+    'margin': MARKUP_COL,
     'freight': 'Transport charged to the customer.',
     'other charges': 'Any other extra charge added to the quote.',
     'discount': 'The discount given, taken off before GST is worked out.',
@@ -235,7 +235,7 @@
     forPages(VIEW_ANY, o);
   });
   /* Roles without cost (a user): the same labels, worded without cost or markup. js/info.js reads "nocost|<key>" first for such a role (QA-2: the full tips told a user
-     that the sell rate is "the cost rate plus markup"). */
+     that the sell rate is "the cost rate plus margin"). */
   I.add({
     'nocost|quick start': 'Start an estimate in one step: choose a box template and a brand, and the builder opens with the parts and their prices already filled in.',
     'nocost|estimate wizard — pricing & terms': 'Step 3 of 4. Set freight, other charges, discount, GST and the customer terms. The summary shows the total as you type.',

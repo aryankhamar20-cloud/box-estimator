@@ -142,7 +142,7 @@ t('customer stars: SVG with the star token classes, rating in aria-label, no gly
 });
 
 var GLYPHS = /[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u23FF\u25A0-\u27BF\u2B00-\u2BFF\uFE0F\u00D7]/u;
-t('no emoji, arrow, dingbat or multiplication-sign glyph icons in the generated markup', function () {
+t('no emoji, arrow, dingbat or multiplication-sign glyph icons in the generated margin', function () {
   seed();
   var pages = pageMarkup(); pages.dlg = '';
   ['addBrand()', 'addCat()', 'addUnit()', 'addProduct()', 'addPriceMo()', 'openBomBuilder(null)', 'openBomBuilder("t1")', 'openBomGroupManager()', 'openAddCustomer()', "openAddCustomer(DB.customers[0])", "openEditProductPrice('p1')", 'openAddProductMo(null)', 'savePricelistTpl()', "openPricelistTpl('pl1')", 'openCustomerPricelist()'].forEach(function (c) {
@@ -282,7 +282,7 @@ t('everything stays inert with hostile names, notes, tags and ids (Masters, Pric
   Object.keys(pages).forEach(function (k) {
     var h = pages[k];
     (h.match(/<\/?[a-zA-Z][a-zA-Z0-9]*/g) || []).forEach(function (tag) { assert.ok(ALLOWED.test(tag.replace(/^<\/?/, '').toLowerCase()), k + ': unexpected tag ' + tag); });
-    assert.ok(!/<img|<script/i.test(h), k + ': payload became markup');
+    assert.ok(!/<img|<script/i.test(h), k + ': payload became margin');
     (h.match(/<[a-zA-Z][^>]*>/g) || []).forEach(function (tag) { assert.ok(!/\son(error|load|mouseover)\s*=/i.test(tag.replace(/="[^"]*"/g, '=""')), k + ': injected attribute in ' + tag.slice(0, 120)); });
     assert.ok(h.indexOf(P1) < 0 && h.indexOf(P2) < 0 && h.indexOf(P3) < 0, k + ': a payload appears unescaped');
   });

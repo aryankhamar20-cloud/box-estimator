@@ -158,7 +158,7 @@ t('role user: no cost anywhere (DB.prices empty, sell rates in DB.sellPrices, te
   return signIn('user').then(function (E) {
     eq(E.run('DB.prices'), {}); ok(E.run('Object.keys(DB.sellPrices).length') === 3 && E.run('DB.sellPrices["1_1"]') === 252, 'sell prices (cost x 1.2)');
     ok(!/rate|fixedRate/.test(JSON.stringify(E.run('DB.boms'))), 'a template line of a user carries no rate: ' + JSON.stringify(E.run('DB.boms[0].items')));
-    ok(!/default_markup|unit_cost|marginDefault":2/.test(JSON.stringify(E.run('Store.boot.settings'))), 'no markup in the settings of a user');
+    ok(!/default_markup|unit_cost|marginDefault":2/.test(JSON.stringify(E.run('Store.boot.settings'))), 'no margin in the settings of a user');
     var n = E.seen.length;
     eq(E.run('brandEdit("1", "n", "Hacked", {value:""})'), false);
     eq(E.run('setPrice("1", "1", 5)'), false);
@@ -311,7 +311,7 @@ t('price cells: 1000 per request (each one transaction); a refusal in a later re
     }).then(function (r) { eq(r.status, 400, 'the same cell twice is refused by the database function'); });
   });
 });
-t('BOM templates: a typed (fixed) rate is stored as fixed_rate with the rate, a fallback rate is not fixed, item note and markup survive, the lock protects a second editor, a user sees no rate', function () {
+t('BOM templates: a typed (fixed) rate is stored as fixed_rate with the rate, a fallback rate is not fixed, item note and margin survive, the lock protects a second editor, a user sees no rate', function () {
   return resetMock().then(function () { return signIn('manager'); }).then(function (E) {
     var v = { n: 'Fixed test', cat: 'DCDB', specs: 's', tags: ['a', 'b'], items: [{ pid: '1', bid: '1', qty: 2, rate: 300, fixedRate: true, note: 'n1' }, { pid: '2', bid: '1', qty: 1.5, rate: 800 }, { pid: '3', bid: '2', qty: 3, mr: 25 }] };
     E.ctx.__v = v;

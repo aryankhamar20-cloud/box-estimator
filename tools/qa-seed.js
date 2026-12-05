@@ -10,7 +10,7 @@ async function seed(base, many) {
   var api = await new Api('admin').login();
   var out = {};
   var long = 'Extraordinarily Long Customer Name And Associates Private Limited Of Surat Gujarat India Pvt Ltd ' + 'X'.repeat(60);
-  var hostile = [['સન ફિલ્ડ્સ પ્રા. લિ.', 'Gujarati'], ['सूर्य उद्योग अंकित', 'Hindi'], ['Sun ☀️ Power 😀 Co', 'Emoji'], [long, 'Long'], ['Rtl شركة الشمس', 'Arabic'], ['<b>Tag</b> & "quote\' co', 'Markup']];
+  var hostile = [['સન ફિલ્ડ્સ પ્રા. લિ.', 'Gujarati'], ['सूर्य उद्योग अंकित', 'Hindi'], ['Sun ☀️ Power 😀 Co', 'Emoji'], [long, 'Long'], ['Rtl شركة الشمس', 'Arabic'], ['<b>Tag</b> & "quote\' co', 'Margin']];
   out.customers = [];
   for (var i = 0; i < hostile.length; i++) {
     try { var c = await api.req('POST', 'customers', { name: hostile[i][0], customer_type: 'Business', phone: '9876543210', email: 'c' + i + '@example.test', city: hostile[i][1], notes: hostile[i][0] }); out.customers.push(c.id); } catch (e) { out.customers.push('ERR ' + e.message.slice(0, 120)); }

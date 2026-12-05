@@ -480,3 +480,38 @@ body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimize
   .tbar > .tbar-info { flex: 1 1 140px; }
   .tbar > .tbar-acts { margin-left: auto; }
 }
+
+/* one margin, set at the start of the quote */
+.s1-start { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.s1-start-cust { flex: 1 1 320px; min-width: 0; }
+.s1-start-mg { flex: 0 0 150px; }
+.s1-start-mg input { width: 100%; text-align: right; }
+.mg-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
+.mg-line b { margin-right: 8px; }
+
+/* found in employee testing, 2026-12-05 */
+@media (min-width: 768px) {
+  .cat-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }   /* category names are readable */
+  .gr3:has(#s3-terms) { grid-template-columns: 2fr 1fr 1fr; }                    /* payment terms fit */
+}
+.bb-table td :is(input, select) { margin-block: 0; }                             /* one line, one height in the template dialog */
+/* figures on Customers and Price List: a slim strip, label left, number right */
+.o_kpi { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; }
+.o_kpi .o_kpi_value { font-size: 18px; line-height: 24px; }
+/* rows with a note under one box (step 2 and the template dialog): every box starts on the same line */
+@media (min-width: 768px) {
+  #cnt table.bom-t tbody tr > td, .mo-bx table.bb-table tbody tr > td, .bb-table tbody tr > td { vertical-align: top; padding-block: 8px; }
+  #cnt table.bom-t tbody tr > td:not(:has(input, select, button)), #cnt table.bom-t tbody td.bom-sell, #cnt table.bom-t tbody td.bom-row-no,
+  .bb-table tbody td.bb-n, .bb-table tbody td.bb-tot { padding-top: 18px; line-height: 20px; }
+  #cnt table.bom-t tbody td > button, .bb-table tbody td.bb-x > button { margin-top: 4px; }
+  .bb-table .bb-rate-box { height: auto; min-height: 0; margin: 0; }
+}
+.mg-line { flex-wrap: wrap; white-space: nowrap; }
+.mg-line > span:last-child { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.mg-line b { margin-right: 0; }
+@media (min-width: 768px) {
+  .bom-toolbar { flex-wrap: wrap; }
+  .bom-toolbar-left { flex-wrap: nowrap; }
+  input.bom-name-in { min-width: 200px; }
+  .bom-toolbar #bb-b { min-width: 130px; max-width: 170px; }
+}

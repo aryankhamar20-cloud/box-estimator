@@ -70,7 +70,7 @@ t('quote numbers: one counter per prefix (an admin changes the prefix: MS-0001; 
   eq((await m.req('GET', 'quotes')).body.total, 4, 'a preview allocates no number and saves nothing');
 });
 
-t('role user: priced from the matrix with NO cost in the answer; cost keys, markup and re-price are refused (403); discount limited by the company setting', async function () {
+t('role user: priced from the matrix with NO cost in the answer; cost keys, margin and re-price are refused (403); discount limited by the company setting', async function () {
   var u = await login('user'), a = await login('admin');
   var q = await createQuote(u);
   eq(q.subtotal, 3264); eq(q.payable, 3852);
@@ -325,7 +325,7 @@ t('a quote edit that changes the items flags its purchase order (quote_changed);
   void s;
 });
 
-t('dashboard: quote figures from sales-utils (by_status, pipeline, won value / month, win rate); avg markup only for admin / manager; activity: manager sees the events, user none', async function () {
+t('dashboard: quote figures from sales-utils (by_status, pipeline, won value / month, win rate); avg margin only for admin / manager; activity: manager sees the events, user none', async function () {
   await clock('2026-10-12');
   var m = await login('manager'), u = await login('user');
   var d0 = (await u.req('GET', 'dashboard')).body; eq(d0.quotes.total, 0); eq(d0.today, '2026-10-12'); eq(d0.quotes.won_by_month.length, 12);
@@ -334,7 +334,7 @@ t('dashboard: quote figures from sales-utils (by_status, pipeline, won value / m
   var d = (await m.req('GET', 'dashboard')).body.quotes;
   eq(d.total, 3); eq(d.by_status.draft.count, 1); eq(d.by_status.won.count, 1); eq(d.by_status.lost.count, 1); eq(d.open_count, 1); eq(d.pipeline_value, 3852); eq(d.won_count, 1); eq(d.won_value, 3852);
   eq(d.lost_count, 1); eq(d.win_rate, 50); eq(d.won_by_month[11].value, 3852); eq(d.won_by_month[11].month, '2026-10');
-  var dm = (await m.req('GET', 'dashboard')).body; ok(dm.avg_markup_pct > 0, 'avg markup for a manager: ' + dm.avg_markup_pct); ok(!('invoices' in dm), 'no invoice card');
+  var dm = (await m.req('GET', 'dashboard')).body; ok(dm.avg_markup_pct > 0, 'avg margin for a manager: ' + dm.avg_markup_pct); ok(!('invoices' in dm), 'no invoice card');
   var du = (await u.req('GET', 'dashboard')); ok(!('avg_markup_pct' in du.body) && !('invoices' in du.body) && !/cost|markup/i.test(du.text), 'user dashboard: ' + du.text.slice(0, 200)); eq(du.body.quotes.total, 3);
   var act = (await m.req('GET', 'activity')).body; ok(act.total >= 6); eq(act.rows[0].action, 'quote_status'); ok(act.rows.some(function (r) { return r.action === 'create_quote' && r.entity === 'quote'; }));
   eq((await m.req('GET', 'activity?entity=quote')).body.rows.every(function (r) { return r.entity === 'quote'; }), true);
@@ -371,7 +371,7 @@ t('final SQL: quote numbers: only lower(qno) clashes count (Q012 and Q-0012 are 
   eq((await createQuote(m)).qno, 'Q-0013', 'Q-0012 exists (typed): the counter skips it');
 });
 
-t('final SQL: template lines (fixed rate / fallback / markup / note, rate_source template), pricelist change re-prices, reprice takes the current GST rate, quote date range, warning wording, customer snapshot fields', async function () {
+t('final SQL: template lines (fixed rate / fallback / margin / note, rate_source template), pricelist change re-prices, reprice takes the current GST rate, quote date range, warning wording, customer snapshot fields', async function () {
   var a = await login('admin');
   var d = M.state().data[1];
   var tpl = d['bom-templates'][0];

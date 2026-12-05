@@ -486,7 +486,7 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
     '<div id="cpl-manual" style="display:none" class="mo-field-row"><span class="mo-field-lbl">Name</span><div class="mo-field-val"><input id="cpl-name" placeholder="Customer name"></div></div></div>' +
     '<div class="mo-field-group" style="margin-bottom:10px"><div class="mo-field-row"><span class="mo-field-lbl">Base pricelist</span><div class="mo-field-val"><select id="cpl-pl"><option value="">Current price matrix</option>' +
       DB.pricelists.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '"' + (sourcePl && _same(sourcePl.id, pl.id) ? ' selected' : '') + '>' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select></div></div>' +
-    '<div class="mo-field-row"><span class="mo-field-lbl req">Markup % on cost</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-mk" value="' + Safe.esc(typeof coMarkupDefault === 'function' ? coMarkupDefault() : 20) + '"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl req">Margin % on cost</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-mk" value="' + Safe.esc(typeof coMarkupDefault === 'function' ? coMarkupDefault() : 20) + '"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Discount %</span><div class="mo-field-val"><input type="text" inputmode="decimal" id="cpl-disc" value="0"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Category</span><div class="mo-field-val"><select id="cpl-cat"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div></div>',
     function cplGo() {
@@ -504,7 +504,7 @@ function openCustomerPricelist(sourcePlId) { if (!_need('edit_masters')) return;
       var disc = Math.max(0, Math.min(80, d));
       if (disc !== d) toast('Discount limited to 0-80%.', 'info');
       var mk = SU.parsePrice(document.getElementById('cpl-mk').value);
-      if (mk === null || isNaN(mk) || mk < 0 || mk > 500) { toast('Enter the markup % on cost (0 to 500). The customer must not get your buying prices.', 5000, 'warning'); return; }
+      if (mk === null || isNaN(mk) || mk < 0 || mk > 500) { toast('Enter the margin % on cost (0 to 500). The customer must not get your buying prices.', 5000, 'warning'); return; }
       var sell = function (v) { return Math.round(v * (1 + mk / 100) * 100) / 100; };
       var selId = document.getElementById('cpl-pl').value, cat = document.getElementById('cpl-cat').value;
       var base = selId ? DB.pricelists.find(function (pl) { return _same(pl.id, selId); }) : null;

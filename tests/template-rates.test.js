@@ -149,7 +149,7 @@ t('export writes the rate column only for FIXED items; import sets fixedRate onl
   var back = U.importBomsCSV(U.toCSV(U.bomsToRows(r.next)), r.next);
   assert.deepStrictEqual(back.next.boms.filter(function (b) { return b.id === 't9'; })[0].items.map(function (i) { return !!i.fixedRate; }), [false, true, false, false, true]);
 });
-t('a backup keeps fixedRate, item markup and note on template items', function () {
+t('a backup keeps fixedRate, item margin and note on template items', function () {
   var b = { app: 'box-estimator', format: 2, db: { brands: [{ id: 'b1', n: 'A', on: 1 }], products: [{ id: 'p1', n: 'P', cat: 'AC' }], prices: { b1_p1: 5 }, boms: [{ id: 't1', n: 'T', cat: 'D', items: [{ pid: 'p1', bid: 'b1', qty: 1, rate: 9, fixedRate: true, mr: 12, note: 'hi' }, { pid: 'p1', bid: 'b1', qty: 2, rate: 8 }] }] } };
   var r = U.validateBackup(b); assert.ok(r.ok, r.errors.join('|'));
   var it = r.data.db.boms[0].items;
@@ -243,7 +243,7 @@ t('GST, discount and discount type are snapshotted before the change as well', f
   env.flush(); env.run("setDiscType('amount')"); env.run('bldUndo()'); assert.strictEqual(env.run('BLD.discType'), 'percent'); assert.strictEqual(env.run('BLD.discount'), 5);
 });
 
-console.log('Markup Optimizer (Q1-4)');
+console.log('Margin Optimizer (Q1-4)');
 function openOptimizer(extra) {
   setup();
   quote([{ pid: 'p1', bid: 'b1', cr: null, rate: 100, qty: 2 }, { pid: 'p2', bid: 'b1', cr: 50, rate: 200, qty: 1 }]);
@@ -257,9 +257,9 @@ t('slider goes 0-100; the numbers are computeTotals', function () {
   var T = env.run("computeTotals(bomsForTotals(BLD.boms), Object.assign(totalsOpts(BLD), { defaultMarkup: 25 }))");
   assert.strictEqual(env.run('moCalc(25).sell'), T.subtotal); assert.strictEqual(env.run('moCalc(25).payable'), T.payable);
   assert.ok(body.indexOf(env.run("fmtm(moCalc(25).sell)")) >= 0, 'dialog shows the computeTotals sell price');
-  assert.strictEqual(env.run('moCalc(0).sell'), env.run('moCalc(0).cost'), 'markup 0 = cost');
+  assert.strictEqual(env.run('moCalc(0).sell'), env.run('moCalc(0).cost'), 'margin 0 = cost');
 });
-t('Apply with the slider untouched changes nothing (also at markup 0: no jump to 5)', function () {
+t('Apply with the slider untouched changes nothing (also at margin 0: no jump to 5)', function () {
   openOptimizer("BLD.margin = 0;");
   env.run('moOk()');
   assert.strictEqual(env.run('BLD.margin'), 0); assert.ok(/unchanged/i.test(last()), last()); assert.strictEqual(env.run('_undoStack.length'), 0);
@@ -267,19 +267,19 @@ t('Apply with the slider untouched changes nothing (also at markup 0: no jump to
   env.run('updateMO(25)'); env.getEl('mo-slider').value = '25';   // moved, but back to the same value
   env.run('moOk()'); assert.strictEqual(env.run('BLD.margin'), 25); assert.strictEqual(env.run('_undoStack.length'), 0);
 });
-t('Apply with a new value sets the markup (one undo step) and 100 is allowed', function () {
+t('Apply with a new value sets the margin (one undo step) and 100 is allowed', function () {
   openOptimizer();
   env.run('updateMO(100)'); env.getEl('mo-slider').value = '100'; env.run('moOk()');
   assert.strictEqual(env.run('BLD.margin'), 100); assert.strictEqual(env.run('_undoStack.length'), 1);
   env.run('bldUndo()'); assert.strictEqual(env.run('BLD.margin'), 25);
 });
-t('says when BOMs or rows have their own markup (the slider does not move them)', function () {
+t('says when BOMs or rows have their own margin (the slider does not move them)', function () {
   openOptimizer("BLD.boms[0].margin = 40; BLD.boms[0].items[0].mr = 5;");
-  assert.ok(/1 of 1 BOM has its own markup/.test(env.dlg().body) && /1 row has its own markup/.test(env.dlg().body), env.dlg().body);
+  assert.ok(/1 of 1 BOM has its own margin/.test(env.dlg().body) && /1 row has its own margin/.test(env.dlg().body), env.dlg().body);
   // and the numbers respect it: moving the default markup does not move the BOM that has its own
   assert.strictEqual(env.run('moCalc(10).sell'), env.run('moCalc(90).sell'));
   openOptimizer();
-  assert.ok(!/its own markup/.test(env.dlg().body));
+  assert.ok(!/its own margin/.test(env.dlg().body));
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

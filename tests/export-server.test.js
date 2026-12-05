@@ -191,7 +191,7 @@ t('panel by role: admin gets lists + company backup + files + masters import; ma
   ok(/Download full company backup \(JSON\)/.test(html) && /Files manifest/.test(html), 'backup buttons are labelled');
   ok(/Masters CSV/.test(html), 'the existing masters import card is still there for an admin');
   ok(!/Export all data/.test(html), 'and no browser-blob backup');
-  ok(!/onclick="[^"]*[<>&]/.test(html), 'handlers carry no markup characters');
+  ok(!/onclick="[^"]*[<>&]/.test(html), 'handlers carry no margin characters');
   var s = A.reg['exp-status']; ok(s.hidden === true, 'the status line starts hidden');
 
   var Mg = await signIn('manager');
@@ -491,7 +491,7 @@ t('mock rate limit mirrors the API: 10 a minute per person (default), 429 + Retr
 t('the page code: no key, no storage address, no browser storage, no innerHTML; handlers are plain functions of the page', function () {
   var src = fs.readFileSync(path.join(ROOT, 'js', 'srv-export.js'), 'utf8');
   ok(!/service_role|apikey|SUPABASE|supabase\.co|Authorization|estimator-files|\/rest\/v1|\/storage\/v1|storage_path|logo_path/i.test(src), 'srv-export.js names no key or storage address');
-  ok(!/localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(src), 'no storage, no markup injection');
+  ok(!/localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(src), 'no storage, no margin injection');
   ok(/textContent/.test(src), 'the status line is set with textContent');
   var html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   ok(/<script src="js\/srv-export\.js\?v=[0-9a-f]{8}"><\/script>/.test(html), 'index.html loads it');

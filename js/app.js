@@ -1200,7 +1200,7 @@ function go(pg) {
   const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
   const acts = {
     dash:     _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','showActivityLog()','activity','Activity'),
-    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tb('btn btn-secondary no-print','showMarginOptimizer()','gear','Markup')+_tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print'),
+    build:    _tb('btn btn-secondary no-print','saveQuote()','save','Save')+_tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print'),
     quotes:   _tb('btn btn-primary','newQuote()','plus','New Quote')+_tb('btn btn-secondary','openTmplPicker()','template','Template')+_tb('btn btn-secondary','exportQuotesCSV()','download','Export CSV'),
     purchase: _tb('btn btn-secondary','exportPurchaseCSV()','download','Export CSV'),
     price:    _tb('btn btn-primary','addPriceMo()','plus','Add Price')+_tb('btn btn-secondary','exportPriceCSV()','download','Export CSV'),
@@ -1377,8 +1377,8 @@ function rDash() {
       </div>
     </div>
     ${viewCost ? `
-    <div class="o_scorecard" tabindex="0" role="link" onclick="go('quotes')" title="Weighted markup on cost: sent and won quotes">
-      <div class="o_scorecard_label" data-info="Avg. Markup">Avg. Markup</div>
+    <div class="o_scorecard" tabindex="0" role="link" onclick="go('quotes')" title="Weighted margin on cost: sent and won quotes">
+      <div class="o_scorecard_label" data-info="Avg. Margin">Avg. Margin</div>
       <div class="o_scorecard_value">${avgM===null?'—':fd(avgM,1)+'%'}</div>
       <div class="o_scorecard_sub"><div class="progress"><div class="progress-bar bg-success" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div></div>
     </div>` : `
@@ -1428,7 +1428,7 @@ function rDash() {
             <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')}</select>
           </div>
           ${_userCan('view_cost') ? `<div>
-            <label class="form-label" for="qs-m">Markup %</label>
+            <label class="form-label" for="qs-m">Margin %</label>
             <input type="number" id="qs-m" min="0" max="80" class="tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
           </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
         </div>
@@ -1742,7 +1742,7 @@ function rQuotes() {
       '<th scope="col" class="cr-ti">Title</th>'+
       sortTh('savedAt','Date','w96')+
       sortTh('final','Amount ₹','w120 tx-r')+
-      (viewCost?'<th scope="col" class="w96 tx-r cr-mk">Markup</th>':'')+
+      (viewCost?'<th scope="col" class="w96 tx-r cr-mk">Margin</th>':'')+
       '<th scope="col" class="w72 tx-r cr-di">Disc</th>'+
       '<th scope="col" class="w110">Status</th>'+
       '<th scope="col" class="w270">Actions</th>'+
@@ -2145,7 +2145,7 @@ function _printPODoc(pur) {
   var poBody =
     '<div class="pg">' + printButtons() +
     printLetterhead(
-      '<div class="doc-ttl">PURCHASE LIST</div>' +
+      '<div class="doc-ttl">PURCHASE ORDER</div>' +
       (pur.no ? '<div class="doc-no">' + esc(pur.no) + '</div>' : '') +
       '<div class="doc-meta">Date: ' + esc(fmtDate(pur.date)||'') + '</div>' +
       '<div class="doc-meta">Against quote: ' + esc(pur.qno || '') + '</div>') +
@@ -2451,7 +2451,7 @@ function rProfile() {
 
         _card('Quotation Defaults',
             '<div class="gr2 g2 prefix-grid">'+
-              pFld('Default Markup % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
+              pFld('Default Margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
             pFld('Payment Terms','co-terms',CO.termsDefault,"CO.termsDefault=this.value",'70% Advance + 30% Before Dispatch')+
@@ -2784,13 +2784,13 @@ function _showClamped(v) {
   if (el && el.tagName === 'INPUT' && +el.value !== v) el.value = v;
 }
 function setBomMargin(idx,val){
-  bldSnapDebounced('Set BOM markup');
+  bldSnapDebounced('Set BOM margin');
   if(BLD.boms[idx]){
     var blank=(val===''||val===null||val===undefined||isNaN(+val));
     var n=blank?null:Math.max(0,Math.min(100,+val));
     if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
-    if(!blank&&n!==+val){ _showClamped(n); toast('Markup is limited to 0-100%','warning'); }
+    if(!blank&&n!==+val){ _showClamped(n); toast('Margin is limited to 0-100%','warning'); }
     var s2Mk=document.getElementById('s2-bom-mk');              // the box must show what is used, also after Tab/click moved the focus (QA-2)
     if(s2Mk&&idx===BLD.activeBom&&!blank&&+s2Mk.value!==n) s2Mk.value=n;
   }
@@ -2990,7 +2990,7 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
         '<th scope="col" class="tx-c w40">Qty</th>'+
         '<th scope="col" class="tx-r w80">Cost rate \u20b9</th>'+
         '<th scope="col" class="tx-r w90">Cost \u20b9</th>'+
-        '<th scope="col" class="tx-c w55 text-primary">Markup%</th>'+
+        '<th scope="col" class="tx-c w55 text-primary">Margin%</th>'+
         '<th scope="col" class="tx-r w90 text-success">Sell \u20b9</th>'+
       '</tr></thead>'+
       '<tbody>'+rows+'</tbody>'+
@@ -3064,7 +3064,7 @@ function custPickerHTML() {
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
-  return '<div class="o_card mb3">'
+  return '<div class="o_card mb3 s1-start">' + '<div class="s1-start-cust">'
     + '<label class="form-label mb2" for="s1-cust">Customer</label>'
     + '<div class="flex ic g2">'
       + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
@@ -3072,7 +3072,30 @@ function custPickerHTML() {
       + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
     + '</div>'
     + '<div class="tx-xs tx-m mt2" id="s1-cust-link">' + esc(_custLinkText()) + '</div>'
+    + '</div>'
+    + (_userCan('view_cost') ? '<div class="s1-start-mg"><label class="form-label mb2" for="s1-margin">Margin % (on cost)</label>'
+      + '<input type="number" id="s1-margin" min="0" max="100" step="any" value="' + Safe.num(BLD.margin, 0) + '" onchange="setQuoteMargin(this.value)"></div>' : '')
     + '</div>';
+}
+
+/* One margin for the whole quote: setting it here also removes any older per-box margin, so every box follows it. */
+function setQuoteMargin(val) {
+  bldSnapDebounced('Set margin');
+  var blank = (val === '' || val === null || val === undefined || isNaN(+val));
+  var n = blank ? coMarkupDefault() : Math.max(0, Math.min(100, +val));
+  if (_serverMode()) n = round2(n);
+  if (!blank && n !== +val) toast('Margin is limited to 0-100%', 'warning');
+  BLD.margin = n;
+  (BLD.boms || []).forEach(function (b) { b.margin = null; });
+  var el = document.getElementById('s1-margin'); if (el && +el.value !== n) el.value = n;
+  updSum(); autoSaveSchedule();
+}
+/* the margin as shown beside the totals: read only, one click back to where it is set */
+function marginLine() {
+  var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null; });
+  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span><b id="mg-val">' + Safe.num(BLD.margin, 0) + '%</b> '
+    + '<button type="button" class="btn btn-secondary btn-sm" onclick="BLD.step=1;go(\'build\')">Change</button></span></div>'
+    + (own ? '<div class="tx-xs tx-m">Some boxes still have their own margin. Changing it applies one margin to all.</div>' : '');
 }
 /* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
 var _custWizTok = null;
@@ -3155,8 +3178,6 @@ function rStep1(){
         '<span class="ad-meta">'+(b.items||[]).length+((b.items||[]).length===1?' item':' items')+'</span>'+
         '<span class="ad-sep">Qty</span>'+
         '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
-        (_userCan('view_cost')?'<span class="ad-sep">Markup</span><input type="number" class="ad-in ad-mk" value="'+Safe.num(b.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" title="Markup %" onchange="setBomMargin('+i+',this.value)">'+
-        '<span class="ad-sep">%</span>':'')+
         (BLD.boms.length>1?'<button type="button" class="ad-del" aria-label="Remove this BOM" onclick="removeBOM('+i+')">\u00d7</button>':'')+
       '</div>';
     }).join('')+
@@ -3178,7 +3199,7 @@ function rStep1(){
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
       '<div class="s1-tip">'+
-        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?', set per-BOM markup,':'')+' then configure each in Step 2.'+
+        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?' and set one margin for the quote,':'')+' then check each in Step 2.'+
       '</div>'+
     '</div>'+
   '</div>';
@@ -3313,7 +3334,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<table class="mini-tbl">'+
         '<thead><tr>'+
           '<th scope="col">BOM</th><th scope="col" class="tx-r">Items</th><th scope="col" class="tx-r">Qty</th>'+
-          (_userCan('view_cost')?'<th scope="col" class="tx-r">Markup</th><th scope="col" class="tx-r">Cost</th>':'')+
+          (_userCan('view_cost')?'<th scope="col" class="tx-r">Margin</th><th scope="col" class="tx-r">Cost</th>':'')+
           '<th scope="col" class="tx-r">Sell</th>'+
         '</tr></thead><tbody>'+
         all.bomSummaries.map(function(bs,i){
@@ -3358,7 +3379,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="form-label lbl-inline">Markup %</span>'+'<input type="number" class="bom-mk-in" id="s2-bom-mk" value="'+Safe.num(bom.margin,'')+'" min="0" max="100" placeholder="'+Safe.num(BLD.margin,'')+'" aria-label="BOM markup percent" onchange="setBomMargin(BLD.activeBom,this.value)">':'')+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -3389,8 +3410,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="sum-row tx-sm"><span class="flex ic g2"><input type="checkbox" class="form-check-input" id="gst-c" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)"><label for="gst-c" id="gst-c-lbl">'+esc(gstLabel())+'</label></span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
-      (_userCan('view_cost')?'<div class="form-label mt3">Default Markup % (on cost)</div>'+
-      '<div class="mg-row"><input type="range" class="rng" id="mg-rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=+this.value;var e=document.getElementById(\'mg-val\');if(e)e.textContent=this.value+\'%\';updSum()"><div class="mg-val" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div></div>':'')+
+      (_userCan('view_cost')?marginLine():'')+
       '<div id="rbreak">'+rBreak(_allRows)+'</div>'+
     '<div class="step-foot">'+
       '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
@@ -3445,7 +3465,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
   var all = calcAllBoms();
   var T = all.totals;
   var vc = _userCan('view_cost');
-  var ncols = vc ? 7 : 5;
+  var ncols = vc ? 6 : 5;
 
   /* ── one row per BOM ── */
   var bomRows = all.bomSummaries.map(function(bs, i){
@@ -3468,15 +3488,6 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</div>'+
       '</td>'+
       (vc?
-      '<td class="tx-c">'+
-        '<div class="flex ic jc g1">'+
-          '<input type="number" class="mk-in" value="'+Safe.num(bmg,0)+'" min="0" max="100" '+
-            'title="BOM markup % on cost" aria-label="BOM markup percent" '+
-            'onchange="setBomMargin('+i+',this.value)" '+
-            'onclick="event.stopPropagation()">'+
-          '<span class="text-primary fw6">%</span>'+
-        '</div>'+
-      '</td>'+
       '<td class="mono tx-r tx-m" id="s3-bom-ucost-'+i+'">\u20b9'+fmtm(bs.unitCost)+'</td>':'')+
       '<td class="mono tx-r" id="s3-bom-usell-'+i+'">\u20b9'+fmtm(bs.unitSell)+'</td>'+
       '<td class="mono tx-r fw6 text-success" id="s3-bom-sell-'+i+'">\u20b9'+fmtm(bs.sell)+'</td>'+
@@ -3566,8 +3577,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             '<th scope="col">BOM</th>'+
             '<th scope="col" class="tx-c w60">Items</th>'+
             '<th scope="col" class="tx-c w100">BOM Qty</th>'+
-            (vc?'<th scope="col" class="tx-c w90">Markup %</th>'+
-            '<th scope="col" class="tx-r w100">Unit Cost</th>':'')+
+            (vc?'<th scope="col" class="tx-r w100">Unit Cost</th>':'')+
             '<th scope="col" class="tx-r w100">Unit Sell</th>'+
             '<th scope="col" class="tx-r w110">Total Sell</th>'+
           '</tr></thead>'+
@@ -3594,19 +3604,11 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
       '<div class="o_card card-tint">'+
         '<div class="card-hdr-title mb3">Quote Summary</div>'+
 
-        (vc?
-        '<div class="mb4">'+
-          '<div class="form-label mb2">Default Markup % (quote-level, on cost)</div>'+
-          '<div class="flex ic g2">'+
-            '<input type="range" id="mg-rng" class="grow rng" min="0" max="80" value="'+Safe.num(BLD.margin,0)+'" oninput="BLD.margin=Math.max(0,+this.value||0);updSum()">'+
-            '<div class="mg-val text-primary" id="mg-val">'+Safe.num(BLD.margin,0)+'%</div>'+
-          '</div>'+
-          '<div class="tx-xs tx-m mt1">Applies to BOMs with no markup of their own</div>'+
-        '</div>':'')+
+        (vc?marginLine():'')+
 
         '<div class="s3-panel">'+
           (vc?'<div class="sum-line"><span class="tx-m">Total cost</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
-          '<div class="sum-line"><span class="tx-m">Markup earned</span><span class="mono fw6 text-primary" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
+          '<div class="sum-line"><span class="tx-m">Margin earned</span><span class="mono fw6 text-primary" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
           '<div class="sum-sep"></div>':'')+
           '<div class="sum-line"><span class="tx-m">BOM subtotal</span><span class="mono fw6" id="s3-sub">\u20b9'+fmtm(T.subtotal)+'</span></div>'+
           sumRow('s3p-fr','+ Freight','',T.freight>0,'\u20b9'+fmtm(T.freight))+
@@ -4108,7 +4110,7 @@ function _quoteViewHtml(q) {
       (viewCost?'<td class="td-num text-primary">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
   }).join('');
   h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
-    '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Markup</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+    '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Margin</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   // totals chain from the snapshot
   var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
   var tot = tr('Subtotal', '₹'+fmtm(T.subtotal));
@@ -4453,7 +4455,7 @@ function _printSelectorOpen(view) {
           '<div>' +
             '<div class="fw6">Summary + BOM Component Detail</div>' +
             '<div class="tx-sm tx-m">' +
-              'Adds an annexure page that lists every component of each box with brand, qty and selling rate. Cost price and markup are never printed.' +
+              'Adds an annexure page that lists every component of each box with brand, qty and selling rate. Cost price and margin are never printed.' +
             '</div>' +
           '</div>' +
         '</label>' +
@@ -5187,7 +5189,7 @@ function showHowTo() {
   htSection('3','','Create a Quotation',
     'Click <b>New Estimate</b> on the Dashboard to start the 4-step wizard.',
     [['Step 1','Select BOM templates (DCDB, ACDB, etc.)'],['Step 2','Choose brands, adjust qty per component'],
-     ['Step 3','Set BOM qty, markup %, freight, GST'],['Step 4','Review, save, print the quotation']]
+     ['Step 3','Set box qty, freight, discount, GST'],['Step 4','Review, save, print the quotation']]
   ) +
   htSection('4','','Build Custom BOM Templates',
     'In <b>All Masters \u2192 BOM Templates</b>, create reusable box templates with custom rates.',
@@ -5260,7 +5262,7 @@ function showQuickRef() {
     '<div class="gr2 g3 dlg-scroll">' +
     [
       ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
-      ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ markup) = total','Print the quotation']],
+      ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ margin) = total','Print the quotation']],
       ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
       ['Quotes',       ['Draft\u2192Sent\u2192Won','Text + status filter','Print the quotation','Make a purchase list']],
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
@@ -5449,7 +5451,7 @@ function exportQuotesCSV() {
   if (_serverMode() && window.ExportSrv && ExportSrv.canExport()) { ExportSrv.run('quotes'); return; }
   var cost = _canViewCost();
   /* every money column on its own: subtotal, freight, other, discount, taxable, GST, round-off, payable (QA 2, Q2-L13) */
-  var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(SalesUtils.QUOTE_CSV_MONEY).concat(cost?['Markup%']:[]).concat(['Saved At','BOMs','Void reason']);
+  var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(SalesUtils.QUOTE_CSV_MONEY).concat(cost?['Margin%']:[]).concat(['Saved At','BOMs','Void reason']);
   var rows = [head];
   DB.quotes.forEach(function(q){
     rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[])
@@ -5596,7 +5598,7 @@ function rActivityLog() {
       var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
       var dotCls = am.includes('saved')||am.includes('Quote') ? 'dot-a' :
           am.includes('Purchase') ? 'dot-t' :
-          (am.includes('Markup')||am.includes('Margin')) ? 'dot-p' : 'dot-n';
+          (am.includes('Margin')||am.includes('Margin')) ? 'dot-p' : 'dot-n';
       return '<div class="act-item">' +
         '<span class="act-dot '+dotCls+'"></span>'+
         '<div class="grow">'+
@@ -5959,13 +5961,13 @@ function moOwnMarkupNote() {
     (b.items || []).forEach(function (it) { if (numOr(it.mr, null) !== null) rows++; });
   });
   if (!own.length && !rows) return '';
-  return (own.length ? own.length + ' of ' + boms.length + ' BOM' + (boms.length === 1 ? ' has' : 's have') + ' its own markup (' + own.join(', ') + ')' : '') +
-    (own.length && rows ? ' and ' : '') + (rows ? rows + ' row' + (rows === 1 ? ' has' : 's have') + ' its own markup' : '') +
+  return (own.length ? own.length + ' of ' + boms.length + ' BOM' + (boms.length === 1 ? ' has' : 's have') + ' its own margin (' + own.join(', ') + ')' : '') +
+    (own.length && rows ? ' and ' : '') + (rows ? rows + ' row' + (rows === 1 ? ' has' : 's have') + ' its own margin' : '') +
     ': the slider does not change ' + (own.length + rows === 1 ? 'that one' : 'those') + '.';
 }
 var _moStart = 0, _moTouched = false;
 function showMarginOptimizer() {
-  if (!_userCan('view_cost')) { toast('Markup is set by admin or manager', 'warning'); return; }
+  if (!_userCan('view_cost')) { toast('Margin is set by admin or manager', 'warning'); return; }
   if (!BLD || !BLD.boms || !BLD.boms.length) { toast('No BOM loaded'); return; }
   var presets = [15, 20, 25, 30, 35, 40];
   var start = Math.max(0, Math.min(100, numOr(BLD.margin, coMarkupDefault())));
@@ -5980,7 +5982,7 @@ function showMarginOptimizer() {
     (note ? '<div class="alert alert-info mb3 tx-sm">'+Safe.esc(note)+'</div>' : '') +
     '<div class="mb4">' +
       '<div class="flex ic jb mb2">' +
-        '<label class="form-label mb0" for="mo-slider">Target Markup % (on cost)</label>' +
+        '<label class="form-label mb0" for="mo-slider">Target Margin % (on cost)</label>' +
         '<span class="amt badge badge-success" id="mo-pct">'+Safe.num(start,0)+'%</span>' +
       '</div>' +
       '<input type="range" class="w-full rng" min="0" max="100" step="0.5" value="'+Safe.num(start,0)+'" id="mo-slider" oninput="updateMO(this.value)">' +
@@ -6007,24 +6009,24 @@ function showMarginOptimizer() {
       '<div class="progress mt2"><div id="mo-bar" class="progress-bar" style="width:'+Safe.num(Math.min(start,100),0)+'%"></div></div>' +
     '</div>';
 
-  openMo('Markup Optimizer', body, function() {
+  openMo('Margin Optimizer', body, function() {
     var sl = document.getElementById('mo-slider');
     if (!sl) { closeMo(); return; }
     var nv = parseFloat(sl.value);
     /* Apply only changes something when the slider was moved to a different value; otherwise the markup stays exactly as it was */
-    if (!_moTouched || !isFinite(nv) || nv === _moStart) { closeMo(); toast('Markup unchanged (' + _moStart + '%).', 2500, 'info'); return; }
-    bldSnap('Set markup via optimizer');
+    if (!_moTouched || !isFinite(nv) || nv === _moStart) { closeMo(); toast('Margin unchanged (' + _moStart + '%).', 2500, 'info'); return; }
+    bldSnap('Set margin via optimizer');
     BLD.margin = nv;
     updSum();
     var rng = document.getElementById('mg-rng');
     if (rng) { rng.value = BLD.margin; var mgv = document.getElementById('mg-val'); if(mgv) mgv.textContent = BLD.margin+'%'; }
     closeMo();
-    log('Markup set to ' + BLD.margin + '%');
-    toast('Markup set to ' + BLD.margin + '% \u00b7 Save to keep');
+    log('Margin set to ' + BLD.margin + '%');
+    toast('Margin set to ' + BLD.margin + '% \u00b7 Save to keep');
   });
   setTimeout(function(){
     setMoSize('xs');var mf = document.getElementById('mo-f');
-    if(mf) mf.innerHTML = '<button class="btn btn-secondary" onclick="closeMo()">Cancel</button><button class="btn btn-primary" onclick="moOk()">Apply Markup</button>';
+    if(mf) mf.innerHTML = '<button class="btn btn-secondary" onclick="closeMo()">Cancel</button><button class="btn btn-primary" onclick="moOk()">Apply Margin</button>';
   }, 30);
 }
 

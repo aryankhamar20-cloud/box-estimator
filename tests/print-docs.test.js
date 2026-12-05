@@ -75,7 +75,7 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
     check('quotation: bank details (bank, account, IFSC, UPI) and terms', ['State Bank of India (demo)', '00000000000', 'SBIN0000000', 'demo@upi'].every(has) && /Terms & conditions/i.test(ft));
     check('quotation: the signature box names the company', has('Authorised Signatory') && /For DEMO Company/.test(ft));
     check('quotation: with component detail the annexure starts on its own page and lists the components', /class="annex"/.test(full.body) && has('ANNEXURE') && /Price per box/.test(ft) && has('MCB 2P 32A'));
-    check('quotation: no cost / markup / margin words', !/\b(cost rate|landing|markup|margin)\b/i.test(ft));
+    check('quotation: no cost / margin / margin words', !/\b(cost rate|landing|markup|margin)\b/i.test(ft));
     check('quotation: no undefined / NaN / [object', !/undefined|NaN|\[object/.test(ft));
     check('quotation: summary only has no annexure', !/class="annex"/.test((await printQuote(false)).body));
 
@@ -90,7 +90,7 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
     await setCo({ name: 'DEMO Company (demo)', address: 'Plot 14, GIDC Estate, Vatva', gstin: '24ABCDE1234F1Z5' });
     const poDoc = await page.evaluate(async () => { await SrvSales.loadPurchases(); window.__docs = []; const po = DB.purchases[0]; _printPODoc(po); return window.__docs[0] && window.__docs[0].html; });
     const pt = await text(poDoc || '');
-    check('purchase order: same letterhead, PURCHASE LIST title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PURCHASE LIST', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
+    check('purchase order: same letterhead, PURCHASE ORDER title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PURCHASE ORDER', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
     check('purchase order: no undefined / NaN', !/undefined|NaN|\[object/.test(pt));
   } finally { if (browser) await browser.close().catch(() => {}); mock.kill(); }
   finish();

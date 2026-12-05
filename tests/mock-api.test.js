@@ -151,7 +151,7 @@ t('companies/switch: a user cannot open a company that is not theirs (403); the 
     return c.req('POST', 'companies/switch', { company_id: 2 }).then(function (r) { eq(r.status, 403); return c.req('GET', 'customers'); });
   }).then(function (r) { eq(r.status, 200); });
 });
-t('bootstrap: admin and manager get prices + default markup; user gets sell_prices and NO cost field anywhere', function () {
+t('bootstrap: admin and manager get prices + default margin; user gets sell_prices and NO cost field anywhere', function () {
   return Promise.all([as('admin'), as('manager'), as('user')]).then(function (cs) {
     return Promise.all(cs.map(function (c) { return c.req('GET', 'bootstrap'); }));
   }).then(function (rs) {
@@ -167,7 +167,7 @@ t('bootstrap: admin and manager get prices + default markup; user gets sell_pric
     eq(rs[0].body.companies.companies.length, 2);
   });
 });
-t('cost routes: user gets 403 on prices and on writes to masters; sell-prices is open; settings hides markup from user', function () {
+t('cost routes: user gets 403 on prices and on writes to masters; sell-prices is open; settings hides margin from user', function () {
   return as('user').then(function (c) {
     return c.req('GET', 'prices').then(function (r) {
       eq(r.status, 403); return c.req('POST', 'brands', { name: 'Hack' });
@@ -294,7 +294,7 @@ t('customers: role user edits only customers they added, cannot archive; manager
     return m.req('PATCH', 'customers/' + other.id, { expected_updated_at: other.updated_at, is_active: false });
   }).then(function (r) { eq(r.status, 200); });
 });
-t('quotes: list answers {rows,total}; preview prices a user from sell prices and refuses markup keys; drafts are per user', function () {
+t('quotes: list answers {rows,total}; preview prices a user from sell prices and refuses margin keys; drafts are per user', function () {
   var u, a;
   return Promise.all([as('user'), as('admin')]).then(function (x) {
     u = x[0]; a = x[1];

@@ -24,8 +24,8 @@
   }
 
   var ROLE_ADMIN = 'Administrator: can do everything, including Users, Companies, Company Profile and App Settings. An administrator can open every company.';
-  var ROLE_MANAGER = 'Manager: makes quotes and sees cost prices and markup, edits prices, products and templates, and opens Purchase. Cannot manage users, companies or settings.';
-  var ROLE_USER = 'User: makes and sends quotes and sees customers, but never sees cost prices or markup. Cannot open Purchase or the price pages. Discount is limited by the company.';
+  var ROLE_MANAGER = 'Manager: makes quotes and sees cost prices and margin, edits prices, products and templates, and opens Purchase. Cannot manage users, companies or settings.';
+  var ROLE_USER = 'User: makes and sends quotes and sees customers, but never sees cost prices or margin. Cannot open Purchase or the price pages. Discount is limited by the company.';
 
   Info.add({
     /* ---------- sign-in screen and forced new password ---------- */
@@ -94,7 +94,7 @@
     'ifsc code': 'The IFSC code of your bank branch, printed with your account number.',
     'city / location': 'The city (and state) of your business, for example Ahmedabad, Gujarat.',
     'upi id': 'Your UPI address for payments, for example name@bank. Printed with the bank details. Optional.',
-    'default markup % (on cost)': 'The profit percentage added on top of cost for new quotes. 0 to 99. It is not shown to role User. A quote can use its own markup.',
+    'default margin % (on cost)': 'The profit percentage added on top of cost for new quotes. 0 to 99. It is not shown to role User. A quote can use its own margin.',
     'quote prefix': 'Letters in front of the quote number, for example Q gives Q-0001. 1 to 8 letters or digits, a hyphen only inside. Numbers never repeat and never restart.',
     'profile|payment terms': 'The payment text put on new quotes, for example 70% advance and 30% before dispatch. Can be changed on each quote.',
     'settings|payment terms': 'The payment text put on new quotes, for example 70% advance and 30% before dispatch. Can be changed on each quote.',

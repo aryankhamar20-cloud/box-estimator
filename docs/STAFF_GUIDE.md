@@ -22,7 +22,7 @@ Passwords are managed in the **MySolar Hub** only. If you forgot yours, use the 
 2. **Customer:** type a name or choose an existing one. For a new customer press **+ New customer**.
 3. **Choose the box templates** (for example an ACDB or DCDB box), then set the **QTY** (how many boxes). Parts and rates fill in.
 4. **Check the parts.** If a part shows a rate of **0** or a warning, tell your manager. Do not guess a price.
-5. **Markup %** is shown to managers and administrators only. For other logins the company's usual markup is applied.
+5. **Margin %** is shown to managers and administrators only. For other logins the company's usual margin is applied.
 6. **GST:** look at the **Add GST** box every time. It starts ticked or not according to the company setting. The rate is shown beside it.
 7. **Pricing & Terms:** type **Freight** and **Other Charges** in rupees if any.
 8. **Discount** is a **percentage** unless you switch it to **₹ amount**. Check which one is selected before typing. Your role may have a discount limit; ask a manager for more.
@@ -47,7 +47,7 @@ If you close the browser by mistake, the app offers the unsaved work next time: 
 | | User | Manager | Administrator |
 |---|---|---|---|
 | Dashboard, New Quote, Quotes, Customers | yes | yes | yes |
-| Cost price and markup | **no** | yes | yes |
+| Cost price and margin | **no** | yes | yes |
 | Purchase lists | no | yes | yes |
 | Price Matrix, Products & BOMs, Price List | **no** | yes | yes |
 | Company Profile, Companies, Users, Settings | no | no | yes |

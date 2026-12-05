@@ -497,7 +497,7 @@ t('screen: add user - generated password, validation, created, shown ONCE with C
   }).then(function () {
     eq(E.text('mo-h'), 'User created'); ok(/Nina Newbie/.test(E.html('mo-b')) && /not saved anywhere/.test(E.html('mo-b')), 'who + the warning');
     var u = userRow('newbie@mock.test'); ok(u && u.role === 'manager' && u.companies.length === 1 && u.companies[0] === 2, JSON.stringify(u));
-    ok(E.html('mo-b').indexOf(secret) < 0, 'the password is in the text node only, not in markup');
+    ok(E.html('mo-b').indexOf(secret) < 0, 'the password is in the text node only, not in margin');
     E.run('srvCopySecret()'); eq(E.clip, [secret], 'Copy puts it on the clipboard');
     return quiet().then(function () { ok(/Nina Newbie/.test(E.html('srv-users')), 'list refreshed'); });
   }).then(function () {

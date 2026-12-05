@@ -159,7 +159,7 @@ t('quote view: header, BOM table, totals chain, purchase lists and notes (admin)
   var payable = run('DB.quotes[1].totals.payable');
   ok(d.body.indexOf(run('fmtm(' + payable + ')')) >= 0, 'payable comes from the saved snapshot');
   ok(/Purchase lists/.test(d.body), 'purchase section');
-  ok(/Markup/.test(d.body) && />20%</.test(d.body), 'admin sees the markup per BOM');
+  ok(/Margin/.test(d.body) && />20%</.test(d.body), 'admin sees the margin per BOM');
   ok(/Print/.test(d.foot) && /Clone/.test(d.foot) && /Void quote/.test(d.foot), 'footer buttons');
   ok(/>\s*Edit\s*</.test(d.foot) && !/Restore/.test(d.foot), 'a Won quote is not locked: it has Edit, and a live quote no Restore');
   ok(!/Invoices/.test(d.body) && !/Balance/.test(d.body) && !/Locked|INV\//.test(d.body), 'no invoice section and no lock reason any more');
@@ -174,7 +174,7 @@ t('quote view: void quote shows the reason and the admin gets Restore; the manag
   ok(!/Restore/.test(d.foot), 'manager cannot restore');
   ok(/Print/.test(d.foot) && /Clone/.test(d.foot));
 });
-t('quote view: a role without view_cost sees no cost, markup, margin or profit word', function () {
+t('quote view: a role without view_cost sees no cost, margin, margin or profit word', function () {
   seed('Plain Customer', 'user');
   ['q1', 'q2', 'q3'].forEach(function (id) {
     run('openQuoteView("' + id + '")'); var d = dlg(), all = d.title + ' ' + d.body + ' ' + d.foot;

@@ -258,7 +258,7 @@ function audit(html, base, opts) {
   var tk = tokenize(String(html));
   var problems = [];
   var info = { handlers: [], calls: [], names: {}, tk: tk };
-  if (tk.anomalies.length) problems.push('markup anomalies: ' + tk.anomalies.join('; '));
+  if (tk.anomalies.length) problems.push('margin anomalies: ' + tk.anomalies.join('; '));
   tk.tags.forEach(function (tag) {
     var nm = tag.name;
     if (!tag.close && !ALLOWED_TAGS[nm] && !(opts.allowDoc && /^(html|head|meta|title|body)$/.test(nm))) problems.push('unexpected tag <' + nm + '>');
@@ -370,7 +370,7 @@ t('SafeUI.role: only admin | manager | user', function () {
   eq(SafeUI.role('admin'), 'admin'); eq(SafeUI.role('manager'), 'manager'); eq(SafeUI.role('user'), 'user');
   ['Admin', 'root', '', null, undefined, 5, {}, 'constructor', '__proto__', 'toString', PAYLOADS[0]].forEach(function (r) { eq(SafeUI.role(r), 'user', 'role ' + String(r)); });
 });
-t('SafeUI.initials: letters only from the name, never markup', function () {
+t('SafeUI.initials: letters only from the name, never margin', function () {
   eq(SafeUI.initials('Ravi Kumar'), 'RK'); eq(SafeUI.initials(''), '?'); eq(SafeUI.initials(null), '?'); eq(SafeUI.initials('  a  b  c '), 'AB');
   eq(SafeUI.initials(12345), '1'); eq(SafeUI.initials(PAYLOADS[0]), '<I'.toUpperCase().slice(0, 1) + 'O'.slice(0, 0) + SafeUI.initials(PAYLOADS[0]).slice(1));
   PAYLOADS.forEach(function (p) { ok(SafeUI.initials(p).length <= 4, 'short'); eq(Safe.esc(SafeUI.initials(p)).indexOf('<'), -1); });

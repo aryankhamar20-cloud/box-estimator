@@ -97,7 +97,7 @@ t('sign-in with a temporary password opens the blocking dialog first; nothing el
   var h = E.html('mcp-screen');
   ok(/Temporary password/.test(h) && /New password/.test(h) && /Repeat new password/.test(h), 'three fields');
   ok(/Sign out/.test(h) && /Save new password/.test(h), 'exactly two actions');
-  ok(!/Cancel|Close|aria-label="Close"|&times;|mo-x/.test(h), 'no way to dismiss it in the markup');
+  ok(!/Cancel|Close|aria-label="Close"|&times;|mo-x/.test(h), 'no way to dismiss it in the margin');
   eq(E.reg['mcp-screen'].getAttribute('role'), 'dialog'); eq(E.reg['mcp-screen'].getAttribute('aria-modal'), 'true');
   eq(E.reg['app'].getAttribute('inert'), '', 'the app behind it is inert');
   eq(E.field('mcp-cur', '') || E.reg['mcp-cur'].value, '', 'the password field starts empty');

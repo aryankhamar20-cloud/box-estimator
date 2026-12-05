@@ -175,7 +175,7 @@ cases.forEach(function (c) {
   [[50, 33.33, 66.67], [1.005, 0, 1.01], [2.675, 0, 2.68], [8.345, 0, 8.35], [0.145, 0, 0.15], [1.255, 0, 1.26], [10.075, 0, 10.08]].forEach(function (r) {
     var X = T.computeTotals([{ qty: 1, items: [{ qty: 1, rate: r[0], markup: r[1] }] }], {});
     var want = r[1] ? r[2] : r[2]; if (r[1] === 0) want = Math.round(r[0] * 1000) % 10 === 5 ? r[2] : r[2];
-    if (X.subtotal !== r[2]) fail({ id: 'half' + r[0] }, 'R', 'rate ' + r[0] + ' markup ' + r[1] + ' gives ' + X.subtotal + ' expected ' + r[2]);
+    if (X.subtotal !== r[2]) fail({ id: 'half' + r[0] }, 'R', 'rate ' + r[0] + ' margin ' + r[1] + ' gives ' + X.subtotal + ' expected ' + r[2]);
     bump('half');
   });
 })();

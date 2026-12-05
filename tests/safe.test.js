@@ -344,7 +344,7 @@ t('clean: deep copy without dangerous keys', function () {
 });
 
 /* ============================== html template ============================== */
-t('html: escapes interpolations, keeps literal markup', function () {
+t('html: escapes interpolations, keeps literal margin', function () {
   eq(String(Safe.html`<b>${'<i>'}</b>`), '<b>&lt;i&gt;</b>');
   eq(String(Safe.html`<a title="${'" onclick="x'}">${"a'b"}</a>`), '<a title="&quot; onclick=&quot;x">a&#39;b</a>');
   eq(String(Safe.html`${1}-${0}-${null}-${undefined}-${false}-${true}`), '1-0----');
@@ -372,7 +372,7 @@ t('html: XSS payloads in text and attribute positions', function () {
     var body = h.replace(/^<p title="/, '').replace(/<\/p>$/, '');
     var parts = body.split('">');
     eq(parts.length, 2, 'attribute closed early for ' + JSON.stringify(p));
-    ok(!/[<>]/.test(parts[0]) && !/[<>]/.test(parts[1]), 'markup injected for ' + JSON.stringify(p));
+    ok(!/[<>]/.test(parts[0]) && !/[<>]/.test(parts[1]), 'margin injected for ' + JSON.stringify(p));
   });
 });
 t('html: Safe.js / Safe.call inside a template, in a handler', function () {

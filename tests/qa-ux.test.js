@@ -221,7 +221,7 @@ async function browserChecks() {
       await p.evaluate(() => { const b = [...document.querySelectorAll('#cnt button')].filter(x => /Add to Quote/.test(x.innerText))[0]; if (b) b.click(); }); await sleep(900);
       await p.evaluate(() => { const c = [...document.querySelectorAll('#cnt button')].filter(x => /Configure BOMs/.test(x.innerText))[0]; if (c) c.click(); }); await sleep(1200);
       const h = await p.evaluate(() => { const r = document.querySelector('input[type=range]'); return r ? Math.round(r.getBoundingClientRect().height) : -1; });
-      check('375 px: the markup slider of the builder is at least 32 px high', h >= 32, 'height ' + h);
+      check('375 px: the margin slider of the builder is at least 32 px high', h >= 32, 'height ' + h);
       await s.ctx.close();
     }
     }

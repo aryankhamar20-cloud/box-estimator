@@ -9,7 +9,7 @@ function ok(c, m) { if (c) pass++; else { fail++; console.log('  FAIL ' + m); } 
 function eq(a, b, m) { ok(JSON.stringify(a) === JSON.stringify(b), m + '  (got ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(b) + ')'); }
 
 var Info = require(path.join(ROOT, 'js', 'info.js'));
-eq(Info.norm('  Markup %: '), 'markup %', 'trailing colon and spaces');
+eq(Info.norm('  Margin %: '), 'margin %', 'trailing colon and spaces');
 eq(Info.norm('GST Rate *'), 'gst rate', 'nbsp and a required star');
 eq(Info.norm('*Name'), 'name', 'leading star');
 eq(Info.norm(null), '', 'null');
@@ -24,8 +24,8 @@ eq(Info.count() - before, 2, 'empty and non-string tips are ignored');
 Info.add({ 'unit gst @ #%': 'Rate tip.' });
 eq(Info.lookup('Unit GST @ 18%', ''), 'Rate tip.', 'numbers fall back to the # key');
 eq(Info.lookup('Unit GST @ 5.5%', 'x'), 'Rate tip.', 'a decimal number too');
-Info.add({ 'Unit Cost Label': 'Cost plus markup.', 'nocost|Unit Cost Label': 'The selling price.', 'nocost|unitpage|Unit Cost Label': 'The selling price on this page.' });
-eq(Info.lookup('unit cost label', ''), 'Cost plus markup.', 'a role with cost reads the full tip');
+Info.add({ 'Unit Cost Label': 'Cost plus margin.', 'nocost|Unit Cost Label': 'The selling price.', 'nocost|unitpage|Unit Cost Label': 'The selling price on this page.' });
+eq(Info.lookup('unit cost label', ''), 'Cost plus margin.', 'a role with cost reads the full tip');
 eq(Info.lookup('unit cost label', '', true), 'The selling price.', 'a role without cost reads the nocost variant');
 eq(Info.lookup('unit cost label', 'unitpage', true), 'The selling price on this page.', 'the page variant of the nocost tip wins');
 eq(Info.lookup('unit test label', '', true), 'A plain tip.', 'no nocost variant: the plain tip');

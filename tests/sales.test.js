@@ -109,11 +109,11 @@ t('void quotes are left out of everything', function () { eq(D.total, 6); });
 t('pipeline = draft + sent only', function () { eq(D.pipelineValue, 3000); eq(D.openCount, 2); });
 t('won = won (old invoiced quotes count as won)', function () { eq(D.wonCount, 3); eq(D.wonValue, 7000); eq(D.byStatus.won.count, 3); eq(D.byStatus.invoiced, undefined); });
 t('win rate = won over won+lost', function () { eq(D.winRate, 75); });
-t('weighted markup over sent+won, skipping lost/void/NaN', function () {
+t('weighted margin over sent+won, skipping lost/void/NaN', function () {
   // cost 1000+1000+2000 = 4000 ; sell 1500+1200+3000 = 5700 -> 42.5 %
   eq(Math.round(D.avgMarkup * 100) / 100, 42.5);
 });
-t('markup is null when nothing qualifies', function () { eq(S.dashStats([{ status: 'draft', final: 1, cost: 1, sell: 2 }], amt, basis).avgMarkup, null); });
+t('margin is null when nothing qualifies', function () { eq(S.dashStats([{ status: 'draft', final: 1, cost: 1, sell: 2 }], amt, basis).avgMarkup, null); });
 t('monthly won uses wonAt not save date', function () {
   var m = S.monthlyWon([
     { status: 'won', final: 100, wonAt: '2026-10-02', savedAt: '2026-08-01T00:00:00Z' },

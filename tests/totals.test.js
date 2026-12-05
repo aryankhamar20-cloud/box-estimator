@@ -32,7 +32,7 @@ eq(round2(NaN), 0, 'round2(NaN)');
 eq(round2(Infinity), 0, 'round2(Infinity)');
 eq(round2(1e-9), 0, 'round2(tiny exponent number)');
 
-section('simple case: cost 1000, markup 20, no extras');
+section('simple case: cost 1000, margin 20, no extras');
 var t = computeTotals([bom(1000, 1)], { defaultMarkup: 20 });
 eq(t.subtotal, 1200, 'subtotal');
 eq(t.gst, 0, 'no gst when gst flag off');
@@ -43,13 +43,13 @@ eq(t.cost, 1000, 'cost');
 eq(t.lines.length, 1, 'one line');
 eq(t.lines[0].amount, 1200, 'line amount');
 
-section('0% markup is valid (not turned into a default)');
+section('0% margin is valid (not turned into a default)');
 t = computeTotals([bom(1000, 1)], { defaultMarkup: 0 });
-eq(t.subtotal, 1000, '0 markup subtotal');
+eq(t.subtotal, 1000, '0 margin subtotal');
 t = computeTotals([bom(1000, 1, 0)], { defaultMarkup: 25 });
-eq(t.subtotal, 1000, 'BOM markup 0 beats default 25');
+eq(t.subtotal, 1000, 'BOM margin 0 beats default 25');
 t = computeTotals([{ qty: 1, markup: 10, items: [{ qty: 1, rate: 1000, markup: 0 }] }], { defaultMarkup: 25 });
-eq(t.subtotal, 1000, 'item markup 0 beats BOM and default');
+eq(t.subtotal, 1000, 'item margin 0 beats BOM and default');
 t = computeTotals([bom(1000, 1)], {});
 eq(t.subtotal, 1000, 'missing defaultMarkup means 0, not 20');
 
@@ -194,7 +194,7 @@ eq(t.taxable, 90000, 'taxable');
 eq(t.gst, 16200, 'gst');
 eq(t.payable, 106200, 'payable');
 
-section('markup 20% on cost, full chain with every part');
+section('margin 20% on cost, full chain with every part');
 t = computeTotals([bom(83333.33, 1, 20)], { freight: 1500, other: 500, discount: 5, gst: true, gstRate: 18 });
 eq(t.lines[0].unitSell, 100000, 'unit sell 83333.33 x 1.2 = 99999.996 -> 100000.00');
 eq(t.subtotal, 100000, 'subtotal rounds to 100,000.00');
@@ -221,7 +221,7 @@ eq(t.taxBreakup, undefined, 'no taxBreakup without hook');
 
 section('exact decimal rounding (QA 1: half-paisa errors)');
 t = computeTotals([bom(50, 1, 33.33)], {});
-eq(t.lines[0].unitSell, 66.67, '50 at 33.33% markup = 66.665 -> 66.67 (not 66.66)');
+eq(t.lines[0].unitSell, 66.67, '50 at 33.33% margin = 66.665 -> 66.67 (not 66.66)');
 t = computeTotals([bom(0.5, 3, 0)], {});
 eq(t.subtotal, 1.5, '0.5 x 3');
 t = computeTotals([bom(1.005, 1, 0)], {});
@@ -239,7 +239,7 @@ for (var i = 0; i < 3000; i++) {
   var got = computeTotals([bom(rate, 1, mk)], {}).lines[0].unitSell;
   if (got !== oracleSell(rate, mk)) bad++;
 }
-eq(bad, 0, 'engine unit sell equals the exact oracle on 3000 random rate/markup pairs');
+eq(bad, 0, 'engine unit sell equals the exact oracle on 3000 random rate/margin pairs');
 
 section('negative zero never leaves the engine (QA-2: gstRate "-0" came back as -0 and Intl formats it "-0")');
 (function () {

@@ -209,7 +209,7 @@ t('item quantity keeps decimals for measured units and whole numbers otherwise',
   E.run('onQty(11, "2.6")'); eq(E.run('BLD.boms[0].items[0].qty'), 3, 'nos: whole');
   E.run('onQty(12, "2.567")'); eq(E.run('BLD.boms[0].items[1].qty'), 2.57, 'm: 2 decimals');
 });
-t('BOM markup box: 250 is limited to 100 and shown back; box qty above 1,000,000 is limited', function () {
+t('BOM margin box: 250 is limited to 100 and shown back; box qty above 1,000,000 is limited', function () {
   var E = fresh(); giveBld(E);
   var box = E.makeEl('x'); box.tagName = 'INPUT'; box.value = '250';
   E.run('document.activeElement = null');
@@ -218,7 +218,7 @@ t('BOM markup box: 250 is limited to 100 and shown back; box qty above 1,000,000
   eq(E.run('BLD.boms[0].margin'), 100); eq(box.value, 100); ok(/limited to 0-100%/.test(lastToast(E)));
   box.value = '5000000'; E.run('setBomQty(0, 5000000)');
   eq(E.run('BLD.boms[0].qty'), 1000000); eq(box.value, 1000000);
-  E.run('setBomMargin(0, "")'); eq(E.run('BLD.boms[0].margin'), null, 'blank = the quote markup again');
+  E.run('setBomMargin(0, "")'); eq(E.run('BLD.boms[0].margin'), null, 'blank = the quote margin again');
 });
 t('switching the discount type converts the discount instead of resetting it', function () {
   var E = fresh(); giveBld(E);       // BOM subtotal at 20% markup: (2*120)+(5*12)=300
@@ -232,7 +232,7 @@ t('switching the discount type converts the discount instead of resetting it', f
   eq(E.run('BLD.discType'), 'percent'); eq(E.run('BLD.discount'), 10);
   E.run('BLD.discount=0; setDiscType("amount")'); eq(E.run('BLD.discount'), 0);
 });
-t('Quick Start reads the markup with parseFloat and warns how many rows are left unpriced', function () {
+t('Quick Start reads the margin with parseFloat and warns how many rows are left unpriced', function () {
   var E = fresh();
   E.field('qs-t', 't1'); E.field('qs-b', 'b2'); E.field('qs-m', '12.5');
   E.run('DB.prices={b1_p1:100,b1_p2:10,b2_p1:50}');      // brand two prices the MCB only; the cable stays unpriced
@@ -341,7 +341,7 @@ t('quote and PO prints: rows, totals and terms never split, header repeats, A4 p
   ok(/text-align:right/.test(E.opened[0]), 'Amount column is right aligned');
   ok(/class="[^"]*\btot\b/.test(E.opened[0]) && /class="[^"]*\bnet\b/.test(E.opened[0]), 'totals rows are marked');
 });
-t('quote print carries no cost or markup words', function () {
+t('quote print carries no cost or margin words', function () {
   var E = fresh(); bigQuoteView(E); savedQuote(E, { status: 'won' });
   E.run('printQuote(null, true, quoteView(BLD))');
   E.opened.forEach(function (h) {
@@ -526,7 +526,7 @@ t('saving a quote with different items flags its PO "Quote changed"; saving only
 /* ====================================================================== */
 /* Q2-L3 markup basis / L8 / L13 CSV                                       */
 /* ====================================================================== */
-t('average markup uses (subtotal - discount - cost) / cost: freight, other charges and GST are left out', function () {
+t('average margin uses (subtotal - discount - cost) / cost: freight, other charges and GST are left out', function () {
   var E = fresh();
   var b = E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100,freight:50,other:30,taxable:1080,gst:194,payable:1274}})'); eq(b, { cost: 800, sell: 1000 }, 'taxable (with freight / other) is not used');
   eq(E.run('quoteMarkupBasis({totals:{cost:800,subtotal:1100,discount:100}})'), { cost: 800, sell: 1000 });
@@ -542,12 +542,12 @@ t('purchase CSV total adds each rounded line', function () {
   eq(E.run('__csv[0].rows[1][4]'), 1.02);
   asUser(E, 'uu'); E.run('__csv.length=0; exportPurchaseCSV()'); eq(E.run('__csv.length'), 0, 'role user exports nothing');
 });
-t('quote CSV: subtotal, freight, other, discount, taxable, GST, round-off and payable are separate columns; a role user gets no cost / markup', function () {
+t('quote CSV: subtotal, freight, other, discount, taxable, GST, round-off and payable are separate columns; a role user gets no cost / margin', function () {
   var E = fresh(); giveBld(E);
   E.run('BLD.freight=50; BLD.other=20; BLD.discount=10; BLD.discType="percent"; BLD.gst=true; saveQuote();');
   E.run('exportQuotesCSV()');
   var head = E.run('__csv[0].rows[0]'), row = E.run('__csv[0].rows[1]');
-  eq(head, ['Quote No', 'Customer', 'Project', 'Site', 'Date', 'Status', 'Cost', 'Subtotal', 'Freight', 'Other', 'Discount %', 'Discount', 'Taxable', 'GST %', 'GST', 'Round-off', 'Payable', 'Markup%', 'Saved At', 'BOMs', 'Void reason']);
+  eq(head, ['Quote No', 'Customer', 'Project', 'Site', 'Date', 'Status', 'Cost', 'Subtotal', 'Freight', 'Other', 'Discount %', 'Discount', 'Taxable', 'GST %', 'GST', 'Round-off', 'Payable', 'Margin%', 'Saved At', 'BOMs', 'Void reason']);
   var T = E.run('DB.quotes[0].totals');
   var at = function (n) { return row[head.indexOf(n)]; };
   eq(at('Subtotal'), T.subtotal); eq(at('Freight'), 50); eq(at('Other'), 20); eq(at('Discount'), T.discount); eq(at('Taxable'), T.taxable);
@@ -555,7 +555,7 @@ t('quote CSV: subtotal, freight, other, discount, taxable, GST, round-off and pa
   eq(Math.round((at('Taxable') + at('GST') + at('Round-off')) * 100) / 100, at('Payable'), 'the columns add up');
   asUser(E, 'uu'); E.run('__csv.length=0; exportQuotesCSV()');
   var h2 = E.run('__csv[0].rows[0]');
-  ok(h2.indexOf('Cost') < 0 && h2.indexOf('Markup%') < 0, 'role user header: ' + h2);
+  ok(h2.indexOf('Cost') < 0 && h2.indexOf('Margin%') < 0, 'role user header: ' + h2);
   eq(E.run('__csv[0].rows[1].length'), h2.length);
 });
 

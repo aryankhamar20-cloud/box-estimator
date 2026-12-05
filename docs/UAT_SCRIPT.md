@@ -23,8 +23,8 @@ Tick each box. Anything that does not match **Expected** goes in **Notes**. Writ
 | 1.2 | Sign in as TEST admin through the Hub | Home screen with cards, including Users, Companies, Company Profile, Settings, Activity Log | ☐ | |
 | 1.3 | Click your name | Only: Demo & instructions, Shortcuts, Show info icons, Command palette, Change password, Sign out | ☐ | |
 | 1.4 | **Sign out** | Signed out; back at the sign-in screen (or the Hub's sign-out page) | ☐ | |
-| 1.5 | Sign in as TEST manager | No Users, Companies, Company Profile or Settings. Cost and markup visible | ☐ | |
-| 1.6 | Sign in as TEST user | Also no Purchase, Price Matrix, Products & BOMs or Price List. No cost or markup anywhere | ☐ | |
+| 1.5 | Sign in as TEST manager | No Users, Companies, Company Profile or Settings. Cost and margin visible | ☐ | |
+| 1.6 | Sign in as TEST user | Also no Purchase, Price Matrix, Products & BOMs or Price List. No cost or margin anywhere | ☐ | |
 | 1.7 | A Hub person with no Estimator profile tries to sign in | Refused with a plain message | ☐ | |
 | 1.8 | Deactivate TEST user in Estimator, try to sign in as them, then reactivate | Refused while deactivated | ☐ | |
 
@@ -66,7 +66,7 @@ Tick each box. Anything that does not match **Expected** goes in **Notes**. Writ
 
 ## Part 5. A quotation with two boxes (TEST admin)
 
-Work it out on paper first. Selling price = cost × (1 + markup %).
+Work it out on paper first. Selling price = cost × (1 + margin %).
 
 | Line | Working | ₹ |
 |---|---|---|
@@ -82,14 +82,14 @@ Work it out on paper first. Selling price = cost × (1 + markup %).
 
 | # | Do this | Expected | ✓ | Notes |
 |---|---|---|---|---|
-| 5.1 | New Estimate, `TEST Customer 1`, both templates, quantity 1 each, markup 20% | Rates 1,000 / 400 / 30; selling 2,520 and 1,416 | ☐ | |
+| 5.1 | New Estimate, `TEST Customer 1`, both templates, quantity 1 each, margin 20% | Rates 1,000 / 400 / 30; selling 2,520 and 1,416 | ☐ | |
 | 5.2 | GST ticked, freight 500, discount switched to **₹ amount** 200 | Figures as the table | ☐ | |
 | 5.3 | Switch discount to percent and type 200 **(next release)** | Message; never a 100% discount. Set it back to ₹ 200 | ☐ | |
 | 5.4 | Type a negative quantity | Not accepted | ☐ | |
 | 5.5 | Fill Project / Site; **Save Quote**. Number: ______ (call it quote A) | Saved with the next number | ☐ | |
 | 5.6 | Reopen quote A from **Quotes** | Same boxes and totals | ☐ | |
 | 5.7 | Change the cable price to 40, reopen quote A, then set the price back to 30 | Quote A still 4,998.00 | ☐ | |
-| 5.8 | Print, **Summary Only**, Save as PDF; open on the phone | Company details, customer, both boxes, totals add up, **no cost or markup** | ☐ | |
+| 5.8 | Print, **Summary Only**, Save as PDF; open on the phone | Company details, customer, both boxes, totals add up, **no cost or margin** | ☐ | |
 | 5.9 | **Clone** quote A, box 1 quantity 2, save (quote B) | New number. 6,456 + 500 − 200 = 6,756; GST 1,216.08; 7,972.08; **NET PAYABLE 7,972** | ☐ | |
 | 5.10 | Start an estimate, close the browser, reopen | Unsaved draft offered; **Restore draft** works | ☐ | |
 | 5.11 | As TEST user: new estimate, discount 10% (limit is 5) **(next release)** | Brought to 5% with a message | ☐ | |
@@ -120,7 +120,7 @@ Work it out on paper first. Selling price = cost × (1 + markup %).
 |---|---|---|---|---|
 | 8.1 | Settings: **Export CSV** for Quotes; open in Excel | Opens; text readable | ☐ | |
 | 8.2 | **Download full company backup (JSON)** | A file with the company and date in its name, not empty. (There is no restore button) | ☐ | |
-| 8.3 | **(next release)** Create a customer price list with **Markup % on cost** 20 | Prices are cost plus 20%, never bare cost | ☐ | |
+| 8.3 | **(next release)** Create a customer price list with **Margin % on cost** 20 | Prices are cost plus 20%, never bare cost | ☐ | |
 
 ## Part 9. Several people at once
 
@@ -145,7 +145,7 @@ Work it out on paper first. Selling price = cost × (1 + markup %).
 |---|---|
 | All boxes ticked, or each exception written in Notes and accepted | ☐ |
 | Figures in Parts 3, 5 and 6 match | ☐ |
-| Cost and markup invisible to the user role | ☐ |
+| Cost and margin invisible to the user role | ☐ |
 | Backup warning in [RUNBOOK.md](RUNBOOK.md) section 2 read and accepted | ☐ |
 | I accept Box Estimator, subject to the exceptions in Notes | ☐ |
 | Name / role / date | |
