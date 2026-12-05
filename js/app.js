@@ -1229,6 +1229,9 @@ function go(pg) {
 /* Small DOM touches after a page is drawn that the page templates cannot carry (kept out of the templates on purpose). */
 function _afterRender(pg) {
   try {
+    if (pg !== 'build') _asText('');
+    var slot = document.getElementById('tbar-steps');       // the step bar sits in the title line, not on an empty strip of its own
+    if (slot) { slot.innerHTML = ''; var st = pg === 'build' && document.querySelector('#cnt .o_form_statusbar.wiz'); if (st && slot.appendChild) slot.appendChild(st); }
     if (pg === 'build') _gstRateNote();
     if (pg === 'purchase') {       // received-quantity boxes accept decimals only for measured units (QA 1, Q1-10)
       var boxes = document.querySelectorAll('input[data-ii]');
@@ -1601,6 +1604,7 @@ function stepNav(n) {
 
 // STEP 1 — Template Selection
 
+var _cbOpen = true;      // the cost breakdown stays closed once the user closes it
 function rBreak(rows) {
   if (!rows || !rows.length || !_userCan('view_cost')) return '';
   const cats = {};
@@ -1608,13 +1612,13 @@ function rBreak(rows) {
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
   if (!tot) return '';
   // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so they follow the shared Odoo palette
-  return `<div class="dv"></div><div class="tx-xs fw6 tx-m mb2">COST BREAKDOWN</div>
+  return `<div class="dv"></div><details class="cost-bd" ${_cbOpen?'open':''} ontoggle="_cbOpen=this.open"><summary class="tx-xs fw6 tx-m mb2">COST BREAKDOWN</summary>
   ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>`<div class="br-r">
     <span class="br-dot chbg-${i%6}"></span>
     <div class="f1 tx-xs truncate">${esc(c)}</div>
     <div class="br-bar"><div class="br-fill chbg-${i%6}" style="width:${(v/tot*100).toFixed(0)}%"></div></div>
     <div class="mono tx-xs tx-r br-amt">\u20b9${fmt(v)}</div>
-  </div>`).join('')}`;
+  </div>`).join('')}</details>`;
 }
 
 
@@ -2361,12 +2365,14 @@ function _rAppSettings() {
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
         ], 'Message time'))) +
+    '<details class="adv"><summary class="btn btn-secondary">Advanced: export, backup and import</summary>' +
     settingsCard('Export', 'CSV and report export preferences',
       _srow('CSV separator', 'Character used to separate values in CSV exports',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
         ], 'CSV separator'))) +
     rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
+    '</details>' +
   '</div>';
 }
 
@@ -2388,6 +2394,7 @@ function removeLogo() {
   }
   CO.logoData = '';
   var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
+  var up = document.getElementById('logo-up'); if (up) up.hidden = false;
   var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
   toast('Logo removed \u2014 click Save');
 }
@@ -2433,7 +2440,7 @@ function rProfile() {
             pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5'))+
 
         _card('Contact Details',
-            pFld('Full Address *','co-addr',CO.address,"CO.address=this.value",'Street, City, State - PIN')+
+            pFld('Full Address *','co-addr',CO.address,"CO.address=this.value",'Street, area')+
             '<div class="gr2 g2">'+
               pFld('Phone / Mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
               pFld('Email','co-em',CO.email,"CO.email=this.value",'info@example.com')+
@@ -2442,7 +2449,7 @@ function rProfile() {
 
         _card('Bank &amp; Payment',
             pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
-            pFld('Account No. / UPI','co-bank',CO.bank,"CO.bank=this.value",'e.g. A/C 12345678901234')+
+            pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. A/C 12345678901234')+
             '<div class="gr2 g2">'+
               pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
               pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad, Gujarat')+
@@ -2454,9 +2461,9 @@ function rProfile() {
               pFld('Default Margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
-            pFld('Payment Terms','co-terms',CO.termsDefault,"CO.termsDefault=this.value",'70% Advance + 30% Before Dispatch')+
+            '<div><label class="form-label" for="co-terms">Payment Terms</label>'+pickBox('co-terms',CO.termsDefault,termsList(),'CO.termsDefault=this.value','Payment terms')+'</div>'+
             '<div class="gr2 g2">'+
-              pFld('Delivery Timeline','co-del',CO.deliveryDefault,"CO.deliveryDefault=this.value",'7-8 Working Days')+
+              '<div><label class="form-label" for="co-del">Delivery Timeline</label>'+pickBox('co-del',CO.deliveryDefault,deliveryList(),'CO.deliveryDefault=this.value','Delivery timeline')+'</div>'+
               pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
@@ -2474,7 +2481,7 @@ function rProfile() {
           '<div id="logo-preview" class="logo-box">'+
             logoPreview+
           '</div>'+
-          '<div>'+
+          '<div id="logo-up"'+(CO.logoData?' hidden':'')+'>'+
             '<span class="form-label">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
             '<label class="drop-zone">'+
               svgIcon('upload')+
@@ -2682,6 +2689,7 @@ function uploadLogo(input) {
     function applyLogoPreview() {
       var prev = document.getElementById('logo-preview');
       if (prev) prev.innerHTML = _logoImg('profile');
+      var up = document.getElementById('logo-up'); if (up) up.hidden = true;
       var hp = document.getElementById('co-hdr-preview');
       if (hp) hp.innerHTML = coHeaderPreview();
       var rmv = document.getElementById('logo-remove-btn');
@@ -3128,7 +3136,7 @@ function rStep1(){
   var cats=[]; _boms.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
-  var tmplSBar='<div class="flex ic g2 mb3">'+
+  var tmplSBar='<div class="flex ic g2 mb3 wrap"><h3 class="sh-title">Select Templates</h3>'+
     '<input placeholder="Search templates…" aria-label="Search templates" value="'+esc(_tQ)+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}">'+
@@ -3184,18 +3192,15 @@ function rStep1(){
     '</div>'+
     '<div class="ad-actions">'+
       '<button type="button" onclick="BLD.step=2;go(\'build\')" class="btn btn-primary grow">'+(BLD.boms.length>0?'Configure BOMs':'Add Custom BOM')+'</button>'+
-      '<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">+ Empty</button>'+
+      (BLD.boms.length?'<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">+ Empty</button>':'')+
     '</div>'+
   '</div>';
 
   return '<div class="s1-grid">'+
     '<div>'+
       custPickerHTML()+
-      '<div class="sh mb3"><h3 class="sh-title">Select Templates</h3><span class="tx-xs tx-m">Add one or more templates to this quote</span></div>'+
-      tmplSBar+
+            tmplSBar+
       cardsHtml+
-      '<div class="dv"></div>'+
-      '<button onclick="addEmptyBOM();BLD.step=2;go(\'build\')" class="btn btn-secondary">Start with Empty BOM</button>'+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
       '<div class="s1-tip">'+
@@ -3371,7 +3376,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '<div><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
         '</div>'+
         '<div class="gr2 g2">'+
-          '<div><label class="form-label" for="b-cust">Customer</label><input id="b-cust" value="'+esc(BLD.customer)+'" oninput="BLD.customer=this.value"></div>'+
+          '<div><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="BLD.step=1;go(\'build\')">Change</button></div></div>'+
           '<div><label class="form-label" for="b-proj">Project / Site</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
@@ -3380,7 +3385,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           bomTabsHtml()+
         '</div>'+
         '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary" onclick="addRow()">+ Row</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()" title="Save as template">'+svgIcon('save')+'Template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('restore')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
@@ -3547,15 +3552,15 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<div class="gr3 g3">'+
             '<div>'+
               '<span class="form-label">Payment Terms</span>'+
-              '<input id="s3-terms" value="'+esc(BLD.terms)+'" oninput="BLD.terms=this.value">'+
+              pickBox('s3-terms',BLD.terms,termsList(),'BLD.terms=this.value','Payment terms')+
             '</div>'+
             '<div>'+
               '<span class="form-label">Delivery</span>'+
-              '<input id="s3-del" value="'+esc(BLD.delivery)+'" oninput="BLD.delivery=this.value">'+
+              pickBox('s3-del',BLD.delivery,deliveryList(),'BLD.delivery=this.value','Delivery')+
             '</div>'+
             '<div>'+
               '<span class="form-label">Validity</span>'+
-              '<input id="s3-val" value="'+esc(BLD.validity)+'" oninput="BLD.validity=this.value">'+
+              pickBox('s3-val',BLD.validity,validityList(),'BLD.validity=this.value','Validity')+
             '</div>'+
           '</div>'+
         '</div>'+
@@ -3772,7 +3777,7 @@ function rStep4() {
         '</div>'+
       '</div>'+
       '<div class="flex g4 mt3 wrap">'+
-        [['Customer',BLD.customer],['Project',BLD.project],['Product',BLD.title],['Validity',BLD.validity]].map(function(kv){
+        [['Customer',BLD.customer],['Project',BLD.project],['Title',BLD.title],['Validity',BLD.validity]].map(function(kv){
           return '<div><div class="kv-l">'+esc(kv[0])+'</div><div class="fw6">'+esc(kv[1]||'\u2014')+'</div></div>';
         }).join('')+
       '</div>'+
@@ -3795,6 +3800,24 @@ function rStep4() {
 /* ═══════════════════════════════════════════════════════════
    UPDATED rBuild (FIX DISPATCH)
 ═══════════════════════════════════════════════════════════ */
+/* a known set is picked from a list; "Custom" opens the text box (same id, so save and auto-save read it as before) */
+function _uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+function termsList() { return _uniq([CO.termsDefault].concat(ML.paymentTerms)); }
+function deliveryList() { return _uniq([CO.deliveryDefault].concat((DB.quotes || []).map(function (q) { return q.delivery; }))).slice(0, 12); }   /* only values really used */
+function validityList() { return _uniq([CO.validityDefault, '7 Days', '15 Days', '30 Days', '45 Days', '60 Days']); }
+function pickBox(id, value, list, onset, label) {
+  var v = (value === null || value === undefined) ? '' : String(value), custom = v !== '' && list.indexOf(v) < 0;
+  return '<select class="pick-sel" aria-label="' + esc(label) + '" onchange="pickSet(this,\'' + id + '\')">' + (v === '' ? '<option value="" selected>Select…</option>' : '')
+    + list.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('')
+    + '<option value="__custom"' + (custom ? ' selected' : '') + '>Custom…</option></select>'
+    + '<input id="' + id + '" class="pick-in" aria-label="' + esc(label) + ' (custom)" value="' + esc(v) + '" oninput="' + onset + '"' + (custom ? '' : ' hidden') + '>';
+}
+function pickSet(sel, id) {
+  var inp = document.getElementById(id); if (!inp) return;
+  if (sel.value === '__custom') { inp.hidden = false; inp.focus(); return; }
+  inp.hidden = true; inp.value = sel.value; inp.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function rBuild() {
   if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) SrvSales.schedulePreview();     // a role without cost gets the server's figure for every page of the wizard
   var s=Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1))));   // BLD may come from a restored draft: the step is always a number 1-4
@@ -4043,6 +4066,7 @@ function _stashBuilder() {
 }
 // Empty builder for the company that is active NOW (no navigation, no question): after a company switch, login or logout
 function _resetBuilder() {
+  _asText('');
   clearTimeout(_autoSaveT); _autoSaveDirty = false; _stashedSig = null; _stashedCid = null;
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   undoReset();
@@ -4560,6 +4584,7 @@ function printCss(){
     '.annex-sub{font-size:10.5px;color:var(--d-muted);margin-bottom:4px}' +
     '.boxhdr{margin-top:12px;font-size:11.5px;font-weight:700;padding:6px 9px;background:var(--d-brand-lt);border:1px solid var(--d-line);border-bottom:0;border-radius:6px 6px 0 0}' +
     '.boxhdr+.items{margin-top:0;border-radius:0 0 6px 6px}' +
+    'td,.pname,.ptxt,.kv span{overflow-wrap:anywhere}' +      /* a long name or note wraps instead of being cut */
     '.pbt{text-align:center;margin-bottom:14px}' +
     '.pbt button{padding:8px 24px;border:1px solid var(--d-brand);background:var(--d-brand);color:var(--d-white);border-radius:5px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}' +
     '.pbt button.sec{background:var(--d-white);color:var(--d-brand);margin-left:8px}' +
@@ -4567,14 +4592,14 @@ function printCss(){
     '@media print{.pbt{display:none}.pg{padding:0;max-width:none}}';
 }
 /* the letterhead: company on the left, the document title + number on the right. `right` = markup of the title block (built by the caller with esc()) */
-function printLetterhead(right){
+function printLetterhead(right, noContact){
   var logoHtml = _logoImg('print');       // png / jpeg / webp data URL only (SafeUI.logoSrc), alt text escaped
   var lines = [];
   if (CO.tagline) lines.push(esc(CO.tagline));
   var addr = [CO.address, CO.city && CO.city !== CO.address ? CO.city : '', [CO.state, CO.pin].filter(Boolean).join(' ')].filter(Boolean).map(esc).join(', ');
   if (addr) lines.push(addr);
   var contact = [CO.phone ? 'Phone: ' + esc(CO.phone) : '', CO.email ? esc(CO.email) : '', CO.website ? esc(CO.website) : ''].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
-  if (contact) lines.push(contact);
+  if (contact && !noContact) lines.push(contact);     // contact details once, at the start
   var ids = [CO.gstin ? 'GSTIN: ' + esc(CO.gstin) : '', CO.pan ? 'PAN: ' + esc(CO.pan) : ''].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
   if (ids) lines.push(ids);
   var mark = logoHtml ? '<div>' + logoHtml + '</div>' : '<div class="co-mark">' + esc(SafeUI.initials(CO.name || 'MY SOLAR')) + '</div>';
@@ -4663,7 +4688,7 @@ function printQuote(selectedIndices, includeBOMDetail, view){
         printKv('Note', CO.noteDefault || 'All prices in INR. GST as applicable per prevailing government norms.') + '</div>' +
     '</div>' +
     '<div class="foot"><div class="fine">' + esc(CO.name || 'MY SOLAR') + ' · Quotation ' + esc(view.qno) + '</div>' + printSignature() + '</div>' +
-    (includeBOMDetail ? '<div class="annex">' + printLetterhead('<div class="doc-ttl" style="font-size:15px">ANNEXURE</div><div class="doc-no">' + esc(view.qno) + '</div><div class="doc-meta">' + esc(party.name) + '</div>') +
+    (includeBOMDetail ? '<div class="annex">' + printLetterhead('<div class="doc-ttl" style="font-size:15px">ANNEXURE</div><div class="doc-no">' + esc(view.qno) + '</div><div class="doc-meta">' + esc(party.name) + '</div>', true) +
       '<div style="margin-top:12px">' + detailSection + '</div></div>' : '') +
     '</div>';
   _openPrintWindow('Quotation – ' + (view.qno == null ? '' : view.qno), printCss(), body);
@@ -5778,8 +5803,10 @@ var _autoSaveT = null;
 var _autoSaveDirty = false;
 
 // returns true when a draft was written. An estimate that belongs to another company is never written into this company's slot.
+function _asText(t) { var e = document.getElementById('autosave-txt'); if (e) e.textContent = t; }
 function autoSaveNow() {
-  if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; }) || !_bldDirty()) return false;
+  if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; })) { if (typeof PAGE !== 'undefined' && PAGE === 'build') _asText('Draft not saved yet: add at least one item'); return false; }
+  if (!_bldDirty()) { _asText(''); return false; }
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
   try {
     var _dts = new Date().toISOString();
@@ -5788,18 +5815,21 @@ function autoSaveNow() {
     var dot = document.getElementById('autosave-dot');
     if (dot) { dot.className = 'saved'; setTimeout(function(){ dot.className=''; }, 2000); }
     _autoSaveDirty = false;
+    _asText('Draft saved ' + new Date().toTimeString().slice(0, 5));
     return true;
-  } catch(e) { console.error('autoSave failed:', e); return false; }
+  } catch(e) { console.error('autoSave failed:', e); _asText('Draft not saved: this computer storage is full or blocked'); return false; }
 }
 function autoSaveSchedule() {
   if (typeof PAGE !== 'undefined' && PAGE !== 'build') return;
   _autoSaveDirty = true;
+  _asText('Saving draft…');
   var dot = document.getElementById('autosave-dot');
   if (dot) dot.className = 'saving';
   clearTimeout(_autoSaveT);
   _autoSaveT = setTimeout(autoSaveNow, 3000);
 }
 function autoSaveClear() {
+  _asText('');
   clearTimeout(_autoSaveT); _autoSaveDirty = false;      // a pending autosave of the discarded estimate must not fire later
   try { localStorage.removeItem(_ckey('draft')); } catch(e) {}
   if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.dropDrafts();

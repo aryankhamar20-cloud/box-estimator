@@ -368,6 +368,7 @@ function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
     '<div class="o_card" style="text-align:center"><span class="badge ' + sc + ' tx-cap">' + Safe.esc(pl.status || 'active') + '</span><div class="tx-xs tx-m mt1">Status</div></div></div>' +
     '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Type</span><span class="badge badge-primary">' + Safe.esc(pl.type || 'Standard') + '</span></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Created</span><span>' + Safe.esc(fmtDate(pl.created)) + '</span></div>' +
+    (pl.assignedTo != null ? '<div class="mo-field-row"><span class="mo-field-lbl">Assigned to</span><span>' + Safe.esc((_byId(DB.customers, pl.assignedTo) || {}).name || 'A removed customer') + '</span></div>' : '') +
     (pl.validFrom ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid from</span><span>' + Safe.esc(fmtDate(pl.validFrom)) + '</span></div>' : '') +
     (pl.validTo ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><span>' + Safe.esc(fmtDate(pl.validTo)) + '</span></div>' : '') +
     (pl.notes ? '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><span>' + Safe.esc(pl.notes) + '</span></div>' : '') + '</div>' +
@@ -545,7 +546,7 @@ function printPricelist() { if (!_need('edit_masters')) return;
     '<title>' + Safe.esc((CO.name || '') + ' - Standard Price List') + '</title><style>' +
     'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}h1{font-size:20px;margin:0 0 2px}.sub{font-size:12px;color:#666;margin-bottom:16px}' +
     'table{width:100%;border-collapse:collapse}th{background:#f2f2f2;padding:7px 8px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:2px solid #ddd}td{padding:6px 8px;border-bottom:1px solid #e5e5e5}.r{text-align:right}.c{text-align:center}' +
-    '.unp{color:#c42424}.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
+    'tr{break-inside:avoid;page-break-inside:avoid}td:nth-child(2),td:nth-child(3),td:nth-child(4){overflow-wrap:anywhere}.unp{color:#c42424}.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
     '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + Safe.esc(_plCat) : '') + '</h1><div class="sub">' + Safe.esc(CO.name || '') + ' · ' + Safe.esc(CO.address || '') + ' · ' + Safe.esc(fmtDate(today())) + '</div></div>' +
     '<button class="no-print" id="pl-print-btn">Print / Save PDF</button></div>' +
     '<table><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Specification / Size</th><th>Unit</th><th class="r">Avg price</th><th class="r">Min</th><th class="r">Max</th><th class="c">Brands</th></tr></thead><tbody>' + tr + '</tbody></table>' +

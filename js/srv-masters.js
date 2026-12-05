@@ -214,6 +214,7 @@
     if (hp && typeof coHeaderPreview === 'function') hp.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
     var rmv = document.getElementById('logo-remove-btn');
     if (rmv) rmv.hidden = !CO.logoData;
+    var up = document.getElementById('logo-up'); if (up) up.hidden = !!CO.logoData;
   }
   var LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
   /* file: a File / Blob. Checked here for a fast answer; the server checks the bytes again. */

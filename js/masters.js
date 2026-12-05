@@ -461,6 +461,12 @@ function _priceCounts() {
   return { b: cb, p: cp };
 }
 
+/* where it is used: the box templates that have this product / brand */
+function _usedIn(key, id) {
+  var names = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return String(i[key]) === String(id); }); }).map(function (t) { return t.n; });
+  return names.length ? '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(names.join(', ')) + '">in ' + names.length + ' template' + (names.length === 1 ? '' : 's') + '</span>' : '';
+}
+
 /* ── Brands ─────────────────────────────────────────────────────── */
 function _brandRows() {
   var q = _q(brandSearch), pc = _priceCounts();
@@ -474,7 +480,7 @@ function _brandRows() {
   var html = list.map(function (b) {
     var n = pc.b[b.id] || 0, id = Safe.esc(b.id);
     return '<tr' + (b.on ? '' : ' class="m-off"') + '>' +
-      '<td class="mc-nm"><input class="fw7" value="' + Safe.esc(b.n) + '" placeholder="Brand name" aria-label="Brand name" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
+      '<td class="mc-nm"><input class="fw7" value="' + Safe.esc(b.n) + '" placeholder="Brand name" aria-label="Brand name" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'n\',this.value,this)">' + _usedIn('bid', b.id) + '</td>' +
       '<td class="mc-ct"><select aria-label="Brand category" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(b.cat) < 0 && b.cat ? [b.cat] : []).map(function (c) { return '<option' + (b.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-nt"><input value="' + Safe.esc(b.note || '') + '" placeholder="Note" aria-label="Brand note" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'note\',this.value,this)"></td>' +
       '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (b.on ? 'checked' : '') + ' aria-label="Active" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active brands appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
@@ -689,7 +695,7 @@ function _prodRows() {
   var html = shown.map(function (p) {
     var id = Safe.esc(p.id), np = pc.p[p.id] || 0;
     return '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
-      '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)"></td>' +
+      '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)">' + _usedIn('pid', p.id) + '</td>' +
       '<td class="mc-ct"><select aria-label="Product category" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(p.cat) < 0 && p.cat ? [p.cat] : []).map(function (c) { return '<option' + (p.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Specification" aria-label="Default specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)"></td>' +
       '<td class="mc-sz"><input value="' + Safe.esc(p.size || '') + '" placeholder="Size" aria-label="Size" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'size\',this.value,this)"></td>' +

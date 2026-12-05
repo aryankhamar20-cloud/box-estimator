@@ -479,7 +479,7 @@ t('bank on the profile: two fields (bank name -> bank_name, account / UPI -> ban
       eq([s.bank_name, s.bank_account, s.ifsc], ['HDFC Bank, Limbdi', 'A/C 123456789', 'HDFC0001234']);
       var f = E.run('printBankBlock()');   // the print redesign replaced printFooter: one labelled line per bank field
       ok(f.indexOf('<span>HDFC Bank, Limbdi</span>') >= 0 && f.indexOf('<span>A/C 123456789</span>') >= 0 && f.indexOf('<span>HDFC0001234</span>') >= 0, f);
-      var pf = E.run('rProfile()'); ok(pf.indexOf('id="co-bankname"') >= 0 && pf.indexOf('Account No. / UPI') >= 0);
+      var pf = E.run('rProfile()'); ok(pf.indexOf('id="co-bankname"') >= 0 && pf.indexOf('Account No.') >= 0);
       E.run('CO.bank = new Array(42).join("9")');
       return E.run('MastersSrv.saveProfile()');
     }).then(function (okk) { eq(okk, false, 'the 40 character limit of bank_account comes back as an error'); eq(M.state().data[1].settings.bank_account, 'A/C 123456789'); });

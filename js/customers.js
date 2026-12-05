@@ -109,10 +109,10 @@ function rCustomers() {
   var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
   var r = _custRows();
   var kpi = '<div class="o_kpi_strip">' +
-    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'\';go(\'customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
-    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'Installer\';go(\'customers\')"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
-    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_docs\';go(\'customers\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
-    '<div class="o_kpi" tabindex="0" role="link" onclick="custTypeFilter=\'_pl\';go(\'customers\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
+    '<div class="o_kpi"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
+    '<div class="o_kpi"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
+    '<div class="o_kpi"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
+    '<div class="o_kpi"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var toolbar = '<div class="list-toolbar"><div class="act-filter-wrap" style="flex:1;min-width:200px"><input id="cust-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off"></div>' +
     '<div class="filter-col"><select aria-label="Filter by type" style="width:auto" onchange="custTypeFilter=this.value;go(\'customers\')" title="Filter"><option value="">All types</option>' +
@@ -213,10 +213,10 @@ function _custBody(tab) {
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
     return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
-      '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
+      '<details class="doc-more"' + (/No documents/i.test(rows) ? ' open' : '') + '><summary class="btn btn-secondary btn-sm">Add document</summary><div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
       _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
       _fld('Name', '<input id="doc-name" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-      '<button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
+      '<button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></details></div>';
   }
   var pls = DB.pricelists.filter(function (pl) { return pl.assignedTo != null && _cw.id && _same(pl.assignedTo, _cw.id); });
   var free = DB.pricelists.filter(function (pl) { return pl.assignedTo == null && pl.status !== 'archived'; });
@@ -489,10 +489,10 @@ function _custDocsServer() {
   }).join('');
   return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
     '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
-    '<div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
+    '<details class="doc-more"' + (/No documents/i.test(rows) ? ' open' : '') + '><summary class="btn btn-secondary btn-sm">Add document</summary><div class="doc-attach"><div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
     _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
     _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
-    '<button type="button" id="doc-attach" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
+    '<button type="button" id="doc-attach" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></details></div>';
 }
 function _custDocMsg(text) {
   _cwDocsMsg = text || '';
