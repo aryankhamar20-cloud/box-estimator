@@ -438,21 +438,22 @@ function custDocAdd() { if (_srvCust()) { _srvDocAdd(); return; } if (!_need('ed
   var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
   var fileEl = document.getElementById('doc-file'), file = fileEl && fileEl.files && fileEl.files[0];
   if (!file) { toast('Choose a file to attach.', 'warning'); return; }
-  if (!_DOC_MIME[file.type]) { toast('Only PDF, JPG, PNG or WebP files can be attached.', 5000, 'warning'); return; }
-  if (file.size > SU.MAX_DOC_BYTES) { toast('Maximum 512 KB per document (this file is ' + Math.round(file.size / 1024) + ' KB). Compress it and try again.', 6000, 'error'); return; }
+  var fname = SU.qt(file.name);      // every refusal names the file
+  if (!_DOC_MIME[file.type]) { toast(fname + ' was not attached. Only PDF, JPG, PNG or WebP files can be attached.', 5000, 'warning'); return; }
+  if (file.size > SU.MAX_DOC_BYTES) { toast(fname + ' is ' + Math.round(file.size / 1024) + ' KB. Maximum 512 KB per document. Compress it and try again.', 6000, 'error'); return; }
   var existing = DB.customers.reduce(function (s, c) { return s + (c.documents || []).reduce(function (t, d) { return t + (d.data ? d.data.length : 0); }, 0); }, 0);
   var reader = new FileReader();
   reader.onload = function (e) {
     var data = String(e.target.result || '');
     /* the browser-declared type can be wrong or forged: the first bytes must really be that kind of file */
     var chk = SU.checkDataUrl(data, SU.DOC_MIMES, SU.MAX_DOC_DATA_CHARS);
-    if (!chk.ok) { toast('This file cannot be attached. Choose a real PDF, JPG, PNG or WebP file up to 512 KB.', 7000, 'error'); return; }
-    if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast('Browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
+    if (!chk.ok) { toast(fname + ' cannot be attached: ' + (chk.reason === 'too large' ? 'it is too large.' : 'its content does not match a PDF, JPG, PNG or WebP file.') + ' Choose a real PDF, JPG, PNG or WebP file up to 512 KB.', 7000, 'error'); return; }
+    if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast(fname + ' was not attached: browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
     _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: chk.mime });
     _cwTab = 2; _custRender();
     toast('Attached: ' + name + ' (' + Math.round(file.size / 1024) + ' KB). Press Save to keep it.', 4000, 'success');
   };
-  reader.onerror = function () { toast('Could not read the file. Choose it again, or save a new copy of it.', 5000, 'error'); };
+  reader.onerror = function () { toast('Could not read ' + fname + '. Choose it again, or save a new copy of it.', 5000, 'error'); };
   reader.readAsDataURL(file);
 }
 function custDocDel(did) { if (_srvCust()) { _srvDocDel(did); return; } if (!_need('edit_masters')) return; _custCollect(); _cw.documents = _cw.documents.filter(function (d) { return !_same(d.id, did); }); _custRender(); }
@@ -470,7 +471,7 @@ function custDocView(did) {
   var d = _docById(did); if (!d || !d.data) return;
   var b = null;
   try { b = _docBlob(d); } catch (e) { b = null; }
-  if (!b) { toast('This document is not a valid PDF, JPG, PNG or WebP file and was not opened.', 6000, 'error'); return; }
+  if (!b) { toast(SU.qt(d.name) + ' is not a valid PDF, JPG, PNG or WebP file and was not opened. Remove it and attach the file again.', 6000, 'error'); return; }
   var u = URL.createObjectURL(b.blob), a = document.createElement('a');
   a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -481,7 +482,7 @@ function custDocDownload(did) {
   var d = _docById(did); if (!d || !d.data) return;
   var b = null;
   try { b = _docBlob(d); } catch (e) { b = null; }
-  if (!b) { toast('This document is not a valid PDF, JPG, PNG or WebP file and was not downloaded.', 6000, 'error'); return; }
+  if (!b) { toast(SU.qt(d.name) + ' is not a valid PDF, JPG, PNG or WebP file and was not downloaded. Remove it and attach the file again.', 6000, 'error'); return; }
   var u = URL.createObjectURL(b.blob), a = document.createElement('a'), ext = b.mime === 'application/pdf' ? '.pdf' : b.mime === 'image/png' ? '.png' : b.mime === 'image/webp' ? '.webp' : '.jpg';
   a.href = u; a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g|webp)$/i, '') + ext; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
@@ -545,8 +546,8 @@ function _srvDocAdd() {
     _cwDocsBusy = false;
     if (_cw !== w) return;
     var x = SrvCustomers.explain(e);
-    _custDocMsg('Not attached: ' + x.text);
-    toast('The document was not attached. ' + x.text, 7000, 'error');
+    _custDocMsg('Not attached: ' + SU.qt(file.name) + '. ' + x.text);
+    toast(SU.qt(file.name) + ' was not attached. ' + x.text, 7000, 'error');
   });
 }
 function _srvDocOpen(did, download) {
@@ -558,7 +559,7 @@ function _srvDocOpen(did, download) {
     if (download) a.download = safeFileName(d.name).replace(/\.(pdf|png|jpe?g|webp)$/i, '') + r.ext; else a.target = '_blank';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(u); }, download ? 10000 : 120000);
-  }, function (e) { var x = SrvCustomers.explain(e); toast(x.text, 6000, 'error'); });
+  }, function (e) { var x = SrvCustomers.explain(e); toast(SU.qt(d.name) + (download ? ' was not downloaded. ' : ' was not opened. ') + x.text, 6000, 'error'); });
 }
 function _srvDocDel(did) {
   if (!_need('edit_masters')) return;
@@ -571,7 +572,7 @@ function _srvDocDel(did) {
       if (_cw !== w) return;
       _cwDocs = (_cwDocs || []).filter(function (x) { return !_same(x.id, did); }); _cwDocsMsg = 'Removed: ' + d.name;
       _cwTab = 2; _custRender(); _custListRefresh(); toast('Document removed', 3000, 'success');
-    }, function (e) { toast(SrvCustomers.explain(e).text, 6000, 'error'); });
+    }, function (e) { toast(SU.qt(d.name) + ' was not removed. ' + SrvCustomers.explain(e).text, 6000, 'error'); });
   });
 }
 /* server mode, pricelists on the server too: MastersSrv.assignPricelist(plId, [customer ids]) (js/srv-masters.js) does the one call

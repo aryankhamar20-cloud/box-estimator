@@ -625,9 +625,9 @@
     return Store.list('users').then(function (r) {
       usersCache = r.rows.slice();
       renderUsers();
-    }, function () {
+    }, function (e) {
       var el = $('srv-users'); if (!el || PAGE !== 'users') return;
-      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The user list could not be loaded.</div><button type="button" class="btn btn-secondary" onclick="srvReloadUsers()">Try again</button></div>`;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The user list could not be loaded. ${Store.messageFor(e)}</div><button type="button" class="btn btn-secondary" onclick="srvReloadUsers()">Try again</button></div>`;
     });
   }
   function srvReloadUsers() { loadUsers(); }
@@ -774,19 +774,19 @@
     }
     if (Object.keys(patch).length === 1) { closeMo(); toast('Nothing changed.', 'info'); return; }
     Store.guard('save-user', function () {
-      return Store.save('users', patch, { quiet: true }).then(function () { closeMo(); loadUsers(); toast('User saved.', 'success'); });
+      return Store.save('users', patch, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast('User saved.', 'success'); });
     }).catch(function (e) {
       if (e && e.status === 401) return;
       inlineErr('ue-err', Store.messageFor(e));
-      if (e && (e.status === 400 || e.status === 404 || e.status === 409)) loadUsers();         /* the real answer is two steps (profile, then companies): show the real state behind the dialog */
+      if (e && (e.status === 400 || e.status === 404 || e.status === 409)) refreshUserViews();         /* the real answer is two steps (profile, then companies): show the real state behind the dialog */
     });
   }
   function srvSetActive(uid, active) {
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     function go1() {
       Store.guard('active-' + u.id, function () {
-        return Store.save('users', { id: u.id, is_active: active }, { quiet: true }).then(function () { closeMo(); loadUsers(); toast(active ? 'User reactivated.' : 'User deactivated.', 'success'); });
-      }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('ue-err', Store.messageFor(e)); if (e && (e.status === 404 || e.status === 409)) loadUsers(); });
+        return Store.save('users', { id: u.id, is_active: active }, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast(active ? 'User reactivated.' : 'User deactivated.', 'success'); });
+      }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('ue-err', Store.messageFor(e)); if (e && (e.status === 404 || e.status === 409)) refreshUserViews(); });
     }
     if (active) return go1();
     askConfirm('Deactivate ' + (u.full_name || u.email) + '?\nThey will not be able to sign in to Box Estimator. Their quotes and history stay, and you can reactivate them at any time. Their MySolar 360 login is not changed.', { title: 'Deactivate user', okLabel: 'Deactivate', danger: true }, go1);
@@ -820,10 +820,22 @@
 
   /* ── Companies ───────────────────────────────────────────────────── */
   /* people who can open a company: admins (all) and the active users listed for it. Counted from the user list; unknown (null) when that list is not loaded */
-  function membersOf(cid) {
-    if (!usersCache.length) return null;
-    return usersCache.filter(function (u) { return u.is_active && (u.role === 'admin' || (u.companies || []).map(String).indexOf(String(cid)) >= 0); }).length;
+  function membersList(cid) {
+    return usersCache.filter(function (u) { return u.is_active && (u.role === 'admin' || (u.companies || []).map(String).indexOf(String(cid)) >= 0); });
   }
+  function membersOf(cid) { return usersCache.length ? membersList(cid).length : null; }
+  /* the count on a company card: a popup with those users, each row opens the user */
+  function srvCompanyUsers(cid) {
+    if (!serverMode() || !_userCan('manage_users')) { toast('Only an administrator can see the users of a company.', 'warning'); return; }
+    var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c) return;
+    var rows = membersList(c.id).map(function (u) {
+      return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
+        <td><div class="fw7">${u.full_name || u.email}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div></td><td><span class="badge">${SafeUI.role(u.role)}</span></td></tr>`;
+    });
+    openMo('Users of ' + c.name, Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th></tr></thead><tbody>${rows}</tbody></table></div>`, null);
+  }
+  /* after a user changed: redraw whichever page is behind the dialog (the Companies page shows counts from the same list) */
+  function refreshUserViews() { if (PAGE === 'companies') loadCompanies(); else loadUsers(); }
   /* the server's answer { active, companies:[{id,name,is_active,archived,role}] } becomes the page's company list and the switcher */
   function applyCompanyShape(shape) {
     if (!shape || !Array.isArray(shape.companies)) return;
@@ -849,9 +861,9 @@
     return Promise.all([Store.get('companies', ''), users]).then(function (rs) {
       applyCompanyShape(rs[0]);
       renderCompanies();
-    }, function () {
+    }, function (e) {
       var el = $('srv-companies'); if (!el || PAGE !== 'companies') return;
-      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The company list could not be loaded.</div><button type="button" class="btn btn-secondary" onclick="srvReloadCompanies()">Try again</button></div>`;
+      el.innerHTML = Safe.html`<div class="p4"><div class="tx-m" style="margin-bottom:8px">The company list could not be loaded. ${Store.messageFor(e)}</div><button type="button" class="btn btn-secondary" onclick="srvReloadCompanies()">Try again</button></div>`;
     });
   }
   function srvReloadCompanies() { loadCompanies(); }
@@ -861,7 +873,8 @@
     var cards = COMPANIES.map(function (c) {
       var isCur = c.id === CURRENT_COMPANY_ID && !c.archived;
       var n = c.members;       /* null/undefined: the user list was not available */
-      var sub = (typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '') + (c.archived ? (typeof n === 'number' ? ' · ' : '') + 'archived' : '');
+      var count = typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '';
+      var sub = Safe.html`${n > 0 ? Safe.html`<button type="button" class="link-btn" style="padding-left:0" data-cid="${c.id}" onclick="srvCompanyUsers(this.dataset.cid)">${count}</button>` : count}${c.archived ? (count ? ' · ' : '') + 'archived' : ''}`;
       var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
         : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current">Current</span>')
           : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
@@ -939,5 +952,5 @@
   window.serverSwitchCompany = serverSwitchCompany; window.serverUsersPage = serverUsersPage;
   window.serverAddUser = serverAddUser; window.serverEditUser = serverEditUser; window.srvAddUserSave = srvAddUserSave; window.srvEditUserSave = srvEditUserSave; window.srvSetActive = srvSetActive;
   window.srvResetPassword = srvResetPassword; window.srvResetSave = srvResetSave; window.srvGenPw = srvGenPw; window.srvCopySecret = srvCopySecret; window.srvRoleChanged = srvRoleChanged; window.srvReloadUsers = srvReloadUsers;
-  window.serverCompaniesPage = serverCompaniesPage; window.serverCompanyModal = serverCompanyModal; window.serverCompanySave = serverCompanySave; window.serverArchiveCompany = serverArchiveCompany; window.serverRestoreCompany = serverRestoreCompany; window.srvReloadCompanies = srvReloadCompanies;
+  window.serverCompaniesPage = serverCompaniesPage; window.srvCompanyUsers = srvCompanyUsers; window.serverCompanyModal = serverCompanyModal; window.serverCompanySave = serverCompanySave; window.serverArchiveCompany = serverArchiveCompany; window.serverRestoreCompany = serverRestoreCompany; window.srvReloadCompanies = srvReloadCompanies;
 })(typeof window !== 'undefined' ? window : this);

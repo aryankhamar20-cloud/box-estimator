@@ -58,12 +58,12 @@ function commit(mutateFn, undoFn, what) {
   catch (e) {
     undo();
     console.error('change failed:', e);
-    if (typeof toast === 'function') toast('The change was not applied (' + (e && e.message ? e.message : e) + '). Reload the page and make it again.', 6000, 'error');
+    if (typeof toast === 'function') toast('Not saved: ' + (what || 'the change') + ' could not be applied. Reload the page and make the change again.', 6000, 'error');
     return false;
   }
   if (persistDB()) return true;
   undo();
-  if (typeof toast === 'function') toast('Not saved: ' + (what ? what + ' was' : 'the change was') + ' put back as it was. ' + (isTabStale() ? 'Reload this page first (data changed in another tab).' : 'See the message above (storage full or blocked).'), 7000, 'error');
+  if (typeof toast === 'function') toast('Not saved: ' + (what ? what + ' was' : 'the change was') + ' put back as it was. ' + (isTabStale() ? 'Reload this page first (data changed in another tab).' : 'This browser could not store it (storage full or blocked). Free up space or allow site storage, then make the change again.'), 7000, 'error');
   return false;
 }
 /* small helpers for the undo side: remember some fields of one record, put them back later */
@@ -90,7 +90,7 @@ function lsWrite(key, text, what) {
     var full = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(e.message || ''));
     console.warn('localStorage write failed for ' + key + ':', e);
     _oneToast('w' + key, (full ? 'Browser storage is full - ' + (what || 'data') + ' was NOT saved. Export a backup (Settings > Data) and remove large documents.'
-                              : 'Could not save ' + (what || 'data') + ': ' + (e && e.message)), 'error');
+                              : 'This browser did not save ' + (what || 'data') + '. Allow site storage for this page (a private window can block it), then make the change again.'), 'error');
     return false;
   }
 }
@@ -326,7 +326,7 @@ function persistDB() {
     return true;
   } catch (e) {
     console.error('persistDB failed:', e);
-    _oneToast('p', 'Not saved in this browser (' + (e && e.message) + '). Keep this tab open, download a backup in Settings, then tell your administrator.', 'error');
+    _oneToast('p', 'Your latest changes were NOT saved in this browser. Keep this tab open, download a backup in Settings, then tell your administrator.', 'error');
     _lastPersistOk = false;
     return false;
   }
@@ -700,9 +700,10 @@ function importMastersCSV(kind) {
   inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain';
   inp.onchange = function (e) {
     var f = e.target.files[0]; if (!f) return;
-    if (f.size > 5 * 1024 * 1024) { toast('CSV file is larger than 5 MB.', 5000, 'error'); return; }
+    if (f.size > 5 * 1024 * 1024) { toast(f.name + ' is ' + (f.size / 1048576).toFixed(1) + ' MB; the limit is 5 MB. Split it into smaller files and import them in parts.', 8000, 'error'); return; }
     var r = new FileReader();
     r.onload = function (ev) { _previewMastersCsv(kind, String(ev.target.result || ''), f.name); };
+    r.onerror = function () { toast('Could not read ' + f.name + '. Choose it again, or save a new copy of it.', 5000, 'error'); };
     r.readAsText(f);
   };
   inp.click();
@@ -719,7 +720,7 @@ function _previewMastersCsv(kind, text, fname) {
       (vr.errors || []).forEach(function (e) { var s = SU.issueText(e); if (!base[s]) rep.errors.push({ row: '-', msg: 'Check: ' + s }); });
       (vr.warnings || []).forEach(function (e) { var s = SU.issueText(e); if (!base[s]) rep.warnings.push({ row: '-', msg: 'Check: ' + s }); });
       if (rep.errors.length) next = null;
-    } catch (e) { rep.warnings.push({ row: '-', msg: 'Master data check could not run: ' + e.message }); }
+    } catch (e) { console.warn('master data check failed:', e); rep.warnings.push({ row: '-', msg: 'The master data check could not run. After Apply, check the imported rows in Masters.' }); }
   }
   _mastersCsvPending = next ? { kind: kind, next: next } : null;
   var summary = kind === 'prices' ? (rep.set + ' price(s) set, ' + rep.cleared + ' cleared') : (rep.added + ' added, ' + rep.updated + ' updated');
@@ -732,7 +733,7 @@ function _previewMastersCsv(kind, text, fname) {
   }
   var body = '<div class="alert alert-info">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
     '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
-  openDlg('Import ' + kind + ' CSV', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
+  openDlg('Import ' + ({ brands: 'Brands', products: 'Products', prices: 'Prices', boms: 'Box templates' })[kind] + ' (CSV)', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }
 function _applyMastersCsv() {
   if (!_need('edit_masters')) { _mastersCsvPending = null; return; }

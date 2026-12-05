@@ -91,14 +91,12 @@ function plRefresh() {
   if (!body) return;
   var brand = _plBrandOk(), list = visibleProducts(), ab = aB();
   var priced = DB.products.filter(function (p) { return _plStats(p.id, brand); }).length;
-  var kp = document.getElementById('pl-kpis');
-  if (kp) kp.innerHTML = '<div class="o_kpi_strip">' +
-    _plKpi('Total products', DB.products.length, '') + _plKpi('Priced', priced, '') + _plKpi('Unpriced', DB.products.length - priced, DB.products.length - priced > 0 ? 'kv-bad' : '') + _plKpi('Active brands', ab.length, '') + '</div>';
+  _plKpisRefresh(priced);
   var tp = document.getElementById('pl-tpls');
   if (tp) tp.innerHTML = '<div class="pl-saved"><span class="tx-xs fw7 tx-m">Saved pricelists:</span>' +
     (DB.pricelists.length ? DB.pricelists.filter(function (pl) { return _plShowArch || pl.status !== 'archived'; }).map(function (pl) { return '<button class="btn btn-secondary" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + Safe.attr(pl.name) + '" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span class="tx-xs tx-m">None saved yet</span>') +
     (DB.pricelists.some(function (pl) { return pl.status === 'archived'; }) ? '<button type="button" class="btn btn-secondary" onclick="plToggleArch()">' + (_plShowArch ? 'Hide archived' : 'Show archived (' + Safe.num(DB.pricelists.filter(function (pl) { return pl.status === 'archived'; }).length) + ')') + '</button>' : '') +
-    '<button class="btn btn-secondary" onclick="savePricelistTpl()">' + _ico('plus') + 'Save current prices</button></div>';
+    '</div>';
   _plHeadRefresh(DB.products.length - priced);
   body.innerHTML = '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
     '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
@@ -118,6 +116,25 @@ function cplCustChange(v) {
 function _plKpi(label, val, cls) {
   var open = label === 'Active brands' ? 'drillBrands()' : "drillProducts(''," + (label === 'Priced' ? "'priced'" : label === 'Unpriced' ? "'unpriced'" : "''") + ")";
   return '<div class="o_kpi drillable" tabindex="0" role="button" onclick="' + open + '"><div class="o_kpi_label" data-info="' + Safe.attr(label) + '">' + Safe.esc(label) + '</div><div class="o_kpi_value kpi-v ' + Safe.attr(cls) + '">' + Safe.esc(val) + '</div></div>';
+}
+function _plKpisRefresh(priced) {
+  var kp = document.getElementById('pl-kpis'), all = DB.products.length;
+  if (kp) kp.innerHTML = '<div class="o_kpi_strip">' +
+    _plKpi('Total products', all, '') + _plKpi('Priced', priced, '') + _plKpi('Unpriced', all - priced, all - priced > 0 ? 'kv-bad' : '') + _plKpi('Active brands', aB().length, '') + '</div>';
+}
+function _plCoverHtml(st, brand) {
+  return st ? '<span class="badge badge-primary">' + Safe.num(st.cnt) + (brand ? '' : st.cnt === 1 ? ' brand' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>';
+}
+/* after one inline price save: the KPI tiles, the warning count and this row's figures follow, without redrawing the table (the focus stays) */
+function _plAfterPrice(el) {
+  var brand = _plBrandOk(), priced = DB.products.filter(function (p) { return _plStats(p.id, brand); }).length;
+  _plKpisRefresh(priced);
+  _plHeadRefresh(DB.products.length - priced);
+  var tr = el.closest ? el.closest('tr') : null;
+  if (!tr || !tr.querySelector) return;
+  var st = _plStats(el.dataset.p, brand), cv = tr.querySelector('.pl-cv'), avg = tr.querySelector('.pl-avg');
+  if (cv) cv.innerHTML = Safe.raw(_plCoverHtml(st, brand));
+  if (avg) avg.textContent = st ? '₹' + fmtm(st.avg) : '';
 }
 function _plTh(col, label, cls) {
   var on = _plSortCol === col, st = on ? (_plSortDir > 0 ? 'ascending' : 'descending') : 'none';
@@ -143,7 +160,7 @@ function _plListHtml(list, brand) {
       '<td class="pl-un tx-xs tx-m">' + u + '</td>' +
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
-      '<td class="pl-cv">' + (st ? '<span class="badge badge-primary">' + Safe.num(st.cnt) + (brand ? '' : st.cnt === 1 ? ' brand' : ' brands') + '</span>' : '<span class="badge badge-danger">No price</span>') + '</td>' +
+      '<td class="pl-cv">' + _plCoverHtml(st, brand) + '</td>' +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openEditProductPrice', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
@@ -207,12 +224,15 @@ function plCellChange(el) { if (!_need('edit_masters')) return;
     MastersSrv.savePrices([{ bid: el.dataset.b, pid: el.dataset.p, v: (v === null || v === 0) ? null : Math.round(v * 100) / 100 }], 'the price').then(function (ok2) {
       _saveState(ok2 ? 'Saved' : 'Not saved');
       el.value = DB.prices[key] !== undefined ? (document.activeElement === el ? DB.prices[key] : _numIN(DB.prices[key])) : '';
+      if (ok2) _plAfterPrice(el);
     });
     return;
   }
   var sv = _savePrice(key);
-  commit(function () { if (v === null || v === 0) delete DB.prices[key]; else DB.prices[key] = Math.round(v * 100) / 100; }, function () { _restorePrice(sv); }, 'the price');
+  var ok = commit(function () { if (v === null || v === 0) delete DB.prices[key]; else DB.prices[key] = Math.round(v * 100) / 100; }, function () { _restorePrice(sv); }, 'the price');
   el.value = DB.prices[key] !== undefined ? (document.activeElement === el ? DB.prices[key] : _numIN(DB.prices[key])) : '';        // a refused save shows the old price again
+  _saveState(ok ? 'Saved' : 'Not saved');
+  if (ok) _plAfterPrice(el);
 }
 function plBulkSetPrice() { if (!_need('edit_masters')) return;
   var sel = _plSelectedVisible(); if (!sel.length) return;

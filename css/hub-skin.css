@@ -448,15 +448,6 @@ body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimize
   input.bom-name-in { min-width: 220px; max-width: 280px; }
   .bom-toolbar #bb-b { min-width: 170px; }
 }
-@media (min-width: 1200px) {
-  /* quotation details in one row of equal-height fields */
-  .o_card:has(> .bld-hdr-grid) { display: grid; grid-template-columns: .8fr 1fr 1.1fr 1.2fr 1.2fr; gap: 8px; align-items: start; }
-  .o_card:has(> .bld-hdr-grid) > .form-label { grid-column: 1 / -1; margin: 0; }
-  .o_card:has(> .bld-hdr-grid) > :is(.bld-hdr-grid, .bld-hdr-grid + .gr2) { display: contents; }
-}
-@media (min-width: 768px) and (max-width: 1199.98px) {
-  .bld-hdr-grid + .gr2 { grid-template-columns: 2fr 1fr; }
-}
 @media (max-width: 991.98px) { .s1-side:has(.ad-list:empty) { display: none; } }
 @media (max-width: 767.98px) {
   #cnt :has(> .o_kpi), #cnt :has(> .o_scorecard) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -827,3 +818,22 @@ details.adv > summary { display: none; }
 @container (max-width: 480px) {
   #cnt .pur-card-hdr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Quotation details: two short lines (one on a wide screen), no heading row */
+#cnt .gr3.bld-hdr-grid { grid-template-columns: 104px 148px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; margin: 0; align-items: end; }
+#cnt .bld-hdr-grid > :is(.bld-f-cust, .bld-f-wide) { grid-column: span 2; }
+#cnt .bld-hdr-grid .form-label { margin-bottom: 2px; }
+#cnt .bld-hdr-grid .bld-lbl { display: flex; align-items: center; gap: 6px; }
+#cnt .bld-hdr-grid .bld-lbl .field-hint { margin: 0 0 2px; white-space: nowrap; }
+@media (min-width: 1440px) {
+  #cnt .gr3.bld-hdr-grid { grid-template-columns: 104px 148px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+  #cnt .bld-hdr-grid > :is(.bld-f-cust, .bld-f-wide) { grid-column: auto; }
+}
+@media (max-width: 575.98px) {
+  #cnt .gr3.bld-hdr-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #cnt .bld-hdr-grid > :is(.bld-f-cust, .bld-f-wide) { grid-column: 1 / -1; }
+}
+
+/* a count badge that can be clicked */
+#cnt button.badge-btn { border: 0; cursor: pointer; font-family: inherit; }
+#cnt .mg-line > .tx-m { white-space: normal; overflow: visible; }

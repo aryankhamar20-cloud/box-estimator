@@ -1262,7 +1262,7 @@ function _headerActs(pg) {
   if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _qa([['printWithBOMSelector()','Print / PDF']]);
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesCSV()','Export Excel (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
-  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']]);
+  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
   if (pg === 'pricelist') {
     var shown = 0, all = 0;
     if (typeof _plSel !== 'undefined' && _plSel.size && _plView === 'list') { all = _plSel.size; shown = visibleProducts().filter(function (p) { return _plSel.has(p.id); }).length; }
@@ -1273,7 +1273,7 @@ function _headerActs(pg) {
   if (pg === 'masters') {
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
     return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
-      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.map(function (k) { return ["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)']; })) : []));
+      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : []));
   }
   if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;a.scrollIntoView();}",'Export / Import']]);
   if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add Customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export Excel (CSV)']] : []);
@@ -1635,7 +1635,7 @@ function rDash() {
     <div class="card-hdr"><h2 class="card-hdr-title">Analytics</h2></div>
     <div class="card-body chart-grid">
       <div class="dash-chart-wrap">
-        <div class="card-link chart-link" tabindex="0" role="link" onclick="go('quotes')" title="View all quotes">
+        <div class="card-link chart-link" tabindex="0" role="link" onclick="drillQuotes('all','Quotes by status')" title="Show these quotes">
           <div class="o_dash_title">Value by status</div>
           <canvas id="cv-pipeline" tabindex="0" class="drillable" onclick="event.stopPropagation();drillQuotes('all','Quotes by status')" width="300" height="150" role="img" aria-label="Value of quotes by status, bar chart"></canvas>
         </div>
@@ -1723,7 +1723,7 @@ function _warnUnpriced(bom, bid) {
 }
 
 function stepNav(n) {
-  if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast(' Load a template or add items first'); return; }
+  if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast('No box has any item yet. Load a template in step 1 or add a row, then open the next step.', 'warning'); return; }
   BLD.step = n;
   go('build');
 }
@@ -1881,7 +1881,7 @@ function rQuotes() {
   '<div class="lh-count">'+list.length+' quote'+(list.length!==1?'s':'')+' · ₹'+fmtm(totV)+'</div>'+
   (totalPages>1 ? '<div class="pager">'+
     '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
-    '<span class="pager-info">'+(qPage+1)+' of '+totalPages+' &nbsp;&bull;&nbsp; '+list.length+(list.length===1?' quote':' quotes')+'</span>'+
+    '<span class="pager-info">'+(qPage+1)+' of '+totalPages+'</span>'+
     '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
   '</div>' : ''));
 }
@@ -2136,7 +2136,7 @@ function rPurchase() {
     var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
     return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+'">'+
       '<div class="pur-card-hdr">'+
-        col('Quote', '<span class="mono fw6 text-primary">'+esc(pur.qno)+'</span>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
+        col('Quote', '<button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
         col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
         col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
         col('Status', '<span class="badge '+stCls+'">'+stTxt+'</span>'+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<span class="pur-card-meta">'+esc(pur.voidReason)+'</span>':''))+
@@ -2151,7 +2151,7 @@ function rPurchase() {
       '</div>'+
       '<div class="tbl-scroll">'+
       '<table class="mod-table cards pur-items o_list_table">'+
-        '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Rcvd</th><th scope="col" class="td-c">Update</th></tr></thead>'+
+        '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
           var rate = +(it.pRate||it.rate)||0;
@@ -2163,16 +2163,13 @@ function rPurchase() {
             '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+'</td>'+
             (viewCost?'<td class="td-num tx-sm cr-rt">₹'+fmtm(rate)+'</td>'+
             '<td class="td-num fw6 cr-tt">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>':'')+
-            '<td class="td-c cr-rc"><span class="badge '+(done?'badge-success':'badge-secondary')+'">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span></td>'+
             '<td class="td-c cr-up">'+
-              (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="tx-xs tx-m" title="Only admin and manager can update received quantities">read only</span>':
+              (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="badge '+(done?'badge-success':'badge-secondary')+'" title="Only admin and manager can update received quantities">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span>':
               '<input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="Received quantity" data-id="'+pid+'" data-ii="'+ii+'" '+
-              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)">')+
+              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+'</span>')+
             '</td>'+
           '</tr>';
         }).join('')+
-        (viewCost?'<tr class="tot-row"><td colspan="6" class="tx-r">Total</td>'+
-          '<td class="td-num fw6 text-primary">₹'+fmtm(tc)+'</td><td colspan="2"></td></tr>':'')+
         '</tbody>'+
       '</table></div>'+
     '</div>';
@@ -2277,7 +2274,7 @@ function _printPODoc(pur) {
       '<tr class="tot"><td colspan="5" class="r" style="font-weight:700">TOTAL</td><td class="r num" style="font-weight:700">₹' + fmtm(tot) + '</td></tr></tbody></table></div>' +
     '<div class="foot"><div class="fine">' + esc(CO.name || 'MY SOLAR') + ' · ' + esc(pur.no || ('PO for ' + (pur.qno || ''))) + '</div>' + printSignature() + '</div>' +
     '</div>';
-  _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), printCss(), poBody, ' Popup blocked — allow popups in browser settings');
+  _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), printCss(), poBody, 'Popup blocked, so nothing was printed. Allow popups for this site in the browser address bar and try again.');
 }
 
 function initResize() {
@@ -2480,9 +2477,10 @@ function _rAppSettings() {
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
         ], 'Message time'))) +
+    lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
     '<details class="adv"><summary class="btn btn-secondary">Advanced: export, backup and import</summary>' +
     settingsCard('Export', 'CSV and report export preferences',
-      _srow('CSV separator', 'Character used to separate values in CSV exports',
+      _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
         ], 'CSV separator'))) +
@@ -2702,8 +2700,10 @@ function syncCOFromForm() {
   Object.keys(m).forEach(function(id){var el=document.getElementById(id);if(el)CO[m[id]]=el.value;});
   if(intervalChanged) applyAutoSaveInterval();
   if(PAGE==='profile') _coTouched();
-  if(PAGE==='settings'){ clearTimeout(window._setSaveT); window._setSaveT=setTimeout(persistCO,400); }   // the Settings page has no Save button: settings are saved as you change them
+  if(PAGE==='settings'){ _setSaveState('Saving…'); clearTimeout(window._setSaveT); window._setSaveT=setTimeout(function(){ _setSaveState(persistCO()===false ? 'Not saved' : 'Saved'); },400); }   // the Settings page has no Save button: settings are saved as you change them
 }
+
+function _setSaveState(text) { var s = document.getElementById('set-save'); if (s) s.textContent = text; }
 
 function saveCoProfile(){
   if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
@@ -2780,7 +2780,7 @@ function uploadLogo(input) {
   if (!file) return;
   if (!/^image\//i.test(file.type || '')) { toast('Please choose an image file (PNG, JPG or WEBP).', 'warning'); return; }
   if (file.size > 3 * 1024 * 1024) {
-    toast(' Logo too large — use an image under 3MB');
+    toast('Logo "' + file.name + '" is ' + (file.size / 1048576).toFixed(1) + ' MB. Use a picture under 3 MB.', 'warning');
     return;
   }
   var reader = new FileReader();
@@ -2822,6 +2822,7 @@ function uploadLogo(input) {
       toast('Logo ready \u2014 click Save Profile to keep it');
     }
   };
+  reader.onerror = function() { toast('The logo file could not be read. Choose the file again, or try another picture.', 'warning'); };
   reader.readAsDataURL(file);
 }
 
@@ -3401,8 +3402,12 @@ function _qnoAttrs() {
   if (saved || !_userCan('sales_admin')) return ' readonly placeholder="Auto (set when saved)" title="The number is given by the server when the quote is saved"';
   return ' placeholder="Auto (set when saved)" maxlength="40" title="Leave empty for the next number. A typed number never moves the counter."';
 }
+function focusZeroRate() {
+  var el = Array.prototype.filter.call(document.querySelectorAll('input.bom-rate-in'), function (i) { return !(+i.value > 0); })[0];
+  if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+}
 function _bomStateBadge(miss, n) {
-  return miss ? '<span class="badge badge-danger">&#9888; ' + Safe.num(miss, 0) + ' missing</span>' : (n ? '<span class="badge badge-success">&#10003; Ready</span>' : '');
+  return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">&#9888; ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">&#10003; Ready</span>' : '');
 }
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
@@ -3494,16 +3499,14 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   return '<div class="bld-grid-2col">'+
     '<div>'+
       '<div class="o_card mb3">'+
-        '<div class="form-label mb2">Quotation Details</div>'+
-        '<div class="gr3 g2 mb2 bld-hdr-grid">'+
+        '<div class="gr3 g2 bld-hdr-grid" role="group" aria-label="Quotation details">'+
           '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
-          '<div><label class="form-label" for="b-dt">Date</label><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
-            '<div class="field-hint" id="b-dt-fmt"'+(typeof navigator!=='undefined'&&/^en-(IN|GB)/.test(navigator.language||'')?' hidden':'')+'>'+esc(fmtDate(BLD.date))+'</div></div>'+
-          '<div><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
-        '</div>'+
-        '<div class="gr2 g2">'+
-          '<div><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="BLD.step=1;go(\'build\')">Change</button></div></div>'+
-          '<div><label class="form-label" for="b-proj">Project</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
+          '<div><div class="bld-lbl"><label class="form-label" for="b-dt">Date</label>'+
+            '<span class="field-hint" id="b-dt-fmt"'+(typeof navigator!=='undefined'&&/^en-(IN|GB)/.test(navigator.language||'')?' hidden':'')+'>'+esc(fmtDate(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
+          '</div>'+
+          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="BLD.step=1;go(\'build\')">Change</button></div></div>'+
+          '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
+          '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
       '<div class="o_card o_card_flush">'+
@@ -3962,7 +3965,7 @@ function stepNext(s) {
     BLD.step=2;
   } else if (s===2) {
     if (!BLD.boms.some(function(b){return (b.items||[]).length>0;})) {
-      toast('Add at least one component before continuing','warning'); return;
+      toast('No box has any item yet. Add a row in Configure BOM to continue.','warning'); return;
     }
     BLD.step=3;
   } else {
@@ -4301,7 +4304,9 @@ function _showQuoteView(q) {
 function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
-  var menu = act('printQ(this.dataset.id)', 'Print') + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
+  var menu = act('printQ(this.dataset.id)', 'Print') + (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
+    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Purchase list') : '') +
+    ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
     ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
   var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
@@ -4370,7 +4375,7 @@ function _afterQuoteSaved(saved, old) {
   }
 }
 function saveQuote(){
-  if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('BOM is empty — add at least one item', 'warning');return;}
+  if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('The quote has no items. Add a row in Configure BOM, then save.', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
   if(zr.length){
     askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteStep2);
@@ -4465,7 +4470,7 @@ function _saveQuoteFinish(qno, old){
     go('quotes');
   } catch(e) {
     console.error('saveQuote failed:', e);
-    toast('The quote was not saved. Keep this tab open and press Save again.', 8000, 'error');
+    toast('The quote was not saved: this browser could not store it (storage may be full or blocked). Keep this tab open, free some space, then press Save again.', 8000, 'error');
   }
 }
 
@@ -4585,7 +4590,7 @@ function _printSelectorOpen(view) {
   }).join('');
 
   var body =
-    '<div class="mb4">' +
+    '<div class="mb4"' + (n === 1 ? ' hidden' : '') + '>' +
       '<div class="dlg-step">Step 1 \u2014 Select BOMs to Include</div>' +
       '<div class="flex col g2">' + bomRows + '</div>' +
       '<div class="flex g2 mt2">' +
@@ -4594,9 +4599,9 @@ function _printSelectorOpen(view) {
       '</div>' +
       '<div class="tx-xs tx-m mt2">Printing the saved quote ' + esc(view.qno) + ' \u2014 NET PAYABLE \u20b9' + fmtm(T.payable) + ' when every BOM is selected.</div>' +
     '</div>' +
-    '<div class="dv"></div>' +
+    (n === 1 ? '' : '<div class="dv"></div>') +
     '<div>' +
-      '<div class="dlg-step">Step 2 \u2014 Print Content</div>' +
+      '<div class="dlg-step">' + (n === 1 ? '' : 'Step 2 \u2014 ') + 'Print Content</div>' +
       '<div class="flex col g2">' +
         '<label class="opt-card">' +
           '<input type="radio" class="form-check-input" name="pmode" value="summary" checked>' +
@@ -4779,7 +4784,7 @@ function printPartyInfo(view) {
    Returns false when the browser blocked the popup. */
 function _openPrintWindow(title, css, body, blockedMsg) {
   var W = window.open('', '_blank');
-  if (!W || W.closed) { toast(blockedMsg || 'warning Popup blocked — allow popups in browser address bar and retry'); return false; }
+  if (!W || W.closed) { toast(blockedMsg || 'Popup blocked, so nothing was printed. Allow popups for this site in the browser address bar and try again.', 'warning'); return false; }
   W.document.write(SafeUI.printDoc({title: title, css: DOC_VARS + css, body: body}));   // REVIEW-accepted: see the comment above
   W.document.close();
   return true;
@@ -5681,22 +5686,24 @@ function shareQuote(qid) {
     'Customer: ' + (q.customer||'—') + '\n' +
     (q.project ? 'Project: ' + q.project + '\n' : '') +
     'Date: '     + fmtDate(q.date) + '\n' +
-    'Validity: ' + (q.validity||'30 Days') + '\n\n' +
+    (q.validity ? 'Validity: ' + q.validity + '\n' : '') + '\n' +
     'Net payable: \u20b9' + fmt(SalesUtils.quotePayable(q)) + (q.discount?' ('+(q.discType==='amount'?'₹'+q.discount:q.discount+'%')+' disc)':'') + '\n\n' +
     (q.terms ? 'Terms: ' + q.terms + '\n\n' : '') +
     'Please confirm your order.\n' +
     (CO.phone ? 'For queries, call: ' + CO.phone + '\n' : '') +
     (CO.email ? 'Email: ' + CO.email : '');
 
+  var to = _shareTo(q);
   openMo('Share Quote ' + q.qno,
     '<div class="flex col g3">' +
+    (to.phone || to.email ? '<div class="tx-sm tx-m">To: ' + esc([q.customer, to.phone, to.email].filter(Boolean).join(' · ')) + '</div>' : '') +
     (expiring ? '<div>' + expiring + '</div>' : '') +
     '<textarea id="share-msg" class="share-msg" rows="12">'+
       esc(msg) + '</textarea>' +
     '<div class="flex g2">' +
-      '<button type="button" class="btn btn-secondary grow" onclick="shareViaWhatsApp()">'+
+      '<button type="button" class="btn btn-secondary grow" data-to="' + esc(to.wa) + '" onclick="shareViaWhatsApp(this.dataset.to)">'+
         svgIcon('chat') + 'WhatsApp</button>' +
-      '<button type="button" class="btn btn-primary grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust)">'+
+      '<button type="button" class="btn btn-primary grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" data-to="' + esc(to.email) + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust,this.dataset.to)">'+
         svgIcon('mail') + 'Email</button>' +
       '<button type="button" class="btn btn-secondary grow" onclick="copyShareMsg()">'+
         svgIcon('clone') + 'Copy</button>' +
@@ -5707,19 +5714,29 @@ function shareQuote(qid) {
   setTimeout(function(){ setMoSize('sm');},30);
 }
 
-function shareViaWhatsApp() {
+/* who the quote goes to, from the customer record the quote is linked to; blank when there is none */
+function _shareTo(q) {
+  var c = (q.customerId != null && q.customerId !== '') ? _byId(DB.customers || [], q.customerId) : null;
+  var phone = String((c && c.phone) || '').trim(), email = String((c && c.email) || '').trim();
+  var d = phone.replace(/\D/g, '');
+  if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+  var wa = d.length === 10 ? '91' + d : (d.length === 12 && d.slice(0, 2) === '91' ? d : '');
+  return { phone: wa ? phone : '', wa: wa, email: /^[^\s@?&#,;]+@[^\s@?&#,;]+$/.test(email) ? email : '' };
+}
+
+function shareViaWhatsApp(to) {
   var msg = document.getElementById('share-msg');
   if (!msg) return;
   var text = encodeURIComponent(msg.value);
-  window.open('https://wa.me/?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
+  window.open('https://wa.me/'+String(to||'').replace(/\D/g,'')+'?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
 }
 
-function shareViaEmail(qno, customer) {
+function shareViaEmail(qno, customer, to) {
   var msg = document.getElementById('share-msg');
   if (!msg) return;
   var subject = encodeURIComponent('Quotation ' + qno + ' from ' + (CO.name||'MY SOLAR'));
   var body = encodeURIComponent(msg.value);
-  window.location.href = 'mailto:?subject='+subject+'&body='+body;   // REVIEW-accepted: fixed mailto: scheme, subject and body are encodeURIComponent()'d
+  window.location.href = 'mailto:'+encodeURIComponent(to||'').replace(/%40/g,'@')+'?subject='+subject+'&body='+body;   // REVIEW-accepted: fixed mailto: scheme, subject and body are encodeURIComponent()'d
 }
 
 function copyShareMsg() {
@@ -5796,7 +5813,8 @@ function loadMoreActivity() {
 }
 function _showActivityFailed(e) {
   if (e && (e.sessionEnded || e.kind === 'mustchange' || e.name === 'SupersededError')) return;   // these have their own screen
-  openMo('Activity Log', '<div class="tx-sm tx-c p4" role="alert">The activity log could not be loaded. Check your connection and try again.</div>', null);
+  var why = (e && typeof Store !== 'undefined' && Store.messageFor) ? Store.messageFor(e) : 'Check your connection and try again.';
+  openMo('Activity Log', '<div class="tx-sm tx-c p4" role="alert">The activity log could not be loaded. ' + esc(why) + '</div>', null);
   setTimeout(function(){
     setMoSize('sm');
     var mf=document.getElementById('mo-f'); if(mf) mf.innerHTML='<button class="btn btn-primary" onclick="showActivityLog()">Retry</button><button class="btn btn-secondary" onclick="closeMo()">Close</button>';

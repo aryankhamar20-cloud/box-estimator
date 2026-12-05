@@ -670,6 +670,8 @@ t('screen: companies page - list with user counts, add (empty), rename, duplicat
     var h = E.html('srv-companies');
     ok(/Mock Solar Pvt Ltd/.test(h) && /Mock Power Co/.test(h) && /3 users/.test(h) && /2 users/.test(h), h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
     ok(/Current/.test(h), 'current company marked'); ok(/Switch/.test(h));
+    ok(/onclick="srvCompanyUsers\(this\.dataset\.cid\)">2 users</.test(h), 'the count is a button');
+    E.run('srvCompanyUsers("2")'); ok(/manager@mock\.test/.test(E.dlg()) && /openEditUser/.test(E.dlg()) && !/user@mock\.test/.test(E.dlg()), 'popup lists the users of that company only'); E.run('closeMo()');
     E.run('openAddCompanyForm()'); ok(/starts empty/.test(E.dlg()));
     E.field('cof-name', ''); E.run('moOk()'); ok(/Type the company name/.test(E.text('co-err')));
     E.field('cof-name', 'mock power co'); E.run('moOk()');
@@ -800,11 +802,13 @@ t('screen: sign-in with a correct password but no active company explains it; se
       return waitFor(function () { return /could not be loaded/.test(A.html('srv-users')); }, 'users error');
     }).then(function () {
       ok(/srvReloadUsers/.test(A.html('srv-users')), 'Try again');
+      ok(/could not be loaded\. [^<]{10,}</.test(A.html('srv-users')), 'says why / what to do: ' + A.html('srv-users'));
       return mockPost('fail', { path: 'companies', status: 503, times: 6, method: 'GET' });
     }).then(function () {
       A.run('go("companies")');
       return waitFor(function () { return /could not be loaded/.test(A.html('srv-companies')); }, 'companies error');
     }).then(function () {
+      ok(/could not be loaded\. [^<]{10,}</.test(A.html('srv-companies')), 'says why / what to do: ' + A.html('srv-companies'));
       return fetch(base + '/api/_mock/reset', { method: 'POST' });
     });
   });

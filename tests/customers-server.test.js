@@ -569,7 +569,7 @@ t('documents refused: SVG, HTML named .png/.pdf, an empty file, a file over 5 MB
     bad.forEach(function (f) {
       p = p.then(function () {
         E.field('doc-name', 'bad'); E.reg['doc-file'].files = [new File([f[1]], f[0], { type: f[2] })]; E.run('custDocAdd()');
-        return waitFor(function () { return /^Not attached:/.test(E.run('_cwDocsMsg')); }, 'refusal for ' + f[0]).then(function () { ok(new RegExp(f[3]).test(E.run('_cwDocsMsg')), f[0] + ': ' + E.run('_cwDocsMsg')); E.run('_cwDocsMsg = ""'); });
+        return waitFor(function () { return /^Not attached:/.test(E.run('_cwDocsMsg')); }, 'refusal for ' + f[0]).then(function () { ok(new RegExp(f[3]).test(E.run('_cwDocsMsg')), f[0] + ': ' + E.run('_cwDocsMsg')); ok(E.run('_cwDocsMsg').indexOf(f[0]) >= 0, 'the refusal names the file: ' + E.run('_cwDocsMsg')); E.run('_cwDocsMsg = ""'); });
       });
     });
     return p;

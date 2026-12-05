@@ -300,6 +300,7 @@
     var badPfx = ['poPrefix', 'quotePrefx'].filter(function (k) { return !MS.prefixOk(CO[k]); })[0];
     if (badPfx) { tell('A number prefix is 1 to 8 letters or digits, with a hyphen only inside (for example Q or MS-A).', 'warning'); return Promise.resolve(false); }
     CO.gstin = String(CO.gstin || '').trim().toUpperCase(); CO.pan = String(CO.pan || '').trim().toUpperCase();
+    MS.profileStatus('Saving…');
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
       if (r.ok) {
         writeUi();

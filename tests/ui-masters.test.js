@@ -291,5 +291,18 @@ t('everything stays inert with hostile names, notes, tags and ids (Masters, Pric
   Object.keys(pages).forEach(function (k) { (pages[k].match(/ on[a-z]+="[^"]*"/g) || []).forEach(function (a) { assert.ok(!/alert|<|>/.test(a), k + ': payload in handler ' + a); }); });
 });
 
+t('Masters: counts open their records, inline edits say Saved, unpriced templates are warned, one Add Product dialog', function () {
+  seed(); run("mTab='brands'");
+  var app = read('js/app.js'); ['drillList', '_brandsPriced', 'drillProducts'].forEach(function (fn) { run(E.grabFn(app, fn)); });   // the popup helpers live in app.js
+  assert.ok(/onclick="drillBrandPrices\(this\.dataset\.id\)"/.test(run('rMasters()')), 'brand price count is clickable');
+  ['drillBrandPrices(DB.brands[0].id)', 'drillProductPrices(DB.products[0].id)', 'drillCatProducts(DB.products[0].cat)', 'drillUnitProducts(DB.products[0].unit)', "drillUsedIn(DB.brands[0].id,'bid')", 'drillGroupTmpls(DB.boms[0].cat)'].forEach(function (c) {
+    run('__dlg = null'); run(c); var d = run('__dlg'); assert.ok(d && /\(\d+\)$/.test(d.title), c + ': no popup'); assert.ok(!/<img|<script/i.test(d.body), c + ': unescaped'); run('closeMo()');
+  });
+  run("brandEdit(DB.brands[0].id, 'note', 'n2')"); assert.strictEqual(env.getEl('px-save').textContent, 'Saved');
+  run("brandEdit(DB.brands[0].id, 'n', '')"); assert.strictEqual(env.getEl('px-save').textContent, 'Not saved: type the brand name');
+  run("mTab='boms'; DB.boms[0].items = [{ pid: 'nope', bid: 'nope', qty: 1 }]"); assert.ok(/mToggleNoPrice\('bom'\)/.test(run('rMasters()')), 'warning for unpriced templates');
+  run('__dlg = null; addProduct()'); assert.ok(/np-newcat/.test(run('__dlg').body), 'the full Add Product dialog'); run('closeMo()');
+});
+
 console.log('\nui-masters.test.js: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
