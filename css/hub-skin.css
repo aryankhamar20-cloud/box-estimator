@@ -837,3 +837,20 @@ details.adv > summary { display: none; }
 /* a count badge that can be clicked */
 #cnt button.badge-btn { border: 0; cursor: pointer; font-family: inherit; }
 #cnt .mg-line > .tx-m { white-space: normal; overflow: visible; }
+
+/* Quote item table: figures never cut, one-line spec (full text on hover), shorter rows, room for the note */
+@media (min-width: 768px) {
+  #cnt table.bom-t input.bom-rate-in { width: 96px; min-width: 96px; flex: none; }
+  #cnt table.bom-t .bom-spec { width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; padding: 0 4px; }
+  #cnt table.bom-t tbody td { padding-block: 4px; vertical-align: top; }
+  #cnt table.bom-t tbody :is(select, input) { height: 34px; min-height: 34px; margin-block: 0; }
+  #cnt table.bom-t tbody :is(td.bom-row-no, td.bom-sell) { line-height: 34px; }
+  #cnt table.bom-t th.mw80 { min-width: 132px; }
+  #cnt table.bom-t input.bom-note-in { width: 100%; }
+}
+/* Summary: a large amount drops below its label instead of touching it */
+#cnt .sum-total { flex-wrap: wrap; column-gap: 12px; }
+#cnt .sum-total .sum-v { margin-left: auto; white-space: nowrap; }
+@media (min-width: 768px) {
+  #cnt table.bom-t :is(td.bom-sell, th.w85) { white-space: nowrap; min-width: 100px; padding-inline: 6px; }
+}
