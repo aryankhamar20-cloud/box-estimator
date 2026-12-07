@@ -32,9 +32,10 @@
   T['add unit'] = 'A unit is how a product is counted, for example Nos or Mtr. Up to 12 characters.';
 
   /* ───────────── MASTERS: Products ───────────── */
-  T['product name'] = 'The item you buy, for example MCB 2P 32A. The name must be unique. Put the technical details in Specification and Size.';
+  T['product name'] = 'The item you buy, for example MCB 2P 32A. The name must be unique. Put the technical details in Technical Specification and Size.';
   T['product'] = 'The item you buy, such as an MCB or a cable. Each product has one unit and one category, and a price per brand.';
   T['default spec'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
+  T['technical specification'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
   T['specification'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
   T['size'] = 'The size or rating that the price is for, for example 32A or 200x150x100 mm.';
   T['masters|brands'] = 'How many brands have a price for this product. Zero means the product has no price yet.';
