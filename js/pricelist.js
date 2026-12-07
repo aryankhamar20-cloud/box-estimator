@@ -31,6 +31,7 @@ function visibleProducts() {
     if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat).indexOf(q) < 0) return false;
     if (_plCat && !_same(_catOf(p), _plCat)) return false;
     if (_plWarn === 'unpriced' && _plStats(p.id, brand)) return false;
+    if (_plWarn === 'stale' && !_plStale(p)) return false;
     if (pmin !== null || pmax !== null) {
       var st = _plStats(p.id, brand);
       if (!st) return false;
@@ -57,14 +58,12 @@ var _plPrm = false;
 function _plCanPrm() { return typeof rPriceManager === 'function' && (typeof _userCan !== 'function' || _userCan('view_cost')); }
 function _plPrmOn() { return _plPrm && _plCanPrm(); }
 function _plTabsHtml() {
-  if (!_plCanPrm()) return '';
-  return '<div class="appl-seg pl-tabs" role="group" aria-label="Price List section">' + [['list', 'Price list'], ['manage', 'Price Manager']].map(function (o) {
-    var on = (o[0] === 'manage') === _plPrm;
-    return '<button type="button" id="pl-tab-' + o[0] + '" class="appl-seg-btn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-t="' + o[0] + '" onclick="plSetTab(this.dataset.t)">' + o[1] + '</button>';
-  }).join('') + '</div>';
+  if (!_plPrmOn()) return '';
+  return '<button type="button" id="pl-tab-list" class="btn btn-secondary" data-t="list" onclick="plSetTab(this.dataset.t)">Back to Price List</button>';
 }
 function plSetTab(t) {
   _plPrm = t === 'manage';
+  if (_plPrm && typeof prmView === 'string' && prmView !== 'an') prmView = 'log';
   if (_plPrm && typeof prmForget === 'function') prmForget();      // the price history is read again on each visit
   go('pricelist');
 }
@@ -92,8 +91,16 @@ function rPricelist() {
 function _plFilterCount() { return (_plCat ? 1 : 0) + (_plBrand ? 1 : 0) + (String(_plPriceMin).trim() || String(_plPriceMax).trim() ? 1 : 0) + (_plWarn ? 1 : 0); }
 function _plWarnHtml(n) {            // n = products with no price, when the caller has already counted them
   if (n === undefined) { var brand = _plBrandOk(); n = DB.products.filter(function (p) { return !_plStats(p.id, brand); }).length; }
-  return lhWarn([{ label: 'Products with no price', n: n, on: _plWarn === 'unpriced', code: 'plToggleWarn()' }]);
+  var list = [{ label: 'Products with no price', n: n, on: _plWarn === 'unpriced', code: 'plToggleWarn()' }];
+  if (_plCanPrm() && _srv() && typeof _prmAlertCount === 'function') list.push({ label: 'Frequent prices not updated today', n: _prmAlertCount(_prmLatest()), on: _plWarn === 'stale', code: 'plToggleStale()' });
+  return lhWarn(list);
 }
+function _plStale(p) {
+  if (!p.price_volatile || !_srv()) return false;
+  var info = _prmLatest(); if (!info.known) return false;
+  return aB().some(function (b) { var k = SU.priceKey(b.id, p.id); return DB.prices[k] !== undefined && !info.today[k]; });
+}
+function plToggleStale() { _plWarn = _plWarn === 'stale' ? '' : 'stale'; _plLimit = PL_PAGE; plRefresh(); }
 function plToggleWarn() { _plWarn = _plWarn ? '' : 'unpriced'; _plLimit = PL_PAGE; plRefresh(); }
 /* the Filter count, the warning count and the Quick actions count follow the data */
 function _plHeadRefresh(unpriced) {
@@ -170,7 +177,7 @@ function _plName(p) {
 }
 function plRowClick(e) {
   var t = e && e.target; if (!t || !t.closest) return;
-  var tr = t.closest('table.pl-list tbody tr'); if (!tr || t.closest('button,input,select,a,label,.pl-ac,.pl-ck')) return;
+  var tr = t.closest('table.pl-list tbody tr'); if (!tr || t.closest('button,input,select,a,label,.pl-ac,.pl-ck,.pl-fq')) return;
   var b = tr.querySelector('.pl-hist'); if (b) prmProductOpen(b.dataset.hist);
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', plRowClick);
@@ -179,12 +186,13 @@ function _plListHtml(list, brand) {
   var brandName = brand ? (gB(brand) || {}).n : '';
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var shownList = list.length > _plLimit ? list.slice(0, _plLimit) : list;
+  var fq = _plCanPrm(), mayMark = typeof _userCan !== 'function' || _userCan('edit_masters');
   var rows = shownList.map(function (p, pi) {
     var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
     var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
       : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], brand ? 8 : 10, list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 8 : 10) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       '<td class="pl-ck" style="text-align:center"><input type="checkbox" class="form-check-input" ' + (sel ? 'checked' : '') + ' aria-label="Select ' + Safe.esc(p.n) + '" data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
       '<td class="pl-nm">' + _plName(p) + (p.on === 0 ? ' <span class="badge badge-secondary tx-cap">inactive</span>' : '') + '</td>' +
       '<td class="pl-ct">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
@@ -193,11 +201,12 @@ function _plListHtml(list, brand) {
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
       '<td class="pl-cv">' + _plCoverHtml(st, brand, p.id) + '</td>' +
+      (fq ? '<td class="pl-fq td-c" data-l="Frequent"><input type="checkbox" class="form-check-input prm-freq"' + (p.price_volatile ? ' checked' : '') + (!mayMark || (_srv() && p.price_volatile === undefined) ? ' disabled' : '') + ' data-p="' + id + '" aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" title="Price changes often: show it on the Dashboard" onchange="prmFreqSet(this)"></td>' : '') +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openAddProductMo', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
     _plTh('n', 'Product') + _plTh('cat', 'Category') + '<th scope="col">Spec</th><th scope="col">Unit</th>' +
-    _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹', 'tx-r') + (!brand ? _plTh('min', 'Min ₹', 'tx-r') + _plTh('max', 'Max ₹', 'tx-r') : '') + '<th scope="col">Coverage</th><th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table>' + _plMoreHtml(shownList.length, list.length);
+    _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹', 'tx-r') + (!brand ? _plTh('min', 'Min ₹', 'tx-r') + _plTh('max', 'Max ₹', 'tx-r') : '') + '<th scope="col">Coverage</th>' + (fq ? '<th scope="col" class="tx-c">Frequent</th>' : '') + '<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table>' + _plMoreHtml(shownList.length, list.length);
 }
 function _plPivotHtml(list, brand) {
   var cols = brand ? [gB(brand)].filter(Boolean) : aB();

@@ -1136,3 +1136,8 @@ details.adv > summary { display: none; }
 #cnt #dash-freq .card-hdr h2, #cnt #dash-freq .dfq-fold { position: static; }
 #cnt #dash-freq .dfq-fold::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
 #cnt #dash-freq .card-hdr .btn { position: relative; z-index: 1; }
+/* Frequent tick in the Price List */
+@media screen and (max-width: 767.98px) {
+  table.pl-list td.pl-fq { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+  table.pl-list td.pl-fq::before { content: "Frequent"; font-size: 12px; }
+}

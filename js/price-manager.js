@@ -401,7 +401,7 @@ function _prmAnHtml() {
 
 /* ── the page ───────────────────────────────────────────────────── */
 function _prmBarHtml() {
-  var seg = '<div class="appl-seg" role="group" aria-label="Price Manager view">' + [['prices', 'Prices'], ['freq', 'Frequent prices'], ['log', 'Log'], ['an', 'Analytics']].map(function (o) {
+  var seg = '<div class="appl-seg" role="group" aria-label="Price changes view">' + [['log', 'Log'], ['an', 'Analytics']].map(function (o) {
     return '<button type="button" id="prm-view-' + o[0] + '" class="appl-seg-btn' + (prmView === o[0] ? ' on' : '') + '" aria-pressed="' + (prmView === o[0] ? 'true' : 'false') + '" data-v="' + o[0] + '" onclick="prmSetView(this.dataset.v)">' + o[1] + '</button>';
   }).join('') + '</div>';
   return seg + (prmView === 'log' ? _prmLogBar() : prmView === 'an' ? _prmAnBar() : '');
@@ -434,7 +434,11 @@ function _prmHeadRefresh(info) {
 }
 function prmPaint() {
   prmProductPaint();
-  if (!_prmOnScreen()) { prmDashPaint(); return; }
+  if (!_prmOnScreen()) {
+    prmDashPaint();
+    if (typeof PAGE === 'string' && PAGE === 'pricelist' && document.getElementById('pl-warn') && typeof _plHeadRefresh === 'function') _plHeadRefresh();
+    return;
+  }
   var body = document.getElementById('prm-body'); if (!body) return;
   var ae = document.activeElement, typing = !!(ae && String(ae.className || '').indexOf('prm-price') >= 0);
   var info = _prmIsPrices() ? _prmLatest() : null;
@@ -553,10 +557,10 @@ function prmDashHtml() {
   if (!_prmAllowed() || !(DB.products || []).length) return '';
   _prmCheckWho();
   var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows();
-  var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price Manager</button>';
+  var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price List</button>';
   if (!rows.length) {
     if (!canEdit || !_srv()) return '';
-    return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in Price Manager to see it here.</span>' + open + '</div></div>';
+    return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in the Price List to see it here.</span>' + open + '</div></div>';
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
@@ -582,12 +586,13 @@ function prmDashPaint() {
     g.rows.forEach(function (r) { var el = document.getElementById('dfq-s-' + (i++)); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
   });
 }
-function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('manage'); }
+function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('list'); }
 /* ── one product: prices of every brand, price line and log (opened from the Price List) ── */
 var prmProdId = '', prmProdBrand = '';
 function prmProductOpen(pid) {
   var p = gPr(pid); if (!p || !_prmAllowed()) return;
   _prmCheckWho(); delete _prm.slots.prod;
+  _prmLoadLists();
   prmProdId = p.id; prmProdBrand = '';
   var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
   openDlg(p.n, '<div id="prm-prod">' + _prmProdHtml() + '</div>', null,
@@ -604,6 +609,7 @@ function _prmProdHtml() {
   var vals = priced.map(function (r) { return r.v; }), lo = vals.length ? vals[0] : null, hi = vals.length ? vals[vals.length - 1] : null;
   var avg = vals.length ? Math.round(vals.reduce(function (n, v) { return n + v; }, 0) / vals.length * 100) / 100 : null;
   var boxes = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return _same(i.pid, p.id); }); }).length;
+  var fixed = _prmFixed();
   function ofBrand(bid) { return hist.filter(function (h) { return _same(h.brand_id, bid); }); }
   var out = '<div class="tx-sm tx-m mb3">' + Safe.esc([_catOf(p), p.spec, p.size, 'per ' + (p.unit || 'Nos')].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="pd-tiles">' + _prmTile('Lowest', Safe.esc(_prmMoney(lo))) + _prmTile('Average', Safe.esc(_prmMoney(avg))) + _prmTile('Highest', Safe.esc(_prmMoney(hi))) +
@@ -611,7 +617,9 @@ function _prmProdHtml() {
   out += '<h3 class="prm-h">Brand prices</h3>' + (!priced.length ? _prmEmpty('No price yet') :
     _prmTable('prm-t prm-pdb', [['Brand'], ['Price', 1], ['Above lowest', 1], ['Since first record', 1], ['Last change', 1]], priced.map(function (r) {
       var h = ofBrand(r.b.id), first = h.length ? h[h.length - 1] : null, start = first ? (_prmNum(first.old_cost) === null ? first.new_cost : first.old_cost) : null;
-      return '<tr><td class="prm-name">' + Safe.esc(r.b.n) + '</td><td class="td-c" data-l="Price">' + Safe.esc(_prmMoney(r.v)) + '</td>' +
+      var why = fixed[SU.priceKey(r.b.id, p.id)];
+      var mark = why ? ' <button type="button" class="badge badge-info prm-fixed" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(p.id) + '" title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '" aria-label="' + Safe.esc('Where ' + r.b.n + ' ' + p.n + ' has a fixed price') + '" onclick="prmFixedOpen(this.dataset.b, this.dataset.p)">fixed</button>' : '';
+      return '<tr><td class="prm-name">' + Safe.esc(r.b.n) + mark + '</td><td class="td-c" data-l="Price">' + Safe.esc(_prmMoney(r.v)) + '</td>' +
         '<td class="td-c" data-l="Above lowest">' + (r.v === lo ? '<span class="badge badge-success">Lowest</span>' : lo ? '+' + Safe.esc(((r.v - lo) / lo * 100).toFixed(1)) + '%' : '—') + '</td>' +
         '<td class="td-c" data-l="Since first record">' + (first ? _prmPct(start, r.v) : '—') + '</td>' +
         '<td class="td-c" data-l="Last change">' + _prmLastCell(h[0]) + '</td></tr>';
@@ -627,7 +635,7 @@ function _prmProdHtml() {
     return '<tr><td class="td-c prm-when" data-l="Date">' + Safe.esc(_prmWhen(h.changed_at)) + '</td><td data-l="Brand">' + Safe.esc(h.brand_name) + '</td>' +
       '<td class="td-c" data-l="From">' + Safe.esc(_prmMoney(h.old_cost)) + '</td><td class="td-c" data-l="To">' + Safe.esc(_prmMoney(h.new_cost)) + '</td>' +
       '<td class="td-c" data-l="Change">' + _prmPct(h.old_cost, h.new_cost) + '</td><td class="td-c" data-l="User">' + _prmByCell(h) + '</td></tr>';
-  }).join('')) + (hist.length > PRM_PAGE ? '<div class="tx-xs tx-m">The newest ' + PRM_PAGE + ' changes are listed. Price Manager &gt; Log has the older ones.</div>' : '');
+  }).join('')) + (hist.length > PRM_PAGE ? '<div class="tx-xs tx-m">The newest ' + PRM_PAGE + ' changes are listed. Price List &gt; Price changes has the older ones.</div>' : '');
 }
 function prmProductDraw() {
   var cv = document.getElementById('cv-pd'), s = _prm.slots.prod;
@@ -674,7 +682,7 @@ function prmFixedOpen(bid, pid) {
 function prmUnfix(tid, bid, pid) { if (!_need('edit_masters')) return;
   var t = (DB.boms || []).filter(function (x) { return _same(x.id, tid); })[0]; if (!t) return;
   var items = (t.items || []).map(function (i) { return _same(i.bid, bid) && _same(i.pid, pid) && i.fixedRate === true ? Object.assign({}, i, { fixedRate: false }) : i; });
-  function done() { closeMo(); toast(t.n + ' now uses the price from Price Manager'); go('pricelist'); }
+  function done() { closeMo(); toast(t.n + ' now uses the price from the Price List'); go('pricelist'); }
   if (_srv()) return MastersSrv.saveTemplate(t, { n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: items }).then(function (ok) { if (ok) done(); return ok; });
   var old = t.items;
   if (commit(function () { t.items = items; }, function () { t.items = old; }, 'the template')) done();
@@ -682,7 +690,8 @@ function prmUnfix(tid, bid, pid) { if (!_need('edit_masters')) return;
 function prmOpenList(id) { closeMo(); openPricelistTpl(id); }
 function prmFreqSet(el) { if (!_need('edit_masters')) { el.checked = !el.checked; return false; }
   var p = gPr(el.dataset.p), want = !!el.checked;
-  if (!p || !_srv()) { el.checked = !want; return false; }
+  if (!p) { el.checked = !want; return false; }
+  if (!_srv()) { var was = p.price_volatile; if (!commit(function () { p.price_volatile = want; }, function () { p.price_volatile = was; }, 'the product')) { el.checked = !want; return false; } return true; }
   _saveState('Saving…');
   return Store.guard('price-volatile-' + p.id, function () {
     return Store.save('products', { id: p.id, _v: p._v, price_volatile: want }, { quiet: true }).then(function (row) { MastersSrv.map.productFrom(row, p); return true; });

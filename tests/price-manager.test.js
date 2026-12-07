@@ -69,10 +69,13 @@ t('Price Manager is a section of the Price List, not a Products & Boxes tab; not
   var order = (run('rMasters()').match(/id="mtab-\w+"/g) || []).join(' ');
   assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units" id="mtab-boms"');
   var h = run('rPricelist()');
-  assert.ok(/id="pl-tab-list"/.test(h) && /id="pl-tab-manage"[^>]*aria-pressed="true"/.test(h) && /prm-price/.test(h));
-  run("window.__can = ['edit_masters']");
-  var u = run('rPricelist()');
-  assert.ok(!/pl-tab-manage|prm-price/.test(u), 'no section and no price box');
+  assert.ok(h.indexOf('Back to Price List') >= 0 && h.indexOf('pl-tab-manage') < 0 && h.indexOf('data-v="log"') >= 0 && h.indexOf('data-v="freq"') < 0, 'only log and analytics, with a way back');
+  run('_plPrm = false');
+  var list = run('rPricelist() + _plListHtml(DB.products, "")');
+  assert.ok(list.indexOf('pl-tab-') < 0 && list.indexOf('class="form-check-input prm-freq"') >= 0 && list.indexOf('pl-hist') >= 0, 'the list has the Frequent tick');
+  run("window.__can = ['edit_masters']; _plPrm = true");
+  var u = run('rPricelist() + _plListHtml(DB.products, "")');
+  assert.ok(!/prm-freq|pl-hist|prm-price/.test(u), 'a role without cost gets none of it');
 });
 
 t('a new product with no price has a row with Add price', function () {
@@ -184,7 +187,6 @@ t('files: linked in index.html, no raw colour, price_volatile mapped from the pr
 t('Frequent prices tab: only the marked products, with the same edit boxes', function () {
   seed(); local(); run("prmView = 'freq'");
   var h = run('rPriceManager()');
-  assert.ok(/data-v="freq"[^>]*>Frequent prices</.test(h), 'tab button');
   assert.strictEqual((h.match(/class="prm-price"/g) || []).length, 2, 'Cable has two brands; the unmarked product is left out');
   run("DB.products.forEach(function (p) { p.price_volatile = false; })");
   assert.ok(/No frequent prices yet/.test(run('rPriceManager()')));
