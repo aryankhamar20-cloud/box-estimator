@@ -330,6 +330,7 @@
         if (clean) oi.id = it.sid;
         if (cost) {
           if (it.mr !== null && it.mr !== undefined && it.mr !== '' && isFinite(+it.mr)) oi.markup_pct = r2(Math.max(0, +it.mr));
+          else if (it.mrClear) oi.markup_pct = null;      // the row went back to the quote margin
           var cr = (it.cr === null || it.cr === undefined || it.cr === '' || isNaN(+it.cr)) ? null : +it.cr;
           var tl = templateLine(bom, it), tRate = tl && tl.rate !== null && tl.rate !== undefined && tl.rate !== '' ? +tl.rate : null;
           var er = num(typeof effRate === 'function' ? effRate(it) : it.rate), mat = num(typeof gP === 'function' ? gP(it.bid, it.pid) : 0);

@@ -220,9 +220,9 @@ function _prmRow(r, i, info, fixed, canEdit) {
     '<td class="prm-spec" data-l="Spec">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
     '<td class="td-c" data-l="Unit">' + Safe.esc(unit) + '</td>' +
     '<td data-l="Brand">' + Safe.esc(b.n) + '</td>' +
-    '<td class="td-c prm-pc" data-l="Price ₹"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_numIN(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
+    '<td class="td-c prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_numIN(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
       ' aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)">' +
-      (why ? ' <span class="badge badge-info" title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '">fixed</span>' : '') + '</td>' +
+      (why ? ' <span class="badge badge-info" title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '">fixed</span>' : '') + '</span></td>' +
     '<td class="td-c" data-l="Last change" id="prm-l-' + i + '">' + _prmLastCell(h) + '</td>' +
     '<td class="td-c" data-l="Change" id="prm-c-' + i + '">' + _prmPctCell(h) + '</td>' +
     '<td class="td-c" data-l="Changed by" id="prm-u-' + i + '">' + _prmByCell(h) + '</td>' +

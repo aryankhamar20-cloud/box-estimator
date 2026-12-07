@@ -928,3 +928,114 @@ details.adv > summary { display: none; }
   #tbar-wrap > .tbar-flt .lh-tabs { flex: 0 0 auto; flex-wrap: nowrap; }
   #tbar-wrap > .tbar-flt .lh-tabs .nav-link { padding-inline: 7px; white-space: nowrap; }
 }
+
+/* Left menu (owner's reference): coloured icon tiles, light-blue current entry, « folds it to icons.
+   Laptop: always on the left, the top menu goes (same entries). Phone: the same look inside the drawer. */
+@media screen {
+  #side .o-side-hd { display: flex; align-items: center; gap: 10px; height: auto; min-height: 52px; padding: 4px 6px 8px; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--o-heading); flex: 0 0 auto; }
+  #side .o-side-logo { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; background: #0a6cff; color: #fff; }
+  #side .o-side-title { flex: 1 1 auto; min-width: 0; }
+  #side .o-side-toggle { display: none; width: 30px; height: 30px; flex: 0 0 30px; align-items: center; justify-content: center; border: 1px solid var(--o-border); border-radius: 8px; background: var(--o-surface); color: var(--o-text); font-size: 16px; line-height: 1; cursor: pointer; }
+  #side .ni .nic, #side .ni.on .nic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 7px; background: #475569; color: #fff; }
+  #side #sni-dash .nic { background: #0a6cff; }
+  #side #sni-build .nic { background: #1e8e3e; }
+  #side #sni-quotes .nic { background: #c2410c; }
+  #side #sni-customers .nic { background: #7c3aed; }
+  #side #sni-purchase .nic { background: #0f766e; }
+  #side #sni-price .nic { background: #a16207; }
+  #side #sni-masters .nic { background: #6d4c7d; }
+  #side #sni-pricelist .nic { background: #b91c1c; }
+}
+@media screen and (min-width: 992px) {
+  #o-menu { display: none; }
+  .o_main_navbar.o-nav .o-brand { display: none; }
+  #side { display: flex; flex-direction: column; gap: 2px; flex: 0 0 212px; width: 212px; min-height: 0; padding: 8px; overflow: hidden auto; background: var(--o-surface); border-right: 1px solid var(--o-border); }
+  #side .o-side-toggle { display: inline-flex; }
+  #side .o-side-toggle:hover { background: var(--o-hover); }
+  #side .ns { display: flex; flex-direction: column; gap: 2px; padding: 0; flex: 0 0 auto; }
+  #side .nst, #side .ns.ns-conf { display: none; }   /* Configuration lives in the user menu */
+  #side .ni { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; color: var(--o-text); text-align: left; white-space: nowrap; cursor: pointer; }
+  #side .ni:hover { background: var(--o-hover); }
+  #side .ni.on { background: var(--o-action-lt); color: var(--o-heading); font-weight: 600; }
+  #side .ni-badge { margin-left: auto; }
+  #side.collapsed { flex-basis: 56px; width: 56px; }
+  #side.collapsed .o-side-logo, #side.collapsed .o-side-title, #side.collapsed .ni > span:not(.nic) { display: none; }
+  #side.collapsed .o-side-hd { justify-content: center; padding-inline: 0; }
+  #side.collapsed .ni { justify-content: center; padding: 0; }
+}
+/* with the left menu a 1097px laptop has less room: the highlighted menu entry names the page, so the tab page drops its title */
+@media screen and (min-width: 992px) and (max-width: 1279.98px) {
+  #tbar-wrap:has(.lh-tabs) > .tbar-info { display: none; }
+  #tbar-wrap > .tbar-flt .lh-tabs .nav-link { padding-inline: 5px; }
+}
+
+/* Steps read 1 > 2 > 3 > 4; a finished step shows a tick */
+@media screen {
+  .wiz-steps { counter-reset: wstep; }
+  .wiz-steps .o_arrow_button .ws-txt::before { counter-increment: wstep; content: counter(wstep); display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; line-height: 1; vertical-align: -3px; }
+  .wiz-steps .o_arrow_button.done .ws-txt::before { content: "\2713"; border-color: #1e8e3e; background: #1e8e3e; color: #fff; }
+}
+/* Entry boxes take only the room their value needs (owner: every screen) */
+@media screen and (min-width: 768px) {
+  :is(#cnt, .modal-body) :where(input[type=number]:not(table:not(.bom-t) input, .stepper input)) { field-sizing: content; width: auto; min-width: 8ch; max-width: 18ch; }
+  :is(#cnt, .modal-body) input[type=date] { width: auto; max-width: 170px; }
+  :is(#cnt, .modal-body) input:is([type=text], [type=email], [type=tel], [type=password], [type=url], :not([type])):not(table input, .o_searchview *) { max-width: 360px; }
+  :is(#cnt, .modal-body) select:not(table select) { max-width: 320px; }
+  :is(#cnt, .modal-body) textarea:not(table textarea) { max-width: 640px; }
+  #cnt table.bom-t input.bom-qty-in { field-sizing: content; width: auto; min-width: 48px; max-width: 96px; }
+  #cnt table.bom-t input.bom-rate-in { field-sizing: content; width: auto; min-width: 60px; max-width: 130px; }
+  #cnt table.bom-t input.bom-note-in { max-width: 220px; }
+}
+/* Change in place */
+.ie { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+#cnt .ie input#ie-in { width: 68px; min-width: 68px; height: 30px; min-height: 30px; margin: 0; text-align: right; }
+.ie .btn { min-width: 30px; padding-inline: 6px; }
+.sell-box { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.sell-box .sell-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; }
+#cnt #cust-box > input { flex: 1 1 160px; min-width: 0; }
+/* Quantity - 2 + is round (pill with round buttons) everywhere */
+#cnt .stepper, .mo-bx .stepper { height: 32px; min-height: 32px; padding: 2px; gap: 2px; align-items: center; border-radius: 999px; }
+#cnt .stepper button, .mo-bx .stepper button { width: 26px; min-width: 26px; height: 26px; min-height: 26px; border: 0; border-radius: 50%; }
+#cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { border: 0; background: transparent; }
+#cnt .stepper, .mo-bx .stepper, .bom-toolbar .stepper { flex: 0 0 auto; }
+@media screen and (min-width: 768px) { #cnt #s1-cust { min-width: 280px; } }
+/* 992-1279px with the left menu: a slimmer menu, short step words, tighter item table, so nothing is pushed out */
+@media screen and (min-width: 992px) and (max-width: 1279.98px) {
+  #side { flex-basis: 184px; width: 184px; }
+  #side.collapsed { flex-basis: 56px; width: 56px; }
+  .wiz-steps .ws-x { display: none; }
+  #tbar-wrap #autosave-txt { display: none; }
+  #cnt table.bom-t :is(th, td) { padding-inline: 4px; }
+  #cnt table.bom-t th.mw80 { min-width: 90px; }
+  #cnt table.bom-t .bom-sel-prod { min-width: 132px; }
+  #cnt table.bom-t :is(td.bom-sell, th.w85) { min-width: 88px; }
+}
+
+/* every dropdown shows a small down arrow */
+:is(#tbar-wrap, #cnt, .mo-bx, body) select:not([multiple]):not([size]):not(.status-select) { appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3e%3cpath fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px; }
+/* Compact boxes and buttons on a computer, every section (owner: boxes look too big). Phones keep the large touch sizes. */
+@media screen and (min-width: 768px) and (pointer: fine) {
+  :root { --odoo-btn-h: 30px; --odoo-btn-sm-h: 28px; --odoo-input-h: 30px; --odoo-searchbox-h: 30px; }
+  :is(#tbar-wrap, #cnt, .mo-bx) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select) { height: 30px; min-height: 30px; padding-block: 2px; font-size: 13px; }
+  :is(#tbar-wrap, #cnt, .mo-bx) .btn { min-height: 30px; padding-block: 2px; font-size: 13px; }
+  :is(#tbar-wrap, #cnt) .btn:not(.btn-sm) { height: 30px; }
+  #tbar-wrap :is(.lh-stage, .lh-search, .lh-tabs .nav-link) { height: 30px; min-height: 30px; }
+  #tbar-wrap .lh-dd.lh-flt { min-height: 30px; }
+  #tbar-wrap .lh-flt input { height: 26px; min-height: 26px; }
+  #cnt .btn-sm { min-height: 28px; }
+  #cnt .stepper, .mo-bx .stepper { height: 30px; min-height: 30px; }
+  #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { height: 24px; min-height: 24px; }
+  #cnt .stepper button, .mo-bx .stepper button { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
+  #cnt table.bom-t tbody :is(td.bom-row-no, td.bom-sell) { line-height: 30px; }
+}
+@media screen and (min-width: 992px) and (max-width: 1279.98px) {
+  #cnt .bom-toolbar, #cnt .bom-toolbar-right { flex-wrap: wrap; min-width: 0; row-gap: 6px; }
+  #cnt table.bom-t .bom-sel-prod { min-width: 118px; }
+  #cnt table.bom-t th.mw80 { min-width: 70px; }
+  #side .o-side-hd { font-size: 14px; gap: 6px; }
+  #side .o-side-title { white-space: nowrap; }
+  #side .o-side-logo { width: 28px; height: 28px; flex-basis: 28px; }
+  #side .o-side-toggle { width: 26px; height: 26px; flex-basis: 26px; }
+}
+#cnt .mg-line > .tx-m { flex: 1 1 auto; min-width: 0; }
+@media screen and (min-width: 992px) and (max-width: 1279.98px) { #cnt table.bom-t :is(th, td) { padding-inline: 3px; } #cnt table.bom-t td:last-child .btn { min-width: 26px; padding-inline: 4px; } }

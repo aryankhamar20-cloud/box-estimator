@@ -32,3 +32,7 @@
   #cnt .prm-bar label { flex: 1 1 140px; }
   #cnt .prm-bar select, #cnt .prm-bar input[type=date] { flex: 1 1 auto; max-width: 100%; }
 }
+/* the "fixed" label sits beside the box, never on it */
+#cnt table.prm-t .prm-pw { display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+#cnt table.prm-t .prm-pw input.prm-price { margin: 0; }
+#cnt table.prm-t .prm-pw .badge { flex: 0 0 auto; margin: 0; }
