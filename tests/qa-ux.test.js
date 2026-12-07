@@ -187,7 +187,8 @@ async function browserChecks() {
     for (const role of ['admin', 'manager', 'user']) {
       const s = await open(1280, role), p = s.page;
       const items = await p.evaluate(() => { toggleUserMenu(); return [...document.querySelectorAll('#user-menu .dropdown-item')].map(b => b.textContent.replace(/Ctrl K/, '').trim()); });
-      const want = ['Demo & instructions', 'Change password', 'Sign out'], gone = ['Documentation', 'My company', 'Team & access', 'Companies', 'Backup & restore', 'Activity log', 'Preferences'];
+      const want = ['Demo & instructions', 'Change password', 'Sign out'], gone = ['Documentation', 'My company', 'Team & access', 'Backup & restore', 'Activity log', 'Preferences'];
+      if (role === 'admin') want.push('Company Profile', 'Companies', 'Users', 'Settings'); else gone.push('Company Profile', 'Companies', 'Users', 'Settings');   // Configuration moved here (owner 2026-12-07)
       check('account menu of ' + role + ': ' + want.join(', ') + ' and no duplicates of the home cards', want.every(w => items.indexOf(w) >= 0) && gone.every(w => items.indexOf(w) < 0), items.join(' | '));
       await s.ctx.close();
     }

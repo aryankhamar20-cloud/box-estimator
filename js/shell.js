@@ -367,8 +367,7 @@
   }
   /* hierarchy of the current screen (Q4-15): Home / Section / [Page /] and the current level as the page title (h1).
      Sections follow the navbar menus in index.html; a section is a label, not a page. */
-  var SECTION = { price: 'Products', masters: 'Products', pricelist: 'Products',
-                  profile: 'Configuration', settings: 'Configuration', users: 'Configuration', companies: 'Configuration' };
+  var SECTION = { price: 'Products', masters: 'Products', pricelist: 'Products' };
   function editingQuote() { try { return (typeof PAGE !== 'undefined' && PAGE === 'build' && typeof BLD !== 'undefined' && BLD && BLD._origId) ? BLD : null; } catch (e) { return null; } }
   function bcTrail(pg) {
     if (!pg || pg === 'dash') return [];
@@ -464,6 +463,17 @@
   };
 
   /* ── USER MENU (real buttons) ── */
+  /* Configuration lives here (owner, 2026-12-07): only the pages this role may open, with their group headings */
+  function configItems() {
+    var groups = [['Company', [['profile', 'Company Profile'], ['companies', 'Companies']]], ['Access', [['users', 'Users']]], ['', [['settings', 'Settings']]]];
+    var out = groups.map(function (g) {
+      var items = g[1].filter(function (it) { return typeof _pageAllowed === 'function' && _pageAllowed(it[0]); });
+      if (!items.length) return '';
+      return (g[0] ? '<div class="dropdown-header" role="presentation">' + g[0] + '</div>' : '') +
+        items.map(function (it) { return '<button type="button" class="dropdown-item" role="menuitem" data-page="' + it[0] + '" onclick="go(this.dataset.page)">' + it[1] + '</button>'; }).join('');
+    }).join('');
+    return out ? '<div class="dropdown-divider" role="separator"></div>' + out : '';
+  }
   var _tum = window.toggleUserMenu;
   window.toggleUserMenu = function () {
     var m = $('user-menu');
@@ -478,6 +488,7 @@
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()">Show info icons: ' + (infoIconsOn() ? 'On' : 'Off') + '</button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
+        configItems() +
         '<div class="dropdown-divider" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dropdown-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="userLogout()">' + (srvMode ? 'Sign out' : 'Log out') + '</button>';

@@ -1429,8 +1429,8 @@ t('deleting a customer clears BLD.customerId when that customer is open in the w
   assert.strictEqual(env.run("BLD.customerId"), 'c1', 'another customer deleted: the link stays');
 });
 
-console.log('Q3-13a: Price Matrix pages its rows, one category at a time');
-t('the matrix shows one category (or 150 rows) at a time with a "show more" button; the search looks in all categories', function () {
+console.log('Q3-13a: Price Matrix shows all categories, paged');
+t('the matrix shows all categories 150 rows at a time with a "show more" button; the search looks in all categories', function () {
   env.reset(); openUp(env);
   var prods = [], prices = {};
   for (var i = 0; i < 400; i++) { prods.push({ id: 'p' + i, n: 'Prod ' + i, cat: i < 300 ? 'Big cat' : 'Small cat', unit: 'Nos', on: 1 }); prices['b1_p' + i] = 5; }
@@ -1438,9 +1438,10 @@ t('the matrix shows one category (or 150 rows) at a time with a "show more" butt
   env.run("var __d = JSON.parse(__pr); DB.brands = [{ id: 'b1', n: 'A', cat: 'Primary', on: 1 }]; DB.products = __d.products; DB.prices = __d.prices; DB.product_cats = ['Big cat', 'Small cat']; pmCat = null; pmFilter = ''; pmBrand = ''; pmLimit = PM_PAGE;");
   var html = env.run('_pmBodyHtml()');
   var rows = (html.match(/<input type="text"/g) || []).length;
-  assert.strictEqual(rows, 150, 'first page = 150 rows x 1 brand'); assert.ok(/Show 150 more/.test(html) && /Showing 150 of 300/.test(html));
+  assert.strictEqual(rows, 150, 'first page = 150 rows x 1 brand'); assert.ok(/Show 150 more/.test(html) && /Showing 150 of 400/.test(html));
   var opts = env.run('_pmCatOptions()');      // the category is chosen in Filter (a drop-down with counts)
-  assert.ok(/Big cat \(300\)/.test(opts) && /Small cat \(100\)/.test(opts) && !/Small cat/.test(html), 'only the first category is rendered');
+  assert.ok(/Big cat \(300\)/.test(opts) && /Small cat \(100\)/.test(opts) && /Big cat/.test(html), 'the filter lists every category');
+  env.run('pmLimit = 1e9'); assert.ok(/Small cat/.test(env.run('_pmBodyHtml()')), 'every category is shown until one is chosen'); env.run('pmLimit = PM_PAGE');
   env.run('pmMore()'); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 300);
   env.run("pmCatSet('Small cat')"); assert.strictEqual((env.run('_pmBodyHtml()').match(/<input type="text"/g) || []).length, 100);
   env.run("pmCat = null; pmLimit = PM_PAGE; pmFilter = 'prod 399'"); var s = env.run('_pmBodyHtml()');

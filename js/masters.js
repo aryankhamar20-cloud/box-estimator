@@ -192,13 +192,9 @@ function _pmGroups(cols, used) {
   });
   return groups;
 }
-/* which category is on screen: a chosen one, "*" = all (paged), or - when nothing was chosen - the first category;
-   a search with no category chosen looks in all of them */
-function _pmEffectiveCat(groups) {
-  if (pmCat === '*') return '*';
-  if (pmCat !== null) return pmCat;
-  if (String(pmFilter || '').trim()) return '*';
-  return groups.length ? groups[0].cat : '*';
+/* which category is on screen: a chosen one, or "*" = all (paged) when nothing was chosen */
+function _pmEffectiveCat() {
+  return pmCat !== null ? pmCat : '*';
 }
 function _pmCell(b, p, used) {
   var k = SU.priceKey(b.id, p.id), v = DB.prices[k], has = v !== undefined, isUsed = used[k], miss = !has && isUsed;
@@ -214,7 +210,7 @@ function _pmBodyHtml() {
   if (!DB.products.length || !aB().length) {
     return '<div class="empty o_card"><div class="empty-title">' + (!DB.products.length ? 'No products yet' : 'No active brands') + '</div><div class="empty-sub">Add brands and products in Masters first, or import them from CSV (Masters &gt; Quick actions).</div><button class="btn btn-secondary mt2" onclick="go(\'masters\')">Open Masters</button></div>';
   }
-  var groups = _pmGroups(cols, used), eff = _pmEffectiveCat(groups);
+  var groups = _pmGroups(cols, used), eff = _pmEffectiveCat();
   var chips = '';   // the category is chosen in Filter, in the title line (rule 23)
   var shown = eff === '*' ? groups : groups.filter(function (g) { return _same(g.cat, eff); });
   if (!shown.length) {
@@ -267,13 +263,12 @@ function _pmStatsRefresh() { var s = document.getElementById('pmx-stats'); if (s
 function _pmMissing() { var used = _usedPairs(); return Object.keys(used).filter(function (k) { return DB.prices[k] === undefined; }).length; }
 function _pmWarnHtml() { return lhWarn([{ label: 'Used in a box but no price', n: _pmMissing(), on: pmOnlyMissing, code: 'pmFlipMissing()' }]); }
 function _pmCatOptions() {
-  var cols = _pmCols(), used = _usedPairs(), groups = DB.products.length && aB().length ? _pmGroups(cols, used) : [], eff = groups.length ? _pmEffectiveCat(groups) : '*';
+  var cols = _pmCols(), used = _usedPairs(), groups = DB.products.length && aB().length ? _pmGroups(cols, used) : [], eff = groups.length ? _pmEffectiveCat() : '*';
   var none = eff !== '*' && !groups.some(function (g) { return g.cat === eff; }) ? '<option value="' + Safe.esc(eff) + '" selected>' + Safe.esc(eff) + ' (0)</option>' : '';
   return '<option value="*"' + (eff === '*' ? ' selected' : '') + '>All (' + Safe.num(groups.reduce(function (s, g) { return s + g.ps.length; }, 0)) + ')</option>' + none +
     groups.map(function (g) { return '<option value="' + Safe.esc(g.cat) + '"' + (eff === g.cat ? ' selected' : '') + '>' + Safe.esc(g.cat) + ' (' + Safe.num(g.ps.length) + ')</option>'; }).join('');
 }
-/* the first category is shown until another is chosen, so it counts as a filter too */
-function _pmFilterCount() { var one = pmCat !== null ? pmCat !== '*' : !String(pmFilter || '').trim() && DB.products.length > 0 && aB().length > 0; return (pmBrand ? 1 : 0) + (pmOnlyMissing ? 1 : 0) + (one ? 1 : 0); }
+function _pmFilterCount() { var one = pmCat !== null && pmCat !== '*'; return (pmBrand ? 1 : 0) + (pmOnlyMissing ? 1 : 0) + (one ? 1 : 0); }
 function _pmHeadRefresh() {
   if (typeof _lhFilterState === 'function' && typeof PAGE === 'string' && PAGE === 'price') _lhFilterState(_pmFilterCount());
   var c = document.getElementById('pmx-cat'); if (c) c.innerHTML = Safe.raw(_pmCatOptions());

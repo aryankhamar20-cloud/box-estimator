@@ -541,7 +541,6 @@ function _applyRoleMenus() {
     var pgs = (m.getAttribute('data-pages')||'').split(/\s+/).filter(Boolean);
     if (pgs.length > 1) m.style.display = pgs.some(function(p){ return _pageAllowed(p); }) ? '' : 'none';
   });
-  document.querySelectorAll('#o-menu .dropdown-header').forEach(function(h){ if (/^Access$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
   document.querySelectorAll('.nst').forEach(function(h){ if (/^Admin$/i.test(h.textContent.trim())) h.style.display = admin ? '' : 'none'; });
   // the phone drawer's other headings go when none of their pages is allowed
   document.querySelectorAll('.nst').forEach(function(h){
