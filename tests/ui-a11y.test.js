@@ -202,7 +202,7 @@ t('one purple primary (.btn-primary) per page, counting the control-panel button
   var dash = toolbar('dash');
   eq(countClass(dash, 'btn-primary'), 1, 'New Estimate is the one purple button on the dashboard');
   ['Backup', 'Restore', 'CSV', 'exportAllDataJSON', 'importDataJSON', 'exportQuotesCSV'].forEach(function (w) { ok(dash.indexOf(w) < 0, 'dashboard toolbar still has ' + w); });
-  ok(page('rDash()').indexOf('Generate BOM') > 0 && !/<button class="btn btn-primary[^"]*"[^>]*>[^<]*<svg[^>]*>.*Generate BOM/.test(page('rDash()')), '"Generate BOM & Start" must not be purple');
+  ok(page('rDash()').indexOf('Quick Start') < 0, 'Quick Start was removed from the dashboard (owner 2026-12-07)');
   // wizard: every step
   [1, 2, 3, 4].forEach(function (st) {
     seed('Customer'); run('BLD.step=' + st + '; PAGE="build"');

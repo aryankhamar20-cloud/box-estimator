@@ -232,15 +232,10 @@ t('switching the discount type converts the discount instead of resetting it', f
   eq(E.run('BLD.discType'), 'percent'); eq(E.run('BLD.discount'), 10);
   E.run('BLD.discount=0; setDiscType("amount")'); eq(E.run('BLD.discount'), 0);
 });
-t('Quick Start reads the margin with parseFloat and warns how many rows are left unpriced', function () {
+t('one brand on a whole box warns how many rows are left unpriced', function () {
   var E = fresh();
-  E.field('qs-t', 't1'); E.field('qs-b', 'b2'); E.field('qs-m', '12.5');
   E.run('DB.prices={b1_p1:100,b1_p2:10,b2_p1:50}');      // brand two prices the MCB only; the cable stays unpriced
-  E.run('newQuote = function (f, cb) { BLD = _freshBld(); if (cb) cb(); return true; }');   // newQuote(force, onDone) continues in the callback
-  E.run('quickStart()');
-  eq(E.run('BLD.margin'), 12.5, 'parseFloat, not parseInt');
-  var m = lastToast(E);
-  ok(/1 of 2 rows has no price for Brand Two/.test(m), m);
+  E.run('BLD = _freshBld(); BLD.boms = [newBomEntry("BOM 1")]; loadTmpl("t1")');
   clearToasts(E);
   E.field('bb-b', 'b2'); E.run('batchBrand()');
   ok(/1 of 2 rows has no price for Brand Two/.test(lastToast(E)), lastToast(E));

@@ -42,8 +42,7 @@ table td :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [ty
 .card-body:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=hidden], [readonly]))),
 .gr2.g2:has(> div > :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
 .gr3.g2:has(> div > :is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=hidden], [readonly]))),
-.modal-body > div:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=hidden], [readonly]))),
-.o_card:has(#qs-t) {
+.modal-body > div:has(:is(input, select, textarea):not(:is([type=checkbox], [type=radio], [type=range], [type=hidden], [readonly]))) {
   background: color-mix(in srgb, var(--odoo-teal-tint) 35%, var(--odoo-light));
   border-left: 3px solid var(--odoo-focus-border); border-radius: var(--odoo-radius); padding: 8px 12px;
 }

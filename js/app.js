@@ -1705,37 +1705,8 @@ function rDash() {
     </div>
   </div>
 
-  <!-- QUICK START + RECENT QUOTES -->
-  <div class="gr2 mb4 dash-row">
-    <!-- Quick start -->
-    <div class="o_card">
-      <div class="sh mb3"><h2 class="sh-title">Quick Start</h2></div>
-      <div class="flex col g2">
-        <div>
-          <label class="form-label" for="qs-t">Box Template</label>
-          <select id="qs-t">
-            <option value="">-- Select template --</option>
-            ${[...new Set(DB.boms.map(function(b){return b.cat||'Other';}))].map(function(cat){
-              var filtered=DB.boms.filter(function(b){return b.cat===cat&&(b.items||[]).length>0;});
-              if(!filtered.length)return '';
-              return '<optgroup label="'+esc(cat)+'">'+filtered.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</optgroup>';
-            }).join('')}
-          </select>
-        </div>
-        <div class="gr2 g2">
-          <div>
-            <label class="form-label" for="qs-b">Brand</label>
-            <select id="qs-b"><option value="">Default</option>${aB().map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')}</select>
-          </div>
-          ${_userCan('view_cost') ? `<div>
-            <label class="form-label" for="qs-m">Margin %</label>
-            <input type="number" id="qs-m" min="0" max="80" class="tx-r" placeholder="${Safe.num(coMarkupDefault(),20)}" value="${Safe.num(coMarkupDefault(),20)}">
-          </div>` : `<input type="hidden" id="qs-m" value="${Safe.num(coMarkupDefault(),20)}">`}
-        </div>
-        <button class="btn btn-secondary btn-block" onclick="quickStart()">${svgIcon('box')}Generate BOM &amp; Start</button>
-      </div>
-    </div>
-
+  <!-- RECENT QUOTES -->
+  <div class="mb4 dash-row">
     <!-- Recent Quotes -->
     <div class="o_card o_card_flush">
       <div class="card-hdr">
@@ -1853,22 +1824,6 @@ function toggleChartData(key) {
 
 
 
-function quickStart() {
-  const tid = document.getElementById('qs-t').value;
-  const bid = document.getElementById('qs-b').value;
-  var mgn = parseFloat(document.getElementById('qs-m').value);
-  if (!tid) { toast('Choose a Box Template, then press Generate BOM & Start', 'warning'); return; }
-  newQuote(false, function(){      // asks first when the current estimate has unsaved changes
-    BLD.margin = isNaN(mgn) ? coMarkupDefault() : Math.max(0, Math.min(80, mgn));
-    // Ensure at least one BOM entry for quickStart
-    if(!BLD.boms||!BLD.boms.length) BLD.boms=[newBomEntry('BOM 1')];
-    loadTmpl(tid);
-    var qbom=activeBOM();
-    BLD.step = 2;
-    if (bid && qbom) _applyBrand(qbom, bid); else _warnUnpriced(qbom, bid);
-    go('build');
-  });
-}
 /* Server mode, role without cost: template rates are never sent to the browser, so "no price here" does not mean "quotes at 0". */
 function _ratesHidden() { return typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost(); }
 /* Put one brand on a BOM's rows. A row that has a price is left as it was when the new brand has none (it would quote at 0). */
