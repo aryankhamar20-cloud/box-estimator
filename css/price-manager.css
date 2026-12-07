@@ -39,3 +39,14 @@
 /* the product name opens its edit window */
 #cnt table.prm-t .prm-edit { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; text-align: left; white-space: normal; color: inherit; }
 #cnt table.prm-t .prm-edit svg { flex: 0 0 auto; color: var(--o-action); }
+/* clean six-column list: small second line under the product and under the date */
+.prm-sub { font-size: 12px; line-height: 1.3; color: var(--o-text3); }
+#cnt table.prm-prices .prm-brand { font-weight: 600; }
+#cnt table.prm-prices .prm-pw { justify-content: flex-start; gap: 6px; }
+#cnt table.prm-prices .prm-pw input.prm-price { width: 96px; text-align: right; }
+#cnt table.prm-prices .prm-unit { min-width: 34px; font-size: 12px; color: var(--o-text3); }
+#cnt table.prm-prices .prm-fixed { min-height: 24px; border: 1px solid currentColor; cursor: pointer; font-family: inherit; }
+@media screen and (min-width: 768px) { #cnt table.prm-prices tbody td { padding-block: 4px; } #cnt table.prm-prices .prm-name { width: 24%; } #cnt table.prm-prices .prm-spec { width: 28%; } }
+.prm-fix-t { width: 100%; }
+.prm-fix-t td, .prm-fix-t th { padding: 6px 4px; }
+.prm-fix-t .btn { border: 1px solid var(--odoo-gray-400); min-height: 30px; white-space: nowrap; }

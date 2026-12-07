@@ -210,24 +210,23 @@ function _prmHead(info) {
     '<span id="prm-warn">' + _prmWarnHtml(info) + '</span>');
 }
 function _prmLastCell(h) { return h ? Safe.esc(_prmWhen(h.changed_at)) : '—'; }
-function _prmPctCell(h) { return h ? _prmPct(h.old_cost, h.new_cost) : '—'; }
-function _prmByCell(h) { return h && h.changed_by_name ? Safe.esc(h.changed_by_name) : '—'; }
+function _prmPctCell(h) { return h ? _prmPct(h.old_cost, h.new_cost) : ''; }
+function _prmByCell(h) { return h && h.changed_by_name ? Safe.esc(h.changed_by_name) : ''; }
 function _prmRow(r, i, info, fixed, canEdit) {
   var p = r.p, b = r.b, v = DB.prices[r.k], h = info.last[r.k], unit = p.unit || 'Nos', why = fixed[r.k];
   var ids = ' data-b="' + Safe.esc(b.id) + '" data-p="' + Safe.esc(p.id) + '"';
   var freqOff = !canEdit || !_srv() || p.price_volatile === undefined;
+  /* owner's order: Product, Technical, Brand, Price: the bridge between the master lists and the boxes */
   return '<tr>' +
-    '<td class="prm-cat" data-l="Category">' + Safe.esc(r.cat) + '</td>' +
-    '<td class="prm-name">' + (canEdit ? '<button type="button" class="link-btn prm-edit" data-p="' + Safe.esc(p.id) + '" title="Edit name, category, spec, unit and all brand prices" aria-label="' + Safe.esc('Edit ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">' + Safe.esc(p.n) + ' ' + svgIcon('edit', 13) + '</button>' : Safe.esc(p.n)) + '</td>' +
-    '<td class="prm-spec" data-l="Spec">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
-    '<td class="td-c" data-l="Unit">' + Safe.esc(unit) + '</td>' +
-    '<td data-l="Brand">' + Safe.esc(b.n) + '</td>' +
-    '<td class="td-c prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_numIN(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
-      ' aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)">' +
-      (why ? ' <span class="badge badge-info" title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '">fixed</span>' : '') + '</span></td>' +
-    '<td class="td-c" data-l="Last change" id="prm-l-' + i + '">' + _prmLastCell(h) + '</td>' +
-    '<td class="td-c" data-l="Change" id="prm-c-' + i + '">' + _prmPctCell(h) + '</td>' +
-    '<td class="td-c" data-l="Changed by" id="prm-u-' + i + '">' + _prmByCell(h) + '</td>' +
+    '<td class="prm-name">' + (canEdit ? '<button type="button" class="link-btn prm-edit" data-p="' + Safe.esc(p.id) + '" title="Edit name, category, spec, unit and all brand prices" aria-label="' + Safe.esc('Edit ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">' + Safe.esc(p.n) + ' ' + svgIcon('edit', 13) + '</button>' : Safe.esc(p.n)) +
+      '<div class="prm-sub">' + Safe.esc(r.cat) + '</div></td>' +
+    '<td class="prm-spec" data-l="Technical">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
+    '<td class="prm-brand" data-l="Brand">' + Safe.esc(b.n) + '</td>' +
+    '<td class="prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_numIN(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
+      ' aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"><span class="prm-unit">/ ' + Safe.esc(unit) + '</span>' +
+      (why ? '<button type="button" class="badge badge-info prm-fixed"' + ids + ' title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '" aria-label="' + Safe.esc('Where ' + b.n + ' ' + p.n + ' has a fixed price') + '" onclick="prmFixedOpen(this.dataset.b, this.dataset.p)">fixed</button>' : '') + '</span></td>' +
+    '<td class="prm-last" data-l="Last change"><span id="prm-l-' + i + '">' + _prmLastCell(h) + '</span>' +
+      '<div class="prm-sub"><span id="prm-c-' + i + '">' + _prmPctCell(h) + '</span> <span id="prm-u-' + i + '">' + _prmByCell(h) + '</span></div></td>' +
     '<td class="td-c prm-fq" data-l="Frequent"><input type="checkbox" class="prm-freq"' + (p.price_volatile ? ' checked' : '') + (freqOff ? ' disabled' : '') + ids +
       ' aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" onchange="prmFreqSet(this)"></td></tr>';
 }
@@ -253,7 +252,7 @@ function _prmPricesHtml(info) {
   if (!rows.length) return note + _prmEmpty(prmView === 'freq' && !activeProducts().some(function (p) { return p.price_volatile; })
     ? 'No frequent prices yet. Tick "Frequent" on a row in the Prices tab and it appears here.'
     : Object.keys(DB.prices).length ? 'No prices match' : 'No prices yet. Add them in the Price Matrix.');
-  return note + _prmTable('prm-t prm-prices', [['Category'], ['Product'], ['Spec'], ['Unit', 1], ['Brand'], ['Price ₹', 1], ['Last change', 1], ['Change %', 1], ['Changed by', 1], ['Frequent', 1]],
+  return note + _prmTable('prm-t prm-prices', [['Product'], ['Technical'], ['Brand'], ['Price ₹'], ['Last change'], ['Frequent', 1]],
     _prm.shown.map(function (r, i) { return _prmRow(r, i, info, fixed, canEdit); }).join('')) + _prmPager(rows.length, prmPageNo);
 }
 
@@ -506,6 +505,41 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
 /* the frequent mark is a field of the product, saved on the server */
 /* everything about the product (name, category, spec, unit, price per brand) in one window over this page */
 function prmEditProduct(pid) { openAddProductMo(pid); }
+/* "fixed": the places that use their own price instead of the one on this screen, with a way to change that */
+function _prmFixedPlaces(bid, pid) {
+  var out = { boxes: [], lists: [] }, k = SU.priceKey(bid, pid);
+  (DB.boms || []).forEach(function (t) {
+    var it = (t.items || []).filter(function (i) { return _same(i.bid, bid) && _same(i.pid, pid) && i.fixedRate === true && +i.rate > 0; })[0];
+    if (it) out.boxes.push({ id: t.id, name: t.n, rate: +it.rate });
+  });
+  _prmCustLists().forEach(function (pl) { if (pl.prices && pl.prices[k] !== undefined) out.lists.push({ id: pl.id, name: pl.name, rate: +pl.prices[k] }); });
+  return out;
+}
+function prmFixedOpen(bid, pid) {
+  var p = gPr(pid), b = gB(bid); if (!p || !b) return;
+  var at = _prmFixedPlaces(bid, pid), here = DB.prices[SU.priceKey(bid, pid)], canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
+  function row(name, kind, rate, btn) { return '<tr><td>' + Safe.esc(name) + '<div class="prm-sub">' + Safe.esc(kind) + '</div></td><td class="td-r">₹' + Safe.esc(_numIN(rate)) + '</td><td class="td-r">' + btn + '</td></tr>'; }
+  var rows = at.boxes.map(function (x) {
+    return row(x.name, 'Box template', x.rate, canEdit ? '<button type="button" class="btn btn-secondary btn-sm" data-t="' + Safe.esc(x.id) + '" data-b="' + Safe.esc(bid) + '" data-p="' + Safe.esc(pid) + '" onclick="prmUnfix(this.dataset.t, this.dataset.b, this.dataset.p)">Use price from here</button>' : '');
+  }).join('') + at.lists.map(function (x) {
+    return row(x.name, 'Customer price list', x.rate, '<button type="button" class="btn btn-secondary btn-sm" data-l="' + Safe.esc(x.id) + '" onclick="prmOpenList(this.dataset.l)">Open list</button>');
+  }).join('');
+  openDlg('Fixed price: ' + p.n + ' (' + b.n + ')',
+    '<p class="tx-sm mb2">Price on this screen: <b>' + (here === undefined ? 'not entered' : '₹' + Safe.esc(_numIN(here))) + '</b>. The places below use their own price instead.</p>' +
+    (rows ? '<table class="o_list_table prm-fix-t"><thead><tr><th scope="col">Where</th><th scope="col" class="td-r">Its price</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead><tbody>' + rows + '</tbody></table>'
+          : '<p class="tx-sm tx-m">Nothing uses a fixed price now.</p>'),
+    null, { width: '560px' });
+}
+/* the box template goes back to the price of this screen (its old figure stays only as a fallback when there is no price) */
+function prmUnfix(tid, bid, pid) { if (!_need('edit_masters')) return;
+  var t = (DB.boms || []).filter(function (x) { return _same(x.id, tid); })[0]; if (!t) return;
+  var items = (t.items || []).map(function (i) { return _same(i.bid, bid) && _same(i.pid, pid) && i.fixedRate === true ? Object.assign({}, i, { fixedRate: false }) : i; });
+  function done() { closeMo(); toast(t.n + ' now uses the price from Price Manager'); go('masters'); }
+  if (_srv()) return MastersSrv.saveTemplate(t, { n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: items }).then(function (ok) { if (ok) done(); return ok; });
+  var old = t.items;
+  if (commit(function () { t.items = items; }, function () { t.items = old; }, 'the template')) done();
+}
+function prmOpenList(id) { closeMo(); openPricelistTpl(id); }
 function prmFreqSet(el) { if (!_need('edit_masters')) { el.checked = !el.checked; return false; }
   var p = gPr(el.dataset.p), want = !!el.checked;
   if (!p || !_srv()) { el.checked = !want; return false; }

@@ -52,7 +52,7 @@ function local() { run("var Store = undefined; var MastersSrv = undefined;"); en
 function hist(id, b, p, old, nw, day) {
   return { id: id, brand_id: b, product_id: p, brand_name: P1, product_name: P2, unit: P1, old_cost: old, new_cost: nw, changed_at: day + 'T06:00:00Z', changed_on: day, changed_by_name: P1 };
 }
-var KNOWN = ['switchMTab', 'prmSearchInput', 'prmFilterSet', 'prmClear', 'prmAlertToggle', 'prmSetView', 'prmPriceChange', 'prmFreqSet', 'prmEditProduct', 'prmTurn', 'prmRetry', 'prmLogDate', 'prmLogMore', 'prmSetPeriod', 'prmAnSet'];
+var KNOWN = ['switchMTab', 'prmSearchInput', 'prmFilterSet', 'prmClear', 'prmAlertToggle', 'prmSetView', 'prmPriceChange', 'prmFreqSet', 'prmEditProduct', 'prmFixedOpen', 'prmTurn', 'prmRetry', 'prmLogDate', 'prmLogMore', 'prmSetPeriod', 'prmAnSet'];
 function inert(html) {
   html = String(html);
   assert.ok(!/<(img|script|iframe|details|svg onload)/i.test(html), 'dangerous or forbidden tag');
@@ -81,8 +81,8 @@ t('local mode: one row per product and brand, inert, says history needs the serv
   var h = run('rPriceManager()');
   assert.strictEqual(rowsOf(h), 3);
   assert.ok(/need sign-in to the server/.test(h));
-  assert.ok(/>fixed<\/span>/.test(h), 'the template rate is marked');
-  assert.ok(h.indexOf('<td class="prm-cat" data-l="Category">AC') < h.indexOf('<td class="prm-cat" data-l="Category">DC'), 'category ascending');
+  assert.ok(/>fixed<\/button>/.test(h), 'the template rate is marked');
+  assert.ok(h.indexOf('<div class="prm-sub">AC') < h.indexOf('<div class="prm-sub">DC'), 'category ascending');
   inert(h);
   run("prmView = 'log'"); var log = run('rPriceManager()'); assert.ok(/needs sign-in to the server/.test(log)); inert(log);
   run("prmView = 'an'"); var an = run('rPriceManager()'); assert.ok(/needs sign-in to the server/.test(an)); inert(an);
@@ -182,6 +182,17 @@ t('Frequent prices tab: only the marked products, with the same edit boxes', fun
   run("DB.products.forEach(function (p) { p.price_volatile = false; })");
   assert.ok(/No frequent prices yet/.test(run('rPriceManager()')));
   inert(h);
+});
+
+t('fixed opens the places with their own price, and a box template can go back to this price', function () {
+  seed(); local();
+  var h = run('rPriceManager()');
+  assert.ok(/class="badge badge-info prm-fixed"[^>]*onclick="prmFixedOpen/.test(h), 'fixed is a button');
+  assert.ok(/>Product<[\s\S]*>Technical<[\s\S]*>Brand<[\s\S]*>Price ₹<[\s\S]*>Last change<[\s\S]*>Frequent</.test(h), 'column order');
+  assert.strictEqual(run("_prmFixedPlaces('1', '2').boxes.length"), 1);
+  run("commit = function (go_) { go_(); return true; }; closeMo = function () {}; go = function () {}; prmUnfix('t1', '1', '2')");
+  assert.strictEqual(run("_prmFixedPlaces('1', '2').boxes.length"), 0);
+  assert.strictEqual(run('DB.boms[0].items[0].rate'), 45, 'the old figure stays as a fallback');
 });
 
 (async function () {
