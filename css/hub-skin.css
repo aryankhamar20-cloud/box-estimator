@@ -1143,3 +1143,25 @@ details.adv > summary { display: none; }
 }
 /* BOM Templates in the rail */
 @media screen and (min-width: 992px) { #side #sni-boms .nic { background: #0e7490; } }
+/* product dialog: brand | part code / model no / cat no | price, and the floating copy window */
+#mo .bpr-row, #mo .bpr-head { display: flex; align-items: center; gap: 8px; }
+#mo .bpr-head { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--hs-text-2, #6e6e73); }
+#mo .bpr-row .np-bl, #mo .bpr-head .h-b { width: auto; flex: 1 1 0; min-width: 0; }
+#mo #mo-b .bpr-row input.bpr-code, #mo #pcopy .bpr-row input.bpr-code { width: 0; max-width: none; flex: 1.4 1 0; }
+#mo .bpr-head .h-c { flex: 1.4 1 0; }
+#mo .bpr-head .h-p { flex: 0 0 110px; }
+#mo #mo-b .bpr-row input:not(.bpr-code), #mo #pcopy .bpr-row input:not(.bpr-code) { flex: 0 0 110px; width: 110px; max-width: 110px; min-width: 0; }
+#mo .pno { font-variant-numeric: tabular-nums; font-weight: 600; }
+#mo .pcopy-bar { margin-top: 14px; }
+#pcopy { position: fixed; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); max-height: min(78vh, 640px); display: flex; flex-direction: column; background: var(--hs-card, #fff); color: inherit; border: 1px solid var(--hs-sep, #d2d2d7); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.35); z-index: 2; }
+#pcopy .pcopy-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--hs-sep, #d2d2d7); cursor: move; user-select: none; }
+#pcopy .pcopy-t { margin: 0; font-size: 15px; font-weight: 600; }
+#pcopy .pcopy-b { overflow: auto; padding: 12px 14px; }
+#pcopy .pcopy-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--hs-sep, #d2d2d7); }
+#cnt .pl-no { display: block; font-size: 11px; font-weight: 400; color: var(--hs-text-2, #6e6e73); font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 767.98px) {
+  #pcopy { right: 8px; left: 8px; bottom: 8px; width: auto; }
+  #mo .bpr-head { display: none; }
+  #mo .bpr-row { flex-wrap: wrap; }
+  #mo #mo-b .bpr-row input.bpr-code, #mo #pcopy .bpr-row input.bpr-code { flex: 1 1 100%; width: 100%; order: 3; }
+}

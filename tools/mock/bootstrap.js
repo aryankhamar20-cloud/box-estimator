@@ -23,7 +23,7 @@ module.exports.register = function register(api) {
       settings: set, units: clone(d.units), categories: clone(d['product-categories']), bom_groups: clone(d['bom-groups']),
       brands: clone(d.brands), products: api.get('productsOut')(clone(d.products), u), bom_templates: d['bom-templates'].map(function (t) { return strip(t, u); }), pricelists: api.get('pricelistHeaders')(c, u)
     };
-    if (canCost(u)) { out.prices = clone(d.prices); out.default_markup_pct = data(c).costSettings.default_markup_pct; }
+    if (canCost(u)) { out.prices = d.prices.map(function (p) { return { brand_id: p.brand_id, product_id: p.product_id, unit_cost: p.unit_cost, updated_at: p.updated_at }; }); out.default_markup_pct = data(c).costSettings.default_markup_pct; }
     else { out.sell_prices = api.get('sellPrices')(c); delete out.settings.default_markup_pct; }
     return out;
   });

@@ -80,6 +80,7 @@
     bomTemplates:   { path: 'bom-templates', update: 'PUT', local: 'boms', prefix: 't' },
     pricelists:     { path: 'pricelists', local: 'pricelists', prefix: 'pl' },
     prices:         { path: 'prices', update: 'PUT', singleton: true },                 /* the price matrix: GET prices, PUT prices {cells:[...]} (js/srv-masters.js) */
+    priceModels:    { path: 'price-models', serverOnly: true },                          /* model-wise prices (part code / model no / cat no) */
     sellPrices:     { path: 'sell-prices', serverOnly: true },                           /* role user: sell rates instead of cost */
     users:          { path: 'users', serverOnly: true },
     companies:      { path: 'companies', serverOnly: true },
@@ -516,10 +517,10 @@
   /* ------------------------------------------------------------------ */
   /* the data methods                                                     */
   /* ------------------------------------------------------------------ */
-  S.list = function (entity, query) {
+  S.list = function (entity, query, opts) {
     var c = entityCfg(entity);
     if (!S.usesServer(entity)) return viaLocal(function () { return localList(entity, query); });
-    return getShared(pathOf(c), { query: query }).then(function (r) {
+    return getShared(pathOf(c), { query: query, quiet: !!(opts && opts.quiet) }).then(function (r) {
       var d = r.data;
       var out = Array.isArray(d) ? { rows: d, total: d.length } : (isObj(d) && Array.isArray(d.rows) ? { rows: d.rows, total: typeof d.total === 'number' ? d.total : d.rows.length } : { rows: [], total: 0 });
       stampAll(out.rows);

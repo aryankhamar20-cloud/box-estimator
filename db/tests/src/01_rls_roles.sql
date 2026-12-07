@@ -8,7 +8,7 @@ declare r record; v_bad text := '';
   -- functions an API user (role authenticated) may call. Everything else in schema estimator must be closed.
   v_open text[] := array['auth_role','is_active_user','is_admin','can_manage','can_see_cost','my_company_ids','my_writable_company_ids',
      'people','set_user_companies','create_company','admin_set_counter','ist_date','today_ist','fy_of','format_doc_no',
-     'sell_prices','save_price_cells','set_pricelist_customers','master_usage','delete_master','save_bom_template',
+     'sell_prices','save_price_cells','save_product_rows','set_pricelist_customers','master_usage','delete_master','save_bom_template',
      'compute_quote','get_quote','save_quote','set_quote_status','restore_quote',
      'get_invoice','create_invoice_from_quote','update_invoice','record_payment','void_payment','void_invoice','restore_invoice',
      'get_purchase_order','create_po_from_quote','void_purchase_order','po_mark_reviewed','dashboard','file_company','file_customer',
@@ -128,7 +128,7 @@ do $$
 declare c1 bigint := estimator_test.g('c1'); c2 bigint := estimator_test.g('c2'); t text; v_bad text := '';
 begin
   perform estimator_test.as_user(estimator_test.u('m1'));
-  foreach t in array array['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'pricelists',
+  foreach t in array array['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'price_models', 'bom_templates', 'pricelists',
                            'customers', 'company_settings', 'company_cost_settings'] loop
     if estimator_test.n(format('select 1 from estimator.%I where company_id = %s', t, c2)) <> 0 then v_bad := v_bad || ' read:' || t; end if;
   end loop;
@@ -199,6 +199,7 @@ begin
   insert into estimator.pricelists (company_id, name) values (c1, 'PL cost test');
   insert into estimator.pricelist_prices (company_id, pricelist_id, brand_id, product_id, unit_cost)
     select c1, id, estimator_test.g('c1_b1'), estimator_test.g('c1_p1'), 90 from estimator.pricelists where company_id = c1 and name = 'PL cost test';
+  perform estimator.save_product_rows(c1, estimator_test.g('c1_p1'), format('[{"brand_id":%1$s,"unit_cost":"100"},{"brand_id":%1$s,"part_code":"M-2","unit_cost":"111"}]', estimator_test.g('c1_b1'))::jsonb);
   perform estimator.save_bom_template(c1, null, null, '{"name":"Tpl cost"}'::jsonb,
      format('[{"product_id":%s,"brand_id":%s,"qty":"2","rate_override":"77","fixed_rate":true}]', estimator_test.g('c1_p1'), estimator_test.g('c1_b1'))::jsonb);
   perform estimator_test.claims_of(null);
@@ -209,7 +210,7 @@ begin
   perform estimator_test.as_owner();
 
   perform estimator_test.as_user(estimator_test.u('u1'));
-  foreach t in array array['prices', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
+  foreach t in array array['prices', 'price_models', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
                            'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'invoice_payments'] loop
     if estimator_test.n(format('select 1 from estimator.%I where company_id = %s', t, c1)) <> 0 then v_bad := v_bad || ' ' || t; end if;
   end loop;
@@ -220,7 +221,7 @@ begin
 
   perform estimator_test.as_user(estimator_test.u('m1'));
   v_bad := '';
-  foreach t in array array['prices', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
+  foreach t in array array['prices', 'price_models', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
                            'company_cost_settings', 'purchase_orders', 'po_items'] loop
     if estimator_test.n(format('select 1 from estimator.%I where company_id = %s', t, c1)) = 0 then v_bad := v_bad || ' ' || t; end if;
   end loop;

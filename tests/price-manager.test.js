@@ -78,6 +78,19 @@ t('Price Manager is a section of the Price List, not a Products & Boxes tab; not
   assert.ok(!/prm-freq|pl-hist|prm-price/.test(u), 'a role without cost gets none of it');
 });
 
+t('model-wise prices: product number, rows per brand, saved codes, inert markup', function () {
+  seed(); local();
+  assert.strictEqual(run("productNo(DB.products[0])"), 'P-00001');
+  run("applyRows(DB.products[0], [{bid:'1',code:'A-40',v:100},{bid:'1',code:'A-80',v:150},{bid:'2',code:'',v:200}])");
+  assert.strictEqual(run("JSON.stringify([DB.products[0].codes, DB.products[0].models])"), '[{"1":"A-40"},[{"bid":"1","code":"A-80","v":150}]]');
+  assert.strictEqual(run("_bprRowsOf(DB.products[0]).map(function (r) { return r.bid + ':' + r.code; }).join()"), '2:,1:A-40,1:A-80');
+  assert.ok(run("_partCodes(DB.products[0])").indexOf('A-80') >= 0, 'codes can be searched');
+  var h = run("_prodFormHtml('np', {n:'x\"><img src=y>'}, 'P-00001', [{bid:'1',code:'\"><img src=z>',v:1}])");
+  assert.ok(h.indexOf('<img') < 0 && h.indexOf('Part code / Model no / Cat no') >= 0 && h.indexOf('P-00001') >= 0);
+  run("applyRows(DB.products[0], [{bid:'1',code:'A-40',v:100}])");
+  assert.strictEqual(run("DB.products[0].models.length"), 0, 'a removed model row goes away');
+});
+
 t('a new product with no price has a row with Add price', function () {
   seed(); local();
   run("DB.products.push({id:'9',n:'Brand new part',cat:'DC',unit:'Nos',on:1})");

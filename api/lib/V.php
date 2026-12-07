@@ -337,6 +337,32 @@ final class V
         return [$set, $clear];
     }
 
+    /**
+     * Price rows of one product [{brand_id, part_code, unit_cost|null}], at most 200, in screen order.
+     * Only the shape of each field is checked here; the rules between rows are in rpc save_product_rows.
+     *
+     * @return array<int,array{brand_id:int,part_code:string,unit_cost:?string}>
+     */
+    public static function priceRows(mixed $rows): array
+    {
+        if (!is_array($rows) || !array_is_list($rows) || count($rows) > 200) {
+            throw new InvalidArgumentException('Send a list of at most 200 price rows');
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            if (!is_array($r)) {
+                throw new InvalidArgumentException('Each price row must be an object');
+            }
+            self::only($r, ['brand_id', 'part_code', 'unit_cost']);
+            $out[] = [
+                'brand_id' => self::id($r['brand_id'] ?? null, 'Brand'),
+                'part_code' => self::name($r['part_code'] ?? null, 'Part code', 80, false),
+                'unit_cost' => ($r['unit_cost'] ?? null) === null ? null : self::money($r['unit_cost'], 'Price'),
+            ];
+        }
+        return $out;
+    }
+
     /** Page size and offset from ?limit= ?offset=. */
     public static function page(int $defaultLimit = 50, int $maxLimit = 200): array
     {

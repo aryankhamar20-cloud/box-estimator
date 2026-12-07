@@ -35,6 +35,7 @@ final class Routes
         array_push($r,
             ['GET', 'prices', 'mgr', true, false, false], ['GET', 'sell-prices', 'any', true, false, false], ['PUT', 'prices', 'mgr', true, true, true],
             ['GET', 'price-history', 'mgr', true, false, false],
+            ['GET', 'price-models', 'mgr', true, false, false], ['PUT', 'products/{id}/price-rows', 'mgr', true, true, true],
             ['GET', 'quotes/library/boms', 'mgr', true, false, false],
             ['GET', 'bom-templates', 'any', true, false, false], ['GET', 'bom-templates/{id}', 'any', true, false, false], ['POST', 'bom-templates', 'mgr', true, true, true],
             ['PUT', 'bom-templates/{id}', 'mgr', true, true, true], ['DELETE', 'bom-templates/{id}', 'mgr', true, false, true],

@@ -28,7 +28,7 @@ function visibleProducts() {
   if (pmin !== null && isNaN(pmin)) pmin = null;
   if (pmax !== null && isNaN(pmax)) pmax = null;
   var list = DB.products.filter(function (p) {
-    if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat).indexOf(q) < 0) return false;
+    if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat + ' ' + productNo(p) + ' ' + _partCodes(p)).indexOf(q) < 0) return false;
     if (_plCat && !_same(_catOf(p), _plCat)) return false;
     if (_plWarn === 'unpriced' && _plStats(p.id, brand)) return false;
     if (_plWarn === 'stale' && !_plStale(p)) return false;
@@ -84,9 +84,17 @@ function rPricelist() {
           var p = o[0].split('|'); return '<option value="' + Safe.attr(o[0]) + '"' + (_plSortCol === p[0] && _plSortDir === +p[1] ? ' selected' : '') + '>' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select></label>',
         'plClearFilters()') +
       '<span id="pl-warn">' + _plWarnHtml() + '</span>' +
-      '<div class="appl-seg pl-seg" role="group" aria-label="View"><button type="button" class="appl-seg-btn' + (_plView === 'list' ? ' on' : '') + '" aria-pressed="' + (_plView === 'list' ? 'true' : 'false') + '" onclick="plSetView(\'list\')">List</button><button type="button" class="appl-seg-btn' + (_plView === 'pivot' ? ' on' : '') + '" aria-pressed="' + (_plView === 'pivot' ? 'true' : 'false') + '" onclick="plSetView(\'pivot\')">Pivot</button></div>' +
+      _plViewSeg(_plView) +
       (_plView === 'pivot' ? '<button type="button" class="btn btn-secondary lh-done" onclick="plSetView(\'list\')">Done editing</button>' : '') + _plTabsHtml()) +
     '<div id="pl-body"></div></div>';
+}
+/* List | Pivot | Matrix: the Price Matrix is a view of the Price List, it has no menu entry of its own */
+function _plViewSeg(on) {
+  var views = [['list', 'List'], ['pivot', 'Pivot']];
+  if (typeof _pageAllowed !== 'function' || _pageAllowed('price')) views.push(['matrix', 'Matrix']);
+  return '<div class="appl-seg pl-seg" role="group" aria-label="View">' + views.map(function (v) {
+    return '<button type="button" class="appl-seg-btn' + (on === v[0] ? ' on' : '') + '" aria-pressed="' + (on === v[0] ? 'true' : 'false') + '" data-v="' + v[0] + '" onclick="plSetView(this.dataset.v)">' + v[1] + '</button>';
+  }).join('') + '</div>';
 }
 function _plFilterCount() { return (_plCat ? 1 : 0) + (_plBrand ? 1 : 0) + (String(_plPriceMin).trim() || String(_plPriceMax).trim() ? 1 : 0) + (_plWarn ? 1 : 0); }
 function _plWarnHtml(n) {            // n = products with no price, when the caller has already counted them
@@ -172,8 +180,9 @@ function _plInput(b, p, v, label) {
 }
 /* a product name opens its price history and analytics (cost side: admin and manager); in the list the whole row does */
 function _plName(p) {
-  if (!_plCanPrm() || typeof prmProductOpen !== 'function') return Safe.esc(p.n);
-  return '<button type="button" class="link-btn pl-hist" data-hist="' + Safe.esc(p.id) + '" title="Price history and analytics" onclick="prmProductOpen(this.dataset.hist)">' + Safe.esc(p.n) + '</button>';
+  var no = '<span class="pl-no">' + Safe.esc(productNo(p)) + '</span>';
+  if (!_plCanPrm() || typeof prmProductOpen !== 'function') return Safe.esc(p.n) + no;
+  return '<button type="button" class="link-btn pl-hist" data-hist="' + Safe.esc(p.id) + '" title="Price history and analytics" onclick="prmProductOpen(this.dataset.hist)">' + Safe.esc(p.n) + '</button>' + no;
 }
 function plRowClick(e) {
   var t = e && e.target; if (!t || !t.closest) return;
@@ -247,7 +256,7 @@ function plFilterInput(which, val) {
   _timer('pl', plRefresh, 250);
 }
 function plFilterSet(which, val) { if (which === 'cat') _plCat = val; else _plBrand = val; _plLimit = PL_PAGE; plRefresh(); }
-function plSetView(v) { _plView = v; go('pricelist'); }
+function plSetView(v) { if (v === 'matrix') { go('price'); return; } _plView = v; go('pricelist'); }
 function plFed(on) { _plFed = !!on; _plLimit = PL_PAGE; plRefresh(); }
 function plClearFilters() { _plFilter = ''; _plCat = ''; _plBrand = ''; _plPriceMin = ''; _plPriceMax = ''; _plWarn = ''; _plLimit = PL_PAGE; go('pricelist'); }
 function plSortSel(v) { var p = String(v).split('|'); if (['n', 'cat', 'price'].indexOf(p[0]) < 0) return; _plSortCol = p[0]; _plSortDir = +p[1] === -1 ? -1 : 1; plRefresh(); }
@@ -327,34 +336,89 @@ function plBulkExport() { if (!_need('edit_masters')) return;
 }
 
 /* ── edit one product's prices / add product ────────────────────── */
-/* brand price rows of a product dialog: only the brands that have a price; "Add row" gives one blank row */
-function _bprRow(cls, b, v) {
+/* ── product number, part codes ───────────────────────────────────── */
+/* every product has its own number: the server's id (never reused); the demo copy has its own ids */
+function productNo(p) {
+  var id = String(p && p.id != null ? p.id : '');
+  if (!id) return '';
+  var m = /^p?(\d+)$/.exec(id), n = m ? m[1] : String(DB.products.indexOf(p) + 1);
+  return 'P-' + ('00000' + n).slice(-Math.max(5, n.length));
+}
+function _partCodes(p) {
+  var out = [];
+  Object.keys(p.codes || {}).forEach(function (k) { out.push(p.codes[k]); });
+  (p.models || []).forEach(function (m) { out.push(m.code); });
+  return out.join(' ');
+}
+/* part codes need their database change on the server; until then the screens keep one price per brand */
+function _bprModels() { return !_srv() || (typeof MastersSrv !== 'undefined' && typeof MastersSrv.hasModels === 'function' && MastersSrv.hasModels()); }
+/* the saved rows of one product as [{bid, code, v}]: per brand the main price first, then its models */
+function _bprRowsOf(p) {
+  var out = [];
+  if (!p) return out;
+  aB().forEach(function (b) {
+    var v = DB.prices[SU.priceKey(b.id, p.id)];
+    if (v === undefined) return;
+    out.push({ bid: b.id, code: (p.codes || {})[b.id] || '', v: v });
+    if (_bprModels()) (p.models || []).forEach(function (m) { if (_same(m.bid, b.id)) out.push({ bid: b.id, code: m.code, v: m.v }); });
+  });
+  return out;
+}
+/* rows of a saved dialog -> the product's part codes and models (a brand that is not on the screen is not touched) */
+function applyRows(p, rows) {
+  var seen = Object.create(null), codes = {}, models = [];
+  rows.forEach(function (r) {
+    var main = !seen[r.bid]; seen[r.bid] = 1;
+    if (r.v === null || r.v === 0) return;
+    if (main) { if (r.code) codes[r.bid] = r.code; } else models.push({ bid: r.bid, code: r.code, v: Math.round(r.v * 100) / 100 });
+  });
+  Object.keys(p.codes || {}).forEach(function (bid) { if (!seen[bid]) codes[bid] = p.codes[bid]; });
+  (p.models || []).forEach(function (m) { if (!seen[m.bid]) models.push(m); });
+  p.codes = codes; p.models = models;
+}
+/* brand price rows of a product dialog: only what has a price; "Add row" gives one blank row */
+function _bprRow(cls, r) {
+  var b = r && r.bid ? gB(r.bid) : null;
   var name = b ? '<span class="np-bl">' + Safe.esc(b.n) + '</span>'
     : '<select class="np-bl bpr-sel" aria-label="Brand" onchange="bprPick(this)"><option value="">Select brand</option>' + aB().map(function (x) { return '<option value="' + Safe.esc(x.id) + '">' + Safe.esc(x.n) + '</option>'; }).join('') + '</select>';
-  return '<div class="bpr-row">' + name + '<input type="text" inputmode="decimal" class="' + cls + '" aria-label="' + Safe.esc((b ? b.n + ' ' : '') + 'price') + '" data-b="' + (b ? Safe.esc(b.id) : '') + '" value="' + (v !== undefined ? Safe.esc(v) : '') + '" placeholder="Price"></div>';
+  var code = _bprModels() ? '<input type="text" class="bpr-code" maxlength="80" aria-label="' + Safe.esc((b ? b.n + ' ' : '') + 'part code, model number or catalogue number') + '" value="' + Safe.esc(r && r.code || '') + '" placeholder="Part code / Model no / Cat no">' : '';
+  return '<div class="bpr-row">' + name + code + '<input type="text" inputmode="decimal" class="' + cls + '" aria-label="' + Safe.esc((b ? b.n + ' ' : '') + 'price') + '" data-b="' + (b ? Safe.esc(b.id) : '') + '" value="' + (r && r.v !== undefined && r.v !== null ? Safe.esc(r.v) : '') + '" placeholder="Price"></div>';
 }
-function _bprBlock(cls, pid) {
-  var rows = aB().filter(function (b) { return pid && DB.prices[SU.priceKey(b.id, pid)] !== undefined; }).map(function (b) { return _bprRow(cls, b, DB.prices[SU.priceKey(b.id, pid)]); }).join('');
+function _bprListId(cls) { return cls === 'cp-pr' ? 'cp-bpr-list' : 'bpr-list'; }
+function _bprBlock(cls, list) {
   if (!aB().length) return '<div class="p4 tx-m">No active brands.</div>';
-  return '<div id="bpr-list">' + (rows || _bprRow(cls, null)) + '</div><button type="button" class="btn btn-secondary btn-sm" data-c="' + cls + '" onclick="bprAdd(this.dataset.c)">' + _ico('plus') + 'Add row</button>';
+  var rows = (list || []).map(function (r) { return _bprRow(cls, r); }).join('');
+  var head = _bprModels() ? '<div class="bpr-head" aria-hidden="true"><span class="h-b">Brand</span><span class="h-c">Part code / Model no / Cat no</span><span class="h-p">Price</span></div>' : '';
+  return head + '<div id="' + _bprListId(cls) + '">' + (rows || _bprRow(cls, null)) + '</div><button type="button" class="btn btn-secondary btn-sm" data-c="' + cls + '" onclick="bprAdd(this.dataset.c)">' + _ico('plus') + 'Add row</button>';
 }
 function bprAdd(cls) {
-  var list = document.getElementById('bpr-list'); if (!list) return;
-  var box = document.createElement('div'); box.innerHTML = _bprRow(cls === 'ep-in' ? 'ep-in' : 'np-pr', null);
+  var c = cls === 'ep-in' ? 'ep-in' : cls === 'cp-pr' ? 'cp-pr' : 'np-pr';
+  var list = document.getElementById(_bprListId(c)); if (!list) return;
+  var box = document.createElement('div'); box.innerHTML = _bprRow(c, null);
   list.appendChild(box.firstChild);
 }
-function bprPick(sel) { var inp = sel.parentNode.querySelector('input'); if (!inp) return; inp.dataset.b = sel.value; if (sel.value) inp.focus(); }
-/* the rows as [brand id, value]; null (with a message) when a price has no brand, a brand is twice, or a value is wrong */
+function bprPick(sel) { var inp = sel.parentNode.querySelector('input[data-b]'); if (!inp) return; inp.dataset.b = sel.value; if (sel.value) inp.focus(); }
+/* the main price of each brand as [brand id, value], with every row in .rows; null (with a message) when something is wrong */
 function _bprRead(cls) {
-  var out = [], seen = Object.create(null), msg = '';
-  document.querySelectorAll('#mo-b .' + cls).forEach(function (el) {
+  var out = [], all = [], brands = Object.create(null), msg = '', models = _bprModels();
+  document.querySelectorAll((cls === 'cp-pr' ? '#pcopy .' : '#mo-b .') + cls).forEach(function (el) {
     var bid = el.dataset.b, v = SU.parsePrice(el.value), n = (gB(bid) || {}).n || 'a brand';
-    if (!bid) { if (v !== null) msg = 'Choose the brand for the price you typed.'; return; }
+    var codeEl = models && el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector('.bpr-code') : null;
+    var code = codeEl ? String(codeEl.value || '').trim() : '';
+    if (!bid) { if (v !== null || code) msg = 'Choose the brand for the price you typed.'; return; }
     if (v !== null && (isNaN(v) || v < 0)) { msg = 'Not a valid price for: ' + n; return; }
-    if (seen[bid]) { msg = n + ' is on two rows. Keep one.'; return; }
-    seen[bid] = 1; out.push([bid, v]);
+    if (/[<>"]/.test(code) || code.length > 80) { msg = 'Part code of ' + n + ': at most 80 characters, without < > or quotes.'; return; }
+    var b = brands[bid];
+    if (!b) { brands[bid] = { main: v, codes: Object.create(null) }; if (code) brands[bid].codes[code.toLowerCase()] = 1; out.push([bid, v]); all.push({ bid: bid, code: code, v: v }); return; }
+    if (!models) { msg = n + ' is on two rows. Keep one.'; return; }
+    if (v === null || v === 0) return;                                   // an empty extra row (or a model whose price was cleared) goes away
+    if (!code) { msg = n + ' is on two rows. Type the part code / model no / cat no on the second row.'; return; }
+    if (b.codes[code.toLowerCase()]) { msg = n + ' has the code ' + code + ' twice.'; return; }
+    if (b.main === null || b.main === 0) { msg = 'Type the price on the first ' + n + ' row.'; return; }
+    b.codes[code.toLowerCase()] = 1; all.push({ bid: bid, code: code, v: v });
   });
   if (msg) { toast(msg, 'warning'); return null; }
+  out.rows = all;
   return out;
 }
 function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
@@ -362,11 +426,15 @@ function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
   openDlg('Edit prices - ' + p.n,
     '<div class="mo-section"><div class="o_horizontal_separator">' + Safe.esc(p.n) + ' · ' + Safe.esc(p.cat || '') + ' · per ' + Safe.esc(p.unit || 'Nos') + '</div>' +
     (p.spec || p.size ? '<div class="pe-spec">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div>' : '') +
-    _bprBlock('ep-in', pid) + '</div>',
+    _bprBlock('ep-in', _bprRowsOf(p)) + '</div>',
     function () {
       var read = _bprRead('ep-in'); if (!read) return;
       var upd = Object.create(null);
       read.forEach(function (pr) { upd[pr[0]] = pr[1]; });
+      if (_srv() && MastersSrv.hasModels()) {
+        MastersSrv.saveRows(pid, read.rows).then(function () { closeMo(); toast('Prices updated for ' + p.n); go(PAGE === 'price' ? 'price' : 'pricelist'); }, function (e) { toast(Store.messageFor(e), 6000, 'danger'); });
+        return;
+      }
       if (_srv()) {
         MastersSrv.savePrices(Object.keys(upd).map(function (bid) { return { bid: bid, pid: pid, v: (upd[bid] === null || upd[bid] === 0) ? null : Math.round(upd[bid] * 100) / 100 }; }), 'the prices').then(function (ok2) {
           if (ok2) { closeMo(); toast('Prices updated for ' + p.n); go(PAGE === 'price' ? 'price' : 'pricelist'); }
@@ -374,58 +442,117 @@ function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
         return;
       }
       var ekeys = Object.keys(upd).map(function (bid) { return SU.priceKey(bid, pid); });
-      if (!commit(function () { Object.keys(upd).forEach(function (bid) { var k = SU.priceKey(bid, pid); if (upd[bid] === null || upd[bid] === 0) delete DB.prices[k]; else DB.prices[k] = Math.round(upd[bid] * 100) / 100; }); }, _priceSnap(ekeys), 'the prices')) return;
+      var undoRows = _priceSnap(ekeys), mv = _saveFields(p, ['codes', 'models']);
+      if (!commit(function () { Object.keys(upd).forEach(function (bid) { var k = SU.priceKey(bid, pid); if (upd[bid] === null || upd[bid] === 0) delete DB.prices[k]; else DB.prices[k] = Math.round(upd[bid] * 100) / 100; }); applyRows(p, read.rows); }, function () { undoRows(); _restoreFields(p, mv); }, 'the prices')) return;
       closeMo(); toast('Prices updated for ' + p.n); go(PAGE === 'price' ? 'price' : 'pricelist');
     }, { width: '480px' });
 }
+/* the fields of one product: used by the dialog ("np") and by the floating copy window ("cp") */
+function _prodFormHtml(pre, d, no, rows) {
+  var cats = _catsAll(), nc = pre + '-newcat';
+  return '<div class="mo-field-group">' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Product No.</span><div class="mo-field-val"><span class="pno">' + Safe.esc(no || 'New number on Save') + '</span></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="' + pre + '-name" aria-label="Name" value="' + Safe.esc(d.n || '') + '" placeholder="Product name"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span><div class="mo-field-val"><select id="' + pre + '-cat" aria-label="Category" data-new="' + nc + '" onchange="prodCatPick(this)"><option value="">Select…</option>' + cats.map(function (c) { return '<option' + (d.cat && _same(d.cat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '<option value="__new__">+ New category</option></select> <input id="' + nc + '" aria-label="New category" placeholder="New category name" style="margin-top:4px;display:none"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Technical Specification</span><div class="mo-field-val"><input id="' + pre + '-spec" aria-label="Technical Specification" value="' + Safe.esc(d.spec || '') + '" placeholder="Technical specification"></div></div>' +
+    '<div class="mo-field-row"><span class="mo-field-lbl">Unit</span><div class="mo-field-val"><select id="' + pre + '-unit" aria-label="Unit">' + DB.units.map(function (u) { return '<option' + ((d.unit || 'Nos') === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></div></div>' +
+  '</div><div class="o_horizontal_separator" style="margin-top:14px">Brand prices (₹ per unit) - optional</div>' + _bprBlock(pre + '-pr', rows);
+}
+function prodCatPick(sel) { var n = document.getElementById(sel.dataset.new); if (n && n.style) n.style.display = sel.value === '__new__' ? '' : 'none'; }
+function _prodField(pre, key) { var el = document.getElementById(pre + '-' + key); return el ? String(el.value || '') : ''; }
+/* check and save what a product form holds; p = the product being changed, null = a new one. done() runs after a successful save */
+function _prodSubmit(p, pre, size, retry, done) {
+  var name = _prodField(pre, 'name').trim();
+  var picked = _prodField(pre, 'cat');
+  var cat = picked && picked !== '__new__' ? picked : _prodField(pre, 'newcat').trim();
+  if (!name || !cat) { toast(!name && !cat ? 'Type the product name and choose a category.' : !name ? 'Type the product name.' : 'Choose a category, or type the new category name.', 'warning'); return; }
+  if (SU.nameExists(DB.products, name, p ? p.id : null)) { toast('A product named ' + SU.qt(name) + ' already exists. Give this one its own name.', 'warning'); return; }
+  var prices = _bprRead(pre + '-pr'); if (!prices) return;
+  var catKnown = _catsAll().filter(function (c) { return String(c).toLowerCase() === cat.toLowerCase(); })[0];     // "ac protection" is the existing "AC Protection"
+  var newCat = !catKnown; if (catKnown) cat = catKnown;
+  var spec = _prodField(pre, 'spec').trim(), unit = _prodField(pre, 'unit');
+  if (typeof Similar !== 'undefined') {
+    if (newCat && Similar.blocks('cat', cat, {})) return;
+    if (!Similar.allow('product', name, { orig: p, rec: { size: size, spec: spec } }, retry)) return;
+  }
+  if (_srv()) {                                   // product first, then its prices (two calls: the message says which one failed)
+    MastersSrv.saveProduct(p, { n: name, cat: cat, spec: spec, size: size, unit: unit }, prices).then(function (r) {
+      if (r.ok || r.savedProduct) {
+        toast(r.ok ? (p ? 'Updated: ' : 'Added: ') + name : (p ? 'Updated' : 'Added') + ' ' + name + ', but its prices were NOT saved.', r.ok ? 'success' : 'warning');
+        done();
+      }
+    });
+    return;
+  }
+  var taken = {}; DB.products.forEach(function (x) { taken[x.id] = 1; });
+  var prod = p || { id: SU.genId('p', taken), n: name, cat: cat, spec: spec, size: size, unit: unit, on: 1 };
+  var sv = p ? _saveFields(p, ['n', 'cat', 'spec', 'size', 'unit', 'codes', 'models']) : null, pcBefore = DB.product_cats.slice();
+  var pkeys = prices.map(function (pr) { return SU.priceKey(pr[0], prod.id); });
+  var undoPrices = _priceSnap(pkeys);
+  if (!commit(function () {
+    if (newCat) DB.product_cats.push(cat);
+    if (p) { prod.n = name; prod.cat = cat; prod.spec = spec; prod.size = size; prod.unit = unit; } else DB.products.push(prod);
+    prices.forEach(function (pr) { var k = SU.priceKey(pr[0], prod.id); if (pr[1] === null || pr[1] === 0) { if (p) delete DB.prices[k]; } else DB.prices[k] = Math.round(pr[1] * 100) / 100; });
+    applyRows(prod, prices.rows || []);
+  }, function () {
+    DB.product_cats = pcBefore; undoPrices();
+    if (p) _restoreFields(p, sv); else DB.products = DB.products.filter(function (x) { return x !== prod; });
+  }, 'the product')) return;
+  toast((p ? 'Updated: ' : 'Added: ') + name); done();
+}
 function openAddProductMo(existingId) { if (!_need('edit_masters')) return;
-  var p = existingId ? gPr(existingId) : null, cats = _catsAll();
+  var p = existingId ? gPr(existingId) : null;
+  prodCopyClose();
   openDlg(p ? 'Edit product: ' + p.n : 'Add Product',
-    '<div class="mo-section"><div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="np-name" value="' + (p ? Safe.esc(p.n) : '') + '" placeholder="Product name"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span><div class="mo-field-val"><select id="np-cat" aria-label="Category" onchange="var n=document.getElementById(\'np-newcat\');if(n&&n.style)n.style.display=this.value===\'__new__\'?\'\':\'none\'"><option value="">Select…</option>' + cats.map(function (c) { return '<option' + (p && _same(p.cat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '<option value="__new__">+ New category</option></select> <input id="np-newcat" aria-label="New category" placeholder="New category name" style="margin-top:4px;display:none"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Technical Specification</span><div class="mo-field-val"><input id="np-spec" value="' + (p ? Safe.esc(p.spec || '') : '') + '" placeholder="Technical specification"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Unit</span><div class="mo-field-val"><select id="np-unit" aria-label="Unit">' + DB.units.map(function (u) { return '<option' + ((p ? p.unit : 'Nos') === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></div></div>' +
-    '</div><div class="o_horizontal_separator" style="margin-top:14px">Brand prices (₹ per unit) - optional</div>' + _bprBlock('np-pr', p ? p.id : null) + '</div>',
+    '<div class="mo-section">' + _prodFormHtml('np', p || {}, p ? productNo(p) : '', _bprRowsOf(p)) +
+    '<div class="pcopy-bar"><button type="button" class="btn btn-secondary" data-id="' + Safe.esc(p ? p.id : '') + '" onclick="prodCopyOpen(this.dataset.id)">Copy as new product</button></div></div>',
     function okProduct() {
-      var name = document.getElementById('np-name').value.trim();
-      var picked = document.getElementById('np-cat').value;
-      var cat = picked && picked !== '__new__' ? picked : (document.getElementById('np-newcat').value || '').trim();
-      if (!name || !cat) { toast(!name && !cat ? 'Type the product name and choose a category.' : !name ? 'Type the product name.' : 'Choose a category, or type the new category name.', 'warning'); return; }
-      if (SU.nameExists(DB.products, name, p ? p.id : null)) { toast('A product named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
-      var prices = _bprRead('np-pr'); if (!prices) return;
-      var catKnown = _catsAll().filter(function (c) { return String(c).toLowerCase() === cat.toLowerCase(); })[0];     // "ac protection" is the existing "AC Protection"
-      var newCat = !catKnown; if (catKnown) cat = catKnown;
-      var spec = document.getElementById('np-spec').value.trim(), size = p ? (p.size || '') : '', unit = document.getElementById('np-unit').value;
-      if (typeof Similar !== 'undefined') {
-        if (newCat && Similar.blocks('cat', cat, {})) return;
-        if (!Similar.allow('product', name, { orig: p, rec: { size: size, spec: spec } }, okProduct)) return;
-      }
-      if (_srv()) {                                   // product first, then its prices (two calls: the message says which one failed)
-        MastersSrv.saveProduct(p, { n: name, cat: cat, spec: spec, size: size, unit: unit }, prices).then(function (r) {
-          if (r.ok || r.savedProduct) {
-            closeMo();
-            toast(r.ok ? (existingId ? 'Updated: ' : 'Added: ') + name : (existingId ? 'Updated' : 'Added') + ' ' + name + ', but its prices were NOT saved.', r.ok ? 'success' : 'warning');
-            go(PAGE);
-          }
-        });
-        return;
-      }
-      var taken = {}; DB.products.forEach(function (x) { taken[x.id] = 1; });
-      var prod = p || { id: SU.genId('p', taken), n: name, cat: cat, spec: spec, size: size, unit: unit, on: 1 };
-      var sv = p ? _saveFields(p, ['n', 'cat', 'spec', 'size', 'unit']) : null, pcBefore = DB.product_cats.slice();
-      var pkeys = prices.map(function (pr) { return SU.priceKey(pr[0], prod.id); });
-      var undoPrices = _priceSnap(pkeys);
-      if (!commit(function () {
-        if (newCat) DB.product_cats.push(cat);
-        if (p) { prod.n = name; prod.cat = cat; prod.spec = spec; prod.size = size; prod.unit = unit; } else DB.products.push(prod);
-        prices.forEach(function (pr) { var k = SU.priceKey(pr[0], prod.id); if (pr[1] === null || pr[1] === 0) { if (p) delete DB.prices[k]; } else DB.prices[k] = Math.round(pr[1] * 100) / 100; });
-      }, function () {
-        DB.product_cats = pcBefore; undoPrices();
-        if (p) _restoreFields(p, sv); else DB.products = DB.products.filter(function (x) { return x !== prod; });
-      }, 'the product')) return;
-      closeMo(); toast((existingId ? 'Updated: ' : 'Added: ') + name); go(PAGE);
-    }, { width: '640px' });
+      _prodSubmit(p, 'np', p ? (p.size || '') : '', okProduct, function () { closeMo(); go(PAGE); });
+    }, { width: '680px' });
+}
+/* ── copy as a new product: a small window over the one that is open; everything is copied, change what differs ── */
+var _pcopySize = '';
+function prodCopyOpen(srcId) { if (!_need('edit_masters')) return;
+  var ov = document.getElementById('mo'); if (!ov) return;
+  var src = srcId ? gPr(srcId) : null;
+  var picked = _prodField('np', 'cat');
+  var d = { n: _prodField('np', 'name').trim(), cat: picked && picked !== '__new__' ? picked : '', spec: _prodField('np', 'spec'), unit: _prodField('np', 'unit') };
+  var read = _bprRead('np-pr'); if (!read) return;
+  var rows = (read.rows || read.map(function (pr) { return { bid: pr[0], code: '', v: pr[1] }; })).filter(function (r) { return r.v !== null; });
+  if (d.n) d.n += ' (copy)';
+  _pcopySize = src ? (src.size || '') : '';
+  prodCopyClose();
+  var box = document.createElement('div');
+  box.id = 'pcopy'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Copy as new product');
+  box.innerHTML = Safe.raw('<div class="pcopy-h" id="pcopy-h"><h3 class="pcopy-t">Copy: new product</h3><button type="button" class="mo-close" aria-label="Close the copy" onclick="prodCopyClose()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>' +
+    '<div class="pcopy-b">' + _prodFormHtml('cp', d, '', rows) + '</div>' +
+    '<div class="pcopy-f"><button type="button" class="btn btn-secondary" onclick="prodCopyClose()">Cancel</button><button type="button" class="btn btn-secondary" id="cp-save" onclick="prodCopySave()">Save copy</button></div>');
+  ov.appendChild(box);
+  box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); prodCopyClose(); } });
+  _prodCopyDrag(box);
+  var f = document.getElementById('cp-name'); if (f && f.focus) f.focus();
+}
+function prodCopySave() {
+  _prodSubmit(null, 'cp', _pcopySize, prodCopySave, function () { prodCopyClose(); if (PAGE === 'pricelist') plRefresh(); });
+}
+function prodCopyClose() {
+  var box = document.getElementById('pcopy');
+  if (box && box.parentNode) box.parentNode.removeChild(box);
+}
+/* the title bar moves the window */
+function _prodCopyDrag(box) {
+  var bar = box.querySelector && box.querySelector('.pcopy-h'); if (!bar || !bar.addEventListener) return;
+  bar.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('button')) return;
+    var r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    function move(ev) {
+      box.style.left = Math.max(0, Math.min(window.innerWidth - box.offsetWidth, ev.clientX - dx)) + 'px';
+      box.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px';
+      box.style.right = 'auto'; box.style.bottom = 'auto';
+    }
+    function up() { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); }
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
 }
 
 /* ── saved pricelists ───────────────────────────────────────────── */

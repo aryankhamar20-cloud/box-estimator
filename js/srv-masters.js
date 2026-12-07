@@ -130,6 +130,23 @@
     (cells || []).forEach(function (c) { var v = Number(c.unit_cost); if (isFinite(v)) m[sid(c.brand_id) + '_' + sid(c.product_id)] = v; });
     return m;
   }
+  /* the part code of each main price and the extra model-wise prices sit on the product */
+  function modelsInto(cells, models) {
+    var byId = Object.create(null);
+    DB.products.forEach(function (p) { p.codes = {}; p.models = []; byId[p.id] = p; });
+    (cells || []).forEach(function (c) { var p = byId[sid(c.product_id)]; if (p && c.part_code) p.codes[sid(c.brand_id)] = String(c.part_code); });
+    (models || []).forEach(function (m) { var p = byId[sid(m.product_id)], v = Number(m.unit_cost); if (p && isFinite(v)) p.models.push({ bid: sid(m.brand_id), code: String(m.part_code), v: v }); });
+  }
+  MS.hasModels = function () { return ST.hasModels === true; };
+  /* rows = [{bid, code, v}] of ONE product, in screen order: per brand the first row is its main price, the rest are models */
+  MS.saveRows = function (pid, rows) {
+    var body = { rows: rows.map(function (r) { return { brand_id: nid(r.bid), part_code: r.code || '', unit_cost: r.v === null || r.v === 0 ? null : r2(r.v) }; }) };
+    return Store.action('products', pid, 'price-rows', body, { method: 'PUT', quiet: true }).then(function () {
+      var p = find(DB.products, pid); if (p) applyRows(p, rows);
+      if (typeof _persistSeq === 'number') _persistSeq++;
+      return true;
+    });
+  };
   function sellFromCells(cells) {
     var m = {};
     (cells || []).forEach(function (c) { var v = Number(c.sell_rate); if (isFinite(v)) m[sid(c.brand_id) + '_' + sid(c.product_id)] = v; });
@@ -363,6 +380,8 @@
     DB.pricelists = d.pls.map(function (r) { return pricelistFrom(r); });
     if (costRole()) { DB.prices = pricesFromCells(d.prices); DB.sellPrices = {}; }
     else { DB.prices = {}; DB.sellPrices = sellFromCells(d.prices); }
+    ST.hasModels = Array.isArray(d.models);
+    if (ST.hasModels) modelsInto(d.prices, d.models);
     ST.settings = clone(d.settings); ST.settingsCid = String(Store.session.activeCompanyId);
     if (Store.boot) Store.boot.settings = clone(d.settings);
     if (typeof _persistSeq === 'number') _persistSeq++;
@@ -373,10 +392,11 @@
     var cost = costRole();
     return Promise.all([
       Store.list('units'), Store.list('categories'), Store.list('bomGroups'), Store.list('brands'), Store.list('products'), Store.list('bomTemplates'), Store.list('pricelists'),
-      Store.get('settings'), cost ? Store.list('prices') : Store.list('sellPrices')
+      Store.get('settings'), cost ? Store.list('prices') : Store.list('sellPrices'),
+      cost ? Store.list('priceModels', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }) : null      /* null: not there yet, the screens hide it */
     ]).then(function (r) {
       if (seq !== ST.loadSeq || String(Store.session && Store.session.activeCompanyId) !== String(cid)) return;      /* a newer load or a company switch overtook this one */
-      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows });
+      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9] });
       fillCO(ST.settings); loadUi();
       ST.loaded = (ST.loaded || 0) + 1;                                  /* tests and the screens can tell that a load finished */
       return MS.loadLogo();
@@ -545,9 +565,13 @@
         stage = 'prices';
         var rec = p || created, ops = [];
         (prices || []).forEach(function (pr) { if (pr[1] === null || pr[1] === 0) { if (p) ops.push({ bid: pr[0], pid: rec.id, v: null }); } else ops.push({ bid: pr[0], pid: rec.id, v: r2(pr[1]) }); });
+        if (MS.hasModels() && prices && prices.rows) {
+          var rows = p ? prices.rows : prices.rows.filter(function (r) { return r.v !== null && r.v !== 0; });
+          return rows.length ? MS.saveRows(rec.id, rows) : true;
+        }
         return ops.length ? MS.setCells(ops).then(function (r) { if (!r.ok) throw r.error; return true; }) : true;
       });
-    }).then(function () { return { ok: true }; }, function (e) {
+    }).then(function () { return { ok: true, id: (p || created || {}).id }; }, function (e) {
       fail(e, { form: stage === 'product' });
       return { ok: false, savedProduct: stage === 'prices', error: e };
     });

@@ -1,6 +1,7 @@
 'use strict';
 /* prices-pricelists plugin: the price matrix, sell prices and pricelists.
  *   GET prices (cost roles) . PUT prices {cells:[{brand_id,product_id,unit_cost|null}]} (cost roles, <= 1000 cells, all or nothing)
+ *   GET price-models (cost roles) . PUT products/{id}/price-rows {rows:[{brand_id,part_code,unit_cost|null}]} (cost roles, <= 200 rows, all or nothing)
  *   GET sell-prices[?pricelist_id=] (database computes cost x (1 + default markup), the pricelist first)
  *   GET pricelists . GET pricelists/{id} (prices for cost roles only) . POST pricelists (copy_from_matrix) . PATCH pricelists/{id} (lock)
  *   PUT pricelists/{id}/prices . PUT pricelists/{id}/assignments {customer_ids} . DELETE pricelists/{id} (409 when a quote used it)
@@ -53,10 +54,15 @@ module.exports.register = function register(api) {
     var T0 = api.T0;
     bucket.prices = isNew ? [] : [{ brand_id: 1, product_id: 1, unit_cost: 210, updated_at: T0 }, { brand_id: 1, product_id: 2, unit_cost: 940, updated_at: T0 }, { brand_id: 2, product_id: 3, unit_cost: 38.5, updated_at: T0 }];
     bucket.pricelists = [];
+    bucket.priceModels = [];          /* [{id, brand_id, product_id, part_code, unit_cost, is_active}] */
   });
 
   /* ---- the matrix ---- */
-  route('GET', 'prices', function (c) { needCost(c); return clone(data(c).prices.slice().sort(function (a, b) { return (a.product_id - b.product_id) || (a.brand_id - b.brand_id); })); });
+  route('GET', 'prices', function (c) {
+    needCost(c);
+    return data(c).prices.slice().sort(function (a, b) { return (a.product_id - b.product_id) || (a.brand_id - b.brand_id); })
+      .map(function (p) { return { brand_id: p.brand_id, product_id: p.product_id, unit_cost: p.unit_cost, updated_at: p.updated_at, part_code: p.part_code || '' }; });
+  });
   route('GET', 'sell-prices', function (c) {
     needUser(c);
     var id = null;
@@ -94,6 +100,60 @@ module.exports.register = function register(api) {
     needCost(c);
     var out = applyCells(c, c.body, data(c).prices);
     api.audit(c, 'update_prices', 'prices', '', { set: out.saved, cleared: out.cleared });
+    return out;
+  });
+
+  /* ---- model-wise prices (rules of save_product_rows() in db/migrations/20261208100000) ---- */
+  route('GET', 'price-models', function (c) {
+    needCost(c);
+    return data(c).priceModels.filter(function (m) { return m.is_active; }).sort(function (a, b) { return a.id - b.id; })
+      .map(function (m) { return { brand_id: m.brand_id, product_id: m.product_id, part_code: m.part_code, unit_cost: m.unit_cost }; });
+  });
+  function partCode(v, name) {
+    if (v === null || v === undefined) return '';
+    if (typeof v !== 'string') throw bad('Part code must be text', field(name, 'Text.'));
+    var s = v.trim();
+    if (s.length > 80 || /[<>"\x00-\x1F\x7F]/.test(s)) throw bad('A part code can have at most 80 characters and no < > or " characters.', field(name, 'At most 80 characters, no < > "'));
+    return s;
+  }
+  route('PUT', 'products/{id}/price-rows', function (c, params) {
+    needCost(c); checkKeys(c.body, ['rows']);
+    var d = data(c), rows = c.body.rows;
+    if (!Array.isArray(rows) || rows.length > 200) throw bad('Send a list of at most 200 price rows.', field('rows', 'A list of at most 200 rows.'));
+    var pid = posId(params.id, 'product');
+    if (!byId(d.products, pid)) throw notFound('That product does not exist.');
+    var first = {}, codes = {}, mains = [], models = [];
+    rows.forEach(function (row, i) {
+      if (!api.isObj(row)) throw bad('Each price row must be an object');
+      checkKeys(row, ['brand_id', 'part_code', 'unit_cost']);
+      var b = posId(row.brand_id, 'rows[' + i + '].brand_id'), code = partCode(row.part_code, 'rows[' + i + '].part_code');
+      var v = row.unit_cost === null || row.unit_cost === undefined ? null : money(row.unit_cost, 'rows[' + i + '].unit_cost');
+      if (!byId(d.brands, b)) throw conflict('A brand in the list does not exist.', 'unknown');
+      var key = b + ':' + code.toLowerCase();
+      if (code) { if (codes[key]) throw bad('The same part code appears twice for one brand.'); codes[key] = 1; }
+      if (!first[b]) { first[b] = { priced: v !== null }; mains.push({ b: b, code: code, v: v }); return; }
+      if (!first[b].priced) throw bad('Give the first row of a brand a price before you add more part codes for it.');
+      if (!code) throw bad('Enter a part code on every extra row of a brand.');
+      if (v === null) throw bad('Enter a price on every extra row of a brand.');
+      models.push({ b: b, code: code, v: v });
+    });
+    var saved = 0, cleared = 0, now = stampNow();
+    mains.forEach(function (x) {
+      var i = d.prices.findIndex(function (r) { return r.brand_id === x.b && r.product_id === pid; });
+      api.get('priceHistoryAdd')(c, x.b, pid, i >= 0 ? d.prices[i].unit_cost : null, x.v);
+      if (x.v === null) { if (i >= 0) { d.prices.splice(i, 1); cleared++; } return; }
+      if (i < 0) d.prices.push({ brand_id: x.b, product_id: pid, unit_cost: x.v, part_code: x.code, updated_at: now });
+      else if (d.prices[i].unit_cost !== x.v || (d.prices[i].part_code || '') !== x.code) { d.prices[i].unit_cost = x.v; d.prices[i].part_code = x.code; d.prices[i].updated_at = now; }
+      saved++;
+    });
+    d.priceModels.forEach(function (m) { if (m.product_id === pid && first[m.brand_id]) m.is_active = false; });          /* the ones sent again come back below */
+    models.forEach(function (x) {
+      var m = d.priceModels.filter(function (r) { return r.product_id === pid && r.brand_id === x.b && r.part_code.toLowerCase() === x.code.toLowerCase(); })[0];
+      if (!m) d.priceModels.push(m = { id: nextId(c, 'priceModels'), brand_id: x.b, product_id: pid });
+      m.part_code = x.code; m.unit_cost = x.v; m.is_active = true;
+    });
+    var out = { saved: saved, cleared: cleared, models: models.length };
+    api.audit(c, 'update_prices', 'products', pid, out);
     return out;
   });
 

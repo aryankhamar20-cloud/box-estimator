@@ -1475,10 +1475,10 @@ function go(pg) {
   _bcPush(pg, _bcLabel);
   if(typeof _trackRecent==='function') _trackRecent(pg, _bcLabel);
   document.querySelectorAll('.sni,.ni').forEach(n => n.classList.remove('on'));
-  const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg));
+  const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
   if (ni) ni.classList.add('on');
 
-  const [t, s] = _isBoms ? ['BOM Templates', 'Ready box templates'] : META[pg] || [pg, ''];
+  const [t, s] = _isBoms ? ['BOM Templates', 'Ready box templates'] : pg === 'price' ? ['Price List', META.price[1]] : META[pg] || [pg, ''];
   var _tw=document.getElementById('tbar-wrap');
   var _tbt=document.getElementById('tbt'); if(_tbt) _tbt.textContent = t;
   var _tbs=document.getElementById('tbs'); if(_tbs) _tbs.textContent = s;
@@ -2497,6 +2497,7 @@ function setMoSize(size) {
 }
 function closeMo() {
   document.getElementById('mo').classList.remove('on');
+  if (typeof prodCopyClose === 'function') prodCopyClose();
   if (window._moReset) window._moReset();
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');

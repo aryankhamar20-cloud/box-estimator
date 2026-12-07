@@ -19,6 +19,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * The prototype's string ids (thelex, dc_spd ...) survive as `code`.
  * Price Manager (migration 20261207100000): GET price-history and products.price_volatile, cost roles only. Until that SQL is
  * applied the product routes behave as before and price-history answers an empty list with `setup_needed: true`.
+ * Model-wise prices (migration 20261208100000): prices.part_code, GET price-models, PUT products/{id}/price-rows, cost roles only.
  */
 
 return function (Router $r): void {
@@ -200,11 +201,52 @@ return function (Router $r): void {
     });
 
     // ── Price matrix (cost side: admin/manager only, by RLS and by Guard) ───
+    // part_code: until its SQL is applied the read is sent once more without it.
     $r->get('prices', function (array $params): void {
         Guard::requireCost();
-        Http::json(Supabase::selectAll('prices', [
-            'company_id' => 'eq.' . Guard::companyId(), 'select' => 'brand_id,product_id,unit_cost,updated_at', 'order' => 'product_id.asc,brand_id.asc',
-        ], Session::token()));
+        $filters = ['company_id' => 'eq.' . Guard::companyId(), 'order' => 'product_id.asc,brand_id.asc'];
+        $read = static fn (string $cols): array => Supabase::selectAll('prices', $filters + ['select' => $cols], Session::token());
+        try {
+            Http::json($read('brand_id,product_id,unit_cost,updated_at,part_code'));
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'part_code')) { throw $e; }
+            Http::json($read('brand_id,product_id,unit_cost,updated_at'));
+        }
+    });
+
+    // ── Model-wise prices (migration 20261208100000): the further part codes of a brand x product, cost side ───
+    // GET price-models: active only. While the SQL is not applied it answers an ERROR, never an empty list: the screen then hides the feature.
+    $r->get('price-models', function (array $params): void {
+        Guard::requireCost();
+        try {
+            Http::json(Supabase::selectAll('price_models', [
+                'company_id' => 'eq.' . Guard::companyId(), 'is_active' => 'eq.true', 'select' => 'brand_id,product_id,part_code,unit_cost', 'order' => 'id.asc',
+            ], Session::token()));
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'price_models')) { throw $e; }
+            throw new InvalidArgumentException('Model-wise prices cannot be used yet: the database update for them has not been applied. Ask an administrator.');
+        }
+    });
+
+    // PUT products/{id}/price-rows {rows:[{brand_id, part_code, unit_cost|null}]} in screen order. Per brand the first row is the main
+    // price, the rest are models; the rules are in rpc save_product_rows (one transaction). audit: db (prices, price_models triggers) + api
+    $r->put('products/{id}/price-rows', function (array $params): void {
+        Guard::requireCost();
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Product');
+        $body = Http::body();
+        V::only($body, ['rows']);
+        $rows = V::priceRows($body['rows'] ?? null);
+        try {
+            $done = Supabase::rpcJson('save_product_rows', ['p_company' => $company, 'p_product' => $id, 'p_rows' => $rows], Session::token());
+        } catch (DatabaseError $e) {
+            if (!in_array($e->sqlstate, ['PGRST202', '42883'], true) || !str_contains($e->dbMessage, 'save_product_rows')) { throw $e; }
+            throw new InvalidArgumentException('Model-wise prices cannot be saved yet: the database update for them has not been applied. Nothing was saved. Ask an administrator.');
+        }
+        $out = ['saved' => (int) ($done['saved'] ?? 0), 'cleared' => (int) ($done['cleared'] ?? 0), 'models' => (int) ($done['models'] ?? 0)];
+        Audit::record('update_prices', 'products', $id, $out);
+        Http::json($out);
     });
 
     // Sell rates for everyone (no cost): {brand_id, product_id, sell_rate}; ?pricelist_id= applies that pricelist first.

@@ -256,7 +256,7 @@ function rPrice() {
         ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></label>',
       'pmClearFilters()') +
     '<span id="pmx-warn">' + _pmWarnHtml() + '</span>' +
-    '<span id="px-save" role="status" class="tx-xs tx-m"></span>') +
+    '<span id="px-save" role="status" class="tx-xs tx-m"></span>' + (typeof _plViewSeg === 'function' ? _plViewSeg('matrix') : '')) +
     '<div class="tx-sm tx-m mb2" title="₹ and commas are fine. Clear a box to remove the price. A block copied from Excel can be pasted to fill several boxes.">Price (₹ per unit) of each product, brand wise. Type in a box to add or change it. Yellow box = used in a box template but no price yet.</div>' +
     '<div id="pmx-body">' + _pmBodyHtml() + '</div>' +
     '<div class="lh-count" id="pmx-stats">' + _pmStatsHtml() + '</div>';

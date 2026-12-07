@@ -26,7 +26,7 @@ declare(strict_types=1);
 const ANON = 'test-anon-key';
 const SERVICE = 'test-service-key';
 const COST_TABLES = ['prices', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
-                     'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'v_invoices', 'invoice_payments', 'price_history'];
+                     'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'v_invoices', 'invoice_payments', 'price_history', 'price_models'];
 const MANAGE_WRITE = ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'bom_template_items',
                       'bom_template_item_costs', 'pricelists', 'pricelist_prices', 'pricelist_assignments', 'company_cost_settings',
                       'purchase_orders', 'po_items', 'invoices', 'invoice_payments'];
@@ -568,6 +568,18 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 $s['tables'][$tbl][] = $row; $saved++;
             }
             return ['saved' => $saved, 'cleared' => $cleared];
+        case 'save_product_rows':      // shape only: the rules between rows are tested on the real SQL (db/tests/src/07_price_models.sql)
+            need_writable($who, (int) $a['p_company']);
+            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change prices.'); }
+            $prod = find_row($s, 'products', (int) $a['p_product']);
+            if ($prod === null || $prod['company_id'] !== (int) $a['p_company']) { throw pt(404, 'PT404', 'That product does not exist.'); }
+            $seen = []; $saved = 0; $cleared = 0; $models = 0;
+            foreach ($a['p_rows'] as $row) {
+                if (isset($seen[$row['brand_id']])) { $models++; continue; }
+                $seen[$row['brand_id']] = true;
+                if ($row['unit_cost'] === null) { $cleared++; } else { $saved++; }
+            }
+            return ['saved' => $saved, 'cleared' => $cleared, 'models' => $models];
         case 'delete_master':
             need_writable($who, (int) $a['p_company']);
             if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change this.'); }

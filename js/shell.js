@@ -40,7 +40,6 @@
     { id: 'quotes',    name: 'Quotes',      run: function () { go('quotes'); } },
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Product Orders',        run: function () { go('purchase'); } },
-    { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
     { id: 'masters',   name: 'Master Table', run: function () { openMasterTable(); } },
     { id: 'boms',      name: 'BOM Templates',   run: function () { openBomTemplates(); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },

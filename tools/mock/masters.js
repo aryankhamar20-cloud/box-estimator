@@ -121,6 +121,7 @@ module.exports.register = function register(api) {
   function dropPrices(c, key, id) {
     var d = data(c);
     d.prices = d.prices.filter(function (p) { return p[key] !== id; });
+    d.priceModels = d.priceModels.filter(function (p) { return p[key] !== id; });          /* the database cascades */
     api.list(c, 'pricelists').forEach(function (pl) { if (Array.isArray(pl.prices)) pl.prices = pl.prices.filter(function (p) { return p[key] !== id; }); });
   }
   function crud(name, kind, allowed, build, key) {
