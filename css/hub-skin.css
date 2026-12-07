@@ -1104,17 +1104,21 @@ details.adv > summary { display: none; }
 @keyframes wz-nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { #cnt .wz-more svg { animation: none; } }
 @media print { #cnt .wz-more-w { display: none; } }
-/* owner 2026-12-07: frequent prices on top of the dashboard, changed there */
+/* owner 2026-12-07: frequent prices under the quote pipeline, closed until clicked, one box per product */
 #cnt #dash-freq .card-hdr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#cnt .dfq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 12px; }
+#cnt .dfq-fold { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; min-height: 32px; }
+#cnt .dfq-fold svg { transform: rotate(-90deg); transition: transform .15s ease; }
+#cnt .dfq-fold[aria-expanded="true"] svg { transform: none; }
+#cnt .dfq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; padding: 10px 12px; align-items: start; }
 #cnt .dfq-item { border: 1px solid var(--hs-sep); border-radius: 10px; padding: 8px 10px; min-width: 0; }
-#cnt .dfq-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cnt .dfq-pw { display: flex; align-items: center; gap: 6px; margin-block: 4px; }
-#cnt input.dfq-price { width: 100%; min-width: 0; flex: 1 1 auto; text-align: right; font-weight: 600; }
-#cnt .dfq-state { min-height: 20px; }
+#cnt .dfq-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+#cnt .dfq-pw { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+#cnt .dfq-brand { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cnt .dfq-pw input.dfq-price { flex: 0 0 92px; width: 92px; min-width: 0; text-align: right; font-weight: 600; }
+#cnt .dfq-state { flex: 0 0 auto; }
+#cnt .dfq-state:empty { display: none; }
 #cnt .dfq-more { margin: 0 12px 10px; }
-@media screen and (max-width: 767.98px) { #cnt .dfq-grid { grid-template-columns: 1fr 1fr; } }
-@media screen and (max-width: 419.98px) { #cnt .dfq-grid { grid-template-columns: 1fr; } }
+@media screen and (max-width: 767.98px) { #cnt .dfq-grid { grid-template-columns: 1fr; } }
 /* owner 2026-12-07: a product of the Price List opens its analytics and log */
 #cnt .pl-hist { text-align: left; font-weight: 500; color: inherit; }
 #cnt .pl-hist:hover { color: #0071e3; text-decoration: underline; }
@@ -1126,5 +1130,9 @@ details.adv > summary { display: none; }
 .mo-bx .pd-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mo-bx .pd-line select { width: auto; min-width: 150px; }
 .mo-bx #prm-prod canvas { width: 100%; }
-#cnt .dfq-pw > span { flex: 0 0 auto; white-space: nowrap; }
-#cnt .dfq-pw input.dfq-price { width: 0; }
+/* the whole title row opens and closes; Price Manager keeps its own click */
+#cnt #dash-freq .card-hdr { position: relative; }
+#cnt #dash-freq .card-hdr:has(.dfq-fold):hover { background: rgba(0,0,0,.03); }
+#cnt #dash-freq .card-hdr h2, #cnt #dash-freq .dfq-fold { position: static; }
+#cnt #dash-freq .dfq-fold::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+#cnt #dash-freq .card-hdr .btn { position: relative; z-index: 1; }

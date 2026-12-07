@@ -503,8 +503,8 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   }
   save();
 }
-/* ── Dashboard card: the frequent prices up front, changed right there (same save as above) ── */
-var PRM_DASH = 8, prmDashAll = false;
+/* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
+var PRM_DASH = 8, prmDashAll = false, prmDashShown = false;
 function _prmOnDash() { return typeof PAGE === 'string' && PAGE === 'dash' && _prmAllowed(); }
 function _prmDashRows() {
   var brands = _prmBrands(), out = [];
@@ -514,47 +514,74 @@ function _prmDashRows() {
   });
   return out;
 }
+/* the rows come product by product: one box per product */
+function _prmDashGroups(rows) {
+  var out = [];
+  rows.forEach(function (r) { var g = out[out.length - 1]; if (!g || g.p !== r.p) out.push(g = { p: r.p, rows: [] }); g.rows.push(r); });
+  return prmDashAll ? out : out.slice(0, PRM_DASH);
+}
 function _prmDashState(info, k) {
   if (!info.known) return '';
-  if (info.today[k]) return '<span class="badge badge-success">Updated today</span>';
+  if (info.today[k]) return '<span class="badge badge-success">Today</span>';
   var h = info.last[k];
-  return '<span class="badge badge-warning">Not today</span>' + (h ? ' <span class="tx-xs tx-m">' + Safe.esc(_prmWhen(h.changed_at)) + '</span>' : '');
+  return '<span class="badge badge-warning" title="' + Safe.esc(h ? 'Last change ' + _prmWhen(h.changed_at) : 'Not changed today') + '">Not today</span>';
 }
 function _prmDashCount(info, rows) {
-  if (!info.known) return '';
+  var names = Object.create(null); rows.forEach(function (r) { names[r.p.id] = 1; });
+  var p = Object.keys(names).length, text = p + (p === 1 ? ' product' : ' products');
+  if (!info.known) return text;
   var n = rows.filter(function (r) { return !info.today[r.k]; }).length;
-  return n ? n + ' not updated today' : 'All updated today';
+  return text + (n ? ' · ' + n + ' not updated today' : ' · all updated today');
+}
+function _prmDashBody() {
+  var rows = _prmDashRows(), info = _prmLatest(), canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
+  var total = 0, seen = null; rows.forEach(function (r) { if (r.p !== seen) { total++; seen = r.p; } });
+  var i = 0;
+  return '<div class="dfq-grid">' + _prmDashGroups(rows).map(function (g) {
+    var unit = g.p.unit || 'Nos';
+    return '<div class="dfq-item"><div class="dfq-name" title="' + Safe.esc(g.p.n) + '">' + Safe.esc(g.p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></div>' +
+      g.rows.map(function (r) {
+        return '<div class="dfq-pw"><span class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</span>' +
+          '<input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
+          ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)">' +
+          '<span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></div>';
+      }).join('') + '</div>';
+  }).join('') + '</div>' +
+    (total > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + total + ' products') + '</button>' : '');
 }
 function prmDashHtml() {
   if (!_prmAllowed() || !(DB.products || []).length) return '';
   _prmCheckWho();
   var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows();
   var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price Manager</button>';
-  var head = function (sub) { return '<div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m" id="dfq-count">' + sub + '</span>' + open + '</div>'; };
   if (!rows.length) {
     if (!canEdit || !_srv()) return '';
-    return '<div class="o_card o_card_flush mb4" id="dash-freq">' + head('Tick "Frequent" on a product in Price Manager to see it here.') + '</div>';
+    return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in Price Manager to see it here.</span>' + open + '</div></div>';
   }
-  var info = _prmLatest(), shown = prmDashAll ? rows : rows.slice(0, PRM_DASH);
-  return '<div class="o_card o_card_flush mb4" id="dash-freq">' + head(_prmDashCount(info, rows)) + '<div class="dfq-grid">' +
-    shown.map(function (r, i) {
-      var unit = r.p.unit || 'Nos';
-      return '<div class="dfq-item"><div class="dfq-name" title="' + Safe.esc(r.p.n) + '">' + Safe.esc(r.p.n) + '</div><div class="tx-xs tx-m">' + Safe.esc(r.b.n) + '</div>' +
-        '<div class="dfq-pw"><span aria-hidden="true">₹</span><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
-        ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"><span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></div>' +
-        '<div class="dfq-state" id="dfq-s-' + i + '">' + _prmDashState(info, r.k) + '</div></div>';
-    }).join('') + '</div>' +
-    (rows.length > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + rows.length) + '</button>' : '') + '</div>';
+  return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
+    '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
+    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), rows) + '</span>' + open + '</div>' +
+    '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
-/* only the dates and the count change: a box that is being typed in is never redrawn */
+/* only the card is redrawn: the page stays where the user scrolled it */
+function _prmDashDraw() {
+  var body = document.getElementById('dfq-body'), b = document.getElementById('dfq-fold');
+  if (b) b.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false');
+  if (body) body.innerHTML = Safe.raw(prmDashShown ? _prmDashBody() : '');
+}
+function prmDashFold() { prmDashShown = !prmDashShown; _prmDashDraw(); }
+function prmDashToggle() { prmDashAll = !prmDashAll; _prmDashDraw(); }
+/* only the marks and the count change: a box that is being typed in is never redrawn */
 function prmDashPaint() {
   if (!_prmOnDash() || !document.getElementById('dash-freq')) return;
   var rows = _prmDashRows(); if (!rows.length) return;
   var info = _prmLatest(), c = document.getElementById('dfq-count');
   if (c) c.textContent = _prmDashCount(info, rows);
-  (prmDashAll ? rows : rows.slice(0, PRM_DASH)).forEach(function (r, i) { var el = document.getElementById('dfq-s-' + i); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
+  var i = 0;
+  _prmDashGroups(rows).forEach(function (g) {
+    g.rows.forEach(function (r) { var el = document.getElementById('dfq-s-' + (i++)); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
+  });
 }
-function prmDashToggle() { prmDashAll = !prmDashAll; go('dash'); }
 function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('manage'); }
 /* ── one product: prices of every brand, price line and log (opened from the Price List) ── */
 var prmProdId = '', prmProdBrand = '';

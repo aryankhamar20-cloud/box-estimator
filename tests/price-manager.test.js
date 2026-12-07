@@ -203,7 +203,10 @@ t('fixed opens the places with their own price, and a box template can go back t
 });
 
 t('Dashboard card: only frequent prices, editable; nothing for a role without cost', function () {
-  seed(); server([]); run("PAGE = 'dash'");
+  seed(); server([]); run("PAGE = 'dash'; prmDashShown = false");
+  var shut = run('prmDashHtml()');
+  assert.ok(/aria-expanded="false"/.test(shut) && shut.indexOf('dfq-price') < 0, 'closed until clicked');
+  run('prmDashShown = true');
   var h = run('prmDashHtml()');
   assert.strictEqual((h.match(/class="prm-price dfq-price"/g) || []).length, 2, 'two brands of the one frequent product');
   assert.ok(h.indexOf('onchange="prmPriceChange(this)"') >= 0 && !/<img|<script/i.test(h), 'saves through the same function, hostile names stay text');

@@ -40,7 +40,7 @@
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Product Orders',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
-    { id: 'masters',   name: 'Products & Boxes', run: function () { go('masters'); } },
+    { id: 'masters',   name: 'Master Table', run: function () { go('masters'); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },
     { id: 'activity',  name: 'Activity Log',    run: function () { if (typeof showActivityLog === 'function') showActivityLog(); } },
     { id: 'profile',   name: 'Company Profile', run: function () { go('profile'); } },

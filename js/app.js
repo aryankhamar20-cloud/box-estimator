@@ -1168,7 +1168,7 @@ const META = {
   quotes:   ['Quotes', 'Manage quotations · Track status'],
   purchase: ['Product Orders', 'Component procurement lists'],
   price:    ['Price Matrix', 'Brand × Product pricing — edit inline'],
-  masters:  ['Products & Boxes', 'Brands · Products · BOM Templates'],
+  masters:  ['Master Table', 'Brands · Products · BOM Templates'],
   customers:['Customers', 'Customer database · Contacts · Quote history'],
   settings: ['Settings', 'Theme · Preferences · Data'],
   profile:  ['Company Profile', 'Logo · Address · GSTIN · Bank details'],
@@ -1653,7 +1653,6 @@ function rDash() {
   }).slice(0,6);
 
   return `
-  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
   <!-- KPI ROW -->
   <div class="o_scorecard_grid stagger-in mb4">
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show these quotes">
@@ -1707,6 +1706,8 @@ function rDash() {
         </div>`;}).join('')}
     </div>
   </div>
+
+  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
 
   <!-- RECENT QUOTES -->
   <div class="mb4 dash-row">
@@ -6157,7 +6158,7 @@ var CMD_ACTIONS = [
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
   {ico:'', label:'Product Orders',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
   {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
-  {ico:'',  label:'Products & Boxes',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ go('masters'); }},
+  {ico:'',  label:'Master Table',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ go('masters'); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
   {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
   {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  perm:'quote', run:function(){ saveQuote(); }},
