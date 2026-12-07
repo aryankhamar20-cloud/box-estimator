@@ -23,6 +23,7 @@
     purchase: svg('<path d="M22 26v-8a10 10 0 0 1 20 0v8" fill="none" stroke="' + D + '" stroke-width="5" stroke-linecap="round"/><path d="M10 22h44l-4 34a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="' + P + '"/><path d="M10 22h44l-1.2 9H11.2z" fill="var(--odoo-dark)" opacity=".12"/>'),
     price: svg('<rect x="8" y="8" width="22" height="22" rx="4" fill="' + T + '"/><rect x="34" y="8" width="22" height="22" rx="4" fill="' + P + '"/><rect x="8" y="34" width="22" height="22" rx="4" fill="' + O + '"/><rect x="34" y="34" width="22" height="22" rx="4" fill="' + D + '"/>'),
     masters: svg('<path d="M32 6 56 18 32 30 8 18z" fill="' + T + '"/><path d="M8 18 32 30v28L8 46z" fill="' + D + '"/><path d="M56 18 32 30v28l24-12z" fill="var(--odoo-chart-14)"/>'),
+    boms: svg('<rect x="8" y="8" width="48" height="48" rx="7" fill="' + T + '"/><rect x="8" y="8" width="48" height="14" rx="7" fill="' + D + '"/><rect x="15" y="29" width="14" height="20" rx="2.5" fill="var(--odoo-light)"/><rect x="35" y="29" width="14" height="8" rx="2.5" fill="' + O + '"/><rect x="35" y="41" width="14" height="8" rx="2.5" fill="var(--odoo-light)"/>'),
     pricelist: svg('<path d="M18 6h17l23 23-6 6-23-23H18z" fill="' + R + '"/><path d="M8 13a3 3 0 0 1 3-3h19l25 25-21 21L8 32z" fill="' + O + '"/><circle cx="19" cy="21" r="4.5" fill="var(--odoo-light)"/>'),
     activity: svg('<circle cx="32" cy="32" r="25" fill="' + T + '"/><path d="M32 17v16l10 6" stroke="var(--odoo-light)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="14" r="8" fill="' + R + '"/>'),
     users: svg('<circle cx="30" cy="20" r="12" fill="' + B + '"/><path d="M8 58c0-12 10-20 22-20s22 8 22 20z" fill="' + B + '"/><circle cx="48" cy="44" r="11" fill="' + O + '"/><path d="M43.5 44l3.2 3.2 5.6-6.4" stroke="var(--odoo-light)" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
@@ -40,7 +41,8 @@
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Product Orders',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
-    { id: 'masters',   name: 'Master Table', run: function () { go('masters'); } },
+    { id: 'masters',   name: 'Master Table', run: function () { openMasterTable(); } },
+    { id: 'boms',      name: 'BOM Templates',   run: function () { openBomTemplates(); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },
     { id: 'activity',  name: 'Activity Log',    run: function () { if (typeof showActivityLog === 'function') showActivityLog(); } },
     { id: 'profile',   name: 'Company Profile', run: function () { go('profile'); } },
@@ -93,7 +95,7 @@
   var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
   /* home cards (owner 2026-12-03): one line saying what the screen is for, and a real count where there is one */
   var APP_DESC = { dash: 'Numbers and recent activity', build: 'Build a new quotation', quotes: 'All quotations and their status', customers: 'Customers and contacts',
-    purchase: 'Product orders from won quotes', price: 'Buying prices by brand', masters: 'Brands, products and box templates', pricelist: 'Standard price list to share',
+    purchase: 'Product orders from won quotes', price: 'Buying prices by brand', masters: 'Brands, products, categories and units', boms: 'Ready box templates', pricelist: 'Standard price list to share',
     activity: 'Who did what and when', users: 'People and what they may do', companies: 'Switch and manage companies', profile: 'Details printed on documents',
     settings: 'Defaults, GST, import and backup', help: 'How to use the app' };
   function appCount(id) {

@@ -546,8 +546,8 @@ function toggleSidebar() {
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
-  ['users','companies','settings','purchase','price','masters','pricelist','profile'].forEach(function(pg){
-    var ok = _pageAllowed(pg);
+  ['users','companies','settings','purchase','price','masters','boms','pricelist','profile'].forEach(function(pg){
+    var ok = _pageAllowed(pg === 'boms' ? 'masters' : pg);
     document.querySelectorAll('#o-menu .dropdown-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o_app[data-app="'+pg+'"], .dropdown[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
   // a whole menu (e.g. "Products") disappears when none of its pages is allowed
@@ -1168,7 +1168,7 @@ const META = {
   quotes:   ['Quotes', 'Manage quotations · Track status'],
   purchase: ['Product Orders', 'Component procurement lists'],
   price:    ['Price Matrix', 'Brand × Product pricing — edit inline'],
-  masters:  ['Master Table', 'Brands · Products · BOM Templates'],
+  masters:  ['Master Table', 'Brands · Products · Categories · Units'],
   customers:['Customers', 'Customer database · Contacts · Quote history'],
   settings: ['Settings', 'Theme · Preferences · Data'],
   profile:  ['Company Profile', 'Logo · Address · GSTIN · Bank details'],
@@ -1470,14 +1470,15 @@ function go(pg) {
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
-  var _bcLabel = (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
+  var _isBoms = pg === 'masters' && mTab === 'boms';
+  var _bcLabel = _isBoms ? 'BOM Templates' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
   if(typeof _trackRecent==='function') _trackRecent(pg, _bcLabel);
   document.querySelectorAll('.sni,.ni').forEach(n => n.classList.remove('on'));
-  const ni = document.getElementById('sni-' + pg);
+  const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg));
   if (ni) ni.classList.add('on');
 
-  const [t, s] = META[pg] || [pg, ''];
+  const [t, s] = _isBoms ? ['BOM Templates', 'Ready box templates'] : META[pg] || [pg, ''];
   var _tw=document.getElementById('tbar-wrap');
   var _tbt=document.getElementById('tbt'); if(_tbt) _tbt.textContent = t;
   var _tbs=document.getElementById('tbs'); if(_tbs) _tbs.textContent = s;
@@ -6159,7 +6160,8 @@ var CMD_ACTIONS = [
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
   {ico:'', label:'Product Orders',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
   {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
-  {ico:'',  label:'Master Table',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ go('masters'); }},
+  {ico:'',  label:'Master Table',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ openMasterTable(); }},
+  {ico:'',  label:'BOM Templates',     sub:'Ready box templates',             key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
   {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
   {ico:'', label:'Save Quote',             sub:'Save current estimate',           key:'S',  perm:'quote', run:function(){ saveQuote(); }},

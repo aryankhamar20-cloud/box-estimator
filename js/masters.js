@@ -454,8 +454,9 @@ function rMasters() {
   var k = mTab || 'brands';
   if (k === 'price') k = 'brands';                          // Price Manager moved to the Price List page
   var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
+  /* BOM Templates have their own menu entry: that view carries no Master Table tabs */
+  if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
   var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
-  tabs.push(['boms', 'BOM Templates']);
   var th = tabs.map(function (t) {
     var on = k === t[0];
     var btn = '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
@@ -466,6 +467,8 @@ function rMasters() {
     lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span><div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
 function switchMTab(t) { mTab = t; go('masters'); }
+function openBomTemplates() { if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
+function openMasterTable() { if (mTab === 'boms') mTab = 'brands'; go('masters'); }
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;

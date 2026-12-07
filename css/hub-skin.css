@@ -1141,3 +1141,5 @@ details.adv > summary { display: none; }
   table.pl-list td.pl-fq { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
   table.pl-list td.pl-fq::before { content: "Frequent"; font-size: 12px; }
 }
+/* BOM Templates in the rail */
+@media screen and (min-width: 992px) { #side #sni-boms .nic { background: #0e7490; } }
