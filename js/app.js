@@ -1653,6 +1653,7 @@ function rDash() {
   }).slice(0,6);
 
   return `
+  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
   <!-- KPI ROW -->
   <div class="o_scorecard_grid stagger-in mb4">
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show these quotes">

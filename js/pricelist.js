@@ -163,6 +163,17 @@ function _plTh(col, label, cls) {
 function _plInput(b, p, v, label) {
   return '<input type="text" inputmode="decimal" class="pl-in" value="' + (v !== undefined ? Safe.esc(_numIN(v)) : '') + '" placeholder="—" data-b="' + Safe.esc(b) + '" data-p="' + Safe.esc(p) + '" aria-label="' + Safe.esc(label || 'Price per unit') + '" onfocus="plFocus(this)" onblur="plBlur(this)" onchange="plCellChange(this)" title="Price per unit (₹). Clear to remove.">';
 }
+/* a product name opens its price history and analytics (cost side: admin and manager); in the list the whole row does */
+function _plName(p) {
+  if (!_plCanPrm() || typeof prmProductOpen !== 'function') return Safe.esc(p.n);
+  return '<button type="button" class="link-btn pl-hist" data-hist="' + Safe.esc(p.id) + '" title="Price history and analytics" onclick="prmProductOpen(this.dataset.hist)">' + Safe.esc(p.n) + '</button>';
+}
+function plRowClick(e) {
+  var t = e && e.target; if (!t || !t.closest) return;
+  var tr = t.closest('table.pl-list tbody tr'); if (!tr || t.closest('button,input,select,a,label,.pl-ac,.pl-ck')) return;
+  var b = tr.querySelector('.pl-hist'); if (b) prmProductOpen(b.dataset.hist);
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', plRowClick);
 function _plListHtml(list, brand) {
   var allSel = list.length > 0 && list.every(function (p) { return _plSel.has(p.id); });
   var brandName = brand ? (gB(brand) || {}).n : '';
@@ -175,14 +186,14 @@ function _plListHtml(list, brand) {
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], brand ? 8 : 10, list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       '<td class="pl-ck" style="text-align:center"><input type="checkbox" class="form-check-input" ' + (sel ? 'checked' : '') + ' aria-label="Select ' + Safe.esc(p.n) + '" data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
-      '<td class="pl-nm">' + Safe.esc(p.n) + (p.on === 0 ? ' <span class="badge badge-secondary tx-cap">inactive</span>' : '') + '</td>' +
+      '<td class="pl-nm">' + _plName(p) + (p.on === 0 ? ' <span class="badge badge-secondary tx-cap">inactive</span>' : '') + '</td>' +
       '<td class="pl-ct">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
       '<td class="pl-sp tx-xs tx-m" title="' + Safe.esc(spec) + '">' + Safe.esc(spec || '—') + '</td>' +
       '<td class="pl-un tx-xs tx-m">' + u + '</td>' +
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
       '<td class="pl-cv">' + _plCoverHtml(st, brand, p.id) + '</td>' +
-      '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openEditProductPrice', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
+      '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openAddProductMo', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
     _plTh('n', 'Product') + _plTh('cat', 'Category') + '<th scope="col">Spec</th><th scope="col">Unit</th>' +
@@ -205,7 +216,7 @@ function _plPivotHtml(list, brand) {
     rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + (byCat[cat].length === 1 ? ' product' : ' products') + ')</span></td></tr>';
     ps.forEach(function (p) {
       var st = _plStats(p.id, brand);
-      rows += '<tr class="hov"><th scope="row" class="pl-pvn">' + Safe.esc(p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span></th>' +
+      rows += '<tr class="hov"><th scope="row" class="pl-pvn">' + _plName(p) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span></th>' +
         cols.map(function (b) { return '<td class="pl-pc">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '</td>'; }).join('') +
         '<td class="tx-xs tx-m pl-avg">' + (st ? '₹' + fmtm(st.avg) : '') + '</td></tr>';
     });

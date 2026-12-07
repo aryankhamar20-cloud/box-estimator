@@ -367,7 +367,9 @@ function _prmLineHtml() {
 function prmDrawLine() {
   var cv = document.getElementById('cv-prm'), s = _prm.slots.line;
   if (!cv || !cv.getContext || !s || !s.rows || typeof _chartPrep !== 'function') return;
-  var pts = _prmLinePoints(s.rows).filter(function (g) { return g.after !== null; });
+  _prmDrawPoints(cv, _prmLinePoints(s.rows).filter(function (g) { return g.after !== null; }), prmPeriod === 'month');
+}
+function _prmDrawPoints(cv, pts, monthly) {
   var c = _chartPrep(cv, 200), ctx = c.ctx, W = c.W, H = c.H, T = _chartTheme();
   if (!pts.length) { _chartEmpty(ctx, W, H, 'No price to draw'); return; }
   var vals = pts.map(function (g) { return g.after; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
@@ -388,7 +390,7 @@ function prmDrawLine() {
     ctx.fillStyle = T.bar; ctx.beginPath(); ctx.arc(x(i), y(g.after), 3, 0, 6.2832); ctx.fill();
     if ((pts.length - 1 - i) % every) return;
     ctx.fillStyle = T.text; ctx.fillText('₹' + _numIN(g.after), x(i), y(g.after) - 7);
-    ctx.fillStyle = T.text3; ctx.fillText(_prmDay(g.at).replace(/ \d{4}$/, prmPeriod === 'month' ? '$&' : ''), x(i), H - 8);
+    ctx.fillStyle = T.text3; ctx.fillText(_prmDay(g.at).replace(/ \d{4}$/, monthly ? '$&' : ''), x(i), H - 8);
   });
 }
 function _prmAnHtml() {
@@ -431,7 +433,8 @@ function _prmHeadRefresh(info) {
   if (typeof _lhOpen === 'string' && _lhOpen && typeof _lhSync === 'function') _lhSync();
 }
 function prmPaint() {
-  if (!_prmOnScreen()) return;
+  prmProductPaint();
+  if (!_prmOnScreen()) { prmDashPaint(); return; }
   var body = document.getElementById('prm-body'); if (!body) return;
   var ae = document.activeElement, typing = !!(ae && String(ae.className || '').indexOf('prm-price') >= 0);
   var info = _prmIsPrices() ? _prmLatest() : null;
@@ -484,6 +487,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
     if (nv === null) toast('Price removed (was ₹' + _numIN(old) + '). Type it again to put it back.', 8000, 'info');
     if (_prm.slots.latest) _prm.slots.latest.at = 0;
     var info = _prmLatest();
+    if (_prmOnDash()) { if (nv !== null) toast('Price saved', 2200, 'success'); prmDashPaint(); return; }
     _prmHeadRefresh(info);
   }
   function save() {
@@ -499,6 +503,118 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   }
   save();
 }
+/* ── Dashboard card: the frequent prices up front, changed right there (same save as above) ── */
+var PRM_DASH = 8, prmDashAll = false;
+function _prmOnDash() { return typeof PAGE === 'string' && PAGE === 'dash' && _prmAllowed(); }
+function _prmDashRows() {
+  var brands = _prmBrands(), out = [];
+  _prmProducts().forEach(function (p) {
+    if (!p.price_volatile) return;
+    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (DB.prices[k] !== undefined) out.push({ p: p, b: b, k: k }); });
+  });
+  return out;
+}
+function _prmDashState(info, k) {
+  if (!info.known) return '';
+  if (info.today[k]) return '<span class="badge badge-success">Updated today</span>';
+  var h = info.last[k];
+  return '<span class="badge badge-warning">Not today</span>' + (h ? ' <span class="tx-xs tx-m">' + Safe.esc(_prmWhen(h.changed_at)) + '</span>' : '');
+}
+function _prmDashCount(info, rows) {
+  if (!info.known) return '';
+  var n = rows.filter(function (r) { return !info.today[r.k]; }).length;
+  return n ? n + ' not updated today' : 'All updated today';
+}
+function prmDashHtml() {
+  if (!_prmAllowed() || !(DB.products || []).length) return '';
+  _prmCheckWho();
+  var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows();
+  var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price Manager</button>';
+  var head = function (sub) { return '<div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m" id="dfq-count">' + sub + '</span>' + open + '</div>'; };
+  if (!rows.length) {
+    if (!canEdit || !_srv()) return '';
+    return '<div class="o_card o_card_flush mb4" id="dash-freq">' + head('Tick "Frequent" on a product in Price Manager to see it here.') + '</div>';
+  }
+  var info = _prmLatest(), shown = prmDashAll ? rows : rows.slice(0, PRM_DASH);
+  return '<div class="o_card o_card_flush mb4" id="dash-freq">' + head(_prmDashCount(info, rows)) + '<div class="dfq-grid">' +
+    shown.map(function (r, i) {
+      var unit = r.p.unit || 'Nos';
+      return '<div class="dfq-item"><div class="dfq-name" title="' + Safe.esc(r.p.n) + '">' + Safe.esc(r.p.n) + '</div><div class="tx-xs tx-m">' + Safe.esc(r.b.n) + '</div>' +
+        '<div class="dfq-pw"><span aria-hidden="true">₹</span><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
+        ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"><span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></div>' +
+        '<div class="dfq-state" id="dfq-s-' + i + '">' + _prmDashState(info, r.k) + '</div></div>';
+    }).join('') + '</div>' +
+    (rows.length > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + rows.length) + '</button>' : '') + '</div>';
+}
+/* only the dates and the count change: a box that is being typed in is never redrawn */
+function prmDashPaint() {
+  if (!_prmOnDash() || !document.getElementById('dash-freq')) return;
+  var rows = _prmDashRows(); if (!rows.length) return;
+  var info = _prmLatest(), c = document.getElementById('dfq-count');
+  if (c) c.textContent = _prmDashCount(info, rows);
+  (prmDashAll ? rows : rows.slice(0, PRM_DASH)).forEach(function (r, i) { var el = document.getElementById('dfq-s-' + i); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
+}
+function prmDashToggle() { prmDashAll = !prmDashAll; go('dash'); }
+function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('manage'); }
+/* ── one product: prices of every brand, price line and log (opened from the Price List) ── */
+var prmProdId = '', prmProdBrand = '';
+function prmProductOpen(pid) {
+  var p = gPr(pid); if (!p || !_prmAllowed()) return;
+  _prmCheckWho(); delete _prm.slots.prod;
+  prmProdId = p.id; prmProdBrand = '';
+  var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
+  openDlg(p.n, '<div id="prm-prod">' + _prmProdHtml() + '</div>', null,
+    canEdit ? { extra: '<button type="button" class="btn btn-secondary" data-p="' + Safe.esc(p.id) + '" onclick="prmEditProduct(this.dataset.p)">Edit product</button>' } : {});
+  setMoSize('lg');
+  setTimeout(prmProductDraw, 80);
+}
+function _prmTile(label, value) { return '<div class="pd-tile"><div class="tx-xs tx-m">' + label + '</div><div class="pd-val">' + value + '</div></div>'; }
+function _prmProdHtml() {
+  var p = gPr(prmProdId); if (!p) return '';
+  var priced = _prmBrands().filter(function (b) { return DB.prices[SU.priceKey(b.id, p.id)] !== undefined; })
+    .map(function (b) { return { b: b, v: +DB.prices[SU.priceKey(b.id, p.id)] }; }).sort(function (a, b) { return a.v - b.v; });
+  var s = _srv() ? _prmSlot('prod', { product_id: p.id, limit: PRM_MAX }) : { st: 'local' }, wait = _prmWait(s), hist = wait ? [] : s.rows;
+  var vals = priced.map(function (r) { return r.v; }), lo = vals.length ? vals[0] : null, hi = vals.length ? vals[vals.length - 1] : null;
+  var avg = vals.length ? Math.round(vals.reduce(function (n, v) { return n + v; }, 0) / vals.length * 100) / 100 : null;
+  var boxes = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return _same(i.pid, p.id); }); }).length;
+  function ofBrand(bid) { return hist.filter(function (h) { return _same(h.brand_id, bid); }); }
+  var out = '<div class="tx-sm tx-m mb3">' + Safe.esc([_catOf(p), p.spec, p.size, 'per ' + (p.unit || 'Nos')].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="pd-tiles">' + _prmTile('Lowest', Safe.esc(_prmMoney(lo))) + _prmTile('Average', Safe.esc(_prmMoney(avg))) + _prmTile('Highest', Safe.esc(_prmMoney(hi))) +
+      _prmTile('Brands priced', Safe.num(priced.length, 0)) + _prmTile('Price changes', wait ? '—' : Safe.num(hist.length, 0) + (s.more ? '+' : '')) + _prmTile('In box templates', Safe.num(boxes, 0)) + '</div>';
+  out += '<h3 class="prm-h">Brand prices</h3>' + (!priced.length ? _prmEmpty('No price yet') :
+    _prmTable('prm-t prm-pdb', [['Brand'], ['Price', 1], ['Above lowest', 1], ['Since first record', 1], ['Last change', 1]], priced.map(function (r) {
+      var h = ofBrand(r.b.id), first = h.length ? h[h.length - 1] : null, start = first ? (_prmNum(first.old_cost) === null ? first.new_cost : first.old_cost) : null;
+      return '<tr><td class="prm-name">' + Safe.esc(r.b.n) + '</td><td class="td-c" data-l="Price">' + Safe.esc(_prmMoney(r.v)) + '</td>' +
+        '<td class="td-c" data-l="Above lowest">' + (r.v === lo ? '<span class="badge badge-success">Lowest</span>' : lo ? '+' + Safe.esc(((r.v - lo) / lo * 100).toFixed(1)) + '%' : '—') + '</td>' +
+        '<td class="td-c" data-l="Since first record">' + (first ? _prmPct(start, r.v) : '—') + '</td>' +
+        '<td class="td-c" data-l="Last change">' + _prmLastCell(h[0]) + '</td></tr>';
+    }).join('')));
+  if (wait) return out + '<h3 class="prm-h">Price history</h3>' + wait;
+  if (!hist.length) return out + '<h3 class="prm-h">Price history</h3>' + _prmEmpty('No price changes recorded yet');
+  var withHist = _prmBrands().filter(function (b) { return ofBrand(b.id).length; });
+  if (!withHist.some(function (b) { return _same(b.id, prmProdBrand); })) { var newest = withHist.filter(function (b) { return _same(b.id, hist[0].brand_id); })[0] || withHist[0]; prmProdBrand = newest ? newest.id : ''; }
+  if (prmProdBrand) out += '<div class="pd-line"><h3 class="prm-h">Price line</h3><select aria-label="Brand of the price line" onchange="prmProductBrand(this.value)">' +
+    withHist.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(b.id, prmProdBrand) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="o_card prm-chart"><canvas id="cv-pd" width="560" height="200" role="img" aria-label="Price line, the same numbers are in the log below"></canvas></div>';
+  return out + '<h3 class="prm-h">Log</h3>' + _prmTable('prm-t prm-pdl', [['Date and time', 1], ['Brand'], ['From', 1], ['To', 1], ['Change', 1], ['User', 1]], hist.slice(0, PRM_PAGE).map(function (h) {
+    return '<tr><td class="td-c prm-when" data-l="Date">' + Safe.esc(_prmWhen(h.changed_at)) + '</td><td data-l="Brand">' + Safe.esc(h.brand_name) + '</td>' +
+      '<td class="td-c" data-l="From">' + Safe.esc(_prmMoney(h.old_cost)) + '</td><td class="td-c" data-l="To">' + Safe.esc(_prmMoney(h.new_cost)) + '</td>' +
+      '<td class="td-c" data-l="Change">' + _prmPct(h.old_cost, h.new_cost) + '</td><td class="td-c" data-l="User">' + _prmByCell(h) + '</td></tr>';
+  }).join('')) + (hist.length > PRM_PAGE ? '<div class="tx-xs tx-m">The newest ' + PRM_PAGE + ' changes are listed. Price Manager &gt; Log has the older ones.</div>' : '');
+}
+function prmProductDraw() {
+  var cv = document.getElementById('cv-pd'), s = _prm.slots.prod;
+  if (!cv || !cv.getContext || !s || !s.rows || typeof _chartPrep !== 'function') return;
+  _prmDrawPoints(cv, s.rows.filter(function (h) { return _same(h.brand_id, prmProdBrand) && _prmNum(h.new_cost) !== null; }).reverse()
+    .map(function (h) { return { at: String(h.changed_on).slice(0, 10), after: _prmNum(h.new_cost) }; }), false);
+}
+function prmProductPaint() {
+  var el = document.getElementById('prm-prod'), mo = document.getElementById('mo');
+  if (!el || !mo || !mo.classList || !mo.classList.contains('on')) return;
+  el.innerHTML = Safe.raw(_prmProdHtml());
+  prmProductDraw();
+}
+function prmProductBrand(v) { prmProdBrand = v; prmProductPaint(); }
 /* the frequent mark is a field of the product, saved on the server */
 /* everything about the product (name, category, spec, unit, price per brand) in one window over this page */
 function prmEditProduct(pid) { openAddProductMo(pid); }

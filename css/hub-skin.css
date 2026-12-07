@@ -1104,3 +1104,27 @@ details.adv > summary { display: none; }
 @keyframes wz-nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { #cnt .wz-more svg { animation: none; } }
 @media print { #cnt .wz-more-w { display: none; } }
+/* owner 2026-12-07: frequent prices on top of the dashboard, changed there */
+#cnt #dash-freq .card-hdr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#cnt .dfq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 12px; }
+#cnt .dfq-item { border: 1px solid var(--hs-sep); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+#cnt .dfq-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cnt .dfq-pw { display: flex; align-items: center; gap: 6px; margin-block: 4px; }
+#cnt input.dfq-price { width: 100%; min-width: 0; flex: 1 1 auto; text-align: right; font-weight: 600; }
+#cnt .dfq-state { min-height: 20px; }
+#cnt .dfq-more { margin: 0 12px 10px; }
+@media screen and (max-width: 767.98px) { #cnt .dfq-grid { grid-template-columns: 1fr 1fr; } }
+@media screen and (max-width: 419.98px) { #cnt .dfq-grid { grid-template-columns: 1fr; } }
+/* owner 2026-12-07: a product of the Price List opens its analytics and log */
+#cnt .pl-hist { text-align: left; font-weight: 500; color: inherit; }
+#cnt .pl-hist:hover { color: #0071e3; text-decoration: underline; }
+#cnt table.pl-list tbody tr { cursor: pointer; }
+.mo-bx .pd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.mo-bx .pd-tile { border: 1px solid var(--hs-sep); border-radius: 10px; padding: 8px 10px; }
+.mo-bx .pd-val { font-size: 17px; font-weight: 600; }
+.mo-bx #prm-prod .prm-h { margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
+.mo-bx .pd-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mo-bx .pd-line select { width: auto; min-width: 150px; }
+.mo-bx #prm-prod canvas { width: 100%; }
+#cnt .dfq-pw > span { flex: 0 0 auto; white-space: nowrap; }
+#cnt .dfq-pw input.dfq-price { width: 0; }

@@ -202,6 +202,25 @@ t('fixed opens the places with their own price, and a box template can go back t
   assert.strictEqual(run('DB.boms[0].items[0].rate'), 45, 'the old figure stays as a fallback');
 });
 
+t('Dashboard card: only frequent prices, editable; nothing for a role without cost', function () {
+  seed(); server([]); run("PAGE = 'dash'");
+  var h = run('prmDashHtml()');
+  assert.strictEqual((h.match(/class="prm-price dfq-price"/g) || []).length, 2, 'two brands of the one frequent product');
+  assert.ok(h.indexOf('onchange="prmPriceChange(this)"') >= 0 && !/<img|<script/i.test(h), 'saves through the same function, hostile names stay text');
+  run("window.__can = []");
+  assert.strictEqual(run('prmDashHtml()'), '');
+});
+
+t('one product: brand prices, log of its own history, inert output', async function () {
+  seed(); var calls = server([hist(1, '1', '1', 90, 100, '2026-12-01')]);
+  run("prmProdId = '1'; prmProdBrand = ''"); run('_prmProdHtml()');
+  await new Promise(function (r) { setTimeout(r, 20); });
+  var h = run('_prmProdHtml()');
+  assert.ok(/product_id=1/.test(calls[0].url), 'only this product is asked for');
+  assert.ok(/Brand prices/.test(h) && /prm-pdl/.test(h) && /Lowest/.test(h) && /In box templates/.test(h));
+  assert.ok(!/<img|<script/i.test(h));
+});
+
 (async function () {
   for (var q of queue) {
     try { await q[1](); passed++; console.log('  ok   ' + q[0]); }
