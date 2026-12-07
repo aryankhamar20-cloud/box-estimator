@@ -30,8 +30,8 @@ setTimeout(() => { console.log('header.test.js: TIMED OUT'); process.exit(1); },
     await page.type('#sl-email', 'admin@mock.test'); await page.type('#sl-pass', 'mock-admin-pass-1'); await page.keyboard.press('Enter');
     await page.waitForSelector('#sl-email', { hidden: true }); await sleep(2500);
     const ev = (f, ...a) => page.evaluate(f, ...a);
-    const open = async (p, tab) => { await ev((x, t) => { go(x); if (t) { mTab = t; go(x); } }, p, tab || ''); await sleep(500); };
-    const LISTS = [['quotes'], ['customers'], ['masters', 'products'], ['masters', 'brands'], ['pricelist'], ['price'], ['purchase'], ['masters', 'price'], ['masters', 'boms']];
+    const open = async (p, tab) => { await ev((x, t) => { go(x); if (typeof plSetTab === 'function' && x === 'pricelist') plSetTab(t === 'manage' ? 'manage' : 'list'); else if (t) { mTab = t; go(x); } }, p, tab || ''); await sleep(500); };
+    const LISTS = [['quotes'], ['customers'], ['masters', 'products'], ['masters', 'brands'], ['pricelist'], ['price'], ['purchase'], ['pricelist', 'manage'], ['masters', 'boms']];
 
     for (const [W, H] of [[1536, 730], [1097, 610], [375, 740]]) {
       await page.setViewport({ width: W, height: H });

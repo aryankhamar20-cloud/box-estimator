@@ -452,23 +452,20 @@ function refreshMAdd() {
 
 function rMasters() {
   var k = mTab || 'brands';
-  var priceTab = typeof _userCan !== 'function' || _userCan('view_cost');       // Price Manager shows cost: admin and manager only
-  if (k === 'price' && (!priceTab || typeof rPriceManager !== 'function')) k = 'brands';
-  var content = k === 'price' ? rPriceManager() : k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
+  if (k === 'price') k = 'brands';                          // Price Manager moved to the Price List page
+  var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
   var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
-  if (priceTab) tabs.push(['price', 'Price Manager']);
   tabs.push(['boms', 'BOM Templates']);
-  var sep = '<span class="prm-sep" aria-hidden="true"></span>';                  // Price Manager stands apart from the record tabs
   var th = tabs.map(function (t) {
     var on = k === t[0];
     var btn = '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
-    return t[0] === 'price' ? sep + btn + sep : btn;
+    return btn;
   }).join('');
   /* role=tablist / tab / tabpanel; arrow keys, Home and End are handled by shell.js (tabsKeyNav), only the selected tab is in the Tab order */
   return '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>' +
     lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span><div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
-function switchMTab(t) { mTab = t; if (t === 'price' && typeof prmForget === 'function') prmForget(); go('masters'); }      // the price history is read again on each visit
+function switchMTab(t) { mTab = t; go('masters'); }
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;
@@ -629,9 +626,9 @@ function addBrand() { if (!_need('edit_masters')) return;
       if (typeof Similar !== 'undefined' && !Similar.allow('brand', n, {}, okBrand)) return;
       var taken = {}; DB.brands.forEach(function (b) { taken[b.id] = 1; });
       var rec = { id: SU.genId('b', taken), n: n, cat: document.getElementById('nb-cat').value, on: 1, note: document.getElementById('nb-note').value.trim() };
-      if (_srv()) { MastersSrv.addBrand(rec).then(function (ok) { if (ok) { closeMo(); go('masters'); toast('Brand ' + n + ' added'); } }); return; }
+      if (_srv()) { MastersSrv.addBrand(rec).then(function (ok) { if (ok) { closeMo(); go(PAGE); toast('Brand ' + n + ' added'); } }); return; }
       if (!commit(function () { DB.brands.push(rec); }, function () { DB.brands = DB.brands.filter(function (x) { return x !== rec; }); }, 'the brand')) return;    // dialog stays open
-      closeMo(); go('masters'); toast('Brand ' + n + ' added');
+      closeMo(); go(PAGE); toast('Brand ' + n + ' added');
     }, { width: '420px', tall: false });
 }
 function delBrand(id) { if (!_need('delete_masters')) return;

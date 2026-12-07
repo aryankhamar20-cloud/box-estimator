@@ -33,7 +33,7 @@ function seed() {
     "DB.brands=[{id:'2',n:'Zed',on:1},{id:'1',n:" + JSON.stringify(P1) + ",on:1}];" +
     "DB.products=[{id:'1',n:'Cable',cat:'DC',unit:'Mtr',on:1,spec:" + JSON.stringify(P2) + ",price_volatile:true},{id:'2',n:" + JSON.stringify(P1) + ",cat:'AC',unit:'Nos',on:1,price_volatile:false}];" +
     "DB.prices={'1_1':100,'2_1':200,'1_2':50}; DB.boms=[{id:'t1',n:'Box A',items:[{pid:'2',bid:'1',qty:1,rate:45,fixedRate:true}]}]; DB.pricelists=[];");
-  run("window.__can = null; window.__asks.length = 0; window.__yes = true; PAGE = 'masters'; mTab = 'price'; prmView = 'prices'; prmSearch = ''; prmCat = ''; prmBrandF = ''; prmFreqOnly = false; prmOldOnly = false; prmPageNo = 0; prmAnProd = ''; prmAnBrand = ''; prmPeriod = 'day';" +
+  run("window.__can = null; window.__asks.length = 0; window.__yes = true; PAGE = 'pricelist'; _plPrm = true; mTab = 'brands'; prmView = 'prices'; prmSearch = ''; prmCat = ''; prmBrandF = ''; prmFreqOnly = false; prmOldOnly = false; prmPageNo = 0; prmAnProd = ''; prmAnBrand = ''; prmPeriod = 'day';" +
     "_prm = { who: '', slots: {}, shown: [], asked: {} };");
 }
 /* server mode with a fake history */
@@ -64,16 +64,23 @@ function inert(html) {
 }
 function rowsOf(h) { return (h.match(/<input type="text" inputmode="decimal" class="prm-price"/g) || []).length; }
 
-t('tab bar: Price Manager sits apart between Units and BOM Templates; not for a role without cost', function () {
+t('Price Manager is a section of the Price List, not a Products & Boxes tab; not for a role without cost', function () {
   seed(); local();
-  var h = run('rMasters()');
-  var order = (h.match(/id="mtab-\w+"/g) || []).join(' ');
-  assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units" id="mtab-price" id="mtab-boms"');
-  assert.strictEqual((h.match(/class="prm-sep"/g) || []).length, 2);
+  var order = (run('rMasters()').match(/id="mtab-\w+"/g) || []).join(' ');
+  assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units" id="mtab-boms"');
+  var h = run('rPricelist()');
+  assert.ok(/id="pl-tab-list"/.test(h) && /id="pl-tab-manage"[^>]*aria-pressed="true"/.test(h) && /prm-price/.test(h));
   run("window.__can = ['edit_masters']");
-  var u = run('rMasters()');
-  assert.ok(!/mtab-price|prm-price/.test(u), 'no tab and no price');
-  assert.ok(/id="mtab-brands"[^>]*aria-selected="true"/.test(u));
+  var u = run('rPricelist()');
+  assert.ok(!/pl-tab-manage|prm-price/.test(u), 'no section and no price box');
+});
+
+t('a new product with no price has a row with Add price', function () {
+  seed(); local();
+  run("DB.products.push({id:'9',n:'Brand new part',cat:'DC',unit:'Nos',on:1})");
+  var h = run('rPriceManager()');
+  assert.ok(/Brand new part/.test(h) && /aria-label="Add a price for Brand new part"/.test(h));
+  run("prmBrandF = '1'"); assert.ok(!/Brand new part/.test(run('rPriceManager()')), 'a brand filter shows only that brand');
 });
 
 t('local mode: one row per product and brand, inert, says history needs the server', function () {

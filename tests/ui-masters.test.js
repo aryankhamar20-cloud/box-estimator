@@ -94,10 +94,10 @@ t('Masters tabs: role=tablist / tab / tabpanel, one aria-selected, roving tabind
     run("mTab = '" + k + "'");
     var h = run('rMasters()');
     assert.ok(/role="tablist"/.test(h), 'tablist');
-    assert.strictEqual(count(/role="tab"/g, h), 6);              // Brands, Categories, Products, Units, Price Manager, BOM Templates
+    assert.strictEqual(count(/role="tab"/g, h), 5);              // Brands, Categories, Products, Units, BOM Templates
     assert.strictEqual(count(/aria-selected="true"/g, h), 1);
     assert.strictEqual(count(/role="tab"[^>]*tabindex="0"/g, h), 1, 'only the selected tab is in the Tab order');
-    assert.strictEqual(count(/role="tab"[^>]*tabindex="-1"/g, h), 5);
+    assert.strictEqual(count(/role="tab"[^>]*tabindex="-1"/g, h), 4);
     assert.ok(/role="tabpanel"/.test(h));
     assert.ok(new RegExp('id="mtab-' + k + '"[^>]*aria-selected="true"').test(h), k + ' selected');
   });

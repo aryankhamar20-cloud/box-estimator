@@ -52,7 +52,24 @@ function visibleProducts() {
 }
 function _plSelectedVisible() { return visibleProducts().filter(function (p) { return _plSel.has(p.id); }); }
 
+/* Price List holds the Price Manager as its second section (admin and manager only: it shows cost) */
+var _plPrm = false;
+function _plCanPrm() { return typeof rPriceManager === 'function' && (typeof _userCan !== 'function' || _userCan('view_cost')); }
+function _plPrmOn() { return _plPrm && _plCanPrm(); }
+function _plTabsHtml() {
+  if (!_plCanPrm()) return '';
+  return '<div class="appl-seg pl-tabs" role="group" aria-label="Price List section">' + [['list', 'Price list'], ['manage', 'Price Manager']].map(function (o) {
+    var on = (o[0] === 'manage') === _plPrm;
+    return '<button type="button" id="pl-tab-' + o[0] + '" class="appl-seg-btn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-t="' + o[0] + '" onclick="plSetTab(this.dataset.t)">' + o[1] + '</button>';
+  }).join('') + '</div>';
+}
+function plSetTab(t) {
+  _plPrm = t === 'manage';
+  if (_plPrm && typeof prmForget === 'function') prmForget();      // the price history is read again on each visit
+  go('pricelist');
+}
 function rPricelist() {
+  if (_plPrmOn()) return '<div class="fin pl-page">' + rPriceManager() + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>' + _plTabsHtml()) + '</div>';
   setTimeout(plRefresh, 0);
   var ab = aB(), brand = _plBrandOk(), cats = _catsAll();
   var brandList = ab.slice(); var cur = brand ? gB(brand) : null; if (cur && brandList.indexOf(cur) < 0) brandList.push(cur);
@@ -69,7 +86,7 @@ function rPricelist() {
         'plClearFilters()') +
       '<span id="pl-warn">' + _plWarnHtml() + '</span>' +
       '<div class="appl-seg pl-seg" role="group" aria-label="View"><button type="button" class="appl-seg-btn' + (_plView === 'list' ? ' on' : '') + '" aria-pressed="' + (_plView === 'list' ? 'true' : 'false') + '" onclick="plSetView(\'list\')">List</button><button type="button" class="appl-seg-btn' + (_plView === 'pivot' ? ' on' : '') + '" aria-pressed="' + (_plView === 'pivot' ? 'true' : 'false') + '" onclick="plSetView(\'pivot\')">Pivot</button></div>' +
-      (_plView === 'pivot' ? '<button type="button" class="btn btn-secondary lh-done" onclick="plSetView(\'list\')">Done editing</button>' : '')) +
+      (_plView === 'pivot' ? '<button type="button" class="btn btn-secondary lh-done" onclick="plSetView(\'list\')">Done editing</button>' : '') + _plTabsHtml()) +
     '<div id="pl-body"></div></div>';
 }
 function _plFilterCount() { return (_plCat ? 1 : 0) + (_plBrand ? 1 : 0) + (String(_plPriceMin).trim() || String(_plPriceMax).trim() ? 1 : 0) + (_plWarn ? 1 : 0); }
