@@ -165,6 +165,8 @@ async function browserChecks() {
       await p.evaluate(() => { newQuote(); }); await sleep(700);
       await p.evaluate(() => { addEmptyBOM(); BLD.step = 2; go('build'); }); await sleep(600);
       await p.evaluate(() => { addRow(); }); await sleep(500);
+      /* a new row is blank: pick a priced product first, as a user does */
+      await p.evaluate(() => { const i = activeBOM().items[0], sel = document.querySelector('#btr' + i.id + ' .bom-sel-prod'); sel.value = [...sel.options].find(o => o.value && aB().some(b => gP(b.id, o.value) > 0)).value; sel.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(500);
       const read = () => p.evaluate(() => ({ tab: (document.querySelector('.bom-tab-cost') || {}).textContent, br: (document.querySelector('#rbreak .br-amt') || {}).textContent, sc: (document.getElementById('sc') || {}).textContent }));
       const b4 = await read();
       await p.evaluate(() => { const i = activeBOM().items[0], q = document.getElementById('bqt' + i.id); q.value = 7; q.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(500);

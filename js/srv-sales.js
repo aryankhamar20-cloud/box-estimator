@@ -308,6 +308,8 @@
     if (String(it.pid) !== o[0] || String(it.bid) !== o[1]) return false;
     return canCost() ? Math.abs(eff - o[2]) < 0.0049 : true;
   }
+  /* a row with no product or brand yet is not part of the quote: it is never sent */
+  function filled(it) { return !!(it.pid && it.bid); }
   SS.quoteBody = function (b, pricingOnly) {
     var cost = canCost();
     var out = { freight: r2(Math.max(0, num(b.freight))), other_charges: r2(Math.max(0, num(b.other))), discount_type: b.discType === 'amount' ? 'amount' : 'percent',
@@ -324,7 +326,7 @@
       if (bom.sid && (b._origId !== undefined && b._origId !== null)) ob.id = bom.sid;
       if (bom.tmplId !== null && bom.tmplId !== undefined && /^[1-9]\d{0,17}$/.test(String(bom.tmplId))) ob.template_id = idOut(bom.tmplId);
       if (cost && bom.margin !== null && bom.margin !== undefined && bom.margin !== '' && isFinite(+bom.margin)) ob.markup_pct = r2(Math.max(0, +bom.margin));
-      (bom.items || []).forEach(function (it) {
+      (bom.items || []).filter(filled).forEach(function (it) {
         var oi = { product_id: idOut(it.pid), brand_id: idOut(it.bid), qty: Math.round(Math.max(0, num(it.qty)) * 1000) / 1000, note: str(it.note, 300) };
         var clean = itemClean(it) && b._origId !== undefined && b._origId !== null;
         if (clean) oi.id = it.sid;
@@ -400,7 +402,7 @@
     (BLD.boms || []).forEach(function (b, i) {
       var sb = q.boms[i]; if (!sb) return;
       b.sid = sb.sid; b.margin = sb.margin;
-      (b.items || []).forEach(function (it, j) {
+      (b.items || []).filter(filled).forEach(function (it, j) {
         var si = sb.items[j]; if (!si) return;
         it.sid = si.sid; it.rate = si.rate; it.cr = si.cr; it.mr = si.mr; it._o = si._o; it._missing = si._missing;
       });
@@ -413,6 +415,7 @@
     var old = (BLD._origId !== undefined && BLD._origId !== null) ? _byId(DB.quotes, BLD._origId) : null;
     if (BLD._origId !== undefined && BLD._origId !== null && !old && !BLD._v) { delete BLD._origId; }
     if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return Promise.resolve(null); }
+    if (typeof dropEmptyRows === 'function') { dropEmptyRows(BLD.boms); var half = unfinishedRow(BLD.boms); if (half) { toast(half, 'warning'); return Promise.resolve(null); } }
     var bad = SS.validate(BLD);
     if (bad) { toast(bad, 'warning'); return Promise.resolve(null); }
     var body = SS.quoteBody(BLD);
@@ -458,8 +461,22 @@
   SS.previewTotals = function () {
     if (!on() || canCost() || !BLD || !BLD.boms || !BLD.boms.length) return null;
     var body = SS.quoteBody(BLD, true);
-    return SS.pv && SS.pv.sig === pvSig(body) ? SS.pv.T : null;
+    return SS.pv && SS.pv.sig === pvSig(body) ? withBlankRows(SS.pv.T) : null;
   };
+  /* the server priced only the filled rows: put an empty figure where the screen has a blank row, so row numbers still match */
+  function withBlankRows(T) {
+    if (!T.lines || !BLD.boms.some(function (b) { return (b.items || []).some(function (it) { return !filled(it); }); })) return T;
+    var out = {}; Object.keys(T).forEach(function (k) { out[k] = T[k]; });
+    out.lines = T.lines.map(function (L, i) {
+      var copy = {}; Object.keys(L).forEach(function (k) { copy[k] = L[k]; });
+      var n = 0;
+      copy.items = ((BLD.boms[i] || {}).items || []).map(function (it) {
+        return filled(it) ? L.items[n++] : { qty: 0, unitCost: 0, markup: 0, unitSell: 0, amount: 0, cost: 0 };
+      });
+      return copy;
+    });
+    return out;
+  }
   SS.schedulePreview = function () {
     if (!on() || canCost() || !BLD || !BLD.boms || !BLD.boms.length || !BLD.boms.some(function (b) { return (b.items || []).length; })) return;
     var body = SS.quoteBody(BLD, true), sig = pvSig(body);

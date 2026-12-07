@@ -219,3 +219,11 @@ tr.imp-risk-row td { color: var(--odoo-danger-alert-text); font-weight: 700; }
 
 /* Company Profile (js/app.js rProfile): the two columns stack below 992 px */
 @media (max-width: 991.98px) { .profile-grid.gr2 { grid-template-columns: 1fr; } }
+
+/* brand price rows in the product dialogs */
+.bpr-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.bpr-row .np-bl { width: 160px; flex: 0 0 160px; }
+#bpr-list + .btn { margin-top: 2px; }
+#mo-b .bpr-row input { width: 110px; max-width: 110px; min-width: 0; }
+.pl-fed { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; font-size: 13px; white-space: nowrap; cursor: pointer; }
+#cnt table.pl-fed-on input:placeholder-shown:not(:focus) { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }

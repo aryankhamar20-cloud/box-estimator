@@ -1039,3 +1039,13 @@ details.adv > summary { display: none; }
 }
 #cnt .mg-line > .tx-m { flex: 1 1 auto; min-width: 0; }
 @media screen and (min-width: 992px) and (max-width: 1279.98px) { #cnt table.bom-t :is(th, td) { padding-inline: 3px; } #cnt table.bom-t td:last-child .btn { min-width: 26px; padding-inline: 4px; } }
+/* owner 2026-12-07: smaller quantity stepper and number boxes on computers */
+@media screen and (min-width: 768px) {
+  #cnt .stepper, .mo-bx .stepper { height: 26px; min-height: 26px; padding: 1px; gap: 0; }
+  #cnt .stepper button, .mo-bx .stepper button { width: 20px; min-width: 20px; height: 20px; min-height: 20px; line-height: 18px; font-size: 13px; }
+  #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { width: 28px; min-width: 28px; height: 20px; min-height: 20px; font-size: 13px; }
+  #cnt .chg-row input[type=number] { width: 84px; min-width: 0; }
+  #cnt .chg-disc input[type=number] { width: 60px; min-width: 0; }
+  #cnt .chg-disc select { max-width: 150px; }
+  #cnt :is(#co-autosave, #co-gst-rate, #co-default-disc) { width: 88px; min-width: 0; }
+}

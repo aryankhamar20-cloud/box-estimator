@@ -400,15 +400,16 @@ function addPriceMo() { if (!_need('edit_masters')) return;
   if (!ab.length || !prods.length) { toast('Add at least one brand and one product first.', 'warning'); return; }
   openDlg('Add / Update Price',
     '<div style="display:flex;flex-direction:column;gap:10px">' +
-      '<div><label class="form-label" for="ap-p">Product</label><select id="ap-p" onchange="apHint()">' + _catsAll().map(function (c) {
+      '<div><label class="form-label" for="ap-p">Product</label><select id="ap-p" onchange="apHint()"><option value="">Select product…</option>' + _catsAll().map(function (c) {
         var ps = prods.filter(function (p) { return _same(_catOf(p), c); });
         return ps.length ? '<optgroup label="' + Safe.esc(c) + '">' + ps.map(function (p) { return '<option value="' + Safe.esc(p.id) + '">' + Safe.esc(p.n) + (p.size ? ' - ' + Safe.esc(p.size) : '') + '</option>'; }).join('') + '</optgroup>' : '';
       }).join('') + '</select></div>' +
-      '<div><label class="form-label" for="ap-b">Brand</label><select id="ap-b" onchange="apHint()">' + ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="form-label" for="ap-b">Brand</label><select id="ap-b" onchange="apHint()"><option value="">Select brand…</option>' + ab.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(pmBrand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="form-label" for="ap-v">Unit price ₹ <span id="ap-unit" class="tx-m"></span></label><input type="text" inputmode="decimal" id="ap-v" placeholder="0.00"></div>' +
       '<div id="ap-cur" class="tx-sm tx-m"></div></div>',
     function () {
       var bid = document.getElementById('ap-b').value, pid = document.getElementById('ap-p').value;
+      if (!pid || !bid) { toast('Choose the product and the brand.', 'warning'); return; }
       var v = SU.parsePrice(document.getElementById('ap-v').value);
       if (v === null || isNaN(v) || v <= 0) { toast('Enter a price greater than 0 for ' + (gB(bid) || {}).n + ', ' + (gPr(pid) || {}).n + '.', 'warning'); return; }
       _saveState('Saving…');
@@ -423,7 +424,8 @@ function apHint() {
   var p = gPr((document.getElementById('ap-p') || {}).value), b = document.getElementById('ap-b');
   var u = document.getElementById('ap-unit'), c = document.getElementById('ap-cur');
   if (u) u.textContent = p ? '(per ' + (p.unit || 'Nos') + ')' : '';
-  if (c && p && b) { var v = DB.prices[SU.priceKey(b.value, p.id)]; c.textContent = v !== undefined ? 'Current price: ₹' + fmt(v) : 'No price yet for this brand.'; }
+  if (c && !(p && b && b.value)) c.textContent = '';
+  if (c && p && b && b.value) { var v = DB.prices[SU.priceKey(b.value, p.id)]; c.textContent = v !== undefined ? 'Current price: ₹' + fmt(v) : 'No price yet for this brand.'; }
 }
 function exportPriceCSV() { exportMastersCSV('prices'); }
 
@@ -1043,21 +1045,16 @@ function bomGroupDelete(i) { if (!_need('delete_masters')) return;
 ═══════════════════════════════════════════════════════════════════ */
 var _tmplItems = [];
 
-function _defaultTmplRow(prev) {
-  var prods = activeProducts(), ab = aB();
-  var p = prev ? gPr(prev.pid) : null;
-  if (!p || p.on === 0) p = prods[0];
-  if (!p) return null;
-  var b = ab.filter(function (x) { return DB.prices[SU.priceKey(x.id, p.id)] !== undefined; })[0] || ab[0];
-  if (!b) return null;
-  return { pid: p.id, bid: b.id, qty: 1, customRate: null };
-}
+/* a new row is blank: nothing is chosen for the user */
+function _blankTmplRow() { return { pid: '', bid: '', qty: '', customRate: null }; }
+function _tmplRowEmpty(it) { return !it.pid && !it.bid && !(+it.qty > 0) && !(+it.customRate > 0) && !it.note; }
 /* builder row: customRate = a FIXED rate typed on purpose (saved as rate + fixedRate:true); legacyRate = the older stored rate of a
    template item, used only while the matrix has no price. 0 or blank in the Rate box = no override (matrix). */
 function _tmplRate(it) { return (it.customRate !== undefined && it.customRate !== null) ? it.customRate : (gP(it.bid, it.pid) || (+it.legacyRate > 0 ? +it.legacyRate : 0)); }
 function tmplChangeProd(idx, pid) {
   var it = _tmplItems[idx]; if (!it) return;
   it.pid = pid; it.customRate = null; it.legacyRate = null;
+  if (pid && !(+it.qty > 0)) it.qty = 1;
   var bf = aB().filter(function (b) { return DB.prices[SU.priceKey(b.id, pid)] !== undefined; });
   if (bf.length) it.bid = bf[0].id;
   renderBomBuilder();
@@ -1082,9 +1079,8 @@ function tmplSetRate(idx, val, el) {
 function tmplResetRate(idx) { var it = _tmplItems[idx]; if (!it) return; it.customRate = null; renderBomBuilder(); }
 function tmplRemoveRow(idx) { _tmplItems.splice(idx, 1); renderBomBuilder(); }
 function tmplAddRow() {
-  var row = _defaultTmplRow(_tmplItems.length ? _tmplItems[_tmplItems.length - 1] : null);
-  if (!row) { toast('Add at least one active brand and one product first.', 'warning'); return; }
-  _tmplItems.push(row);
+  if (!activeProducts().length || !aB().length) { toast('Add at least one active brand and one product first.', 'warning'); return; }
+  _tmplItems.push(_blankTmplRow());
   renderBomBuilder();
   setTimeout(function () { var mb = document.getElementById('mo-b'); if (mb) mb.scrollTop = mb.scrollHeight; }, 30);
 }
@@ -1114,15 +1110,15 @@ function renderBomBuilder() {
     var prodSel = _catsAll().map(function (c) {
       var ps = plist.filter(function (p) { return _same(_catOf(p), c); });
       return ps.length ? '<optgroup label="' + Safe.esc(c) + '">' + ps.map(function (p) { return '<option value="' + Safe.esc(p.id) + '"' + (_same(it.pid, p.id) ? ' selected' : '') + '>' + Safe.esc(p.n) + (p.size ? ' - ' + Safe.esc(p.size) : '') + (p.on === 0 ? ' (inactive)' : '') + '</option>'; }).join('') + '</optgroup>' : '';
-    }).join('') + (prod ? '' : '<option value="' + Safe.esc(it.pid) + '" selected>(missing) ' + Safe.esc(it.pid) + '</option>');
+    }).join('') + (prod ? '' : '<option value="' + Safe.esc(it.pid) + '" selected>' + (it.pid ? '(missing) ' + Safe.esc(it.pid) : 'Select product') + '</option>');
     var brandSel = (priced.length ? '<optgroup label="Has price">' + priced.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(it.bid, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + ' ₹' + fmt(DB.prices[SU.priceKey(b.id, it.pid)]) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</optgroup>' : '') +
       (other.length ? '<optgroup label="No price">' + other.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(it.bid, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</optgroup>' : '') +
-      (brand ? '' : '<option value="' + Safe.esc(it.bid) + '" selected>(missing) ' + Safe.esc(it.bid) + '</option>');
+      (brand ? '' : '<option value="' + Safe.esc(it.bid) + '" selected>' + (it.bid ? '(missing) ' + Safe.esc(it.bid) : 'Select brand') + '</option>');
     return '<tr>' +
       '<td class="bb-n">' + (i + 1) + '</td>' +
       '<td><select aria-label="Product" class="bb-sel-p" onchange="tmplChangeProd(' + i + ',this.value)">' + prodSel + '</select>' +
         (prod && prod.spec ? '<div class="bb-note bb-spec">' + Safe.esc(prod.spec) + '</div>' : '') +
-        (auto > 0 || isCustom || legacy ? '' : '<span class="bb-note bb-miss">No price for this brand</span>') + '</td>' +
+        (!it.pid || !it.bid || auto > 0 || isCustom || legacy ? '' : '<span class="bb-note bb-miss">No price for this brand</span>') + '</td>' +
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
       '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="matrix" title="' + (isCustom ? 'Fixed rate: it ignores the price matrix. Clear the field (or type 0) to use the matrix price.' : legacy ? 'Older template price: used only because the matrix has no price for this brand yet. Type a rate to fix it, or add the price to the matrix.' : 'From the price matrix. Type a rate only to fix a price that must not follow the matrix.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
@@ -1140,7 +1136,7 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   _tmplItems = t ? (t.items || []).map(function (it) {
     var tr = (it.rate !== undefined && it.rate !== null && +it.rate > 0) ? +it.rate : 0, fixed = !!(tr && it.fixedRate === true);
     return { pid: it.pid, bid: it.bid, qty: it.qty, customRate: fixed ? tr : null, legacyRate: (!fixed && tr) ? tr : null, mr: it.mr, note: it.note };
-  }) : (function () { var r = _defaultTmplRow(null); return r ? [r] : []; })();
+  }) : [_blankTmplRow()];
   window._tmplEditId = t ? t.id : null;
   openDlg(t ? 'Edit: ' + t.n : 'New BOM Template',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group">' +
@@ -1161,6 +1157,7 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   if (!name) { toast('Enter a template name.', 'warning'); return; }
   if (SU.nameExists(DB.boms, name, t ? t.id : null)) { toast('A template named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
   if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, { orig: t }, saveBomTemplate)) return;
+  if (_tmplItems.some(_tmplRowEmpty)) { _tmplItems = _tmplItems.filter(function (it) { return !_tmplRowEmpty(it); }); renderBomBuilder(); }
   if (!_tmplItems.length) { toast('Add at least one component.', 'warning'); return; }
   var bad = [], unpriced = 0;
   _tmplItems.forEach(function (it, i) {
@@ -1214,7 +1211,7 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
       var groupsBefore = DB.bomGroups.slice(), taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; });
       var rec = {
         id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: [],
-        items: bom.items.map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
+        items: bom.items.filter(function (i) { return i.pid && i.bid; }).map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
       };
       if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); if (done) done(); } }); return; }
       if (!commit(function () { if (DB.bomGroups.indexOf(cat) < 0) DB.bomGroups.push(cat); DB.boms.push(rec); },

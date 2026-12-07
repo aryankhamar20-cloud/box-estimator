@@ -1096,7 +1096,7 @@ function sqEnv() {
   env.reset(); openUp(env);
   env.run([
     grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
-    grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
+    grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'rowEmpty'), grabFn(APP, 'dropEmptyRows'), grabFn(APP, 'unfinishedRow'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
     "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
     "function _confirmDiscardBld(w, y) { if (y) y(); return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
     "function newBomEntry(n) { return { name: n, items: [] }; } ",
@@ -1246,7 +1246,7 @@ var FAIL_CASES = [
   C('bomGroupRename', { after: "__el = { dataset: { i: '1' }, value: 'Renamed group' }; bomGroupRename(__el)", verify: "__el.value === 'Spare group'" }),
   C('bomGroupDelete', { after: 'bomGroupDelete(1)' }),
   C('saveBomTemplate (edit)', { call: "openBomBuilder('t1')", dlg: true, fields: { 'bb-name': 'Tmpl renamed', 'bb-cat': 'DCDB', 'bb-specs': 's', 'bb-tags': '' } }),
-  C('saveBomTemplate (new)', { call: 'openBomBuilder(null)', dlg: true, fields: { 'bb-name': 'Fresh template', 'bb-cat': 'DCDB', 'bb-specs': '', 'bb-tags': '' } }),
+  C('saveBomTemplate (new)', { call: "openBomBuilder(null); tmplChangeProd(0, 'p1'); tmplChangeBrand(0, 'b1')", dlg: true, fields: { 'bb-name': 'Fresh template', 'bb-cat': 'DCDB', 'bb-specs': '', 'bb-tags': '' } }),
   C('saveBomAsTemplate', { pre: "activeBOM = function () { return { name: 'B', specs: '', items: [{ pid: 'p1', bid: 'b1', qty: 1, cr: 9 }] }; }; bomCostOf = function () { return 1; }; fmtm = function (n) { return String(n); };", call: 'saveBomAsTemplate()', dlg: true, fields: { 'st-n': 'From quote', 'st-cat': 'Brand new group', 'st-sp': '' } }),
   C('plCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '12' }; plCellChange(__el)", verify: 'String(__el.value) === "100"' }),
   C('plBulkSetPrice', { pre: "_plSel = new Set(['p1', 'p2']); prompt = function () { return '10'; };", after: 'plBulkSetPrice()' }),

@@ -197,6 +197,7 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   eq(q.totals.payable, provisional, 'the preview figure is the saved figure');
   u.run('openQuoteView(BLD._origId)');
   await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'read-only view');
+  u.run('BLD.step = 2');
   var html = u.run('rBuild()') + u.run('rQuotes()') + u.run('rDash()') + u.run('document.getElementById("mo-b").innerHTML') + u.run('document.getElementById("mo-f").innerHTML');
   COSTS.forEach(function (c) { eq(holds(u, c), [], 'user holds cost ' + c); ok(html.indexOf(c) < 0, 'cost ' + c + ' on a user screen'); });
   ok(!/Cost rate|Markup|Landing/i.test(html), 'cost words on a user screen');

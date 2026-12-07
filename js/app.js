@@ -1850,6 +1850,11 @@ function _warnUnpriced(bom, bid) {
 
 function stepNav(n) {
   if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast('No box has any item yet. Load a template in step 1 or add a row, then open the next step.', 'warning'); return; }
+  if (n > 2) {
+    dropEmptyRows(BLD.boms);
+    var half = unfinishedRow(BLD.boms);
+    if (half) { toast(half, 'warning'); n = 2; }
+  }
   BLD.step = n;
   go('build');
 }
@@ -3004,7 +3009,7 @@ function calcAllBoms() {
       return Object.assign({}, it, { rate: li.unitCost, tot: li.cost, itemMgn: li.markup, unitSell: li.unitSell, sell: li.amount });
     });
     return { bom: bom, rows: rows, cost: L.cost, unitCost: L.unitCost, unitSell: L.unitSell, sell: L.amount,
-             bomQty: L.qty, miss: rows.filter(function (r) { return r.rate === 0; }).length };
+             bomQty: L.qty, miss: rows.filter(function (r) { return r.pid && r.rate === 0; }).length };
   });
   return { bomSummaries: bomSummaries, totals: T, totalCost: T.cost, totalSell: T.subtotal, fr: T.freight, oth: T.other,
            gstAmt: T.gst, discAmt: T.discount, disc: T.discountPct, final: T.payable };
@@ -3113,6 +3118,7 @@ function zeroRateItems(boms){
   (boms||[]).forEach(function(b,bi){
     (b.items||[]).forEach(function(it,ii){
       var li=T&&T.lines[bi]&&T.lines[bi].items[ii];
+      if(!it.pid) return;
       if(li ? !(li.unitSell>0) : effRate(it)===0){
         var p=gPr(it.pid),br=gB(it.bid);
         out.push((b.name||'BOM')+': '+(p?p.n:it.pid)+(br?' ('+br.n+')':''));
@@ -3525,7 +3531,7 @@ function rStep1(){
         '<span class="ad-meta">'+(b.items||[]).length+((b.items||[]).length===1?' item':' items')+'</span>'+
         '<span class="ad-sep">Qty</span>'+
         '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
-        '<button type="button" class="ad-del" aria-label="Remove this BOM" onclick="removeBOM('+i+')">\u00d7</button>'+
+        '<button type="button" class="ad-del" aria-label="Remove this BOM" title="Remove this BOM" onclick="removeBOM('+i+')">'+svgIcon('trash',15)+'</button>'+
       '</div>';
     }).join('')+
     '</div>'+
@@ -3639,7 +3645,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   var _allRows = rows;
   var _actSum = all.bomSummaries[BLD.activeBom] || all.bomSummaries[0];
   rows = _actSum ? _actSum.rows : [];
-  miss = rows.filter(function(r){return r.rate===0;}).length;
+  miss = rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var bomMgn=(bom.margin!==null&&bom.margin!==undefined)?bom.margin:BLD.margin;
 
   var prodOptsStr='';
@@ -3657,22 +3663,22 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     // Build brand opts with price-awareness
     var pricedB=ab.filter(function(b){return _hasPrice(b.id,r.pid);});
     var otherB=ab.filter(function(b){return !_hasPrice(b.id,r.pid);});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,r.pid)+'</option>';}).join('')+'</optgroup>':'')+
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(r.bid?'':'<option value="" selected>Select brand</option>')+(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,r.pid)+'</option>';}).join('')+'</optgroup>':'')+
       (otherB.length?'<optgroup label="No price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
-      '<td><select class="bom-sel-prod" title="'+esc(prod?prod.n:r.pid)+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+prodOpts2+'</select>'+
+      '<td><select class="bom-sel-prod" title="'+esc(prod?prod.n:(r.pid||'Select product'))+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+
         '<div class="bom-spec" title="'+(prod?esc(prod.spec):'')+'">'+(prod?esc(prod.spec):'')+'</div></td>'+
       '<td><select id="bbr'+Safe.num(r.id,0)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
-      '<td><input type="number" class="bom-qty-in" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+Safe.num(r.qty,0)+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><input type="number" class="bom-qty-in" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
-        '<input type="number" min="0" step="0.01" value="'+Safe.num(r.rate,0)+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
+        '<input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(r.rate,0):'')+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
         (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix" aria-label="Reset the rate to the price matrix">'+svgIcon('refresh',13)+'</button>':'')+
       '</div></td>':'')+
       '<td class="mono tx-r text-success bom-sell"'+(_userCan('view_cost')?'>'+sellCellHtml(r):' id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(r.sell))+'</td>'+
       '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
-      '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')">\u00d7</button></td>'+
+      '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')" title="Remove row">'+svgIcon('trash',15)+'</button></td>'+
     '</tr>';
   }).join('');
 
@@ -3960,7 +3966,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="step-foot">'+
           '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
-            '<button type="button" class="btn btn-primary" onclick="stepNext(3)">Review</button>'+
+            '<button type="button" class="btn btn-primary" onclick="stepNext(3)">Next</button>'+
           '</span>'+
         '</div>'+
       '</div>'+
@@ -4161,7 +4167,7 @@ function rBuild() {
   var all=calcAllBoms();
   var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
-  var miss=rows.filter(function(r){return r.rate===0;}).length;
+  var miss=rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
   if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ var c=document.getElementById('cnt'); if(c) c.scrollTop=0; },0); }
   return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
@@ -4297,18 +4303,26 @@ function onBrand(id,bid){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   bldSnap('Set brand');
   it.bid=bid;it.cr=null;it.rate=gP(bid,it.pid);
-  if(!it.rate){var _bo=gB(bid),_po=gPr(it.pid);toast('No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid)+' (BOM "'+_bom.name+'", row '+(_bom.items.indexOf(it)+1)+'). Pick another brand'+(_userCan('view_cost')?', type a rate':'')+' or add the price in the Price Matrix.','warning');}
+  if(!it.rate&&it.pid&&bid){var _bo=gB(bid),_po=gPr(it.pid);toast('No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid)+' (BOM "'+_bom.name+'", row '+(_bom.items.indexOf(it)+1)+'). Pick another brand'+(_userCan('view_cost')?', type a rate':'')+' or add the price in the Price Matrix.','warning');}
   var re=document.getElementById('brt'+id);if(re){re.value=it.rate;re.classList.remove('cr');}
   updSum();
   autoSaveSchedule();
 }
 function onNote(id,val){var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(it){it.note=val;autoSaveSchedule();}}
+/* a new row is blank: nothing is chosen for the user */
+function rowEmpty(it){return !it.pid&&!it.bid&&!(+it.qty>0)&&(it.cr===null||it.cr===undefined||it.cr==='')&&!String(it.note||'').trim();}
+function dropEmptyRows(boms){(boms||[]).forEach(function(b){if((b.items||[]).some(rowEmpty))b.items=b.items.filter(function(i){return !rowEmpty(i);});});}
+/* '' or the message for the first row that was started but has no product or brand */
+function unfinishedRow(boms){
+  for(var i=0;i<(boms||[]).length;i++){var list=boms[i].items||[];
+    for(var j=0;j<list.length;j++){var it=list[j];if(!rowEmpty(it)&&(!it.pid||!it.bid))return 'BOM "'+(boms[i].name||'BOM')+'", row '+(j+1)+': choose a product and a brand, or remove the row.';}}
+  return '';
+}
 function addRow(){
-  // new rows start on the first product and the first active brand (never made-up ids)
   var _p0=DB.products[0], _b0=aB()[0];
   if(!_p0){toast('Add a product in Masters first','warning');return;}
   if(!_b0){toast('Add an active brand in Masters first','warning');return;}
-  bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:_p0.id,bid:_b0.id,qty:1,cr:null,rate:gP(_b0.id,_p0.id),mr:null,note:''});go('build');}
+  bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:'',bid:'',qty:'',cr:null,rate:0,mr:null,note:''});go('build');}
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
 function clearBom(){
   var _b=activeBOM();
@@ -4592,6 +4606,9 @@ function _afterQuoteSaved(saved, old) {
   }
 }
 function saveQuote(){
+  dropEmptyRows(BLD.boms);
+  var half=unfinishedRow(BLD.boms);
+  if(half){toast(half,'warning');return;}
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('The quote has no items. Add a row in Configure BOM, then save.', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
   if(zr.length){
@@ -4775,6 +4792,7 @@ function detailHtml(boms, T, title){
 /* BOM Print Selector.  view = a quoteView(); with no argument the wizard's current draft is printed. */
 function printWithBOMSelector(view) {
   if (!view && _serverMode()) { SrvSales.printFromBuilder(); return; }      // a printout is made from the SAVED quote
+  if (!view) { dropEmptyRows(BLD.boms); var half = unfinishedRow(BLD.boms); if (half) { toast(half, 'warning'); return; } }
   view = view || quoteView(BLD);
   var n = view.boms.length;
   if (n === 0) { toast('Nothing to print. Add at least one item to a BOM first.', 'warning'); return; }
@@ -5063,13 +5081,14 @@ function onProd(sel, id) {
   it.pid = pid; it.cr = null;
   var bf = aB().filter(function(b){ return _hasPrice(b.id,pid); });
   if (bf.length) it.bid = bf[0].id;
+  if (!pid) it.bid = '';
   it.rate = gP(it.bid, pid);
-  it.qty = normQty(pid, it.qty);
+  it.qty = pid ? normQty(pid, it.qty) : it.qty;
   var bs = document.getElementById('bbr'+id);
   if (bs) {
     var pB = aB().filter(function(b){ return _hasPrice(b.id,pid); });
     var oB = aB().filter(function(b){ return !_hasPrice(b.id,pid); });
-    bs.innerHTML = (pB.length ? '<optgroup label="Has price">' +
+    bs.innerHTML = (it.bid ? '' : '<option value="" selected>Select brand</option>') + (pB.length ? '<optgroup label="Has price">' +
       pB.map(function(b){ return '<option value="'+esc(b.id)+'"'+(b.id===it.bid?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,pid)+'</option>'; }).join('') +
       '</optgroup>' : '') +
       (oB.length ? '<optgroup label="No price">' +
@@ -6322,7 +6341,7 @@ function renderNotes(q) {
     return '<div class="note-item">' +
       '<div class="note-txt">' + esc(n.text) + '</div>' +
       '<div class="note-ts">' + esc(n.author||'You') + ' · ' + fmtDateTime(n.ts) + '</div>' +
-      '<button type="button" class="note-del" onclick="askDeleteNote('+i+')" title="Delete note" aria-label="Delete note">\u00d7</button>' +
+      '<button type="button" class="note-del" onclick="askDeleteNote('+i+')" title="Delete note" aria-label="Delete note">'+svgIcon('trash',15)+'</button>' +
     '</div>';
   }).join('');
 }
