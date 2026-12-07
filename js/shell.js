@@ -678,9 +678,25 @@
     setTimeout(function () { if (!w.contains(document.activeElement)) { var dd = w.querySelector('.osb-dropdown'); if (dd) dd.style.display = 'none'; } }, 0);
   });
 
+  /* ── ONE-LINE HEADER (computers) ──
+     From 992px the page header (title, buttons, steps, search) sits inside the top bar, so there is no empty strip above it.
+     The same element is moved, not copied; on narrow screens it goes back under the top bar. */
+  function dockHeader(mq) {
+    var bar = $('tbar-wrap'), cnt = $('cnt'), nav = document.querySelector && document.querySelector('header.o-nav');
+    if (!bar || !cnt || !nav || !nav.insertBefore) return;
+    if (mq.matches) { if (bar.parentNode !== nav) nav.insertBefore(bar, nav.querySelector('.o_menu_systray')); }
+    else if (bar.parentNode !== cnt.parentNode) cnt.parentNode.insertBefore(bar, cnt);
+  }
+  function initHeaderDock() {
+    if (!window.matchMedia) return;
+    var mq = window.matchMedia('(min-width: 992px)');
+    dockHeader(mq);
+    if (mq.addEventListener) mq.addEventListener('change', function () { dockHeader(mq); });
+  }
+
   /* ── INIT ── */
   function init() {
-    initMenus(); initSystray(); initOverlays(); buildHome();
+    initMenus(); initSystray(); initOverlays(); buildHome(); initHeaderDock();
     arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = Safe.raw(window.O_SOLAR_MARK); });   /* constant SVG built above */
     var sp = $('osearchPanel'); if (sp) sp.setAttribute('aria-hidden', 'true');
     try { if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof _updateHeaderUser === 'function') _updateHeaderUser(); } catch (e) {}

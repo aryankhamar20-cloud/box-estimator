@@ -1049,3 +1049,16 @@ details.adv > summary { display: none; }
   #cnt .chg-disc select { max-width: 150px; }
   #cnt :is(#co-autosave, #co-gst-rate, #co-default-disc) { width: 88px; min-width: 0; }
 }
+/* owner 2026-12-07: one-line header on computers (js/shell.js dockHeader puts #tbar-wrap inside the top bar) */
+@media screen and (min-width: 992px) {
+  .o_main_navbar.o-nav { height: auto; min-height: 52px; padding-block: 6px; gap: 6px; border-bottom: 1px solid var(--hs-sep); }
+  .o-nav > #tbar-wrap.tbar { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 0 0 4px; border: 0; background: transparent; box-shadow: none; min-height: 0; }
+  .o-nav > .o_menu_systray { flex: 0 0 auto; margin-left: auto; }
+  .o-nav .hd-company-chip svg { display: inline-block; }
+  .o-nav .hd-company-chip span { display: none; }
+}
+/* the company name stays visible where there is room for it */
+@media screen and (min-width: 1400px) {
+  .o-nav .hd-company-chip svg { display: none; }
+  .o-nav .hd-company-chip span { display: inline-block; max-width: 150px; }
+}

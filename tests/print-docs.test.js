@@ -74,7 +74,7 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
     check('quotation: NET PAYABLE is printed and the amount in words says the same amount', isFinite(payable) && has(words), (m && m[1]) + ' / ' + words);
     check('quotation: bank details (bank, account, IFSC, UPI) and terms', ['State Bank of India (demo)', '00000000000', 'SBIN0000000', 'demo@upi'].every(has) && /Terms & conditions/i.test(ft));
     check('quotation: the signature box names the company', has('Authorised Signatory') && /For DEMO Company/.test(ft));
-    check('quotation: with component detail the annexure starts on its own page and lists the components', /class="annex"/.test(full.body) && has('ANNEXURE') && /Price per box/.test(ft) && has('MCB 2P 32A'));
+    check('quotation: with component detail the annexure starts on its own page and lists the components', /class="annex"/.test(full.body) && has('ANNEXURE') && !/Price per box/.test(ft) && has('MCB 2P 32A'));
     check('quotation: no cost / margin / margin words', !/\b(cost rate|landing|markup|margin)\b/i.test(ft));
     check('quotation: no undefined / NaN / [object', !/undefined|NaN|\[object/.test(ft));
     check('quotation: summary only has no annexure', !/class="annex"/.test((await printQuote(false)).body));

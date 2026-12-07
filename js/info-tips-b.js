@@ -60,7 +60,7 @@
 
   /* ───────────── PRICE MATRIX ───────────── */
   T['product / spec (price per unit)'] = 'Each row is a product with its spec. A brand column shows the COST price of ONE unit from that brand, before GST. Only managers and administrators see this page.';
-  T['used but unpriced only'] = 'Shows only product and brand pairs that a BOM template uses but that have no price yet. Those cells have a red outline.';
+  T['used but unpriced only'] = 'Shows only product and brand pairs that a BOM template uses but that have no price yet. Those cells are yellow.';
   T['add / update price'] = 'Sets the cost price of one product for one brand. If a price already exists it is replaced.';
   T['unit price ₹'] = 'The cost price in rupees for ONE unit of the product from this brand, before GST. It must be above 0.';
   ['Nos', 'Mtr', 'Set', 'Lot', 'Kg', 'Pkg', 'Sqm', 'L', 'Pair'].forEach(function (u) { T['unit price ₹ (per ' + u + ')'] = T['unit price ₹']; });

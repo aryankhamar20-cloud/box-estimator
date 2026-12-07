@@ -4783,8 +4783,7 @@ function detailHtml(boms, T, title){
         '<td>' + (bnm ? esc(bnm) : '—') + '</td>' +
         '<td class="c num">' + esc(String(li.qty)) + ' ' + esc(unitOf(it.pid)) + '</td></tr>';
     });
-    out += '<tr class="tot"><td colspan="3" class="r" style="font-weight:700">Price per box' + (L.qty > 1 ? ' (× ' + Safe.num(L.qty, 1) + ' = ₹' + fmtm(L.amount) + ')' : '') + '</td>' +
-      '<td class="r num" style="font-weight:700">₹' + fmtm(L.unitSell) + '</td></tr></tbody></table></div>';
+    out += '</tbody></table></div>';
   });
   return out;
 }
