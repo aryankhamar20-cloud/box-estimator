@@ -725,6 +725,12 @@ final class Supabase
         throw new DatabaseError('Database error ' . $status . ' ' . $code . ': ' . $message, $code, $message);
     }
 
+    /** True when the database says the named column or table is not there (an SQL update that is still to be applied). */
+    public static function isMissing(DatabaseError $e, string $name): bool
+    {
+        return in_array($e->sqlstate, ['42703', '42P01', 'PGRST204', 'PGRST205'], true) && str_contains($e->dbMessage, $name);
+    }
+
     /** A SQL function's own message, if it looks like a sentence for people and not like an internal error. */
     private static function publicText(string $message): ?string
     {

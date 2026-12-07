@@ -34,6 +34,7 @@ final class Routes
         }
         array_push($r,
             ['GET', 'prices', 'mgr', true, false, false], ['GET', 'sell-prices', 'any', true, false, false], ['PUT', 'prices', 'mgr', true, true, true],
+            ['GET', 'price-history', 'mgr', true, false, false],
             ['GET', 'bom-templates', 'any', true, false, false], ['GET', 'bom-templates/{id}', 'any', true, false, false], ['POST', 'bom-templates', 'mgr', true, true, true],
             ['PUT', 'bom-templates/{id}', 'mgr', true, true, true], ['DELETE', 'bom-templates/{id}', 'mgr', true, false, true],
             ['GET', 'pricelists', 'any', true, false, false], ['GET', 'pricelists/{id}', 'any', true, false, false], ['POST', 'pricelists', 'mgr', true, true, true],
@@ -66,7 +67,7 @@ final class Routes
     public static function registered(string $apiDir): array
     {
         $router = new Router();
-        foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers', 'quotes', 'purchases', 'dashboard', 'importexport'] as $name) {
+        foreach (['auth', 'users', 'companies', 'bootstrap', 'settings', 'masters', 'pricelists', 'customers', 'quotes', 'purchases', 'dashboard', 'importexport', 'bom-library'] as $name) {
             (require $apiDir . '/routes/' . $name . '.php')($router);
         }
         $out = [];

@@ -881,3 +881,50 @@ details.adv > summary { display: none; }
   #user-menu .dropdown-header { padding-top: 2px; padding-bottom: 0; margin: 0; }
   #user-menu .dropdown-divider { margin-block: 3px; }
 }
+
+/* ===== Header arranged like the Odoo control panel (owner 2026-12-07): New, title, gear, Print / Save, search view, view buttons ===== */
+@media screen {
+  #tbar-wrap > .tbar-acts { display: contents; }
+  #tbar-wrap > .tbar-acts > .btn.btn-primary, #tbar-wrap > .tbar-acts > .btn.tb-new, #tbar-wrap:has(> .tbar-flt > .btn-primary) > .tbar-flt { order: 1; flex: 0 0 auto; }
+  #tbar-wrap > .tbar-info { order: 2; flex: 0 1 auto; }
+  #tbar-wrap > .tbar-acts > .tb-exp.tb-gear { order: 3; margin: 0; }
+  #tbar-wrap > .tbar-steps { order: 4; }
+  #tbar-wrap > .tbar-acts > .btn.btn:not(.btn-primary):not(.tb-new) { order: 5; margin: 0; }
+  #tbar-wrap > .tbar-flt { order: 6; }
+  #tbar-wrap .tb-gear > summary { min-width: 32px; justify-content: center; padding-inline: 8px; }
+  #tbar-wrap .tb-gear > summary svg { display: inline-block; }
+  #tbar-wrap .tb-gear .tb-n { font-size: 12px; }
+  #tbar-wrap .lh-dd.lh-flt { display: flex; align-items: center; gap: 4px; flex: 1 1 260px; min-width: 0; max-width: 560px; min-height: 32px; margin-inline: auto; padding: 0 2px 0 4px; border: 1px solid var(--hs-sep, #d2d2d7); border-radius: 8px; background: var(--hs-bg, #fff); }
+  #tbar-wrap .lh-dd.lh-flt:focus-within { outline: 2px solid var(--o-action, currentColor); outline-offset: 0; }
+  #tbar-wrap .lh-flt > input.lh-search { flex: 1 1 80px; min-width: 60px; max-width: none; width: auto; height: 28px; min-height: 28px; margin: 0; padding: 0 4px; border: 0; background: none; box-shadow: none; outline: 0; }
+  #tbar-wrap .lh-chips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; max-width: 62%; }
+  #tbar-wrap .lh-chips:empty { display: none; }
+  .lh-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0 2px 0 6px; border: 1px solid var(--hs-sep, #d2d2d7); border-radius: 6px; font-size: 12px; line-height: 20px; white-space: nowrap; }
+  .lh-chip-t { overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .lh-chip-x { border: 0; background: none; color: inherit; padding: 0 4px; cursor: pointer; line-height: 20px; }
+  .lh-warnbadge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 12px; cursor: pointer; }
+  .lh-warnbadge[hidden] { display: none; }
+  #tbar-wrap .lh-flt > .lh-btn { flex: 0 0 auto; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; justify-content: center; font-size: 0; }
+  #tbar-wrap .lh-flt > .lh-btn::after { margin: 0; font-size: 13px; }
+  #tbar-wrap .lh-flt > .lh-pop { left: 0; right: auto; flex-direction: row; align-items: flex-start; gap: 16px; }
+  .lh-col { display: flex; flex-direction: column; gap: 8px; min-width: 180px; }
+  .lh-warnlist { display: flex; flex-direction: column; gap: 6px; }
+  .lh-col .lh-stage { max-width: none; width: 100%; }
+  .lh-fav { display: flex; gap: 4px; }
+  #tbar-wrap .lh-fav-go { flex: 1 1 auto; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  #cnt tr.lh-grp > td { font-weight: 600; background: var(--hs-bg, #fff); text-align: left; }
+}
+@media screen and (max-width: 767.98px) {
+  #tbar-wrap > .tbar-info { flex: 1 1 0; }
+  #tbar-wrap > .tbar-flt { flex: 1 0 100%; }
+  #tbar-wrap .lh-dd.lh-flt { flex: 1 1 100%; max-width: none; position: relative; }
+  #tbar-wrap .lh-flt > .lh-pop { flex-direction: column; align-items: stretch; width: 100%; }
+  #cnt table.cards tr.lh-grp > td { display: block; width: 100%; }
+}
+/* Products & Boxes: search and the section tabs stay on ONE line on a laptop (owner: no wasted header height) */
+@media screen and (min-width: 1040px) {
+  #tbar-wrap > .tbar-flt:has(.lh-tabs) { flex-wrap: nowrap; flex: 1 1 0; }
+  #tbar-wrap > .tbar-flt:has(.lh-tabs) .lh-dd.lh-flt { flex: 1 1 150px; min-width: 150px; }
+  #tbar-wrap > .tbar-flt .lh-tabs { flex: 0 0 auto; flex-wrap: nowrap; }
+  #tbar-wrap > .tbar-flt .lh-tabs .nav-link { padding-inline: 7px; white-space: nowrap; }
+}

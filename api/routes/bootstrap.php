@@ -74,7 +74,20 @@ return function (Router $r): void {
             // GET on a STABLE definer function: sell rate per brand x product, no cost (E7)
             $reads['sell_prices']   = ['rpc/sell_prices', ['p_company' => $c, 'order' => 'brand_id.asc,product_id.asc']];
         }
-        $more = Supabase::selectManyAll($reads, $token);
+        // price_volatile: cost roles only. Until its SQL is applied the reads are sent once more without it.
+        $plain = $reads['products'][1]['select'];
+        if ($cost) {
+            $reads['products'][1]['select'] = $plain . ',price_volatile';
+        }
+        try {
+            $more = Supabase::selectManyAll($reads, $token);
+        } catch (DatabaseError $e) {
+            if (!$cost || !Supabase::isMissing($e, 'price_volatile')) {
+                throw $e;
+            }
+            $reads['products'][1]['select'] = $plain;
+            $more = Supabase::selectManyAll($reads, $token);
+        }
 
         $settings = $more['settings'][0] ?? null;      // null: the UI asks an administrator to finish setup
         if (is_array($settings)) {

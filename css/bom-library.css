@@ -1,0 +1,39 @@
+/* BOM library (js/bom-library.js): layout only, the colours and controls are the ones of the app. Long names wrap, nothing is cut. */
+.bl-entry { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.bl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bl-bar .btn.on { background: var(--o-action-lt); color: var(--o-on-tint); font-weight: 700; }
+.bl-bar .bl-search { flex: 1 1 200px; min-width: 0; max-width: 360px; }
+.bl-wrap { overflow-wrap: anywhere; min-width: 0; }
+.bl-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.bl-pick .btn { max-width: 100%; height: auto; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.bl-from { padding: 8px 12px 8px 34px; background: var(--odoo-gray-100); overflow-wrap: anywhere; }
+
+table.m-bomlib, table.m-bomuse { width: 100%; }
+:is(#cnt, .mo-bx) table.m-bomlib td, :is(#cnt, .mo-bx) table.m-bomuse td,
+table.m-bomlib th, table.m-bomuse th { white-space: normal; overflow: visible; text-overflow: clip; max-width: none; overflow-wrap: break-word; }
+table.m-bomlib .bl-nm, table.m-bomuse .bu-nm { min-width: 140px; overflow-wrap: anywhere; }
+table.m-bomlib .bl-tp, table.m-bomuse .bu-tp, table.m-bomuse .bu-br { overflow-wrap: anywhere; }
+table.m-bomlib .bl-ch { width: 28px; }
+table.m-bomlib .bl-ln, table.m-bomlib .bl-tm { width: 1%; }
+table.m-bomlib .bl-dt, table.m-bomuse .bu-dt { white-space: nowrap; width: 1%; }
+table.m-bomlib .bl-ac { width: 1%; white-space: nowrap; text-align: right; }
+:is(#cnt, .mo-bx) table.m-bomlib tbody tr.bom-subrow > td { padding: 0; }
+table.bl-sub .bs-it { overflow-wrap: anywhere; }
+
+@media (max-width: 767.98px) {
+  .bl-bar .bl-search { flex-basis: 100%; max-width: none; }
+  .bl-from { padding-left: 12px; }
+  table.m-bomlib tr.bom-row { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "ch nm nm" ". ln tm" ". dt dt" ". tp tp" ". ac ac"; }
+  table.m-bomlib .bl-ch { grid-area: ch; width: auto; } table.m-bomlib .bl-nm { grid-area: nm; min-width: 0; }
+  :is(#cnt, .mo-bx) table.m-bomlib td.bl-ln { grid-area: ln; width: auto; text-align: left; }
+  :is(#cnt, .mo-bx) table.m-bomlib td.bl-tm { grid-area: tm; width: auto; text-align: left; }
+  table.m-bomlib .bl-dt { grid-area: dt; width: auto; } table.m-bomlib .bl-tp { grid-area: tp; }
+  table.m-bomlib .bl-ac { grid-area: ac; width: auto; text-align: left; }
+  table.m-bomlib tr.bom-subrow { display: none; padding: 0; }
+  table.m-bomlib tr.bom-subrow.open { display: block; }
+  table.m-bomlib tr.bom-subrow > td { width: 100%; }
+  table.m-bomuse tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  table.m-bomuse .bu-nm, table.m-bomuse .bu-br, table.m-bomuse .bu-tp { grid-column: 1 / -1; min-width: 0; }
+  table.m-bomuse .bu-dt { width: auto; }
+  :is(#cnt, .mo-bx) table.m-bomuse td.bu-tm { text-align: left; }
+}

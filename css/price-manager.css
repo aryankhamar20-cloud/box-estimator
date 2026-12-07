@@ -1,0 +1,34 @@
+/* Products & Boxes > Price Manager (js/price-manager.js). Existing tokens only. */
+
+/* the Price Manager tab stands apart from the record tabs */
+.lh-tabs .prm-sep { flex: 0 0 1px; align-self: center; width: 1px; height: 20px; margin: 0 6px; background: var(--odoo-border-color); }
+
+.prm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.prm-bar label { display: inline-flex; align-items: center; gap: 6px; margin: 0; max-width: 100%; font-size: 13px; }
+#cnt .prm-bar select { width: auto; min-width: 0; max-width: 280px; }
+#cnt .prm-bar input[type=date] { width: auto; min-width: 0; }
+.prm-h { margin: 12px 0 8px; font-size: 14px; font-weight: 600; }
+.prm-chart { margin-bottom: 8px; padding: 8px; overflow: hidden; }
+.prm-chart canvas { display: block; max-width: 100%; }
+.prm-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+.prm-half { min-width: 0; }
+@media screen and (min-width: 1200px) { .prm-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* every column wraps, so nothing is cut at laptop width */
+#cnt table.prm-t th, #cnt table.prm-t td { white-space: normal; overflow-wrap: break-word; padding-inline: 4px; vertical-align: middle; }
+#cnt table.prm-t thead th { line-height: 1.25; }
+#cnt table.prm-t td { font-size: 13px; }
+#cnt table.prm-t input.prm-price { width: 88px; min-width: 0; text-align: center; }
+
+@media screen and (max-width: 767.98px) {
+  #cnt table.cards.prm-t tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #cnt table.cards.prm-t tbody tr > td { text-align: left; padding-inline: 0; }
+  #cnt table.cards.prm-t tbody tr > td.prm-name, #cnt table.cards.prm-t tbody tr > td.prm-pc, #cnt table.cards.prm-t tbody tr > td.prm-when { grid-column: 1 / -1; }
+  #cnt table.cards.prm-t tbody tr > td.prm-name { font-weight: 600; }
+  #cnt table.prm-t td[data-l]::before { content: attr(data-l) ": "; color: var(--o-text3); font-size: 12px; }
+  #cnt table.prm-t input.prm-price { width: 130px; }
+  #cnt table.cards.prm-t tbody tr > td.prm-fq { display: flex; align-items: center; gap: 6px; }
+  #cnt table.prm-t input.prm-freq { flex: 0 0 20px; width: 20px; min-width: 0; margin: 0; }
+  #cnt .prm-bar label { flex: 1 1 140px; }
+  #cnt .prm-bar select, #cnt .prm-bar input[type=date] { flex: 1 1 auto; max-width: 100%; }
+}

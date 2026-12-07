@@ -406,9 +406,9 @@ function addPriceMo() { if (!_need('edit_masters')) return;
       if (v === null || isNaN(v) || v <= 0) { toast('Enter a price greater than 0 for ' + (gB(bid) || {}).n + ', ' + (gPr(pid) || {}).n + '.', 'warning'); return; }
       _saveState('Saving…');
       var sp = setPrice(bid, pid, v);
-      if (sp && typeof sp.then === 'function') { sp.then(function (ok2) { if (ok2) { closeMo(); go('price'); toast('Price saved'); } _saveState(ok2 ? 'Saved' : 'Not saved'); }); return; }     // server: after the answer
+      if (sp && typeof sp.then === 'function') { sp.then(function (ok2) { if (ok2) { closeMo(); go(PAGE); toast('Price saved'); } _saveState(ok2 ? 'Saved' : 'Not saved'); }); return; }     // server: after the answer
       if (!sp) { _saveState('Not saved'); return; }
-      closeMo(); go('price'); _saveState('Saved'); toast('Price saved');
+      closeMo(); go(PAGE); _saveState('Saved'); toast('Price saved');
     }, { width: '420px', tall: false });
   setTimeout(apHint, 30);
 }
@@ -443,17 +443,23 @@ function refreshMAdd() {
 
 function rMasters() {
   var k = mTab || 'brands';
-  var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
-  var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units'], ['boms', 'BOM Templates']];
+  var priceTab = typeof _userCan !== 'function' || _userCan('view_cost');       // Price Manager shows cost: admin and manager only
+  if (k === 'price' && (!priceTab || typeof rPriceManager !== 'function')) k = 'brands';
+  var content = k === 'price' ? rPriceManager() : k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
+  var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
+  if (priceTab) tabs.push(['price', 'Price Manager']);
+  tabs.push(['boms', 'BOM Templates']);
+  var sep = '<span class="prm-sep" aria-hidden="true"></span>';                  // Price Manager stands apart from the record tabs
   var th = tabs.map(function (t) {
     var on = k === t[0];
-    return '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
+    var btn = '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
+    return t[0] === 'price' ? sep + btn + sep : btn;
   }).join('');
   /* role=tablist / tab / tabpanel; arrow keys, Home and End are handled by shell.js (tabsKeyNav), only the selected tab is in the Tab order */
   return '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>' +
     lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span><div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
-function switchMTab(t) { mTab = t; go('masters'); }
+function switchMTab(t) { mTab = t; if (t === 'price' && typeof prmForget === 'function') prmForget(); go('masters'); }      // the price history is read again on each visit
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;
@@ -524,8 +530,8 @@ function drillProductPrices(id) {
 }
 function drillCatProducts(name) { drillProducts(name, ''); }
 function drillUnitProducts(name) {
-  drillList('Products in ' + name, [['Product'], ['Category'], ['Size']],
-    _drillProdRows(DB.products.filter(function (p) { return _same(p.unit, name); }), function (p) { return Safe.esc(p.size || '—'); }), 'No products use this unit.');
+  drillList('Products in ' + name, [['Product'], ['Category'], ['Spec']],
+    _drillProdRows(DB.products.filter(function (p) { return _same(p.unit, name); }), function (p) { return Safe.esc(p.spec || '—'); }), 'No products use this unit.');
 }
 function _drillTmpls(title, list) {
   var can = typeof _userCan !== 'function' || _userCan('edit_masters');
@@ -591,6 +597,7 @@ function brandEdit(id, field, val, el) { if (!_need('edit_masters')) return fals
     val = String(val).trim();
     if (!val) { toast('Brand name cannot be empty.', 'warning'); if (el) el.value = b.n; _saveState('Not saved: type the brand name'); return false; }
     if (SU.nameExists(DB.brands, val, b.id)) { toast('A brand named ' + SU.qt(val) + ' already exists.', 'warning'); if (el) el.value = b.n; _saveState('Not saved: that name is already used'); return false; }
+    if (typeof Similar !== 'undefined' && Similar.blocks('brand', val, { orig: b })) { if (el) el.value = b.n; _saveState('Not saved: that name is already used'); return false; }
   }
   if (['n', 'cat', 'note', 'on'].indexOf(field) < 0) return false;                // only these fields exist
   var nv = field === 'on' ? (val ? 1 : 0) : val, sv = _saveFields(b, [field]);
@@ -606,10 +613,11 @@ function addBrand() { if (!_need('edit_masters')) return;
     '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="form-label" for="nb-name">Brand Name *</label><input id="nb-name" placeholder="Brand name"></div>' +
     '<div><label class="form-label" for="nb-cat">Category</label><select id="nb-cat">' + SU.BRAND_CATS.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="form-label" for="nb-note">Note (optional)</label><input id="nb-note" placeholder="Note"></div></div>',
-    function () {
+    function okBrand() {
       var n = document.getElementById('nb-name').value.trim();
       if (!n) { toast('Type the brand name, then press Save.', 'warning'); return; }
       if (SU.nameExists(DB.brands, n)) { toast('A brand named ' + SU.qt(n) + ' already exists.', 'warning'); return; }
+      if (typeof Similar !== 'undefined' && !Similar.allow('brand', n, {}, okBrand)) return;
       var taken = {}; DB.brands.forEach(function (b) { taken[b.id] = 1; });
       var rec = { id: SU.genId('b', taken), n: n, cat: document.getElementById('nb-cat').value, on: 1, note: document.getElementById('nb-note').value.trim() };
       if (_srv()) { MastersSrv.addBrand(rec).then(function (ok) { if (ok) { closeMo(); go('masters'); toast('Brand ' + n + ' added'); } }); return; }
@@ -653,10 +661,11 @@ function rMCats() {
     }).join('') + '</div>';
 }
 function addCat() { if (!_need('edit_masters')) return;
-  openDlg('Add Category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" placeholder="Category name"></div>', function () {
+  openDlg('Add Category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" placeholder="Category name"></div>', function okCat() {
     var n = document.getElementById('nc-name').value.trim();
     if (!n) { toast('Type the category name, then press Save.', 'warning'); return; }
     if (SU.hasNameCI(_catsAll(), n)) { toast('Category ' + SU.qt(n) + ' already exists.', 'warning'); return; }
+    if (typeof Similar !== 'undefined' && !Similar.allow('cat', n, {}, okCat)) return;
     if (_srv()) { MastersSrv.addListItem('cat', n).then(function (ok) { if (ok) { closeMo(); go('masters'); toast('Category added'); } }); return; }
     var before = DB.product_cats.slice();
     if (!commit(function () { DB.product_cats.push(n); }, function () { DB.product_cats = before; }, 'the category')) return;
@@ -668,6 +677,7 @@ function catRename(el) { if (!_need('edit_masters')) return;
   if (!nn) { toast('Category name cannot be empty.', 'warning'); el.value = old; _saveState('Not saved: type the category name'); return; }
   if (nn === old) return;
   if (_catsAll().some(function (c) { return c !== old && c.toLowerCase() === nn.toLowerCase(); })) { toast('Category ' + SU.qt(nn) + ' already exists.', 'warning'); el.value = old; _saveState('Not saved: that name is already used'); return; }
+  if (typeof Similar !== 'undefined' && Similar.blocks('cat', nn, { orig: old })) { el.value = old; _saveState('Not saved: that name is already used'); return; }
   _saveState('Saving…');
   if (_srv()) {
     _saveAnswer(MastersSrv.renameListItem('cat', old, nn, el).then(function (ok) { if (ok) { go('masters'); toast('Category renamed on ' + DB.products.filter(function (p) { return p.cat === nn; }).length + ' product(s)'); } return ok; }));
@@ -724,10 +734,11 @@ function rMUnits() {
     }).join('') + '</div>';
 }
 function addUnit() { if (!_need('edit_masters')) return;
-  openDlg('Add Unit', '<div><label class="form-label" for="nu-name">Unit *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function () {
+  openDlg('Add Unit', '<div><label class="form-label" for="nu-name">Unit *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function okUnit() {
     var n = document.getElementById('nu-name').value.trim();
     if (!n) { toast('Type the unit name, then press Save.', 'warning'); return; }
     if (DB.units.some(function (u) { return u.toLowerCase() === n.toLowerCase(); })) { toast('Unit ' + SU.qt(n) + ' already exists.', 'warning'); return; }
+    if (typeof Similar !== 'undefined' && !Similar.allow('unit', n, {}, okUnit)) return;
     if (_srv()) { MastersSrv.addListItem('unit', n).then(function (ok) { if (ok) { closeMo(); go('masters'); toast('Unit added'); } }); return; }
     var before = DB.units.slice();
     if (!commit(function () { DB.units.push(n); }, function () { DB.units = before; }, 'the unit')) return;
@@ -739,6 +750,7 @@ function unitRename(el) { if (!_need('edit_masters')) return;
   if (!nn) { toast('Unit cannot be empty.', 'warning'); el.value = old; _saveState('Not saved: type the unit'); return; }
   if (nn === old) return;
   if (DB.units.some(function (u) { return u !== old && u.toLowerCase() === nn.toLowerCase(); })) { toast('Unit ' + SU.qt(nn) + ' already exists.', 'warning'); el.value = old; _saveState('Not saved: that unit already exists'); return; }
+  if (typeof Similar !== 'undefined' && Similar.blocks('unit', nn, { orig: old })) { el.value = old; _saveState('Not saved: that unit already exists'); return; }
   _saveState('Saving…');
   if (_srv()) { _saveAnswer(MastersSrv.renameListItem('unit', old, nn, el).then(function (ok) { if (ok) go('masters'); return ok; })); return; }
   var before = DB.units.slice(), moved = DB.products.filter(function (p) { return p.unit === old; });
@@ -770,15 +782,15 @@ function _prodRows() {
     return true;
   });
   list = _mSorted(list, 'products', function (p, c) { return c === 'prices' ? (pc.p[p.id] || 0) : _q(p[c]); });
+  if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var unitOpts = DB.units;
   var shown = list.length > prodLimit ? list.slice(0, prodLimit) : list;
-  var html = shown.map(function (p) {
+  var html = shown.map(function (p, pi) {
     var id = Safe.esc(p.id), np = pc.p[p.id] || 0;
-    return '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shown[pi - 1], 7, list) : '') + '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
       '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" title="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)">' + _usedIn('pid', p.id) + '</td>' +
       '<td class="mc-ct"><select aria-label="Product category" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(p.cat) < 0 && p.cat ? [p.cat] : []).map(function (c) { return '<option' + (p.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Specification" aria-label="Default specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)"></td>' +
-      '<td class="mc-sz"><input value="' + Safe.esc(p.size || '') + '" placeholder="Size" aria-label="Size" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'size\',this.value,this)"></td>' +
       '<td class="mc-un"><select aria-label="Unit" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'unit\',this.value,this)">' + unitOpts.concat(unitOpts.indexOf(p.unit) < 0 && p.unit ? [p.unit] : []).map(function (u) { return '<option' + (p.unit === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></td>' +
       '<td class="td-c mc-on"><label class="mc-chk"><input type="checkbox" class="form-check-input" ' + (p.on === 0 ? '' : 'checked') + ' aria-label="Active" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active products appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (np > 0 ? 'badge-success' : 'badge-secondary') + '" title="Brands with a price for this product"' + (np > 0 ? _opens('drillProductPrices', p.id) : '') + '>' + Safe.num(np) + '<span class="only-phone-i">&nbsp;brands</span></span></td>' +
@@ -797,7 +809,7 @@ function rMProds() {
       lhFilter((prodCatFilter ? 1 : 0) + (prodNoPrice ? 1 : 0), '<label class="lh-f">Category<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('prod')") +
       lhWarn([{ label: 'Products with no price', n: none, on: prodNoPrice, code: "mToggleNoPrice('prod')" }])) +
     '<div class="o_card o_card_flush" style="overflow:hidden">' +
-    '<div class="o_list_renderer"><table class="o_list_table iet cards m-prods"><thead><tr>' + _mTh('products', 'n', 'Product Name', '', 'min-width:155px') + _mTh('products', 'cat', 'Category', '', 'width:130px') + '<th scope="col" style="min-width:160px">Default Spec</th><th scope="col" style="min-width:110px">Size</th>' + _mTh('products', 'unit', 'Unit', '', 'width:70px') + '<th scope="col" style="width:56px" class="td-c">Active</th>' + _mTh('products', 'prices', 'Brands', 'td-c', 'width:64px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
+    '<div class="o_list_renderer"><table class="o_list_table iet cards m-prods"><thead><tr>' + _mTh('products', 'n', 'Product Name', '', 'min-width:155px') + _mTh('products', 'cat', 'Category', '', 'width:130px') + '<th scope="col" style="min-width:160px">Default Spec</th>' + _mTh('products', 'unit', 'Unit', '', 'width:70px') + '<th scope="col" style="width:56px" class="td-c">Active</th>' + _mTh('products', 'prices', 'Brands', 'td-c', 'width:64px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mp-body">' + Safe.esc(r.html) + '</tbody></table></div>' +
     '<div class="lh-count"><span id="pr-count">' + r.count + ' shown</span> of ' + DB.products.length + '</div>' +
     '<div class="alert alert-info m-foot">Edit inline. Brands = number of brands with a price for the product. A product used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';
@@ -809,6 +821,7 @@ function prodEdit(id, field, val, el) { if (!_need('edit_masters')) return false
     val = String(val).trim();
     if (!val) { toast('Product name cannot be empty.', 'warning'); if (el) el.value = p.n; _saveState('Not saved: type the product name'); return false; }
     if (SU.nameExists(DB.products, val, p.id)) { toast('A product named ' + SU.qt(val) + ' already exists.', 'warning'); if (el) el.value = p.n; _saveState('Not saved: that name is already used'); return false; }
+    if (typeof Similar !== 'undefined' && Similar.blocks('product', val, { orig: p, rec: p })) { if (el) el.value = p.n; _saveState('Not saved: that name is already used'); return false; }
   }
   if (field === 'cat' && p.cat !== val) {
     var same_ci = _catsAll().filter(function (c) { return String(c).toLowerCase() === String(val).trim().toLowerCase(); })[0];
@@ -917,11 +930,12 @@ function _bomTotalLabel(items) {
   return 'Total (matrix cost' + (fx ? ' + ' + fx + ' fixed price' + (fx > 1 ? 's' : '') : '') + (tp ? ' + ' + tp + ' template price' + (tp > 1 ? 's' : '') : '') + ')';
 }
 function rMBoms() {
+  if (typeof BomLib !== 'undefined' && BomLib.isOpen()) return BomLib.page();           /* "From past quotes" (js/bom-library.js) */
   var tags = _bomTagsHtml();
   return lhTools('<input id="bom-search" class="lh-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
       (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '') +
       lhWarn([{ label: 'Templates with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
-    '<div id="bom-list">' + _bomListHtml() + '</div>';
+    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
 function toggleBomRow(idx) {
   var sub = document.getElementById('btr-sub-' + idx), main = document.getElementById('btr-main-' + idx);
@@ -975,6 +989,7 @@ function bomGroupAdd() { if (!_need('edit_masters')) return;
   var n = _groupName((document.getElementById('gg-new') || {}).value);
   if (!n) { toast('Enter a group name.', 'warning'); return; }
   if (DB.bomGroups.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) { toast('Group ' + SU.qt(n) + ' already exists.', 'warning'); return; }
+  if (typeof Similar !== 'undefined' && !Similar.allow('group', n, {}, bomGroupAdd)) return;
   if (_srv()) { MastersSrv.addListItem('group', n).then(function (ok) { if (ok) openBomGroupManager(); }); return; }
   var before = DB.bomGroups.slice();
   if (commit(function () { DB.bomGroups.push(n); }, function () { DB.bomGroups = before; }, 'the group')) openBomGroupManager();
@@ -984,6 +999,7 @@ function bomGroupRename(el) { if (!_need('edit_masters')) return;
   if (!n) { toast('Group name cannot be empty.', 'warning'); el.value = old; _groupState('Not saved: type the group name'); return; }
   if (n === old) return;
   if (DB.bomGroups.some(function (x, j) { return j !== i && x.toLowerCase() === n.toLowerCase(); })) { toast('Group ' + SU.qt(n) + ' already exists.', 'warning'); el.value = old; _groupState('Not saved: that group already exists'); return; }
+  if (typeof Similar !== 'undefined' && Similar.blocks('group', n, { orig: old })) { el.value = old; _groupState('Not saved: that group already exists'); return; }
   _groupState('Saving…');
   if (_srv()) { MastersSrv.renameListItem('group', old, n, el).then(function (ok) { if (ok) { openBomGroupManager(); if (PAGE === 'masters') go('masters'); } _groupState(ok ? 'Saved' : 'Not saved'); }); return; }
   var before = DB.bomGroups.slice(), moved = DB.boms.filter(function (b) { return b.cat === old; });
@@ -1137,6 +1153,7 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   var name = document.getElementById('bb-name').value.trim();
   if (!name) { toast('Enter a template name.', 'warning'); return; }
   if (SU.nameExists(DB.boms, name, t ? t.id : null)) { toast('A template named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
+  if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, { orig: t }, saveBomTemplate)) return;
   if (!_tmplItems.length) { toast('Add at least one component.', 'warning'); return; }
   var bad = [], unpriced = 0;
   _tmplItems.forEach(function (it, i) {
@@ -1171,8 +1188,8 @@ function _saveBomTemplateGo(t, name) {
 }
 
 /* "Save this estimate's BOM as a template" (wizard) */
-function saveBomAsTemplate() { if (!_need('edit_masters')) return;
-  var bom = activeBOM();
+function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;      /* src / done: js/bom-library.js; without them the open estimate box */
+  var bom = src || activeBOM();
   if (!(bom.items || []).length) { toast('Add components first', 'warning'); return; }
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
@@ -1181,19 +1198,20 @@ function saveBomAsTemplate() { if (!_need('edit_masters')) return;
     '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Group</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="form-label" for="st-sp">Specs</label><input id="st-sp" value="' + Safe.esc(bom.specs || '') + '" placeholder="Specs"></div></div>' +
     '<div class="m-sum">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
-    function () {
+    function okTmpl() {
       var name = document.getElementById('st-n').value.trim();
       if (!name) { toast('Type the template name, then press Save.', 'warning'); return; }
       if (SU.nameExists(DB.boms, name)) { toast('A template named ' + SU.qt(name) + ' already exists. Choose another name.', 'warning'); return; }
+      if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, {}, okTmpl)) return;
       var cat = document.getElementById('st-cat').value;
       var groupsBefore = DB.bomGroups.slice(), taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; });
       var rec = {
         id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: [],
         items: bom.items.map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
       };
-      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); } }); return; }
+      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); if (done) done(); } }); return; }
       if (!commit(function () { if (DB.bomGroups.indexOf(cat) < 0) DB.bomGroups.push(cat); DB.boms.push(rec); },
                   function () { DB.bomGroups = groupsBefore; DB.boms = DB.boms.filter(function (x) { return x !== rec; }); }, 'the template')) return;
-      closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name);
+      closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); if (done) done();
     }, { width: '480px', tall: false });
 }

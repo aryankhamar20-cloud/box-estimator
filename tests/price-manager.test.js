@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+/* Products & Boxes > Price Manager (js/price-manager.js).   node tests/price-manager.test.js   (plain Node, no dependencies)
+ * The real js files run in the vm context of tests/lib-env.js; the server and its price-history answers are faked. */
+'use strict';
+var assert = require('assert');
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+var E = require('./lib-env.js');
+var ROOT = path.join(__dirname, '..');
+function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+
+var passed = 0, failed = 0, queue = [];
+function t(name, fn) { queue.push([name, fn]); }
+function tick() { return new Promise(function (r) { setImmediate(function () { setImmediate(r); }); }); }
+
+var env = E.makeEnv({
+  stubs: [
+    "var mTab = 'price', pmFilter = '', pmBrand = '', bomSearch = '';",
+    "function svgIcon() { return ''; }",
+    "window.__asks = []; window.__yes = true; window.__can = null;",
+    "var askConfirm = function (m, o, y, n) { window.__asks.push(m); if (window.__yes) { if (y) y(); } else if (n) n(); };",
+    "_userCan = function (a) { return window.__can ? window.__can.indexOf(a) >= 0 : true; };"
+  ].join('\n')
+});
+vm.runInContext(read('js/price-manager.js'), env.sb, { filename: 'price-manager.js' });
+function run(c) { return env.run(c); }
+
+var P1 = '"><img src=x onerror=alert(1)>', P2 = "'); window.__xss=1;('";
+function seed() {
+  env.reset();
+  run("DB.units=['Nos']; DB.product_cats=['DC','AC'];" +
+    "DB.brands=[{id:'2',n:'Zed',on:1},{id:'1',n:" + JSON.stringify(P1) + ",on:1}];" +
+    "DB.products=[{id:'1',n:'Cable',cat:'DC',unit:'Mtr',on:1,spec:" + JSON.stringify(P2) + ",price_volatile:true},{id:'2',n:" + JSON.stringify(P1) + ",cat:'AC',unit:'Nos',on:1,price_volatile:false}];" +
+    "DB.prices={'1_1':100,'2_1':200,'1_2':50}; DB.boms=[{id:'t1',n:'Box A',items:[{pid:'2',bid:'1',qty:1,rate:45,fixedRate:true}]}]; DB.pricelists=[];");
+  run("window.__can = null; window.__asks.length = 0; window.__yes = true; PAGE = 'masters'; mTab = 'price'; prmView = 'prices'; prmSearch = ''; prmCat = ''; prmBrandF = ''; prmFreqOnly = false; prmOldOnly = false; prmPageNo = 0; prmAnProd = ''; prmAnBrand = ''; prmPeriod = 'day';" +
+    "_prm = { who: '', slots: {}, shown: [], asked: {} };");
+}
+/* server mode with a fake history */
+function server(rows, status, extra) {
+  var calls = [];
+  env.sb.__calls = calls;
+  env.sb.fetch = function (url, o) {
+    calls.push({ url: url, headers: o.headers });
+    return Promise.resolve({ ok: !status, status: status || 200, json: function () { return Promise.resolve(Object.assign({ history: rows, has_more: false }, extra || {})); } });
+  };
+  run("var Store = { mode: 'server', apiBase: '/api', session: { activeCompanyId: 7 }, epoch: function () { return 1; } };" +
+    "var MastersSrv = { on: function () { return true; }, plEnsure: function () { return Promise.resolve(null); }, fail: function () {} };");
+  return calls;
+}
+function local() { run("var Store = undefined; var MastersSrv = undefined;"); env.sb.fetch = undefined; }
+function hist(id, b, p, old, nw, day) {
+  return { id: id, brand_id: b, product_id: p, brand_name: P1, product_name: P2, unit: P1, old_cost: old, new_cost: nw, changed_at: day + 'T06:00:00Z', changed_on: day, changed_by_name: P1 };
+}
+var KNOWN = ['switchMTab', 'prmSearchInput', 'prmFilterSet', 'prmClear', 'prmAlertToggle', 'prmSetView', 'prmPriceChange', 'prmFreqSet', 'prmTurn', 'prmRetry', 'prmLogDate', 'prmLogMore', 'prmSetPeriod', 'prmAnSet'];
+function inert(html) {
+  html = String(html);
+  assert.ok(!/<(img|script|iframe|details|svg onload)/i.test(html), 'dangerous or forbidden tag');
+  (html.match(/ on[a-z]+="[^"]*"/g) || []).forEach(function (h) {
+    var code = h.slice(h.indexOf('"') + 1, -1), m = /^(\w+)\(/.exec(code);
+    assert.ok(m && KNOWN.indexOf(m[1]) >= 0, 'unknown handler: ' + code);
+    assert.ok(!/xss|alert/.test(code), 'data inside a handler: ' + code);
+  });
+}
+function rowsOf(h) { return (h.match(/<input type="text" inputmode="decimal" class="prm-price"/g) || []).length; }
+
+t('tab bar: Price Manager sits apart between Units and BOM Templates; not for a role without cost', function () {
+  seed(); local();
+  var h = run('rMasters()');
+  var order = (h.match(/id="mtab-\w+"/g) || []).join(' ');
+  assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units" id="mtab-price" id="mtab-boms"');
+  assert.strictEqual((h.match(/class="prm-sep"/g) || []).length, 2);
+  run("window.__can = ['edit_masters']");
+  var u = run('rMasters()');
+  assert.ok(!/mtab-price|prm-price/.test(u), 'no tab and no price');
+  assert.ok(/id="mtab-brands"[^>]*aria-selected="true"/.test(u));
+});
+
+t('local mode: one row per product and brand, inert, says history needs the server', function () {
+  seed(); local();
+  var h = run('rPriceManager()');
+  assert.strictEqual(rowsOf(h), 3);
+  assert.ok(/need sign-in to the server/.test(h));
+  assert.ok(/>fixed<\/span>/.test(h), 'the template rate is marked');
+  assert.ok(h.indexOf('<td class="prm-cat" data-l="Category">AC') < h.indexOf('<td class="prm-cat" data-l="Category">DC'), 'category ascending');
+  inert(h);
+  run("prmView = 'log'"); var log = run('rPriceManager()'); assert.ok(/needs sign-in to the server/.test(log)); inert(log);
+  run("prmView = 'an'"); var an = run('rPriceManager()'); assert.ok(/needs sign-in to the server/.test(an)); inert(an);
+});
+
+t('server mode: last change, percent, user, alert count and the not-updated-today filter', async function () {
+  seed();
+  var day = run('prmToday()');
+  var calls = server([hist(2, 2, 1, 160, 200, day), hist(1, 1, 1, 80, 100, '2026-01-01')]);
+  run('rPriceManager()'); await tick();
+  assert.ok(/\/api\/price-history\?limit=2000$/.test(calls[0].url), calls[0].url);
+  assert.strictEqual(calls[0].headers['X-Estimator-Company'], '7');
+  var h = run('rPriceManager()');
+  assert.ok(/\+25\.0%/.test(h));
+  assert.strictEqual(run('_prmAlertCount(_prmLatest())'), 1, 'Cable/1 is frequent and old; Cable/2 changed today');
+  run('prmOldOnly = true');
+  assert.strictEqual(rowsOf(run('rPriceManager()')), 2);
+  run('prmFreqOnly = true');
+  assert.strictEqual(rowsOf(run('rPriceManager()')), 1);
+  inert(h);
+});
+
+t('history missing (404 or setup_needed): the prices still show and can be edited', async function () {
+  for (var c of [[404, null], [0, { setup_needed: true }], [500, null]]) {
+    seed(); server([], c[0], c[1]);
+    run('rPriceManager()'); await tick();
+    var h = run('rPriceManager()');
+    assert.strictEqual(rowsOf(h), 3);
+    assert.ok(/Prices can still be edited/.test(h), JSON.stringify(c));
+    assert.strictEqual(run('_prmAlertCount(_prmLatest())'), 0, 'no alert without history');
+  }
+});
+
+t('a role without cost asks the server for nothing', function () {
+  seed(); var calls = server([]);
+  run("window.__can = []");
+  var h = run('rPriceManager()');
+  assert.strictEqual(calls.length, 0);
+  assert.strictEqual(rowsOf(h), 0);
+});
+
+t('more than 25% difference asks first; no keeps the old price, yes saves it', function () {
+  seed(); local();
+  var el = "({ value: '130', dataset: { b: '1', p: '1' } })";
+  run('window.__yes = false; prmPriceChange(' + el + ')');
+  assert.strictEqual(run('window.__asks.length'), 1);
+  assert.strictEqual(run("DB.prices['1_1']"), 100);
+  run('window.__yes = true; prmPriceChange(' + el + ')');
+  assert.strictEqual(run("DB.prices['1_1']"), 130);
+  run("window.__asks.length = 0; prmPriceChange({ value: '140', dataset: { b: '1', p: '1' } })");
+  assert.strictEqual(run('window.__asks.length'), 0, 'a small change is saved at once');
+  assert.strictEqual(run("DB.prices['1_1']"), 140);
+  run("prmPriceChange({ value: '-5', dataset: { b: '1', p: '1' } })");
+  assert.strictEqual(run("DB.prices['1_1']"), 140, 'a bad value is refused');
+});
+
+t('rows are paged', function () {
+  seed(); local();
+  run("DB.products = []; DB.prices = {}; for (var i = 0; i < 2000; i++) { DB.products.push({ id: 'x' + i, n: 'P' + i, cat: 'DC', unit: 'Nos', on: 1 }); DB.prices['1_x' + i] = 1; DB.prices['2_x' + i] = 2; }");
+  var h = run('rPriceManager()');
+  assert.strictEqual(rowsOf(h), 100);
+  assert.ok(/of 4[,]?000/.test(h));
+  run('prmPageNo = 39'); assert.strictEqual(rowsOf(run('rPriceManager()')), 100);
+});
+
+t('log and analytics: day value is the last one against the value before, inert output', async function () {
+  seed();
+  var day = run('prmToday()');
+  var rows = [hist(3, 1, 1, 120, 90, day), hist(2, 1, 1, 100, 120, day), hist(1, 2, 1, 100, 150, day)];
+  server(rows);
+  run("prmView = 'log'; rPriceManager()"); await tick();
+  var log = run('rPriceManager()');
+  assert.strictEqual((log.match(/class="td-c prm-when"/g) || []).length, 3);
+  inert(log);
+  run("prmView = 'an'; prmAnProd = '1'; rPriceManager()"); await tick();
+  run('rPriceManager()'); await tick();
+  var an = run('rPriceManager()');
+  assert.ok(/Biggest rises/.test(an) && /Biggest falls/.test(an) && /id="cv-prm"/.test(an));
+  assert.ok(/\+50\.0%/.test(an), 'rise');
+  assert.ok(/−10\.0%/.test(an), 'four changes: the last value (90) against the value before the day (100)');
+  inert(an);
+});
+
+t('files: linked in index.html, no raw colour, price_volatile mapped from the product row', function () {
+  var html = read('index.html'), css = read('css/price-manager.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/css\/price-manager\.css[\s\S]*css\/entry-boxes\.css/.test(html));
+  assert.ok(/js\/masters\.js[\s\S]*js\/price-manager\.js/.test(html));
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|!important/.test(css.replace(/#cnt/g, '')));
+  assert.ok(/price_volatile/.test(read('js/srv-masters.js')));
+});
+
+(async function () {
+  for (var q of queue) {
+    try { await q[1](); passed++; console.log('  ok   ' + q[0]); }
+    catch (e) { failed++; console.log('  FAIL ' + q[0] + '\n       ' + String(e && e.stack || e).split('\n').slice(0, 5).join('\n       ')); }
+  }
+  console.log('price-manager.test.js: ' + passed + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();

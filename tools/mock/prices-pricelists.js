@@ -82,6 +82,7 @@ module.exports.register = function register(api) {
     var saved = 0, cleared = 0, now = stampNow();
     plan.forEach(function (x) {
       var i = target.findIndex(function (r) { return r.brand_id === x.b && r.product_id === x.p; });
+      if (target === d.prices) api.get('priceHistoryAdd')(c, x.b, x.p, i >= 0 ? target[i].unit_cost : null, x.v);      /* the database does this by a trigger */
       if (x.v === null) { if (i >= 0) { target.splice(i, 1); cleared++; } return; }
       if (i >= 0) { if (target[i].unit_cost !== x.v) { target[i].unit_cost = x.v; target[i].updated_at = now; } }
       else target.push({ brand_id: x.b, product_id: x.p, unit_cost: x.v, updated_at: now });

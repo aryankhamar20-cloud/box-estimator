@@ -713,6 +713,7 @@ function _previewMastersCsv(kind, text, fname) {
   var fn = { brands: SU.importBrandsCSV, products: SU.importProductsCSV, prices: SU.importPricesCSV, boms: SU.importBomsCSV }[kind];
   if (!fn) return;
   var out = fn(text, _mastersState()), rep = out.report, next = out.next;
+  if (next && typeof Similar !== 'undefined') { Similar.checkImport(kind, _mastersState(), next, rep); if (rep.errors.length) next = null; }   // look-alike names
   // optional cross-check from the Data agent's validator: only problems the import itself introduces
   if (next && typeof validateMasters === 'function') {
     try {

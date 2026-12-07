@@ -76,10 +76,11 @@ function _custActs(c) {
 }
 function _custRows() {
   var list = _custList();
-  var html = list.map(function (c) {
+  if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
+  var html = list.map(function (c, ci) {
     var qcnt = _qN(c), docCnt = _docN(c), id = Safe.esc(c.id);
     var typeTag = c.type ? '<span class="badge badge-info">' + Safe.esc(c.type) + '</span>' : '';
-    return '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(c, list[ci - 1], 8, list) : '') + '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
       '<td class="cc-nm"><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="badge badge-secondary tx-cap">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
       '<td class="cust-phone cc-ph">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="cust-meta cc-ct">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
@@ -349,6 +350,10 @@ function saveCustomerForm(withoutFile) {
   _custCollect();
   var w = _cw, name = String(w.name || '').trim();
   if (!name) { toast('Name is required.', 'warning'); _cwTab = 0; _custRender(); setTimeout(function () { var e = document.getElementById('c-name'); if (e) e.focus(); }, 30); return; }
+  if (typeof Similar !== 'undefined') {                       // same name with no different detail: refused; look-alikes: asks
+    if (Similar.allow('customer', name, { orig: _cwOrig, rec: w }, function () { saveCustomerForm(true); })) _saveCustomerGo(name);
+    return;
+  }
   var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
   if (dup) {
     askConfirm('A customer named ' + SU.qt(name) + ' already exists. Quotes are linked by customer, so two customers with the same name can be confusing. Save anyway?',
@@ -389,6 +394,10 @@ function _srvSaveForm() {
   _custCollect();
   var name = String(_cw.name || '').trim();
   if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Required.' } }); return; }
+  if (typeof Similar !== 'undefined') {
+    if (Similar.allow('customer', name, { orig: _cwOrig, rec: _cw }, _srvSaveForm)) _srvSaveGo(name);
+    return;
+  }
   var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
   if (dup) {
     askConfirm('A customer named ' + SU.qt(name) + ' already exists. Quotes are linked by customer, so two customers with the same name can be confusing. Save anyway?',
@@ -624,7 +633,7 @@ function custQuotes(id) {
   if (!c || typeof drillList !== 'function') return;
   var list = SU.customerQuotes(DB, c);
   drillList('Quotes of ' + c.name, [['Quote'], ['Date'], ['Status']], list.map(function (q) {
-    return { id: q.id, open: 'openQuote', cells: [Safe.esc(q.qno || q.id), Safe.esc(q.date ? fmtDate(q.date) : '—'), Safe.esc(q.status || '')] };
+    return { id: q.id, open: 'openQuoteView', cells: [Safe.esc(q.qno || q.id), Safe.esc(q.date ? fmtDate(q.date) : '—'), Safe.esc(q.status || '')] };
   }), 'Open the Quotes page to see them.');
 }
 /* "New quote for this customer" */

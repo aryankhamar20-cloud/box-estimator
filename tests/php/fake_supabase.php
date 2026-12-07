@@ -26,7 +26,7 @@ declare(strict_types=1);
 const ANON = 'test-anon-key';
 const SERVICE = 'test-service-key';
 const COST_TABLES = ['prices', 'pricelist_prices', 'bom_template_item_costs', 'quote_costs', 'quote_bom_costs', 'quote_item_costs',
-                     'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'v_invoices', 'invoice_payments'];
+                     'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'v_invoices', 'invoice_payments', 'price_history'];
 const MANAGE_WRITE = ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'bom_template_items',
                       'bom_template_item_costs', 'pricelists', 'pricelist_prices', 'pricelist_assignments', 'company_cost_settings',
                       'purchase_orders', 'po_items', 'invoices', 'invoice_payments'];

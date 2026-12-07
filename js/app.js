@@ -926,7 +926,7 @@ var _SVG_PATHS = {
   rupee:    '<path d="M6 4h8M6 8h8M6 8c5 0 6 4 0 4l6 5"/>',
   chat:     '<path d="M3 4h14v10H8l-4 3v-3H3z"/>',
   mail:     '<rect x="2" y="4" width="16" height="12" rx="1"/><path d="M2 5l8 6 8-6"/>',
-  gear:     '<circle cx="10" cy="10" r="2.5"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1"/>',
+  gear:     '<path d="M8.6 2.4h2.8l.4 2.1 1.4.8 2-.7 1.4 2.4-1.6 1.4v1.7l1.6 1.4-1.4 2.4-2-.7-1.4.8-.4 2.1H8.6l-.4-2.1-1.4-.8-2 .7-1.4-2.4 1.6-1.4V8.4L3.4 7l1.4-2.4 2 .7 1.4-.8z"/><circle cx="10" cy="9.25" r="2.3"/>',
   bolt:     '<path d="M11 2L4 11h6l-1 7 7-9h-6z"/>',
   arrowl:   '<path d="M16 10H4M9 5l-5 5 5 5"/>',
   clock:    '<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2.5"/>',
@@ -1184,16 +1184,17 @@ function lhWarn(items) {
   var list = items.filter(function (i) { return i.n > 0 || i.on; });
   if (!list.length) return '';
   var total = list.reduce(function (s, i) { return s + i.n; }, 0);
-  return lhDrop('warn', String(total), list.map(function (i) {
+  return '<div class="lh-warnlist" role="group" aria-label="Things to fix: ' + Safe.num(total, 0) + '" data-warn-n="' + Safe.num(total, 0) + '"><div class="tb-exp-head">Things to fix (' + Safe.num(total, 0) + ')</div>' + list.map(function (i) {
     return '<button type="button" class="btn btn-secondary' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '">' + Safe.esc(i.label) + ' (' + Safe.num(i.n, 0) + ')</button>';
-  }).join(''), 'lh-warn', 'Things to fix: ' + total, 'alert');
+  }).join('') + '</div>';
 }
 function _lhFilterState(n) {
-  var d = document.querySelector('#tbar-flt .lh-flt'), b = d && d.querySelector('[data-lh-toggle]');
+  var d = document.querySelector('#tbar-flt .lh-flt'), b = d && d.querySelector('.lh-btn');
   if (!b) return;
   b.textContent = lhFilterLabel(n);
   b.setAttribute('aria-label', n ? 'Filter, ' + n + ' applied' : 'Filter');
   if (d.classList) d.classList.toggle('on', !!n);
+  setTimeout(function () { _lhChrome(d); }, 0);   // after the page has redrawn its warning section
 }
 function _lhMount() {
   try {
@@ -1205,7 +1206,163 @@ function _lhMount() {
       while (src.firstChild) slot.appendChild(src.firstChild);
       if (src.remove) src.remove();
     });
+    _lhCompose(slot);
   } catch (e) { /* the tools stay where the page drew them */ }
+}
+/* Odoo-like search view: the search box, its chips, the warning count and ONE panel (filters, warnings, Group By, Favorites) are one control */
+function _lhNode(html) { var t = document.createElement('div'); t.innerHTML = Safe.raw(html); return t.firstChild; }
+function _lhCompose(slot) {
+  if (!slot.querySelector) return;
+  var inp = slot.querySelector('input.lh-search'); if (!inp) return;
+  var f = slot.querySelector('.lh-flt');
+  if (!f) { f = _lhNode(lhFilter(0, '', '')); f.querySelector('.lh-clear').remove(); slot.insertBefore(f, slot.firstChild); }
+  var pop = f.querySelector('.lh-pop'), btn = f.querySelector('.lh-btn'), col = _lhNode('<div class="lh-col"><div class="tb-exp-head">Filters</div></div>');
+  while (pop.firstChild) col.appendChild(pop.firstChild);
+  pop.appendChild(col);
+  var clear = col.querySelector('.lh-clear');
+  Array.prototype.forEach.call(slot.querySelectorAll('select.lh-stage'), function (s) {
+    var l = _lhNode('<label class="lh-f">Stage</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null);
+  });
+  Array.prototype.forEach.call(slot.querySelectorAll('.lh-warnlist, #pl-warn, #pmx-warn, #prm-warn'), function (w) {
+    if (!f.contains(w)) col.insertBefore(w, clear);   // a wrapper moves with its list, so the page can still refresh it
+  });
+  var extra = _lhPanelExtra(); if (extra) pop.insertAdjacentHTML('beforeend', Safe.raw(extra));
+  f.insertBefore(_lhNode('<span class="lh-chips"></span>'), btn);
+  f.insertBefore(inp, btn);
+  f.insertBefore(_lhNode('<button type="button" class="lh-warnbadge" aria-haspopup="true" aria-expanded="false" data-lh-toggle="filter"></button>'), btn);
+  _lhChrome(f);
+}
+/* chips and the warning count follow the current state */
+function _lhChrome(f) {
+  if (!f || !f.querySelector) return;
+  var c = f.querySelector('.lh-chips'); if (c) c.innerHTML = Safe.raw(_lhChipsHtml());
+  var b = f.querySelector('.lh-warnbadge'); if (!b) return;
+  var list = f.querySelector('.lh-warnlist'), n = list ? +list.getAttribute('data-warn-n') || 0 : 0;
+  b.hidden = !list;
+  b.innerHTML = Safe.raw(svgIcon('alert', 14) + ' ' + Safe.num(n, 0));
+  b.setAttribute('aria-label', 'Things to fix: ' + n);
+  b.title = 'Things to fix: ' + n;
+}
+
+/* what each list remembers: [read, write, empty value, chip text (none for the search words)] */
+function _lhView() { return PAGE === 'masters' ? 'masters:' + mTab : PAGE; }
+function _lhFields(view) {
+  var yes = function (t) { return function () { return t; }; }, say = function (p) { return function (v) { return p + ': ' + v; }; };
+  var brand = function (v) { var b = gB(v); return 'Brand: ' + (b ? b.n : v); };
+  switch (view) {
+    case 'quotes': return [[function () { return qSearch; }, function (v) { qSearch = v; }, ''],
+      [function () { return qFilter; }, function (v) { qFilter = v; }, 'all', function (v) { return 'Stage: ' + stLabel(v); }],
+      [function () { return qDue; }, function (v) { qDue = v; }, '', function (v) { return v === 'expired' ? 'Expired' : 'Expiring soon'; }],
+      [function () { return qShowVoid; }, function (v) { qShowVoid = v; }, false, yes('Show void')]];
+    case 'purchase': return [[function () { return purSearch; }, function (v) { purSearch = v; }, ''],
+      [function () { return purFilter; }, function (v) { purFilter = v; }, 'all', say('Status')],
+      [function () { return purShowVoid; }, function (v) { purShowVoid = v; }, false, yes('Show void')]];
+    case 'price': return [[function () { return pmFilter; }, function (v) { pmFilter = v; }, ''],
+      [function () { return pmBrand; }, function (v) { pmBrand = v; }, '', brand],
+      [function () { return pmCat === null ? '*' : pmCat; }, function (v) { pmCat = v; }, '*', say('Category')],
+      [function () { return pmOnlyMissing; }, function (v) { pmOnlyMissing = v; }, false, yes('Used but no price')]];
+    case 'pricelist': return [[function () { return _plFilter; }, function (v) { _plFilter = v; }, ''],
+      [function () { return _plCat; }, function (v) { _plCat = v; }, '', say('Category')],
+      [function () { return _plBrand; }, function (v) { _plBrand = v; }, '', brand],
+      [function () { return _plPriceMin; }, function (v) { _plPriceMin = v; }, '', say('Min ₹')],
+      [function () { return _plPriceMax; }, function (v) { _plPriceMax = v; }, '', say('Max ₹')],
+      [function () { return _plWarn; }, function (v) { _plWarn = v; }, '', yes('No price')]];
+    case 'customers': return [[function () { return custSearch; }, function (v) { custSearch = v; }, ''],
+      [function () { return custTypeFilter; }, function (v) { custTypeFilter = v; }, '', function (v) { return v === '_nophone' ? 'No phone number' : v === '_docs' ? 'With documents' : v === '_pl' ? 'With pricelist' : 'Type: ' + v; }],
+      [function () { return custShowArchived; }, function (v) { custShowArchived = v; }, false, yes('Archived')]];
+    case 'masters:brands': return [[function () { return brandSearch; }, function (v) { brandSearch = v; }, ''],
+      [function () { return brandCatFilter; }, function (v) { brandCatFilter = v; }, '', say('Category')],
+      [function () { return brandNoPrice; }, function (v) { brandNoPrice = v; }, false, yes('No price')]];
+    case 'masters:products': return [[function () { return prodSearch; }, function (v) { prodSearch = v; }, ''],
+      [function () { return prodCatFilter; }, function (v) { prodCatFilter = v; }, '', say('Category')],
+      [function () { return prodNoPrice; }, function (v) { prodNoPrice = v; }, false, yes('No price')]];
+    case 'masters:price': return [[function () { return prmSearch; }, function (v) { prmSearch = v; }, ''],
+      [function () { return prmCat; }, function (v) { prmCat = v; }, '', say('Category')],
+      [function () { return prmBrandF; }, function (v) { prmBrandF = v; }, '', brand],
+      [function () { return prmFreqOnly; }, function (v) { prmFreqOnly = v; }, false, yes('Frequent only')],
+      [function () { return prmOldOnly; }, function (v) { prmOldOnly = v; }, false, yes('Not updated today')]];
+    case 'masters:boms': return [[function () { return bomSearch; }, function (v) { bomSearch = v; }, ''],
+      [function () { return _bomTagFilter; }, function (v) { _bomTagFilter = v; }, '', say('Tag')],
+      [function () { return bomNoPrice; }, function (v) { bomNoPrice = v; }, false, yes('Unpriced lines')]];
+  }
+  return [];
+}
+
+/* Group By: rows of the same group sit together under one heading */
+var _lhGroup = {};
+var _LH_GROUPS = { quotes: [['status', 'Status'], ['customer', 'Customer']], customers: [['type', 'Type'], ['city', 'City'], ['state', 'State']], 'masters:products': [['cat', 'Category']], pricelist: [['cat', 'Category']] };
+function _lhGroupKey() {
+  var v = _lhView(), k = _lhGroup[v];
+  return k && (_LH_GROUPS[v] || []).some(function (g) { return g[0] === k; }) ? k : '';
+}
+function _lhGroupName(item, k) { var v = String(item[k] || '').trim(); return !v ? 'Not set' : k === 'status' ? stLabel(v) : v; }
+function lhGroupSort(list) {
+  var k = _lhGroupKey(); if (!k) return list;
+  return list.map(function (x, i) { return [_lhGroupName(x, k), i, x]; })
+    .sort(function (a, b) { return a[0].localeCompare(b[0]) || a[1] - b[1]; }).map(function (r) { return r[2]; });
+}
+function lhGroupHead(item, prev, cols, all) {
+  var k = _lhGroupKey(); if (!k) return '';
+  var name = _lhGroupName(item, k); if (prev && _lhGroupName(prev, k) === name) return '';
+  return '<tr class="lh-grp"><td colspan="' + Safe.num(cols, 1) + '">' + Safe.esc(name) + ' (' + Safe.num(all.filter(function (x) { return _lhGroupName(x, k) === name; }).length, 0) + ')</td></tr>';
+}
+function lhGroupSet(k) { var v = _lhView(); _lhGroup[v] = _lhGroup[v] === k ? '' : k; if (PAGE === 'quotes') qPage = 0; go(PAGE); }
+
+/* chips inside the search box */
+function _lhChipsHtml() {
+  var chip = function (text, code) { return '<span class="lh-chip"><span class="lh-chip-t" title="' + Safe.attr(text) + '">' + Safe.esc(text) + '</span><button type="button" class="lh-chip-x" data-lh-close aria-label="' + Safe.attr('Remove filter ' + text) + '" onclick="' + code + '">&#215;</button></span>'; };
+  var out = _lhFields(_lhView()).map(function (f, i) {
+    var v = f[0](); return f[3] && v !== f[2] && v !== '' ? chip(f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
+  }).join('');
+  var k = _lhGroupKey();
+  if (k) out += chip('Group By: ' + _LH_GROUPS[_lhView()].filter(function (g) { return g[0] === k; })[0][1], 'lhGroupSet(_lhGroupKey())');
+  return out;
+}
+function lhChipX(i) {
+  var f = _lhFields(_lhView())[i]; if (!f) return;
+  f[1](f[2]); if (PAGE === 'quotes') qPage = 0; go(PAGE);
+}
+
+/* Favorites: search + filters + group under a name, kept in this browser per company and user */
+function _lhFavKey() { return 'ms_fav_' + CURRENT_COMPANY_ID + '_' + ((CURRENT_USER && CURRENT_USER.id) || ''); }
+function _lhFavAll() {
+  var o = null; try { o = Safe.parseJSON(localStorage.getItem(_lhFavKey()) || '{}', null); } catch (e) { /* storage blocked */ }
+  return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+}
+function _lhFavList(view) { var l = _lhFavAll()[view]; return Array.isArray(l) ? l.filter(function (x) { return x && typeof x.n === 'string' && Array.isArray(x.v); }) : []; }
+function _lhFavStore(view, list) {
+  var all = _lhFavAll(); all[view] = list;
+  try { localStorage.setItem(_lhFavKey(), JSON.stringify(all)); return true; } catch (e) { toast('This browser could not keep the favorite.', 'warning'); return false; }
+}
+function lhFavSave() {
+  var el = document.getElementById('lh-favname'), name = String((el && el.value) || '').trim().slice(0, 40), view = _lhView();
+  if (!name) { toast('Type a name for the favorite.', 'warning'); if (el) el.focus(); return; }
+  var list = _lhFavList(view).filter(function (x) { return x.n !== name; });
+  list.push({ n: name, v: _lhFields(view).map(function (f) { return f[0](); }), g: _lhGroupKey() });
+  if (_lhFavStore(view, list.slice(-12))) go(PAGE);
+}
+function lhFavApply(i) {
+  var view = _lhView(), fav = _lhFavList(view)[i]; if (!fav) return;
+  _lhFields(view).forEach(function (f, n) { if (typeof fav.v[n] === typeof f[2]) f[1](fav.v[n]); });
+  _lhGroup[view] = typeof fav.g === 'string' ? fav.g : '';
+  if (PAGE === 'quotes') qPage = 0;
+  go(PAGE);
+}
+function lhFavDel(i) {
+  var view = _lhView(), list = _lhFavList(view); if (!list[i]) return;
+  list.splice(i, 1); if (_lhFavStore(view, list)) go(PAGE);
+}
+function _lhPanelExtra() {
+  var view = _lhView(); if (!_lhFields(view).length) return '';
+  var cur = _lhGroupKey(), groups = _LH_GROUPS[view] || [];
+  var g = groups.length ? '<div class="lh-col"><div class="tb-exp-head">Group By</div>' + groups.map(function (x) {
+    return '<button type="button" class="btn btn-secondary' + (cur === x[0] ? ' on' : '') + '" aria-pressed="' + (cur === x[0] ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')">' + Safe.esc(x[1]) + '</button>';
+  }).join('') + '</div>' : '';
+  return g + '<div class="lh-col"><div class="tb-exp-head">Favorites</div>' + _lhFavList(view).map(function (x, i) {
+    return '<div class="lh-fav"><button type="button" class="btn btn-secondary lh-fav-go" data-lh-close title="' + Safe.attr(x.n) + '" onclick="lhFavApply(' + Safe.num(i, 0) + ')">' + Safe.esc(x.n) + '</button>' +
+      '<button type="button" class="btn btn-secondary lh-fav-x" aria-label="' + Safe.attr('Delete favorite ' + x.n) + '" onclick="lhFavDel(' + Safe.num(i, 0) + ')">&#215;</button></div>';
+  }).join('') + '<input id="lh-favname" type="text" maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
+    '<button type="button" class="btn btn-secondary" onclick="lhFavSave()">Save current search</button></div>';
 }
 /* a menu always stays inside the screen (rule 28) */
 function _fitPop(p) {
@@ -1220,7 +1377,7 @@ function _lhSync() {
   Array.prototype.forEach.call(document.querySelectorAll('.lh-dd') || [], function (d) {
     var on = d.getAttribute('data-lh') === _lhOpen;
     d.classList.toggle('open', on);
-    var b = d.querySelector('[data-lh-toggle]'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    Array.prototype.forEach.call(d.querySelectorAll('[data-lh-toggle]'), function (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
     if (on) _fitPop(d.querySelector('.lh-pop'));
   });
 }
@@ -1235,7 +1392,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || !_lhOpen) return;
-    var b = document.querySelector('.lh-dd.open [data-lh-toggle]');
+    var b = document.querySelector('.lh-dd.open .lh-btn');
     _lhOpen = ''; _lhSync(); if (b) b.focus();
   });
   document.addEventListener('toggle', function (e) {          // the Quick actions list, kept inside the screen too
@@ -1250,7 +1407,7 @@ function _headerActs(pg) {
   const _qa = function (items, n, cls) {
     if (!items.length) return '';
     var count = items.filter(function (i) { return i[0]; }).length;
-    return '<details class="tb-exp tb-qa' + (cls ? ' ' + cls : '') + '"><summary class="btn btn-secondary">' + svgIcon('list') + '<span class="tbar-lbl">Quick actions' + (n ? ' (' + Safe.num(n, 0) + ')' : '') + '</span> ▾</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
+    return '<details class="tb-exp tb-qa' + (cls ? ' ' + cls : '') + ' tb-gear"><summary class="btn btn-secondary" title="Actions" aria-label="Actions' + (n ? ', ' + Safe.num(n, 0) + ' selected' : '') + '">' + svgIcon('gear') + (n ? '<span class="tb-n">' + Safe.num(n, 0) + '</span>' : '') + '</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
       + items.map(function (i) {
         if (!i[0]) return '<div class="tb-exp-head">' + esc(i[1]) + '</div>';
         return '<button type="button" class="btn btn-secondary" onclick="var d=this.closest(\'details\');d.open=false;d.querySelector(\'summary\').focus();' + Safe.raw(i[0]) + '">' + esc(i[1]) + '</button>';
@@ -1258,7 +1415,7 @@ function _headerActs(pg) {
   };
   const canEdit = function () { return _userCan('edit_masters'); };
   if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']], 0, 'tb-phone');
-  if (pg === 'build') return _tb('btn btn-secondary no-print','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
+  if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesCSV()','Export Excel (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
   if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
@@ -1267,9 +1424,10 @@ function _headerActs(pg) {
     if (typeof _plSel !== 'undefined' && _plSel.size && _plView === 'list') { all = _plSel.size; shown = visibleProducts().filter(function (p) { return _plSel.has(p.id); }).length; }
     var picked = shown > 0 ? [['', shown + ' selected' + (shown < all ? ' (' + (all - shown) + ' hidden by the filters are not changed)' : '')],
       ['plBulkSetPrice()','Set price'], ['plBulkExport()','Export selection'], ['plBulkClearPrices()','Clear prices'], ['plDeselect()','Deselect'], ['', 'All products']] : [];
-    return _tb('btn btn-primary','openAddProductMo(null)','product','Add Product') + _tb('btn btn-secondary','printPricelist()','print','Print / PDF') + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']]), shown);
+    return _tb('btn btn-primary','openAddProductMo(null)','product','Add Product') + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']]), shown) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
   if (pg === 'masters') {
+    if (mTab === 'price') return _qa(canEdit() ? [["exportMastersCSV('prices')",'Export Prices (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);   // Price Manager adds nothing: no Add button
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
     return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : []));
@@ -1423,7 +1581,7 @@ function drillQuotes(kind, title) {
     .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
   var sum = list.reduce(function (t, q) { return t + (+SalesUtils.quotePayable(q) || 0); }, 0);
   drillList(title.charAt(0).toUpperCase() + title.slice(1) + ' · ₹' + fmt(sum), [['Quote'], ['Customer'], ['Date'], ['Status'], ['Total ₹', 1]],
-    list.map(function (q) { return { id: q.id, open: 'openQuote', cells: [esc(q.qno), esc(q.customer || '—'), esc(fmtDate(q.date)), stBadge('quote', q.status), '₹' + fmt(SalesUtils.quotePayable(q))] }; }),
+    list.map(function (q) { return { id: q.id, open: 'openQuoteView', cells: [esc(q.qno), esc(q.customer || '—'), esc(fmtDate(q.date)), stBadge('quote', q.status), '₹' + fmt(SalesUtils.quotePayable(q))] }; }),
     'No quotes here yet.');
 }
 function _brandsPriced(pid) { return aB().filter(function (b) { return (DB.prices || {})[b.id + '_' + pid] > 0; }).length; }
@@ -1579,7 +1737,7 @@ function rDash() {
           <th scope="col" class="w110">Status</th>
         </tr></thead>
         <tbody class="hov">
-          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
+          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuoteView(this.dataset.id)" data-id="'+esc(q.id)+'">'+
             '<td><span class="mono fw6 text-primary">'+esc(q.qno)+'</span></td>'+
             '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
             '<td class="mono tx-r fw6">₹'+fmt(SalesUtils.quotePayable(q))+'</td>'+
@@ -1597,7 +1755,7 @@ function rDash() {
     <div class="o_card">
       <div class="sh mb3">
         <h2 class="sh-title">Price Coverage</h2>
-        ${_userCan('edit_masters') ? `<button class="btn btn-secondary mh-auto" onclick="go('price')">Open</button>` : ''}
+        ${_userCan('edit_masters') ? `<button class="btn btn-secondary mh-auto" onclick="drillProducts('', 'all')">Open</button>` : ''}
       </div>
       ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build an estimate.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
@@ -1789,6 +1947,7 @@ function rQuotes() {
       else { var av = String(a.date||'')+'|'+String(a.savedAt||''), bv = String(b.date||'')+'|'+String(b.savedAt||''); c = av<bv?-1:av>bv?1:0; }
       return qSortDir * c;
     });
+  if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var totV = list.reduce(function(s,q){return s+(q.status==='void'?0:SalesUtils.quotePayable(q));},0);
   var totalPages = Math.max(1,Math.ceil(list.length/_qPSz));
   qPage = Math.max(0, Math.min(qPage, totalPages-1));
@@ -1812,7 +1971,7 @@ function rQuotes() {
     {label:'Expired quotes', n:nExp, on:qDue==='expired', code:"qDue=qDue==='expired'?'':'expired';qPage=0;go('quotes')"},
     {label:'Expiring within 7 days', n:nSoon, on:qDue==='soon', code:"qDue=qDue==='soon'?'':'soon';qPage=0;go('quotes')"}]);
 
-  var rows = pageList.map(function(q){
+  var rows = pageList.map(function(q, qi){
     var isVoid = q.status === 'void';
     var statusCell;
     if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
@@ -1836,7 +1995,7 @@ function rQuotes() {
     if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'text-danger'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
-    return '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(q, pageList[qi-1], viewCost?9:8, list) : '') + '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
       '<td class="cr-no"><span class="mono fw6 text-primary'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
       '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(q.project||'')+'">'+esc(q.project||'')+'</div></td>'+
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
@@ -3192,7 +3351,7 @@ function _custSyncLink() {
   }
   var el = document.getElementById('s1-cust-link'); if (el) el.textContent = _custLinkText();
 }
-function custTyped(el) { BLD.customer = el.value; _custSyncLink(); autoSaveSchedule(); }
+function custTyped(el) { BLD.customer = el.value; _custSyncLink(); var shown = document.getElementById('b-cust'); if (shown) shown.value = BLD.customer; autoSaveSchedule(); }
 function custPickerHTML() {
   var opts = _custActive().slice(0, 500).map(function(c){
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
@@ -3224,11 +3383,25 @@ function setQuoteMargin(val) {
   var el = document.getElementById('s1-margin'); if (el && +el.value !== n) el.value = n;
   updSum(); autoSaveSchedule();
 }
-/* the margin as shown beside the totals: read only, one click back to where it is set */
+/* "Change" opens a small window over the same page (owner 2026-12-07: no jump back to step 1) */
+function marginChangeDlg() {
+  openDlg('Change margin',
+    '<label class="form-label mb2" for="mg-new">Margin % (on cost)</label><input type="number" id="mg-new" min="0" max="100" step="any" value="' + Safe.num(BLD.margin, 0) + '">'
+    + '<div class="tx-xs tx-m mt2">One margin for every box of this quote.</div>',
+    function () {
+      var el = document.getElementById('mg-new'); if (!el) { closeMo(); return; }
+      if (+el.value !== +BLD.margin) setQuoteMargin(el.value);
+      closeMo(); go('build');
+    });
+}
+function custChangeDlg() {
+  openDlg('Change customer', custPickerHTML(), function () { closeMo(); go('build'); });
+}
+/* the margin as shown beside the totals: read only, "Change" opens the window above */
 function marginLine() {
   var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null; });
   return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span><b id="mg-val">' + Safe.num(BLD.margin, 0) + '%</b> '
-    + '<button type="button" class="btn btn-secondary btn-sm" onclick="BLD.step=1;go(\'build\')">Change</button></span></div>'
+    + '<button type="button" class="btn btn-secondary btn-sm" onclick="marginChangeDlg()">Change</button></span></div>'
     + (own ? '<div class="tx-xs tx-m">Some boxes still have their own margin. Changing it applies one margin to all.</div>' : '');
 }
 /* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
@@ -3503,7 +3676,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '<div><div class="bld-lbl"><label class="form-label" for="b-dt">Date</label>'+
             '<span class="field-hint" id="b-dt-fmt"'+(typeof navigator!=='undefined'&&/^en-(IN|GB)/.test(navigator.language||'')?' hidden':'')+'>'+esc(fmtDate(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
           '</div>'+
-          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="BLD.step=1;go(\'build\')">Change</button></div></div>'+
+          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="custChangeDlg()">Change</button></div></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+

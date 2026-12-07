@@ -36,7 +36,7 @@ async function wonQuote(c, body) { var q = await createQuote(c, body); return to
 t('plugin structure: one file per entity in tools/mock/, each exports register(api); the core file holds no entity routes', async function () {
   var dir = path.join(__dirname, '..', 'tools', 'mock');
   var files = fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f); }).sort();
-  eq(files, ['auth.js', 'bom-templates.js', 'bootstrap.js', 'companies.js', 'customers.js', 'dashboard.js', 'export.js', 'masters.js', 'prices-pricelists.js', 'purchase-orders.js', 'quotes.js', 'settings.js', 'users.js']);
+  eq(files, ['auth.js', 'bom-library.js', 'bom-templates.js', 'bootstrap.js', 'companies.js', 'customers.js', 'dashboard.js', 'export.js', 'masters.js', 'price-history.js', 'prices-pricelists.js', 'purchase-orders.js', 'quotes.js', 'settings.js', 'users.js']);
   files.forEach(function (f) { ok(typeof require(path.join(dir, f)).register === 'function', f + ' has no register()'); });
   var core = fs.readFileSync(path.join(__dirname, '..', 'tools', 'mock-api.js'), 'utf8');
   ok(!/\broute\('(GET|POST|PUT|PATCH|DELETE)'/.test(core), 'the core registers an entity route');

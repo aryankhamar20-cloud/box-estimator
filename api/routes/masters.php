@@ -17,6 +17,8 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * instead" when a quote or template line uses it). Prices of a deleted brand
  * or product go with it, and only those.
  * The prototype's string ids (thelex, dc_spd ...) survive as `code`.
+ * Price Manager (migration 20261207100000): GET price-history and products.price_volatile, cost roles only. Until that SQL is
+ * applied the product routes behave as before and price-history answers an empty list with `setup_needed: true`.
  */
 
 return function (Router $r): void {
@@ -124,7 +126,7 @@ return function (Router $r): void {
 
     // ── Products ─────────────────────────────────────────────────────────────
     $productCols = 'id,code,name,category_id,spec,size,unit_id,is_active,sort_order,updated_at';
-    $productAllowed = ['code', 'name', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order'];
+    $productAllowed = ['code', 'name', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order', 'price_volatile'];
     $productBody = static function (array $body, bool $full): array {
         $set = [];
         if ($full || array_key_exists('name', $body)) { $set['name'] = V::name($body['name'] ?? null, 'Product name', 160); }
@@ -135,23 +137,45 @@ return function (Router $r): void {
         if (array_key_exists('size', $body))          { $set['size'] = V::name($body['size'], 'Size', 100, false); }
         if (array_key_exists('is_active', $body))     { $set['is_active'] = V::bool($body['is_active'], 'Active'); }
         if (array_key_exists('sort_order', $body))    { $set['sort_order'] = V::int($body['sort_order'], 0, 9999, 'Order'); }
+        if (array_key_exists('price_volatile', $body)) { $set['price_volatile'] = V::bool($body['price_volatile'], 'Frequent price'); }
         return $set;
+    };
+    // A save answers price_volatile (every writer is a cost role). Where the column is not there yet the statement fails as a whole,
+    // so it is safe to send it again without; a tick that could not be kept is refused, never dropped silently.
+    $saveProduct = static function (array $set, string $cols, callable $write): mixed {
+        try {
+            return $write($set, $cols . ',price_volatile');
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'price_volatile')) { throw $e; }
+            $ticked = ($set['price_volatile'] ?? false) === true;
+            unset($set['price_volatile']);
+            if ($ticked || $set === []) { throw new InvalidArgumentException('"Frequent price" cannot be saved yet: the database update for it has not been applied. Nothing was saved. Ask an administrator.'); }
+            return $write($set, $cols);
+        }
     };
     $r->get('products', function (array $params) use ($productCols): void {
         Guard::signedIn();
-        Http::json(Supabase::selectAll('products', ['company_id' => 'eq.' . Guard::companyId(), 'select' => $productCols, 'order' => 'sort_order.asc,name.asc,id.asc'], Session::token()));
+        $filters = ['company_id' => 'eq.' . Guard::companyId(), 'order' => 'sort_order.asc,name.asc,id.asc'];
+        $read = static fn (string $cols): array => Supabase::selectAll('products', $filters + ['select' => $cols], Session::token());
+        if (!Guard::canSeeCost()) { Http::json($read($productCols)); }
+        try {
+            Http::json($read($productCols . ',price_volatile'));
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'price_volatile')) { throw $e; }
+            Http::json($read($productCols));
+        }
     });
-    $r->post('products', function (array $params) use ($productCols, $productBody, $productAllowed): void {
+    $r->post('products', function (array $params) use ($productCols, $productBody, $productAllowed, $saveProduct): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, $productAllowed);
         $row = ['company_id' => $company] + $productBody($body, true);
-        $saved = Supabase::insert('products', [$row], Session::token(), $productCols)[0] ?? [];
+        $saved = $saveProduct($row, $productCols, static fn (array $v, string $cols): array => Supabase::insert('products', [$v], Session::token(), $cols))[0] ?? [];
         Audit::record('create', 'products', (int) ($saved['id'] ?? 0), ['name' => $row['name']]);
         Http::json($saved, 201);
     });
-    $r->patch('products/{id}', function (array $params) use ($productBody, $productAllowed, $productCols): void {
+    $r->patch('products/{id}', function (array $params) use ($productBody, $productAllowed, $productCols, $saveProduct): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Product');
@@ -161,7 +185,8 @@ return function (Router $r): void {
         V::only($body, $productAllowed);
         $set = $productBody($body, false);
         if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
-        $saved = Supabase::updateLocked('products', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $set, Session::token(), $productCols);
+        $saved = $saveProduct($set, $productCols, static fn (array $v, string $cols): array =>
+            Supabase::updateLocked('products', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, $v, Session::token(), $cols));
         Audit::record('update', 'products', $id, $set);
         Http::json($saved);
     });
@@ -205,6 +230,40 @@ return function (Router $r): void {
         $done = Supabase::rpcJson('save_price_cells', ['p_company' => $company, 'p_pricelist' => null, 'p_cells' => $cells], Session::token());
         Audit::record('update_prices', 'prices', '', ['set' => count($set), 'cleared' => count($clear)]);
         Http::json(['saved' => (int) ($done['saved'] ?? 0), 'cleared' => (int) ($done['cleared'] ?? 0)]);
+    });
+
+    // ── GET price-history ─ admin/manager (cost side), by RLS and by Guard. audit: none (read) ───
+    // ?from=&to= (changed_on, inclusive) &product_id= &brand_id= &limit= (500, at most 2000). Newest first. Rows are written by a database trigger only.
+    $r->get('price-history', function (array $params): void {
+        Guard::requireCost();
+        $filters = [
+            'company_id' => 'eq.' . Guard::companyId(),
+            'select' => 'id,brand_id,product_id,brand_name,product_name,unit,old_cost,new_cost,changed_at,changed_on,changed_by_name',
+            'order' => 'changed_on.desc,changed_at.desc,id.desc',
+        ];
+        $days = [];
+        $from = Http::query('from') === null ? null : V::date(Http::query('from'), 'From');
+        $to   = Http::query('to') === null ? null : V::date(Http::query('to'), 'To');
+        if ($from !== null) { $days[] = 'changed_on.gte.' . $from; }
+        if ($to !== null)   { $days[] = 'changed_on.lte.' . $to; }
+        if ($days !== [])   { $filters['and'] = '(' . implode(',', $days) . ')'; }
+        if (Http::query('product_id') !== null) { $filters['product_id'] = 'eq.' . V::id(Http::query('product_id'), 'Product'); }
+        if (Http::query('brand_id') !== null)   { $filters['brand_id'] = 'eq.' . V::id(Http::query('brand_id'), 'Brand'); }
+        $limit = Http::query('limit') === null ? 500 : V::int(Http::query('limit'), 1, 2000, 'limit');
+
+        // One row more than asked for tells whether there is more; the database answers at most one page at a time.
+        $rows = [];
+        try {
+            do {
+                $size = min(Config::pageSize(), $limit + 1 - count($rows));
+                $page = Supabase::select('price_history', $filters + ['limit' => (string) $size, 'offset' => (string) count($rows)], Session::token());
+                array_push($rows, ...$page);
+            } while (count($page) === $size && count($rows) <= $limit);
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'price_history')) { throw $e; }
+            Http::json(['history' => [], 'has_more' => false, 'setup_needed' => true]);      // the SQL is not applied yet
+        }
+        Http::json(['history' => array_slice($rows, 0, $limit), 'has_more' => count($rows) > $limit]);
     });
 
     // ── BOM templates ────────────────────────────────────────────────────────

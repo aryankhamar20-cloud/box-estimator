@@ -24,7 +24,7 @@ var SCAN = function () {
   [].slice.call(document.querySelectorAll('input, select, textarea')).forEach(function (e) {
     var t = (e.type || '').toLowerCase();
     if (e.tagName === 'INPUT' && ['checkbox', 'radio', 'range', 'file', 'hidden', 'button', 'submit', 'reset', 'image', 'color'].indexOf(t) >= 0) return;
-    if (e.closest('.o_auth, #__cap, .o_info_pop, .o_searchview, .osb-wrap, .stepper')) return;
+    if (e.closest('.o_auth, #__cap, .o_info_pop, .o_searchview, .osb-wrap, .stepper') || e.matches('.lh-flt > input.lh-search')) return;   // the header search sits inside the boxed search view
     if (!vis(e)) return;
     var cs = getComputedStyle(e), r = e.getBoundingClientRect();
     var ro = e.readOnly || e.hasAttribute('readonly');

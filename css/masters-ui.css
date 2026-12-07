@@ -173,7 +173,7 @@ tr.imp-risk-row td { color: var(--odoo-danger-alert-text); font-weight: 700; }
   table.m-brands .mc-nm { grid-area: nm; } table.m-brands .mc-ac { grid-area: ac; justify-self: end; } table.m-brands .mc-ct { grid-area: ct; } table.m-brands .mc-nt { grid-area: nt; }
   table.m-brands .mc-on { grid-area: on; } table.m-brands .mc-pc { grid-area: pc; justify-self: end; }
   /* Masters: products */
-  table.m-prods tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm ac" "ct un" "sp sp" "sz sz" "on pc"; align-items: center; }
+  table.m-prods tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm ac" "ct un" "sp sp" "on pc"; align-items: center; }
   table.m-prods .mc-nm { grid-area: nm; } table.m-prods .mc-ac { grid-area: ac; justify-self: end; } table.m-prods .mc-ct { grid-area: ct; } table.m-prods .mc-un { grid-area: un; min-width: 96px; }
   table.m-prods .mc-sp { grid-area: sp; } table.m-prods .mc-sz { grid-area: sz; } table.m-prods .mc-on { grid-area: on; } table.m-prods .mc-pc { grid-area: pc; justify-self: end; }
   table.m-prods tr { gap: 8px; }
