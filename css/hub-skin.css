@@ -1062,3 +1062,45 @@ details.adv > summary { display: none; }
   .o-nav .hd-company-chip svg { display: none; }
   .o-nav .hd-company-chip span { display: inline-block; max-width: 150px; }
 }
+/* owner 2026-12-07: the quote is one scrolling page; the step bar only jumps to a section */
+#cnt .wz-one .wz-sec + .wz-sec { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hs-sep); }
+#cnt .wz-one .wz-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+#cnt .wz-one .wz-n { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #0071e3; color: #fff; font-size: 13px; }
+#cnt .wz-one .step-foot { display: none; }
+/* owner 2026-12-07: the header never drops Print or Stage to a second line */
+@media screen and (min-width: 992px) {
+  .o-nav > #tbar-wrap.tbar { flex-wrap: nowrap; }
+  .o-nav > #tbar-wrap > #tbar-acts { flex: 0 0 auto; flex-wrap: nowrap; }
+  .o-nav > #tbar-wrap > .tbar-flt:not(:empty) { min-width: 0; flex-wrap: nowrap; }
+}
+/* less room: short step words, and the draft note is left out */
+@media screen and (min-width: 992px) and (max-width: 1699.98px) {
+  .o-nav #autosave-txt { display: none; }
+  .o-nav .wiz-steps .ws-x { display: none; }
+}
+@media screen and (min-width: 992px) and (max-width: 1199.98px) {
+  .o-nav > #tbar-wrap .lh-stage { max-width: 96px; }
+  .o-nav > #tbar-wrap .btn { padding-inline: 7px; }
+}
+/* margin of each row */
+#cnt table.bom-t input.bom-mg-in { width: 62px; min-width: 0; text-align: center; }
+#cnt table.bom-t input.bom-mg-in.cr { border-color: #f2c14e; background: #fff6e0; }
+@media screen and (max-width: 767.98px) {
+  #cnt table.bom-t td:has(.bom-mg-in) { grid-column: span 2; }
+  #cnt table.bom-t td:has(.bom-mg-in)::before { content: "Margin %"; display: block; font-size: 12px; }
+  #cnt table.bom-t input.bom-mg-in { width: 100%; }
+}
+@media screen and (min-width: 768px) and (max-width: 1399.98px) { #cnt table.bom-t input.bom-note-in { width: 72px; min-width: 0; } }
+/* owner 2026-12-07: tidy box toolbar, icon buttons where the icon says enough */
+#cnt .bom-toolbar .bom-batch, #cnt .bom-toolbar .bom-icos { display: inline-flex; align-items: center; gap: 4px; }
+#cnt .bom-toolbar .bom-icos { padding-left: 8px; border-left: 1px solid var(--hs-sep); }
+#cnt .bom-toolbar .btn.bom-ico { width: 32px; min-width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+@media screen and (max-width: 767.98px) { #cnt .bom-toolbar .btn.bom-ico { width: 44px; min-width: 44px; min-height: 44px; } }
+/* owner 2026-12-07: the user must see at once that the quote goes on below */
+#cnt .wz-more-w { position: sticky; bottom: 10px; z-index: 20; display: flex; justify-content: center; height: 0; align-items: flex-end; pointer-events: none; }
+#cnt .wz-more { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #1d1d1f; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+#cnt .wz-more[hidden] { display: none; }
+#cnt .wz-more svg { animation: wz-nudge 1.4s ease-in-out infinite; }
+@keyframes wz-nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { #cnt .wz-more svg { animation: none; } }
+@media print { #cnt .wz-more-w { display: none; } }

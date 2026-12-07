@@ -947,6 +947,7 @@ var _SVG_PATHS = {
   help:     '<circle cx="10" cy="10" r="7.5"/><path d="M7.7 7.7a2.4 2.4 0 014.6 1c0 1.6-2.3 1.9-2.3 3.3M10 14.8v.4"/>',
   plus:     '<path d="M10 3v14M3 10h14"/>',
   download: '<path d="M10 3v10M6 9l4 4 4-4M3 17h14"/>',
+  down:     '<path d="M10 4v12M5 11l5 5 5-5"/>',
   upload:   '<path d="M10 13V3M6 7l4-4 4 4M3 17h14"/>',
   activity: '<path d="M1 10h3l2-7 3 14 3-10 2 3h5"/>',
   save:     '<path d="M4 2h9l3 3v13H4z"/><rect x="7" y="13" width="6" height="5"/><path d="M7 2v5h6V2"/>',
@@ -1857,6 +1858,7 @@ function stepNav(n) {
     if (half) { toast(half, 'warning'); n = 2; }
   }
   BLD.step = n;
+  rBuild.lastStep = 0;
   go('build');
 }
 
@@ -3389,8 +3391,8 @@ function _rebuildHere() {
   go('build');
   c = document.getElementById('cnt'); if (c) c.scrollTop = y;
 }
-function marginEdit() {
-  ieOpen('mg-box', 'Margin % (on cost)', numOr(BLD.margin, 0), function (val) {
+function marginEdit(sfx) {
+  ieOpen('mg-box' + (sfx || ''), 'Margin % (on cost)', numOr(BLD.margin, 0), function (val) {
     if (val === '' || +val === +BLD.margin) return;
     setQuoteMargin(val); _rebuildHere();
   });
@@ -3422,6 +3424,18 @@ function resetRowSell(id) {
   it.mr = null; it.mrClear = true;
   autoSaveSchedule(); _rebuildHere();
 }
+/* margin of one row, typed straight into the table; empty = back to the quote margin */
+function onRowMargin(id, val) {
+  var it = (activeBOM().items || []).filter(function (x) { return x.id === id; })[0]; if (!it) return;
+  var raw = String(val === null || val === undefined ? '' : val).trim();
+  if (raw === '') { resetRowSell(id); return; }
+  var mk = round2(+raw);
+  if (!isFinite(mk) || mk < 0 || mk > 1000) { toast('Margin % must be from 0 to 1000', 'warning'); _rebuildHere(); return; }
+  if (it.mr === mk) return;
+  bldSnap('Set row margin');
+  it.mr = mk; delete it.mrClear;
+  autoSaveSchedule(); _rebuildHere();
+}
 function sellCellHtml(r) {
   var id = Safe.num(r.id, 0), own = r.mr !== null && r.mr !== undefined;
   var txt = '<span id="bsell' + id + '">\u20b9' + fmtm(r.sell) + '</span>';
@@ -3445,10 +3459,11 @@ function custEdit() {
 }
 function custKey(e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _rebuildHere(); } }
 /* the margin as shown beside the totals: read only until "Change" is pressed */
-function marginLine() {
+function marginLine(sfx) {      /* sfx: the second copy on the same page (Pricing section) needs its own ids */
+  sfx = sfx || '';
   var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null; });
-  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box"><b id="mg-val">' + Safe.num(BLD.margin, 0) + '%</b> '
-    + '<button type="button" class="btn btn-secondary btn-sm" onclick="marginEdit()">Change</button></span></div>'
+  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box' + sfx + '"><b id="mg-val' + sfx + '">' + Safe.num(BLD.margin, 0) + '%</b> '
+    + '<button type="button" class="btn btn-secondary btn-sm" data-s="' + sfx + '" onclick="marginEdit(this.dataset.s)">Change</button></span></div>'
     + (own ? '<div class="tx-xs tx-m">Some boxes still have their own margin. Changing it applies one margin to all.</div>' : '');
 }
 /* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
@@ -3636,7 +3651,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="o_nocontent_help">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
       '<div class="flex g2 jc mt3">'+
         '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
-        '<button type="button" onclick="addBOM()" class="btn btn-primary">+ Add Custom BOM</button>'+
+        '<button type="button" onclick="addBOM()" class="btn btn-secondary">+ Add Custom BOM</button>'+
       '</div>'+
     '</div>';
   }
@@ -3676,7 +3691,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
         '<input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(r.rate,0):'')+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
         (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to price matrix" aria-label="Reset the rate to the price matrix">'+svgIcon('refresh',13)+'</button>':'')+
-      '</div></td>':'')+
+      '</div></td>'+
+      '<td class="tx-r"><input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(iMgn,0):'')+'" id="bmg'+Safe.num(r.id,0)+'" class="bom-mg-in tx-r'+(r.mr!==null&&r.mr!==undefined?' cr':'')+'" aria-label="Margin % of this row" title="Margin % on cost for this product. Empty = the quote margin." onchange="onRowMargin('+Safe.num(r.id,0)+',this.value)"></td>':'')+
       '<td class="mono tx-r text-success bom-sell"'+(_userCan('view_cost')?'>'+sellCellHtml(r):' id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(r.sell))+'</td>'+
       '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
       '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')" title="Remove row">'+svgIcon('trash',15)+'</button></td>'+
@@ -3732,13 +3748,13 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+'<select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button>'+'<button type="button" class="btn btn-secondary btn-text-danger" onclick="clearBom()">Clear</button>'+(canTpl?'<button type="button" class="btn btn-secondary" onclick="saveBomAsTemplate()">'+svgIcon('save')+'Save as template</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)">'+svgIcon('refresh')+'Refresh prices</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+'</div>'+'</div>'+((bom.items||[]).length>0?
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this box" aria-label="Clear all rows of this box">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
               '<th scope="col" class="mw100">Brand</th><th scope="col" class="w55 tx-c">Qty</th>'+
-              (_userCan('view_cost')?'<th scope="col" class="w90 tx-r">Cost rate \u20b9</th>':'')+
+              (_userCan('view_cost')?'<th scope="col" class="w90 tx-r">Cost rate \u20b9</th><th scope="col" class="w55 tx-r">Margin %</th>':'')+
               '<th scope="col" class="w85 tx-r">Sell \u20b9</th>'+
               '<th scope="col" class="mw80">Note</th><th scope="col" class="w28"></th>'+
             '</tr></thead>'+
@@ -3767,7 +3783,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     '<div class="step-foot">'+
       '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
       '<span class="step-foot-grp">'+
-        '<button type="button" class="btn btn-primary" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
+        '<button type="button" class="btn btn-secondary" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
       '</span>'+
     '</div>'+
     '</div>'+
@@ -3874,7 +3890,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             '<div class="flex ic g2">'+
               '<input type="checkbox" class="form-check-input" id="s3-gst" '+(BLD.gst?'checked':'')+' onchange="setGst(this.checked)">'+
               '<label for="s3-gst" id="s3-gst-lbl">'+esc(gstLabel())+'</label>'+
-              '<span class="mono fw6 text-primary mh-auto" id="sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
+              '<span class="mono fw6 text-primary mh-auto" id="s3-sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
             '<div class="tx-xs tx-m mt1" id="s3-gst-note">'+esc(gstNoteText())+'</div>'+
           '</div>'+
@@ -3944,10 +3960,10 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
       '<div class="o_card card-tint">'+
         '<div class="card-hdr-title mb3">Quote Summary</div>'+
 
-        (vc?marginLine():'')+
+        (vc?marginLine('3'):'')+
 
         '<div class="s3-panel">'+
-          (vc?'<div class="sum-line"><span class="tx-m">Total cost</span><span class="mono fw6" id="sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
+          (vc?'<div class="sum-line"><span class="tx-m">Total cost</span><span class="mono fw6" id="s3-sc">\u20b9'+fmtm(T.cost)+'</span></div>'+
           '<div class="sum-line"><span class="tx-m">Margin earned</span><span class="mono fw6 text-primary" id="s3-blended">\u20b9'+fmtm(round2(T.subtotal-T.cost))+(T.cost>0?' ('+(Math.round((T.subtotal-T.cost)/T.cost*1000)/10)+'%)':'')+'</span></div>'+
           '<div class="sum-sep"></div>':'')+
           '<div class="sum-line"><span class="tx-m">BOM subtotal</span><span class="mono fw6" id="s3-sub">\u20b9'+fmtm(T.subtotal)+'</span></div>'+
@@ -3961,13 +3977,13 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 
         '<div class="net-pay">'+
           '<span>NET PAYABLE</span>'+
-          '<span class="mono net-pay-v" id="sf">\u20b9'+fmtm(T.payable)+'</span>'+
+          '<span class="mono net-pay-v" id="s3-sf">\u20b9'+fmtm(T.payable)+'</span>'+
         '</div>'+
         (_hasCostUI()?'<div class="mt3"><button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price Matrix">'+svgIcon('refresh')+'Refresh prices</button></div>':'')+
         '<div class="step-foot">'+
           '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
-            '<button type="button" class="btn btn-primary" onclick="stepNext(3)">Next</button>'+
+            '<button type="button" class="btn btn-secondary" onclick="stepNext(3)">Next</button>'+
           '</span>'+
         '</div>'+
       '</div>'+
@@ -4170,14 +4186,63 @@ function rBuild() {
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
   var miss=rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
-  if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ var c=document.getElementById('cnt'); if(c) c.scrollTop=0; },0); }
+  /* one scroll (owner): the four steps are sections of one page; BLD.step only says which one to bring into view */
+  if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ _wzGo(s); },0); }
+  setTimeout(_wzWatch,0);
+  var hasItems=(BLD.boms||[]).some(function(b){return (b.items||[]).length>0;});
+  var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+(n>1?'<h2 class="wz-h"><span class="wz-n">'+n+'</span>'+esc(STEPS[n-1])+'</h2>':'')+html+'</section>';};
   return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
     '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Estimate steps">'+
       STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+_stepLabel(txt)+'</span></button>';}).join('')+
     '</div></div>'+
-    '<div id="wiz-body">'+
-      (s===1?rStep1():s===2?rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth):s===3?rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final):rStep4())+
+    '<div id="wiz-body" class="wz-one">'+
+      sec(1,rStep1())+
+      sec(2,rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth))+
+      (hasItems?sec(3,rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final))+sec(4,rStep4()):'')+
+      '<div class="wz-more-w"><button type="button" class="wz-more" id="wz-more" data-n="2" onclick="_wzGo(+this.dataset.n)" hidden><span id="wz-more-t">Scroll down</span>'+svgIcon('down',16)+'</button></div>'+
     '</div>';
+}
+function _wzGo(n){
+  var c=document.getElementById('cnt'), el=document.getElementById('wz-'+n);
+  if(!c) return;
+  if(n<=1||!el||!el.getBoundingClientRect){ c.scrollTop=0; return; }
+  c.scrollTop+=el.getBoundingClientRect().top-c.getBoundingClientRect().top-4;
+}
+/* the step bar follows the scroll; the Review section follows every change made above it */
+function _wzMark(){
+  var c=document.getElementById('cnt'); if(!c||!c.getBoundingClientRect) return;
+  var line=c.getBoundingClientRect().top+Math.min(160,c.clientHeight/3), cur=1;
+  for(var n=2;n<=4;n++){ var el=document.getElementById('wz-'+n); if(el&&el.getBoundingClientRect&&el.getBoundingClientRect().top<=line) cur=n; }
+  if(c.scrollTop>0&&c.scrollTop+c.clientHeight>=c.scrollHeight-4&&document.getElementById('wz-4')) cur=4;
+  var btns=document.querySelectorAll('.wiz-steps .o_arrow_button');
+  for(var i=0;i<btns.length;i++){
+    btns[i].classList.toggle('current',i+1===cur); btns[i].classList.toggle('done',i+1<cur);
+    if(i+1===cur) btns[i].setAttribute('aria-current','step'); else btns[i].removeAttribute('aria-current');
+  }
+  _wzCue(c);
+}
+/* "there is more below": names the next section that is not on screen yet; gone at the end of the page */
+function _wzCue(c){
+  var b=document.getElementById('wz-more'), t=document.getElementById('wz-more-t'); if(!b||!t) return;
+  var edge=c.getBoundingClientRect().bottom-90, next=null;
+  for(var n=2;n<=4&&!next;n++){ var el=document.getElementById('wz-'+n); if(el&&el.getBoundingClientRect&&el.getBoundingClientRect().top>edge) next=el; }
+  b.hidden=!next||c.scrollHeight-c.scrollTop-c.clientHeight<60;
+  if(next){ b.setAttribute('data-n',next.getAttribute('data-wz')); t.textContent='Next: '+next.getAttribute('aria-label'); }
+}
+function _wzReview(){
+  var el=document.getElementById('wz-4'); if(!el||!el.getAttribute||el.getAttribute('data-wz')!=='4') return;
+  var h=el.querySelector('.wz-h'), keep=h?h.outerHTML:'';
+  el.innerHTML=Safe.raw(keep+rStep4());
+}
+function _wzWatch(){
+  var c=document.getElementById('cnt'); if(!c||!c.addEventListener) return;
+  if(!c._wzBound){
+    c._wzBound=true;
+    c.addEventListener('scroll',function(){ if(PAGE==='build') _wzMark(); },{passive:true});
+    c.addEventListener('change',function(){ if(PAGE==='build') setTimeout(_wzReview,0); });
+    if(typeof window!=='undefined'&&window.addEventListener) window.addEventListener('resize',function(){ if(PAGE==='build') _wzMark(); });
+  }
+  _wzMark();
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -4254,6 +4319,7 @@ function updSum() {
 
   /* markup controls */
   setT('mg-val', BLD.margin + '%');
+  setT('mg-val3', BLD.margin + '%');
   var rng = document.getElementById('mg-rng'); if (rng && +rng.value !== +BLD.margin) rng.value = BLD.margin;
 
   /* Step 2 item rows (sell column) */
@@ -4267,6 +4333,10 @@ function updSum() {
     var tt = '\u20b9' + fmt(bomCostOf(BLD.boms[ti]));
     if (tabCost[ti].textContent !== tt) tabCost[ti].textContent = tt;
   }
+  _wzReview();
+  setT('s3-sc', R(T.cost));
+  setT('s3-sg', T.gstEnabled ? R(T.gst) : 'not added');
+  setT('s3-sf', R(T.payable));
   var rbox = document.getElementById('rbreak');
   if (rbox) {
     var act = all.bomSummaries[BLD.activeBom] || all.bomSummaries[0];
