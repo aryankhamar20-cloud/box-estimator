@@ -1,4 +1,4 @@
-/* Box Estimator - sales documents on the server (Phase 3, steps S9 quotes, S11 purchase orders, S12 dashboard + activity).
+/* Box Estimator - sales documents on the server (Phase 3, steps S9 quotes, S11 product orders, S12 dashboard + activity).
  *
  * Runs ONLY when Store.mode === 'server'. In local mode (developer PC) nothing here is called and js/app.js behaves as before.
  * The screens of js/app.js keep their in-memory shapes (DB.quotes / DB.purchases, BLD): this file maps what the server sends
@@ -142,16 +142,16 @@
   }
   SS.mapPO = poHead;
 
-  var ACTIONS = { create_quote: 'Quote created', save_quote: 'Quote saved', quote_status: 'Quote status changed', restore_quote: 'Quote restored', create_po: 'Purchase list created',
-    void_po: 'Purchase list voided', po_reviewed: 'Purchase list reviewed',
+  var ACTIONS = { create_quote: 'Quote created', save_quote: 'Quote saved', quote_status: 'Quote status changed', restore_quote: 'Quote restored', create_po: 'Product order created',
+    void_po: 'Product order voided', po_reviewed: 'Product order reviewed',
     login: 'Signed in', logout: 'Signed out', login_failed: 'Wrong password at sign-in', login_throttled: 'Sign-in paused after too many tries', hub_login_refused: 'Hub sign-in refused',
     change_password: 'Password changed', change_password_failed: 'Password change failed', reset_password: 'Password reset by an administrator', password_reset: 'Password reset',
     password_reset_requested: 'Password reset asked for', password_reset_failed: 'Password reset failed', password_reset_throttled: 'Password reset paused after too many tries',
-    add_note: 'Note added to a quote', void_note: 'Quote note removed', assign_pricelist: 'Pricelist given to a customer', update_prices: 'Prices changed', update_item: 'Purchase list row changed',
+    add_note: 'Note added to a quote', void_note: 'Quote note removed', assign_pricelist: 'Pricelist given to a customer', update_prices: 'Prices changed', update_item: 'Product order row changed',
     create_company: 'Company added', update_company: 'Company details changed', update_settings: 'Settings changed', create_user: 'User added', update_user: 'User changed',
     upload_logo: 'Logo uploaded', remove_logo: 'Logo removed', upload_document: 'Document uploaded', download_document: 'Document downloaded', void_document: 'Document removed', switch: 'Company switched' };
   var THINGS = { brands: 'Brand', products: 'Product', customers: 'Customer', pricelists: 'Pricelist', bom_templates: 'Box template', bom_groups: 'Template group', product_categories: 'Category',
-    categories: 'Category', units: 'Unit', prices: 'Price', quotes: 'Quote', purchase_orders: 'Purchase list' };
+    categories: 'Category', units: 'Unit', prices: 'Price', quotes: 'Quote', purchase_orders: 'Product order' };
   var VERBS = { create: 'added', update: 'changed', 'delete': 'deleted' };
   function actionText(r) {
     var a = String(r.action || ''), e = String(r.entity || '');
@@ -493,7 +493,7 @@
     return Store.guard('qs:' + id, function () {
       return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) {
         var nq = SS.putQuote(raw);
-        if (st === 'won') toast(nq.qno + ' marked won — make the purchase list from the quote row', 3500, 'success');
+        if (st === 'won') toast(nq.qno + ' marked won — make the product order from the quote row', 3500, 'success');
         else if (st === 'lost') toast(nq.qno + ' marked lost', 2800);
         else toast(nq.qno + ': ' + st);
         _updateCounts(); SS.touch();
@@ -624,14 +624,14 @@
   };
 
   /* ====================================================================== */
-  /* purchase orders                                                            */
+  /* product orders                                                            */
   /* ====================================================================== */
   SS.putPO = function (raw) { var p = SS.mapPO(raw); upsert(DB.purchases, p); return p; };
   SS.createPO = function (q) {
     return Store.guard('po:' + q.id, function () {
       return Store.action('quotes', q.id, 'purchase-order', {}).then(function (raw) {
         var po = SS.putPO(raw);
-        _updateCounts(); toast('Purchase list ' + po.no + ' created'); SS.touch(); go('purchase');
+        _updateCounts(); toast('Product order ' + po.no + ' created'); SS.touch(); go('purchase');
       });
     }).catch(function (e) { SS.fail(e, { what: q.qno }); });
   };
@@ -640,20 +640,20 @@
     var it = po.items[ii]; if (!it) return Promise.resolve();
     return Store.guard('rc:' + po.id + ':' + it.id, function () {
       return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved', 1500); return SS.reloadPO(po.id); });
-    }).catch(function (e) { SS.fail(e, { what: 'this purchase list', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
+    }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
   };
   SS.voidPO = function (po, reason) {
     return Store.guard('pv:' + po.id, function () {
-      return Store.action('purchaseOrders', po.id, 'void', { expected_updated_at: po._v, reason: reason }).then(function (raw) { SS.putPO(raw); _updateCounts(); toast('Purchase list voided', 2500); SS.touch(); go('purchase'); });
+      return Store.action('purchaseOrders', po.id, 'void', { expected_updated_at: po._v, reason: reason }).then(function (raw) { SS.putPO(raw); _updateCounts(); toast('Product order voided', 2500); SS.touch(); go('purchase'); });
     }).catch(function (e) {
-      if (e && e.kind === 'conflict' && /received/i.test(e.message || '')) _infoDialog('Cannot void this purchase list', esc(e.message));
-      SS.fail(e, { what: 'this purchase list', reload: function () { SS.reloadPO(po.id); } });
+      if (e && e.kind === 'conflict' && /received/i.test(e.message || '')) _infoDialog('Cannot void this product order', esc(e.message));
+      SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } });
     });
   };
   SS.reviewed = function (po) {
     return Store.guard('pr:' + po.id, function () {
       return Store.action('purchaseOrders', po.id, 'reviewed', { expected_updated_at: po._v }).then(function (raw) { SS.putPO(raw); toast('Marked as reviewed', 2000); SS.touch(); go('purchase'); });
-    }).catch(function (e) { SS.fail(e, { what: 'this purchase list', reload: function () { SS.reloadPO(po.id); } }); });
+    }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); });
   };
 
   /* ====================================================================== */

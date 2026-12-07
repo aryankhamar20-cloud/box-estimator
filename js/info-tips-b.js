@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Price List, Customers, Purchase lists. See js/info.js.
+  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Price List, Customers, Product orders. See js/info.js.
    * Keys are the visible text; "<page>|text" is used where the same word means something else on another page (page = the app's PAGE: masters, price, pricelist, customers, purchase).
    * Facts come from js/masters.js, pricelist.js, customers.js, srv-customers.js, sales-utils.js and the purchase code of js/app.js. */
   if (!root.Info) return;
@@ -21,7 +21,7 @@
   T['masters|active'] = ACTIVE;
   T['masters|prices'] = 'How many prices are entered for this brand in the Price Matrix. Zero means no product has a price from this brand yet.';
   T['add brand'] = 'A brand is a make such as Havells or Polycab. After adding it, enter its prices in the Price Matrix.';
-  T['cannot delete'] = 'Something that old quotes, templates, pricelists or purchase lists still use cannot be deleted. Deactivate it instead: it leaves the new dropdowns and stays in old documents.';
+  T['cannot delete'] = 'Something that old quotes, templates, pricelists or product orders still use cannot be deleted. Deactivate it instead: it leaves the new dropdowns and stays in old documents.';
 
   /* ───────────── MASTERS: Categories and units ───────────── */
   T['categories'] = 'Product groups such as Enclosure or AC Protection. They are the section headings of the Price Matrix. Renaming one renames it on all its products.';
@@ -34,8 +34,8 @@
   /* ───────────── MASTERS: Products ───────────── */
   T['product name'] = 'The item you buy, for example MCB 2P 32A. The name must be unique. Put the technical details in Specification and Size.';
   T['product'] = 'The item you buy, such as an MCB or a cable. Each product has one unit and one category, and a price per brand.';
-  T['default spec'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on purchase lists.';
-  T['specification'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on purchase lists.';
+  T['default spec'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
+  T['specification'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
   T['size'] = 'The size or rating that the price is for, for example 32A or 200x150x100 mm.';
   T['masters|brands'] = 'How many brands have a price for this product. Zero means the product has no price yet.';
   T['add product'] = 'A product is an item you buy and use in boxes. After adding it, enter a price for each brand in the Price Matrix.';
@@ -152,7 +152,7 @@
   T['amount ₹'] = 'The money received now. It cannot be more than the balance; the box starts with the full balance.';
   T['reason (required)'] = REASON;
 
-  /* ───────────── PURCHASE LISTS ───────────── */
+  /* ───────────── PRODUCT ORDERS ───────────── */
   T['purchase|item'] = 'The product to buy.';
   T['make / brand'] = 'The brand to buy the product from.';
   T['purchase|spec'] = 'The technical description of the product.';
@@ -162,7 +162,7 @@
   T['purchase|rcvd'] = 'Received so far out of the quantity ordered. The list becomes Partial and then Complete as goods arrive.';
   T['purchase|update'] = 'Type the quantity received, never more than ordered. Only admin and manager can change it.';
   T['quote changed'] = 'The quote was changed after this list was made. Check the quantities; void this list and make a new one if needed, then press Mark as reviewed.';
-  T['void purchase list'] = 'Cancels a purchase list when nothing has been received yet. A reason is required; the list stays on record, marked void.';
+  T['void product order'] = 'Cancels a product order when nothing has been received yet. A reason is required; the list stays on record, marked void.';
 
   root.Info.add(T);
 })(typeof window !== 'undefined' ? window : this);

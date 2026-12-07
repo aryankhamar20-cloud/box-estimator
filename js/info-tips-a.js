@@ -32,7 +32,7 @@
   var ST = {
     draft: 'Saved but not sent to the customer yet. It can still be changed.',
     sent: 'Given to the customer and waiting for an answer.',
-    won: 'The customer accepted the quote. A manager or administrator can now make the purchase list.',
+    won: 'The customer accepted the quote. A manager or administrator can now make the product order.',
     lost: 'The customer refused the quote. It stays on record.'
   };
   var CUSTOMER = 'The customer the quote is for. The smaller line under the name is the title or the project of the quote.';
@@ -63,8 +63,8 @@
     'dash|total ₹': 'The NET PAYABLE of the quote in rupees: boxes plus freight and other charges, less discount, plus GST if added, rounded to a whole rupee.',
     'dash|status': 'Where the quote stands: Draft, Sent, Won or Lost. Void quotes are not listed here.',
     'price coverage': 'For each product category: how many prices are filled in the Price Matrix, out of all products times active brands. Green is good, red means many are missing. Only managers and administrators see the detail.',
-    'recent activity': 'The latest things done in this company: quotes saved, status changes and purchase lists, newest first. Only managers and administrators see the list.',
-    'activity log': 'The latest actions in this company: quotes saved or changed, status changes and purchase lists, newest first. Only managers and administrators see entries.',
+    'recent activity': 'The latest things done in this company: quotes saved, status changes and product orders, newest first. Only managers and administrators see the list.',
+    'activity log': 'The latest actions in this company: quotes saved or changed, status changes and product orders, newest first. Only managers and administrators see entries.',
     'analytics': 'Charts of your quote business. Under each chart, Show data gives the same numbers as a table.',
     'value by status': 'Bar chart of the NET PAYABLE total of the quotes in each status. Void quotes are left out. Press it to open the Quotes list.',
     'win rate': 'Share of decided quotes that were won: Won divided by Won plus Lost. Draft and Sent quotes are not counted yet.',
@@ -86,14 +86,14 @@
     'quotes|margin': MARKUP_COL,
     'quotes|disc': 'The discount given, as entered on the quote (a percent of the BOM subtotal, or a rupee amount). A dash means no discount.',
     'quotes|status': 'Draft: not sent. Sent: waiting for the customer. Won: accepted. Lost: refused. Void: cancelled. Managers and administrators change it here; users only see it.',
-    'quotes|actions': 'Buttons for this quote: edit, print, share, clone, notes, purchase list, void. Which ones you see depends on your role and the quote status.'
+    'quotes|actions': 'Buttons for this quote: edit, print, share, clone, notes, product order, void. Which ones you see depends on your role and the quote status.'
   });
 
   /* dialogs that can be opened from several pages */
   var QDLG = ['quotes', 'dash', 'customers', 'build'];
   forPages(['quotes', 'dash', 'customers'], {
     'select template — new quote': 'Choose a box template to start a new quote with that box already added. Cost is shown to managers and administrators only.',
-    'void quote': 'Voiding cancels the quote but keeps it in the list with its number, which is never reused. Its purchase list is voided too. An administrator can restore it.',
+    'void quote': 'Voiding cancels the quote but keeps it in the list with its number, which is never reused. Its product order is voided too. An administrator can restore it.',
     'void my draft': 'Cancels your own draft. It stays in the list marked void and its number is never reused.',
     'reason (required)': 'Why this is being voided. The reason is kept with the record and cannot be left empty.'
   });
@@ -214,7 +214,7 @@
     'total (excl. gst)': 'The total without GST: this quote is priced ex-GST.',
     'payable': 'The NET PAYABLE: what the customer pays, rounded to a whole rupee.',
     'reason for voiding': 'Why this quote was voided, and who did it.',
-    'purchase lists': 'Lists of the parts to buy for this quote, with how much has arrived.'
+    'product orders': 'Lists of the parts to buy for this quote, with how much has arrived.'
   });
   forPages(VIEW_FEW, {
     'customer': CUSTOMER,

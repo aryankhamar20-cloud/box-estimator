@@ -2,7 +2,7 @@
 /* Server-mode sales screens (js/srv-sales.js + the hooks in js/app.js) against the mock API.
    Plain Node:   node tests/srv-sales.test.js
    The real scripts run in one vm context (tests/lib-srv-env.js, a stub browser); every network call is REAL (fetch with a cookie jar -> tools/mock-api.js).
-   Covered: the whole flow estimate -> save -> edit -> clone -> won -> void / restore -> purchase order -> reviewed;
+   Covered: the whole flow estimate -> save -> edit -> clone -> won -> void / restore -> product order -> reviewed;
    one number (screen = saved = printed); role matrix and "no cost in anything a user's browser holds"; 409 stale (two editors); preview
    debounce / newest wins; drafts per person and company; session expiry; financial-year rollover; numbering never reused; company isolation;
    hostile data; validation before a request; local mode unchanged. */
@@ -137,14 +137,14 @@ t('manager flow part 2: edit -> second save updates the same quote (revision 2, 
   eq(qs(E, E.run('BLD._origId')).qno, 'Q-0002');
 });
 
-t('status, purchase order, void quote with its purchase list, restore (admin only), reviewed', async function () {
+t('status, product order, void quote with its product order, restore (admin only), reviewed', async function () {
   var E = await browser('manager');
   var q = await savedQuote(E);
   var id = q.id;
   E.run('updQSt(' + JSON.stringify(id) + ', "won")');
   await waitFor(function () { return qs(E, id).status === 'won'; }, 'won');
   ok(qs(E, id).wonAt, 'won date');
-  // purchase list while won
+  // product order while won
   E.run('genPur(' + JSON.stringify(id) + ')');
   await waitFor(function () { return E.run('DB.purchases.length') === 1; }, 'PO');
   var po = E.run('JSON.parse(JSON.stringify(DB.purchases[0]))');
@@ -154,8 +154,8 @@ t('status, purchase order, void quote with its purchase list, restore (admin onl
   E.run('loadAllNow = 1');
   await E.run('SrvSales.loadAll()');
   E.run('voidQuote(' + JSON.stringify(id) + ')'); E.field('reason-txt', 'Customer cancelled'); E.run('moOk()');
-  await waitFor(function () { return qs(E, id).status === 'void' && E.run('DB.purchases.every(function (p) { return p.void; })'); }, 'quote void with purchase list');
-  eq(E.run('DB.purchases.every(function (p) { return p.void; })'), true, 'the purchase list went with it');
+  await waitFor(function () { return qs(E, id).status === 'void' && E.run('DB.purchases.every(function (p) { return p.void; })'); }, 'quote void with product order');
+  eq(E.run('DB.purchases.every(function (p) { return p.void; })'), true, 'the product order went with it');
   eq(E.run('_canSalesAdmin()') && E.run('_isAdmin()'), false);
   await A.run('SrvSales.loadAll()');
   eq(qs(A, id).status, 'void');
@@ -203,7 +203,7 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   ok(html.indexOf('Havells') >= 0, 'brand names are shown');
   eq(u.run('JSON.stringify(Store.boot.raw.prices)'), undefined, 'bootstrap has no price matrix for a user');
   eq(E_keys(u.run('Store.boot.raw')).indexOf('default_markup_pct') < 0, true);
-  eq(u.run('DB.purchases.length'), 0, 'no purchase lists for a user');
+  eq(u.run('DB.purchases.length'), 0, 'no product orders for a user');
   // the brand dropdown of the builder shows names only, but still groups priced and unpriced brands
   u.run('BLD.step = 2');
   var s2 = u.run('rBuild()');
@@ -217,7 +217,7 @@ t('role user: pages, buttons and direct calls follow the role (no purchase / mas
   var q = await savedQuote(u);
   ['purchase', 'price', 'masters', 'users', 'settings'].forEach(function (pg) { eq(u.run('_pageAllowed("' + pg + '")'), false, pg); });
   var rows = u.run('rQuotes()');
-  ok(rows.indexOf('Purchase list') < 0 && rows.indexOf('Void quote') < 0 && rows.indexOf('Delete my draft') < 0, 'row actions of a user in server mode');
+  ok(rows.indexOf('Product order') < 0 && rows.indexOf('Void quote') < 0 && rows.indexOf('Delete my draft') < 0, 'row actions of a user in server mode');
   // direct calls
   await sleep(100);
   var writes = async function () { return (await logOf()).filter(function (x) { return x.method !== 'GET'; }).length; };
@@ -232,7 +232,7 @@ t('role user: pages, buttons and direct calls follow the role (no purchase / mas
   void err;
   await sleep(200);
   var st = M.state().data[1].quotes[0]; eq(st.status, 'draft', 'still a draft');
-  eq(M.state().data[1].purchases.length, 0, 'no purchase list was made');
+  eq(M.state().data[1].purchases.length, 0, 'no product order was made');
   ok(u.toasts().some(function (x) { return /Only an admin or manager|not allowed|permission|manager/i.test(x); }), 'the 403 sentence was shown: ' + u.toasts().join(' | '));
   // may send its own draft
   u.run('updQSt(' + q.id + ', "sent")');
@@ -324,7 +324,7 @@ t('financial year: PO/2026-27/0002 on 31 March, PO/2027-28/0001 on 1 April (serv
     var q = await savedQuote(m, { date: date });
     m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
     var before = m.run('DB.purchases.length');
-    m.run('genPur(' + q.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === before + 1; }, 'purchase order');
+    m.run('genPur(' + q.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === before + 1; }, 'product order');
     return m.run('DB.purchases[0].no');
   }
   eq(await ordered('2027-03-30'), 'PO/2026-27/0001');
@@ -776,7 +776,7 @@ t('search and palette follow the role: a manager finds quotes and purchase entri
   ok(!u.run('_cmdItems.some(function (c) { return /Invoices|Purchase|Price/.test(c.label); })'), 'palette offers a user no invoices / purchase / prices');
 });
 
-t('purchase orders: from a won quote (qty x boxes), received quantities with the line lock, partial / complete, void blocked after receipt and allowed before, quote-changed flag + "Mark as reviewed", print from the saved PO', async function () {
+t('product orders: from a won quote (qty x boxes), received quantities with the line lock, partial / complete, void blocked after receipt and allowed before, quote-changed flag + "Mark as reviewed", print from the saved PO', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m, { qty: 3 });
   m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
@@ -806,7 +806,7 @@ t('purchase orders: from a won quote (qty x boxes), received quantities with the
   // print from the saved PO
   m.run('window.__print = []; _openPrintWindow = function (t, c, b) { window.__print.push(b); return true; }');
   m.run('printPO(' + po.id + ')'); await waitFor(function () { return m.run('window.__print.length') === 1; }, 'PO print');
-  ok(/PURCHASE ORDER/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
+  ok(/PRODUCT ORDER/.test(m.run('window.__print[0]')) && /Q-0001/.test(m.run('window.__print[0]')));
   // void now (nothing received)
   m.run('voidPurchase(' + po.id + ')'); m.field('reason-txt', 'Ordered elsewhere'); m.run('moOk()');
   await waitFor(function () { return m.run('DB.purchases[0].void') === true; }, 'void');
@@ -863,7 +863,7 @@ t('local mode is unchanged: no server calls, the local number counter, the local
 });
 
 /* ------------------------------------------------------------------ */
-t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by the server when a purchase order exists; a sent quote is the manager\'s (view only, forced save 403); the number is never reused', async function () {
+t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by the server when a product order exists; a sent quote is the manager\'s (view only, forced save 403); the number is never reused', async function () {
   var m = await browser('manager'), u = await browser('user');
   var d1 = await savedQuote(u);
   ok(u.run('rQuotes()').indexOf('Void my draft') >= 0, 'row action for an own draft');
@@ -874,12 +874,12 @@ t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by 
   u.field('reason-txt', 'Made by mistake'); u.run('moOk()');
   await waitFor(function () { return qs(u, d1.id).status === 'void'; }, 'own draft void');
   eq(M.state().data[1].quotes.length, 1, 'kept, void: the number stays used');
-  // a purchase order exists: the server refuses (the user cannot see POs)
+  // a product order exists: the server refuses (the user cannot see POs)
   var d2 = await savedQuote(u); eq(d2.qno, 'Q-0002');
   await m.run('SrvSales.loadAll()');
   m.run('genPur(' + d2.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO made by the manager');
   u.run('voidQuote(' + d2.id + ')'); u.field('reason-txt', 'x'); u.run('moOk()');
-  await waitFor(function () { return u.toasts().some(function (x) { return /purchase order was made from this quote/i.test(x); }); }, 'server sentence');
+  await waitFor(function () { return u.toasts().some(function (x) { return /product order was made from this quote/i.test(x); }); }, 'server sentence');
   eq(M.state().data[1].quotes[1].status, 'draft');
   // sent: a manager's quote now
   var d3 = await savedQuote(u);

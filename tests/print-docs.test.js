@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/* Print documents (quotation, annexure, purchase order): the structure the owner asked for.   node tests/print-docs.test.js
+/* Print documents (quotation, annexure, product order): the structure the owner asked for.   node tests/print-docs.test.js
    1. SalesUtils.rupeesInWords (Indian system) with known amounts.
    2. In a real headless Chrome on the MOCK API (fictional data, its own port): the quotation has the letterhead from the company profile, the
       "Quotation for" and "Project / site" boxes, the item table (Sr, Description, Qty, Unit, Rate, Amount), the totals box, the amount in words
       that matches NET PAYABLE, bank + terms blocks, the signature, and - with component detail - the annexure on its own page; empty profile
-      fields print NO empty label; no cost / markup words; the purchase order has the same letterhead and a total. Skipped with a NOTE without Chrome. */
+      fields print NO empty label; no cost / markup words; the product order has the same letterhead and a total. Skipped with a NOTE without Chrome. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const { spawn } = require('child_process');
@@ -86,12 +86,12 @@ try { puppeteer = require('puppeteer-core'); } catch (e) { try { puppeteer = req
     check('empty profile: only the name is printed, no empty "GSTIN:" / "Phone:" / "Bank" / "UPI" label', (!/GSTIN:/.test(bt) && !/Phone:/.test(bt) && !/Bank details/.test(bt) && !/UPI/.test(bt)), bt.slice(0, 160).replace(/\s+/g, ' '));
     check('empty profile: no label without a value in the terms block', !/(Payment|Delivery|Validity)\s*$/m.test(bt));
 
-    /* purchase order */
+    /* product order */
     await setCo({ name: 'DEMO Company (demo)', address: 'Plot 14, GIDC Estate, Vatva', gstin: '24ABCDE1234F1Z5' });
     const poDoc = await page.evaluate(async () => { await SrvSales.loadPurchases(); window.__docs = []; const po = DB.purchases[0]; _printPODoc(po); return window.__docs[0] && window.__docs[0].html; });
     const pt = await text(poDoc || '');
-    check('purchase order: same letterhead, PURCHASE ORDER title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PURCHASE ORDER', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
-    check('purchase order: no undefined / NaN', !/undefined|NaN|\[object/.test(pt));
+    check('product order: same letterhead, PRODUCT ORDER title and number, the quote it is against, items, TOTAL, signature', ['DEMO Company (demo)', '24ABCDE1234F1Z5', 'PRODUCT ORDER', 'PO/', 'Against quote', 'TOTAL', 'Authorised Signatory'].every(s => pt.indexOf(s) >= 0));
+    check('product order: no undefined / NaN', !/undefined|NaN|\[object/.test(pt));
   } finally { if (browser) await browser.close().catch(() => {}); mock.kill(); }
   finish();
 })().catch(e => { console.error(e); fails++; finish(); });

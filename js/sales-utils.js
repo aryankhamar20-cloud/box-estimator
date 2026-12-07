@@ -179,7 +179,7 @@
     return next;
   }
 
-  /* ---------- financial year (purchase list numbers: PO/2026-27/0001) ---------- */
+  /* ---------- financial year (product order numbers: PO/2026-27/0001) ---------- */
   /* Indian financial year (1 April - 31 March): 2026-04-01 -> '2026-27', 2027-03-31 -> '2026-27' */
   function financialYear(d) {
     var s = (d instanceof Date) ? ymd(d) : String(d || '');
@@ -238,7 +238,7 @@
     ((pur && pur.items) || []).forEach(function (it) { n += Math.max(0, num(it && it.rcvd)); });
     return n;
   }
-  /* A purchase list with received goods cannot be voided */
+  /* A product order with received goods cannot be voided */
   function canVoidPurchase(pur) {
     if (!pur) return { ok: false, error: 'Not found' };
     if (pur.void) return { ok: false, error: 'Already void' };
@@ -246,7 +246,7 @@
     if (r > 0) return { ok: false, received: r, error: 'Goods already received (' + r + ' unit' + (r === 1 ? '' : 's') + ' in total)' };
     return { ok: true, received: 0 };
   }
-  /* Voiding a quote: blocked by a live purchase list with received goods; otherwise it takes its purchase lists with it. */
+  /* Voiding a quote: blocked by a live product order with received goods; otherwise it takes its product orders with it. */
   function quoteVoidCheck(q, purchases) {
     if (!q) return { ok: false, reason: 'missing' };
     if (normStatus(q.status) === 'void') return { ok: false, reason: 'already' };
@@ -263,7 +263,7 @@
     if (rec.voidedWithQuote !== undefined) return sameId(rec.voidedWithQuote, q && q.id);
     return !!q && String(rec.voidReason || '').indexOf('Quote ' + (q.qno || '') + ' voided') === 0;   // older records
   }
-  /* Restore a voided quote to the status it had (prevStatus), with the purchase lists voided with it.
+  /* Restore a voided quote to the status it had (prevStatus), with the product orders voided with it.
      Returns { ok, status, purchases } or { ok:false, error }. */
   function restoreQuotePlan(q, purchases) {
     if (!q || normStatus(q.status) !== 'void') return { ok: false, error: 'This quote is not void' };
@@ -272,7 +272,7 @@
     var purs = (purchases || []).filter(function (p) { return p && sameId(p.qid, q.id) && isCascadeVoid(p, q); });
     return { ok: true, status: st, purchases: purs };
   }
-  /* Take the void marks off a purchase list (mutates and returns it). */
+  /* Take the void marks off a product order (mutates and returns it). */
   function clearVoid(rec) {
     if (!rec) return rec;
     delete rec.void; delete rec.voidReason; delete rec.voidedAt; delete rec.voidedBy; delete rec.voidedWithQuote;
@@ -445,7 +445,7 @@
     return out;
   }
 
-  /* ---------- purchase lists: progress from QUANTITIES (a half-received line counts as partly received) ---------- */
+  /* ---------- product orders: progress from QUANTITIES (a half-received line counts as partly received) ---------- */
   function purchaseProgress(pur) {
     var ordered = 0, got = 0, lines = 0, done = 0;
     ((pur && pur.items) || []).forEach(function (it) {
@@ -480,7 +480,7 @@
     if (normStatus(q.status) !== 'draft') return false;
     return q.createdBy !== undefined && q.createdBy !== null && q.createdBy !== '' && userId !== undefined && userId !== null && String(q.createdBy) === String(userId);
   }
-  /* a draft that never had a purchase list may be deleted completely: admin / manager any, role user its own */
+  /* a draft that never had a product order may be deleted completely: admin / manager any, role user its own */
   function canDeleteDraft(role, userId, q, hasPurchases) {
     if (!q || normStatus(q.status) !== 'draft' || hasPurchases) return false;
     return canEditQuote(role, userId, q);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* QA screen walk: every page and dialog for admin/manager/user at 6 widths in light and dark; audits layout, overlap, touch targets, console, failed requests, layout shift.
    DEV TOOL (headless Chrome through puppeteer-core, fictional mock data only).
-     node tools/mock-api.js 8873          (another shell)       node tools/qa-seed.js http://127.0.0.1:8873     (once: quotes, customers, purchase order)
+     node tools/mock-api.js 8873          (another shell)       node tools/qa-seed.js http://127.0.0.1:8873     (once: quotes, customers, product order)
      node tools/qa-ux-walk.js [--port 8873] [--roles admin,manager,user] [--widths 1440,1280,1024,768,414,375] [--themes light,dark] [--only name,name] [--shots docs/ui-check-qa]
    Prints one line per failing state and writes a screenshot (only for failures) to --shots. Exit code 0 always: it is a worklist. */
 'use strict';

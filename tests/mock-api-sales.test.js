@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* The sales-document plugins of tools/mock-api.js: quotes (save semantics, frozen totals, status, notes, drafts), purchase orders, dashboard + activity, and the plugin structure itself.
+/* The sales-document plugins of tools/mock-api.js: quotes (save semantics, frozen totals, status, notes, drafts), product orders, dashboard + activity, and the plugin structure itself.
    Plain Node:   node tests/mock-api-sales.test.js
    The rules are those of js/sales-utils.js and js/totals.js (the mock requires them); these tests pin the HTTP shapes of API_CONTRACT sections 2 and 3.9-3.12. */
 'use strict';
@@ -119,7 +119,7 @@ t('hand-typed quote number (db save_quote): manager / admin on CREATE only, 40 c
   eq((await m.req('PUT', 'quotes/' + auto.id, { expected_updated_at: auto.updated_at, quote: twoLineQuote({ qno: 'Q-0001' }) })).status, 200, 'the same number is fine');
 });
 
-t('purchase order from any live quote (db create_po_from_quote): draft, sent, won, lost yes; void no; lines grouped by product + brand + frozen unit cost', async function () {
+t('product order from any live quote (db create_po_from_quote): draft, sent, won, lost yes; void no; lines grouped by product + brand + frozen unit cost', async function () {
   var m = await login('manager');
   var q = await createQuote(m);
   var r = await m.req('POST', 'quotes/' + q.id + '/purchase-order', {}); eq(r.status, 201, 'a draft quote may get a PO (the screen asks first)');
@@ -198,13 +198,13 @@ t('status machine: draft->sent (sent_at), sent->won (won_at = today), won->draft
   eq((await toStatus(u, uq, 'sent')).status, 'sent');
 });
 
-t('void + restore cascade: the purchase order goes with the quote and comes back with it; received goods block the void', async function () {
+t('void + restore cascade: the product order goes with the quote and comes back with it; received goods block the void', async function () {
   var m = await login('manager');
   var q = await wonQuote(m);
   var po = (await m.req('POST', 'quotes/' + q.id + '/purchase-order', {})).body; eq(po.po_no.indexOf('PO/'), 0);
   var cur = (await m.req('GET', 'quotes/' + q.id)).body; eq(cur.status, 'won');
   var v = await toStatus(m, cur, 'void', 'Customer cancelled'); eq(v.status, 'void'); eq(v.void_reason, 'Customer cancelled');
-  var p2 = (await m.req('GET', 'purchase-orders/' + po.id)).body; ok(p2.void_at && /Quote Q-0001 voided/.test(p2.void_reason), 'purchase order voided with the quote'); eq(p2.status, 'void');
+  var p2 = (await m.req('GET', 'purchase-orders/' + po.id)).body; ok(p2.void_at && /Quote Q-0001 voided/.test(p2.void_reason), 'product order voided with the quote'); eq(p2.status, 'void');
   eq((await m.req('PUT', 'quotes/' + q.id, { expected_updated_at: v.updated_at, quote: twoLineQuote() })).status, 409, 'a void quote cannot be edited');
   eq((await m.req('POST', 'quotes/' + q.id + '/status', { expected_updated_at: v.updated_at, status: 'sent' })).status, 409);
   eq((await m.req('POST', 'quotes/' + q.id + '/restore', { expected_updated_at: v.updated_at })).status, 403, 'only an administrator restores');
@@ -257,7 +257,7 @@ t('drafts: private per person, key new or q<id>, payload kept; bad key 400; dele
   eq((await u.req('DELETE', 'drafts/q5')).status, 204); eq((await u.req('GET', 'drafts/q5')).status, 404);
 });
 
-t('purchase order: PO/2026-27/0001, the same product + brand of several BOMs is ONE line (qty x BOM qty), costs frozen; one live PO per quote; role user 403', async function () {
+t('product order: PO/2026-27/0001, the same product + brand of several BOMs is ONE line (qty x BOM qty), costs frozen; one live PO per quote; role user 403', async function () {
   await clock('2026-10-12');
   var m = await login('manager'), u = await login('user');
   var body = { title: 'Two boxes', customer_id: 1, boms: [
@@ -278,7 +278,7 @@ t('purchase order: PO/2026-27/0001, the same product + brand of several BOMs is 
   eq((await m.req('GET', 'purchase-orders/999')).status, 404);
 });
 
-t('purchase order receiving: the lock is the LINE\'s updated_at, more than ordered 400, status follows the quantities (partial -> complete), void refused after receipt, void / restore otherwise', async function () {
+t('product order receiving: the lock is the LINE\'s updated_at, more than ordered 400, status follows the quantities (partial -> complete), void refused after receipt, void / restore otherwise', async function () {
   var m = await login('manager');
   var q = await wonQuote(m), po = (await m.req('POST', 'quotes/' + q.id + '/purchase-order', {})).body;
   var a = po.items[0], b = po.items[1];
@@ -305,11 +305,11 @@ t('purchase order receiving: the lock is the LINE\'s updated_at, more than order
   eq((await m.req('GET', 'purchase-orders/' + full.id)).body.status, 'complete'); void b; void last;
 });
 
-t('a quote edit that changes the items flags its purchase order (quote_changed); "reviewed" clears it; a title-only edit does not flag', async function () {
+t('a quote edit that changes the items flags its product order (quote_changed); "reviewed" clears it; a title-only edit does not flag', async function () {
   var m = await login('manager');
   var q0 = await createQuote(m), s = await toStatus(m, q0, 'sent');
   var po0 = null;
-  // a purchase order needs a won quote; edit is only possible while sent, so make the PO from a second quote and edit that through its status path: won -> sent -> edit
+  // a product order needs a won quote; edit is only possible while sent, so make the PO from a second quote and edit that through its status path: won -> sent -> edit
   var q = await createQuote(m), w = await toStatus(m, q, 'won');
   po0 = (await m.req('POST', 'quotes/' + q.id + '/purchase-order', {})).body;
   var sent = await toStatus(m, w, 'sent');
@@ -354,7 +354,7 @@ t('final SQL: a user edits ONLY an own draft; may send or VOID (reason) only an 
   var d2 = await createQuote(u);
   var po = await m.req('POST', 'quotes/' + d2.id + '/purchase-order', {}); eq(po.status, 201);
   var cur = (await u.req('GET', 'quotes/' + d2.id)).body;
-  var vp = await u.req('POST', 'quotes/' + d2.id + '/status', { expected_updated_at: cur.updated_at, status: 'void', reason: 'x' }); eq(vp.status, 403); eq(vp.body.error, 'A purchase order was made from this quote. Ask a manager to void it.');
+  var vp = await u.req('POST', 'quotes/' + d2.id + '/status', { expected_updated_at: cur.updated_at, status: 'void', reason: 'x' }); eq(vp.status, 403); eq(vp.body.error, 'A product order was made from this quote. Ask a manager to void it.');
   var d3 = await createQuote(u);
   var ok3 = await u.req('POST', 'quotes/' + d3.id + '/status', { expected_updated_at: d3.updated_at, status: 'void', reason: 'Made by mistake' }); eq(ok3.status, 200); eq(ok3.body.status, 'void');
   var q = await createQuote(m); q = await toStatus(m, q, 'won');

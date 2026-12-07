@@ -36,3 +36,6 @@
 #cnt table.prm-t .prm-pw { display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
 #cnt table.prm-t .prm-pw input.prm-price { margin: 0; }
 #cnt table.prm-t .prm-pw .badge { flex: 0 0 auto; margin: 0; }
+/* the product name opens its edit window */
+#cnt table.prm-t .prm-edit { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; text-align: left; white-space: normal; color: inherit; }
+#cnt table.prm-t .prm-edit svg { flex: 0 0 auto; color: var(--o-action); }

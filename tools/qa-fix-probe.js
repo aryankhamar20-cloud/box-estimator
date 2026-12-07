@@ -26,23 +26,23 @@ function res(ok, what, extra) { if (!ok) fails++; console.log((ok ? 'PASS ' : 'F
   var ev = function (f) { return page.evaluate(f); };
   var toasts = function () { return ev(function () { return [].map.call(document.querySelectorAll('#toast-container .toast, #toast-container > *'), function (t) { return t.innerText; }).join(' | '); }); };
 
-  /* 2: the Purchase list button on a Draft quote (the real button of the row) */
+  /* 2: the Product order button on a Draft quote (the real button of the row) */
   await ev(function () { go('quotes'); }); await sleep(1000);
   var clicked = await ev(function () {
     var d = DB.quotes.filter(function (q) { return q.status === 'draft'; })[0];
-    var row = document.querySelector('tr[data-qid="' + d.id + '"]'); var b = row && row.querySelector('button[aria-label="Purchase list"], button[title="Purchase list"]');
+    var row = document.querySelector('tr[data-qid="' + d.id + '"]'); var b = row && row.querySelector('button[aria-label="Product order"], button[title="Product order"]');
     if (b) { b.click(); return 'row button'; } return 'NO BUTTON in row ' + (row ? row.innerHTML.length : 'none');
   }); await sleep(700);
   var dlg = await ev(function () { var m = document.querySelector('[role=alertdialog]'); return m ? m.innerText.replace(/\n+/g, ' | ').slice(0, 220) : ''; });
   var tst = await toasts();
-  res(/draft/i.test(dlg + tst), 'Draft quote: Purchase list answers with a dialog or message', JSON.stringify({ clicked: clicked, dialog: dlg.slice(0, 140), toast: tst.slice(0, 120) }));
+  res(/draft/i.test(dlg + tst), 'Draft quote: Product order answers with a dialog or message', JSON.stringify({ clicked: clicked, dialog: dlg.slice(0, 140), toast: tst.slice(0, 120) }));
   if (dlg) { await ev(function () { var b = document.querySelector('[role=alertdialog] .btn-secondary'); if (b) b.click(); }); await sleep(300); }
 
   /* 1: PO list carries items and total for a won quote */
   await ev(function () { return Promise.resolve(SrvSales.createPO(DB.quotes.filter(function (q) { return q.status === 'won'; })[0])); }); await sleep(1500);
   await ev(function () { return SrvSales.loadPurchases().then(function () { go('purchase'); }); }); await sleep(1200);
   var po = await ev(function () { var p = DB.purchases[0]; return { n: DB.purchases.length, items: p ? p.items.length : -1, txt: document.querySelector('#cnt, main').innerText.replace(/\n+/g, ' ').slice(0, 300) }; });
-  res(po.n >= 1 && po.items > 0 && /\b\d+ items/.test(po.txt) && !/\b0 items/.test(po.txt), 'Purchase list screen shows the items of the quote after a reload', JSON.stringify(po).slice(0, 260));
+  res(po.n >= 1 && po.items > 0 && /\b\d+ items/.test(po.txt) && !/\b0 items/.test(po.txt), 'Product order screen shows the items of the quote after a reload', JSON.stringify(po).slice(0, 260));
 
   res(!errors.length, 'no uncaught page errors', errors.join(' | ').slice(0, 160));
   await browser.close();

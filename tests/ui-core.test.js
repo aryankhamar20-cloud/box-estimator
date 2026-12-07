@@ -6,7 +6,7 @@
      - the read-only quote view (openQuoteView): header, BOM table, totals chain, linked records, notes, buttons per role;
        no cost / markup words for a role without view_cost; hostile data stays inert
      - openQuote routes void / locked / not-yours quotes to the view and editable ones to the builder
-     - purchase list "Mark as reviewed" clears the flag, logs and persists (admin / manager only)
+     - product order "Mark as reviewed" clears the flag, logs and persists (admin / manager only)
      - Profile and Settings pages: one purple .btn-primary on Profile, none on Settings, no duplicated ids, no embedded settings block,
        cards with .card-hdr, storage usage with a warning from 70 %
      - dashboard KPI labels and the Payments pending / received maths
@@ -147,7 +147,7 @@ t('setMoSize swaps css classes; the inline max-width is gone from the engine', f
 });
 
 /* ====================================================================== */
-t('quote view: header, BOM table, totals chain, purchase lists and notes (admin)', function () {
+t('quote view: header, BOM table, totals chain, product orders and notes (admin)', function () {
   seed('Plain Customer');
   run('openQuoteView("q2")');
   var d = dlg();
@@ -158,7 +158,7 @@ t('quote view: header, BOM table, totals chain, purchase lists and notes (admin)
   ['Subtotal', 'Freight', 'Other charges', 'Discount', 'Taxable amount', 'GST @ 18%', 'Payable'].forEach(function (x) { ok(d.body.indexOf(x) >= 0, 'totals chain lacks ' + x); });
   var payable = run('DB.quotes[1].totals.payable');
   ok(d.body.indexOf(run('fmtm(' + payable + ')')) >= 0, 'payable comes from the saved snapshot');
-  ok(/Purchase lists/.test(d.body), 'purchase section');
+  ok(/Product orders/.test(d.body), 'purchase section');
   ok(/Margin/.test(d.body) && />20%</.test(d.body), 'admin sees the margin per BOM');
   ok(/Quick actions/.test(d.body) && />Print . PDF</.test(d.body) && />Clone</.test(d.body) && />Void quote</.test(d.body), 'record actions are in Quick actions');
   ok(/>\s*Edit\s*</.test(d.foot) && !/>Restore</.test(d.body + d.foot), 'a Won quote is not locked: it has Edit, and a live quote no Restore');
@@ -208,7 +208,7 @@ t('openQuote: void / not-yours quotes open the view, editable ones (a Won quote 
 });
 
 /* ====================================================================== */
-t('purchase list: "Mark as reviewed" clears quoteChanged, logs, persists (admin / manager only)', function () {
+t('product order: "Mark as reviewed" clears quoteChanged, logs, persists (admin / manager only)', function () {
   seed('Plain Customer');
   ok(/Mark as reviewed/.test(page('rPurchase()')), 'button on a flagged list');
   ok(/Quote changed/.test(page('poBadges(DB.purchases[0])')));

@@ -871,7 +871,7 @@
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
-    purchases: { label: 'purchase order', keep: true, fields: { id: ['id', 1], qid: ['any'], qno: ['str'], items: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'purchases' },
+    purchases: { label: 'product order', keep: true, fields: { id: ['id', 1], qid: ['any'], qno: ['str'], items: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'purchases' },
     activity: { label: 'activity row', fields: { msg: ['str', 1, { max: 500 }], ts: ['str', 0, { max: 60 }], at: ['str', 0, { max: 40 }], by: ['str', 0, { max: 120 }] } }
   };
   U.SCHEMAS = SCHEMAS;

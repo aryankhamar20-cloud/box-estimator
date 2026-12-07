@@ -38,7 +38,7 @@
     { id: 'build',     name: 'New Quote',       run: function () { newQuote(); } },
     { id: 'quotes',    name: 'Quotes',      run: function () { go('quotes'); } },
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
-    { id: 'purchase',  name: 'Purchase',        run: function () { go('purchase'); } },
+    { id: 'purchase',  name: 'Product Orders',        run: function () { go('purchase'); } },
     { id: 'price',     name: 'Price Matrix',    run: function () { go('price'); } },
     { id: 'masters',   name: 'Products & Boxes', run: function () { go('masters'); } },
     { id: 'pricelist', name: 'Price List',      run: function () { go('pricelist'); } },
@@ -93,7 +93,7 @@
   var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
   /* home cards (owner 2026-12-03): one line saying what the screen is for, and a real count where there is one */
   var APP_DESC = { dash: 'Numbers and recent activity', build: 'Build a new quotation', quotes: 'All quotations and their status', customers: 'Customers and contacts',
-    purchase: 'Purchase lists from won quotes', price: 'Buying prices by brand', masters: 'Brands, products and box templates', pricelist: 'Standard price list to share',
+    purchase: 'Product orders from won quotes', price: 'Buying prices by brand', masters: 'Brands, products and box templates', pricelist: 'Standard price list to share',
     activity: 'Who did what and when', users: 'People and what they may do', companies: 'Switch and manage companies', profile: 'Details printed on documents',
     settings: 'Defaults, GST, import and backup', help: 'How to use the app' };
   function appCount(id) {

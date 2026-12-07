@@ -37,7 +37,7 @@ function rManageCompanies() {
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'<div class="o_card o_card_flush card-iso">'
       +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
-      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
+      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price Matrix &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
     +'</div>'
     +'</div>';
 }
@@ -377,7 +377,7 @@ function showLoginScreen() {
   el.style.cssText='position:fixed;inset:0;z-index:9999;overflow:auto;';
   el.innerHTML='<div class="o_auth_card">'
     +'<div class="o_auth_brand"><img class="o_auth_logo" src="icons/my-solar-logo.png" alt="MY SOLAR">'
-    +'<h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes \u00b7 Purchase lists \u00b7 Price lists</p></div>'
+    +'<h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes \u00b7 Product orders \u00b7 Price lists</p></div>'
     +'<span class="form-label">Choose your account</span>'
     +'<div id="login-users" role="group" aria-label="Choose your account"></div>'
     +'<div id="login-pin-section" style="display:none">'
@@ -887,7 +887,7 @@ function _canDeleteDraft(q) {
     (DB.purchases || []).some(function(p){ return _eqId(p.qid, q.id); }));
 }
 function _canViewCost() { return typeof _userCan === 'function' && _userCan('view_cost'); }
-// admin + manager: change status, void, purchase lists. Role "user": view and create/save quotes only.
+// admin + manager: change status, void, product orders. Role "user": view and create/save quotes only.
 function _canSalesAdmin() { return typeof _userCan === 'function' && _userCan('sales_admin'); }
 function _needSalesAdmin() {
   if (_canSalesAdmin()) return true;
@@ -1165,7 +1165,7 @@ const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
   build:    ['New Quote', 'Step-by-step BOM builder'],
   quotes:   ['Quotes', 'Manage quotations · Track status'],
-  purchase: ['Purchase Lists', 'Component procurement lists'],
+  purchase: ['Product Orders', 'Component procurement lists'],
   price:    ['Price Matrix', 'Brand × Product pricing — edit inline'],
   masters:  ['Products & Boxes', 'Brands · Products · BOM Templates'],
   customers:['Customers', 'Customer database · Contacts · Quote history'],
@@ -2003,7 +2003,7 @@ function rQuotes() {
     if (!isVoid) al.push({i:'share',l:'Share',f:'shareQuote'});
     al.push({i:'clone',l:'Clone',f:'cloneQuote'});
     al.push({i:'note',l:'Notes',f:'openNotes'});
-    if (canAdmin && !isVoid) al.push({i:'cart',l:'Purchase list',f:'genPur'});
+    if (canAdmin && !isVoid) al.push({i:'cart',l:'Product order',f:'genPur'});
     if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'text-danger'});
     if (!canAdmin && _serverMode() && q.status==='draft' && SalesUtils.canEditQuote(CURRENT_USER?CURRENT_USER.role:'user', CURRENT_USER?CURRENT_USER.id:null, q)) al.push({i:'check',l:'Send quote (mark as sent)',f:'sendMyDraft',c:''});   // the database lets a user send ITS OWN draft (set_quote_status draft -> sent); the rest of the status list stays with managers
     if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'text-danger'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
@@ -2073,7 +2073,7 @@ function updQSt(id, st) {
   if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
   q.updatedAt = _nowIso();
   log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
-  if (st === 'won') toast(q.qno + ' marked won — make the purchase list from the quote row', 3500, 'success');
+  if (st === 'won') toast(q.qno + ' marked won — make the product order from the quote row', 3500, 'success');
   else if (st === 'lost') toast(q.qno + ' marked lost', 2800);
   else toast(q.qno + ': ' + st);
   persistDB();
@@ -2082,7 +2082,7 @@ function updQSt(id, st) {
 }
 
 /* ── Void instead of delete (D-DEL) ───────────────────────────────── */
-// Small reusable "reason" dialog (void quote / purchase list)
+// Small reusable "reason" dialog (void quote / product order)
 function _moFooter(html) {
   var mf = document.getElementById('mo-f');
   if (mf) { mf.innerHTML = html; mf.setAttribute('data-custom', '1'); }
@@ -2106,15 +2106,15 @@ function _infoDialog(title, html) {
 }
 function voidQuote(id) {
   var _q0 = _byId(DB.quotes, id);
-  /* server mode: a user may void its OWN draft (database: set_quote_status, with a reason, refused when a purchase order exists) */
+  /* server mode: a user may void its OWN draft (database: set_quote_status, with a reason, refused when a product order exists) */
   if (!(_serverMode() && _q0 && !_canSalesAdmin() && _canDeleteDraft(_q0)) && !_needSalesAdmin()) return;
   var q = _byId(DB.quotes, id);
   if (!q || q.status === 'void') return;
   var chk = _serverMode() ? SrvSales.voidPlan(q) : SalesUtils.quoteVoidCheck(q, DB.purchases);      // rules are in js/sales-utils.js (tested); server mode: the database decides (409 with the reason)
   if (!chk.ok && chk.reason === 'received') {
     _infoDialog('Cannot void ' + q.qno,
-      'The purchase list for <b>' + esc(q.qno) + '</b> already has <b>' + Safe.num(chk.received,0) + '</b> unit' + (chk.received === 1 ? '' : 's') + ' received.<br>' +
-      'Goods that were received cannot be voided with the quote. If the received quantities were entered by mistake, set them back to 0 on the Purchase page first.');
+      'The product order for <b>' + esc(q.qno) + '</b> already has <b>' + Safe.num(chk.received,0) + '</b> unit' + (chk.received === 1 ? '' : 's') + ' received.<br>' +
+      'Goods that were received cannot be voided with the quote. If the received quantities were entered by mistake, set them back to 0 on the Product Orders page first.');
     return;
   }
   if (!chk.ok) return;
@@ -2122,10 +2122,10 @@ function voidQuote(id) {
   var canDelete = q.status === 'draft' && !purs.length && !_serverMode();    // server mode: drafts are voided, never deleted
   var intro = 'Void quote <b>' + esc(q.qno) + '</b> (' + esc(q.customer || 'no customer') + ', ₹' + fmt(SalesUtils.quotePayable(q)) + ')?<br>' +
     'It stays in the list marked <i>void</i>, and the number is never reused.' +
-    (purs.length ? '<br>' + purs.length + ' purchase list' + (purs.length>1?'s':'') + ' will be voided too.' : '');
+    (purs.length ? '<br>' + purs.length + ' product order' + (purs.length>1?'s':'') + ' will be voided too.' : '');
   _reasonDialog({
     title: _canSalesAdmin() ? 'Void quote' : 'Void my draft', intro: intro, okLabel: _canSalesAdmin() ? 'Void quote' : 'Void my draft',
-    extra: canDelete ? '<button class="btn btn-secondary btn-text-danger" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft with no purchase list: remove it completely">Delete permanently</button>' : '',
+    extra: canDelete ? '<button class="btn btn-secondary btn-text-danger" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft with no product order: remove it completely">Delete permanently</button>' : '',
     onOk: function(reason) { _doVoidQuote(q, reason); }
   });
 }
@@ -2143,14 +2143,14 @@ function _doVoidQuote(q, reason) {
 }
 function _isAdmin() { return typeof _userCan === 'function' && _userCan('manage_users'); }
 function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
-// Restore a voided quote (admin only): back to the status it had, number kept, with the purchase lists voided with it.
+// Restore a voided quote (admin only): back to the status it had, number kept, with the product orders voided with it.
 function restoreQuote(id) {
   if (!_isAdmin()) { toast('Only an administrator can restore a voided quote', 'warning'); return; }
   var q = _byId(DB.quotes, id); if (!q) return;
-  if (_serverMode()) { askConfirm('Restore ' + q.qno + '? It goes back to the status it had, with its purchase lists that were voided with it.', {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ SrvSales.restoreQuote(q); }); return; }
+  if (_serverMode()) { askConfirm('Restore ' + q.qno + '? It goes back to the status it had, with its product orders that were voided with it.', {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ SrvSales.restoreQuote(q); }); return; }
   var plan = SalesUtils.restoreQuotePlan(q, DB.purchases);
   if (!plan.ok) { toast(plan.error, 'warning'); return; }
-  var also = (plan.purchases.length ? ' ' + plan.purchases.length + ' purchase list' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
+  var also = (plan.purchases.length ? ' ' + plan.purchases.length + ' product order' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
   askConfirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also, {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ _doRestoreQuote(q, plan); });
 }
 function _doRestoreQuote(q, plan) {
@@ -2164,7 +2164,7 @@ function _doRestoreQuote(q, plan) {
   closeMo();                                   // a read-only quote view may still be open on the old (void) state
   go('quotes');
 }
-// Only a DRAFT with no purchase list can be removed completely.
+// Only a DRAFT with no product order can be removed completely.
 /* role user, server mode: send ONE'S OWN draft (the database checks it again: own quote, draft only) */
 function sendMyDraft(id) {
   var q = _byId(DB.quotes, id);
@@ -2178,7 +2178,7 @@ function hardDeleteDraft(id) {
   if (!q) return;
   if (!_canSalesAdmin() && !_canDeleteDraft(q)) { toast('You can delete only draft quotes you created', 'warning'); return; }
   if (q.status !== 'draft' || (DB.purchases||[]).some(function(p){ return _eqId(p.qid, q.id); })) {
-    toast('Only a draft quote without a purchase list can be deleted', 'warning'); return;
+    toast('Only a draft quote without a product order can be deleted', 'warning'); return;
   }
   askConfirm('Delete draft ' + q.qno + ' permanently? This cannot be undone.\nThe number ' + q.qno + ' will not be used again.', {title:'Delete draft', okLabel:'Delete draft', danger:true}, function(){ _doHardDeleteDraft(q); });
 }
@@ -2196,17 +2196,17 @@ function _doHardDeleteDraft(q) {
 function genPur(qid) {
   if (!_needSalesAdmin()) return;
   const q = _byId(DB.quotes, qid); if(!q) { toast('That quote is not in the list any more. Reload the page and try again.', 'warning'); return; }
-  if (q.status === 'void') { toast('This quote is void, so no purchase list can be made from it', 'warning'); return; }
+  if (q.status === 'void') { toast('This quote is void, so no product order can be made from it', 'warning'); return; }
   if(q.status==='draft'||q.status==='lost'){
     var why = q.status==='draft' ? 'is still a Draft' : 'is marked Lost';
-    askConfirm(q.qno+' '+why+'. A purchase list is normally made from a Won quote.\nMake the purchase list anyway?', {title:'Make purchase list', okLabel:'Make purchase list'}, function(){ _genPurGo(q); });
+    askConfirm(q.qno+' '+why+'. A product order is normally made from a Won quote.\nMake the product order anyway?', {title:'Make product order', okLabel:'Make product order'}, function(){ _genPurGo(q); });
     return;
   }
   _genPurGo(q);
 }
 function _genPurGo(q) {
   var qid = q.id;
-  if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Purchase list exists for '+q.qno); viewQuotePurchase(qid); return; }
+  if (DB.purchases && DB.purchases.find(function(p){return _eqId(p.qid, qid) && !p.void;})) { toast('Product order exists for '+q.qno); viewQuotePurchase(qid); return; }
   if (_serverMode()) { SrvSales.createPO(q); return; }
   /* Quantity to buy = item qty x BOM qty (x5 boxes needs 5x the parts). Cost rate comes from the quote's
      frozen snapshot (cr override or frozen rate), not today's price matrix. Same product+brand+rate lines merge. */
@@ -2232,17 +2232,17 @@ function _genPurGo(q) {
   DB.purchases.unshift({ id:uid(), qid:q.id, qno:q.qno, customer:q.customer,
     title:q.title, date:today(), status:'pending', items, createdAt:_nowIso() });
   _updateCounts();
-  log('Purchase list: ' + q.qno + ' — ' + q.customer);
-  toast('Purchase list created'); persistDB();
+  log('Product order: ' + q.qno + ' — ' + q.customer);
+  toast('Product order created'); persistDB();
   go('purchase');
 }
 
 // pending / partial / complete from the RECEIVED QUANTITY against the ordered quantity (a half-received line is partial, QA 2, Q2-L1)
 function _purStatus(pur) { return SalesUtils.purchaseProgress(pur).status; }
-/* Small status badges next to a purchase list's own badge. "Quote changed": the quote was saved with different items after this list was made. */
+/* Small status badges next to a product order's own badge. "Quote changed": the quote was saved with different items after this list was made. */
 function poBadges(po) {
   return (po && po.quoteChanged && !po.void)
-    ? '<span class="badge badge-warning" title="The quote was changed after this purchase list was made. Check the quantities; void this list and generate a new one if needed.">Quote changed</span>'
+    ? '<span class="badge badge-warning" title="The quote was changed after this product order was made. Check the quantities; void this list and generate a new one if needed.">Quote changed</span>'
     : '';
 }
 // item / brand names for a purchase line (the list copies ids; names come from the masters)
@@ -2258,8 +2258,8 @@ function rPurchase() {
 
   if (!DB.purchases.length && _loadFailed()) return _loadFailed();
   if (!DB.purchases.length) return '<div class="o_view_nocontent o_view_nocontent_card">'+
-    '<div class="o_view_nocontent_title">No purchase lists</div>'+
-    '<div class="o_nocontent_help">Go to Quotes, open a quote’s actions and choose Purchase list.</div>'+
+    '<div class="o_view_nocontent_title">No product orders</div>'+
+    '<div class="o_nocontent_help">Go to Quotes, open a quote’s actions and choose Product order.</div>'+
     '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
 
   var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
@@ -2286,11 +2286,11 @@ function rPurchase() {
     var n = o[0]==='all' ? pool.length : pool.filter(function(p){ return _purStatus(p)===o[0]; }).length;
     return '<option value="'+Safe.attr(o[0])+'"'+(_pf===o[0]?' selected':'')+'>Stage: '+esc(o[1])+' ('+n+')</option>';
   }).join('') + '</select>';
-  var sortSel = '<label class="lh-f">Sort by<select aria-label="Sort purchase lists" onchange="var v=this.value.split(\':\');purSort=v[0];purSortDir=+v[1];go(\'purchase\')">' + [['date',-1,'Newest first'],['customer',1,'Customer A to Z'],['total',-1,'Total (high to low)']].map(function(o){
+  var sortSel = '<label class="lh-f">Sort by<select aria-label="Sort product orders" onchange="var v=this.value.split(\':\');purSort=v[0];purSortDir=+v[1];go(\'purchase\')">' + [['date',-1,'Newest first'],['customer',1,'Customer A to Z'],['total',-1,'Total (high to low)']].map(function(o){
     return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(purSort===o[0]?' selected':'')+'>'+esc(o[2])+'</option>';
   }).join('') + '</select></label>';
   var toolbar = lhTools(
-    '<input id="pur-osb" class="lh-search" type="search" placeholder="Search quote, customer, item…" aria-label="Search purchase lists" value="'+esc(_ps)+'" '+
+    '<input id="pur-osb" class="lh-search" type="search" placeholder="Search quote, customer, item…" aria-label="Search product orders" value="'+esc(_ps)+'" '+
       'oninput="purSearch=this.value;_osbDefer(this,function(){go(\'purchase\')})" onkeydown="if(event.key===\'Escape\'){purSearch=\'\';this.value=\'\';go(\'purchase\');}" autocomplete="off" spellcheck="false">'+
     lhFilter(purShowVoid?1:0, '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(purShowVoid?' checked':'')+' onchange="purShowVoid=this.checked;go(\'purchase\')"> Show void ('+voidCount+')</label>' + sortSel, "purShowVoid=false;purFilter='all';go('purchase')") +
     stageSel);
@@ -2317,8 +2317,8 @@ function rPurchase() {
         col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>':'', 'pur-c-amt')+
         '<div class="act-btns shrink">'+
           (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
-          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print purchase order">'+svgIcon('print')+'Print PO</button>':'')+
-          (canAdmin&&!pur.void?iconBtn('void','Void purchase list','voidPurchase',pur.id,'text-danger'):'')+
+          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print product order">'+svgIcon('print')+'Print PO</button>':'')+
+          (canAdmin&&!pur.void?iconBtn('void','Void product order','voidPurchase',pur.id,'text-danger'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll">'+
@@ -2345,7 +2345,7 @@ function rPurchase() {
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching purchase lists</div>'+
+  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div>'+
     '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   return '<div class="mod-wrap">'+toolbar+cards+
@@ -2361,7 +2361,7 @@ function markPoReviewed(id) {
   delete pur.quoteChanged; delete pur.quoteChangedAt;
   pur.reviewedAt = _nowIso(); pur.reviewedBy = _userName();
   pur.updatedAt = _nowIso();
-  log('Purchase list ' + pur.qno + ': quote change reviewed');
+  log('Product order ' + pur.qno + ': quote change reviewed');
   persistDB();
   toast('Marked as reviewed', 2000);
   go('purchase');
@@ -2390,19 +2390,19 @@ function voidPurchase(id) {
   if (!pur || pur.void) return;
   var cv = SalesUtils.canVoidPurchase(pur);                  // goods already received: blocked
   if (!cv.ok) {
-    _infoDialog('Cannot void this purchase list',
-      'The purchase list for <b>' + esc(pur.qno) + '</b> has <b>' + Safe.num(cv.received,0) + '</b> unit' + (cv.received === 1 ? '' : 's') + ' received.<br>' +
+    _infoDialog('Cannot void this product order',
+      'The product order for <b>' + esc(pur.qno) + '</b> has <b>' + Safe.num(cv.received,0) + '</b> unit' + (cv.received === 1 ? '' : 's') + ' received.<br>' +
       'A list with received goods stays on record. If the received quantities were entered by mistake, set them back to 0 first.');
     return;
   }
   _reasonDialog({
-    title: 'Void purchase list',
-    intro: 'Void the purchase list for <b>' + esc(pur.qno) + '</b> (' + esc(pur.customer||'—') + ')? It stays on record, marked void.',
-    okLabel: 'Void purchase list',
+    title: 'Void product order',
+    intro: 'Void the product order for <b>' + esc(pur.qno) + '</b> (' + esc(pur.customer||'—') + ')? It stays on record, marked void.',
+    okLabel: 'Void product order',
     onOk: function(reason) {
       if (_serverMode()) { SrvSales.voidPO(pur, reason); return; }
       pur.void = true; pur.voidReason = reason; pur.voidedAt = _nowIso(); pur.updatedAt = _nowIso();
-      log('Voided purchase list ' + pur.qno + ' — ' + reason);
+      log('Voided product order ' + pur.qno + ' — ' + reason);
       _updateCounts(); persistDB(); go('purchase');
     }
   });
@@ -2433,7 +2433,7 @@ function _printPODoc(pur) {
     '<div class="pg">' + printButtons() +
     printLetterhead(
       (pur.void ? '<div style="position:fixed;top:42%;left:0;right:0;text-align:center;font-size:130px;font-weight:800;letter-spacing:.1em;color:rgba(215,0,21,.20);transform:rotate(-22deg);pointer-events:none;z-index:9">VOID</div>' : '') +
-      '<div class="doc-ttl">PURCHASE ORDER' + (pur.void ? ' (VOID)' : '') + '</div>' +
+      '<div class="doc-ttl">PRODUCT ORDER' + (pur.void ? ' (VOID)' : '') + '</div>' +
       (pur.no ? '<div class="doc-no">' + esc(pur.no) + '</div>' : '') +
       '<div class="doc-meta">Date: ' + esc(fmtDate(pur.date)||'') + '</div>' +
       '<div class="doc-meta">Against quote: ' + esc(pur.qno || '') + '</div>') +
@@ -2602,7 +2602,7 @@ var ML = {
   gstTypes: ['Regular','Composition','Unregistered','SEZ Unit','SEZ Developer','Consumer'],
   priorities: ['High','Medium','Low'],
   leadSources: ['Direct Inquiry','Reference / Referral','Exhibition / Trade Show','Online / Website','Social Media','Cold Call','Distributor Network','Agent / Broker','Government Tender','Other'],
-  docTypes: ['GST Certificate','PAN Card','Trade License','Shop Act License','MSME Certificate','IEC Code','Aadhar Card','Electricity Bill','Company Incorporation','Director Aadhar','Bank Statement','Cancelled Cheque','Agreement / Contract','Purchase Order','Other'],
+  docTypes: ['GST Certificate','PAN Card','Trade License','Shop Act License','MSME Certificate','IEC Code','Aadhar Card','Electricity Bill','Company Incorporation','Director Aadhar','Bank Statement','Cancelled Cheque','Agreement / Contract','Product Order','Other'],
   pricelistTypes: ['Standard','Wholesale','Retail','Distributor','Government / PSU','Special Project','Seasonal Offer'],
   ratings: ['A+','A','B+','B','C'],
   currencies: ['INR ₹','USD $','EUR €','AED د.إ'],
@@ -4523,16 +4523,16 @@ function _quoteViewHtml(q) {
   if (T.roundOff !== 0) tot += tr('Round off', (T.roundOff>0?'+':'−')+' ₹'+fmtm(Math.abs(T.roundOff)));
   tot += tr('Payable', '₹'+fmtm(T.payable), 'dlg-tot');
   h += '<div class="tbl-scroll mb4"><table class="mod-table dlg-tbl"><tbody>'+tot+'</tbody></table></div>';
-  // linked purchase lists (only for roles that may open that page)
+  // linked product orders (only for roles that may open that page)
   if (_pageAllowed('purchase')) {
     var pos = (DB.purchases||[]).filter(function(p){ return _eqId(p.qid, q.id); });
-    h += '<div class="fw6 mb2">Purchase lists</div>';
+    h += '<div class="fw6 mb2">Product orders</div>';
     h += pos.length ? '<div class="mb4">'+pos.map(function(p){
       var prog = SalesUtils.purchaseProgress(p);
       return '<div class="flex ic g2 wrap mb1"><span class="badge badge-secondary">'+Safe.num((p.items||[]).length,0)+' items</span>'+
         '<span class="badge '+(p.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
         '<span class="tx-sm tx-m">'+esc(fmtDate(p.date)||'')+'</span></div>';
-    }).join('')+'<button type="button" class="btn btn-secondary btn-sm mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open purchase lists</button></div>' : '<div class="tx-sm tx-m mb4">No purchase list.</div>';
+    }).join('')+'<button type="button" class="btn btn-secondary btn-sm mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open product orders</button></div>' : '<div class="tx-sm tx-m mb4">No product order.</div>';
   }
   // notes
   var notes = q.notes || [];
@@ -4567,7 +4567,7 @@ function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
   var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
-    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Purchase list') : '') +
+    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
     ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
     ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
@@ -4627,7 +4627,7 @@ function _openQuoteInBuilder(q){
    - an edit merges into the old record (notes, share data, createdAt, status survive) and stamps updatedAt
 ═══════════════════════════════════════════════════════════ */
 // After a quote is saved: the counter of its prefix follows the number (a number typed far ahead does not raise it),
-// and a changed quote number is copied to the purchase lists that carry it.
+// and a changed quote number is copied to the product orders that carry it.
 function _afterQuoteSaved(saved, old) {
   _ensureCounters();
   SalesUtils.noteQuoteSaved(DB.counters, DB.quotes, _quotePrefix(), saved.qno, saved.id, !!saved.qnoManual);   // a hand-typed number never raises the counter (QA 2, Q2-M3)
@@ -4716,10 +4716,10 @@ function _saveQuoteFinish(qno, old){
     if (custId != null) saved.customerId = custId;
   }
   if (manualNo) saved.qnoManual = true; else delete saved.qnoManual;
-  if (old && SalesUtils.quoteChangedForPO(old, saved)) {      // its purchase lists were made from the old content: flag them (QA 2, Q2-L12)
+  if (old && SalesUtils.quoteChangedForPO(old, saved)) {      // its product orders were made from the old content: flag them (QA 2, Q2-L12)
     (DB.purchases || []).forEach(function(po){ if (_eqId(po.qid, saved.id) && !po.void) { po.quoteChanged = true; po.quoteChangedAt = now; } });
   }
-  _afterQuoteSaved(saved, old);      // quote counter (per prefix) + number change copied to its purchase list
+  _afterQuoteSaved(saved, old);      // quote counter (per prefix) + number change copied to its product order
 
   try {
     persistDB();
@@ -4737,7 +4737,7 @@ function _saveQuoteFinish(qno, old){
 }
 
 /* ═══════════════════════════════════════════════════════════
-   PRINT  (quote and purchase list)
+   PRINT  (quote and product order)
    Customer documents show SELL prices only: never cost, never markup.
 ═══════════════════════════════════════════════════════════ */
 /* Plain copy of a quote for printing: the wizard (BLD) or a saved quote. Never touches the global BLD. */
@@ -4916,7 +4916,7 @@ function _doPrint(n) {
   setTimeout(function() { printQuote(sel, detail, view); }, 60);
 }
 
-/* One font stack for every printed document (quote, purchase order) */
+/* One font stack for every printed document (quote, product order) */
 /* Customer-document palette: the quote and purchase-order printouts are the customer's paper, not the app screen, and the print window
    cannot read the app's CSS variables. The values are written once, here; the documents use var(--d-*). (data-parity-allow: customer documents)
    Structure of every document (the Hub's record-document shell): letterhead row (logo + company on the left, title + number on the right),
@@ -5622,9 +5622,9 @@ function showHowTo() {
      ['Clone','Duplicate to start a variation'],['Load','Use in Step 1 immediately']]
   )) +
   htSection(nx(),'','Track Quotations',
-    'In <b>Quotes</b>, update status as your deal progresses. Print, edit, or make a purchase list from any saved quote.',
+    'In <b>Quotes</b>, update status as your deal progresses. Print, edit, or make a product order from any saved quote.',
     [['Draft','Newly created'],['Sent','Shared with customer'],
-     ['Won / Lost','Mark outcome'],['Purchase list','Make it from a won quote']]
+     ['Won / Lost','Mark outcome'],['Product order','Make it from a won quote']]
   ) +
   '</div></div>';
   openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
@@ -5689,7 +5689,7 @@ function showQuickRef() {
       ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
       ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ margin) = total','Print the quotation']],
       ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
-      ['Quotes',       ['Draft\u2192Sent\u2192Won','Text + status filter','Print the quotation','Make a purchase list']],
+      ['Quotes',       ['Draft\u2192Sent\u2192Won','Text + status filter','Print the quotation','Make a product order']],
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
       ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Click Save Profile to keep changes']],
     ].map(function(s){
@@ -5894,7 +5894,7 @@ function exportQuotesCSV() {
 
 function exportPurchaseCSV() {
   if (!_needPage('purchase')) return;
-  if (!_canViewCost()) { toast('Purchase rates are for admin / manager only', 'warning'); return; }
+  if (!_canViewCost()) { toast('Product order rates are for admin / manager only', 'warning'); return; }
   var rows = [['Quote No','Customer','Date','Items','Total ₹','PO No','Status']];
   DB.purchases.forEach(function(p){
     if (p.void) return;
@@ -5902,7 +5902,7 @@ function exportPurchaseCSV() {
     rows.push([p.qno,p.customer||'',p.date,p.items.length,tc,p.no||'',_purStatus(p)]);
   });
   downloadCSV('MY_SOLAR_Purchases_'+today()+'.csv', rows);
-  toast('Purchase lists exported');
+  toast('Product orders exported');
 }
 
 
@@ -6042,7 +6042,7 @@ function rActivityLog() {
     (_serverMode() ? DB.activity : DB.activity.slice(0,100)).map(function(a, i) {
       var am = String(a && a.msg != null ? a.msg : '');          // imported data: always text
       var dotCls = am.includes('saved')||am.includes('Quote') ? 'dot-a' :
-          am.includes('Purchase') ? 'dot-t' :
+          am.includes('Purchase') || am.includes('Product order') ? 'dot-t' :
           (am.includes('Margin')||am.includes('Margin')) ? 'dot-p' : 'dot-n';
       return '<div class="act-item">' +
         '<span class="act-dot '+dotCls+'"></span>'+
@@ -6110,7 +6110,7 @@ var CMD_ACTIONS = [
   {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  page:'quotes',    run:function(){ go('quotes'); }},
   {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  page:'dash',      run:function(){ go('dash'); }},
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
-  {ico:'', label:'Purchase Lists',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
+  {ico:'', label:'Product Orders',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
   {ico:'', label:'Price Matrix',           sub:'Brand × product rates',           key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
   {ico:'',  label:'Products & Boxes',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ go('masters'); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
@@ -6147,7 +6147,7 @@ function closeCmdPal() {
   _cmdIdx  = -1;
 }
 /* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
-var _CMD_ICON = {'New Quote':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Purchase Lists':'cart','Price Matrix':'rupee','Masters':'box',
+var _CMD_ICON = {'New Quote':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Price Matrix':'rupee','Masters':'box',
   'Company Profile':'home','Change Theme':'moon','Cost Breakdown':'box','Save Quote':'save','Print / PDF':'print','Export Quotes CSV':'download','Export Price CSV':'download',
   'Activity Log':'activity','How to Use':'book','Keyboard Shortcuts':'keyboard'};
 function renderCmdResults(q) {

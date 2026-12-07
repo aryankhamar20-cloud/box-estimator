@@ -5,7 +5,7 @@
  *   GET/POST quotes/{id}/notes . DELETE quotes/{id}/notes/{noteId} . GET/PUT/DELETE drafts/{key}
  * Money is computed with js/totals.js (the app's own function) and frozen on the quote: cost, markup and rate source per line, the GST
  * rate and the default markup per quote, a customer snapshot. Number Q-0001 per prefix comes from js/sales-utils.js (counters in
- * bucket.counters.quoteBy) and is allocated at the first save. Void / restore cascade to the purchase orders (goods already received block a void). Role user: never sends or receives cost, markup or rate source, edits only its own
+ * bucket.counters.quoteBy) and is allocated at the first save. Void / restore cascade to the product orders (goods already received block a void). Role user: never sends or receives cost, markup or rate source, edits only its own
  * DRAFT (SalesUtils.canEditQuote), discount limited by settings.max_discount_pct_user.
  * Bucket: quotes (rows), notes, drafts {userId:key -> {payload, updated_at}}, counters.quoteBy.
  * Provides: quoteLocal(q) (the app's own quote shape for sales-utils), quoteOut(q, user), quoteSig(q).
@@ -325,17 +325,17 @@ module.exports.register = function register(api) {
     api.checkLock(q, b);
     var from = q.status, to = b.status, now = api.stampNow(), nPo = 0;
     if (from === 'void' || NEXT[from].indexOf(to) < 0) throw conflict('This quote is ' + from + ' and cannot be changed to ' + to + '.');
-    /* db: a user may send or VOID (with a reason) only an own DRAFT; refused when a purchase order exists */
+    /* db: a user may send or VOID (with a reason) only an own DRAFT; refused when a product order exists */
     if (u.role === 'user') {
       if (!(from === 'draft' && (to === 'sent' || to === 'void') && q.created_by === u.id)) throw forbidden('Only a manager can change the status of this quote.');
-      if (to === 'void' && api.list(c, 'purchases').some(function (po) { return po.quote_id === q.id && !po.void_at; })) throw forbidden('A purchase order was made from this quote. Ask a manager to void it.');
+      if (to === 'void' && api.list(c, 'purchases').some(function (po) { return po.quote_id === q.id && !po.void_at; })) throw forbidden('A product order was made from this quote. Ask a manager to void it.');
     }
     if (to === 'void') {
       var reason = typeof b.reason === 'string' ? b.reason.trim() : '';
       if (!reason) throw bad('Give a reason for voiding the quote.', field('reason', 'Required.'));
       reason = reason.slice(0, 300);
       var pos = api.list(c, 'purchases').filter(function (x) { return x.quote_id === q.id && !x.void_at; });
-      if (pos.some(function (x) { return (x.items || []).some(function (i) { return i.received_qty > 0; }); })) throw conflict('Goods were already received on a purchase order of this quote, so it cannot be voided.');
+      if (pos.some(function (x) { return (x.items || []).some(function (i) { return i.received_qty > 0; }); })) throw conflict('Goods were already received on a product order of this quote, so it cannot be voided.');
       pos.forEach(function (x) { voidRec(x, q, now, 'Quote ' + q.qno + ' voided: ' + reason); });
       q.prev_status = from; q.void_at = now; q.void_reason = reason; nPo = pos.length;
     }

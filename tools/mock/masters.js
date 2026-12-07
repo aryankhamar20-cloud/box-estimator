@@ -9,7 +9,7 @@
  *     an UNUSED brand/product is deleted together with its own price rows (matrix and pricelists), nothing else
  *   - PATCH needs expected_updated_at (409 code stale when it differs), POST/PATCH refuse unknown keys
  *   - a product's category_id / unit_id must exist in this company (400)
- * The usage counting reads the other plugins' data defensively (quotes, purchase orders may be absent): api.list never throws.
+ * The usage counting reads the other plugins' data defensively (quotes, product orders may be absent): api.list never throws.
  */
 module.exports.register = function register(api) {
   var route = api.route,

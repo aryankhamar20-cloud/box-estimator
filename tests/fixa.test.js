@@ -330,13 +330,13 @@ t('quote and PO prints: rows, totals and terms never split, header repeats, A4 p
   eq(E.opened.length, 2);
   var font = E.run('PRINT_FONT');
   E.opened.forEach(function (h, i) {
-    var what = ['quote', 'purchase order'][i];
+    var what = ['quote', 'product order'][i];
     ok(h.indexOf('break-inside:avoid') >= 0, what + ': break-inside:avoid');
     ok(h.indexOf('thead{display:table-header-group}') >= 0, what + ': repeated header');
     ok(/@page\{size:A4;margin:\d+mm\}/.test(h), what + ': @page A4');
     ok(h.indexOf('font-family:' + font) >= 0, what + ': shared font stack');
     ok(/tr[^{}]*\{break-inside:avoid/.test(h) || /^[^]*tr,\.terms/.test(h), what + ': rows');
-    ok(h.indexOf('.terms') >= 0 || what === 'purchase order', what + ': terms rule');
+    ok(h.indexOf('.terms') >= 0 || what === 'product order', what + ': terms rule');
     ok(h.indexOf('<thead>') >= 0, what + ': has a thead');
   });
   ok(/text-align:right/.test(E.opened[0]), 'Amount column is right aligned');
@@ -370,10 +370,10 @@ t('palette: entries carry page / perm and are filtered by role; "Change Theme" i
   ok(E.run('CMD_ACTIONS.every(function (a) { return typeof a.run === "function" && a.fn === undefined; })'), 'entries use run');
   ok(E.run('CMD_ACTIONS.filter(function (a) { return /Theme/i.test(a.label); }).length') === 0, 'Change Theme removed');
   eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Export Price CSV"; })[0].perm'), 'view_cost');
-  eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Purchase Lists"; })[0].page'), 'purchase');
+  eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Product Orders"; })[0].page'), 'purchase');
   asUser(E, 'uu');
   var all = paletteAll(E, '');
-  ['Purchase Lists', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
+  ['Product Orders', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
     ok(paletteAll(E, l.split(' ')[0].toLowerCase()).indexOf(l) < 0, 'role user is offered ' + l);
   });
   ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Quote') >= 0, 'user keeps the quote entries: ' + all);
@@ -498,7 +498,7 @@ t('Clear is admin-only (function and button) and leaves one entry about the clea
 });
 
 /* ====================================================================== */
-/* Q2-L1 / L12 purchase lists                                              */
+/* Q2-L1 / L12 product orders                                              */
 /* ====================================================================== */
 t('a part-received PO shows Partial with its percentage, not Pending 0%; filter "partial" finds it', function () {
   var E = fresh(); poSeed(E);

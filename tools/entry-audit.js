@@ -80,7 +80,7 @@ var SCAN = function () {
     await screen('add product dialog', function () { return ev(function () { go('masters'); }).then(function () { return sleep(400); }).then(function () { return ev(function () { [].slice.call(document.querySelectorAll('main button')).filter(function (x) { return x.textContent.trim() === 'Products'; })[0].click(); }); }).then(function () { return sleep(400); }).then(function () { return ev(function () { var b = [].slice.call(document.querySelectorAll('button')).filter(function (x) { return /Add Product/i.test(x.textContent) && x.offsetParent; })[0]; if (b) b.click(); }); }); });
     await screen('price matrix', go('price'));
     await screen('price list', go('pricelist'));
-    await screen('purchase lists', go('purchase'));
+    await screen('product orders', go('purchase'));
     await screen('company profile', go('profile'));
     await screen('app settings', go('settings'));
     await screen('users page', go('users'));

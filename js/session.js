@@ -159,7 +159,7 @@
     }
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
       <div class="o_auth_brand">
-        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Product orders · Price lists</p></div>
       <div class="o_auth_field"><label class="form-label" for="sl-email">Email</label>
         <input id="sl-email" name="username" class="form-control" type="text" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="name@company.com" aria-describedby="sl-err" required></div>
       <div class="o_auth_field"><label class="form-label" for="sl-pass">Password</label>
@@ -266,7 +266,7 @@
     var ls = authShell();
     ls.innerHTML = Safe.html`<form id="rst-form" class="o_auth_card" autocomplete="off" onsubmit="return doReset(event)" novalidate>
       <div class="o_auth_brand">
-        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Product orders · Price lists</p></div>
       <h2 class="o_auth_title">Choose a new password</h2>
       <div class="o_auth_field"><label class="form-label" for="rst-new">New password</label>
         <div class="o_auth_pass">
@@ -396,7 +396,7 @@
     var mark = Safe.raw(window.O_SOLAR_MARK || '');
     ov.innerHTML = Safe.html`<form id="mcp-form" class="o_auth_card" autocomplete="off" onsubmit="return doMustChange(event)" novalidate>
       <div class="o_auth_brand">
-        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Purchase lists · Price lists</p></div>
+        <h1 class="o_auth_app">Box Estimator</h1><p class="o_auth_sub">Quotes · Product orders · Price lists</p></div>
       <h2 id="mcp-title" class="o_auth_title">Choose a new password</h2>
       <div class="alert alert-warning" role="status">Your password was set by an administrator. Choose your own before you continue. This is the same password you use for MySolar 360.</div>
       <div class="o_auth_field"><label class="form-label" for="mcp-cur">Temporary password</label>
@@ -854,7 +854,7 @@
       + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="o_card o_card_flush srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
-      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Purchase Lists &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
+      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
     var users = Store.list('users').then(function (r) { usersCache = r.rows.slice(); }, function () { /* counts are optional */ });

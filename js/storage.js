@@ -792,7 +792,7 @@ function _exportCards() {
   var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
   var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
   if (ExportSrv.canBackup()) {
-    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, purchase orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
+    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, product orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking and restoring. Files (logo, customer documents) are listed in it, not included: they are copied by the server backup.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
@@ -825,7 +825,7 @@ function rDataSettings() {
             '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
         }).join(''));
   }
-  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, purchase lists, counters, company profile)',
+  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, product orders, counters, company profile)',
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +

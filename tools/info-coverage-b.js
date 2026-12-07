@@ -1,5 +1,5 @@
 /* Steps for tools/info-coverage.js (agent INFO-B): opens the dialogs, tabs and detail views of Masters, Price Matrix, Price List, Customers,
- * Invoices and Purchase lists, so their labels are scanned too.   node tools/info-coverage.js --port 8852 --as admin --steps tools/info-coverage-b.js
+ * Invoices and Product orders, so their labels are scanned too.   node tools/info-coverage.js --port 8852 --as admin --steps tools/info-coverage-b.js
  * It calls the app's own functions (no clicking on pixels); every state is closed again before the next one. Fictional mock data only. */
 'use strict';
 
@@ -52,7 +52,7 @@ async function seed(base, who) {
   return true;
 }
 module.exports = async function (page, visit) {
-  try { var seeded = await seed(new URL(page.url()).origin, 'admin'); console.log('   seed: ' + (seeded ? 'fictional quotes, invoices and purchase lists created' : 'already there')); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('main, #cnt', { timeout: 30000 }); await new Promise(function (r) { setTimeout(r, 2500); }); } catch (e) { console.log('   seed failed: ' + e.message); }
+  try { var seeded = await seed(new URL(page.url()).origin, 'admin'); console.log('   seed: ' + (seeded ? 'fictional quotes, invoices and product orders created' : 'already there')); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('main, #cnt', { timeout: 30000 }); await new Promise(function (r) { setTimeout(r, 2500); }); } catch (e) { console.log('   seed failed: ' + e.message); }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   async function run(code) { try { return await page.evaluate(code); } catch (e) { console.log('   (step failed: ' + String(e.message).slice(0, 90) + ')'); return null; } }
   async function closeAll() { await run(function () { try { if (typeof closeMo === 'function') closeMo(); } catch (e) { /* ignore */ } var o = document.getElementById('ov-confirm') || document.querySelector('.cf-ov'); }); await sleep(250); }
@@ -132,7 +132,7 @@ module.exports = async function (page, visit) {
   var vd = await run(function () { var i = DB.invoices.filter(function (x) { return x.void; })[0]; return i ? i.id : null; });
   if (vd) await state('dlg: invoice void', '(function(){ invShowVoid = true; openInvoice(' + JSON.stringify(vd) + '); })()');
 
-  // ── Purchase lists
+  // ── Product orders
   await state('purchase: lists', function () { purFilter = 'all'; purShowVoid = false; go('purchase'); });
   await state('purchase: with void', function () { purShowVoid = true; go('purchase'); });
   await run(function () { purShowVoid = false; });

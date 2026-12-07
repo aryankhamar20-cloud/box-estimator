@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Data-entry fields are boxes (css/entry-boxes.css).   node tests/entry-boxes.test.js
    Starts its own mock API, then runs tools/entry-audit.js at 1280 and 390 px over every screen and dialog where people type (quote editor, Configure BOM,
-   customers, masters, price matrix, price list, purchase lists, company profile, settings, users, companies, change password, reason / notes dialogs):
+   customers, masters, price matrix, price list, product orders, company profile, settings, users, companies, change password, reason / notes dialogs):
    every visible, editable control must be drawn as a box (1px border on all four sides and a background). Read-only values and the control-panel search
    boxes are left out on purpose. Plus static checks of the stylesheet: tokens only, no !important, linked last. Skipped with a NOTE without Chrome. */
 'use strict';

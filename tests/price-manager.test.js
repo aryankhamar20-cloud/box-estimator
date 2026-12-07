@@ -52,7 +52,7 @@ function local() { run("var Store = undefined; var MastersSrv = undefined;"); en
 function hist(id, b, p, old, nw, day) {
   return { id: id, brand_id: b, product_id: p, brand_name: P1, product_name: P2, unit: P1, old_cost: old, new_cost: nw, changed_at: day + 'T06:00:00Z', changed_on: day, changed_by_name: P1 };
 }
-var KNOWN = ['switchMTab', 'prmSearchInput', 'prmFilterSet', 'prmClear', 'prmAlertToggle', 'prmSetView', 'prmPriceChange', 'prmFreqSet', 'prmTurn', 'prmRetry', 'prmLogDate', 'prmLogMore', 'prmSetPeriod', 'prmAnSet'];
+var KNOWN = ['switchMTab', 'prmSearchInput', 'prmFilterSet', 'prmClear', 'prmAlertToggle', 'prmSetView', 'prmPriceChange', 'prmFreqSet', 'prmEditProduct', 'prmTurn', 'prmRetry', 'prmLogDate', 'prmLogMore', 'prmSetPeriod', 'prmAnSet'];
 function inert(html) {
   html = String(html);
   assert.ok(!/<(img|script|iframe|details|svg onload)/i.test(html), 'dangerous or forbidden tag');
@@ -172,6 +172,16 @@ t('files: linked in index.html, no raw colour, price_volatile mapped from the pr
   assert.ok(/js\/masters\.js[\s\S]*js\/price-manager\.js/.test(html));
   assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|!important/.test(css.replace(/#cnt/g, '')));
   assert.ok(/price_volatile/.test(read('js/srv-masters.js')));
+});
+
+t('Frequent prices tab: only the marked products, with the same edit boxes', function () {
+  seed(); local(); run("prmView = 'freq'");
+  var h = run('rPriceManager()');
+  assert.ok(/data-v="freq"[^>]*>Frequent prices</.test(h), 'tab button');
+  assert.strictEqual((h.match(/class="prm-price"/g) || []).length, 2, 'Cable has two brands; the unmarked product is left out');
+  run("DB.products.forEach(function (p) { p.price_volatile = false; })");
+  assert.ok(/No frequent prices yet/.test(run('rPriceManager()')));
+  inert(h);
 });
 
 (async function () {

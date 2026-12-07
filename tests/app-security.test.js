@@ -15,7 +15,7 @@
           must not touch alert/eval/fetch/window.*, and the payload text must arrive as DATA (call argument);
        3. src/href/style values are checked (no javascript:, no svg data URL, no url()/expression());
        4. the payload shows up literally (as text or as an attribute value), never as markup.
-   - Print popups (quote, purchase order) are captured through a stubbed window.open.
+   - Print popups (quote, product order) are captured through a stubbed window.open.
    - The command palette is run with a malicious quote id: the id must reach editQ() as data, nothing is evaluated.
 */
 'use strict';
@@ -751,7 +751,7 @@ t('print: saved quote through printQ + selector + _doPrint', function () {
     auditPrint(env.opened[0], P, 'printQuote from saved quote');
   });
 });
-t('print: purchase order document', function () {
+t('print: product order document', function () {
   setUser('admin');
   PAYLOADS.forEach(function (P) {
     env.reset(); seedForPrint(P);

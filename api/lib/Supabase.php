@@ -699,6 +699,7 @@ final class Supabase
         $status  = $response['status'];
 
         $own = self::publicText($message);        // the SQL function's sentence, if it is safe to show
+        if ($own !== null) { $own = str_replace(['purchase order', 'Purchase order'], ['product order', 'Product order'], $own); }   // screen wording (owner 2026-12-07)
 
         if ($code === 'PT400') { throw new InvalidArgumentException($own ?? 'That request cannot be accepted.'); }
         if ($code === 'PT403') { throw new PermissionDenied($own ?? 'Your role does not allow this. Ask an administrator to do it or to give you access.'); }

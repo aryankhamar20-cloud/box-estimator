@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* CSS-A probe: the coordinator's own parity probe (read from the package, never copied) on MORE states than tools/css-probe.js:
- * seeded quotes / purchase orders, the wizard steps 1-4, quote view, dialogs. Also numeric checks of the QA findings.
+ * seeded quotes / product orders, the wizard steps 1-4, quote view, dialogs. Also numeric checks of the QA findings.
  *   node tools/mock-api.js 8881      (another shell; fictional data only; this tool resets it and seeds it with --seed)
  *   node tools/css-probe-a.js --port 8881 [--as admin|manager|user] [--seed] [--states dash,quotes,...] [--widths 1280,390] [--detail] [--shot dir]
  * States: dash quotes purchase wiz1 wiz1b wiz2 wiz3 wiz4 quoteview activity status tmpl

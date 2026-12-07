@@ -203,13 +203,13 @@ t('different prefixes with the same digits do not clash; free text compares as t
 
 console.log('void / restore rules (no invoices)');
 var QQ = { id: 7, qno: 'Q-0007', status: 'won' };
-t('void quote: ok with an untouched purchase list; the list goes with it', function () {
+t('void quote: ok with an untouched product order; the list goes with it', function () {
   var r = S.quoteVoidCheck(QQ, [{ id: 1, qid: 7, items: [{ rcvd: 0 }] }]);
   eq(r.ok, true); eq(r.purchases.length, 1); eq(r.invoices, undefined);
   eq(S.quoteVoidCheck(QQ, []).ok, true); eq(S.quoteVoidCheck(QQ, []).purchases.length, 0);
   eq(S.quoteVoidCheck(QQ).ok, true);
 });
-t('void quote is blocked when its purchase list has received goods (count reported)', function () {
+t('void quote is blocked when its product order has received goods (count reported)', function () {
   var r = S.quoteVoidCheck(QQ, [{ id: 1, qid: 7, items: [{ rcvd: 2 }, { rcvd: 3 }] }]);
   eq(r.ok, false); eq(r.reason, 'received'); eq(r.received, 5);
   eq(S.quoteVoidCheck(QQ, [{ id: 1, qid: 7, void: true, items: [{ rcvd: 9 }] }]).ok, true);   // a void list does not block
@@ -218,13 +218,13 @@ t('void quote is blocked when its purchase list has received goods (count report
 t('void quote: already void / missing', function () {
   eq(S.quoteVoidCheck({ id: 1, status: 'void' }, []).reason, 'already'); eq(S.quoteVoidCheck(null, []).reason, 'missing');
 });
-t('void purchase list: blocked with received qty > 0, allowed at 0', function () {
+t('void product order: blocked with received qty > 0, allowed at 0', function () {
   eq(S.canVoidPurchase({ items: [{ rcvd: 0 }, { rcvd: 0 }] }).ok, true);
   var r = S.canVoidPurchase({ items: [{ rcvd: 0 }, { rcvd: 4 }] }); eq(r.ok, false); eq(r.received, 4);
   eq(S.canVoidPurchase({ void: true, items: [] }).ok, false); eq(S.canVoidPurchase(null).ok, false);
   eq(S.purchaseReceived({ items: [{ rcvd: '2' }, { rcvd: -3 }, { rcvd: 'x' }, null] }), 2);
 });
-t('restore quote: back to prevStatus with the purchase lists voided WITH it ({ok,status,purchases})', function () {
+t('restore quote: back to prevStatus with the product orders voided WITH it ({ok,status,purchases})', function () {
   var q = { id: 7, qno: 'Q-0007', status: 'void', prevStatus: 'won' };
   var purs = [{ id: 1, qid: 7, void: true, voidedWithQuote: 7 }, { id: 2, qid: 7, void: true, voidReason: 'Voided by hand' }];
   var p = S.restoreQuotePlan(q, purs);
@@ -244,7 +244,7 @@ t('restore quote: older records are matched by the void reason text; unknown pre
 t('restore quote: refuses a live quote', function () {
   var p = S.restoreQuotePlan({ id: 1, status: 'won' }, []); eq(p.ok, false); assert.ok(p.error);
 });
-t('clearVoid: takes the void marks off a purchase list and keeps its status', function () {
+t('clearVoid: takes the void marks off a product order and keeps its status', function () {
   var pur = S.clearVoid({ id: 1, status: 'pending', void: true, voidReason: 'r', voidedAt: 'y', voidedBy: 'z', voidedWithQuote: 7 });
   eq(pur.void, undefined); eq(pur.voidReason, undefined); eq(pur.voidedWithQuote, undefined); eq(pur.status, 'pending');
 });
@@ -338,7 +338,7 @@ t('role user edits and deletes only its own drafts; old quotes without owner: ad
   ['admin', 'manager'].forEach(function (r) { eq(S.canEditQuote(r, 'x', other), true); eq(S.canEditQuote(r, 'x', old), true); eq(S.canEditQuote(r, 'x', { status: 'void' }), false); });
   eq(S.canEditQuote('user', undefined, own), false); eq(S.canEditQuote(undefined, 'u9', own), true, 'unknown role = user');
   eq(S.canDeleteDraft('user', 'u9', own, false), true); eq(S.canDeleteDraft('user', 'u9', other, false), false);
-  eq(S.canDeleteDraft('user', 'u9', own, true), false, 'has a purchase list');
+  eq(S.canDeleteDraft('user', 'u9', own, true), false, 'has a product order');
   eq(S.canDeleteDraft('manager', 'm', other, false), true);
   eq(S.canDeleteDraft('manager', 'm', { id: 9, status: 'sent' }, false), false, 'only drafts');
 });

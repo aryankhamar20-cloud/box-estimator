@@ -5,7 +5,7 @@ declare(strict_types=1);
 if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 
 /**
- * Purchase orders (the prototype's "purchase list"): what to buy for a won quote.
+ * Product orders (the prototype's "product order"): what to buy for a won quote.
  *
  * Cost side as a whole: admin/manager only. Lines = the quote's lines x BOM
  * quantity (AUDIT: PO qty was wrong for BOM qty > 1), grouped by product +
@@ -53,8 +53,8 @@ return function (Router $r): void {
 
     $r->get('purchase-orders/{id}', function (array $params): void {
         Guard::requireManage();
-        $po = Supabase::rpcJson('get_purchase_order', ['p_company' => Guard::companyId(), 'p_id' => V::pathId($params, 'id', 'Purchase order')], Session::token());
-        $po === [] ? Http::fail(404, 'No such purchase order') : Http::json($po);
+        $po = Supabase::rpcJson('get_purchase_order', ['p_company' => Guard::companyId(), 'p_id' => V::pathId($params, 'id', 'Product order')], Session::token());
+        $po === [] ? Http::fail(404, 'No such product order') : Http::json($po);
     });
 
     // ── POST quotes/{id}/purchase-order ─ from a won quote. audit: fn ──
@@ -68,7 +68,7 @@ return function (Router $r): void {
     $r->patch('purchase-orders/{id}', function (array $params): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
-        $id = V::pathId($params, 'id', 'Purchase order');
+        $id = V::pathId($params, 'id', 'Product order');
         $body = Http::body();
         $expected = V::stamp($body['expected_updated_at'] ?? null);
         unset($body['expected_updated_at']);
@@ -87,7 +87,7 @@ return function (Router $r): void {
     $r->patch('purchase-orders/{id}/items/{itemId}', function (array $params): void {
         Guard::requireManage();
         $company = Guard::requireWritableCompany();
-        $poId = V::pathId($params, 'id', 'Purchase order');
+        $poId = V::pathId($params, 'id', 'Product order');
         $itemId = V::pathId($params, 'itemId', 'Line');
         $body = Http::body();
         $expected = V::stamp($body['expected_updated_at'] ?? null);
@@ -113,7 +113,7 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['expected_updated_at']);
         Http::json(Supabase::rpcJson('po_mark_reviewed', [
-            'p_company' => $company, 'p_id' => V::pathId($params, 'id', 'Purchase order'), 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
+            'p_company' => $company, 'p_id' => V::pathId($params, 'id', 'Product order'), 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
         ], Session::token()));
     });
 
@@ -124,7 +124,7 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['expected_updated_at', 'reason']);
         Http::json(Supabase::rpcJson('void_purchase_order', [
-            'p_company' => $company, 'p_id' => V::pathId($params, 'id', 'Purchase order'), 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
+            'p_company' => $company, 'p_id' => V::pathId($params, 'id', 'Product order'), 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
             'p_reason' => V::text($body['reason'] ?? null, 'Reason', 300, true),
         ], Session::token()));
     });

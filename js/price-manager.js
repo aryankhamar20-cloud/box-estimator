@@ -160,13 +160,15 @@ function _prmFixed() {
 function _prmBrands() { return aB().slice().sort(function (a, b) { return _prmAsc(a.n, b.n); }); }
 function _prmProducts() { return activeProducts().sort(function (a, b) { return _prmAsc(_catOf(a), _catOf(b)) || _prmAsc(a.n, b.n); }); }
 /* one row per product + brand that has a price (or is used in a box template without one) */
+// the two price tables: every price, or only the products marked as changing often
+function _prmIsPrices() { return prmView === 'prices' || prmView === 'freq'; }
 function _prmRows(info) {
   var used = _usedPairs(), brands = _prmBrands(), q = _q(prmSearch).trim(), out = [];
   if (prmBrandF) brands = brands.filter(function (b) { return _same(b.id, prmBrandF); });
   _prmProducts().forEach(function (p) {
     var cat = _catOf(p);
     if (prmCat && cat !== prmCat) return;
-    if (prmFreqOnly && !p.price_volatile) return;
+    if ((prmFreqOnly || prmView === 'freq') && !p.price_volatile) return;
     var text = _q(p.n + ' ' + cat + ' ' + (p.spec || '') + ' ' + (p.size || ''));
     brands.forEach(function (b) {
       var k = SU.priceKey(b.id, p.id);
@@ -216,7 +218,7 @@ function _prmRow(r, i, info, fixed, canEdit) {
   var freqOff = !canEdit || !_srv() || p.price_volatile === undefined;
   return '<tr>' +
     '<td class="prm-cat" data-l="Category">' + Safe.esc(r.cat) + '</td>' +
-    '<td class="prm-name">' + Safe.esc(p.n) + '</td>' +
+    '<td class="prm-name">' + (canEdit ? '<button type="button" class="link-btn prm-edit" data-p="' + Safe.esc(p.id) + '" title="Edit name, category, spec, unit and all brand prices" aria-label="' + Safe.esc('Edit ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">' + Safe.esc(p.n) + ' ' + svgIcon('edit', 13) + '</button>' : Safe.esc(p.n)) + '</td>' +
     '<td class="prm-spec" data-l="Spec">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
     '<td class="td-c" data-l="Unit">' + Safe.esc(unit) + '</td>' +
     '<td data-l="Brand">' + Safe.esc(b.n) + '</td>' +
@@ -248,7 +250,9 @@ function _prmPricesHtml(info) {
   var note = !_srv() ? _prmNote('Last change, who and the frequent mark need sign-in to the server. Prices can be edited here.')
     : info.slot.st === 'err' ? _prmNote(_prmErrText(info.slot) + ' Prices can still be edited.', true)
     : info.partial ? _prmNote('More than ' + PRM_MAX + ' changes today: some prices shown as not updated today may have changed.') : '';
-  if (!rows.length) return note + _prmEmpty(Object.keys(DB.prices).length ? 'No prices match' : 'No prices yet. Add them in the Price Matrix.');
+  if (!rows.length) return note + _prmEmpty(prmView === 'freq' && !activeProducts().some(function (p) { return p.price_volatile; })
+    ? 'No frequent prices yet. Tick "Frequent" on a row in the Prices tab and it appears here.'
+    : Object.keys(DB.prices).length ? 'No prices match' : 'No prices yet. Add them in the Price Matrix.');
   return note + _prmTable('prm-t prm-prices', [['Category'], ['Product'], ['Spec'], ['Unit', 1], ['Brand'], ['Price ₹', 1], ['Last change', 1], ['Change %', 1], ['Changed by', 1], ['Frequent', 1]],
     _prm.shown.map(function (r, i) { return _prmRow(r, i, info, fixed, canEdit); }).join('')) + _prmPager(rows.length, prmPageNo);
 }
@@ -392,7 +396,7 @@ function _prmAnHtml() {
 
 /* ── the page ───────────────────────────────────────────────────── */
 function _prmBarHtml() {
-  var seg = '<div class="appl-seg" role="group" aria-label="Price Manager view">' + [['prices', 'Prices'], ['log', 'Log'], ['an', 'Analytics']].map(function (o) {
+  var seg = '<div class="appl-seg" role="group" aria-label="Price Manager view">' + [['prices', 'Prices'], ['freq', 'Frequent prices'], ['log', 'Log'], ['an', 'Analytics']].map(function (o) {
     return '<button type="button" id="prm-view-' + o[0] + '" class="appl-seg-btn' + (prmView === o[0] ? ' on' : '') + '" aria-pressed="' + (prmView === o[0] ? 'true' : 'false') + '" data-v="' + o[0] + '" onclick="prmSetView(this.dataset.v)">' + o[1] + '</button>';
   }).join('') + '</div>';
   return seg + (prmView === 'log' ? _prmLogBar() : prmView === 'an' ? _prmAnBar() : '');
@@ -402,7 +406,7 @@ function rPriceManager() {
   if (!_prmAllowed()) return _prmEmpty('Your role cannot see cost prices.');
   _prmCheckWho();
   var info = null, head = '';
-  if (prmView === 'prices') { _prmLoadLists(); info = _prmLatest(); head = _prmHead(info); }
+  if (_prmIsPrices()) { _prmLoadLists(); info = _prmLatest(); head = _prmHead(info); }
   var html = head + '<div class="prm-bar" id="prm-bar">' + _prmBarHtml() + '</div><div id="prm-body">' + _prmBodyHtml(info) + '</div>';
   if (prmView === 'an') setTimeout(prmDrawLine, 60);
   setTimeout(_prmShowTab, 60);
@@ -434,7 +438,7 @@ function prmPaint() {
   if (!_prmOnScreen()) return;
   var body = document.getElementById('prm-body'); if (!body) return;
   var ae = document.activeElement, typing = !!(ae && String(ae.className || '').indexOf('prm-price') >= 0);
-  var info = prmView === 'prices' ? _prmLatest() : null;
+  var info = _prmIsPrices() ? _prmLatest() : null;
   if (info) _prmHeadRefresh(info);
   if (info && typing) { _prmPatch(info); return; }
   body.innerHTML = Safe.raw(_prmBodyHtml(info));
@@ -445,7 +449,7 @@ function _prmRedraw(focusId) {
   go('masters');
   if (focusId) { var el = document.getElementById(focusId); if (el && el.focus) el.focus(); }
 }
-function prmSetView(v) { if (['prices', 'log', 'an'].indexOf(v) < 0) return; prmView = v; prmForget(); _prmRedraw('prm-view-' + v); }
+function prmSetView(v) { if (['prices', 'freq', 'log', 'an'].indexOf(v) < 0) return; prmView = v; prmPageNo = 0; prmForget(); _prmRedraw('prm-view-' + v); }
 function prmSearchInput(v) { prmSearch = v; prmPageNo = 0; _timer('prm', prmPaint, 250); }
 function prmFilterSet(which, v) {
   if (which === 'cat') prmCat = v; else if (which === 'brand') prmBrandF = v; else if (which === 'freq') prmFreqOnly = !!v; else prmOldOnly = !!v;
@@ -500,6 +504,8 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   save();
 }
 /* the frequent mark is a field of the product, saved on the server */
+/* everything about the product (name, category, spec, unit, price per brand) in one window over this page */
+function prmEditProduct(pid) { openAddProductMo(pid); }
 function prmFreqSet(el) { if (!_need('edit_masters')) { el.checked = !el.checked; return false; }
   var p = gPr(el.dataset.p), want = !!el.checked;
   if (!p || !_srv()) { el.checked = !want; return false; }

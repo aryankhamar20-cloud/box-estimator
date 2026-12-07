@@ -28,7 +28,7 @@ module.exports.register = function register(api) {
     if (withItems) o.items = po.items.map(function (i) { return clone(i); });
     return o;
   }
-  function mustPo(c, id) { var po = byId(api.list(c, 'purchases'), id); if (!po) throw notFound('No such purchase order.'); return po; }
+  function mustPo(c, id) { var po = byId(api.list(c, 'purchases'), id); if (!po) throw notFound('No such product order.'); return po; }
 
   route('GET', 'purchase-orders', function (c) {
     needMgr(c);
@@ -47,7 +47,7 @@ module.exports.register = function register(api) {
     api.checkKeys(c.body, []);
     if (q.status === 'void') throw conflict('This quote is void.');
     var pos = api.list(c, 'purchases');
-    if (pos.some(function (x) { return x.quote_id === q.id && !x.void_at; })) throw conflict('This quote already has a purchase order.');
+    if (pos.some(function (x) { return x.quote_id === q.id && !x.void_at; })) throw conflict('This quote already has a product order.');
     var map = {}, items = [];
     q.boms.forEach(function (b) {
       b.items.forEach(function (i) {
@@ -72,7 +72,7 @@ module.exports.register = function register(api) {
     var u = needMgr(c), po = mustPo(c, p.id), b = c.body;
     api.checkKeys(b, ['expected_updated_at', 'status', 'note']);
     api.checkLock(po, b);
-    if (po.void_at) throw conflict('A void purchase order cannot be changed.');
+    if (po.void_at) throw conflict('A void product order cannot be changed.');
     /* db: status is pending / ordered (set by hand) / partial / complete (follow the received quantities) */
     if (b.status !== undefined) {
       if (['pending', 'ordered', 'partial', 'complete'].indexOf(b.status) < 0) throw bad('Unknown status.', field('status', 'Choose pending or ordered.'));
@@ -91,7 +91,7 @@ module.exports.register = function register(api) {
     if (!it) throw notFound('No such line.');
     api.checkKeys(b, ['expected_updated_at', 'received_qty', 'vendor', 'po_note', 'note']);
     api.checkLock(it, b);
-    if (po.void_at) throw conflict('A void purchase order cannot be changed.');
+    if (po.void_at) throw conflict('A void product order cannot be changed.');
     if (b.received_qty !== undefined) {
       var r = typeof b.received_qty === 'string' && /^\d+(\.\d+)?$/.test(b.received_qty) ? Number(b.received_qty) : b.received_qty;
       if (typeof r !== 'number' || !isFinite(r) || r < 0 || Math.abs(r * 1000 - Math.round(r * 1000)) > 1e-6) throw bad('received_qty must be a number of 0 or more.', field('received_qty', 'Enter a quantity.'));
@@ -120,7 +120,7 @@ module.exports.register = function register(api) {
     var u = needMgr(c), po = mustPo(c, p.id);
     api.checkKeys(c.body, ['expected_updated_at']);
     api.checkLock(po, c.body);
-    if (po.void_at) throw conflict('A void purchase order cannot be changed.');
+    if (po.void_at) throw conflict('A void product order cannot be changed.');
     if (!po.quote_changed) throw conflict('Nothing to review: the quote did not change.');
     po.quote_changed = false; po.quote_changed_at = null; po.reviewed_at = api.stampNow(); po.reviewed_by = u.id; po.updated_at = api.stampNow(); po.updated_by = u.id;
     api.audit(c, 'po_reviewed', 'purchase_order', po.id, { po_no: po.po_no, qno: po.qno, customer: po.customer_name });

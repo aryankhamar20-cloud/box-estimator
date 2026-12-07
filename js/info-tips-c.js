@@ -24,8 +24,8 @@
   }
 
   var ROLE_ADMIN = 'Administrator: can do everything, including Users, Companies, Company Profile and App Settings. An administrator can open every company.';
-  var ROLE_MANAGER = 'Manager: makes quotes and sees cost prices and margin, edits prices, products and templates, and opens Purchase. Cannot manage users, companies or settings.';
-  var ROLE_USER = 'User: makes and sends quotes and sees customers, but never sees cost prices or margin. Cannot open Purchase or the price pages. Discount is limited by the company.';
+  var ROLE_MANAGER = 'Manager: makes quotes and sees cost prices and margin, edits prices, products and templates, and opens Product Orders. Cannot manage users, companies or settings.';
+  var ROLE_USER = 'User: makes and sends quotes and sees customers, but never sees cost prices or margin. Cannot open Product Orders or the price pages. Discount is limited by the company.';
 
   Info.add({
     /* ---------- sign-in screen and forced new password ---------- */
@@ -74,7 +74,7 @@
     'company switcher name': 'The short name shown in the company switcher and the Companies list. The name printed on quotes is set in Company Profile.',
 
     /* ---------- Company Profile ---------- */
-    'company profile': 'The details of your company that print on quotes and purchase orders. Only administrators can change them. Press Save Profile to keep your changes.',
+    'company profile': 'The details of your company that print on quotes and product orders. Only administrators can change them. Press Save Profile to keep your changes.',
     'company identity': 'Name, tagline and tax number that appear at the top of every printed document.',
     'contact details': 'Address, phone, email and website printed under your company name.',
     'bank & payment': 'Bank details printed at the bottom of quotes so customers know where to pay.',
@@ -101,7 +101,7 @@
     'delivery timeline': 'The delivery time put on new quotes, for example 7-8 working days. Can be changed on each quote.',
     'quote validity (days)': 'How many days a new quote stays valid, from 1 to 3650. After that the quote is shown as expired.',
     'default note on quotation': 'A standing note printed on new quotes, for example about transport or warranty. Can be changed on each quote.',
-    'purchase order prefix': 'Letters in front of purchase order numbers, for example PO gives PO/2026-27/0001. The count restarts every financial year.',
+    'product order prefix': 'Letters in front of product order numbers, for example PO gives PO/2026-27/0001. The count restarts every financial year.',
     'discount limit for users %': 'The largest discount a person with role User may give on a quote. 0 means none. Managers and administrators have no limit.',
     'gst is ticked by default on new quotes': 'When on, new quotes start with GST added. The person can still untick it on the quote.',
     'profile|pan': 'Your 10-character PAN, for example AAAAA0000A. Optional. It is checked when you save.',
@@ -131,14 +131,14 @@
     'export all data (json)': 'Download one backup file with all data of this company. Keep it somewhere safe.',
     'import backup (json)': 'Replaces ALL data of this company with a backup file, after a full check. Nothing changes if the file has a problem.',
     'backup and restore': 'Download the company backup regularly and keep it safe. Do not rely on an automatic server copy.',
-    'export lists (csv)': 'Download lists such as customers, quotes and purchase orders as CSV files for Excel. They include cost columns, so keep them private.',
+    'export lists (csv)': 'Download lists such as customers, quotes and product orders as CSV files for Excel. They include cost columns, so keep them private.',
     'company backup': 'One file with everything of this company. Keep it somewhere safe: it holds cost prices and customer details.',
     'full company backup (json)': 'A copy of all company data for checking or restoring. Files such as the logo are listed, not included: the server backup copies them.',
     'files list': 'Which logo and customer documents exist, with size and checksum. No file contents.',
     'masters csv': 'Load products, brands, prices and BOM templates from Excel or CSV. The whole file is checked first; errors name the row.',
     'settings|customers': 'Download all customers as a CSV file.',
     'settings|quotes': 'Download all quotes as a CSV file. Lines CSV gives one row per quote line.',
-    'settings|purchase orders': 'Download all purchase orders as a CSV file. Lines CSV gives one row per item.',
+    'settings|product orders': 'Download all product orders as a CSV file. Lines CSV gives one row per item.',
     'settings|masters': 'Download brands, products, prices, pricelists and BOM templates as CSV files.',
     'settings|activity log': 'Download the activity log as a CSV file.',
     'settings|people': 'Download the list of users and their roles as a CSV file. Only administrators.',
@@ -148,8 +148,8 @@
     'settings|bom templates': 'BOM templates: get a blank template, export the current list, or import a CSV file.',
 
     /* ---------- Activity log, help and search ---------- */
-    'activity log': 'Recent actions in this company: quotes, purchase orders and changes to prices, with who and when. Administrators see all, managers see business events.',
-    'how to use — my solar box estimator': 'A short guide to setting up prices, making a quote and following it through to the purchase list.',
+    'activity log': 'Recent actions in this company: quotes, product orders and changes to prices, with who and when. Administrators see all, managers see business events.',
+    'how to use — my solar box estimator': 'A short guide to setting up prices, making a quote and following it through to the product order.',
     'keyboard shortcuts': 'Keys that save time, for example Ctrl+K to search and N for a new estimate.',
     'quick reference': 'A one-page reminder of what each part of the program does.',
     'quick actions': 'Type to find a page or action, or a quote number. Choose with the arrow keys and Enter. You only see what your role may use.',

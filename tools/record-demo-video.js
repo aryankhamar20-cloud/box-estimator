@@ -74,7 +74,7 @@ var OVERLAY = function () {
   if (PHONE) {
     await cap('The Dashboard on a phone', 2200); await scroll(500, 1600); await scroll(500, 1600);
     await cap('Quotes list', 600); await go('quotes', 2200); await scroll(350, 1500);
-    await cap('Purchase lists', 600); await go('purchase', 2400);
+    await cap('Product orders', 600); await go('purchase', 2400);
     await cap('Open the menu with the grid icon', 800); await click('.o_menu_toggle, [aria-label*="menu" i]', 1800).catch(function () {});
   } else {
     /* 2 dashboard */
@@ -117,13 +117,13 @@ var OVERLAY = function () {
     await cap('The quotation preview: ready to print or save as PDF', 2600);
     await ev(function () { var f = document.getElementById('__pv'); if (f) f.contentWindow.scrollTo(0, 420); }); await sleep(2000);
     await ev(function () { var f = document.getElementById('__pv'); if (f) f.remove(); }); await sleep(500);
-    /* 7 won quote -> purchase list */
-    await cap('A Won quote can become a Purchase list for the store', 700); await go('purchase', 1600);
+    /* 7 won quote -> product order */
+    await cap('A Won quote can become a Product order for the store', 700); await go('purchase', 1600);
     await cap('Items, quantities and the total to buy; tick what was received', 2800); await scroll(300, 1600); await scroll(-300, 500);
     /* 8 reports / activity */
     await cap('Reports: the dashboard charts and the activity log', 700); await go('dash', 800); await scroll(900, 2200); await scroll(500, 1600);
     await go('activity', 2200); await cap('Every change is logged with who and when', 2400);
-    await cap('Box Estimator: one place for quotes and purchase lists', 2600);
+    await cap('Box Estimator: one place for quotes and product orders', 2600);
   }
   await page.evaluate(function () { window.__cap && window.__cap(''); });
   var video = page.video();

@@ -48,7 +48,7 @@ async function browserChecks() {
     const L = require(path.join(REPO, 'tools/qa-ux-lib.js'));
     require('fs').rmSync(path.join(require('os').tmpdir(), 'qa-ux-cookies.json'), { force: true });   // sessions of an older mock are dead
     const seed = await require(path.join(REPO, 'tools/qa-seed.js')).seed('http://127.0.0.1:' + PORT, 0);
-    check('the mock is seeded (quotes, a purchase list, a draft of the role user)', seed.quotes && seed.quotes.length === 6 && !!seed.po && !!seed.userDraft, JSON.stringify(seed).slice(0, 120));
+    check('the mock is seeded (quotes, a product order, a draft of the role user)', seed.quotes && seed.quotes.length === 6 && !!seed.po && !!seed.userDraft, JSON.stringify(seed).slice(0, 120));
     browser = await L.launch();
     const open = (w, as, theme) => L.open(browser, { width: w, height: 800, as: as || 'admin', port: PORT, theme });
     const T = {};   // helper: evaluate in page
@@ -159,7 +159,7 @@ async function browserChecks() {
       await s.ctx.close();
     }
 
-    /* QA round (2026-10-19): the builder follows a quantity change, the purchase list screen shows its lines, Draft purchase list asks first */
+    /* QA round (2026-10-19): the builder follows a quantity change, the product order screen shows its lines, Draft product order asks first */
     {
       const s = await open(1280, 'admin'), p = s.page;
       await p.evaluate(() => { newQuote(); }); await sleep(700);
@@ -176,7 +176,7 @@ async function browserChecks() {
       const s = await open(1280, 'admin'), p = s.page;
       await go(p, 'quotes');
       const d = await p.evaluate(() => { const q = DB.quotes.filter(x => x.status === 'draft')[0]; if (!q) return null; genPur(q.id); const m = document.querySelector('[role=alertdialog]'); return { id: q.id, text: m ? m.innerText.replace(/\n+/g, ' | ') : '', pos: DB.purchases.length }; });
-      check('a Draft quote: "Purchase list" asks first and says the quote is still a Draft', !!d && /still a Draft/.test(d.text) && /Make the purchase list anyway/.test(d.text), JSON.stringify(d));
+      check('a Draft quote: "Product order" asks first and says the quote is still a Draft', !!d && /still a Draft/.test(d.text) && /Make the product order anyway/.test(d.text), JSON.stringify(d));
       await p.evaluate(() => { const b = [...document.querySelectorAll('[role=alertdialog] button')].find(x => /Cancel/.test(x.textContent)); if (b) b.click(); }); await sleep(300);
       const gone = await p.evaluate(() => { genPur('no-such-quote'); return (document.getElementById('toast-container') || {}).innerText || ''; });
       check('a quote that is not in the list answers with a message, never silence', /not in the list/i.test(gone), gone);

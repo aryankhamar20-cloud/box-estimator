@@ -1,4 +1,4 @@
-/* Seeds the MOCK (fictional data only) with a realistic spread for the QA walk: quotes in every status, a purchase order,
+/* Seeds the MOCK (fictional data only) with a realistic spread for the QA walk: quotes in every status, a product order,
    customers with hostile names (very long, Gujarati, Hindi, emoji). Run: node tools/qa-seed.js [base] [many]   (default http://127.0.0.1:8873, many = extra rows for perf) */
 'use strict';
 var path = require('path');

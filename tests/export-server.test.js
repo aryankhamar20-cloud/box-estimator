@@ -249,7 +249,7 @@ t('every list, both parts, JSON too: right type, name, row counts equal the list
   var m = await api('manager'), a = await api('admin');
   var q = await m.req('GET', 'quotes?limit=200'), po = await m.req('GET', 'purchase-orders?limit=200');
   eq(table((await m.req('GET', 'export/quotes')).text).length, q.body.total, 'quotes = the quote list');
-  eq(table((await m.req('GET', 'export/purchase-orders')).text).length, po.body.total, 'purchase orders = the PO list');
+  eq(table((await m.req('GET', 'export/purchase-orders')).text).length, po.body.total, 'product orders = the PO list');
   var ql = table((await m.req('GET', 'export/quotes?part=lines')).text);
   eq(ql.length, 4, 'two quotes x two lines');
   eq(ql[0].qno, 'Q-0001'); eq(ql[0].bom_qty, '2'); eq(ql[0].unit_cost, '210.00'); eq(ql[0].amount, '504.00');

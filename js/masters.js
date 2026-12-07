@@ -124,7 +124,7 @@ function _usageText(u) {
   if (u.boms && u.boms.length) parts.push(u.boms.length + ' BOM template' + (u.boms.length > 1 ? 's' : '') + ' (' + names(u.boms) + ')');
   if (u.quotes && u.quotes.length) parts.push(u.quotes.length + ' saved quote' + (u.quotes.length > 1 ? 's' : '') + ' (' + names(u.quotes) + ')');
   if (u.pricelists && u.pricelists.length) parts.push(u.pricelists.length + ' saved pricelist' + (u.pricelists.length > 1 ? 's' : '') + ' (' + names(u.pricelists) + ')');
-  if (u.purchases && u.purchases.length) parts.push(u.purchases.length + ' purchase list' + (u.purchases.length > 1 ? 's' : '') + ' (' + names(u.purchases) + ')');
+  if (u.purchases && u.purchases.length) parts.push(u.purchases.length + ' product order' + (u.purchases.length > 1 ? 's' : '') + ' (' + names(u.purchases) + ')');
   if (u.products && u.products.length) parts.push(u.products.length + ' product' + (u.products.length > 1 ? 's' : '') + ' (' + names(u.products) + ')');
   return parts.join('; ');
 }
@@ -166,13 +166,19 @@ function _pmProducts() {
   var q = _q(pmFilter);
   return activeProducts().filter(function (p) { return !q || _q(p.n + ' ' + p.cat + ' ' + p.spec + ' ' + p.size).indexOf(q) >= 0; });
 }
-/* A group shows the brands that have a price (or are used in a box template without one); the rest on request.
-   A group with no such brand shows them all, so the first price can be typed. */
+/* A group shows only the brands that have a price (owner 2026-12-07). Prices a box needs but does not have are counted on a
+   button beside the group; the "used in a box but no price" filter shows those brands. A group with nothing shows them all. */
 var pmAllBrands = false;
 function _pmShownCols(cols, ps, used) {
   if (pmAllBrands || cols.length <= 1) return cols;
-  var some = cols.filter(function (b) { return ps.some(function (p) { var k = SU.priceKey(b.id, p.id); return DB.prices[k] !== undefined || used[k]; }); });
+  var some = cols.filter(function (b) { return ps.some(function (p) { var k = SU.priceKey(b.id, p.id); return pmOnlyMissing ? used[k] && DB.prices[k] === undefined : DB.prices[k] !== undefined; }); });
   return some.length ? some : cols;
+}
+/* prices a box needs in this group whose brand column is not on screen */
+function _pmHiddenNeed(cols, shown, ps, used) {
+  var n = 0;
+  cols.forEach(function (b) { if (shown.indexOf(b) >= 0) return; ps.forEach(function (p) { var k = SU.priceKey(b.id, p.id); if (used[k] && DB.prices[k] === undefined) n++; }); });
+  return n;
 }
 function pmToggleBrands() { pmAllBrands = !pmAllBrands; pmRefresh(); }
 /* One pass over the prices (O(n)), the key split by the prefix index of SU.makePriceParser. */
@@ -226,7 +232,8 @@ function _pmBodyHtml() {
     budget -= ps.length; rows += ps.length;
     var gc = _pmShownCols(cols, g.ps, used);
     out += '<div class="mb4"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pm-cat-ttl">' + Safe.esc(g.cat) + '</span><span class="tx-xs tx-m">' + g.ps.length + ' product' + (g.ps.length > 1 ? 's' : '') + ' · ' + (gc.length < cols.length ? gc.length + ' of ' + cols.length : cols.length) + ' brand' + (cols.length > 1 ? 's' : '') + '</span>' +
-      (gc.length < cols.length || (pmAllBrands && cols.length > 1) ? '<button type="button" class="btn btn-secondary btn-sm" onclick="pmToggleBrands()">' + (pmAllBrands ? 'Only brands with a price' : 'Show all brands') + '</button>' : '') + '</div>' +
+      (gc.length < cols.length || (pmAllBrands && cols.length > 1) ? '<button type="button" class="btn btn-secondary btn-sm" onclick="pmToggleBrands()">' + (pmAllBrands ? 'Only brands with a price' : 'Show all brands') + '</button>' : '') +
+      (_pmHiddenNeed(cols, gc, g.ps, used) ? '<button type="button" class="btn btn-secondary btn-sm text-danger" onclick="pmFlipMissing()" title="A box template uses these, but they have no price">' + Safe.num(_pmHiddenNeed(cols, gc, g.ps, used), 0) + ' needed price missing</button>' : '') + '</div>' +
       '<div class="pm pm-wrap"><table class="pm-table"><thead><tr><th scope="col" class="pm-prodh">Product / Spec <span class="tx-xs tx-m">(price per unit)</span></th>' +
       gc.map(function (b) { return '<th scope="col" class="pm-hd">' + Safe.esc(b.n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       ps.map(function (p) {
