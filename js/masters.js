@@ -205,6 +205,8 @@ function _pmCell(b, p, used) {
     'title="' + Safe.esc(b.n + ' x ' + p.n + ' (₹ per ' + (p.unit || 'Nos') + ')' + (miss ? ' - used in a BOM template, no price' : '')) + '" ' +
     'onfocus="pmFocus(this)" onblur="pmBlur(this)" onchange="pmCellChange(this)" onpaste="pmPaste(event,this)"></td>';
 }
+/* with many brands a row is wide: show fewer rows at a time so the page stays quick (about 3000 boxes) */
+function _pmStep(ncols) { return Math.max(25, Math.min(PM_PAGE, Math.floor(3000 / Math.max(1, ncols)))); }
 function _pmBodyHtml() {
   var cols = _pmCols(), used = _usedPairs();
   if (!DB.products.length || !aB().length) {
@@ -217,7 +219,7 @@ function _pmBodyHtml() {
     return chips + '<div class="empty o_card"><div class="empty-title">No products match' + (eff !== '*' ? ' in ' + Safe.esc(eff) : '') + '</div>' +
       (eff !== '*' && groups.length ? '<button class="btn btn-secondary mt2" data-c="*" onclick="pmCatSet(this.dataset.c)">Search all categories</button>' : '') + '</div>';
   }
-  var budget = pmLimit, total = shown.reduce(function (s, g) { return s + g.ps.length; }, 0), out = '', rows = 0;
+  var step = _pmStep(cols.length), budget = Math.ceil(pmLimit * step / PM_PAGE), total = shown.reduce(function (s, g) { return s + g.ps.length; }, 0), out = '', rows = 0;
   shown.forEach(function (g) {
     if (budget <= 0) return;
     var ps = g.ps.length > budget ? g.ps.slice(0, budget) : g.ps;
@@ -234,7 +236,7 @@ function _pmBodyHtml() {
   });
   if (rows < total) {
     out += '<div class="flex ic g2 mb3"><span class="tx-sm tx-m">Showing ' + rows + ' of ' + total + ' products.</span>' +
-      '<button class="btn btn-secondary" onclick="pmMore()">Show ' + Math.min(PM_PAGE, total - rows) + ' more</button><button class="btn btn-secondary" onclick="pmMore(true)">Show all</button></div>';
+      '<button class="btn btn-secondary" onclick="pmMore()">Show ' + Math.min(step, total - rows) + ' more</button><button class="btn btn-secondary" onclick="pmMore(true)">Show all</button></div>';
   }
   return chips + out;
 }

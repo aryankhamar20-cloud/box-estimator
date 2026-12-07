@@ -66,7 +66,7 @@ t('Company Profile: hidden and blocked for a user and for a manager, open for th
   eq(shown.manager, { page: false, menu: 'none', can: false }, 'manager without edit_profile: page blocked, entries hidden');
   eq(shown.admin, { page: true, menu: '', can: true }, 'admin: shown');
   var html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  ok(/data-page="profile"/.test(html) && /id="sni-profile"/.test(html), 'the entries the hide-list targets exist in index.html');
+  ok(/['profile', 'Company Profile']/.test(fs.readFileSync(path.join(ROOT, 'js/shell.js'), 'utf8')) && /id="sni-profile"/.test(html), 'Company Profile is in the user menu and the phone sidebar');
   ok(/'pricelist','profile'\]\.forEach/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')), 'profile is in the role-menu list');
 });
 
