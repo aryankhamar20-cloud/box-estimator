@@ -294,7 +294,14 @@ node tools/check-handlers.js | sed 's/^/    /'
 T=0
 for t in tests/*.test.js; do
   [ -e "$t" ] || continue
-  say "  node $t"; node "$t" | tail -n 3 | sed 's/^/    /'; T=$((T+1))
+  say "  node $t"
+  # a failing test is run once more, alone, after a short pause (timing tests can miss their limit when the PC is busy);
+  # a test that fails TWICE stops the deploy, so a real bug is still caught
+  _out=$(node "$t" 2>&1) && _rc=0 || _rc=$?
+  if [ "$_rc" != 0 ]; then say "    failed once (exit $_rc): running $t again, alone"; sleep 8; _out=$(node "$t" 2>&1) && _rc=0 || _rc=$?; fi
+  echo "$_out" | tail -n 3 | sed 's/^/    /'
+  [ "$_rc" = 0 ] || die "test failed twice: $t"
+  T=$((T+1))
 done
 [ "$T" = 0 ] && say "  (no tests/*.test.js in this checkout)"
 say "  node tools/build-release.selftest.js"
