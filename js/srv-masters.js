@@ -330,6 +330,12 @@
     var badPfx = ['poPrefix', 'quotePrefx'].filter(function (k) { return !MS.prefixOk(CO[k]); })[0];
     if (badPfx) { tell('A number prefix is 1 to 8 letters or digits, with a hyphen only inside (for example Q or MS-A).', 'warning'); return Promise.resolve(false); }
     CO.gstin = String(CO.gstin || '').trim().toUpperCase(); CO.pan = String(CO.pan || '').trim().toUpperCase();
+    /* a wrong phone number or PIN is refused here with the box marked red, like a wrong GSTIN at the server; nothing is sent */
+    var bad = {}, why = [];
+    var ph = String(CO.phone || '').trim(), pn = String(CO.pin || '').trim();
+    if (ph && !SU.checkPhone(ph)) { bad.phone = 1; why.push('Phone should have 10 to 13 digits.'); }
+    if (pn && !/^\d{6}$/.test(pn)) { bad.pin = 1; why.push('PIN code should be 6 digits.'); }
+    if (why.length) { markFields({ fields: bad }); tell('Fix the red boxes. Nothing was saved. ' + why.join(' '), 'warning'); return Promise.resolve(false); }
     MS.profileStatus('Saving…');
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
       if (r.ok) {

@@ -815,7 +815,7 @@ function rDataSettings() {
     '<div class="appl-row-r"><span class="badge ' + (warn ? 'badge-danger' : 'badge-primary') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
   if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
     var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
-    return settingsCard('Data and backup', 'Your data is kept on the server. Download your own backup copy regularly', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup and restore</div><div class="appl-row-d">Do not rely on an automatic copy: download the company backup below regularly (at least every week) and keep it somewhere safe. CSV lists are there too.</div></div></div>') +
+    return settingsCard('Data and backup', 'Your data is kept on the server. Download your own backup copy regularly', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup</div><div class="appl-row-d">Do not rely on an automatic copy: download the company backup below regularly (at least every week) and keep it somewhere safe. CSV lists are there too.</div></div></div>') +
       _exportCards() +
       settingsCard('Masters CSV', 'Load product data from Excel / CSV. A file is checked completely first and then saved on the server; errors list the row number.',
         skinds.map(function (k) {
