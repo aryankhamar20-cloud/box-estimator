@@ -514,6 +514,12 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
       { title: 'Large price change', okLabel: 'Save new price' }, save, function () { show(); _saveState('Not saved'); });
     return;
   }
+  if (nv === null && old !== undefined) {
+    var p0 = gPr(pid), b0 = gB(bid);
+    askConfirm('Remove the price of ' + (p0 ? p0.n : 'this product') + ' (' + (b0 ? b0.n : 'brand') + '), now ₹' + _numIN(old) + '? Empty or 0 means no price.',
+      { title: 'Remove price', okLabel: 'Remove price', danger: true }, save, function () { show(); _saveState('Not saved'); });
+    return;
+  }
   save();
 }
 /* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
