@@ -1496,3 +1496,15 @@ details.adv > summary { display: none; }
   #cnt table.q-table :is(th.cr-mk, td.cr-mk, th.cr-di, td.cr-di) { display: none; }
 }
 /* ===== end Quotes list actions ===== */
+
+/* ===== Configure BOM grid: Sell and Remove always visible at laptop widths (CEO F2-2) ===== */
+@media screen and (min-width: 768px) and (max-width: 1439.98px) {
+  #cnt table.bom-t th.mw80 { min-width: 96px; }
+  #cnt table.bom-t input.bom-note-in { min-width: 72px; }
+  #cnt table.bom-t .bom-sel-prod, #cnt table.bom-t th.mw155 { min-width: 170px; }
+  #cnt table.bom-t th.mw100 { min-width: 130px; }
+  #cnt table.bom-t select:not(.bom-sel-prod) { min-width: 124px; }
+  #cnt table.bom-t :is(th, td):last-child { position: sticky; right: 0; z-index: 2; background: var(--hs-bg, #fff); }
+  #cnt table.bom-t :is(th, td):nth-last-child(2) { position: sticky; right: 54px; z-index: 2; background: var(--hs-bg, #fff); }
+}
+/* ===== end Configure BOM grid ===== */
