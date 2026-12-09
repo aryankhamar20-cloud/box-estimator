@@ -1173,3 +1173,9 @@ details.adv > summary { display: none; }
 /* BOM margin box in the BOM toolbar (owner 2026-12-09) */
 .bom-mg { display: inline-flex; align-items: center; gap: 6px; }
 #cnt .bom-mg input[type=number] { width: 72px; min-width: 0; }
+/* Kits (owner 2026-12-09) */
+.kit-row { display: flex; align-items: center; gap: 8px; }
+.kit-row select { flex: 1 1 auto; min-width: 0; }
+.kit-row input[type=number] { width: 84px; flex: 0 0 84px; }
+.kit-off { opacity: .6; }
+.p3 { padding: 12px; }

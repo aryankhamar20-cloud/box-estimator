@@ -80,6 +80,7 @@
     bomTemplates:   { path: 'bom-templates', update: 'PUT', local: 'boms', prefix: 't' },
     pricelists:     { path: 'pricelists', local: 'pricelists', prefix: 'pl' },
     prices:         { path: 'prices', update: 'PUT', singleton: true },                 /* the price matrix: GET prices, PUT prices {cells:[...]} (js/srv-masters.js) */
+    kits:           { path: 'kits', update: 'PUT', local: 'kits', prefix: 'k' },            /* named sets of BOM templates added to a quote in one click (js/masters.js) */
     priceModels:    { path: 'price-models', serverOnly: true },                          /* model-wise prices (part code / model no / cat no) */
     sellPrices:     { path: 'sell-prices', serverOnly: true },                           /* role user: sell rates instead of cost */
     users:          { path: 'users', serverOnly: true },

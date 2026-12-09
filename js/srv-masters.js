@@ -138,6 +138,7 @@
     (models || []).forEach(function (m) { var p = byId[sid(m.product_id)], v = Number(m.unit_cost); if (p && isFinite(v)) p.models.push({ bid: sid(m.brand_id), code: String(m.part_code), v: v }); });
   }
   MS.hasModels = function () { return ST.hasModels === true; };
+  MS.hasKits = function () { return ST.hasKits === true; };
   /* rows = [{bid, code, v}] of ONE product, in screen order: per brand the first row is its main price, the rest are models */
   MS.saveRows = function (pid, rows) {
     var body = { rows: rows.map(function (r) { return { brand_id: nid(r.bid), part_code: r.code || '', unit_cost: r.v === null || r.v === 0 ? null : r2(r.v) }; }) };
@@ -382,6 +383,8 @@
     DB.pricelists = d.pls.map(function (r) { return pricelistFrom(r); });
     if (costRole()) { DB.prices = pricesFromCells(d.prices); DB.sellPrices = {}; }
     else { DB.prices = {}; DB.sellPrices = sellFromCells(d.prices); }
+    ST.hasKits = Array.isArray(d.kits);
+    DB.kits = ST.hasKits ? d.kits.map(function (r) { return Object.assign({}, r, { _v: r.updated_at }); }) : [];
     ST.hasModels = Array.isArray(d.models);
     if (ST.hasModels) modelsInto(d.prices, d.models);
     ST.settings = clone(d.settings); ST.settingsCid = String(Store.session.activeCompanyId);
@@ -395,10 +398,11 @@
     return Promise.all([
       Store.list('units'), Store.list('categories'), Store.list('bomGroups'), Store.list('brands'), Store.list('products'), Store.list('bomTemplates'), Store.list('pricelists'),
       Store.get('settings'), cost ? Store.list('prices') : Store.list('sellPrices'),
-      cost ? Store.list('priceModels', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }) : null      /* null: not there yet, the screens hide it */
+      cost ? Store.list('priceModels', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }) : null,      /* null: not there yet, the screens hide it */
+      Store.list('kits', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; })                          /* the same for kits */
     ]).then(function (r) {
       if (seq !== ST.loadSeq || String(Store.session && Store.session.activeCompanyId) !== String(cid)) return;      /* a newer load or a company switch overtook this one */
-      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9] });
+      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9], kits: r[10] });
       fillCO(ST.settings); loadUi();
       ST.loaded = (ST.loaded || 0) + 1;                                  /* tests and the screens can tell that a load finished */
       return MS.loadLogo();

@@ -114,6 +114,7 @@ module.exports.register = function register(api) {
   route('DELETE', 'bom-templates/{id}', function (c, p) {
     needMgr(c);
     var list = data(c)['bom-templates'], t = byId(list, p.id); if (!t) throw notFound('No such template.');
+    if (api.list(c, 'kits').some(function (k) { return k.is_active && k.items.some(function (i) { return String(i.template_id) === String(t.id); }); })) throw conflict('This template is part of a kit. Take it out of the kit first, or deactivate the template instead.', 'in_use');
     list.splice(list.indexOf(t), 1); api.audit(c, 'delete', 'bom_templates', t.id);
     return { _status: 204 };
   });

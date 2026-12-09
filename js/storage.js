@@ -274,7 +274,7 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
 /* DB key -> Store entity. When an entity is served by the server (Store.useServer), its DB.<key> is only a read cache: it is never
    written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
 var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
-                     boms: 'bomTemplates', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups',
+                     boms: 'bomTemplates', kits: 'kits', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups',
                      activity: 'activity' };      /* the log is the server's too: a copy in the browser would keep customer names and amounts of the company on this PC (QA-1 2026-10-16) */
 function _isServerKey(k) {
   try { return typeof Store !== 'undefined' && Store.mode === 'server' && Object.prototype.hasOwnProperty.call(_SERVER_KEYS, k) && Store.usesServer(_SERVER_KEYS[k]); }

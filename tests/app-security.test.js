@@ -921,6 +921,24 @@ t('BOM margin: typing it sets every product of that BOM; a product changed alone
   run('setBomMarginAll(0, 150)'); eq(run('BLD.boms[0].margin'), 30, 'more than 100% is refused');
   run('setBomMarginAll(0, "")'); eq(run('BLD.boms[0].margin'), null, 'empty = the quote margin again');
 });
+/* ====================================================================== */
+/* Kits (owner 2026-12-09)                                                 */
+/* ====================================================================== */
+t('Kits: one click adds every BOM of the kit with its quantity; a template that is gone is skipped; hostile names stay inert', function () {
+  setUser('admin'); seedCatalogue('X'); seedBld('X', 1);
+  run('DB.boms.push({id:"t2",n:"Second",cat:"C",specs:"",tags:[],items:[{pid:"p2",bid:"b2",qty:3}]});' +
+      'DB.kits=[{id:"k1",name:"Kit one",is_active:true,items:[{template_id:"t1",qty:2},{template_id:"t2",qty:1},{template_id:"gone",qty:5}]},{id:"k2",name:"Off",is_active:false,items:[{template_id:"t1",qty:1}]}];' +
+      'BLD.boms=[]; BLD.activeBom=0;');
+  ok(run('kitsStep1Html()').indexOf('Kit one') >= 0, 'the active kit is offered');
+  ok(run('kitsStep1Html()').indexOf('Off') < 0, 'a hidden kit is not offered');
+  run('kitAdd("k1")');
+  eq(run('BLD.boms.length'), 2, 'two BOMs (the third template is gone)');
+  eq(run('BLD.boms.map(function (b) { return b.qty; }).join(",")'), '2,1', 'the BOM quantities come from the kit');
+  eq(run('BLD.boms.map(function (b) { return b.items.length; }).join(",")'), '2,1', 'each BOM has the lines of its template');
+  run('DB.kits[0].name = "<img src=x onerror=alert(1)>"');
+  ok(run('kitsStep1Html()').indexOf('<img') < 0, 'the step 1 cards escape the kit name');
+  ok(run('_kitsListHtml()').indexOf('<img') < 0, 'the kit list escapes the kit name');
+});
 if (failed.length) {
   console.log('app-security.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED');
   failed.forEach(function (f) { console.log('  FAIL ' + f); });

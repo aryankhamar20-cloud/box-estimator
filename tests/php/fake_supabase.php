@@ -434,6 +434,15 @@ function handle_rest(array &$s, string $table, string $method, array $q, mixed $
             $changed[] = $rows[$i];
         }
     }
+    if ($method === 'DELETE' && $table === 'bom_templates') {      // the guard trigger of the kits migration
+        foreach ($changed as $gone) {
+            foreach ($s['tables']['kits'] ?? [] as $k) {
+                foreach ($k['items'] as $it) {
+                    if ($k['is_active'] && $k['company_id'] === $gone['company_id'] && $it['template_id'] === $gone['id']) { throw new FakeError(409, 'PT409', 'This template is part of a kit. Take it out of the kit first, or deactivate the template instead.'); }
+                }
+            }
+        }
+    }
     if ($method === 'DELETE') {
         $ids = array_map(static fn ($r) => json_encode($r), $changed);
         $rows = array_values(array_filter($rows, static fn ($r) => !in_array(json_encode($r), $ids, true)));
@@ -620,6 +629,34 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
                 if ($it['rate_override'] !== null || ($it['markup_pct'] ?? null) !== null) { insert_row($s, 'bom_template_item_costs', ['company_id' => (int) $a['p_company'], 'item_id' => $item['id'], 'rate_override' => $it['rate_override'], 'fixed_rate' => $it['fixed_rate'] ?? false, 'markup_pct' => $it['markup_pct'] ?? null], $who); }
             }
             return ['id' => $row['id'], 'updated_at' => $row['updated_at']];
+        case 'save_kit':      // the rules of db/migrations/20261209100000_estimator_kits.sql; the SQL itself is tested in db/tests/src/08_kits.sql
+            need_writable($who, (int) $a['p_company']);
+            if (!can_cost($who)) { throw pt(403, 'PT403', 'You do not have permission to change kits.'); }
+            foreach ($a['p_items'] as $it) {
+                $tpl = find_row($s, 'bom_templates', (int) $it['template_id']);
+                if ($tpl === null || $tpl['company_id'] !== (int) $a['p_company']) { throw pt(409, 'PT409', 'A template in the kit does not exist. Reload the templates and choose again.'); }
+            }
+            $active = $a['p_active'] ?? true;
+            if ($active) {
+                foreach ($s['tables']['kits'] ?? [] as $k) {
+                    if ($k['company_id'] === (int) $a['p_company'] && $k['is_active'] && strtolower($k['name']) === strtolower($a['p_name']) && $k['id'] !== ($a['p_id'] ?? 0)) { throw pt(409, 'PT409', 'A kit with that name already exists.'); }
+                }
+            }
+            $set = ['name' => $a['p_name'], 'items' => $a['p_items'], 'is_active' => $active];
+            if ($a['p_id'] === null) {
+                $row = insert_row($s, 'kits', ['company_id' => (int) $a['p_company']] + $set, $who);
+            } else {
+                $row = null;
+                foreach ($s['tables']['kits'] ?? [] as $i => $k) {
+                    if ($k['id'] === (int) $a['p_id'] && $k['company_id'] === (int) $a['p_company']) {
+                        if (stale((string) $k['updated_at'], (string) $a['p_expected'])) { throw pt(409, 'PT409', 'Someone else changed this kit. Reload it and apply your edit again.'); }
+                        $s['tables']['kits'][$i] = array_merge($k, $set, ['updated_at' => stamp($s), 'updated_by' => $who['uid']]);
+                        $row = $s['tables']['kits'][$i];
+                    }
+                }
+                if ($row === null) { throw pt(404, 'PT404', 'That kit no longer exists.'); }
+            }
+            return ['id' => $row['id'], 'name' => $row['name'], 'items' => $row['items'], 'is_active' => $row['is_active'], 'updated_at' => $row['updated_at']];
         case 'compute_quote': case 'save_quote':
             need_member($who, (int) $a['p_company']); if ($fn === 'save_quote') { need_writable($who, (int) $a['p_company']); }
             $in = $a['p_input'];

@@ -3536,7 +3536,8 @@ function rStep1(){
     '<input placeholder="Search templates…" aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}">'+
-    '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span></div>';
+    '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span>'+
+    (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="openBomBuilder(null)">+ New BOM</button>':'')+'</div>';
 
   var noMatch=_tQ&&!_boms.length;
   var cardsHtml=noMatch?
@@ -3595,6 +3596,7 @@ function rStep1(){
   return '<div class="s1-grid">'+
     '<div>'+
       custPickerHTML()+
+      (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
             tmplSBar+
       cardsHtml+
     '</div>'+

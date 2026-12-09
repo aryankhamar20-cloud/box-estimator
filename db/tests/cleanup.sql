@@ -32,6 +32,9 @@ begin
     delete from estimator.pricelist_assignments where company_id = c.id;
     delete from estimator.pricelist_prices where company_id = c.id;
     delete from estimator.pricelists where company_id = c.id;
+    if to_regclass('estimator.kits') is not null then      -- before the templates: an active kit holds its templates
+      delete from estimator.kits where company_id = c.id;
+    end if;
     delete from estimator.bom_templates where company_id = c.id;    -- items and their costs go with it
     delete from estimator.prices where company_id = c.id;
     if to_regclass('estimator.price_history') is not null then      -- after prices: that delete is logged too

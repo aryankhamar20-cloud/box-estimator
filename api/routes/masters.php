@@ -421,4 +421,83 @@ return function (Router $r): void {
         Audit::record('delete', 'bom_templates', $id);
         Http::noContent();
     });
+
+    // ── Kits (migration 20261209100000): a named list of BOM templates with a quantity each ──────────────
+    // Readable by every signed-in member (a kit holds ids and quantities, no cost), written like bom-templates (admin / manager).
+    // Nothing is deleted: "remove" = PUT is_active=false. The rules (name unique among active kits, templates of the same company,
+    // the lock) are in rpc save_kit. While the SQL is not applied the routes answer an ERROR, never an empty list.
+    $kitCols = 'id,name,items,is_active,updated_at';
+    $kitsMissing = static function (DatabaseError $e, string $what): void {
+        $gone = Supabase::isMissing($e, 'kits')
+            || (in_array($e->sqlstate, ['PGRST202', '42883'], true) && str_contains($e->dbMessage, 'save_kit'));
+        if (!$gone) { throw $e; }
+        throw new InvalidArgumentException('Kits cannot be ' . $what . ' yet: the database update for them has not been applied. Nothing was saved. Ask an administrator.');
+    };
+    $r->get('kits', function (array $params) use ($kitCols, $kitsMissing): void {
+        Guard::signedIn();
+        try {
+            Http::json(Supabase::selectAll('kits', ['company_id' => 'eq.' . Guard::companyId(), 'select' => $kitCols, 'order' => 'name.asc,id.asc'], Session::token()));
+        } catch (DatabaseError $e) { $kitsMissing($e, 'used'); }
+    });
+    $r->get('kits/{id}', function (array $params) use ($kitCols, $kitsMissing): void {
+        Guard::signedIn();
+        $id = V::pathId($params, 'id', 'Kit');
+        try {
+            $one = Supabase::selectAll('kits', ['company_id' => 'eq.' . Guard::companyId(), 'id' => 'eq.' . $id, 'select' => $kitCols], Session::token())[0] ?? null;
+        } catch (DatabaseError $e) { $kitsMissing($e, 'used'); }
+        $one === null ? Http::fail(404, 'No such kit') : Http::json($one);
+    });
+
+    $kitShape = static function (array $body): array {
+        V::only($body, ['expected_updated_at', 'name', 'items', 'is_active']);
+        $items = $body['items'] ?? null;
+        if (!is_array($items) || !array_is_list($items) || count($items) < 1 || count($items) > 30) {
+            throw new InvalidArgumentException('A kit needs a list of 1 to 30 templates');
+        }
+        $lines = [];
+        foreach ($items as $i) {
+            if (!is_array($i) || array_is_list($i) && $i !== []) { throw new InvalidArgumentException('Each kit line must be an object with a template and a quantity'); }
+            V::only($i, ['template_id', 'qty']);
+            $lines[] = ['template_id' => V::id($i['template_id'] ?? null, 'Template'), 'qty' => V::int($i['qty'] ?? null, 1, 1000, 'Quantity')];
+        }
+        return [V::name($body['name'] ?? null, 'Kit name', 80), $lines];
+    };
+    $kitAnswer = static function (array $saved): array {
+        return ['id' => (int) $saved['id'], 'name' => (string) $saved['name'], 'items' => array_values((array) $saved['items']),
+                'is_active' => (bool) $saved['is_active'], 'updated_at' => (string) $saved['updated_at']];
+    };
+
+    // POST kits {name, items:[{template_id, qty}]} -> 201 the kit. audit: db (kits trigger) + api
+    $r->post('kits', function (array $params) use ($kitShape, $kitAnswer, $kitsMissing): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        if (array_key_exists('expected_updated_at', $body)) { throw new InvalidArgumentException('Not allowed here: expected_updated_at'); }
+        [$name, $lines] = $kitShape($body);
+        $active = array_key_exists('is_active', $body) ? V::bool($body['is_active'], 'Active') : true;
+        try {
+            $saved = Supabase::rpcJson('save_kit', ['p_company' => $company, 'p_id' => null, 'p_expected' => null, 'p_name' => $name, 'p_items' => $lines, 'p_active' => $active], Session::token());
+        } catch (DatabaseError $e) { $kitsMissing($e, 'saved'); }
+        Audit::record('create', 'kits', (int) ($saved['id'] ?? 0), ['name' => $name, 'lines' => count($lines)]);
+        Http::json($kitAnswer($saved), 201);
+    });
+    // PUT kits/{id} {expected_updated_at, name, items, is_active} -> the kit; 409 when someone saved first
+    $r->put('kits/{id}', function (array $params) use ($kitShape, $kitAnswer, $kitsMissing): void {
+        Guard::requireManage();
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Kit');
+        $body = Http::body();
+        $expected = V::stamp($body['expected_updated_at'] ?? null);
+        [$name, $lines] = $kitShape($body);
+        $active = V::bool($body['is_active'] ?? null, 'Active');
+        try {
+            $saved = Supabase::rpcJson('save_kit', ['p_company' => $company, 'p_id' => $id, 'p_expected' => $expected, 'p_name' => $name, 'p_items' => $lines, 'p_active' => $active], Session::token());
+        } catch (DatabaseError $e) {
+            $kitsMissing($e, 'saved');
+        } catch (ConflictError $e) {
+            throw str_starts_with($e->getMessage(), 'Someone else changed') ? new ConflictError($e->getMessage(), 'stale') : $e;
+        }
+        Audit::record('update', 'kits', $id, ['name' => $name, 'lines' => count($lines), 'is_active' => $active]);
+        Http::json($kitAnswer($saved));
+    });
 };
