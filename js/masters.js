@@ -468,7 +468,7 @@ function rMasters() {
   return '<div role="tabpanel" id="mpanel" aria-labelledby="mtab-' + Safe.attr(k) + '">' + content + '</div>' +
     lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span><div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
-function switchMTab(t) { mTab = t; go('masters'); }
+function switchMTab(t) { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = t; go('masters'); }          // ticked brands / products belong to the tab they were ticked on
 function openBomTemplates() { if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
 function openMasterTable() { if (mTab === 'boms') mTab = 'brands'; go('masters'); }
 
@@ -498,6 +498,7 @@ function prodMore(all) {
   prodLimit = all ? 1e9 : prodLimit + PROD_PAGE;
   var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count');
   if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown';
+  if (typeof bulkSync === 'function') bulkSync('mprods');
 }
 
 /* price counts per brand / product in ONE pass */
@@ -557,19 +558,25 @@ function drillUsedIn(id, key) {
 function drillGroupTmpls(name) { _drillTmpls('Templates in ' + name, (DB.boms || []).filter(function (t) { return _same(t.cat, name); })); }
 
 /* ── Brands ─────────────────────────────────────────────────────── */
-function _brandRows() {
-  var q = _q(brandSearch), pc = _priceCounts();
-  var list = DB.brands.filter(function (b) {
+/* the brands the current search and filters show (the bulk bar of js/bulk.js uses the same list); pc = _priceCounts() when the caller has it */
+function _brandFiltered(pc) {
+  var q = _q(brandSearch); if (brandNoPrice) pc = pc || _priceCounts();
+  return DB.brands.filter(function (b) {
     if (q && _q(b.n).indexOf(q) < 0 && _q(b.note).indexOf(q) < 0) return false;
     if (brandCatFilter && b.cat !== brandCatFilter) return false;
     if (brandNoPrice && pc.b[b.id]) return false;
     return true;
   });
+}
+function _brandRows() {
+  var pc = _priceCounts();
+  var list = _brandFiltered(pc);
   list = _mSorted(list, 'brands', function (b, c) { return c === 'prices' ? (pc.b[b.id] || 0) : _q(b[c]); });
   var cats = SU.BRAND_CATS;
   var html = list.map(function (b) {
     var n = pc.b[b.id] || 0, id = Safe.esc(b.id);
     return '<tr' + (b.on ? '' : ' class="m-off"') + '>' +
+      (typeof bulkRowCk === 'function' ? bulkRowCk('mbrands', b.id, b.n) : '') +
       '<td class="mc-nm"><input class="fw7" value="' + Safe.esc(b.n) + '" title="' + Safe.esc(b.n) + '" placeholder="Brand name" aria-label="Brand name" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'n\',this.value,this)">' + _usedIn('bid', b.id) + '</td>' +
       '<td class="mc-ct"><select aria-label="Brand category" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(b.cat) < 0 && b.cat ? [b.cat] : []).map(function (c) { return '<option' + (b.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-nt"><input value="' + Safe.esc(b.note || '') + '" placeholder="Note" aria-label="Brand note" data-id="' + id + '" onchange="brandEdit(this.dataset.id,\'note\',this.value,this)"></td>' +
@@ -577,7 +584,7 @@ function _brandRows() {
       '<td class="td-c mc-pc"><span class="badge ' + (n > 0 ? 'badge-success' : 'badge-secondary') + '" title="Prices entered for this brand"' + (n > 0 ? _opens('drillBrandPrices', b.id) : '') + '>' + Safe.num(n) + '<span class="only-phone-i">&nbsp;prices</span></span></td>' +
       '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'text-danger' }], 'Actions for ' + b.n)) + '</td></tr>';
   }).join('');
-  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="6" class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div></td></tr>'), count: list.length };
+  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="' + (typeof bulkOn === 'function' && bulkOn('mbrands') ? 7 : 6) + '" class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div></td></tr>'), count: list.length };
 }
 function rMBrands() {
   var r = _brandRows();
@@ -585,15 +592,16 @@ function rMBrands() {
   return lhTools('<input id="br-search" class="lh-search" aria-label="Search brands" placeholder="Search brands…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" autocomplete="off">' +
       lhFilter((brandCatFilter ? 1 : 0) + (brandNoPrice ? 1 : 0), '<label class="lh-f">Category<select aria-label="Filter by category" onchange="mFilterSet(\'brandCat\',this.value)"><option value="">All categories</option>' + SU.BRAND_CATS.map(function (c) { return '<option' + (brandCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('brand')") +
       lhWarn([{ label: 'Brands with no price', n: none, on: brandNoPrice, code: "mToggleNoPrice('brand')" }])) +
+    (typeof bulkHost === 'function' ? bulkHost('mbrands') : '') +
     '<div class="o_card o_card_flush" style="overflow:hidden">' +
-    '<div class="o_list_renderer"><table class="o_list_table iet cards m-brands"><thead><tr>' + _mTh('brands', 'n', 'Brand Name', '', 'min-width:130px') + _mTh('brands', 'cat', 'Category', '', 'width:110px') + '<th scope="col" style="min-width:160px">Note / Description</th><th scope="col" style="width:60px" class="td-c">Active</th>' + _mTh('brands', 'prices', 'Prices', 'td-c', 'width:70px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
+    '<div class="o_list_renderer"><table class="o_list_table iet cards m-brands"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('mbrands') : '') + _mTh('brands', 'n', 'Brand Name', '', 'min-width:130px') + _mTh('brands', 'cat', 'Category', '', 'width:110px') + '<th scope="col" style="min-width:160px">Note / Description</th><th scope="col" style="width:60px" class="td-c">Active</th>' + _mTh('brands', 'prices', 'Prices', 'td-c', 'width:70px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mb-body">' + Safe.esc(r.html) + '</tbody></table></div>' +
     '<div class="lh-count"><span id="br-count">' + r.count + ' shown</span> of ' + DB.brands.length + ' · ' + DB.brands.filter(function (b) { return b.on; }).length + ' active</div>' +
     '<div class="alert alert-info m-foot">Edit inline. Untick Active to hide a brand from dropdowns. A brand used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';
 }
 function mFilterInput(which, val) {
-  if (which === 'brand') { brandSearch = val; _timer('mb', function () { var r = _brandRows(), b = document.getElementById('mb-body'), c = document.getElementById('br-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; }); }
-  else if (which === 'prod') { prodSearch = val; prodLimit = PROD_PAGE; _timer('mp', function () { var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; }); }
+  if (which === 'brand') { brandSearch = val; _timer('mb', function () { var r = _brandRows(), b = document.getElementById('mb-body'), c = document.getElementById('br-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mbrands'); }); }
+  else if (which === 'prod') { prodSearch = val; prodLimit = PROD_PAGE; _timer('mp', function () { var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mprods'); }); }
   else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); }); }
 }
 function mClearFilters(which) { if (which === 'brand') { brandCatFilter = ''; brandNoPrice = false; } else { prodCatFilter = ''; prodNoPrice = false; prodLimit = PROD_PAGE; } go('masters'); }
@@ -784,21 +792,27 @@ function delUnit(name) { if (!_need('delete_masters')) return;
 }
 
 /* ── Products ───────────────────────────────────────────────────── */
-function _prodRows() {
-  var q = _q(prodSearch), pc = _priceCounts(), cats = _catsAll();
-  var list = DB.products.filter(function (p) {
+/* the products the current search and filters show (every page of "Show more"); the bulk bar of js/bulk.js uses the same list */
+function _prodFiltered(pc) {
+  var q = _q(prodSearch); if (prodNoPrice) pc = pc || _priceCounts();
+  return DB.products.filter(function (p) {
     if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat + ' ' + productNo(p) + ' ' + _partCodes(p)).indexOf(q) < 0) return false;
     if (prodCatFilter && p.cat !== prodCatFilter) return false;
     if (prodNoPrice && pc.p[p.id]) return false;
     return true;
   });
+}
+function _prodRows() {
+  var pc = _priceCounts(), cats = _catsAll();
+  var list = _prodFiltered(pc);
   list = _mSorted(list, 'products', function (p, c) { return c === 'prices' ? (pc.p[p.id] || 0) : _q(p[c]); });
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var unitOpts = DB.units;
   var shown = list.length > prodLimit ? list.slice(0, prodLimit) : list;
   var html = shown.map(function (p, pi) {
     var id = Safe.esc(p.id), np = pc.p[p.id] || 0;
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shown[pi - 1], 7, list) : '') + '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shown[pi - 1], 7 + (typeof bulkOn === 'function' && bulkOn('mprods') ? 1 : 0), list) : '') + '<tr' + (p.on === 0 ? ' class="m-off"' : '') + '>' +
+      (typeof bulkRowCk === 'function' ? bulkRowCk('mprods', p.id, p.n) : '') +
       '<td class="mc-nm"><input class="fw6" value="' + Safe.esc(p.n) + '" title="' + Safe.esc(p.n) + '" placeholder="Product name" aria-label="Product name" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'n\',this.value,this)">' + _usedIn('pid', p.id) + '</td>' +
       '<td class="mc-ct"><select aria-label="Product category" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'cat\',this.value,this)">' + cats.concat(cats.indexOf(p.cat) < 0 && p.cat ? [p.cat] : []).map(function (c) { return '<option' + (p.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></td>' +
       '<td class="mc-sp"><input value="' + Safe.esc(p.spec || '') + '" placeholder="Technical specification" aria-label="Technical specification" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'spec\',this.value,this)"></td>' +
@@ -819,8 +833,9 @@ function rMProds() {
   return lhTools('<input id="pr-search" class="lh-search" aria-label="Search products" placeholder="Search products…" value="' + Safe.esc(prodSearch) + '" oninput="mFilterInput(\'prod\',this.value)" autocomplete="off">' +
       lhFilter((prodCatFilter ? 1 : 0) + (prodNoPrice ? 1 : 0), '<label class="lh-f">Category<select aria-label="Filter by category" onchange="mFilterSet(\'prodCat\',this.value)"><option value="">All categories</option>' + _catsAll().map(function (c) { return '<option' + (prodCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('prod')") +
       lhWarn([{ label: 'Products with no price', n: none, on: prodNoPrice, code: "mToggleNoPrice('prod')" }])) +
+    (typeof bulkHost === 'function' ? bulkHost('mprods') : '') +
     '<div class="o_card o_card_flush" style="overflow:hidden">' +
-    '<div class="o_list_renderer"><table class="o_list_table iet cards m-prods"><thead><tr>' + _mTh('products', 'n', 'Product Name', '', 'min-width:155px') + _mTh('products', 'cat', 'Category', '', 'width:130px') + '<th scope="col" style="min-width:160px">Technical Specification</th>' + _mTh('products', 'unit', 'Unit', '', 'width:70px') + '<th scope="col" style="width:56px" class="td-c">Active</th>' + _mTh('products', 'prices', 'Brands', 'td-c', 'width:64px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
+    '<div class="o_list_renderer"><table class="o_list_table iet cards m-prods"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('mprods') : '') + _mTh('products', 'n', 'Product Name', '', 'min-width:155px') + _mTh('products', 'cat', 'Category', '', 'width:130px') + '<th scope="col" style="min-width:160px">Technical Specification</th>' + _mTh('products', 'unit', 'Unit', '', 'width:70px') + '<th scope="col" style="width:56px" class="td-c">Active</th>' + _mTh('products', 'prices', 'Brands', 'td-c', 'width:64px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mp-body">' + Safe.esc(r.html) + '</tbody></table></div>' +
     '<div class="lh-count"><span id="pr-count">' + r.count + ' shown</span> of ' + DB.products.length + '</div>' +
     '<div class="alert alert-info m-foot">Edit inline. Brands = number of brands with a price for the product. A product used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';

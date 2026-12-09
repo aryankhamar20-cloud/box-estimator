@@ -420,13 +420,22 @@
   ═══════════════════════════════════════════════════════════════════ */
 
   /* ── brands ─────────────────────────────────────────────────────── */
+  function brandBody(field, nv) { return field === 'n' ? { name: nv } : field === 'cat' ? { category: nv } : field === 'note' ? { note: nv } : field === 'on' ? { is_active: !!nv } : null; }
   MS.brandEdit = function (id, field, nv, el) {
     var b = find(DB.brands, id); if (!b) return Promise.resolve(false);
-    var body = field === 'n' ? { name: nv } : field === 'cat' ? { category: nv } : field === 'note' ? { note: nv } : field === 'on' ? { is_active: !!nv } : null;
+    var body = brandBody(field, nv);
     if (!body) return Promise.resolve(false);
     return guarded('brand:' + id, function () {
       return Store.save('brands', Object.assign({ id: b.id, _v: b._v }, body), { quiet: true }).then(function (row) { brandFrom(row, b); return true; });
     }).then(function (ok) { if (!ok && typeof _revertInput === 'function') _revertInput(el, field, b); return ok; });
+  };
+  /* the same save without the toast: resolves the brand, rejects with the Store error (the bulk change of js/bulk.js reports the reason itself) */
+  MS.brandEditQuiet = function (id, field, nv) {
+    var b = find(DB.brands, id), body = brandBody(field, nv);
+    if (!b || !body) return Promise.reject(new Error('This brand is no longer in the list.'));
+    return Store.guard('brand:' + id, function () {
+      return Store.save('brands', Object.assign({ id: b.id, _v: b._v }, body), { quiet: true }).then(function (row) { brandFrom(row, b); return b; });
+    });
   };
   MS.addBrand = function (v) {
     return guarded('add-brand', function () {
@@ -542,21 +551,28 @@
     var cat = p.cat ? byNameCI(ST.cats, p.cat) : null, unit = p.unit ? byNameCI(ST.units, p.unit) : null;
     return { name: p.n, category_id: cat ? nid(cat.id) : null, unit_id: unit ? nid(unit.id) : null, spec: p.spec || '', size: p.size || '' };
   }
+  function prodEditWork(p, field, nv, newCat) {
+    var pre = (field === 'cat' && newCat) ? MS.ensureListItem('cat', nv) : Promise.resolve(null);
+    return pre.then(function () {
+      var body = {};
+      if (field === 'n') body.name = nv;
+      else if (field === 'spec') body.spec = nv;
+      else if (field === 'size') body.size = nv;
+      else if (field === 'on') body.is_active = !!nv;
+      else if (field === 'cat') { var c = byNameCI(ST.cats, nv); body.category_id = c ? nid(c.id) : null; }
+      else if (field === 'unit') { var u = byNameCI(ST.units, nv); body.unit_id = u ? nid(u.id) : null; }
+      return Store.save('products', Object.assign({ id: p.id, _v: p._v }, body), { quiet: true });
+    }).then(function (row) { productFrom(row, p); return true; });
+  }
   MS.prodEdit = function (id, field, nv, el, newCat) {
     var p = find(DB.products, id); if (!p) return Promise.resolve(false);
-    return guarded('prod:' + id, function () {
-      var pre = (field === 'cat' && newCat) ? MS.ensureListItem('cat', nv) : Promise.resolve(null);
-      return pre.then(function () {
-        var body = {};
-        if (field === 'n') body.name = nv;
-        else if (field === 'spec') body.spec = nv;
-        else if (field === 'size') body.size = nv;
-        else if (field === 'on') body.is_active = !!nv;
-        else if (field === 'cat') { var c = byNameCI(ST.cats, nv); body.category_id = c ? nid(c.id) : null; }
-        else if (field === 'unit') { var u = byNameCI(ST.units, nv); body.unit_id = u ? nid(u.id) : null; }
-        return Store.save('products', Object.assign({ id: p.id, _v: p._v }, body), { quiet: true });
-      }).then(function (row) { productFrom(row, p); return true; });
-    }).then(function (ok) { if (!ok && typeof _revertInput === 'function') _revertInput(el, field, p); return ok; });
+    return guarded('prod:' + id, function () { return prodEditWork(p, field, nv, newCat); }).then(function (ok) { if (!ok && typeof _revertInput === 'function') _revertInput(el, field, p); return ok; });
+  };
+  /* the same save without the toast: resolves true, rejects with the Store error (the bulk change of js/bulk.js reports the reason itself) */
+  MS.prodEditQuiet = function (id, field, nv) {
+    var p = find(DB.products, id);
+    if (!p) return Promise.reject(new Error('This product is no longer in the list.'));
+    return Store.guard('prod:' + id, function () { return prodEditWork(p, field, nv, false); });
   };
   /* create or update a product (+ its brand prices). v = {n, cat, spec, size, unit}; prices = [[brandId, number|null]] */
   MS.saveProduct = function (p, v, prices) {

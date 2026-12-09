@@ -86,7 +86,7 @@ function makeEnv() {
   sandbox.askPrompt = function (m, d, o, v) { if (typeof o === 'function') v = o; if (v) v(''); };
   var ctx = vm.createContext(sandbox);
   ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'app.js',
-   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-customers.js', 'srv-masters.js', 'srv-sales.js', 'shell.js'].forEach(function (f) {
+   'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'bulk.js', 'session.js', 'srv-customers.js', 'srv-masters.js', 'srv-sales.js', 'shell.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
   reserve(['mo', 'mo-h', 'mo-b', 'mo-f', 'mo-ok', 'cnt', 'user-menu', 'co-dd', 'toast-container', 'breadcrumb', 'recent-dd',
