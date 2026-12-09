@@ -24,6 +24,7 @@ function product() { return E.run("JSON.stringify((function () { var p = DB.prod
   E.run('window.__r = null'); E.run(save);
   await H.waitFor(function () { return E.run('window.__r') !== null; }, 'the save');
   assert.strictEqual(E.run('window.__r.ok'), true);
+  assert.strictEqual(JSON.parse(product()).price, 850, 'the price is on screen right after the save, without a reload');
   await reload();
   var p = JSON.parse(product()), codes = {}; codes[p.brand] = 'SPD-40KA';
   assert.strictEqual(p.price, 850, 'the first row is the main price');
@@ -36,6 +37,7 @@ function product() { return E.run("JSON.stringify((function () { var p = DB.prod
   E.run("MastersSrv.saveRows('" + p.id + "', [{ bid: '" + p.brand + "', code: 'SPD-40KA', v: 900 }]).then(function () { window.__r = 'ok'; }, function (e) { window.__r = String(e && e.message); })");
   await H.waitFor(function () { return E.run('window.__r') !== null; }, 'the second save');
   assert.strictEqual(E.run('window.__r'), 'ok');
+  assert.strictEqual(JSON.parse(product()).price, 900, 'a changed price is on screen right after the save');
   await reload();
   p = JSON.parse(product());
   assert.strictEqual(p.price, 900);

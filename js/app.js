@@ -3058,6 +3058,36 @@ function _showClamped(v) {
   var el = (typeof document !== 'undefined') ? document.activeElement : null;
   if (el && el.tagName === 'INPUT' && +el.value !== v) el.value = v;
 }
+/* Margin of one BOM = the margin of its products. Typing it sets every product of the BOM; a product changed on its own makes this the
+   cost-weighted average (shown with "avg"), and the quote margin line shows the average of the whole quote. */
+function _bomMgnInfo(bs, bom) {
+  var base = (bom && bom.margin !== null && bom.margin !== undefined) ? +bom.margin : +BLD.margin;
+  var rows = ((bs && bs.rows) || []).filter(function (r) { return r.pid; });
+  if (!rows.length) return { v: round2(base), mixed: false };
+  var first = round2(rows[0].itemMgn), mixed = rows.some(function (r) { return Math.abs(round2(r.itemMgn) - first) > 0.005; });
+  if (!mixed) return { v: first, mixed: false };
+  var c = bs.unitCost, s = bs.unitSell;
+  return { v: c > 0 ? round2((s - c) / c * 100) : first, mixed: true };
+}
+/* the margin of the whole quote as it really is: the quote margin while nothing has its own margin, else the average over all products */
+function _quoteMgnShown(all) {
+  var T = all && all.totals, base = +BLD.margin || 0; if (!T || !(T.cost > 0)) return base;
+  var eff = round2((T.subtotal - T.cost) / T.cost * 100);
+  return Math.abs(eff - base) > 0.05 ? eff : base;
+}
+function setBomMarginAll(idx, val) {
+  var bom = BLD.boms[idx]; if (!bom) return;
+  var raw = String(val === null || val === undefined ? '' : val).trim(), n = null;
+  if (raw !== '') {
+    n = +raw;
+    if (!isFinite(n) || n < 0 || n > 100) { toast('Margin % must be from 0 to 100', 'warning'); _rebuildHere(); return; }
+    n = round2(n);
+  }
+  bldSnap('Set BOM margin');
+  bom.margin = n;                                                   // empty = back to the quote margin
+  (bom.items || []).forEach(function (it) { if (it.mr !== null && it.mr !== undefined) { it.mr = null; it.mrClear = true; } });   // the BOM margin is for every product
+  autoSaveSchedule(); _rebuildHere();
+}
 function setBomMargin(idx,val){
   bldSnapDebounced('Set BOM margin');
   if(BLD.boms[idx]){
@@ -3466,10 +3496,10 @@ function custKey(e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDe
 /* the margin as shown beside the totals: read only until "Change" is pressed */
 function marginLine(sfx) {      /* sfx: the second copy on the same page (Pricing section) needs its own ids */
   sfx = sfx || '';
-  var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null; });
-  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box' + sfx + '"><b id="mg-val' + sfx + '">' + Safe.num(BLD.margin, 0) + '%</b> '
+  var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null || (b.items || []).some(function (it) { return numOr(it.mr, null) !== null; }); });
+  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box' + sfx + '"><b id="mg-val' + sfx + '">' + Safe.num(_quoteMgnShown(calcAllBoms()), 0) + '%</b> '
     + '<button type="button" class="btn btn-secondary btn-sm" data-s="' + sfx + '" onclick="marginEdit(this.dataset.s)">Change</button></span></div>'
-    + (own ? '<div class="tx-xs tx-m">Some boxes still have their own margin. Changing it applies one margin to all.</div>' : '');
+    + (own ? '<div class="tx-xs tx-m">Boxes or products have different margins, so this is their average. Change sets one margin for all.</div>' : '');
 }
 /* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
 var _custWizTok = null;
@@ -3668,6 +3698,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   rows = _actSum ? _actSum.rows : [];
   miss = rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var bomMgn=(bom.margin!==null&&bom.margin!==undefined)?bom.margin:BLD.margin;
+  var _bm=_bomMgnInfo(_actSum,bom);
 
   var prodOptsStr='';
   var cats=[]; DB.products.forEach(function(p){if(cats.indexOf(p.cat)<0)cats.push(p.cat);});
@@ -3753,7 +3784,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from the Price Matrix (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this box" aria-label="Clear all rows of this box">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -4323,9 +4354,12 @@ function updSum() {
   setT('s3p-ro-v', (T.roundOff > 0 ? '+' : '−') + R(Math.abs(T.roundOff)));
 
   /* markup controls */
-  setT('mg-val', BLD.margin + '%');
-  setT('mg-val3', BLD.margin + '%');
+  var _mshown = _quoteMgnShown(all);
+  setT('mg-val', _mshown + '%');
+  setT('mg-val3', _mshown + '%');
   var rng = document.getElementById('mg-rng'); if (rng && +rng.value !== +BLD.margin) rng.value = BLD.margin;
+  var _abm = all.bomSummaries[BLD.activeBom], _mkb = document.getElementById('s2-bom-mk');
+  if (_mkb && _abm && document.activeElement !== _mkb) { var _bi = _bomMgnInfo(_abm, _abm.bom); if (+_mkb.value !== _bi.v) _mkb.value = _bi.v; setT('s2-bom-mk-t', _bi.mixed ? 'avg' : ''); }
 
   /* Step 2 item rows (sell column) */
   all.bomSummaries.forEach(function (bs) {
@@ -5185,7 +5219,7 @@ function _hasPrice(bid, pid) {
   if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) return SrvSales.sellRate(bid, pid) !== undefined;
   return DB.prices[bid+'_'+pid] !== undefined;
 }
-function _brandPriceTxt(bid, pid) { return _canViewCost() ? ' \u20b9' + fmt(DB.prices[bid+'_'+pid]) : ''; }
+function _brandPriceTxt(bid, pid) { return _canViewCost() ? ' \u20b9' + _fmtPrice(DB.prices[bid+'_'+pid]) : ''; }
 
 // Add product_cats to DB if missing
 var DEFAULT_PRODUCT_CATS = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];

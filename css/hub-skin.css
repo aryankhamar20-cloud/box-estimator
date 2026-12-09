@@ -1046,7 +1046,7 @@ details.adv > summary { display: none; }
   #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { width: 28px; min-width: 28px; height: 20px; min-height: 20px; font-size: 13px; }
   #cnt .chg-row input[type=number] { width: 84px; min-width: 0; }
   #cnt .chg-disc input[type=number] { width: 60px; min-width: 0; }
-  #cnt .chg-disc select { max-width: 150px; }
+  #cnt .chg-disc select { max-width: 184px; }
   #cnt :is(#co-autosave, #co-gst-rate, #co-default-disc) { width: 88px; min-width: 0; }
 }
 /* owner 2026-12-07: one-line header on computers (js/shell.js dockHeader puts #tbar-wrap inside the top bar) */
@@ -1165,3 +1165,11 @@ details.adv > summary { display: none; }
   #mo .bpr-row { flex-wrap: wrap; }
   #mo #mo-b .bpr-row input.bpr-code, #mo #pcopy .bpr-row input.bpr-code { flex: 1 1 100%; width: 100%; order: 3; }
 }
+/* Quote step 2/3 on 1200-1450px screens: the lines column may shrink (the table scrolls inside its card) so the Summary is never pushed past the right edge */
+@media (min-width: 1200px) {
+  .bld-grid-2col { grid-template-columns: minmax(0, 1fr) 295px; }
+  .bld-grid-2col.s3-grid { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+/* BOM margin box in the BOM toolbar (owner 2026-12-09) */
+.bom-mg { display: inline-flex; align-items: center; gap: 6px; }
+#cnt .bom-mg input[type=number] { width: 72px; min-width: 0; }

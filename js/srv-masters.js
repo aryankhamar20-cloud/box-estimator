@@ -143,6 +143,8 @@
     var body = { rows: rows.map(function (r) { return { brand_id: nid(r.bid), part_code: r.code || '', unit_cost: r.v === null || r.v === 0 ? null : r2(r.v) }; }) };
     return Store.action('products', pid, 'price-rows', body, { method: 'PUT', quiet: true }).then(function () {
       var p = find(DB.products, pid); if (p) applyRows(p, rows);
+      var seenB = Object.create(null);      /* the main price of each brand (its first row) is what the lists and the quote builder read */
+      rows.forEach(function (r) { if (seenB[r.bid]) return; seenB[r.bid] = 1; var k = sid(r.bid) + '_' + sid(pid); if (r.v === null || r.v === 0) delete DB.prices[k]; else DB.prices[k] = r2(r.v); });
       if (typeof _persistSeq === 'number') _persistSeq++;
       return true;
     });

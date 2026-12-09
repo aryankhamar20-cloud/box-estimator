@@ -346,8 +346,9 @@ function productNo(p) {
 }
 function _partCodes(p) {
   var out = [];
-  Object.keys(p.codes || {}).forEach(function (k) { out.push(p.codes[k]); });
-  (p.models || []).forEach(function (m) { out.push(m.code); });
+  var priced = function (bid) { return DB.prices[SU.priceKey(bid, p.id)] !== undefined; };      // a code of a brand that has no price any more is not searched
+  Object.keys(p.codes || {}).forEach(function (k) { if (priced(k)) out.push(p.codes[k]); });
+  (p.models || []).forEach(function (m) { if (priced(m.bid)) out.push(m.code); });
   return out.join(' ');
 }
 /* part codes need their database change on the server; until then the screens keep one price per brand */
@@ -533,7 +534,7 @@ function prodCopyOpen(srcId) { if (!_need('edit_masters')) return;
   var f = document.getElementById('cp-name'); if (f && f.focus) f.focus();
 }
 function prodCopySave() {
-  _prodSubmit(null, 'cp', _pcopySize, prodCopySave, function () { prodCopyClose(); if (PAGE === 'pricelist') plRefresh(); });
+  _prodSubmit(null, 'cp', _pcopySize, prodCopySave, function () { prodCopyClose(); if (PAGE === 'pricelist') plRefresh(); else go(PAGE); });
 }
 function prodCopyClose() {
   var box = document.getElementById('pcopy');

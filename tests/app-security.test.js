@@ -901,6 +901,26 @@ t('toast text, user menu and breadcrumb (shell.js) are inert', function () {
 /* ====================================================================== */
 /* result                                                                  */
 /* ====================================================================== */
+/* ====================================================================== */
+/* Margin of one BOM (owner 2026-12-09)                                    */
+/* ====================================================================== */
+t('BOM margin: typing it sets every product of that BOM; a product changed alone makes it an average; the quote shows the average', function () {
+  setUser('admin'); seedCatalogue('X'); seedBld('X', 1);
+  run('BLD.boms[0].items = BLD.boms[0].items.slice(0, 2); BLD.boms[0].items[0].mr = 50;');
+  var info = function () { return JSON.parse(run('JSON.stringify(_bomMgnInfo(calcAllBoms().bomSummaries[0], BLD.boms[0]))')); };
+  var i0 = info(); eq(i0.mixed, true, 'one product has its own margin'); ok(i0.v > 20 && i0.v < 50, 'the average sits between the two margins: ' + i0.v);
+  ok(run('_quoteMgnShown(calcAllBoms())') > 30, 'the quote margin line shows the real (average) margin, not the 20% default: ' + run('_quoteMgnShown(calcAllBoms())'));
+  run('setBomMarginAll(0, 30)');
+  eq(run('BLD.boms[0].margin'), 30, 'the BOM margin is stored');
+  eq(run('BLD.boms[0].items.map(function (i) { return i.mr === null ? "-" : i.mr; }).join(",")'), '-,-', 'the product margins are cleared: they follow the BOM');
+  eq(run('BLD.boms[0].items[0].mrClear'), true, 'the server is told the product went back to the BOM margin');
+  var i1 = info(); eq(i1.mixed, false); eq(i1.v, 30);
+  eq(run('calcAllBoms().bomSummaries[0].rows.map(function (r) { return r.itemMgn; }).join(",")'), '30,30');
+  eq(run('BLD.boms[1].margin'), 15, 'the other BOM keeps its own margin');
+  eq(run('BLD.margin = 20; BLD.boms[1].margin = null; _quoteMgnShown(calcAllBoms())'), 28.33, 'cost 500 at 30% + cost 100 at 20% = sell 770 on cost 600');
+  run('setBomMarginAll(0, 150)'); eq(run('BLD.boms[0].margin'), 30, 'more than 100% is refused');
+  run('setBomMarginAll(0, "")'); eq(run('BLD.boms[0].margin'), null, 'empty = the quote margin again');
+});
 if (failed.length) {
   console.log('app-security.test.js: ' + pass + ' passed, ' + failed.length + ' FAILED');
   failed.forEach(function (f) { console.log('  FAIL ' + f); });

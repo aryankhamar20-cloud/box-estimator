@@ -182,7 +182,8 @@ return function (Router $r): void {
         V::only($body, ['email']);
         $address = V::in('email', fn () => V::email($body['email'] ?? null));
         $ip = $clientIp();
-        $wait = $throttle('login_throttle_begin', ['p_email' => $address, 'p_ip' => $ip]);
+        // its own counter: a stranger asking for recovery mails must not use up the sign-in attempts of that address
+        $wait = $throttle('login_throttle_begin', ['p_email' => 'forgot+' . $address, 'p_ip' => $ip]);
         if (is_int($wait) && $wait > 0) {
             Audit::security('password_reset_throttled', $address, ['email' => $address, 'ip' => $ip]);
             header('Retry-After: ' . $wait);

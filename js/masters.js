@@ -162,9 +162,11 @@ function _pmCols() {
   if (pmBrand && !ab.some(function (b) { return _same(b.id, pmBrand); })) pmBrand = '';
   return pmBrand ? ab.filter(function (b) { return _same(b.id, pmBrand); }) : ab;
 }
+/* a price in a drop-down: whole rupees as before, paise only when the price has them (0.75 must not read as 1) */
+function _fmtPrice(v) { return (+v % 1 === 0) ? fmt(v) : fmtm(v); }
 function _pmProducts() {
   var q = _q(pmFilter);
-  return activeProducts().filter(function (p) { return !q || _q(p.n + ' ' + p.cat + ' ' + p.spec + ' ' + p.size).indexOf(q) >= 0; });
+  return activeProducts().filter(function (p) { return !q || _q(p.n + ' ' + p.cat + ' ' + p.spec + ' ' + p.size + ' ' + productNo(p) + ' ' + _partCodes(p)).indexOf(q) >= 0; });
 }
 /* A group shows only the brands that have a price (owner 2026-12-07). Prices a box needs but does not have are counted on a
    button beside the group; the "used in a box but no price" filter shows those brands. A group with nothing shows them all. */
@@ -785,7 +787,7 @@ function delUnit(name) { if (!_need('delete_masters')) return;
 function _prodRows() {
   var q = _q(prodSearch), pc = _priceCounts(), cats = _catsAll();
   var list = DB.products.filter(function (p) {
-    if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat).indexOf(q) < 0) return false;
+    if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat + ' ' + productNo(p) + ' ' + _partCodes(p)).indexOf(q) < 0) return false;
     if (prodCatFilter && p.cat !== prodCatFilter) return false;
     if (prodNoPrice && pc.p[p.id]) return false;
     return true;
@@ -1111,7 +1113,7 @@ function renderBomBuilder() {
       var ps = plist.filter(function (p) { return _same(_catOf(p), c); });
       return ps.length ? '<optgroup label="' + Safe.esc(c) + '">' + ps.map(function (p) { return '<option value="' + Safe.esc(p.id) + '"' + (_same(it.pid, p.id) ? ' selected' : '') + '>' + Safe.esc(p.n) + (p.size ? ' - ' + Safe.esc(p.size) : '') + (p.on === 0 ? ' (inactive)' : '') + '</option>'; }).join('') + '</optgroup>' : '';
     }).join('') + (prod ? '' : '<option value="' + Safe.esc(it.pid) + '" selected>' + (it.pid ? '(missing) ' + Safe.esc(it.pid) : 'Select product') + '</option>');
-    var brandSel = (priced.length ? '<optgroup label="Has price">' + priced.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(it.bid, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + ' ₹' + fmt(DB.prices[SU.priceKey(b.id, it.pid)]) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</optgroup>' : '') +
+    var brandSel = (priced.length ? '<optgroup label="Has price">' + priced.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(it.bid, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + ' ₹' + _fmtPrice(DB.prices[SU.priceKey(b.id, it.pid)]) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</optgroup>' : '') +
       (other.length ? '<optgroup label="No price">' + other.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(it.bid, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + (b.on ? '' : ' (inactive)') + '</option>'; }).join('') + '</optgroup>' : '') +
       (brand ? '' : '<option value="' + Safe.esc(it.bid) + '" selected>' + (it.bid ? '(missing) ' + Safe.esc(it.bid) : 'Select brand') + '</option>');
     return '<tr>' +
