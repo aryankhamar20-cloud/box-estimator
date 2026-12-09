@@ -962,7 +962,10 @@ var _SVG_PATHS = {
   info:     '<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.4"/>',
   moon:     '<path d="M16.5 12.5A7 7 0 017.5 3.5a7 7 0 109 9z"/>',
   home:     '<path d="M3 9l7-6 7 6v8H3z"/><path d="M8 17v-5h4v5"/>',
-  table:    '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M3 8h14M3 12h14M8 4v12"/>'
+  table:    '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M3 8h14M3 12h14M8 4v12"/>',
+  filter:   '<path d="M3 4.5h14l-5.5 6.5v5l-3-1.5V11z"/>',
+  layers:   '<path d="M10 3l7.5 4L10 11 2.5 7z"/><path d="M2.5 10.5L10 14.5l7.5-4M2.5 13.5l7.5 4 7.5-4"/>',
+  star:     '<path d="M10 2.6l2.3 4.7 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L2.5 8l5.2-.7z"/>'
 };
 function svgIcon(name, size) {
   var s = Safe.num(size, 16);
@@ -1199,8 +1202,8 @@ function lhWarn(items) {
   var list = items.filter(function (i) { return i.n > 0 || i.on; });
   if (!list.length) return '';
   var total = list.reduce(function (s, i) { return s + i.n; }, 0);
-  return '<div class="lh-warnlist" role="group" aria-label="Things to fix: ' + Safe.num(total, 0) + '" data-warn-n="' + Safe.num(total, 0) + '"><div class="tb-exp-head">Things to fix (' + Safe.num(total, 0) + ')</div>' + list.map(function (i) {
-    return '<button type="button" class="lh-row' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '"><span class="lh-rl">' + Safe.esc(i.label) + '</span><span class="lh-rc">' + Safe.num(i.n, 0) + '</span></button>';
+  return '<div class="lh-warnlist" role="group" aria-label="Things to fix: ' + Safe.num(total, 0) + '" data-warn-n="' + Safe.num(total, 0) + '"><div class="tb-exp-head">Needs fixing</div>' + list.map(function (i) {
+    return '<button type="button" class="lh-row' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '"><span class="lh-rl"><span class="lh-rk">' + (i.on ? svgIcon('check', 16) : '') + '</span>' + Safe.esc(i.label) + '</span><span class="lh-rc">' + Safe.num(i.n, 0) + '</span></button>';
   }).join('') + '</div>';
 }
 function _lhFilterState(n) {
@@ -1231,12 +1234,29 @@ function _lhCompose(slot) {
   var inp = slot.querySelector('input.lh-search'); if (!inp) return;
   var f = slot.querySelector('.lh-flt');
   if (!f) { f = _lhNode(lhFilter(0, '', '')); f.querySelector('.lh-clear').remove(); slot.insertBefore(f, slot.firstChild); }
-  var pop = f.querySelector('.lh-pop'), btn = f.querySelector('.lh-btn'), col = _lhNode('<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('search', 16) + '<span>Filters</span></div></div>');
+  var pop = f.querySelector('.lh-pop'), btn = f.querySelector('.lh-btn'), col = _lhNode('<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('filter', 16) + '<span>Filters</span></div></div>');
   while (pop.firstChild) col.appendChild(pop.firstChild);
   pop.appendChild(col);
   var clear = col.querySelector('.lh-clear');
   Array.prototype.forEach.call(slot.querySelectorAll('select.lh-stage'), function (s) {
-    var l = _lhNode('<label class="lh-f">Stage</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null);
+    if (!s.options || !s.options.length || typeof document.createElement !== 'function') { var l = _lhNode('<label class="lh-f">Stage</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null); return; }
+    var box = _lhNode('<div class="lh-opts" role="group" aria-label="Stage"><div class="lh-gl">Stage</div></div>'), all = s.options[0].value;
+    Array.prototype.forEach.call(s.options, function (o, i) {
+      if (!i) return;   // the first option is "all"; pressing the active row again goes back to it
+      var m = /^(?:Stage:\s*)?(.*?)\s*\((\d+)\)\s*$/.exec(o.text) || [0, o.text, ''], on = s.value === o.value;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'lh-row lh-opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('data-v', o.value);
+      var t = document.createElement('span'); t.className = 'lh-rl'; var k = document.createElement('span'); k.className = 'lh-rk'; if (on) k.innerHTML = Safe.raw(svgIcon('check', 16)); t.appendChild(k); var d = document.createElement('i'); d.className = 'lh-dot'; t.appendChild(d); t.appendChild(document.createTextNode(m[1])); b.appendChild(t);
+      var c = document.createElement('span'); c.className = 'lh-rc'; c.textContent = m[2]; b.appendChild(c);
+      b.onclick = function () { s.value = s.value === o.value ? all : o.value; s.dispatchEvent(new Event('change', { bubbles: true })); };
+      box.appendChild(b);
+    });
+    s.hidden = true; box.appendChild(s); col.insertBefore(box, col.children[1] || null);
+  });
+  Array.prototype.forEach.call(col.querySelectorAll('label.lh-f'), function (l) {   // "Category: all", "Brand: all" inside the box instead of a label above it
+    var sel = l.querySelector('select'), t = l.firstChild; if (!sel || !sel.options || !t || t.nodeType !== 3) return;
+    var name = String(t.nodeValue || '').trim(); if (!name) return;
+    Array.prototype.forEach.call(sel.options, function (o, i) { var v = o.value; o.text = name + ': ' + (i === 0 && /^all\b/i.test(o.text) ? 'all' : o.text); o.value = v; });
+    var sp = document.createElement('span'); sp.className = 'lh-fl'; sp.textContent = name; l.replaceChild(sp, t);
   });
   Array.prototype.forEach.call(slot.querySelectorAll('.lh-warnlist, #pl-warn, #pmx-warn, #prm-warn'), function (w) {
     if (!f.contains(w)) col.insertBefore(w, clear);   // a wrapper moves with its list, so the page can still refresh it
@@ -1352,10 +1372,15 @@ function _lhFavStore(view, list) {
 }
 function lhFavSave() {
   var el = document.getElementById('lh-favname'), name = String((el && el.value) || '').trim().slice(0, 40), view = _lhView();
-  if (!name) { toast('Type a name for the favorite.', 'warning'); if (el) el.focus(); return; }
+  if (!name) { toast('Type a name for the favorite.', 'warning'); if (el) { el.hidden = false; el.focus(); } return; }
   var list = _lhFavList(view).filter(function (x) { return x.n !== name; });
   list.push({ n: name, v: _lhFields(view).map(function (f) { return f[0](); }), g: _lhGroupKey() });
   if (_lhFavStore(view, list.slice(-12))) go(PAGE);
+}
+function lhFavAsk() {   // first press shows the name box, the next press saves
+  var el = document.getElementById('lh-favname');
+  if (el && el.hidden) { el.hidden = false; el.focus(); return; }
+  lhFavSave();
 }
 function lhFavApply(i) {
   var view = _lhView(), fav = _lhFavList(view)[i]; if (!fav) return;
@@ -1378,17 +1403,17 @@ function lhClearAll() {   // search + filters + group of this list, with the sam
 function _lhPanelExtra() {
   var view = _lhView(); if (!_lhFields(view).length) return '';
   var cur = _lhGroupKey(), groups = _LH_GROUPS[view] || [];
-  var g = '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('list', 16) + '<span>Group By</span></div>' + (groups.length ? groups.map(function (x) {
+  var g = '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('layers', 16) + '<span>Group By</span></div>' + (groups.length ? groups.map(function (x) {
     var on = cur === x[0];
-    return '<button type="button" class="lh-row' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')"><span class="lh-rl">' + Safe.esc(x[1]) + '</span>' + (on ? '<span class="lh-rk">' + svgIcon('check', 16) + '</span>' : '') + '</button>';
+    return '<button type="button" class="lh-row' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')"><span class="lh-rl"><span class="lh-rk">' + (on ? svgIcon('check', 16) : '') + '</span>' + Safe.esc(x[1]) + '</span></button>';
   }).join('') : '<div class="lh-empty">Nothing to group by on this list.</div>') + '</div>';
   var favs = _lhFavList(view);
-  return g + '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('save', 16) + '<span>Favorites</span></div>' + (favs.length ? favs.map(function (x, i) {
+  return g + '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('star', 16) + '<span>Favorites</span></div>' + (favs.length ? favs.map(function (x, i) {
     return '<div class="lh-fav"><button type="button" class="lh-row lh-fav-go" data-lh-close title="' + Safe.attr(x.n) + '" onclick="lhFavApply(' + Safe.num(i, 0) + ')"><span class="lh-rl">' + Safe.esc(x.n) + '</span></button>' +
       '<button type="button" class="lh-fav-x" title="' + Safe.attr('Delete favorite ' + x.n) + '" aria-label="' + Safe.attr('Delete favorite ' + x.n) + '" onclick="lhFavDel(' + Safe.num(i, 0) + ')">&#215;</button></div>';
   }).join('') : '<div class="lh-empty">No saved views yet.</div>') +
-    '<div class="lh-save"><input id="lh-favname" type="text" maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
-    '<button type="button" class="lh-link" onclick="lhFavSave()">Save current search</button></div>' +
+    '<div class="lh-save"><input id="lh-favname" type="text" hidden maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
+    '<button type="button" class="lh-link" onclick="lhFavAsk()">Save current search</button></div>' +
     '<button type="button" class="lh-link lh-clearall" data-lh-close onclick="lhClearAll()">Clear everything</button></div>';
 }
 /* a menu always stays inside the screen (rule 28) */
