@@ -892,6 +892,18 @@ function openPriceLines() { if (!_need('edit_masters')) return;
     '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">+ Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">+ Add 5 lines</button></div></div>',
     function okLines() { plnSave(); }, { width: '1180px' });
   _plnPaint(rows);
+  _plnEscGuard();
+}
+/* Esc on the grid with typed lines asks first; the dialog's own Esc handler sits on the document, so this one (on the dialog) runs before it */
+function _plnEscGuard() {
+  var mo = document.getElementById('mo'); if (!mo || mo._plnEsc) return;
+  mo._plnEsc = 1;
+  mo.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !document.getElementById('pln-body') || (typeof askOpen === 'function' && askOpen())) return;
+    var n = _plnRead().filter(function (r) { return !_plnEmpty(r); }).length; if (!n) return;
+    e.preventDefault(); e.stopPropagation();
+    askConfirm(n + (n === 1 ? ' line is' : ' lines are') + ' filled and not saved. Close the window and drop ' + (n === 1 ? 'it' : 'them') + '?', { title: 'Close without saving', okLabel: 'Close and drop', danger: true }, function () { closeMo(); });
+  });
 }
 function plnSave(given) {
   if (!_need('edit_masters')) return;

@@ -1087,6 +1087,7 @@ function tmplSetQty(idx, val, el) {
   var it = _tmplItems[idx]; if (!it) return;
   var v = SU.parsePrice(val);
   if (v === null || isNaN(v) || v <= 0) { toast(_tmplRowName(idx, it) + ': type a quantity greater than 0.', 'warning'); el.value = it.qty; return; }
+  if (v > 99999) { toast(_tmplRowName(idx, it) + ': the quantity can be at most 99,999.', 'warning'); el.value = it.qty; return; }
   it.qty = v; _tmplTotals();
 }
 function tmplSetRate(idx, val, el) {
