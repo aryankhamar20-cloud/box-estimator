@@ -197,12 +197,13 @@ function createServer(opts) {
     if (rec.updated_at !== body.expected_updated_at) throw conflict('Someone else changed this. Reload it.', 'stale');
   }
   function str(v, name, max, req) {
-    if (v === undefined || v === null) { if (req) throw bad(name + ' is required.', field(name, 'Required.')); return ''; }
-    if (typeof v !== 'string') throw bad(name + ' must be text.', field(name, 'Must be text.'));
+    var label = String(name).charAt(0).toUpperCase() + String(name).slice(1);   // sentence case in messages; the field key stays as is
+    if (v === undefined || v === null) { if (req) throw bad(label + ' is required.', field(name, 'Required.')); return ''; }
+    if (typeof v !== 'string') throw bad(label + ' must be text.', field(name, 'Must be text.'));
     v = v.trim();
-    if (req && !v) throw bad(name + ' is required.', field(name, 'Required.'));
-    if (v.length > (max || 200)) throw bad(name + ' is too long.', field(name, 'At most ' + (max || 200) + ' characters.'));
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) throw bad(name + ' has characters that are not allowed.', field(name, 'Not allowed.'));
+    if (req && !v) throw bad(label + ' is required.', field(name, 'Required.'));
+    if (v.length > (max || 200)) throw bad(label + ' is too long.', field(name, 'At most ' + (max || 200) + ' characters.'));
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) throw bad(label + ' has characters that are not allowed.', field(name, 'Not allowed.'));
     return v;
   }
   function strip(rec, u) {

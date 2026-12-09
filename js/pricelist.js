@@ -126,7 +126,7 @@ function plRefresh() {
   _plKpisRefresh(priced);
   var tp = document.getElementById('pl-tpls');
   if (tp) tp.innerHTML = '<div class="pl-saved"><span class="tx-xs fw7 tx-m">Saved pricelists:</span>' +
-    (DB.pricelists.length ? DB.pricelists.filter(function (pl) { return _plShowArch || pl.status !== 'archived'; }).map(function (pl) { return '<button class="btn btn-secondary" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + Safe.attr(pl.name) + '" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span class="tx-xs tx-m">None saved yet</span>') +
+    (DB.pricelists.length ? DB.pricelists.filter(function (pl) { return _plShowArch || pl.status !== 'archived'; }).map(function (pl) { return '<button class="btn btn-secondary" style="white-space:normal;text-align:left;height:auto" title="' + Safe.attr(pl.name) + '" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span class="tx-xs tx-m">None saved yet</span>') +
     (DB.pricelists.some(function (pl) { return pl.status === 'archived'; }) ? '<button type="button" class="btn btn-secondary" onclick="plToggleArch()">' + (_plShowArch ? 'Hide archived' : 'Show archived (' + Safe.num(DB.pricelists.filter(function (pl) { return pl.status === 'archived'; }).length) + ')') + '</button>' : '') +
     '</div>';
   _plHeadRefresh(DB.products.length - priced);
@@ -398,6 +398,7 @@ function bprAdd(cls) {
 }
 function bprPick(sel) { var inp = sel.parentNode.querySelector('input[data-b]'); if (!inp) return; inp.dataset.b = sel.value; if (sel.value) inp.focus(); }
 /* the main price of each brand as [brand id, value], with every row in .rows; null (with a message) when something is wrong */
+var _PRICE_MAX = 999999999.99;                        /* the server refuses more: say so here, before anything is sent */
 function _bprRead(cls) {
   var out = [], all = [], brands = Object.create(null), msg = '', models = _bprModels();
   document.querySelectorAll((cls === 'cp-pr' ? '#pcopy .' : '#mo-b .') + cls).forEach(function (el) {
@@ -406,6 +407,7 @@ function _bprRead(cls) {
     var code = codeEl ? String(codeEl.value || '').trim() : '';
     if (!bid) { if (v !== null || code) msg = 'Choose the brand for the price you typed.'; return; }
     if (v !== null && (isNaN(v) || v < 0)) { msg = 'Not a valid price for: ' + n; return; }
+    if (v !== null && v > _PRICE_MAX) { msg = 'Price for ' + n + ' must be between 0.01 and 99,99,99,999.99. Nothing was saved.'; return; }
     if (/[<>"]/.test(code) || code.length > 80) { msg = 'Part code of ' + n + ': at most 80 characters, without < > or quotes.'; return; }
     var b = brands[bid];
     if (!b) { brands[bid] = { main: v, codes: Object.create(null) }; if (code) brands[bid].codes[code.toLowerCase()] = 1; out.push([bid, v]); all.push({ bid: bid, code: code, v: v }); return; }
@@ -815,6 +817,7 @@ function _plnCheck(rows) {
     if (!cat) return bad(i, 'Choose the category (the list comes from the masters).');
     if (!br || !br.on) return bad(i, 'Choose the brand (the list comes from the masters).');
     if (v === null || isNaN(v) || v <= 0) return bad(i, 'Type the price (more than 0).');
+    if (v > _PRICE_MAX) return bad(i, 'Price must be between 0.01 and 99,99,99,999.99.');
     if (/[<>"]/.test(code) || code.length > 80) return bad(i, 'Part code: at most 80 characters, without < > or quotes.');
     if (String(r.spec || '').length > 300 || /[<>]/.test(r.spec || '')) return bad(i, 'Technical specification: at most 300 characters, without < or >.');
     var ex = _plnProductByName(name);
@@ -885,7 +888,7 @@ function openPriceLines() { if (!_need('edit_masters')) return;
   openDlg('Add products and prices',
     '<div class="mo-section"><div class="flex ic g2 mb2 wrap"><span class="tx-xs tx-m">One line = one product + brand + part code + price. Same product name = same product: add a line (or Duplicate) for another brand or model. An existing product only gets the new prices.</span>' +
     '<span class="tx-xs tx-m" id="pln-count" style="margin-left:auto"></span></div>' +
-    '<div class="tbl-scroll"><table class="pln-tbl o_list_table"><thead><tr><th scope="col">#</th><th scope="col">Category</th><th scope="col">Product name</th><th scope="col">Technical specification</th><th scope="col">Unit</th><th scope="col">Brand</th><th scope="col">Part code / Model no</th><th scope="col">Price ₹</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="pln-body"></tbody></table></div>' +
+    '<div class="tbl-scroll"><table class="pln-tbl o_list_table"><thead><tr><th scope="col">#</th><th scope="col">Category *</th><th scope="col">Product name *</th><th scope="col">Technical specification</th><th scope="col">Unit</th><th scope="col">Brand *</th><th scope="col">Part code / Model no</th><th scope="col">Price ₹ *</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="pln-body"></tbody></table></div>' +
     '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">+ Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">+ Add 5 lines</button></div></div>',
     function okLines() { plnSave(); }, { width: '1180px' });
   _plnPaint(rows);

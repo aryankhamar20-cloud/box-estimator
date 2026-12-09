@@ -37,7 +37,7 @@ module.exports.register = function register(api) {
   }
   function money(v, name) {
     if (typeof v === 'string' && /^\d{1,9}(\.\d{1,2})?$/.test(v.trim())) v = Number(v);
-    if (typeof v !== 'number' || !isFinite(v) || v < 0 || v >= 1e9 || Math.abs(Math.round(v * 100) - v * 100) > 1e-6) throw bad('The price must be a number from 0 to 999,999,999.99 with at most 2 decimals.', field(name, '0 to 999,999,999.99, at most 2 decimals.'));
+    if (typeof v !== 'number' || !isFinite(v) || v < 0 || v >= 1e9 || Math.abs(Math.round(v * 100) - v * 100) > 1e-6) throw bad('The price must be a number from 0 to 999,999,999.99 with at most 2 decimals.', field(name, 'Enter a valid amount.'));
     return round2(v);
   }
 

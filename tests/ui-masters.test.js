@@ -317,6 +317,7 @@ t('Lines: category and brand must come from the masters; name and price are requ
   assert.ok(/name/i.test(pln([ln({ name: '' })]).errs[0]));
   assert.ok(/price/i.test(pln([ln({ price: '' })]).errs[0]) && /price/i.test(pln([ln({ price: '0' })]).errs[0]));
   assert.ok(/name/i.test(pln([ln({ name: '<img src=x onerror=1>' })]).errs[0]));
+  assert.ok(/between 0.01 and 99,99,99,999.99/.test(pln([ln({ price: '1000000000' })]).errs[0]), 'a price above 99,99,99,999.99 is refused before anything is sent'); assert.deepStrictEqual(Object.keys(pln([ln({ price: '999999999.99' })]).errs), [], 'the largest price is accepted');
   assert.deepStrictEqual(pln([ln({ name: '', price: '', spec: '', code: '', cat: '', bid: '' })]).groups, [], 'an empty line is ignored');
 });
 t('Lines: one product on several lines is ONE product; a second price of a brand needs its own part code', function () {
