@@ -489,6 +489,8 @@
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
         '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()">Show info icons: ' + (infoIconsOn() ? 'On' : 'Off') + '</button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
+        '<button type="button" class="dropdown-item um-m" role="menuitem" onclick="showRecentDialog()">Recently viewed</button>' +
+        '<button type="button" class="dropdown-item um-m um-m-co" role="menuitem" onclick="toggleCompanyDropdown()">Switch company</button>' +
         configItems() +
         '<div class="dropdown-divider" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dropdown-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +

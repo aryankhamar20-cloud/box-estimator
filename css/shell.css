@@ -278,6 +278,9 @@ button.is-busy { opacity: .65; cursor: progress; }
   .hd-company-chip { display: none; }
 }
 a.dropdown-item { text-decoration: none; }
+.um-m { display: none; }
+@media (max-width: 767.98px) { .um-m:not(.um-m-co) { display: block; } }
+@media (max-width: 400px) { .um-m-co { display: block; } }
 
 /* ═════════════ USERS / COMPANIES PAGES (js/session.js) ═════════════ */
 .srv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }

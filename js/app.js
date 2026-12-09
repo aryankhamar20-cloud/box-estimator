@@ -723,6 +723,13 @@ function toggleRecentPanel() {
     setTimeout(function(){document.addEventListener('click',function _rdd(){dd.style.display='none';document.removeEventListener('click',_rdd);},{once:true});},10);
   }
 }
+/* phone: the Recently viewed button is hidden in the bar, so the account menu opens the same list in a dialog */
+function showRecentDialog() {
+  var h = _recentPages.length ? '<div class="dlg-scroll">' + _recentPages.map(function (r) {
+    return '<button type="button" class="dropdown-item" onclick="' + Safe.call('go', r.page) + ';closeMo()"><span class="recent-txt"><span class="recent-nm">' + esc(r.label) + '</span><span class="recent-sub">' + esc(_timeAgo(r.time)) + '</span></span></button>';
+  }).join('') + '</div>' : '<div class="recent-empty">No recent pages</div>';
+  openMo('Recently viewed', h, null);
+}
 function _pageIcon(page){
   var icons={dash:'chart',build:'box',quotes:'doc',customers:'customer',purchase:'cart',price:'chart',masters:'box',pricelist:'doc',users:'customer',profile:'customer'};
   return Object.prototype.hasOwnProperty.call(icons,page)?icons[page]:'doc';
@@ -1533,7 +1540,7 @@ function go(pg) {
   var _isBoms = pg === 'masters' && mTab === 'boms';
   var _bcLabel = _isBoms ? 'BOM Templates' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
-  if(typeof _trackRecent==='function') _trackRecent(pg, _bcLabel);
+  if(typeof _trackRecent==='function') _trackRecent(pg, (pg==='build' && typeof BLD!=='undefined' && BLD && BLD.qno) ? _bcLabel + ' ' + BLD.qno : _bcLabel);
   document.querySelectorAll('.sni,.ni').forEach(n => { n.classList.remove('on'); n.removeAttribute('aria-current'); });
   const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
   if (ni) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
@@ -4045,7 +4052,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     '<div class="sum">'+
       '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total cost</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
-      '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
+      '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs, before freight and GST)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="tx-m" id="gst-c-lbl">GST @ '+Safe.num(bldGstRate(),0)+'%</span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
       '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
