@@ -1419,9 +1419,11 @@ function _lhPanelExtra() {
 /* a menu always stays inside the screen (rule 28) */
 function _fitPop(p) {
   if (!p || !p.getBoundingClientRect || typeof window === 'undefined') return;
-  p.style.transform = ''; p.style.maxHeight = '';
-  var r = p.getBoundingClientRect(), w = window.innerWidth, h = window.innerHeight;
-  var dx = r.right > w - 8 ? w - 8 - r.right : (r.left < 8 ? 8 - r.left : 0);
+  p.style.transform = ''; p.style.maxHeight = ''; p.style.width = ''; p.style.minWidth = '';
+  var de = document.documentElement || {}, w = de.clientWidth || window.innerWidth, h = de.clientHeight || window.innerHeight;   // the page scrollbar is not free room
+  var r = p.getBoundingClientRect();
+  if (r.width > w - 24) { p.style.width = p.style.minWidth = (w - 24) + 'px'; r = p.getBoundingClientRect(); }
+  var dx = r.right > w - 12 ? w - 12 - r.right : (r.left < 12 ? 12 - r.left : 0);
   if (dx) p.style.transform = 'translateX(' + Math.round(dx) + 'px)';
   p.style.maxHeight = Math.max(160, Math.floor(h - r.top - 8)) + 'px';
 }
