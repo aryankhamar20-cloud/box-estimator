@@ -516,7 +516,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   save();
 }
 /* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
-var PRM_DASH = 8, prmDashAll = false, prmDashShown = false, prmDashQ = '';
+var PRM_DASH = 8, prmDashAll = false, prmDashShown = false, prmDashQ = '', prmDashOpenP = {};
 function _prmOnDash() { return typeof PAGE === 'string' && PAGE === 'dash' && _prmAllowed(); }
 function _prmDashRows(all) {
   var brands = _prmBrands(), out = [], q = all ? '' : prmDashQ;
@@ -554,12 +554,14 @@ function _prmDashBody() {
   var total = 0, seen = null; rows.forEach(function (r) { if (r.p !== seen) { total++; seen = r.p; } });
   var i = 0;
   return '<div class="tbl-scroll"><table class="o_list_table dfq-tbl"><thead><tr><th scope="col">Product</th><th scope="col">Brand</th><th scope="col" class="td-num">Price ₹</th><th scope="col">Status</th></tr></thead><tbody>' + _prmDashGroups(rows).map(function (g) {
-    var unit = g.p.unit || 'Nos', first = true;
-    return g.rows.map(function (r) {
-      var name = first ? '<td class="dfq-name" title="' + Safe.esc(g.p.n) + '"><b>' + Safe.esc(g.p.n) + '</b> <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></td>' : '<td></td>';
-      first = false;
-      if (!r.b) return '<tr class="dfq-r">' + name + '<td class="tx-m">No price yet</td><td class="td-num">' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</td><td></td></tr>';
-      return '<tr class="dfq-r">' + name + '<td class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</td>' +
+    var unit = g.p.unit || 'Nos', pid = Safe.esc(g.p.id), n = g.rows.filter(function (r) { return r.b; }).length;
+    var open = !!prmDashQ || !!prmDashOpenP[g.p.id];
+    var head = '<tr class="dfq-prod"><td colspan="4"><button type="button" class="dfq-ptg" data-p="' + pid + '" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="prmDashProd(this.dataset.p)">' +
+      (typeof svgIcon === 'function' ? svgIcon('down', 16) : '') + '<b>' + Safe.esc(g.p.n) + '</b> <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span><span class="tx-xs tx-m dfq-nb">' + (n ? n + (n === 1 ? ' brand' : ' brands') : 'No price yet') + '</span></button></td></tr>';
+    return head + g.rows.map(function (r) {
+      var hid = open ? '' : ' hidden';
+      if (!r.b) return '<tr class="dfq-r" data-pg="' + pid + '"' + hid + '><td></td><td class="tx-m">No price yet</td><td class="td-num">' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</td><td></td></tr>';
+      return '<tr class="dfq-r" data-pg="' + pid + '"' + hid + '><td></td><td class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</td>' +
         '<td class="td-num"><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
         ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"></td>' +
         '<td><span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></td></tr>';
@@ -579,7 +581,7 @@ function prmDashHtml() {
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
-    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
+    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" style="position:relative;z-index:1" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
     '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
 /* only the card is redrawn: the page stays where the user scrolled it */
@@ -594,6 +596,14 @@ function prmDashSearch(v) {
   if (prmDashQ) prmDashShown = true;
   var c = document.getElementById('dfq-count'); if (c) c.textContent = _prmDashCount(_prmLatest(), _prmDashRows());
   _prmDashDraw();
+}
+/* a product row opens or closes its own brand rows; nothing is redrawn, so a typed price is never lost */
+function prmDashProd(id) {
+  var open = !prmDashOpenP[id]; prmDashOpenP[id] = open;
+  var rows = document.querySelectorAll('#dfq-body tr[data-pg]');
+  for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-pg') === String(id)) rows[i].hidden = !open;
+  var bs = document.querySelectorAll('#dfq-body .dfq-ptg');
+  for (var j = 0; j < bs.length; j++) if (bs[j].getAttribute('data-p') === String(id)) bs[j].setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 function prmDashFold() { prmDashShown = !prmDashShown; _prmDashDraw(); }
 function prmDashToggle() { prmDashAll = !prmDashAll; _prmDashDraw(); }

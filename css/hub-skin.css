@@ -1377,3 +1377,11 @@ details.adv > summary { display: none; }
 }
 .bm-pill { font-size: 12px; }
 /* ===== end Comfortable density and icon scale ===== */
+/* Dashboard frequent prices: a product row opens its brands */
+#cnt .dfq-tbl tr.dfq-prod td { padding: 0 14px; border-top: 1px solid var(--hs-sep); }
+#cnt .dfq-tbl tr.dfq-prod:hover td { background: rgba(0,0,0,.03); }
+#cnt .dfq-ptg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+#cnt .dfq-ptg svg { flex: 0 0 auto; transform: rotate(-90deg); transition: transform .15s ease; }
+#cnt .dfq-ptg[aria-expanded="true"] svg { transform: none; }
+#cnt .dfq-ptg .dfq-nb { margin-left: auto; }
+#cnt .dfq-tbl tr[hidden] { display: none; }
