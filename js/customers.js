@@ -61,7 +61,7 @@ function _starsHtml(rating) {
 /* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
 function _custActs(c) {
-  var acts = [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];
+  var acts = c.archived ? [] : [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];      // an archived (hidden) customer gets no new quote: restore first
   if (!_srvCust()) {
     acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
     acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'text-danger' });
@@ -266,8 +266,11 @@ function _custFieldEl(serverKey) {
 }
 function _custErrHtml() {
   if (!_cwErr) return '';
-  var lines = Object.keys(_cwErr.fields || {}).map(function (k) {
-    return '<li>' + Safe.esc((typeof SrvCustomers !== 'undefined' && SrvCustomers.labels[k]) || k) + ': ' + Safe.esc(_cwErr.fields[k]) + '</li>';
+  var fk = Object.keys(_cwErr.fields || {});
+  /* the message under the box says it; the banner repeats it only when more than one box is refused (and never twice when it is the banner text itself) */
+  var same1 = fk.length === 1 && String(_cwErr.fields[fk[0]]).replace(/[.\s]+$/, '').toLowerCase() === String(_cwErr.text).replace(/[.\s]+$/, '').toLowerCase();
+  var lines = same1 ? '' : fk.map(function (k) {
+    return '<li>' + (_cwErr.plain ? '' : Safe.esc((typeof SrvCustomers !== 'undefined' && SrvCustomers.labels[k]) || k) + ': ') + Safe.esc(_cwErr.fields[k]) + '</li>';
   }).join('');
   return '<div class="alert alert-danger" id="c-err" role="alert" tabindex="-1" style="margin-bottom:10px"><div style="flex:1">' + Safe.esc(_cwErr.text) + (lines ? '<ul style="margin:6px 0 0 18px;padding:0">' + lines + '</ul>' : '') +
     (_cwErr.stale ? '<div style="margin-top:8px"><button type="button" class="btn btn-secondary" onclick="custReloadRecord()">Reload this customer</button> <span class="tx-xs">The values you typed will be replaced.</span></div>' : '') + '</div></div>';
@@ -277,7 +280,14 @@ function _custAfterRender() {
   if (_cwErr && _cwErr.fields) {
     Object.keys(_cwErr.fields).forEach(function (k) {
       var f = _custFieldEl(k), el = f && document.getElementById(f.id);
-      if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err'); }
+      if (el) {
+        el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err c-fe-' + f.id);
+        /* the reason sits right under the red box */
+        if (el.parentNode && !document.getElementById('c-fe-' + f.id)) {
+          var fe = document.createElement('div'); fe.className = 'field-err'; fe.id = 'c-fe-' + f.id; fe.textContent = String(_cwErr.fields[k]);
+          el.parentNode.appendChild(fe);
+        }
+      }
     });
   }
   if (_cwRO) {
@@ -286,7 +296,7 @@ function _custAfterRender() {
   }
 }
 function _custShowErr(info) {
-  _cwErr = { text: info.text || 'Not saved.', fields: info.fields || {}, stale: !!info.stale };
+  _cwErr = { text: info.text || 'Not saved.', fields: info.fields || {}, stale: !!info.stale, plain: !!info.plain };
   var first = Object.keys(_cwErr.fields)[0], f = first ? _custFieldEl(first) : null;
   if (f) _cwTab = _CUST_TAB0.indexOf(f.key) >= 0 ? 0 : 1;
   _custRender();
@@ -319,6 +329,30 @@ function openEditCustomer(id) {
   if (!c) { toast('That customer is not in the list any more. Reload the page.', 'warning'); return; }
   openAddCustomer(c);
 }
+var _cwSnap = '';
+/* Cancel and Esc on the customer window ask first when something was typed (the Add products grid does the same) */
+function _custDirty() {
+  if (!_cw || _cwRO || !document.getElementById('cpanel')) return false;
+  try { _custCollect(); } catch (e) { return false; }
+  return JSON.stringify(_cw) !== _cwSnap;
+}
+function custCancel() {
+  if (_custDirty()) { askConfirm('You typed changes that are not saved. Close the window and drop them?', { title: 'Close without saving', okLabel: 'Close and drop', danger: true }, function () { closeMo(); }); return; }
+  closeMo();
+}
+function _custCloseGuard() {
+  var mo = document.getElementById('mo');
+  var cancel = document.querySelector('#mo-f .btn-secondary');
+  if (cancel) cancel.setAttribute('onclick', 'custCancel()');
+  if (!mo || mo._custEsc || typeof mo.addEventListener !== 'function') return;
+  mo._custEsc = 1;
+  mo.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !document.getElementById('cpanel') || (typeof askOpen === 'function' && askOpen())) return;
+    if (!_custDirty()) return;
+    e.preventDefault(); e.stopPropagation();
+    custCancel();
+  });
+}
 function openAddCustomer(existing) {
   /* server mode: a person who may not change this customer (a user, somebody else's customer) gets a read-only view with only a Close button */
   _cwRO = !!(_srvCust() && existing && !_custCanEdit(existing));
@@ -331,6 +365,9 @@ function openAddCustomer(existing) {
   openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'New customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer' });
   if (typeof setMoSize === 'function') setMoSize('record');      // a record page: the whole screen
   _custAfterRender();
+  _cwSnap = JSON.stringify(_cw);
+  if (!_cwRO) _custCloseGuard();
+  if (!_cwRO) setTimeout(function () { var e = document.getElementById('c-name'); if (e && e.focus && !(document.activeElement && document.activeElement.id === 'c-name')) e.focus(); }, 180);      // the cursor starts in the Name box
   if (_cwRO) toast('You can view this customer. Only an admin, a manager or the person who added it can change it.', 5000, 'info');
 }
 /* the file chosen on the Documents tab but not attached yet (saving or redrawing would drop it) */
@@ -354,7 +391,7 @@ function saveCustomerForm(withoutFile) {
   }
   _custCollect();
   var w = _cw, name = String(w.name || '').trim();
-  if (!name) { toast('Name is required.', 'warning'); _cwTab = 0; _custRender(); setTimeout(function () { var e = document.getElementById('c-name'); if (e) e.focus(); }, 30); return; }
+  if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Name is required.' }, plain: true }); return; }
   if (typeof Similar !== 'undefined') {                       // same name with no different detail: refused; look-alikes: asks
     if (Similar.allow('customer', name, { orig: _cwOrig, rec: w }, function () { saveCustomerForm(true); })) _saveCustomerGo(name);
     return;
@@ -381,7 +418,7 @@ function _saveCustomerGo(name) {
   var perr = {};
   if (w.phone && !SU.checkPhone(w.phone)) perr.phone = 'Mobile number should have 10 digits.';
   if (w.pin && !/^\d{6}$/.test(w.pin)) perr.pin = 'PIN code should be 6 digits.';
-  if (Object.keys(perr).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: perr }); return; }
+  if (Object.keys(perr).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: perr, plain: true }); return; }
   if (w.creditLimit !== '' && w.creditLimit != null) { var cl = SU.parsePrice(w.creditLimit); if (cl === null) w.creditLimit = ''; else if (isNaN(cl) || cl < 0) { toast('Credit limit must be a positive number.', 'warning'); _cwTab = 1; _custRender(); return; } else w.creditLimit = cl; }
   w.createdAt = w.createdAt || today();
   var idx = _cwOrig ? DB.customers.findIndex(function (x) { return _same(x.id, _cwOrig.id); }) : -1, prev = idx >= 0 ? DB.customers[idx] : null;
@@ -401,7 +438,7 @@ function _srvSaveForm() {
   if (!_cw || _cwRO) return;
   _custCollect();
   var name = String(_cw.name || '').trim();
-  if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Required.' } }); return; }
+  if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Name is required.' }, plain: true }); return; }
   if (typeof Similar !== 'undefined') {
     if (Similar.allow('customer', name, { orig: _cwOrig, rec: _cw }, _srvSaveForm)) _srvSaveGo(name);
     return;
@@ -649,8 +686,9 @@ function custQuotes(id) {
 function useCustomer(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
   if (!c) return;
+  if (c.archived) { toast(SU.qt(c.name) + ' is archived. Restore it first, then start the quote.', 5000, 'warning'); return; }
   var assignedPl = DB.pricelists.find(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, id); });
-  newQuote(false, function () {      // asks first when the current estimate has unsaved changes; the rest runs after it agrees
+  newQuote(false, function () {      // asks first when the current quote has unsaved changes; the rest runs after it agrees
     if (assignedPl) BLD._custPlId = assignedPl.id;
     BLD.customer = c.name;
     BLD.customerId = c.id;
@@ -658,7 +696,7 @@ function useCustomer(id) {
     BLD.site = c.city || '';
     BLD.project = c.firm || '';
     go('build');
-    toast('New estimate for ' + c.name);
+    toast('New quote for ' + c.name);
   });
 }
 
@@ -704,12 +742,13 @@ function archiveCustomer(id) {
   if (!_need('edit_masters')) return;
   var c = SrvCustomers.find(id); if (!c) return;
   askConfirm('Archive customer ' + SU.qt(c.name) + '? ' + (_qN(c) > 0 ? 'A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.' : 'It is hidden from the list and the customer pickers, and you can restore it later.'),{ title: 'Archive customer', okLabel: 'Archive customer' }, function () {
-    Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast('Customer archived'); }, function (e) { _srvActErr(e, id); });
+    Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast(SU.qt(c.name) + ' archived. Tick Archived in the filter to see it.'); }, function (e) { _srvActErr(e, id); });
   });
 }
 function restoreCustomer(id) {
   if (!_need('edit_masters')) return;
-  Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, true); }).then(function () { go('customers'); toast('Customer restored'); }, function (e) { _srvActErr(e, id); });
+  var rc = SrvCustomers.find(id), rn = rc && rc.name ? SU.qt(rc.name) + ' ' : 'Customer ';
+  Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, true); }).then(function () { go('customers'); toast(rn + 'restored'); }, function (e) { _srvActErr(e, id); });
 }
 /* server mode: the CSV is built from the loaded cache (every cell through Safe.csv, formula-safe); a partly loaded list is completed first */
 function _srvExport() {

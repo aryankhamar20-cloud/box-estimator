@@ -558,6 +558,21 @@
     try { var d = new Date(iso); if (!isNaN(d.getTime())) return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { /* fall through */ }
     return String(iso).slice(0, 16).replace('T', ' ');
   }
+  /* a refused box says why right under itself (red line) and the dialog's own message line repeats it for screen readers; the next try clears both */
+  function clearFieldErr() {
+    Array.prototype.forEach.call(document.querySelectorAll('.sl-fe') || [], function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    Array.prototype.forEach.call(document.querySelectorAll('[aria-invalid="true"]') || [], function (n) { n.removeAttribute('aria-invalid'); });
+  }
+  function fieldErr(errId, inputId, text) {
+    clearFieldErr(); inlineErr(errId, text);
+    var el = $(inputId);
+    if (el) {
+      el.setAttribute('aria-invalid', 'true');
+      var d = document.createElement('div'); d.className = 'field-err sl-fe'; d.textContent = text;
+      var host = (el.closest && el.closest('.mo-field-val')) || el.parentNode; if (host && host.appendChild) host.appendChild(d);
+      if (el.focus) el.focus();
+    }
+  }
   function inlineErr(id, text) {
     var e = $(id);
     if (!e) { if (text) toast(text, 'warning'); return; }
@@ -645,8 +660,8 @@
         : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
       var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
-        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only">${SafeUI.role(u.role)}</span></td>
-        <td class="ph-hide"><span class="badge">${SafeUI.role(u.role)}</span></td>
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only tx-cap">${SafeUI.role(u.role)}</span></td>
+        <td class="ph-hide"><span class="badge tx-cap">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
@@ -700,13 +715,13 @@
     var name = (($('ua-name') || {}).value || '').trim();
     var role = ($('ua-role') || {}).value;
     var pw = ($('ua-pw') || {}).value || '';
-    inlineErr('ua-err', '');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return inlineErr('ua-err', 'Enter a valid email address.');
-    if (!name) return inlineErr('ua-err', 'Enter the person\'s name.');
+    inlineErr('ua-err', ''); clearFieldErr();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fieldErr('ua-err', 'ua-email', 'Enter a valid email address.');
+    if (!name) return fieldErr('ua-err', 'ua-name', 'Enter the person\'s name.');
     if (role !== 'admin' && role !== 'manager' && role !== 'user') return inlineErr('ua-err', 'Choose a role: Admin, Manager or User.');
     var cos = role === 'admin' ? COMPANIES.map(function (c) { return c.id; }) : pickedCompanies('ua');
     if (!cos.length) return inlineErr('ua-err', 'Tick at least one company.');
-    if (!link && pw.length < 8) return inlineErr('ua-err', 'The temporary password must be at least 8 characters.');
+    if (!link && pw.length < 8) return fieldErr('ua-err', 'ua-pw', 'The temporary password must be at least 8 characters.');
     var rec = { email: email, full_name: name, role: role, companies: cos.map(numId) };
     if (link) rec.link_existing = true; else rec.password = pw;
     Store.guard('add-user', function () {
@@ -799,7 +814,7 @@
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     scrubSecret();
     window._srvEditId = String(u.id);
-    var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). The same login is used for MySolar 360, so this changes it there too.</div></div>
+    var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). This changes the password for ALL MySolar apps, because they share one login. Prefer the Hub for this.</div></div>
       <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('rp-pw')">Generate</button></div>
       <div class="srv-hint">8 to 72 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
@@ -855,7 +870,7 @@
       + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="o_card o_card_flush srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
-      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price Matrix &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
+      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price List &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
     var users = Store.list('users').then(function (r) { usersCache = r.rows.slice(); }, function () { /* counts are optional */ });
@@ -876,13 +891,13 @@
       var n = c.members;       /* null/undefined: the user list was not available */
       var count = typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '';
       var sub = Safe.html`${n > 0 ? Safe.html`<button type="button" class="link-btn" style="padding-left:0" data-cid="${c.id}" onclick="srvCompanyUsers(this.dataset.cid)">${count}</button>` : count}${c.archived ? (count ? ' · ' : '') + 'archived' : ''}`;
-      var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
+      var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" aria-label="Restore ${c.name}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
         : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current">Current</span>')
-          : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
+          : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" aria-label="Switch to ${c.name}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
       return Safe.html`<div class="company-card${isCur ? ' active' : ''}${c.archived ? ' is-archived' : ''}" data-cid="${c.id}">
         <div class="company-avatar">${SafeUI.initials(c.name)}</div>
         <div class="company-main"><div class="fw7 tx-md company-name">${c.name}</div><div class="company-sub">${sub}</div></div>
-        <div class="act-btns">${main}<button type="button" class="btn btn-secondary" data-cid="${c.id}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger" data-cid="${c.id}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
+        <div class="act-btns">${main}<button type="button" class="btn btn-secondary" data-cid="${c.id}" aria-label="Rename ${c.name}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger" data-cid="${c.id}" aria-label="Archive ${c.name}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
     });
     el.innerHTML = Safe.html`${cards}`;
     var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') + ' · completely isolated data per company';
@@ -896,7 +911,7 @@
     openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });
   }
   function serverCompanySave() {
-    var name = (($('cof-name') || {}).value || '').trim();
+    var name = (($('cof-name') || {}).value || '').trim().replace(/\s+/g, ' ');       // one space between words, none at the ends
     inlineErr('co-err', '');
     if (!name) return inlineErr('co-err', 'Type the company name, then press Save.');
     if (/[<>"]/.test(name)) return inlineErr('co-err', 'The name cannot contain < > or ".');
@@ -914,7 +929,7 @@
     var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c || c.archived) return;
     if (COMPANIES.filter(function (x) { return !x.archived; }).length <= 1) { toast('This is the last active company, so it was not archived. Create or restore another one first.', 'warning'); return; }
     var n = typeof c.members === 'number' ? c.members : null;
-    askConfirm('Archive "' + c.name + '"?\nNobody can open it until you restore it. Its quotes, customers, prices and settings are kept' + (n !== null ? ', and its ' + n + ' user' + (n === 1 ? '' : 's') + ' keep their access for when it is restored' : '') + '.',
+    askConfirm('Archive "' + c.name + '"?\nNobody can open it until you restore it. Its quotes, customers, prices and settings are kept' + (n !== null ? ', and its ' + n + ' user' + (n === 1 ? '' : 's') + (n === 1 ? ' keeps' : ' keep') + ' access for when it is restored' : '') + '.',
       { title: 'Archive company', okLabel: 'Archive company', danger: true }, function () {
         Store.guard('archive-' + c.id, function () {
           return Store.save('companies', { id: numId(c.id), is_active: false }, { quiet: true }).then(function (shape) {

@@ -1224,7 +1224,7 @@ function setFields(env, map) { Object.keys(map).forEach(function (id) { env.getE
 function C(n, o) { o.n = n; return o; }
 var FAIL_CASES = [
   C('setPrice', { after: "__r = setPrice('b1','p1','55')", verify: '__r === false' }),
-  C('pmCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '77', closest: function () { return null; } }; pmCellChange(__el)", verify: 'String(__el.value) === "100"' }),
+  C('pmCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '77', closest: function () { return null; } }; pmCellChange(__el)", verify: 'String(__el.value) === "100.00"' }),
   C('brandEdit name', { after: "__el = { value: 'Renamed' }; brandEdit('b1', 'n', 'Renamed', __el)", verify: "__el.value === 'Used brand'" }),
   C('brandEdit active box', { after: "__el = { checked: false }; brandEdit('b2', 'on', 0, __el)", verify: '__el.checked === true' }),
   C('addBrand', { call: 'addBrand()', dlg: true, fields: { 'nb-name': 'New brand', 'nb-cat': 'Primary', 'nb-note': '' } }),
@@ -1248,7 +1248,7 @@ var FAIL_CASES = [
   C('saveBomTemplate (edit)', { call: "openBomBuilder('t1')", dlg: true, fields: { 'bb-name': 'Tmpl renamed', 'bb-cat': 'DCDB', 'bb-specs': 's', 'bb-tags': '' } }),
   C('saveBomTemplate (new)', { call: "openBomBuilder(null); tmplChangeProd(0, 'p1'); tmplChangeBrand(0, 'b1')", dlg: true, fields: { 'bb-name': 'Fresh template', 'bb-cat': 'DCDB', 'bb-specs': '', 'bb-tags': '' } }),
   C('saveBomAsTemplate', { pre: "activeBOM = function () { return { name: 'B', specs: '', items: [{ pid: 'p1', bid: 'b1', qty: 1, cr: 9 }] }; }; bomCostOf = function () { return 1; }; fmtm = function (n) { return String(n); };", call: 'saveBomAsTemplate()', dlg: true, fields: { 'st-n': 'From quote', 'st-cat': 'Brand new group', 'st-sp': '' } }),
-  C('plCellChange', { after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '12' }; plCellChange(__el)", verify: 'String(__el.value) === "100"' }),
+  C('plCellChange', { pre: "var askConfirm = function (m, o, y) { if (y) y(); };", after: "__el = { dataset: { b: 'b1', p: 'p1' }, value: '12' }; plCellChange(__el)", verify: 'String(__el.value) === "100.00"' }),
   C('plBulkSetPrice', { pre: "_plSel = new Set(['p1', 'p2']); prompt = function () { return '10'; };", after: 'plBulkSetPrice()' }),
   C('plBulkClearPrices', { pre: "_plSel = new Set(['p1']);", after: 'plBulkClearPrices()' }),
   C('openAddProductMo', { call: 'openAddProductMo(null)', dlg: true, fields: { 'np-name': 'Zed product', 'np-newcat': 'Zed category', 'np-cat': '', 'np-spec': '', 'np-size': '', 'np-unit': 'Nos' } }),

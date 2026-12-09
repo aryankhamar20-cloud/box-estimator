@@ -677,13 +677,16 @@ function _applyImportNow(data, fname) {
 var _mastersCsvPending = null;
 function _mastersState() { return { brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units }; }
 
-function exportMastersCSV(kind) {
+function exportMastersCSV(kind, only) {                  // only = the rows of the bulk bar (Export selection), else all
   if (!_need('edit_masters')) return;
-  var st = _mastersState(), d = today();
-  if (kind === 'brands') downloadCSV('Brands_' + d + '.csv', [SU.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
-  else if (kind === 'products') downloadCSV('Products_' + d + '.csv', [SU.csvTemplate('products')[0], ['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
+  var st = _mastersState(), d = today(), part = only ? '_selection' : '';
+  if (only && (kind === 'brands' || kind === 'products')) { st = Object.assign({}, st); st[kind] = only; }
+  if (kind === 'brands') downloadCSV('Brands_' + d + part + '.csv', [SU.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
+  else if (kind === 'products') downloadCSV('Products_' + d + part + '.csv', [SU.csvTemplate('products')[0], ['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
   else if (kind === 'prices') downloadCSV('PriceMatrix_' + d + '.csv', SU.pricesToRows(st));
   else if (kind === 'boms') downloadCSV('BOM_Templates_' + d + '.csv', [SU.csvTemplate('boms')[0]].concat(SU.bomsToRows(st)));
+  var n = kind === 'brands' ? (st.brands || []).length : kind === 'boms' ? (st.boms || []).length : (st.products || []).length;
+  if (typeof toast === 'function') toast(kind === 'prices' ? 'Exported the prices of ' + n + (n === 1 ? ' product' : ' products') : 'Exported ' + n + ' ' + (kind === 'boms' ? (n === 1 ? 'template' : 'templates') : kind === 'brands' ? (n === 1 ? 'brand' : 'brands') : (n === 1 ? 'product' : 'products')));
 }
 function downloadMastersTemplate(kind) {
   if (!_need('edit_masters')) return;
@@ -793,7 +796,7 @@ function _exportCards() {
   var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
   if (ExportSrv.canBackup()) {
     out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, product orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking and restoring. Files (logo, customer documents) are listed in it, not included: they are copied by the server backup.</div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking; restoring it is done by the developer. Files (logo, customer documents) are listed in it, not included: download the logo and the documents from the app and keep them yourself until a nightly copy is set up.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
       '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-files" onclick="' + Safe.call('exportServerDownload', 'files') + '">Files manifest (JSON)</button></div></div>');

@@ -431,7 +431,7 @@
     var el = document.createElement('div');
     el.className = 'o_notification' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
-    el.innerHTML = '<div class="o_notification_bar"></div><div class="o_notification_body"><div class="o_notification_content"></div><div class="o-notif-btns"></div><button type="button" class="o_notification_close" aria-label="Close">×</button></div><div class="o_notification_progress"></div>';
+    el.innerHTML = '<div class="o_notification_bar"></div><div class="o_notification_body"><div class="o_notification_content"></div><div class="o-notif-btns"></div><button type="button" class="o_notification_close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><div class="o_notification_progress"></div>';
     el.querySelector('.o_notification_content').textContent = text;
     var gone = false;
     function close() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); }
@@ -486,9 +486,9 @@
         '<div class="um-head" role="presentation"><div class="o_avatar o_avatar_36 hd-user-avatar" data-parity-allow="1" style="background:' + (Safe.css(u.color) || 'var(--o-btn)') + '">' + escH(ini) + '</div>' +
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
         '<a id="menuManual" class="dropdown-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
-        '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Shortcuts</button>' +
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Keyboard shortcuts</button>' +
         '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()">Show info icons: ' + (infoIconsOn() ? 'On' : 'Off') + '</button>' +
-        '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette<kbd class="o_kbd_sm">Ctrl K</kbd></button>' +
+        '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette</button>' +
         '<button type="button" class="dropdown-item um-m" role="menuitem" onclick="showRecentDialog()">Recently viewed</button>' +
         '<button type="button" class="dropdown-item um-m um-m-co" role="menuitem" onclick="toggleCompanyDropdown()">Switch company</button>' +
         configItems() +

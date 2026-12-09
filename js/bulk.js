@@ -55,19 +55,31 @@ function bulkHead(key) {
   return '<th scope="col" class="bulk-th"><input type="checkbox" class="form-check-input bulk-ck bulk-all" data-k="' + Safe.attr(key) + '" aria-label="Select all shown rows" title="Select all shown rows" onchange="bulkAll(this.dataset.k,this.checked)"></th>';
 }
 /* tdCls: an extra class of the cell; stop: the row itself is clickable, keep the click of the tick box away from it */
+/* the whole tick cell is the target (40px on a phone), not only the small box; the click never opens the row behind it */
+function bulkCellTap(e, td) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  var b = td && td.querySelector ? td.querySelector('input.bulk-ck') : null;
+  if (b && e && e.target === td) b.click();
+}
 function bulkRowCk(key, id, label, tdCls, stop) {
   if (!bulkOn(key)) return '';
-  return '<td class="' + (tdCls ? Safe.attr(tdCls) + ' ' : '') + 'bulk-ck-td"' + (stop ? ' onclick="event.stopPropagation()"' : '') + '><input type="checkbox" class="form-check-input bulk-ck" data-k="' + Safe.attr(key) + '" data-id="' + Safe.attr(id) +
+  return '<td class="' + (tdCls ? Safe.attr(tdCls) + ' ' : '') + 'bulk-ck-td" onclick="bulkCellTap(event,this)"><input type="checkbox" class="form-check-input bulk-ck" data-k="' + Safe.attr(key) + '" data-id="' + Safe.attr(id) +
     '" aria-label="' + Safe.attr('Select ' + label) + '"' + (_bulkGet(key).has(String(id)) ? ' checked' : '') + ' onchange="bulkToggle(this.dataset.k,this.dataset.id,this.checked)"></td>';
 }
 function bulkBarHtml(key) {
   var c = _bulkCfg[key]; if (!c) return '';
   var n = bulkCounts(key);
   /* nothing ticked: one quiet line tells that the rows can be ticked (the bar itself only shows after a tick) */
-  if (!n.sel) return _bulkRows(key).length && bulkOn(key) ? '<div class="bulk-hint">Tick rows to change many at once</div>' : '';
+  if (!n.sel) return _bulkRows(key).length && bulkOn(key) ? '<div class="bulk-hint">Tick rows to change many at once. Shift-click ticks a range.</div>' : '';
   var acts = n.shown ? bulkActions(key) : [];
   var hid = n.hidden ? '<span class="bulk-hid">' + Safe.esc(n.hidden + ' hidden by the filters ' + (n.hidden === 1 ? 'is' : 'are') + ' not changed') + '</span>' : '';
-  return '<div class="bulk-bar" role="region" aria-label="' + Safe.attr('Bulk actions for the selected ' + c.noun[1]) + '"><span class="bulk-n"><b>' + Safe.num(n.shown, 0) + '</b> selected</span>' + hid +
+  /* every shown row is ticked and more rows match the search and filters on the other pages: offer them, one click (like a mail list) */
+  var more = '', rowsNow = _bulkRows(key), recsAll = _bulkRecs(key);
+  if (rowsNow.length && recsAll.length > rowsNow.length && n.shown < recsAll.length) {
+    var tickedNow = 0, setNow = _bulkGet(key); rowsNow.forEach(function (r) { if (setNow.has(_bulkId(c, r))) tickedNow++; });
+    if (tickedNow === rowsNow.length) more = '<button type="button" class="link-btn bulk-more" data-k="' + Safe.attr(key) + '" onclick="bulkAllRecs(this.dataset.k)">Select all ' + Safe.num(recsAll.length, 0) + ' ' + Safe.esc(c.noun[1]) + '</button>';
+  }
+  return '<div class="bulk-bar" role="region" aria-label="' + Safe.attr('Bulk actions for the selected ' + c.noun[1]) + '"><span class="bulk-n"><b>' + Safe.num(n.shown, 0) + '</b> selected</span>' + more + hid +
     '<span class="bulk-acts">' + acts.map(function (a) {
       return '<button type="button" class="btn btn-secondary" data-k="' + Safe.attr(key) + '" data-a="' + Safe.attr(a.id) + '" onclick="bulkAct(this.dataset.k,this.dataset.a)">' + Safe.esc(a.label) + '</button>';
     }).join('') + '</span><button type="button" class="btn btn-secondary bulk-clear" data-k="' + Safe.attr(key) + '" onclick="bulkClear(this.dataset.k)">Clear selection</button></div>';
@@ -102,7 +114,16 @@ function bulkToggle(key, id, on) { var s = _bulkGet(key); if (on) s.add(String(i
 function bulkAll(key, on) {
   var c = _bulkCfg[key]; if (!c) return; var s = _bulkGet(key);
   _bulkRows(key).forEach(function (r) { if (on) s.add(_bulkId(c, r)); else s.delete(_bulkId(c, r)); });
+  if (!on) _bulkRecs(key).forEach(function (r) { s.delete(_bulkId(c, r)); });          // unticking the box also lets go of the rows "Select all N" took from the other pages
   bulkSync(key);
+}
+/* every row of the search and filters, also the ones on the pages that are not shown (the bar offers it when all shown rows are ticked) */
+function bulkAllRecs(key) {
+  var c = _bulkCfg[key]; if (!c) return; var s = _bulkGet(key);
+  _bulkRecs(key).forEach(function (r) { s.add(_bulkId(c, r)); });
+  bulkSync(key);
+  var host = typeof document !== 'undefined' && document.getElementById ? document.getElementById('bulk-host-' + key) : null, b = host && host.querySelector ? host.querySelector('.bulk-clear') : null;
+  if (b && b.focus) b.focus();                                          // the Select all button is gone: the focus stays in the bar
 }
 function bulkClear(key) {
   _bulkPut(key, new Set()); bulkSync(key);
@@ -110,6 +131,30 @@ function bulkClear(key) {
   Array.prototype.forEach.call(boxes, function (b) { if (!box && b.getClientRects && b.getClientRects().length) box = b; });
   if (box && box.focus) box.focus();                                    // the Clear button is gone: the focus goes to the select-all box
 }
+/* I-B15: Shift-click on a tick box ticks (or unticks) every row between it and the last box clicked; Esc with the focus in the list clears the ticks */
+var _bulkLast = Object.create(null);
+function _bulkRange(e) {
+  var t = e && e.target; if (!t || !t.classList || !t.classList.contains('bulk-ck') || t.classList.contains('bulk-all') || !t.dataset) return;
+  var key = t.dataset.k, id = String(t.dataset.id), last = _bulkLast[key]; _bulkLast[key] = id;
+  if (!e.shiftKey || last === undefined || last === id || !_bulkCfg[key]) return;
+  var boxes = Array.prototype.filter.call(document.querySelectorAll('input.bulk-ck[data-k="' + key + '"]'), function (b) { return !b.classList.contains('bulk-all') && b.getClientRects().length; });
+  var i = -1, j = -1; boxes.forEach(function (b, n) { if (String(b.dataset.id) === id) i = n; if (String(b.dataset.id) === last) j = n; });
+  if (i < 0 || j < 0) return;
+  var s = _bulkGet(key), lo = Math.min(i, j), hi = Math.max(i, j);
+  for (var n = lo; n <= hi; n++) { if (t.checked) s.add(String(boxes[n].dataset.id)); else s.delete(String(boxes[n].dataset.id)); }
+  bulkSync(key);
+}
+function _bulkEsc(e) {
+  if (!e || e.key !== 'Escape' || e.defaultPrevented) return;
+  var mo = document.getElementById('mo'); if (mo && mo.classList && mo.classList.contains('on')) return;
+  if (typeof askOpen === 'function' && askOpen()) return;
+  var t = e.target, host = document.querySelector('[data-bulk-host]'); if (!t || !host || !t.closest) return;
+  if (t.closest('input:not([type="checkbox"]), select, textarea')) return;                    // Esc in the search box or a field keeps its own meaning
+  var key = host.getAttribute('data-bulk-host');
+  if (!bulkCounts(key).sel || !(t.closest('.bulk-host') || t.closest('table') || t.closest('.bulk-bar'))) return;
+  e.preventDefault(); bulkClear(key);
+}
+if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('click', _bulkRange); document.addEventListener('keydown', _bulkEsc); }
 /* leaving a page, switching the company, opening another page of a list: nothing stays ticked */
 function bulkLeave(page) { Object.keys(_bulkCfg).forEach(function (k) { if (_bulkCfg[k].page === page) _bulkPut(k, new Set()); }); }
 function bulkClearAll() { Object.keys(_bulkCfg).forEach(function (k) { _bulkPut(k, new Set()); }); }
@@ -291,6 +336,7 @@ bulkRegister('pl', {
   getSel: function () { return _plSel; }, setSel: function (s) { _plSel = s; },
   id: function (p) { return p.id; }, name: function (p) { return p.n; },
   recs: function () { return visibleProducts(); },
+  rows: function () { var l = visibleProducts(); return l.length > _plLimit ? l.slice(0, _plLimit) : l; },
   repaint: function () { if (typeof plRefresh === 'function') plRefresh(); },
   actions: function () {
     return [
@@ -386,7 +432,8 @@ bulkRegister('mbrands', {
         apply: function (plan, v) {
           if (_srv()) return _bulkSeq(plan.change, function (b) { return MastersSrv.brandEditQuiet(b.id, 'note', v); });
           return _bulkCommit(plan.change, ['note'], function (b) { b.note = v; }, 'the note change');
-        } }
+        } },
+      { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { exportMastersCSV('brands', recs); } }
     ];
   }
 });
@@ -397,7 +444,7 @@ bulkRegister('mprods', {
   rows: function () { var l = _prodFiltered(); return l.length > prodLimit ? l.slice(0, prodLimit) : l; },
   repaint: function () { go('masters'); },
   reload: function () { if (typeof MastersSrv !== 'undefined' && MastersSrv.reload) MastersSrv.reload(); else go('masters'); },
-  actions: function () { return [_bulkProdCat(), _bulkProdUnit(), _bulkProdActive()]; }
+  actions: function () { return [_bulkProdCat(), _bulkProdUnit(), _bulkProdActive(), { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { exportMastersCSV('products', recs); } }]; }
 });
 
 /* BOM Templates (the Master Table menu entry of the same name): Hide / Show is the template's active flag (_active, the server's is_active),

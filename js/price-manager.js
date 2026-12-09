@@ -234,7 +234,7 @@ function _prmRow(r, i, info, fixed, canEdit) {
     '<td class="prm-spec" data-l="Technical">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
     '<td class="prm-brand" data-l="Brand">' + (b ? Safe.esc(b.n) : '—') + '</td>' +
     (!b ? '<td class="prm-pc" data-l="Price ₹">' + (canEdit ? '<button type="button" class="btn btn-secondary btn-sm" data-p="' + Safe.esc(p.id) + '" aria-label="' + Safe.esc('Add a price for ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">+ Add price</button>' : '—') + '</td>' :
-    '<td class="prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_numIN(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
+    '<td class="prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_priceBox(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
       ' aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"><span class="prm-unit">/ ' + Safe.esc(unit) + '</span>' +
       (why ? '<button type="button" class="badge badge-info prm-fixed"' + ids + ' title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '" aria-label="' + Safe.esc('Where ' + b.n + ' ' + p.n + ' has a fixed price') + '" onclick="prmFixedOpen(this.dataset.b, this.dataset.p)">fixed</button>' : '') + '</span></td>') +
     '<td class="prm-last" data-l="Last change"><span id="prm-l-' + i + '">' + _prmLastCell(h) + '</span>' +
@@ -488,7 +488,7 @@ function prmAnSet(which, v) {
 /* ── changes ────────────────────────────────────────────────────── */
 function prmPriceChange(el) { if (!_need('edit_masters')) return;
   var bid = el.dataset.b, pid = el.dataset.p, key = SU.priceKey(bid, pid), old = DB.prices[key], res = _pmParse(el.value);
-  function show() { el.value = DB.prices[key] === undefined ? '' : _numIN(DB.prices[key]); }
+  function show() { el.value = DB.prices[key] === undefined ? '' : _priceBox(DB.prices[key]); }
   if (res.kind === 'bad') { show(); toast('Enter a valid price (a number, no negatives).', 3500, 'warning'); _saveState('Not saved: enter a valid price'); return; }
   if (res.kind === 'set' && res.v > 999999999.99) { show(); toast('A price can be at most 99,99,99,999.99.', 3500, 'warning'); _saveState('Not saved: price too large'); return; }
   var nv = res.kind === 'set' ? res.v : null;
@@ -497,7 +497,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
     show();
     _saveState(ok ? 'Saved' : 'Not saved');
     if (!ok) return;
-    if (nv === null) toast('Price removed (was ₹' + _numIN(old) + '). Type it again to put it back.', 8000, 'info');
+    if (nv === null) _priceRemovedToast(old, bid, pid, res.zero);
     if (_prm.slots.latest) _prm.slots.latest.at = 0;
     var info = _prmLatest();
     if (_prmOnDash()) { if (nv !== null) toast('Price saved', 2200, 'success'); prmDashPaint(); return; }
@@ -508,19 +508,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
     var r = setPrice(bid, pid, nv === null ? '' : String(nv));
     if (r && typeof r.then === 'function') r.then(done); else done(r);
   }
-  if (nv !== null && old > 0 && Math.abs(nv - old) / old > PRM_BIG) {
-    var p = gPr(pid), b = gB(bid);
-    askConfirm('The price of ' + (p ? p.n : 'this product') + ' (' + (b ? b.n : 'brand') + ') changes from ₹' + _numIN(old) + ' to ₹' + _numIN(nv) + ', more than 25%. Save it?',
-      { title: 'Large price change', okLabel: 'Save new price' }, save, function () { show(); _saveState('Not saved'); });
-    return;
-  }
-  if (nv === null && old !== undefined) {
-    var p0 = gPr(pid), b0 = gB(bid);
-    askConfirm('Remove the price of ' + (p0 ? p0.n : 'this product') + ' (' + (b0 ? b0.n : 'brand') + '), now ₹' + _numIN(old) + '? Empty or 0 means no price.',
-      { title: 'Remove price', okLabel: 'Remove price', danger: true }, save, function () { show(); _saveState('Not saved'); });
-    return;
-  }
-  save();
+  _priceGuard(bid, pid, old, nv, save, function () { show(); _saveState('Not saved'); });          // over 25% and removals ask first: js/masters.js, the same rule in every price box
 }
 /* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
 var PRM_DASH = 8, prmDashAll = false, prmDashShown = false, prmDashQ = '', prmDashOpenP = {};
@@ -569,7 +557,7 @@ function _prmDashBody() {
       var hid = open ? '' : ' hidden';
       if (!r.b) return '<tr class="dfq-r" data-pg="' + pid + '"' + hid + '><td></td><td class="tx-m">No price yet</td><td class="td-num">' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</td><td></td></tr>';
       return '<tr class="dfq-r" data-pg="' + pid + '"' + hid + '><td></td><td class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</td>' +
-        '<td class="td-num"><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
+        '<td class="td-num"><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_priceBox(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
         ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"></td>' +
         '<td><span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></td></tr>';
     }).join('');
@@ -730,7 +718,7 @@ function prmOpenList(id) { closeMo(); openPricelistTpl(id); }
 function prmFreqSet(el) { if (!_need('edit_masters')) { el.checked = !el.checked; return false; }
   var p = gPr(el.dataset.p), want = !!el.checked;
   if (!p) { el.checked = !want; return false; }
-  if (want && _prmPricedBrands(p).length > 1) { el.checked = false; prmFreqPick(p.id); return false; }          /* which brands change price often? (nothing is saved until the window is saved) */
+  if (want && _prmPricedBrands(p).length > 1) { el.checked = false; if (el.focus) el.focus(); prmFreqPick(p.id); return false; }          /* which brands change price often? (nothing is saved until the window is saved) */
   return _prmFreqWrite(p, el, want, []);
 }
 /* the brands that have a price for this product */
@@ -751,12 +739,22 @@ function prmFreqPickSave(pid) {
   _prmFreqWrite(p, null, true, ids, function () { closeMo(); });
 }
 function _prmFreqWrite(p, el, want, ids, done) {
-  if (!_srv()) { var was = p.price_volatile, wasB = p.vbrands; if (!commit(function () { p.price_volatile = want; p.vbrands = want ? ids.slice() : []; }, function () { p.price_volatile = was; p.vbrands = wasB; }, 'the product')) { if (el) el.checked = !want; return false; } if (done) done(); _prmFreqRepaint(); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }
+  if (!_srv()) { var was = p.price_volatile, wasB = p.vbrands; if (!commit(function () { p.price_volatile = want; p.vbrands = want ? ids.slice() : []; }, function () { p.price_volatile = was; p.vbrands = wasB; }, 'the product')) { if (el) el.checked = !want; return false; } if (done) done(); _prmFreqRepaint(p.id); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }
   _saveState('Saving…');
   return Store.guard('price-volatile-' + p.id, function () {
     return Store.save('products', { id: p.id, _v: p._v, price_volatile: want, volatile_brand_ids: want ? ids.map(Number) : [] }, { quiet: true }).then(function (row) { MastersSrv.map.productFrom(row, p); return true; });
-  }).then(function () { _saveState('Saved'); if (done) done(); _prmFreqRepaint(); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }, function (e) {
+  }).then(function () { _saveState('Saved'); if (done) done(); _prmFreqRepaint(p.id); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }, function (e) {
     if (el) el.checked = !want; _saveState('Not saved'); MastersSrv.fail(e); return false;
   });
 }
-function _prmFreqRepaint() { if (typeof prmPaint === 'function') prmPaint(); if (typeof prmDashPaint === 'function') prmDashPaint(); if (typeof PAGE === 'string' && (PAGE === 'pricelist' || PAGE === 'dash') && typeof go === 'function') go(PAGE); }
+function _prmFreqRepaint(pid) {
+  if (typeof prmPaint === 'function') prmPaint(); if (typeof prmDashPaint === 'function') prmDashPaint(); if (typeof PAGE === 'string' && (PAGE === 'pricelist' || PAGE === 'dash') && typeof go === 'function') go(PAGE);
+  /* the page was drawn again and the tick box that was used is gone: the keyboard goes back to the new one of the same product */
+  if (pid != null) setTimeout(function () {
+    try {
+      var a = document.activeElement; if (a && a !== document.body && a.id !== 'cnt' && document.body.contains(a)) return;
+      var l = document.querySelectorAll('input.prm-freq');
+      for (var i = 0; i < l.length; i++) if (l[i].getAttribute('data-p') === String(pid)) { if (l[i].getClientRects().length && l[i].focus) l[i].focus(); return; }
+    } catch (e) { /* focus is a convenience */ }
+  }, 0);
+}

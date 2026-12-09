@@ -14,7 +14,7 @@ function t(name, fn) { cases.push({ name: name, fn: fn }); }
 
 /* ── local mode ─────────────────────────────────────────────────────── */
 var env = E.makeEnv({
-  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qLostAsk', '_qShareSent', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
+  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qStToast', '_qLostAsk', '_qShareSent', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
   lines: ['const STATUSES', 'const EDITABLE_STATUSES', 'var _Q_PSZ', 'var qShowVoid', 'var _Q_ST_FIELDS', 'var _shareQid', 'var _qStBtn', 'var QUOTE_ST_CLASS', 'var QUOTE_BADGE_CLASS', 'const ST_COL'],
   stubs: [
     "var mTab = 'brands';",
@@ -252,7 +252,7 @@ t('Master Table brands: select, select-all, hidden by the search, Hide / Show wi
   run("brandSearch = ''; bulkClearAll(); bulkAll('mbrands', true)");
   env.sb.__quotaFail = true; var snap = J(BR); doAct('mbrands', 'active', '1'); env.sb.__quotaFail = false;
   assert.deepStrictEqual(J(BR), snap, 'undo');
-  assert.deepStrictEqual(J("bulkActions('mbrands').map(function (a) { return a.id; })"), ['active', 'cat', 'note']);
+  assert.deepStrictEqual(J("bulkActions('mbrands').map(function (a) { return a.id; })"), ['active', 'cat', 'note', 'export']);
 });
 t('Master Table products: Change category and Hide / Show, hidden by the category filter, select-all counts the shown rows', function () {
   seed();
@@ -266,9 +266,25 @@ t('Master Table products: Change category and Hide / Show, hidden by the categor
   run("prodCatFilter = ''; bulkClearAll(); bulkToggle('mprods', 'p2', true); bulkToggle('mprods', 'p3', true)");
   r = doAct('mprods', 'cat', 'Misc');
   assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), 'p3 is already Misc');
-  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['cat', 'unit', 'active']);
+  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['cat', 'unit', 'active', 'export']);
   run("window.__can = ['sales_admin']");
   assert.strictEqual(run("bulkActions('mprods').length"), 0, 'no actions without edit_masters');
+});
+t('Select all across pages: the box ticks the shown rows, the bar offers every row of the search, unticking lets go of all', function () {
+  seed();
+  run('prodLimit = 2');                                                            // 4 products, 2 on the first page
+  run("bulkAll('mprods', true)");
+  assert.strictEqual(ids('mprods').length, 2, 'the box ticks the 2 shown rows');
+  var bar = run("bulkBarHtml('mprods')");
+  assert.ok(/class="link-btn bulk-more"[^>]*onclick="bulkAllRecs\(this\.dataset\.k\)">Select all 4 products</.test(bar), 'the bar offers all 4: ' + bar.slice(0, 400));
+  run("bulkAllRecs('mprods')");
+  assert.strictEqual(ids('mprods').length, 4, 'all 4 rows of the filters are ticked');
+  assert.ok(!/bulk-more/.test(run("bulkBarHtml('mprods')")), 'nothing left to offer');
+  run("bulkAll('mprods', false)");
+  assert.strictEqual(ids('mprods').length, 0, 'unticking the box clears every row, also those of the other pages');
+  run("bulkToggle('mprods', 'p1', true)");
+  assert.ok(!/bulk-more/.test(run("bulkBarHtml('mprods')")), 'not offered while the shown rows are not all ticked');
+  run('prodLimit = PROD_PAGE'); run('bulkClearAll()');
 });
 t('no tick box, bar or action opens with a role that cannot edit; selection clears on leaving the page and on a company change', function () {
   seed();
@@ -347,7 +363,7 @@ t('the hint: one quiet line while nothing is ticked, replaced by the bar after a
   seed();
   ['pl', 'quotes', 'cust', 'mbrands', 'mprods'].forEach(function (k) {
     var h = run("bulkBarHtml('" + k + "')");
-    assert.ok(/class="bulk-hint">Tick rows to change many at once</.test(h) && !/<button/.test(h), k + ': hint, no button');
+    assert.ok(/class="bulk-hint">Tick rows to change many at once\. Shift-click ticks a range\.</.test(h) && !/<button/.test(h), k + ': hint, no button');
   });
   seedBoms(); assert.ok(/bulk-hint/.test(run("bulkBarHtml('boms')")));
   run("bulkToggle('quotes', 'q1', true)");

@@ -441,7 +441,7 @@ t('screen: page access per role - admin sees Users and Companies; manager and us
   ok(E0.html('auth-screen').indexOf('PIN') < 0);
   return signIn(E0, 'manager').then(function () {
     eq(E0.run('_pageAllowed("users")'), false); eq(E0.run('_pageAllowed("companies")'), false);
-    var h = E0.run('rManageUsers()'); ok(/Admin Access Required/.test(h) && h.indexOf('srv-users') < 0, 'manager sees the refusal');
+    var h = E0.run('rManageUsers()'); ok(/Admin access required/.test(h) && h.indexOf('srv-users') < 0, 'manager sees the refusal');
     E0.run('openAddUser(); openEditUser("x"); serverAddUser(); serverEditUser("x"); serverCompanyModal(null); serverArchiveCompany("2"); serverRestoreCompany("2"); deleteUser("x");');
     eq(E0.dlg(), '', 'no dialog for a manager'); ok(E0.toasts().filter(function (m) { return /Only an admin/.test(m); }).length >= 4, E0.toasts().join('|'));
     ok(!E0.seen.some(function (s) { return /\/users|\/companies$/.test(s.url) && s.method && s.method !== 'GET'; }), 'no write request was sent');
@@ -633,7 +633,7 @@ t('screen: reset password - generated, sent once, shown once, removed on close; 
   var E = serverEnv(), uid = userRow('user@mock.test').id, secret;
   return signIn(E, 'admin').then(function () { return openUsers(E); }).then(function () {
     E.run('openEditUser("' + uid + '")'); E.run('srvResetPassword("' + uid + '")');
-    ok(/MySolar 360/.test(E.dlg()), 'warns that the login is shared');
+    ok(/ALL MySolar apps/.test(E.dlg()), 'warns that the login is shared');
     secret = E.reg['rp-pw'].value; ok(secret.length >= 12);
     E.field('rp-pw', 'abc'); E.run('moOk()'); ok(/at least 8/.test(E.text('rp-err')));
     E.field('rp-pw', secret); E.run('moOk()');
@@ -688,7 +688,7 @@ t('screen: companies page - list with user counts, add (empty), rename, duplicat
     return waitFor(function () { return MOCK.state().companies[2].name === 'Gamma Renamed'; }, 'renamed');
   }).then(function () {
     E.ctx.__answer = false; E.run('removeCompany("2")');
-    ok(/Archive "Mock Power Co"/.test(E.ctx.__confirms[0]) && /2 users/.test(E.ctx.__confirms[0]) && /keep their access/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]);
+    ok(/Archive "Mock Power Co"/.test(E.ctx.__confirms[0]) && /2 users/.test(E.ctx.__confirms[0]) && /keep access/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]);
     eq(MOCK.state().companies[1].is_active, true);
     E.ctx.__answer = true; E.run('removeCompany("2")');
     return waitFor(function () { return MOCK.state().companies[1].is_active === false; }, 'archived');
