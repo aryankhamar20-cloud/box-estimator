@@ -199,8 +199,8 @@ function _custBody(tab) {
   if (tab === 0) {
     return '<div class="mo-section"><div class="o_horizontal_separator">Contact Information</div><div class="mo-field-group">' +
       _fld('Contact Name', inp('c-name', 'name', 'Customer name'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Company name')) +
-      '<div class="mo-pair">' + _fld('Mobile', inp('c-phone', 'phone', '+91')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91')) + '</div>' +
-      _fld('Email', inp('c-email', 'email', 'name@example.com')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
+      '<div class="mo-pair">' + _fld('Mobile', inp('c-phone', 'phone', '+91', 0, 'tel')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91', 0, 'tel')) + '</div>' +
+      _fld('Email', inp('c-email', 'email', 'name@example.com', 0, 'email')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
       '<div class="o_horizontal_separator">Address</div><div class="mo-field-group">' +
       _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'City')) +
       '<div class="mo-pair">' + _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '6 digits', 6, 'numeric')) + '</div>' + _fld('Country',inp('c-country', 'country', 'Country')) + '</div></div>';
@@ -376,9 +376,12 @@ function _saveCustomerGo(name) {
   w.gstin = String(w.gstin || '').trim().toUpperCase(); w.pan = String(w.pan || '').trim().toUpperCase();
   if (w.gstin && !SU.checkGSTIN(w.gstin)) notes.push('GSTIN does not look valid (15 characters, e.g. 24AAAAA0000A1Z5)');
   if (w.pan && !SU.checkPAN(w.pan)) notes.push('PAN does not look valid (e.g. AAAAA9999A)');
-  if (w.phone && !SU.checkPhone(w.phone)) notes.push('Mobile number should have 10 digits');
   if (w.email && !SU.checkEmail(w.email)) notes.push('Email address does not look valid');
-  if (w.pin && !/^\d{6}$/.test(w.pin)) notes.push('PIN code should be 6 digits');
+  /* a wrong mobile number or PIN is refused with the reason next to the box, like a wrong GSTIN in server mode; nothing is saved */
+  var perr = {};
+  if (w.phone && !SU.checkPhone(w.phone)) perr.phone = 'Mobile number should have 10 digits.';
+  if (w.pin && !/^\d{6}$/.test(w.pin)) perr.pin = 'PIN code should be 6 digits.';
+  if (Object.keys(perr).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: perr }); return; }
   if (w.creditLimit !== '' && w.creditLimit != null) { var cl = SU.parsePrice(w.creditLimit); if (cl === null) w.creditLimit = ''; else if (isNaN(cl) || cl < 0) { toast('Credit limit must be a positive number.', 'warning'); _cwTab = 1; _custRender(); return; } else w.creditLimit = cl; }
   w.createdAt = w.createdAt || today();
   var idx = _cwOrig ? DB.customers.findIndex(function (x) { return _same(x.id, _cwOrig.id); }) : -1, prev = idx >= 0 ? DB.customers[idx] : null;
@@ -422,13 +425,13 @@ function _srvSaveGo(name) {
   if (w.gstin && !SU.checkGSTIN(w.gstin)) errs.gstin = 'That GSTIN does not look right (15 characters, for example 24AAAAA0000A1Z5).';
   if (w.pan && !SU.checkPAN(w.pan)) errs.pan = 'That PAN does not look right (for example AAAAA9999A).';
   if (w.email && !SU.checkEmail(w.email)) errs.email = 'That email address does not look right.';
+  if (w.phone && !SU.checkPhone(w.phone)) errs.phone = 'Mobile number should have 10 digits.';
+  if (w.pin && !/^\d{6}$/.test(w.pin)) errs.pin = 'PIN code should be 6 digits.';
   if (w.creditLimit !== '' && w.creditLimit != null) {
     var cl = SU.parsePrice(w.creditLimit);
     if (cl === null) w.creditLimit = ''; else if (isNaN(cl) || cl < 0) errs.credit_limit = 'Credit limit must be a positive number.'; else w.creditLimit = cl;
   }
   if (Object.keys(errs).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: errs }); return; }
-  if (w.phone && !SU.checkPhone(w.phone)) notes.push('Mobile number should have 10 digits');
-  if (w.pin && !/^\d{6}$/.test(w.pin)) notes.push('PIN code should be 6 digits');
   _cwErr = null;
   var isNew = !_cwOrig, btn = document.getElementById('mo-ok');
   Store.guard(btn || 'cust-save', function () { return SrvCustomers.save(w, _cwOrig); }).then(function (r) {
