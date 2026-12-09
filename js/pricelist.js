@@ -896,7 +896,7 @@ function openPriceLines() { if (!_need('edit_masters')) return;
 }
 /* Esc on the grid with typed lines asks first; the dialog's own Esc handler sits on the document, so this one (on the dialog) runs before it */
 function _plnEscGuard() {
-  var mo = document.getElementById('mo'); if (!mo || mo._plnEsc) return;
+  var mo = document.getElementById('mo'); if (!mo || mo._plnEsc || typeof mo.addEventListener !== 'function') return;
   mo._plnEsc = 1;
   mo.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || !document.getElementById('pln-body') || (typeof askOpen === 'function' && askOpen())) return;
