@@ -2748,12 +2748,13 @@ function rPurchase() {
         '<div class="act-btns shrink">'+
           '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" aria-label="'+esc('Items ('+items.length+') of '+pur.qno)+'" onclick="purToggle(this.dataset.id)">'+svgIcon('down',14)+'Items ('+items.length+')</button>'+
           (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed" aria-label="'+esc('Mark as reviewed, '+pur.qno)+'">Mark as reviewed</button>':'')+
+          (canAdmin&&!pur.void&&items.some(function(it){ return !((+it.rcvd||0)>=(+it.qty||0)); })?'<button type="button" class="btn btn-secondary" data-id="'+pid+'" onclick="receiveAllOrder(this.dataset.id)" title="Mark every line of this order as fully received" aria-label="'+esc('Receive all lines of '+pur.qno)+'">Receive all</button>':'')+
           (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="'+esc('Print PO for '+pur.qno)+'">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'text-danger','Void'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
-      (canAdmin&&!pur.void?'<div class="tx-sm tx-m pur-hint" style="padding:8px 12px">Type the quantity in the Received box; it saves when you leave the box.</div>':'')+
+      (canAdmin&&!pur.void?'<div class="tx-sm tx-m pur-hint" style="padding:8px 12px">Type the quantity in the Received box; it saves when you leave the box. Receive all marks a line, or the whole order, as fully received. Vendor and Note print on the product order.</div>':'')+
       '<table class="mod-table cards pur-items o_list_table">'+
         '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
@@ -2762,7 +2763,7 @@ function rPurchase() {
           var unit = String(it.unit || unitOf(it.pid) || '');
           return '<tr class="cr'+(done?' row-done':'')+'">'+
             '<td class="td-c tx-m tx-xs cr-n">'+(ii+1)+'</td>'+
-            '<td class="cr-it"><div class="fw6">'+esc(_purItemName(it))+'</div></td>'+
+            '<td class="cr-it"><div class="fw6">'+esc(_purItemName(it))+'</div>'+_purVendorNote(pur, it, ii, canAdmin)+'</td>'+
             '<td class="tx-sm cr-br">'+esc(_purItemBrand(it))+'</td>'+
             '<td class="tx-xs tx-m cr-sp">'+esc(_purItemSpec(it)||'—')+'</td>'+
             '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+(unit?' <span class="tx-xs tx-m fw4">'+esc(unit)+'</span>':'')+'</td>'+
@@ -2773,7 +2774,8 @@ function rPurchase() {
             '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="badge '+(done?'badge-success':'badge-secondary')+'" title="Only admin and manager can update received quantities">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span>':
               '<span class="rcvd-wrap"><input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="'+esc('Received quantity, item '+(ii+1)+': '+_purItemName(it)+(_purItemBrand(it)&&_purItemBrand(it)!=='—'?', '+_purItemBrand(it):''))+'" data-id="'+pid+'" data-ii="'+ii+'" '+
-              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+(unit?' '+esc(unit):'')+'</span></span>')+
+              'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+(unit?' '+esc(unit):'')+'</span>'+
+                (done?'':' <button type="button" class="btn btn-secondary rcvd-all" data-id="'+pid+'" data-ii="'+ii+'" onclick="receiveAllLine(this.dataset.id,+this.dataset.ii)" title="Set Received to the full ordered quantity" aria-label="'+esc('Receive all '+it.qty+', item '+(ii+1)+': '+_purItemName(it))+'">Receive all</button>')+'</span>')+
             '</td>'+
           '</tr>';
         }).join('')+
@@ -2853,6 +2855,60 @@ function setPurRcvd(id, ii, val) {
   pur.updatedAt = _nowIso();
   if (persistDB() !== false) toast('Saved: ' + _purItemName(it) + ', ' + n + ' of ' + ordered + ' received', 2200);
   go('purchase');
+}
+/* A-B03: Vendor and Note of one order line. Admin / manager get two boxes (saved when the box is left); a void order or another role sees plain words. Both print on the product order. */
+function _purVendorNote(pur, it, ii, canAdmin) {
+  var v = String(it.vendor || ''), n = String(it.poNote || it.note || ''), nm = _purItemName(it);
+  if (pur.void || !canAdmin) return (v || n) ? '<div class="tx-xs tx-m pur-vn-txt">' + esc([v ? 'Vendor: ' + v : '', n].filter(Boolean).join(' \u00b7 ')) + '</div>' : '';
+  var box = function (f, val, ph, max) {
+    return '<input type="text" class="pur-vn-in" maxlength="' + max + '" value="' + esc(val) + '" placeholder="' + ph + '" aria-label="' + esc(ph + ', item ' + (ii + 1) + ': ' + nm) + '" data-id="' + esc(pur.id) + '" data-ii="' + ii + '" data-f="' + f + '" ' +
+      'onchange="setPurItemText(this.dataset.id,+this.dataset.ii,this.dataset.f,this.value)" autocomplete="off">';
+  };
+  return '<div class="pur-vn">' + box('vendor', v, 'Vendor', 160) + box('poNote', n, 'Note', 300) + '</div>';
+}
+/* a Vendor or Note box was left: nothing is redrawn (the cursor stays where the person put it); an unchanged box saves nothing */
+function setPurItemText(id, ii, f, val) {
+  if (!_needSalesAdmin()) { go('purchase'); return; }
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void || !pur.items[ii]) return;
+  var it = pur.items[ii];
+  f = f === 'vendor' ? 'vendor' : 'poNote';
+  var label = f === 'vendor' ? 'Vendor' : 'Note', max = f === 'vendor' ? 160 : 300;
+  var v = String(val == null ? '' : val).replace(/\s+/g, ' ').trim();
+  var old = String(f === 'vendor' ? (it.vendor || '') : (it.poNote || it.note || ''));
+  if (v === old) return;
+  if (v.length > max) { toast(label + ' can be up to ' + max + ' characters (you typed ' + v.length + '). Nothing was recorded.', 5000, 'warning'); go('purchase'); return; }
+  if (_serverMode()) { SrvSales.setItemText(pur, ii, f, v); return; }
+  it[f] = v; if (f === 'poNote' && it.note) it.note = '';
+  pur.updatedAt = _nowIso();
+  if (persistDB() !== false) toast('Saved: ' + label + ' of ' + _purItemName(it), 2200);
+}
+/* A-B04: Receive all. One line: Received = the ordered quantity. The whole order: one confirm, then every open line. */
+function receiveAllLine(id, ii) {
+  if (!_needSalesAdmin()) return;
+  var pur = _byId(DB.purchases, id), it = pur && pur.items[ii];
+  if (!pur || pur.void || !it) return;
+  setPurRcvd(id, ii, String(+it.qty || 0));
+}
+function receiveAllOrder(id) {
+  if (!_needSalesAdmin()) return;
+  var pur = _byId(DB.purchases, id);
+  if (!pur || pur.void) return;
+  var open = [];
+  (pur.items || []).forEach(function (it, ii) { if (!((+it.rcvd || 0) >= (+it.qty || 0))) open.push(ii); });
+  if (!open.length) { toast(pur.qno + ': every line is already fully received.', 3000); return; }
+  askConfirm('Mark ' + (open.length === 1 ? 'the 1 open line' : 'all ' + open.length + ' open lines') + ' of ' + pur.qno + ' (' + (pur.customer || '\u2014') + ') as fully received? Each line is set to its ordered quantity. You can type a smaller number in any Received box afterwards.',
+    { title: 'Receive all', okLabel: 'Receive all' }, function () {
+      var p = _byId(DB.purchases, id);
+      if (!p || p.void) return;
+      _purKeepSet(p);
+      if (_serverMode()) { SrvSales.receiveAll(p, open); return; }
+      open.forEach(function (ii) { if (p.items[ii]) p.items[ii].rcvd = +p.items[ii].qty || 0; });
+      p.updatedAt = _nowIso();
+      log('Product order ' + p.qno + ': all lines received');
+      if (persistDB() !== false) toast('Saved: ' + p.qno + ', ' + open.length + (open.length === 1 ? ' line' : ' lines') + ' fully received', 2500);
+      go('purchase');
+    });
 }
 function voidPurchase(id) {
   if (!_needSalesAdmin()) return;
@@ -5399,10 +5455,49 @@ function saveQuote(){
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('The quote has no items. Add a row in Configure BOM, then save.', 'warning');return;}
   var zr=zeroRateItems(BLD.boms);
   if(zr.length){
-    askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteStep2);
+    askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteCustomer);
     return;
   }
-  _saveQuoteStep2();
+  _saveQuoteCustomer();
+}
+/* Q2: a quote without a customer cannot be matched to a WhatsApp number or to the Customers page. Ask once, with "Save anyway"; "Add customer" goes to the box. */
+function _saveQuoteCustomer(){
+  if (String(BLD.customer || '').trim() || BLD._noCustOk) { _saveQuoteStep2(); return; }
+  askConfirm('This quote has no customer. It cannot be matched to the phone number of a customer for WhatsApp, or found on the Customers page.' + '\n\nSave it without a customer?',
+    {title:'No customer chosen', okLabel:'Save anyway', cancelLabel:'Add customer', focus:'cancel'},
+    function(){ BLD._noCustOk = true; _saveQuoteStep2(); },
+    _bldAddCustomer);
+}
+/* "Add customer": the builder at the step that has the Customer box, the box open for typing, the cursor in it */
+function _bldAddCustomer(){
+  BLD.step = 2; go('build');
+  setTimeout(function(){ try { custEdit(); var i = document.getElementById('b-cust'); if (i && i.focus) i.focus(); } catch (e) {} }, 40);
+}
+/* A-04: after a save the toast carries Share and Print for the quote that was just saved (Save, then Share is the most common job) */
+function _savedToast(q, msg) {
+  if (typeof toastEMS !== 'function') { toast(msg); return; }
+  var acts = [{ label: 'Share', fn: function () { shareQuote(q.id); } }, { label: 'Print', fn: function () { printQ(q.id); } }];
+  toastEMS(msg, 'success', 9000, acts);
+}
+/* A-03: after the FIRST save of a new version, the new quote gets "Revision of Q-0003" and the old one "Revised as Q-0012" (the notes of the quote record) */
+function _revLink(q, rev) {
+  if (BLD) delete BLD._revOf;
+  if (!q || !rev) return;
+  var t1 = 'Revision of ' + rev.qno, t2 = 'Revised as ' + q.qno;
+  q.revOf = rev.qno; q.revOfId = rev.id;                       // in memory in server mode (the notes are the lasting record), saved with the quote in local mode
+  var src = _byId(DB.quotes, rev.id);
+  if (_serverMode()) {
+    var one = function (rec, text) {
+      Store.action('quotes', rec.id, 'notes', { note: text }).catch(function () { toast('The note "' + text + '" could not be added to ' + rec.qno + '. Add it from Notes if you need it.', 6000, 'warning'); });
+    };
+    one(q, t1); if (src) one(src, t2);
+    return;
+  }
+  var now = _nowIso(), who = _userName();
+  q.notes = [{ text: t1, ts: now, author: who }].concat(q.notes || []);
+  if (src) { src.notes = [{ text: t2, ts: now, author: who }].concat(src.notes || []); }
+  try { persistDB(); } catch (e) {}
+  log('New version: ' + q.qno + ' is a revision of ' + rev.qno);
 }
 /* the hint about a missing customer comes AFTER a save that worked, never before an error */
 function _saveTip() { if (!BLD.customer || !String(BLD.customer).trim()) toast('Tip: add the customer name before you share the quote.', 3000); }
@@ -5502,7 +5597,8 @@ function _saveQuoteFinish(qno, old){
     _bldMarkClean();
     _updateCounts();
     log('Quote saved: '+saved.qno+' — ₹'+fmtm(SalesUtils.quotePayable(saved)));
-    toast(saved.qno+' saved — ₹'+fmtm(SalesUtils.quotePayable(saved)||0));
+    if (!old && BLD._revOf) _revLink(saved, BLD._revOf);          // New version: the two quotes point at each other (notes), once, after the first save
+    _savedToast(saved, saved.qno+' saved — ₹'+fmtm(SalesUtils.quotePayable(saved)||0));
     _saveTip();
     go('quotes');
   } catch(e) {

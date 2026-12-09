@@ -427,6 +427,22 @@ t('global search: status: matches quotes only (there are no invoices); customers
   eq(E.run('gSearch("status:won cust", "customers").length'), 0, 'a customer has no status');
 });
 
+/* R3-W Q2: saving with no customer asks first (Save anyway / Add customer) */
+t('Q2: a quote without a customer asks before it is saved; Add customer keeps it unsaved; Save anyway saves it once', function () {
+  var E = fresh(); giveBld(E);
+  E.run('BLD.customer=""; var __msg="", __no=null, __yes=null; window.askConfirm=function(m,o,y,n){__msg=m;__yes=y;__no=n;};');
+  E.run('saveQuote()');
+  ok(/no customer/i.test(E.run('__msg')), 'the question is asked');
+  eq(E.run('DB.quotes.length'), 0, 'nothing is saved while the question is open');
+  E.run('__no()');
+  eq(E.run('DB.quotes.length'), 0, 'Add customer does not save');
+  eq(E.run('BLD.step'), 2, 'goes to the builder step that has the Customer box');
+  E.run('saveQuote(); __yes();');
+  eq(E.run('DB.quotes.length'), 1, 'Save anyway saves');
+  E.run('__msg=""; BLD.title="again"; saveQuote();');
+  eq(E.run('__msg'), '', 'the question is not asked again for the same estimate');
+});
+
 /* ====================================================================== */
 /* Q2-M3 quote counter                                                     */
 /* ====================================================================== */
@@ -710,6 +726,38 @@ t('R2 product orders: hint above the items, note why the list is narrowed when o
   ok(/Type the quantity in the Received box; it saves when you leave the box/.test(h), 'hint above the Items table');
   E.run('purSearch="zzz"');
   ok(!/Showing orders for/.test(E.run('rPurchase()')), 'the note ends when the search is changed by hand');
+});
+t('R3 product orders: Vendor and Note boxes per line (A-B03), Receive all per line and per order with one confirm (A-B04)', function () {
+  var E = fresh(); poSeed(E);
+  var h = E.run('rPurchase()');
+  ok(/class="pur-vn-in"[^>]*placeholder="Vendor"/.test(h) && /class="pur-vn-in"[^>]*placeholder="Note"/.test(h), 'two boxes on each line');
+  ok(/onclick="receiveAllOrder\(this.dataset.id\)"/.test(h) && /onclick="receiveAllLine\(/.test(h), 'Receive all on the card and on the line');
+  E.run('setPurItemText(701, 0, "vendor", "  Sun   Cables  Ltd ")');
+  eq(E.run('DB.purchases[0].items[0].vendor'), 'Sun Cables Ltd', 'spaces tidied');
+  E.run('setPurItemText(701, 0, "poNote", "Deliver to site 2")');
+  eq(E.run('DB.purchases[0].items[0].poNote'), 'Deliver to site 2');
+  clearToasts(E); E.run('setPurItemText(701, 0, "vendor", "Sun Cables Ltd")'); eq(lastToast(E) || '', '', 'an unchanged box saves nothing and says nothing');
+  E.run('setPurItemText(701, 0, "vendor", "' + new Array(170).join('x') + '")'); eq(E.run('DB.purchases[0].items[0].vendor'), 'Sun Cables Ltd', 'longer than 160 refused');
+  ok(/value="Sun Cables Ltd"/.test(E.run('rPurchase()')) && /value="Deliver to site 2"/.test(E.run('rPurchase()')), 'the boxes show what was saved');
+  E.run('printPO(701)');
+  var p = E.opened[E.opened.length - 1];
+  ok(p.indexOf('Vendor: Sun Cables Ltd') >= 0 && p.indexOf('Deliver to site 2') >= 0, 'vendor and note print on the product order');
+  E.run('setPurItemText(701, 0, "vendor", "<img src=x onerror=alert(1)>")');
+  ok(E.run('rPurchase()').indexOf('<img src=x') < 0, 'vendor text is escaped on the screen');
+  /* Receive all: one line */
+  E.run('receiveAllLine(701, 1)'); eq(E.run('DB.purchases[0].items[1].rcvd'), 20, 'the line is fully received');
+  ok(E.run('rPurchase()').split('class="btn btn-secondary rcvd-all"').length === 2, 'a finished line has no Receive all button');
+  /* Receive all: the order, after one confirm */
+  E.run('var __ask = ""; window.askConfirm = function (m, o, y) { __ask = m; if (typeof o === "function") y = o; if (y) y(); };');
+  E.run('DB.purchases[0].items[0].rcvd = 5; receiveAllOrder(701)');
+  ok(/1 open line of Q-0001/.test(E.run('__ask')), E.run('__ask'));
+  eq(E.run('DB.purchases[0].items.map(function (i) { return i.rcvd; })'), [20, 20], 'every open line is set to its ordered quantity');
+  ok(/Complete/.test(E.run('rPurchase()')), 'the order is Complete');
+  clearToasts(E); E.run('__ask=""; receiveAllOrder(701)'); eq(E.run('__ask'), '', 'nothing open: no question'); ok(/already fully received/.test(lastToast(E)), lastToast(E));
+  ok(E.run('rPurchase()').indexOf('receiveAllOrder') < 0, 'a complete order has no Receive all button');
+  E.run('DB.purchases[0].items[0].rcvd = 0; DB.purchases[0].void = true; DB.purchases[0].voidReason="x"; purShowVoid = true; receiveAllOrder(701)');
+  eq(E.run('DB.purchases[0].items[0].rcvd'), 0, 'a void order cannot be received');
+  ok(E.run('rPurchase()').indexOf('class="pur-vn-in"') < 0, 'a void order shows plain words, no boxes');
 });
 t('JS files stay LF (no CR characters)', function () {
   ['app.js', 'sales-utils.js', 'shell.js'].forEach(function (f) {
