@@ -1786,7 +1786,7 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button></div>`}
+      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button></div>`}
     </div>
   </div>
 
@@ -2064,7 +2064,7 @@ function rQuotes() {
       '<div class="o_view_nocontent_title">'+(f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
       (_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':'')+
       ((f!=='all'||_qs||qDue)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';go(\'quotes\')">Clear filters</button> ':'')+
-      '<button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button>'+
+      '<button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button>'+
     '</div>' :
   (typeof bulkHost === 'function' ? bulkHost('quotes') : '')+
   '<div class="rt-wrap"><table class="cards fixed q-table o_list_table">'+
@@ -4325,8 +4325,8 @@ function rBuild() {
   setTimeout(_wzWatch,0);
   var hasItems=(BLD.boms||[]).some(function(b){return (b.items||[]).length>0;});
   var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+(n>1?'<h2 class="wz-h"><span class="wz-n">'+n+'</span>'+esc(STEPS[n-1])+'</h2>':'')+html+'</section>';};
-  return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">Estimate Wizard — '+esc(STEPS[s-1])+'</h2></div>'+
-    '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Estimate steps">'+
+  return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">New Quote — '+esc(STEPS[s-1])+'</h2></div>'+
+    '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Quote steps">'+
       STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+_stepLabel(txt)+'</span></button>';}).join('')+
     '</div></div>'+
     '<div id="wiz-body" class="wz-one">'+
@@ -5787,18 +5787,18 @@ function showHowTo() {
     [['Company Name','Appears on all print headers'],['GSTIN','Printed on the quotation'],
      ['Logo','Resized automatically'],['Quote Prefix','e.g. Q, MS — prefix for quote numbers']]
   )) +
-  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Set Up Price Matrix',
-    'Go to <b>Price Matrix</b>. For each Product × Brand combination, enter your landing cost. These rates auto-fill when you build BOMs.',
+  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Set Up the Price List',
+    'Go to <b>Price List</b>. For each Product × Brand combination, enter your landing cost. These rates auto-fill when you build BOMs.',
     [['Fill rates','Click any cell and type your rate'],['Empty cell','Product won\u2019t be auto-priced in BOM'],
      ['Search filter','Type to filter products instantly'],['Brand filter','Narrow by one brand']]
   )) +
   htSection(nx(),'','Create a Quotation',
-    'Click <b>New Estimate</b> on the Dashboard to start the 4-step wizard.',
+    'Click <b>New Quote</b> on the Dashboard to start the 4-step quote.',
     [['Step 1','Select BOM templates (DCDB, ACDB, etc.)'],['Step 2','Choose brands, adjust qty per component'],
      ['Step 3','Set box qty, freight, discount, GST'],['Step 4','Review, save, print the quotation']]
   ) +
   (!_userCan('edit_masters') ? '' : htSection(nx(),'','Build Custom BOM Templates',
-    'In <b>All Masters \u2192 BOM Templates</b>, create reusable box templates with custom rates.',
+    'Open <b>BOM Templates</b> in the Master menu to create reusable box templates with custom rates.',
     [['Create','+ Build New Template button'],['Edit','Edit button on any template'],
      ['Clone','Duplicate to start a variation'],['Load','Use in Step 1 immediately']]
   )) +
@@ -5867,9 +5867,9 @@ function showQuickRef() {
   openMo('Quick Reference',
     '<div class="gr2 g3 dlg-scroll">' +
     [
-      ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start estimate']],
-      ['Wizard',       ['Multi-BOM quotation','Per-BOM brand select','Qty \u00d7 Rate (+ margin) = total','Print the quotation']],
-      ['Price Matrix', ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
+      ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start quote']],
+      ['New Quote',    ['Quote with several boxes','Per-BOM brand select','Qty \u00d7 Rate (+ margin) = total','Print the quotation']],
+      ['Price List',   ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
       ['Quotes',       ['Draft\u2192Sent\u2192Won','Text + status filter','Print the quotation','Make a product order']],
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
       ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Click Save Profile to keep changes']],
