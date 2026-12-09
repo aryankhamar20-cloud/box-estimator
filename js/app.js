@@ -1160,7 +1160,7 @@ function autoQno() {
 let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0, qDue = '';
 var _qSrchT = null;
 // list state for Quotes / Purchase (declared here so strict mode never sees an undeclared name)
-var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false;
+var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false, purOpen = {};     /* purOpen: the product orders whose items are shown; every card starts closed */
 
 const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
@@ -2273,8 +2273,9 @@ function rPurchase() {
     var pid = esc(pur.id);
     var ref = (!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '';
     var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
-    return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+'">'+
-      '<div class="pur-card-hdr">'+
+    var open = !!purOpen[pur.id];
+    return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+(open?' pur-open':'')+'">'+
+      '<div class="pur-card-hdr pur-hdr-tg" data-id="'+pid+'" onclick="purHdrClick(event,this.dataset.id)">'+
         col('Quote', '<button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
         col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
         col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
@@ -2283,12 +2284,13 @@ function rPurchase() {
           '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>')+
         col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>':'', 'pur-c-amt')+
         '<div class="act-btns shrink">'+
+          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" onclick="purToggle(this.dataset.id)">'+svgIcon('down',14)+'Items ('+items.length+')</button>'+
           (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
           (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print product order">'+svgIcon('print')+'Print PO</button>':'')+
           (canAdmin&&!pur.void?iconBtn('void','Void product order','voidPurchase',pur.id,'text-danger'):'')+
         '</div>'+
       '</div>'+
-      '<div class="tbl-scroll">'+
+      '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
       '<table class="mod-table cards pur-items o_list_table">'+
         '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
@@ -2317,6 +2319,23 @@ function rPurchase() {
 
   return '<div class="mod-wrap">'+toolbar+cards+
     '<div class="lh-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' list':' lists')+'</div></div>';
+}
+
+/* open / close the items of one product order (the card header or its Items button); nothing is redrawn, so a typed quantity is never lost */
+function purToggle(id) {
+  purOpen[id] = !purOpen[id];
+  var body = document.getElementById('pur-b-' + id);
+  if (!body) return;
+  if (purOpen[id]) body.removeAttribute('hidden'); else body.setAttribute('hidden', '');
+  var card = body.closest ? body.closest('.pur-card') : null;
+  if (card) card.className = card.className.replace(/s*pur-open/, '') + (purOpen[id] ? ' pur-open' : '');
+  var b = card && card.querySelector ? card.querySelector('.pur-tg') : null;
+  if (b) b.setAttribute('aria-expanded', purOpen[id] ? 'true' : 'false');
+}
+function purHdrClick(e, id) {
+  var t = e && e.target;
+  if (t && t.closest && t.closest('button, a, input, select, label')) return;      /* the quote link, Print PO, Void and the Items button do their own thing */
+  purToggle(id);
 }
 
 /* "Quote changed" flag: admin / manager confirm they checked the list against the changed quote (Fix-A follow-up, CEO decision). */

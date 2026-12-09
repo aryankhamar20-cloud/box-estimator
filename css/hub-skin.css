@@ -1181,3 +1181,11 @@ details.adv > summary { display: none; }
 .p3 { padding: 12px; }
 /* Dashboard frequent prices: link under the list; no-price row */
 .dfq-foot { padding: 8px 16px 12px; }
+/* Product Orders: every card starts closed; the header opens the items */
+#cnt .pur-hdr-tg { cursor: pointer; }
+#cnt .pur-hdr-tg:hover { background: rgba(0,0,0,.02); }
+#cnt .pur-card:not(.pur-open) .pur-card-hdr { border-bottom: 0; }
+#cnt .pur-body[hidden] { display: none; }
+#cnt .pur-tg { gap: 6px; }
+#cnt .pur-tg svg { transform: rotate(-90deg); transition: transform .15s ease; }
+#cnt .pur-tg[aria-expanded="true"] svg { transform: none; }
