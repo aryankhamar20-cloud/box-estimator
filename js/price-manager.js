@@ -490,6 +490,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   var bid = el.dataset.b, pid = el.dataset.p, key = SU.priceKey(bid, pid), old = DB.prices[key], res = _pmParse(el.value);
   function show() { el.value = DB.prices[key] === undefined ? '' : _numIN(DB.prices[key]); }
   if (res.kind === 'bad') { show(); toast('Enter a valid price (a number, no negatives).', 3500, 'warning'); _saveState('Not saved: enter a valid price'); return; }
+  if (res.kind === 'set' && res.v > 999999999.99) { show(); toast('A price can be at most 99,99,99,999.99.', 3500, 'warning'); _saveState('Not saved: price too large'); return; }
   var nv = res.kind === 'set' ? res.v : null;
   if (nv === (old === undefined ? null : old)) { show(); return; }
   function done(ok) {
@@ -581,14 +582,14 @@ function prmDashHtml() {
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
-    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" style="position:relative;z-index:1" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
+    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" style="position:relative;z-index:1" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Show prices') + '</button></div>' +
     '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
 /* only the card is redrawn: the page stays where the user scrolled it */
 function _prmDashDraw() {
   var body = document.getElementById('dfq-body'), b = document.getElementById('dfq-fold'), sb = document.getElementById('dfq-show');
   if (b) b.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false');
-  if (sb) { sb.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false'); sb.textContent = prmDashShown ? 'Hide prices' : 'Price List'; }
+  if (sb) { sb.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false'); sb.textContent = prmDashShown ? 'Hide prices' : 'Show prices'; }
   if (body) body.innerHTML = Safe.raw(prmDashShown ? _prmDashBody() : '');
 }
 function prmDashSearch(v) {
