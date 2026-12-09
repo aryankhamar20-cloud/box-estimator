@@ -781,6 +781,7 @@ function _initGlobalKeys() {
       if (_mo && _mo.classList.contains('on') && _t && _t.tagName === 'INPUT' && _mo.contains(_t) && /^(text|number|email|tel)$/.test(_t.type || '') &&
           !_t.closest('table') && !_t.hasAttribute('onkeydown') && _okb && !_okb.disabled && _okb.style.display !== 'none' && _moOk) { e.preventDefault(); moOk(); }
     }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && e.target && e.target.id === 'note-text') { e.preventDefault(); if (typeof addNote === 'function') addNote(); return; }   /* Ctrl+Enter in the note box adds the note */
     if(!(e.ctrlKey||e.metaKey)) return;
     if(e.key!=='s'&&e.key!=='n'&&e.key!=='k') return;
     if(!CURRENT_USER){ e.preventDefault(); return; }      // login screen: no shortcut may reach the app behind it
@@ -1298,7 +1299,7 @@ function _lhFields(view) {
       [function () { return qDue; }, function (v) { qDue = v; }, '', function (v) { return v === 'expired' ? 'Expired' : 'Expiring soon'; }],
       [function () { return qShowVoid; }, function (v) { qShowVoid = v; }, false, yes('Show void')]];
     case 'purchase': return [[function () { return purSearch; }, function (v) { purSearch = v; }, ''],
-      [function () { return purFilter; }, function (v) { purFilter = v; }, 'all', say('Status')],
+      [function () { return purFilter; }, function (v) { purFilter = v; }, 'all', function (v) { return 'Stage: ' + String(v).charAt(0).toUpperCase() + String(v).slice(1); }],
       [function () { return purShowVoid; }, function (v) { purShowVoid = v; }, false, yes('Show void')]];
     case 'price': return [[function () { return pmFilter; }, function (v) { pmFilter = v; }, ''],
       [function () { return pmBrand; }, function (v) { pmBrand = v; }, '', brand],
@@ -2310,7 +2311,7 @@ function rPurchase() {
     if (pur.void && !purShowVoid) return false;
     if (_pf!=='all' && _purStatus(pur)!==_pf) return false;
     if (_ps) {
-      var hay = (pur.qno||'')+' '+(pur.customer||'')+' '+(pur.title||'');
+      var hay = (pur.qno||'')+' '+(pur.no||'')+' '+(pur.customer||'')+' '+(pur.title||'');
       (pur.items||[]).forEach(function(i){hay+=' '+_purItemName(i)+' '+_purItemBrand(i);});
       if (!hay.toLowerCase().includes(_ps.toLowerCase())) return false;
     }
@@ -2393,7 +2394,7 @@ function rPurchase() {
     '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   return '<div class="mod-wrap">'+toolbar+cards+
-    '<div class="lh-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' list':' lists')+'</div></div>';
+    '<div class="lh-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' product order':' product orders')+'</div></div>';
 }
 
 /* open / close the items of one product order (the card header or its Items button); nothing is redrawn, so a typed quantity is never lost */
