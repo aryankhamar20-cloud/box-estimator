@@ -1517,3 +1517,11 @@ details.adv > summary { display: none; }
   #cnt table.m-prods td.mc-un select { width: 100%; min-width: 76px; }
 }
 /* ===== end Master Table selects ===== */
+
+/* ===== Quotes list: Customer column wider, long Title is one line with ellipsis (CEO A3-1, A7-5) ===== */
+@media screen and (min-width: 992px) {
+  #cnt table.q-table td.cr-ti { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80px; }
+  #cnt table.q-table th.cr-ti, #cnt table.q-table td.cr-ti { min-width: 64px; }
+  #cnt table.q-table td.cr-cu { min-width: 150px; }
+}
+/* ===== end Quotes Customer/Title ===== */
