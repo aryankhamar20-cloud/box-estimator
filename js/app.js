@@ -1510,6 +1510,11 @@ function go(pg) {
   }
   if (!_osbFiring) { clearTimeout(_osbTimer); _osbKeep = null; }   // a pending search redraw must not pull the user back to the old page
   var _prevPage = PAGE;
+  /* leaving a Company Profile with typed, unsaved changes: ask first (Stay / Leave) */
+  if (_prevPage === 'profile' && pg !== 'profile' && _coUnsaved && CURRENT_USER && !window._coLeaveOk && typeof askConfirm === 'function') {
+    askConfirm('Your Company Profile changes are not saved yet. Leave this page and lose them?', { title: 'Unsaved Company Profile', okLabel: 'Leave', cancelLabel: 'Stay' }, function () { window._coLeaveOk = true; try { go(pg); } finally { window._coLeaveOk = false; } });
+    return;
+  }
   /* a click inside a page (tick a box, change a filter) redraws the same page: the screen stays where the user scrolled it.
      Menu moves, pager buttons and a page change start at the top. */
   var _cntEl = document.getElementById('cnt'), _keepY = (_prevPage === pg && !window._oMenuNav && !window._goTop && _cntEl) ? _cntEl.scrollTop : 0;
