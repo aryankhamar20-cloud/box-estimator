@@ -1503,6 +1503,10 @@ function go(pg) {
   }
   if (!_osbFiring) { clearTimeout(_osbTimer); _osbKeep = null; }   // a pending search redraw must not pull the user back to the old page
   var _prevPage = PAGE;
+  /* a click inside a page (tick a box, change a filter) redraws the same page: the screen stays where the user scrolled it.
+     Menu moves, pager buttons and a page change start at the top. */
+  var _cntEl = document.getElementById('cnt'), _keepY = (_prevPage === pg && !window._oMenuNav && !window._goTop && _cntEl) ? _cntEl.scrollTop : 0;
+  window._goTop = false;
   if (_prevPage !== pg) _lhOpen = '';
   if (_prevPage !== pg && typeof bulkLeave === 'function') bulkLeave(_prevPage);        // rows ticked on the page we leave are not ticked when we come back
   if (typeof closeNotes === 'function') closeNotes();
@@ -1540,6 +1544,7 @@ function go(pg) {
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
   _afterRender(pg);
+  if (_keepY > 0) { var _c2 = document.getElementById('cnt'); if (_c2) { try { _c2.scrollTo({ top: _keepY, behavior: 'instant' }); } catch (e) { _c2.scrollTop = _keepY; } } }
   if (typeof bulkAfterRender === 'function') bulkAfterRender();                          // the bulk bar and the select-all box follow the ticked rows
   if (_prevPage !== pg && !_osbFiring && typeof SrvSales !== 'undefined' && SrvSales.on()) setTimeout(function(){ SrvSales.enter(pg); }, 0);   // another person's work shows up
 
@@ -2073,9 +2078,9 @@ function rQuotes() {
   '</table></div>'+
   '<div class="lh-count">'+list.length+' quote'+(list.length!==1?'s':'')+' · ₹'+fmtm(totV)+'</div>'+
   (totalPages>1 ? '<div class="pager">'+
-    '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);_goTop=true;go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
     '<span class="pager-info">'+(qPage+1)+' of '+totalPages+'</span>'+
-    '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);_goTop=true;go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
   '</div>' : ''));
 }
 

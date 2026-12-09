@@ -256,7 +256,7 @@ function plFilterInput(which, val) {
   _timer('pl', plRefresh, 250);
 }
 function plFilterSet(which, val) { if (which === 'cat') _plCat = val; else _plBrand = val; _plLimit = PL_PAGE; plRefresh(); }
-function plSetView(v) { if (v === 'matrix') { go('price'); return; } _plView = v; go('pricelist'); }
+function plSetView(v) { if (v === 'matrix') { go('price'); return; } _plView = v; window._goTop = true; go('pricelist'); }
 function plFed(on) { _plFed = !!on; _plLimit = PL_PAGE; plRefresh(); }
 function plClearFilters() { _plFilter = ''; _plCat = ''; _plBrand = ''; _plPriceMin = ''; _plPriceMax = ''; _plWarn = ''; _plLimit = PL_PAGE; go('pricelist'); }
 function plSortSel(v) { var p = String(v).split('|'); if (['n', 'cat', 'price'].indexOf(p[0]) < 0) return; _plSortCol = p[0]; _plSortDir = +p[1] === -1 ? -1 : 1; plRefresh(); }
