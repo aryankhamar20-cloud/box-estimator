@@ -55,9 +55,15 @@ function bulkHead(key) {
   return '<th scope="col" class="bulk-th"><input type="checkbox" class="form-check-input bulk-ck bulk-all" data-k="' + Safe.attr(key) + '" aria-label="Select all shown rows" title="Select all shown rows" onchange="bulkAll(this.dataset.k,this.checked)"></th>';
 }
 /* tdCls: an extra class of the cell; stop: the row itself is clickable, keep the click of the tick box away from it */
+/* the whole tick cell is the target (40px on a phone), not only the small box; the click never opens the row behind it */
+function bulkCellTap(e, td) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  var b = td && td.querySelector ? td.querySelector('input.bulk-ck') : null;
+  if (b && e && e.target === td) b.click();
+}
 function bulkRowCk(key, id, label, tdCls, stop) {
   if (!bulkOn(key)) return '';
-  return '<td class="' + (tdCls ? Safe.attr(tdCls) + ' ' : '') + 'bulk-ck-td"' + (stop ? ' onclick="event.stopPropagation()"' : '') + '><input type="checkbox" class="form-check-input bulk-ck" data-k="' + Safe.attr(key) + '" data-id="' + Safe.attr(id) +
+  return '<td class="' + (tdCls ? Safe.attr(tdCls) + ' ' : '') + 'bulk-ck-td" onclick="bulkCellTap(event,this)"><input type="checkbox" class="form-check-input bulk-ck" data-k="' + Safe.attr(key) + '" data-id="' + Safe.attr(id) +
     '" aria-label="' + Safe.attr('Select ' + label) + '"' + (_bulkGet(key).has(String(id)) ? ' checked' : '') + ' onchange="bulkToggle(this.dataset.k,this.dataset.id,this.checked)"></td>';
 }
 function bulkBarHtml(key) {

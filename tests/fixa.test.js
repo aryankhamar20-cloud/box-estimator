@@ -186,7 +186,7 @@ t('clearing the rate where the matrix has no price says so', function () {
   E.field('brt11', ''); clearToasts(E);
   E.run('onRate(11, 0)');
   eq(E.run('effRate(BLD.boms[0].items[0])'), 0);
-  ok(/No Price Matrix price/.test(lastToast(E)), lastToast(E));
+  ok(/No Price List price/.test(lastToast(E)), lastToast(E));
 });
 t('qty 0 asks to remove the row (No keeps it), blank keeps the old value, above 1,000,000 is clamped with a toast and shown back', function () {
   var E = fresh(); giveBld(E);
@@ -201,7 +201,8 @@ t('qty 0 asks to remove the row (No keeps it), blank keeps the old value, above 
   E.run('window.askConfirm = function (m, o, y) { if (typeof o === "function") y = o; if (y) y(); }');   // the user says Yes
   E.run('onQty(11, "0")');
   eq(E.run('BLD.boms[0].items.length'), 1, 'confirmed: the row is gone'); eq(E.run('BLD.boms[0].items[0].id'), 12);
-  E.run('onQty(12, "-3")'); eq(E.run('BLD.boms[0].items.length'), 0, 'negative counts as 0');
+  clearToasts(E); E.run('onQty(12, "-3")'); eq(E.run('BLD.boms[0].items.length'), 1, 'a negative quantity is refused, the row stays'); ok(/cannot be below 0/.test(lastToast(E)), lastToast(E));
+  E.run('onQty(12, "0")'); eq(E.run('BLD.boms[0].items.length'), 0, 'zero removes the row (confirmed)');
 });
 t('item quantity keeps decimals for measured units and whole numbers otherwise', function () {
   var E = fresh(); giveBld(E);
@@ -251,7 +252,8 @@ function poSeed(E, extra) {
 t('received quantity: decimals for metres, whole numbers for nos, never above ordered; the input step follows the unit', function () {
   var E = fresh(); poSeed(E);
   E.run('setPurRcvd(701, 0, "14.5")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'metres keep 14.5');
-  E.run('setPurRcvd(701, 1, "14.5")'); eq(E.run('DB.purchases[0].items[1].rcvd'), 15, 'nos are whole');
+  clearToasts(E); E.run('setPurRcvd(701, 1, "14.5")'); eq(E.run('DB.purchases[0].items[1].rcvd'), 0, 'nos are whole: 14.5 is refused, not rounded'); ok(/not a whole number.*Nothing was recorded/.test(lastToast(E)), lastToast(E));
+  E.run('setPurRcvd(701, 1, "15")'); eq(E.run('DB.purchases[0].items[1].rcvd'), 15, 'a whole number is saved');
   clearToasts(E);
   E.run('setPurRcvd(701, 0, "99")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'refused, nothing changes'); ok(/more than the 20 ordered.*Nothing was recorded/.test(lastToast(E)), lastToast(E));
   E.run('setPurRcvd(701, 0, "-2")'); eq(E.run('DB.purchases[0].items[0].rcvd'), 14.5, 'negative refused, nothing changes');
@@ -368,7 +370,7 @@ t('palette: entries carry page / perm and are filtered by role; "Change Theme" i
   eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Product Orders"; })[0].page'), 'purchase');
   asUser(E, 'uu');
   var all = paletteAll(E, '');
-  ['Product Orders', 'Price Matrix', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
+  ['Product Orders', 'Price List', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
     ok(paletteAll(E, l.split(' ')[0].toLowerCase()).indexOf(l) < 0, 'role user is offered ' + l);
   });
   ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Quote') >= 0, 'user keeps the quote entries: ' + all);
@@ -398,7 +400,7 @@ t('global search: chips and results by role (Prices only for view_cost + edit_ma
   asUser(E, 'uu');
   var c = chips(E);
   ok(c.indexOf('Prices') < 0 && c.indexOf('Invoices') < 0 && c.indexOf('Products') < 0 && c.indexOf('Brands') < 0, 'user chips: ' + c.replace(/<[^>]+>/g, ' '));
-  ok(c.indexOf('Quotes') >= 0 && c.indexOf('Contacts') >= 0, 'user keeps quotes and contacts');
+  ok(c.indexOf('Quotes') >= 0 && c.indexOf('Customers') >= 0, 'user keeps quotes and customers');
   eq(E.run('gSearch("mcb", "price").length'), 0, 'user gets no price results even when the filter is forced');
   eq(E.run('gSearch("", "invoices").length'), 0, 'no invoices filter exists any more');
   eq(E.run('gSearch("", "all").filter(function (r) { return r.type === "invoice" || r.type === "price"; }).length'), 0);

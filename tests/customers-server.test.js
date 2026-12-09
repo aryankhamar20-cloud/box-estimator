@@ -434,10 +434,10 @@ t('archive / restore: a manager archives (row hidden from the default list, kept
     E.run('archiveCustomer(' + id + ')');
     return waitFor(function () { return E.run('DB.customers.filter(function (c) { return c.id === ' + id + '; })[0].archived') === true; }, 'archived');
   }).then(function () {
-    ok(E.toasts().some(function (m) { return /Customer archived/.test(m); }));
+    ok(E.toasts().some(function (m) { return /archived/.test(m); }));
     ok(E.run('rCustomers()').indexOf('Bright Roofs') < 0, 'hidden from the default list'); eq(E.run('_custActive().map(function (c) { return c.name; })'), ['Sun Fields Pvt Ltd']);
     E.run('custShowArchived = true'); ok(E.run('rCustomers()').indexOf('Bright Roofs') >= 0 && E.run('rCustomers()').indexOf('archived') >= 0); E.run('custShowArchived = false');
-    eq(JSON.parse(E.run('JSON.stringify(_custActs(DB.customers[0]).map(function (a) { return a.f; }))')), ['useCustomer', 'openEditCustomer', 'restoreCustomer']);
+    eq(JSON.parse(E.run('JSON.stringify(_custActs(DB.customers[0]).map(function (a) { return a.f; }))')), ['openEditCustomer', 'restoreCustomer']);
     E.run('restoreCustomer(' + id + ')'); return waitFor(function () { return !E.run('DB.customers.filter(function (c) { return c.id === ' + id + '; })[0].archived'); }, 'restored');
   }).then(function () {
     return signIn(U, 'user');

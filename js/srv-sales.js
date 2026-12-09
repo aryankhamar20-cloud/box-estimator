@@ -173,6 +173,14 @@
     if (d.payable_after !== undefined && d.payable_after !== null && r.action !== 'quote_status') tail.push('₹' + SL.fmtMoney2(+d.payable_after));
     if (d.reason) tail.push(String(d.reason));
     if (d.name && !d.customer) tail.push(String(d.name));
+    /* "Product changed" alone says nothing: name the record when it is loaded in the page (brand, product, customer, pricelist) */
+    if (!d.name && !d.customer && r.entity_id !== undefined && r.entity_id !== null && r.entity_id !== '' && typeof DB !== 'undefined') {
+      var pool = { products: DB.products, brands: DB.brands, customers: DB.customers, pricelists: DB.pricelists }[r.entity];
+      var rec = (pool || []).filter(function (x) { return x && String(x.id) === String(r.entity_id); })[0];
+      var nm = rec && (rec.n || rec.name);
+      if (nm) tail.push(String(nm));
+    }
+    if (r.action === 'update_prices' && d.set !== undefined && isFinite(+d.set)) tail.push(+d.set + (+d.set === 1 ? ' price set' : ' prices set') + (+d.cleared > 0 ? ', ' + (+d.cleared) + ' cleared' : ''));
     if (!d.qno && r.entity === 'quote' && r.entity_id) tail.unshift('#' + r.entity_id);
     return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.actor || r.username || '', ts: SL.fmtLogTime(r.at) };
   };
@@ -411,7 +419,7 @@
   }
   SS.saveQuote = function (opts) {
     opts = opts || {};
-    if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast('This estimate belongs to another company. Switch back to save it, or start a new estimate.', 5000, 'error'); return Promise.resolve(null); }
+    if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast('This quote belongs to another company. Switch back to save it, or start a new quote.', 5000, 'error'); return Promise.resolve(null); }
     var old = (BLD._origId !== undefined && BLD._origId !== null) ? _byId(DB.quotes, BLD._origId) : null;
     if (BLD._origId !== undefined && BLD._origId !== null && !old && !BLD._v) { delete BLD._origId; }
     if (old && old.status === 'void') { toast(old.qno + ' is void and cannot be changed', 'warning'); return Promise.resolve(null); }
@@ -515,12 +523,14 @@
     var q = _byId(DB.quotes, id); if (!q) return Promise.resolve();
     var old = q.status;
     return Store.guard('qs:' + id, function () {
-      return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) {
+      var body = { expected_updated_at: q._v, status: st };
+      if (st === 'lost' && reason) body.reason = String(reason).slice(0, 120);                           // the API takes the reason with the status (set_quote_status)
+      return Store.action('quotes', id, 'status', body).then(function (raw) {
         var nq = SS.putQuote(raw);
-        if (st === 'lost' && reason) SS.addNote(nq, 'Lost: ' + String(reason).slice(0, 120));            // the optional reason of a Lost quote is kept as a note of the quote
-        if (st === 'won') toast(nq.qno + ' marked won — make the product order from the quote row', 3500, 'success');
-        else if (st === 'lost') toast(nq.qno + ' marked lost', 2800);
-        else toast(nq.qno + ': ' + st);
+        if (st === 'lost' && reason) { if (!nq.lostReason) nq.lostReason = String(reason).slice(0, 120); SS.addNote(nq, 'Lost: ' + String(reason).slice(0, 120)); }   // also kept as a note of the quote
+        var undo = old && old !== st && old !== 'void' ? function () { SS.setStatus(id, old); } : null;
+        if (typeof _qStToast === 'function') _qStToast(nq, st, undo);
+        else toast(nq.qno + ' is now ' + st + '.', 3000);
         _updateCounts(); SS.touch();
         go(PAGE === 'dash' ? 'dash' : 'quotes');
       });
@@ -643,7 +653,7 @@
     if (!BLD || !BLD.boms || !BLD.boms.some(function (b) { return (b.items || []).length; })) { toast('Nothing to print. Add at least one item to a BOM first.', 'warning'); return; }
     var saved = (BLD._origId !== undefined && BLD._origId !== null) && !_bldDirty();
     if (saved) { printQ(BLD._origId); return; }
-    askConfirm('The printout is made from the SAVED quote, so the estimate is saved first.\n\nSave it now and print?', { title: 'Save before printing', okLabel: 'Save and print' }, function () {
+    askConfirm('The printout is made from the SAVED quote, so the quote is saved first.\n\nSave it now and print?', { title: 'Save before printing', okLabel: 'Save and print' }, function () {
       SS.saveQuote({ after: function (q) { printQ(q.id); } });
     });
   };
@@ -664,7 +674,7 @@
   SS.setReceived = function (po, ii, n) {
     var it = po.items[ii]; if (!it) return Promise.resolve();
     return Store.guard('rc:' + po.id + ':' + it.id, function () {
-      return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved', 1500); return SS.reloadPO(po.id); });
+      return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved: ' + (typeof _purItemName === 'function' ? _purItemName(it) + ', ' : '') + n + ' of ' + (+it.qty || 0) + ' received', 2200); return SS.reloadPO(po.id); });
     }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
   };
   SS.voidPO = function (po, reason) {
