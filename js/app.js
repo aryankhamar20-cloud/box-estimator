@@ -1732,7 +1732,7 @@ function rDash() {
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
       <div class="o_scorecard_value is-pos">₹${fmt(D.wonValue)}</div>
       <div class="o_scorecard_sub">
-        <span class="badge badge-success">${Safe.num(D.wonCount,0)} order${D.wonCount!==1?'s':''}</span>
+        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won quote${D.wonCount!==1?'s':''}</span>
         <span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>
       </div>
     </div>
@@ -2617,6 +2617,8 @@ function _focusAfterDialog(t) {
     var alt = host && map[host.id] ? document.querySelector(map[host.id]) : null;
     if (!alt) alt = document.getElementById('cnt');
     if (alt) alt.focus({preventScroll: true});
+    /* the opener is gone and the fallback cannot take focus: first control of the page, so the keyboard never starts again from the top */
+    if (document.activeElement === document.body || !document.activeElement) { var firstCtl = document.querySelector('#cnt button, #cnt a[href], #cnt input, #cnt select'); if (firstCtl && firstCtl.getClientRects().length) firstCtl.focus({preventScroll: true}); }
   } catch (e) { /* focus is a convenience: the dialog is closed either way */ }
 }
 function _closeMo(e) { if (e.target === document.getElementById('mo')) closeMo(); }
@@ -3182,7 +3184,7 @@ function setBomMarginAll(idx, val) {
   var raw = String(val === null || val === undefined ? '' : val).trim(), n = null;
   if (raw !== '') {
     n = +raw;
-    if (!isFinite(n) || n < 0 || n > 100) { toast('Margin % must be from 0 to 100', 'warning'); _rebuildHere(); return; }
+    if (!isFinite(n) || n < 0 || n > 100) { toast('BOM margin % must be from 0 to 100', 'warning'); _rebuildHere(); return; }
     n = round2(n);
   }
   bldSnap('Set BOM margin');
@@ -3197,7 +3199,7 @@ function setBomMargin(idx,val){
     var n=blank?null:Math.max(0,Math.min(100,+val));
     if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
-    if(!blank&&n!==+val){ _showClamped(n); toast('Margin is limited to 0-100%','warning'); }
+    if(!blank&&n!==+val){ _showClamped(n); toast('BOM margin is limited to 0-100%','warning'); }
     var s2Mk=document.getElementById('s2-bom-mk');              // the box must show what is used, also after Tab/click moved the focus (QA-2)
     if(s2Mk&&idx===BLD.activeBom&&!blank&&+s2Mk.value!==n) s2Mk.value=n;
   }
@@ -3492,7 +3494,7 @@ function setQuoteMargin(val) {
   var blank = (val === '' || val === null || val === undefined || isNaN(+val));
   var n = blank ? coMarkupDefault() : Math.max(0, Math.min(100, +val));
   if (_serverMode()) n = round2(n);
-  if (!blank && n !== +val) toast('Margin is limited to 0-100%', 'warning');
+  if (!blank && n !== +val) toast('Quote margin is limited to 0-100%', 'warning');
   BLD.margin = n;
   (BLD.boms || []).forEach(function (b) { b.margin = null; });
   var el = document.getElementById('s1-margin'); if (el && +el.value !== n) el.value = n;
@@ -3567,7 +3569,7 @@ function onRowMargin(id, val) {
   var raw = String(val === null || val === undefined ? '' : val).trim();
   if (raw === '') { resetRowSell(id); return; }
   var mk = round2(+raw);
-  if (!isFinite(mk) || mk < 0 || mk > 1000) { toast('Margin % must be from 0 to 1000', 'warning'); _rebuildHere(); return; }
+  if (!isFinite(mk) || mk < 0 || mk > 1000) { toast('Row margin % must be from 0 to 1000', 'warning'); _rebuildHere(); return; }
   if (it.mr === mk) return;
   bldSnap('Set row margin');
   it.mr = mk; delete it.mrClear;
@@ -3663,7 +3665,7 @@ function rStep1(){
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
           (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' cost</div>':'')+
           '<div class="tc-actions">'+
-            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Added':'+ Add to Quote')+'</button>'+
+            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to Quote')+'</button>'+
             '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
             (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
           '</div>'+
@@ -3729,7 +3731,7 @@ function _s1AddBomDo(t, tmplId){
   BLD.activeBom=BLD.boms.length-1;
   BLD.step=1; // Stay on select template to allow adding more
   go('build');
-  toast(t.n+' added \u2014 '+BLD.boms.length+' BOM(s)');
+  toast(t.n+' added \u2014 '+BLD.boms.length+(BLD.boms.length===1?' BOM':' BOMs')+' in quote');
 }
 
 function s1Preview(tmplId){
@@ -3772,8 +3774,8 @@ function s1Preview(tmplId){
 function _qnoAttrs() {
   if (!_serverMode()) return '';
   var saved = BLD._origId !== undefined && BLD._origId !== null;
-  if (saved || !_userCan('sales_admin')) return ' readonly placeholder="Auto (set when saved)" title="The number is given by the server when the quote is saved"';
-  return ' placeholder="Auto (set when saved)" maxlength="40" title="Leave empty for the next number. A typed number never moves the counter."';
+  if (saved || !_userCan('sales_admin')) return ' readonly placeholder="Auto" title="Auto: the number is given by the server when the quote is saved"';
+  return ' placeholder="Auto" maxlength="40" title="Leave empty for the next number. A typed number never moves the counter."';
 }
 function focusZeroRate() {
   var el = Array.prototype.filter.call(document.querySelectorAll('input.bom-rate-in'), function (i) { return !(+i.value > 0); })[0];
@@ -6546,7 +6548,7 @@ function renderNotes(q) {
   var title = document.getElementById('qnotes-title');
   if (title) title.textContent = q.qno + ' — Notes';
   var ta = document.getElementById('note-text');     // unsent text belongs to one quote: never carry it to another
-  if (ta && ta.dataset && ta.dataset.qid !== String(q.id)) { ta.value = ''; ta.dataset.qid = String(q.id); }
+  if (ta && ta.dataset && ta.dataset.qid !== String(q.id)) { ta.value = ''; ta.dataset.qid = String(q.id); _noteCount(); }
   var notes = q.notes || [];
   if (!notes.length) {
     body.innerHTML = '<div class="tx-sm tx-m tx-c p4">No notes yet.<br>Add the first note below.</div>';
@@ -6574,16 +6576,22 @@ function deleteNote(idx) {
   persistDB();
   renderNotes(q);
 }
+/* the note box holds 2000 characters: show how many are left */
+function _noteCount() {
+  var ta = document.getElementById('note-text'), c = document.getElementById('note-count');
+  if (ta && c) c.textContent = (2000 - ta.value.length) + ' characters left';
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('input', function (e) { if (e.target && e.target.id === 'note-text') _noteCount(); });
 function addNote() {
   var ta = document.getElementById('note-text');
   if (!ta || !ta.value.trim() || !_notesQid) return;
   var q = _byId(DB.quotes,_notesQid);
   if (!q) return;
-  if (_serverMode()) { var _nt = ta.value.trim().slice(0, 2000); ta.value = ''; SrvSales.addNote(q, _nt); return; }
+  if (_serverMode()) { var _nt = ta.value.trim().slice(0, 2000); ta.value = ''; _noteCount(); SrvSales.addNote(q, _nt); return; }
   q.notes = q.notes || [];
   q.notes.unshift({text: ta.value.trim(), ts: new Date().toISOString(), author: _userName()});
   q.updatedAt = _nowIso();
-  ta.value = '';
+  ta.value = ''; _noteCount();
   persistDB();
   renderNotes(q);
   log('Note added to ' + q.qno);

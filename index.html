@@ -176,7 +176,8 @@
   </div>
   <div id="qnotes-body"></div>
   <div class="qnotes-input">
-    <textarea id="note-text" aria-label="Add a note" placeholder="Add a note&hellip;" rows="3"></textarea>
+    <textarea id="note-text" aria-label="Add a note" placeholder="Add a note&hellip;" rows="3" maxlength="2000"></textarea>
+    <div id="note-count" class="tx-xs tx-m" aria-live="polite">2000 characters left</div>
     <button type="button" class="btn btn-primary" onclick="addNote()">Add Note</button>
   </div>
 </aside>
