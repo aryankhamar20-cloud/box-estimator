@@ -1,0 +1,32 @@
+/* Box Estimator: the bulk bar and the tick boxes of the lists (js/bulk.js). Hub look, tokens only (css/hub-skin-tokens.css).
+   Loaded after css/hub-skin.css. Bar: 44px high, buttons 36px (44px on a phone), never over the table header (it sits in the page flow above the table). */
+#cnt .bulk-host { margin: 0 0 12px; }
+#cnt .bulk-host:not(:has(.bulk-bar)) { margin: 0; }
+#cnt .bulk-bar { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; min-height: 44px; padding: 4px 12px;
+  background: var(--hs-accent-fill); border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); color: var(--hs-label); font-size: var(--hs-fs-body); line-height: var(--hs-lh-body); }
+#cnt .bulk-n { font-weight: 600; white-space: nowrap; }
+#cnt .bulk-hid { font-size: var(--hs-fs-cap); color: var(--hs-label2); }
+#cnt .bulk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-end: auto; }
+#cnt .bulk-bar .btn { min-height: 36px; height: 36px; padding-block: 0; white-space: nowrap; }
+
+/* the tick box column */
+#cnt table th.bulk-th, #cnt table td.bulk-ck-td { width: 38px; min-width: 38px; padding-inline: 6px; text-align: center; vertical-align: middle; }
+#cnt .bulk-ck { width: 22px; height: 22px; margin: 0; cursor: pointer; vertical-align: middle; }
+#cnt tr.bulk-sel > td, #cnt tr.bulk-sel > th { background: var(--hs-accent-fill); }
+#cnt .bulk-ph { display: none; }
+
+/* the window of an action */
+.bulk-dlg .bulk-line { margin: 0 0 10px; font-size: var(--hs-fs-body); }
+.bulk-dlg .bulk-sel-fld { width: 100%; }
+.bulk-dlg .bulk-prev { margin-top: 14px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--hs-sep); border-radius: var(--hs-r1); }
+.bulk-dlg .bulk-prev .bulk-line:last-child { margin-bottom: 0; }
+.bulk-dlg .bulk-skip { color: var(--hs-label2); }
+.bulk-fails { margin: 8px 0 0; padding-inline-start: 20px; }
+
+@media (max-width: 767.98px) {
+  #cnt .bulk-bar { padding: 8px 12px; }
+  #cnt .bulk-acts { width: 100%; margin-inline-end: 0; }
+  #cnt .bulk-bar .btn { height: auto; min-height: 44px; }
+  #cnt .bulk-ck { width: 26px; height: 26px; }
+  #cnt .bulk-ph { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 0 8px; padding-inline: 4px; font-size: var(--hs-fs-body); }
+}

@@ -122,6 +122,7 @@ function makeEnv(opts) {
   run(read('js/masters.js'), 'masters.js');
   run(read('js/customers.js'), 'customers.js');
   run(read('js/pricelist.js'), 'pricelist.js');
+  if (opts.bulk) run(read('js/bulk.js'), 'bulk.js');           // tests/bulk.test.js: the bulk bar is not part of the other tests' pages
   if (opts.after) run(opts.after, 'after');
 
   return {

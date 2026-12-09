@@ -163,6 +163,7 @@ function resetPageState() {
   if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; qDue=''; }
   if (typeof qShowVoid!=='undefined') qShowVoid=false;
   if (typeof purSearch!=='undefined') { purSearch=''; purFilter='all'; purShowVoid=false; }
+  if (typeof bulkClearAll==='function') bulkClearAll();
 }
 /* A dialog, the notes panel or a search overlay belongs to the company / user that opened it: close them before either changes. */
 function _closeOverlays() {
@@ -1438,11 +1439,8 @@ function _headerActs(pg) {
     var addProd = _tb('btn btn-primary','openPriceLines()','product','Add Product');
     if (typeof _plPrmOn === 'function' && _plPrmOn()) return addProd;
     var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('prices')",'Export Prices (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
-    var shown = 0, all = 0;
-    if (typeof _plSel !== 'undefined' && _plSel.size && _plView === 'list') { all = _plSel.size; shown = visibleProducts().filter(function (p) { return _plSel.has(p.id); }).length; }
-    var picked = shown > 0 ? [['', shown + ' selected' + (shown < all ? ' (' + (all - shown) + ' hidden by the filters are not changed)' : '')],
-      ['plBulkSetPrice()','Set price'], ['plBulkExport()','Export selection'], ['plBulkClearPrices()','Clear prices'], ['plDeselect()','Deselect'], ['', 'All products']] : [];
-    return addProd + _qa(picked.concat([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']], more), shown) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
+    /* the selection actions (Set price, Clear prices, Frequent, Category, Hide / Show, Export) are the bulk bar above the table (js/bulk.js) */
+    return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
   if (pg === 'masters') {
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
@@ -1467,6 +1465,7 @@ function go(pg) {
   if (!_osbFiring) { clearTimeout(_osbTimer); _osbKeep = null; }   // a pending search redraw must not pull the user back to the old page
   var _prevPage = PAGE;
   if (_prevPage !== pg) _lhOpen = '';
+  if (_prevPage !== pg && typeof bulkLeave === 'function') bulkLeave(_prevPage);        // rows ticked on the page we leave are not ticked when we come back
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
@@ -1502,6 +1501,7 @@ function go(pg) {
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
   _afterRender(pg);
+  if (typeof bulkAfterRender === 'function') bulkAfterRender();                          // the bulk bar and the select-all box follow the ticked rows
   if (_prevPage !== pg && !_osbFiring && typeof SrvSales !== 'undefined' && SrvSales.on()) setTimeout(function(){ SrvSales.enter(pg); }, 0);   // another person's work shows up
 
   var _ta = document.getElementById('tbar-acts');
@@ -1905,15 +1905,14 @@ function _ensureCounters() {
 function _nowIso() { return new Date().toISOString(); }
 function _userName() { return (CURRENT_USER && CURRENT_USER.name) || 'You'; }
 
-function rQuotes() {
-  var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
+var _Q_PSZ = 25;                                                   // quotes per page
+function _qDue(q) { if (_quoteIsClosed(q)) return ''; var d = quoteExpireDays(q); return d === null ? '' : d < 0 ? 'expired' : SalesUtils.isExpiringSoon(d, 7) ? 'soon' : ''; }
+/* the quotes the list shows for the current stage, search, due filter and sort (all pages): the list and the bulk bar (js/bulk.js) use the same function, so nothing acts on a row the filters hide */
+function _qList() {
   var f = (qFilter === 'all' || STATUSES.indexOf(qFilter) >= 0) ? qFilter : 'all';
   var _qs = String(qSearch || '').toLowerCase().trim();
-  var _qPSz = 25;
-  var voidCount = DB.quotes.filter(function(q){return q.status==='void';}).length;
   var visible = DB.quotes.filter(function(q){ return qShowVoid || q.status !== 'void'; });
-  var due = function(q){ if (_quoteIsClosed(q)) return ''; var d = quoteExpireDays(q); return d === null ? '' : d < 0 ? 'expired' : SalesUtils.isExpiringSoon(d, 7) ? 'soon' : ''; };
-  var nExp = DB.quotes.filter(function(q){ return due(q)==='expired'; }).length, nSoon = DB.quotes.filter(function(q){ return due(q)==='soon'; }).length;
+  var due = _qDue;
   var list = visible.filter(function(q){ return f==='all' || q.status===f; })
     .filter(function(q){ return !qDue || due(q)===qDue; })
     .filter(function(q){
@@ -1929,9 +1928,22 @@ function rQuotes() {
       return qSortDir * c;
     });
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
+  return list;
+}
+function rQuotes() {
+  var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
+  var f = (qFilter === 'all' || STATUSES.indexOf(qFilter) >= 0) ? qFilter : 'all';
+  var _qs = String(qSearch || '').toLowerCase().trim();
+  var _qPSz = _Q_PSZ;
+  var voidCount = DB.quotes.filter(function(q){return q.status==='void';}).length;
+  var visible = DB.quotes.filter(function(q){ return qShowVoid || q.status !== 'void'; });
+  var due = _qDue;
+  var nExp = DB.quotes.filter(function(q){ return due(q)==='expired'; }).length, nSoon = DB.quotes.filter(function(q){ return due(q)==='soon'; }).length;
+  var list = _qList();
   var totV = list.reduce(function(s,q){return s+(q.status==='void'?0:SalesUtils.quotePayable(q));},0);
   var totalPages = Math.max(1,Math.ceil(list.length/_qPSz));
   qPage = Math.max(0, Math.min(qPage, totalPages-1));
+  if (typeof bulkPageGuard === 'function') bulkPageGuard('quotes', qPage);          // a ticked row stays on its page: another page starts with nothing ticked
   var pageList = list.slice(qPage*_qPSz, (qPage+1)*_qPSz);
   // sortable header: a real button inside the th, aria-sort on the th (Q4-6); the arrow is drawn by CSS (no glyph)
   var sortTh = function(col, label, cls){
@@ -1976,7 +1988,8 @@ function rQuotes() {
     if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'text-danger'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
     var cu = String(q.customer||'—'), ti = String(q.title||'');
     // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(q, pageList[qi-1], viewCost?9:8, list) : '') + '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(q, pageList[qi-1], (viewCost?9:8) + (typeof bulkOn === 'function' && bulkOn('quotes') ? 1 : 0), list) : '') + '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
+      (typeof bulkRowCk === 'function' ? bulkRowCk('quotes', q.id, q.qno) : '')+
       '<td class="cr-no"><span class="mono fw6 text-primary'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
       '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(q.project||'')+'">'+esc(q.project||'')+'</div></td>'+
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
@@ -2003,8 +2016,10 @@ function rQuotes() {
       ((f!=='all'||_qs||qDue)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';go(\'quotes\')">Clear filters</button> ':'')+
       '<button class="btn btn-secondary mt3" onclick="newQuote()">+ New Estimate</button>'+
     '</div>' :
+  (typeof bulkHost === 'function' ? bulkHost('quotes') : '')+
   '<div class="rt-wrap"><table class="cards fixed q-table o_list_table">'+
     '<thead><tr>'+
+      (typeof bulkHead === 'function' ? bulkHead('quotes') : '')+
       sortTh('qno','Quote #','w105')+
       sortTh('customer','Customer','w190')+
       '<th scope="col" class="cr-ti">Title</th>'+
@@ -2026,20 +2041,30 @@ function rQuotes() {
 }
 
 
+/* why this quote cannot get this status ('' = it can). One rule for the status list of a row and for the bulk change (js/bulk.js). */
+function _qStRefuse(q, st) {
+  if (EDITABLE_STATUSES.indexOf(st) >= 0 && EDITABLE_STATUSES.indexOf(q.status) >= 0) return '';
+  return q.status === 'void' ? 'it is void' : 'use Void quote for that change';
+}
+/* the local change of one quote's status: the status, the won date, the time stamp and the Activity log entry (the bulk change calls this for each quote) */
+function _qStApply(q, st) {
+  var oldSt = q.status;
+  q.status = st;
+  if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
+  q.updatedAt = _nowIso();
+  log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
+}
 function updQSt(id, st) {
   if (!_needSalesAdmin()) { go('quotes'); return; }
   var q = _byId(DB.quotes, id); if (!q) return;
   st = SalesUtils.normStatus(st);
-  if (EDITABLE_STATUSES.indexOf(st) < 0 || EDITABLE_STATUSES.indexOf(q.status) < 0) {
+  if (_qStRefuse(q, st)) {
     toast('Use Void quote for that change', 'warning'); go('quotes'); return;
   }
   var oldSt = q.status;
   if (oldSt === st) return;
   if (_serverMode()) { SrvSales.setStatus(id, st); return; }
-  q.status = st;
-  if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
-  q.updatedAt = _nowIso();
-  log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
+  _qStApply(q, st);
   if (st === 'won') toast(q.qno + ' marked won — make the product order from the quote row', 3500, 'success');
   else if (st === 'lost') toast(q.qno + ' marked lost', 2800);
   else toast(q.qno + ': ' + st);
@@ -5977,25 +6002,26 @@ function _loadFailed() {
     '<div class="o_nocontent_help">Nothing is lost: it is on the server. Check the internet connection, then try again.</div>' +
     '<button type="button" class="btn btn-primary mt3" onclick="SrvSales.retryLoad()">Retry</button></div>';
 }
-function exportQuotesCSV() {
+function exportQuotesCSV(only) {
+  var sel = Array.isArray(only) ? only : null, src = sel || DB.quotes, nm = 'MY_SOLAR_Quotes_' + (sel ? 'selection_' : '');   // sel = the rows ticked in the bulk bar
   /* server mode: the list rows carry no cost, subtotal, tax or project columns, so ask the server for the full file */
-  if (_serverMode() && window.ExportSrv && ExportSrv.canExport()) { ExportSrv.run('quotes'); return; }
+  if (!sel && _serverMode() && window.ExportSrv && ExportSrv.canExport()) { ExportSrv.run('quotes'); return; }
   var cost = _canViewCost();
-  if (_serverMode() && !cost) {      // a list row has no subtotal, taxable or BOM count: only the figures it holds go into the file, never zeros
-    downloadCSV('MY_SOLAR_Quotes_'+today()+'.csv', [['Quote No','Customer','Project','Site','Date','Status','Freight','Discount','GST','Payable','Saved At']].concat(DB.quotes.map(function(q){
+  if (_serverMode() && (!cost || sel)) {      // a list row has no subtotal, taxable or BOM count: only the figures it holds go into the file, never zeros
+    downloadCSV(nm+today()+'.csv', [['Quote No','Customer','Project','Site','Date','Status','Freight','Discount','GST','Payable','Saved At']].concat(src.map(function(q){
       return [q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||'', q.freight||0, q.discAmt||0, q.gstAmt||0, SalesUtils.quotePayable(q), q.savedAt||''];
     })));
-    toast('Exported '+DB.quotes.length+' quotes'); return;
+    toast('Exported '+src.length+' quote'+(src.length===1?'':'s')); return;
   }
   /* every money column on its own: subtotal, freight, other, discount, taxable, GST, round-off, payable (QA 2, Q2-L13) */
   var head = ['Quote No','Customer','Project','Site','Date','Status'].concat(cost?['Cost']:[]).concat(SalesUtils.QUOTE_CSV_MONEY).concat(cost?['Margin%']:[]).concat(['Saved At','BOMs','Void reason']);
   var rows = [head];
-  DB.quotes.forEach(function(q){
+  src.forEach(function(q){
     rows.push([q.qno, q.customer||'', q.project||'', q.site||'', q.date||'', q.status||''].concat(cost?[q.cost||0]:[])
       .concat(SalesUtils.quoteCsvMoney(q, SalesUtils.quotePayable(q))).concat(cost?[q.margin||0]:[]).concat([q.savedAt||'', (q.boms ? q.boms.length : (q.nBoms||0)), q.voidReason||'']));
   });
-  downloadCSV('MY_SOLAR_Quotes_'+today()+'.csv', rows);
-  toast('Exported '+DB.quotes.length+' quotes');
+  downloadCSV(nm+today()+'.csv', rows);
+  toast('Exported '+src.length+' quote'+(src.length===1?'':'s'));
 }
 
 function exportPurchaseCSV() {

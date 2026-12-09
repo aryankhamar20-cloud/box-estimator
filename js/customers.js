@@ -74,13 +74,16 @@ function _custActs(c) {
   }
   return acts;
 }
+/* columns of the list: the tick box column is there when the role has a bulk action (js/bulk.js) */
+function _custCs() { return typeof bulkOn === 'function' && bulkOn('cust') ? 9 : 8; }
 function _custRows() {
   var list = _custList();
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var html = list.map(function (c, ci) {
     var qcnt = _qN(c), docCnt = _docN(c), id = Safe.esc(c.id);
     var typeTag = c.type ? '<span class="badge badge-info">' + Safe.esc(c.type) + '</span>' : '';
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(c, list[ci - 1], 8, list) : '') + '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(c, list[ci - 1], _custCs(), list) : '') + '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
+      (typeof bulkRowCk === 'function' ? bulkRowCk('cust', c.id, c.name, '', true) : '') +
       '<td class="cc-nm"><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="badge badge-secondary tx-cap">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
       '<td class="cust-phone cc-ph">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="cust-meta cc-ct">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
@@ -91,9 +94,9 @@ function _custRows() {
       '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
-  if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty" role="status"><div class="empty-title">Loading customers...</div></div></td></tr>'), count: 0 };
-  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
-  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="8" style="padding:0"><div class="empty"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
+  if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="status"><div class="empty-title">Loading customers...</div></div></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
+  return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
     (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</div></td></tr>'), count: list.length };
 }
 /* sortable header (button in th + aria-sort); Rating starts with the best customers first */
@@ -130,7 +133,7 @@ function rCustomers() {
     lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
     lhWarn([{ label: 'No phone number', n: noPhone, on: custTypeFilter === '_nophone', code: "custToggleNoPhone()" }]));
   var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
+  return '<div class="mod-wrap">' + kpi + toolbar + (typeof bulkHost === 'function' ? bulkHost('cust') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('cust') : '') + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
@@ -145,6 +148,7 @@ function custFilterInput(v) {
   _timer('cust', function () {
     var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count');
     if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = _custCountText(r.count);
+    if (typeof bulkSync === 'function') bulkSync('cust');
     /* server mode, only part of the customers loaded: the server searches the rest and what it finds joins the list */
     if (_srvCust() && SrvCustomers.partial() && custSearch.trim()) {
       var asked = custSearch;
@@ -152,6 +156,7 @@ function custFilterInput(v) {
         if (!added || asked !== custSearch || typeof PAGE !== 'string' || PAGE !== 'customers') return;
         var r2 = _custRows(), b2 = document.getElementById('cust-body'), c2 = document.getElementById('cust-count');
         if (b2) b2.innerHTML = Safe.esc(r2.html); if (c2) c2.textContent = _custCountText(r2.count);
+        if (typeof bulkSync === 'function') bulkSync('cust');
       }, function () { /* the Store already told the person */ });
     }
   });
@@ -537,6 +542,7 @@ function _custListRefresh() {
   _custKeepDocs();
   if (typeof PAGE !== 'string' || PAGE !== 'customers') return;
   var r = _custRows(), b = document.getElementById('cust-body'); if (b) b.innerHTML = Safe.esc(r.html);
+  if (typeof bulkSync === 'function') bulkSync('cust');
 }
 function _srvDocAdd() {
   var w = _cw; if (!w || !w.id || _cwDocsBusy) return;
@@ -711,11 +717,11 @@ function _srvExport() {
   }, function () { /* the Store showed the error */ });
 }
 function exportCustomersCSV() { if (_srvCust()) { _srvExport(); return; } if (!_need('edit_masters')) return; _custExportRun(); }
-function _custExportRun() {
+function _custExportRun(only) {          // only = the rows ticked in the bulk bar; nothing = every customer
   var rows = [['Name', 'Firm', 'Type', 'Phone', 'Phone2', 'Email', 'Website', 'Address', 'City', 'State', 'PIN', 'Country', 'GSTIN', 'GST Type', 'PAN', 'Payment Terms', 'Credit Limit', 'Rating', 'Priority', 'Lead Source', 'Salesperson', 'Tags', 'Bank', 'IFSC', 'Bank Name', 'Notes', 'Documents', 'Archived', 'Quotes', 'Created']];
-  DB.customers.forEach(function (c) {
+  (Array.isArray(only) ? only : DB.customers).forEach(function (c) {
     rows.push([c.name, c.firm || '', c.type || '', c.phone || '', c.phone2 || '', c.email || '', c.website || '', c.address || '', c.city || '', c.state || '', c.pin || '', c.country || 'India', c.gstin || '', c.gstType || '', c.pan || '', c.payTerms || '', c.creditLimit || '', c.rating || '', c.priority || '', c.source || '', c.salesperson || '', (c.tags || []).join(';'), c.bank || '', c.ifsc || '', c.bankName || '', c.notes || '', _docN(c), c.archived ? 'Yes' : '', _qN(c), c.createdAt || '']);
   });
-  downloadCSV('Customers_' + today() + '.csv', rows);
-  toast('Customers exported');
+  downloadCSV('Customers_' + (Array.isArray(only) ? 'selection_' : '') + today() + '.csv', rows);
+  toast(Array.isArray(only) ? only.length + ' customer' + (only.length === 1 ? '' : 's') + ' exported' : 'Customers exported');
 }

@@ -130,13 +130,14 @@ function plRefresh() {
     (DB.pricelists.some(function (pl) { return pl.status === 'archived'; }) ? '<button type="button" class="btn btn-secondary" onclick="plToggleArch()">' + (_plShowArch ? 'Hide archived' : 'Show archived (' + Safe.num(DB.pricelists.filter(function (pl) { return pl.status === 'archived'; }).length) + ')') + '</button>' : '') +
     '</div>';
   _plHeadRefresh(DB.products.length - priced);
-  body.innerHTML = '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
+  body.innerHTML = (_plView === 'list' && typeof bulkHost === 'function' ? bulkHost('pl') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
     '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
     (_plView === 'pivot' ? '<label class="pl-fed"><input type="checkbox"' + (_plFed ? ' checked' : '') + ' onchange="plFed(this.checked)"> Only filled prices</label>' : '') +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span></div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
     (list.length ? '' : '<div class="empty"><div class="empty-title">' + (DB.products.length ? 'No products match' : 'No products yet') + '</div></div>') + '</div></div>' +
     '<div class="tx-xs tx-m" style="padding:8px 0;text-align:right">' + Safe.esc(fmtDate(today())) + ' · all prices ₹ per unit, ex-GST' + (_plView === 'list' ? ' · pick a brand to edit prices inline' : '') + '</div>';
+  if (typeof bulkSync === 'function') bulkSync('pl');
 }
 function plToggleArch() { _plShowArch = !_plShowArch; plRefresh(); }
 /* customer pricelist dialog: the chosen customer's own list becomes the base, otherwise the base the dialog opened with */
@@ -191,7 +192,6 @@ function plRowClick(e) {
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', plRowClick);
 function _plListHtml(list, brand) {
-  var allSel = list.length > 0 && list.every(function (p) { return _plSel.has(p.id); });
   var brandName = brand ? (gB(brand) || {}).n : '';
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var shownList = list.length > _plLimit ? list.slice(0, _plLimit) : list;
@@ -202,7 +202,7 @@ function _plListHtml(list, brand) {
       : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 8 : 10) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
-      '<td class="pl-ck" style="text-align:center"><input type="checkbox" class="form-check-input" ' + (sel ? 'checked' : '') + ' aria-label="Select ' + Safe.esc(p.n) + '" data-id="' + id + '" onchange="plToggleSel(this.dataset.id,this.checked)"></td>' +
+      (typeof bulkRowCk === 'function' ? bulkRowCk('pl', p.id, p.n, 'pl-ck') : '') +
       '<td class="pl-nm">' + _plName(p) + (p.on === 0 ? ' <span class="badge badge-secondary tx-cap">inactive</span>' : '') + '</td>' +
       '<td class="pl-ct">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
       '<td class="pl-sp tx-xs tx-m" title="' + Safe.esc(spec) + '">' + Safe.esc(spec || '—') + '</td>' +
@@ -213,7 +213,7 @@ function _plListHtml(list, brand) {
       (fq ? '<td class="pl-fq td-c" data-l="Frequent"><input type="checkbox" class="form-check-input prm-freq"' + (p.price_volatile ? ' checked' : '') + (!mayMark || (_srv() && p.price_volatile === undefined) ? ' disabled' : '') + ' data-p="' + id + '" aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" title="Price changes often: show it on the Dashboard" onchange="prmFreqSet(this)">' + (typeof _prmFreqNote === 'function' ? _prmFreqNote(p) : '') + '</td>' : '') +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openAddProductMo', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
-  return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +
+  return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('pl') : '') +
     _plTh('n', 'Product') + _plTh('cat', 'Category') + '<th scope="col">Technical Specification</th><th scope="col">Unit</th>' +
     _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹', 'tx-r') + (!brand ? _plTh('min', 'Min ₹', 'tx-r') + _plTh('max', 'Max ₹', 'tx-r') : '') + '<th scope="col">Coverage</th>' + (fq ? '<th scope="col" class="tx-c">Frequent</th>' : '') + '<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table>' + _plMoreHtml(shownList.length, list.length);
 }
@@ -266,9 +266,7 @@ function plSort(col) {
   plRefresh();
   setTimeout(function () { var b = document.querySelector('#pl-body button.th-sort[data-col="' + col + '"]'); if (b && b.focus) b.focus(); }, 0);   // the header is redrawn: give the focus back
 }
-function plToggleSel(pid, on) { if (on) _plSel.add(pid); else _plSel.delete(pid); plRefresh(); }
-function plToggleAll(on) { visibleProducts().forEach(function (p) { if (on) _plSel.add(p.id); else _plSel.delete(p.id); }); plRefresh(); }
-function plDeselect() { _plSel = new Set(); plRefresh(); }
+/* ticking rows, select-all, the bulk bar and its actions: js/bulk.js (key 'pl'); Set price, Clear prices and Export selection stay below */
 /* the cell being typed in shows the plain number, a cell at rest shows it grouped the Indian way; the stored price is a plain number */
 function plFocus(el) { var v = DB.prices[SU.priceKey(el.dataset.b, el.dataset.p)]; if (v !== undefined) el.value = v; if (el.select) el.select(); }
 function plBlur(el) { var v = DB.prices[SU.priceKey(el.dataset.b, el.dataset.p)]; el.value = v !== undefined ? _numIN(v) : ''; }

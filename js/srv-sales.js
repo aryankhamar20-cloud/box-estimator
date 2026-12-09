@@ -504,6 +504,13 @@
   SS.sellRate = function (bid, pid) { var m = (typeof DB !== 'undefined' && DB.sellPrices) || null; return m && Object.prototype.hasOwnProperty.call(m, bid + '_' + pid) ? m[bid + '_' + pid] : undefined; };
 
   /* ---- status, void, restore ---- */
+  /* the status call alone (no toast, no redraw): resolves the updated quote, rejects with the Store error. The bulk change (js/bulk.js) calls it for each quote. */
+  SS.statusCall = function (id, st) {
+    var q = _byId(DB.quotes, id); if (!q) return Promise.reject(new Error('This quote is no longer in the list.'));
+    return Store.guard('qs:' + id, function () {
+      return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) { return SS.putQuote(raw); });
+    });
+  };
   SS.setStatus = function (id, st) {
     var q = _byId(DB.quotes, id); if (!q) return Promise.resolve();
     var old = q.status;
