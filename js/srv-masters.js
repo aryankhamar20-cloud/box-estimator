@@ -589,6 +589,16 @@
     if (!p) return Promise.reject(new Error('This product is no longer in the list.'));
     return Store.guard('prod:' + id, function () { return prodEditWork(p, field, nv, false); });
   };
+  /* change one field of a template (the group, the active flag) with the same save as the template window: the lines are sent as they are in the cache.
+     Resolves the template, rejects with the Store error (the bulk change of js/bulk.js reports the reason itself). patch = {cat} or {_active} */
+  MS.templateEditQuiet = function (id, patch) {
+    var t = find(DB.boms, id);
+    if (!t) return Promise.reject(new Error('This template is no longer in the list.'));
+    return Store.guard('tmpl:' + id, function () {
+      var v = Object.assign({ n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: t.items, _active: t._active }, patch);
+      return (patch.cat ? MS.ensureListItem('group', patch.cat) : Promise.resolve(null)).then(function () { return MS.saveTemplateRaw(t, v); });
+    });
+  };
   /* create or update a product (+ its brand prices). v = {n, cat, spec, size, unit}; prices = [[brandId, number|null]] */
   MS.saveProduct = function (p, v, prices) {
     var created = null, stage = 'product';

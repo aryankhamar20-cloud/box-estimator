@@ -469,8 +469,8 @@ function rMasters() {
     lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span><div class="nav-tabs lh-tabs" role="tablist" aria-label="Masters sections">' + th + '</div>');   // the sections are the view buttons, last in the title line
 }
 function switchMTab(t) { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = t; go('masters'); }          // ticked brands / products belong to the tab they were ticked on
-function openBomTemplates() { if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
-function openMasterTable() { if (mTab === 'boms') mTab = 'brands'; go('masters'); }
+function openBomTemplates() { if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
+function openMasterTable() { if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab === 'boms') mTab = 'brands'; go('masters'); }
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;
@@ -602,7 +602,7 @@ function rMBrands() {
 function mFilterInput(which, val) {
   if (which === 'brand') { brandSearch = val; _timer('mb', function () { var r = _brandRows(), b = document.getElementById('mb-body'), c = document.getElementById('br-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mbrands'); }); }
   else if (which === 'prod') { prodSearch = val; prodLimit = PROD_PAGE; _timer('mp', function () { var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count'); if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mprods'); }); }
-  else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); }); }
+  else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); if (typeof bulkSync === 'function') bulkSync('boms'); }); }
 }
 function mClearFilters(which) { if (which === 'brand') { brandCatFilter = ''; brandNoPrice = false; } else { prodCatFilter = ''; prodNoPrice = false; prodLimit = PROD_PAGE; } go('masters'); }
 function mToggleNoPrice(which) { if (which === 'brand') brandNoPrice = !brandNoPrice; else if (which === 'bom') bomNoPrice = !bomNoPrice; else { prodNoPrice = !prodNoPrice; prodLimit = PROD_PAGE; } go('masters'); }
@@ -925,14 +925,15 @@ function _bomListHtml() {
   var list = _bomFiltered();
   if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<button class="btn btn-secondary mt3" onclick="bomSearch=\'\';_bomTagFilter=\'\';bomNoPrice=false;go(\'masters\')">Clear filters</button>' : '') + '</div>';
   return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' template' : ' templates') + ' · select a row to expand</div>' + _bomEntryRow() + '</div>' +
-    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = _tmplUnpriced(t);
       items.forEach(function (i) { cost += round2((+i.qty || 0) * (tmplRate(i) || 0)); });
       cost = round2(cost);
       var custom = t.custom || /^(custom_|bom_)/.test(String(t.id)), n = Safe.num(ti);
-      var main = '<tr class="bom-row" id="btr-main-' + n + '" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '"><td class="bm-ch"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></td>' +
-        '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (custom ? '<span class="bm-pill bm-custom">Custom</span>' : '') +
+      var hidden = t._active === false;
+      var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></td>' +
+        '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a template">Hidden</span>' : '') + (custom ? '<span class="bm-pill bm-custom">Custom</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + fmt(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
@@ -950,7 +951,7 @@ function _bomListHtml() {
           '<td class="bs-rt mono">' + (rate ? '₹' + fmt(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores the price matrix">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="The price matrix has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
           '<td class="bs-tt mono">' + (rate ? '₹' + fmt(rate * (+it.qty || 0)) : '—') + '</td></tr>';
       }).join('');
-      return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="7" style="padding:0"><table class="bom-sub"><thead class="sr-only"><tr><th scope="col">Component</th><th scope="col">Brand</th><th scope="col">Quantity</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead><tbody>' + sub +
+      return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="' + (typeof bulkOn === 'function' && bulkOn('boms') ? 8 : 7) + '" style="padding:0"><table class="bom-sub"><thead class="sr-only"><tr><th scope="col">Component</th><th scope="col">Brand</th><th scope="col">Quantity</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead><tbody>' + sub +
         '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + fmt(cost) + '</td></tr></tbody></table></td></tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -966,6 +967,7 @@ function rMBoms() {
   return lhTools('<input id="bom-search" class="lh-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
       (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '') +
       lhWarn([{ label: 'Templates with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
+    (typeof bulkHost === 'function' ? bulkHost('boms') : '') +
     '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
 function toggleBomRow(idx) {
