@@ -5892,12 +5892,14 @@ function showQuickRef() {
     '<div class="gr2 g3 dlg-scroll">' +
     [
       ['Dashboard',    ['Pipeline by status','Win rate calc','Recent activity','Quick-start quote']],
-      ['New Quote',    ['Quote with several boxes','Per-BOM brand select','Qty \u00d7 Rate (+ margin) = total','Print the quotation']],
+      ['New Quote',    ['Quote with several boxes','Per-BOM brand select','Qty \u00d7 Rate' + (_userCan('view_cost') ? ' (+ margin)' : '') + ' = total','Print the quotation']],
       ['Price List',   ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
       ['Quotes',       ['Draft\u2192Sent\u2192Won','Text + status filter','Print the quotation','Make a product order']],
       ['Masters',      ['Brands & products','BOM template builder','Category management','Clone & edit templates']],
       ['Company',      ['Logo upload + resize','GSTIN & bank details','Default quote terms','Click Save Profile to keep changes']],
-    ].map(function(s){
+    ].filter(function(s){      /* a person only reads about screens the role can open */
+      return s[0] === 'Price List' ? _userCan('view_cost') : s[0] === 'Masters' ? _userCan('edit_masters') : s[0] === 'Company' ? _userCan('edit_profile') : true;
+    }).map(function(s){
       return '<div class="o_card p3">' +
         '<div class="fw6 mb2">' + esc(s[0]) + '</div>' +
         '<ul class="ref-list">' +
