@@ -2275,7 +2275,7 @@ function rPurchase() {
     var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
     var open = !!purOpen[pur.id];
     return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+(open?' pur-open':'')+'">'+
-      '<div class="pur-card-hdr pur-hdr-tg" data-id="'+pid+'" onclick="purHdrClick(event,this.dataset.id)">'+
+      '<div class="pur-card-hdr pur-hdr-tg" data-id="'+pid+'">'+
         col('Quote', '<button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
         col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
         col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
@@ -2332,11 +2332,13 @@ function purToggle(id) {
   var b = card && card.querySelector ? card.querySelector('.pur-tg') : null;
   if (b) b.setAttribute('aria-expanded', purOpen[id] ? 'true' : 'false');
 }
-function purHdrClick(e, id) {
-  var t = e && e.target;
-  if (t && t.closest && t.closest('button, a, input, select, label')) return;      /* the quote link, Print PO, Void and the Items button do their own thing */
-  purToggle(id);
+/* a click on the empty part of the header does the same as the Items button (keyboard users use the button; the header itself is not a control) */
+function purHdrClick(e) {
+  var t = e && e.target, h = t && t.closest ? t.closest('.pur-hdr-tg') : null;
+  if (!h || t.closest('button, a, input, select, label')) return;
+  purToggle(h.getAttribute('data-id'));
 }
+try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', purHdrClick); } catch (e) { /* ignore */ }
 
 /* "Quote changed" flag: admin / manager confirm they checked the list against the changed quote (Fix-A follow-up, CEO decision). */
 function markPoReviewed(id) {
