@@ -77,12 +77,12 @@ return function (Router $r): void {
         // price_volatile: cost roles only. Until its SQL is applied the reads are sent once more without it.
         $plain = $reads['products'][1]['select'];
         if ($cost) {
-            $reads['products'][1]['select'] = $plain . ',price_volatile';
+            $reads['products'][1]['select'] = $plain . ',price_volatile,volatile_brand_ids';
         }
         try {
             $more = Supabase::selectManyAll($reads, $token);
         } catch (DatabaseError $e) {
-            if (!$cost || !Supabase::isMissing($e, 'price_volatile')) {
+            if (!$cost || (!Supabase::isMissing($e, 'price_volatile') && !Supabase::isMissing($e, 'volatile_brand_ids'))) {
                 throw $e;
             }
             $reads['products'][1]['select'] = $plain;

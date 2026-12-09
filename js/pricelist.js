@@ -106,7 +106,7 @@ function _plWarnHtml(n) {            // n = products with no price, when the cal
 function _plStale(p) {
   if (!p.price_volatile || !_srv()) return false;
   var info = _prmLatest(); if (!info.known) return false;
-  return aB().some(function (b) { var k = SU.priceKey(b.id, p.id); return DB.prices[k] !== undefined && !info.today[k]; });
+  return aB().some(function (b) { var k = SU.priceKey(b.id, p.id); return _prmFreqBrand(p, b.id) && DB.prices[k] !== undefined && !info.today[k]; });
 }
 function plToggleStale() { _plWarn = _plWarn === 'stale' ? '' : 'stale'; _plLimit = PL_PAGE; plRefresh(); }
 function plToggleWarn() { _plWarn = _plWarn ? '' : 'unpriced'; _plLimit = PL_PAGE; plRefresh(); }
@@ -210,7 +210,7 @@ function _plListHtml(list, brand) {
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
       '<td class="pl-cv">' + _plCoverHtml(st, brand, p.id) + '</td>' +
-      (fq ? '<td class="pl-fq td-c" data-l="Frequent"><input type="checkbox" class="form-check-input prm-freq"' + (p.price_volatile ? ' checked' : '') + (!mayMark || (_srv() && p.price_volatile === undefined) ? ' disabled' : '') + ' data-p="' + id + '" aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" title="Price changes often: show it on the Dashboard" onchange="prmFreqSet(this)"></td>' : '') +
+      (fq ? '<td class="pl-fq td-c" data-l="Frequent"><input type="checkbox" class="form-check-input prm-freq"' + (p.price_volatile ? ' checked' : '') + (!mayMark || (_srv() && p.price_volatile === undefined) ? ' disabled' : '') + ' data-p="' + id + '" aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" title="Price changes often: show it on the Dashboard" onchange="prmFreqSet(this)">' + (typeof _prmFreqNote === 'function' ? _prmFreqNote(p) : '') + '</td>' : '') +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openAddProductMo', t: 'Edit' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr><th scope="col" style="width:28px;text-align:center"><input type="checkbox" class="form-check-input" ' + (allSel ? 'checked' : '') + ' aria-label="Select all shown rows" onchange="plToggleAll(this.checked)" title="Select all shown rows"></th>' +

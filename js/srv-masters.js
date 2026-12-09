@@ -92,7 +92,8 @@
     var o = into || {};
     o.id = sid(row.id); o.n = row.name; o.cat = catName(row.category_id); o.spec = row.spec || ''; o.size = row.size || ''; o.unit = unitName(row.unit_id); o.on = row.is_active === false ? 0 : 1;
     o._v = row.updated_at; o._code = row.code || ''; o._so = row.sort_order | 0;
-    if (row.price_volatile !== undefined) o.price_volatile = row.price_volatile === true; else delete o.price_volatile;      /* "frequent price", cost roles only (js/price-manager.js) */
+    if (row.price_volatile !== undefined) o.price_volatile = row.price_volatile === true; else delete o.price_volatile;
+    if (Array.isArray(row.volatile_brand_ids)) o.vbrands = row.volatile_brand_ids.map(sid); else delete o.vbrands;      /* which brands change price often; empty = every brand */      /* "frequent price", cost roles only (js/price-manager.js) */
     return o;
   }
   function tagsFrom(t) { return Array.isArray(t) ? t.map(String) : (typeof t === 'string' && t ? t.split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean) : []); }

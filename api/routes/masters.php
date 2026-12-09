@@ -127,7 +127,7 @@ return function (Router $r): void {
 
     // ── Products ─────────────────────────────────────────────────────────────
     $productCols = 'id,code,name,category_id,spec,size,unit_id,is_active,sort_order,updated_at';
-    $productAllowed = ['code', 'name', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order', 'price_volatile'];
+    $productAllowed = ['code', 'name', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order', 'price_volatile', 'volatile_brand_ids'];
     $productBody = static function (array $body, bool $full): array {
         $set = [];
         if ($full || array_key_exists('name', $body)) { $set['name'] = V::name($body['name'] ?? null, 'Product name', 160); }
@@ -139,17 +139,18 @@ return function (Router $r): void {
         if (array_key_exists('is_active', $body))     { $set['is_active'] = V::bool($body['is_active'], 'Active'); }
         if (array_key_exists('sort_order', $body))    { $set['sort_order'] = V::int($body['sort_order'], 0, 9999, 'Order'); }
         if (array_key_exists('price_volatile', $body)) { $set['price_volatile'] = V::bool($body['price_volatile'], 'Frequent price'); }
+        if (array_key_exists('volatile_brand_ids', $body)) { $set['volatile_brand_ids'] = V::ids($body['volatile_brand_ids'], 'Frequent price brands', 200); }      // which brands change price often; empty = every brand
         return $set;
     };
     // A save answers price_volatile (every writer is a cost role). Where the column is not there yet the statement fails as a whole,
     // so it is safe to send it again without; a tick that could not be kept is refused, never dropped silently.
     $saveProduct = static function (array $set, string $cols, callable $write): mixed {
         try {
-            return $write($set, $cols . ',price_volatile');
+            return $write($set, $cols . ',price_volatile,volatile_brand_ids');
         } catch (DatabaseError $e) {
-            if (!Supabase::isMissing($e, 'price_volatile')) { throw $e; }
-            $ticked = ($set['price_volatile'] ?? false) === true;
-            unset($set['price_volatile']);
+            if (!Supabase::isMissing($e, 'price_volatile') && !Supabase::isMissing($e, 'volatile_brand_ids')) { throw $e; }
+            $ticked = ($set['price_volatile'] ?? false) === true || ($set['volatile_brand_ids'] ?? []) !== [];
+            unset($set['price_volatile'], $set['volatile_brand_ids']);
             if ($ticked || $set === []) { throw new InvalidArgumentException('"Frequent price" cannot be saved yet: the database update for it has not been applied. Nothing was saved. Ask an administrator.'); }
             return $write($set, $cols);
         }
@@ -160,9 +161,9 @@ return function (Router $r): void {
         $read = static fn (string $cols): array => Supabase::selectAll('products', $filters + ['select' => $cols], Session::token());
         if (!Guard::canSeeCost()) { Http::json($read($productCols)); }
         try {
-            Http::json($read($productCols . ',price_volatile'));
+            Http::json($read($productCols . ',price_volatile,volatile_brand_ids'));
         } catch (DatabaseError $e) {
-            if (!Supabase::isMissing($e, 'price_volatile')) { throw $e; }
+            if (!Supabase::isMissing($e, 'price_volatile') && !Supabase::isMissing($e, 'volatile_brand_ids')) { throw $e; }
             Http::json($read($productCols));
         }
     });

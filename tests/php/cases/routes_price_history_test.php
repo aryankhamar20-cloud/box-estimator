@@ -61,6 +61,20 @@ t('price-history: role user is refused and the database is not asked', function 
     T::eq(Env::dataLog(), [], 'nothing reached the database');
 });
 
+t('volatile_brand_ids: the brands of a frequent price are saved, returned, and refused when not a list of ids', function () {
+    $m = Env::as('manager');
+    $c = $m->post('products', ['name' => 'Brand list cable', 'price_volatile' => true, 'volatile_brand_ids' => [1, 2]]);
+    T::status($c, 201, 'create');
+    T::eq($c->json()['volatile_brand_ids'], [1, 2], 'create answers it');
+    $id = $c->json()['id'];
+    $p = $m->patch('products/' . $id, ['expected_updated_at' => $c->json()['updated_at'], 'volatile_brand_ids' => []]);
+    T::eq([$p->status, $p->json()['volatile_brand_ids']], [200, []], 'empty = every brand');
+    T::status($m->patch('products/' . $id, ['expected_updated_at' => $p->json()['updated_at'], 'volatile_brand_ids' => 'all']), 400, 'a list of ids only');
+    T::status($m->patch('products/' . $id, ['expected_updated_at' => $p->json()['updated_at'], 'volatile_brand_ids' => ['x']]), 400, 'ids are numbers');
+    $u = Env::as('user');
+    T::lacks($u->get('products')->raw, 'volatile_brand_ids', 'a role user never gets it');
+});
+
 t('price_volatile: saved and returned for cost roles, never asked for or sent to role user', function () {
     $m = Env::as('manager');
     $c = $m->post('products', ['name' => 'Copper cable', 'price_volatile' => true]);

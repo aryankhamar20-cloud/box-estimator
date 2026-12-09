@@ -116,7 +116,8 @@ module.exports.register = function register(api) {
 
   /* ---- brands / products ---- */
   /* "frequent price" travels to cost roles only (api/routes/masters.php) */
-  function productsOut(list, u) { list.forEach(function (p) { if (api.canCost(u)) p.price_volatile = p.price_volatile === true; else delete p.price_volatile; }); return list; }
+  function productsOut(list, u) { list.forEach(function (p) { if (api.canCost(u)) { p.price_volatile = p.price_volatile === true; p.volatile_brand_ids = Array.isArray(p.volatile_brand_ids) ? p.volatile_brand_ids : []; } else { delete p.price_volatile; delete p.volatile_brand_ids; } }); return list; }
+  function idList(v) { if (!Array.isArray(v) || v.length > 200 || v.some(function (x) { return !(Number.isInteger(x) && x > 0); })) throw bad('Frequent price brands must be a list of ids'); return v.slice(); }
   api.provide('productsOut', productsOut);
   function dropPrices(c, key, id) {
     var d = data(c);
@@ -130,7 +131,7 @@ module.exports.register = function register(api) {
       needMgr(c); checkKeys(c.body, allowed);
       var r = Object.assign({ id: nextId(c, name) }, build(c, c.body, null));
       r.is_active = c.body.is_active === undefined ? true : bool(c.body.is_active, 'is_active'); r.sort_order = sortOrder(c.body.sort_order); r.updated_at = stampNow();
-      if (name === 'products') r.price_volatile = c.body.price_volatile === undefined ? false : bool(c.body.price_volatile, 'price_volatile');
+      if (name === 'products') { r.price_volatile = c.body.price_volatile === undefined ? false : bool(c.body.price_volatile, 'price_volatile'); r.volatile_brand_ids = c.body.volatile_brand_ids === undefined ? [] : idList(c.body.volatile_brand_ids); }
       data(c)[name].push(r); api.audit(c, 'create', name, r.id, { name: r.name }); return { _status: 201, body: clone(r) };
     });
     route('PATCH', name + '/{id}', function (c, p) {
@@ -143,6 +144,7 @@ module.exports.register = function register(api) {
       if (c.body.is_active !== undefined) r.is_active = bool(c.body.is_active, 'is_active');
       if (c.body.sort_order !== undefined) r.sort_order = sortOrder(c.body.sort_order);
       if (c.body.price_volatile !== undefined) r.price_volatile = bool(c.body.price_volatile, 'price_volatile');
+      if (c.body.volatile_brand_ids !== undefined) r.volatile_brand_ids = idList(c.body.volatile_brand_ids);
       r.updated_at = stampNow(); api.audit(c, 'update', name, r.id); return clone(r);
     });
     route('DELETE', name + '/{id}', function (c, p) {
@@ -165,7 +167,7 @@ module.exports.register = function register(api) {
     if (cd && data(c).brands.some(function (x) { return x !== self && x.code === cd; })) throw conflict('A brand with this code exists.', 'exists');
     return { name: nm, code: cd || slug(nm) || null, category: str(b.category, 'category', 40, false), note: str(b.note, 'note', 300, false) };
   }, 'brand_id');
-  crud('products', 'product', ['name', 'code', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order', 'price_volatile'], function (c, b, self) {
+  crud('products', 'product', ['name', 'code', 'category_id', 'unit_id', 'spec', 'size', 'is_active', 'sort_order', 'price_volatile', 'volatile_brand_ids'], function (c, b, self) {
     var nm = noMarkup(str(b.name, 'name', 160, true), 'name'), size = str(b.size, 'size', 100, false);
     if (data(c).products.some(function (x) { return x !== self && x.name.toLowerCase() === nm.toLowerCase() && String(x.size).toLowerCase() === size.toLowerCase(); })) throw conflict('A product with this name and size exists.', 'exists');
     var cat = intId(b.category_id, 'category_id'), unit = intId(b.unit_id, 'unit_id');

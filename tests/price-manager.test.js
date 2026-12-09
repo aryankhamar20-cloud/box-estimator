@@ -238,6 +238,19 @@ t('Dashboard card: the Price List button opens the card in place (no page change
   assert.ok(/No price yet/.test(h) && /Add price/.test(h), 'a ticked product without a price is listed with a way to add one');
 });
 
+t('Frequent price per brand: only the ticked brands show on the Dashboard and count as not updated; no list = every brand', function () {
+  seed(); server([]); run("PAGE = 'dash'; prmDashShown = true");
+  var all = run('_prmDashRows().length');
+  assert.ok(all >= 2, 'no brand list: every priced brand of the frequent product');
+  run("DB.products[0].vbrands = ['1']");
+  var one = JSON.parse(run('JSON.stringify(_prmDashRows().map(function (r) { return r.b.id; }))'));
+  assert.deepStrictEqual(one, ['1'], 'only the ticked brand');
+  assert.ok(/class="prm-price dfq-price"/.test(run('prmDashHtml()')) && (run('prmDashHtml()').match(/class="prm-price dfq-price"/g) || []).length === 1, 'one price box');
+  assert.strictEqual(run("_prmFreqBrand(DB.products[0], '2')"), false); assert.strictEqual(run("_prmFreqBrand(DB.products[0], '1')"), true);
+  assert.ok(/1 brand/.test(run('_prmFreqNote(DB.products[0])')), 'the list shows how many brands');
+  run("DB.products[0].vbrands = []"); assert.ok(/All brands/.test(run('_prmFreqNote(DB.products[0])')));
+});
+
 t('one product: brand prices, log of its own history, inert output', async function () {
   seed(); var calls = server([hist(1, '1', '1', 90, 100, '2026-12-01')]);
   run("prmProdId = '1'; prmProdBrand = ''"); run('_prmProdHtml()');

@@ -162,6 +162,13 @@ function _prmProducts() { return activeProducts().sort(function (a, b) { return 
 /* one row per product + brand that has a price (or is used in a box template without one) */
 // the two price tables: every price, or only the products marked as changing often
 function _prmIsPrices() { return prmView === 'prices' || prmView === 'freq'; }
+/* Frequent price per brand: a ticked product with a brand list is frequent only for those brands; no list = every brand */
+function _prmFreqBrand(p, bid) { return !!p.price_volatile && (!p.vbrands || !p.vbrands.length || p.vbrands.some(function (x) { return _same(x, bid); })); }
+function _prmFreqNote(p) {
+  if (!p.price_volatile) return '';
+  var n = (p.vbrands || []).length;
+  return ' <button type="button" class="link-btn prm-fqb" data-p="' + Safe.esc(p.id) + '" onclick="prmFreqPick(this.dataset.p)" title="Choose the brands whose price changes often">' + (n ? n + (n === 1 ? ' brand' : ' brands') : 'All brands') + '</button>';
+}
 function _prmRows(info) {
   var used = _usedPairs(), brands = _prmBrands(), q = _q(prmSearch).trim(), out = [];
   if (prmBrandF) brands = brands.filter(function (b) { return _same(b.id, prmBrandF); });
@@ -174,6 +181,7 @@ function _prmRows(info) {
     brands.forEach(function (b) {
       var k = SU.priceKey(b.id, p.id);
       if (DB.prices[k] === undefined && !used[k]) return;
+      if ((prmFreqOnly || prmView === 'freq') && !_prmFreqBrand(p, b.id)) return;
       any = true;
       if (q && (text + ' ' + _q(b.n)).indexOf(q) < 0) return;
       if (prmOldOnly && info.known && info.today[k]) return;
@@ -189,7 +197,7 @@ function _prmAlertCount(info) {
   var brands = aB(), n = 0;
   activeProducts().forEach(function (p) {
     if (!p.price_volatile) return;
-    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (DB.prices[k] !== undefined && !info.today[k]) n++; });
+    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (_prmFreqBrand(p, b.id) && DB.prices[k] !== undefined && !info.today[k]) n++; });
   });
   return n;
 }
@@ -515,7 +523,7 @@ function _prmDashRows() {
   _prmProducts().forEach(function (p) {
     if (!p.price_volatile) return;
     var any = false;
-    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (DB.prices[k] !== undefined) { out.push({ p: p, b: b, k: k }); any = true; } });
+    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (_prmFreqBrand(p, b.id) && DB.prices[k] !== undefined) { out.push({ p: p, b: b, k: k }); any = true; } });
     if (!any) out.push({ p: p, b: null, k: null });            /* a ticked product with no price yet still shows, with a way to add one */
   });
   return out;
@@ -696,11 +704,33 @@ function prmOpenList(id) { closeMo(); openPricelistTpl(id); }
 function prmFreqSet(el) { if (!_need('edit_masters')) { el.checked = !el.checked; return false; }
   var p = gPr(el.dataset.p), want = !!el.checked;
   if (!p) { el.checked = !want; return false; }
-  if (!_srv()) { var was = p.price_volatile; if (!commit(function () { p.price_volatile = want; }, function () { p.price_volatile = was; }, 'the product')) { el.checked = !want; return false; } return true; }
+  if (want && _prmPricedBrands(p).length > 1) { el.checked = false; prmFreqPick(p.id); return false; }          /* which brands change price often? (nothing is saved until the window is saved) */
+  return _prmFreqWrite(p, el, want, []);
+}
+/* the brands that have a price for this product */
+function _prmPricedBrands(p) { return aB().filter(function (b) { return DB.prices[SU.priceKey(b.id, p.id)] !== undefined; }); }
+function prmFreqPick(pid) { if (!_need('edit_masters')) return;
+  var p = gPr(pid); if (!p) return;
+  var cur = p.vbrands || [];
+  openDlg('Frequent price: ' + p.n,
+    '<div class="mo-section"><div class="tx-xs tx-m mb2">Tick the brands whose price changes often. Only these show on the Dashboard. Nothing ticked = every brand.</div><div class="flex col g2" id="fqb-list">' +
+    _prmPricedBrands(p).map(function (b) { return '<label class="lh-chk"><input type="checkbox" class="form-check-input fqb" data-b="' + Safe.esc(b.id) + '"' + (cur.some(function (x) { return _same(x, b.id); }) ? ' checked' : '') + '> ' + Safe.esc(b.n) + '</label>'; }).join('') + '</div></div>',
+    function okFreq() { prmFreqPickSave(pid); }, { width: '420px', tall: false });
+}
+function prmFreqPickSave(pid) {
+  var p = gPr(pid); if (!p) return;
+  var ids = [], all = _prmPricedBrands(p).length;
+  document.querySelectorAll('#fqb-list .fqb').forEach(function (c) { if (c.checked) ids.push(c.getAttribute('data-b')); });
+  if (ids.length === all) ids = [];                                       /* every brand ticked = every brand */
+  _prmFreqWrite(p, null, true, ids, function () { closeMo(); });
+}
+function _prmFreqWrite(p, el, want, ids, done) {
+  if (!_srv()) { var was = p.price_volatile, wasB = p.vbrands; if (!commit(function () { p.price_volatile = want; p.vbrands = want ? ids.slice() : []; }, function () { p.price_volatile = was; p.vbrands = wasB; }, 'the product')) { if (el) el.checked = !want; return false; } if (done) done(); _prmFreqRepaint(); return true; }
   _saveState('Saving…');
   return Store.guard('price-volatile-' + p.id, function () {
-    return Store.save('products', { id: p.id, _v: p._v, price_volatile: want }, { quiet: true }).then(function (row) { MastersSrv.map.productFrom(row, p); return true; });
-  }).then(function () { _saveState('Saved'); prmPaint(); return true; }, function (e) {
-    el.checked = !want; _saveState('Not saved'); MastersSrv.fail(e); return false;
+    return Store.save('products', { id: p.id, _v: p._v, price_volatile: want, volatile_brand_ids: want ? ids.map(Number) : [] }, { quiet: true }).then(function (row) { MastersSrv.map.productFrom(row, p); return true; });
+  }).then(function () { _saveState('Saved'); if (done) done(); _prmFreqRepaint(); return true; }, function (e) {
+    if (el) el.checked = !want; _saveState('Not saved'); MastersSrv.fail(e); return false;
   });
 }
+function _prmFreqRepaint() { if (typeof prmPaint === 'function') prmPaint(); if (typeof prmDashPaint === 'function') prmDashPaint(); if (typeof PAGE === 'string' && (PAGE === 'pricelist' || PAGE === 'dash') && typeof go === 'function') go(PAGE); }
