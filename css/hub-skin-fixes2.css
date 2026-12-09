@@ -11,3 +11,119 @@
   #cnt .o_list_renderer table.cust-table :is(th:nth-last-child(5), td.cc-gs) { display: none; }
   #cnt .o_list_renderer table.cust-table td.cc-nm { min-width: 140px; }
 }
+
+/* ===== Round 2 (CEO F6-4, F5-4): Add products grid, error text contrast, Master Table selects show the whole choice ===== */
+.pln-tbl .pln-err { color: var(--hs-bad-t); font-size: 13px; line-height: 18px; }                  /* 5.9:1 on white (the old red was 3.5:1) */
+.pln-tbl { min-width: 1500px; }
+.pln-tbl .pln-cat { min-width: 260px; field-sizing: content; width: auto; }                       /* the category name shows whole (the wider browsers size the box by the chosen name) */
+.pln-tbl .pln-name { min-width: 230px; }
+.pln-tbl .pln-spec { min-width: 220px; }
+.pln-tbl .pln-unit { width: 88px; }
+.pln-tbl .pln-brand { min-width: 170px; field-sizing: content; width: auto; }
+.pln-tbl .pln-code { min-width: 150px; }
+.pln-tbl .pln-price { width: 110px; }
+.pln-tbl :is(th:last-child, td.pln-act) { position: sticky; right: 0; z-index: 1; background-color: var(--hs-bg, #fff); }   /* Duplicate and Remove stay in view while the grid scrolls */
+.pln-tbl tr.pln-bad td.pln-act { background-color: color-mix(in srgb, #FF3B30 6%, #fff); }
+@media screen and (min-width: 768px) {
+  #cnt table.m-prods td.mc-ct select { width: auto; min-width: 150px; max-width: 460px; field-sizing: content; }
+  #cnt table.m-brands td.mc-ct select { width: auto; min-width: 112px; max-width: 460px; field-sizing: content; }
+  #cnt table.m-prods td.mc-un select { width: auto; min-width: 76px; field-sizing: content; }
+  #mpanel td.mc-nm input, #cnt td.mc-nm input { width: auto; min-width: 200px; max-width: 520px; field-sizing: content; text-overflow: clip; }
+}
+
+/* ===== Round 2 (CEO F1-3, A1-L2): number cards keep the label clear of the (i); dashboard card titles share one size ===== */
+.o_scorecard:has(.o_info_btn) .o_scorecard_label { padding-right: 18px; }
+.dash-row .sh .sh-title { font-size: var(--hs-fs-h3); line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
+
+/* ===== Round 2 phones (below 768 px) ===== */
+@media screen and (max-width: 767.98px) {
+  /* CEO F1-1: Dashboard Recent Quotes is a card per quote: Quote, Total, Status on one line, the customer name and the title whole below */
+  #cnt table.recent-tbl, #cnt table.recent-tbl tbody { display: block; width: 100%; min-width: 0; }
+  #cnt table.recent-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #cnt table.recent-tbl tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "no st am" "cu cu cu"; align-items: center; gap: 4px 10px; height: auto; padding: 12px 16px; border-bottom: 1px solid var(--hs-sep); }
+  #cnt table.recent-tbl tbody tr:last-child { border-bottom: 0; }
+  #cnt table.recent-tbl tbody tr > td { display: block; min-width: 0; max-width: none; height: auto; padding: 0; border: 0; background: none; }
+  #cnt table.recent-tbl td:nth-child(1) { grid-area: no; }
+  #cnt table.recent-tbl td:nth-child(2) { grid-area: cu; }
+  #cnt table.recent-tbl td:nth-child(3) { grid-area: am; text-align: right; }
+  #cnt table.recent-tbl td:nth-child(4) { grid-area: st; justify-self: start; }
+  #cnt table.recent-tbl td .ell { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+  /* CEO A3-4: Quotes cards: the tick box sits beside the quote number, names and project whole, Margin and Discount share one line */
+  #cnt table.q-table tbody tr.cr { grid-template-areas: "no st" "cu cu" "ti dt" "am ac" "mk di"; }
+  #cnt table.q-table tbody tr.cr:has(> td.bulk-ck-td) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ck no st" ". cu cu" ". ti dt" ". am ac" ". mk di"; }
+  #cnt table.q-table tbody tr.cr > td.bulk-ck-td { grid-area: ck; display: flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; margin: -8px 0 -8px -10px; padding: 0; }
+  #cnt table.q-table tbody tr.cr > td.bulk-ck-td .bulk-ck { width: 28px; height: 28px; }
+  #cnt table.q-table tbody tr.cr > td.cr-mk { grid-area: mk; text-align: left; }
+  #cnt table.q-table tbody tr.cr > td.cr-di { grid-area: di; text-align: right; }
+  #cnt table.q-table td.cr-mk::before { content: "Margin "; }
+  #cnt table.q-table tbody tr.cr > td.cr-cu { overflow: visible; white-space: normal; }
+  #cnt table.q-table td.cr-cu .ell, #cnt table.q-table td.cr-ti { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; max-width: none; }
+
+  /* CEO A2-5: touch targets of the quote builder, at least 36 px (40 px for the steppers and the remove button) */
+  #cnt .stepper, .mo-bx .stepper { height: 40px; min-height: 40px; }
+  #cnt .stepper button, .mo-bx .stepper button { width: 40px; min-width: 40px; height: 38px; min-height: 38px; line-height: 36px; }
+  #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { width: 52px; min-width: 52px; height: 38px; min-height: 38px; }
+  #cnt .sell-btn, .mo-bx .sell-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; }
+  #cnt .btn-sm, .mo-bx .btn-sm { min-height: 36px; }
+  .ad-del { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+  .form-check-input[type=checkbox]:not(.bulk-ck, .form-switch .form-check-input) { width: 24px; height: 24px; }
+  label:has(> .form-check-input) { min-height: 40px; }
+}
+
+/* ===== Round 2 (CEO F6-1a, A1-L3): money boxes sit on the right under their right-aligned headings (the general rule centres numbers) ===== */
+#cnt input.pl-in, #cnt input.dfq-price, #cnt input.prm-price, .mo-bx input.pln-price { text-align: right !important; padding-inline: 10px 12px; }
+
+/* ===== Round 2 (R2-JS-A needs): reason lines under boxes, Activity search, Review footer on phones, toast close icon ===== */
+.mo-field-val > .field-err, #mo-b .field-err { margin: 4px 0 0; padding: 0; font-size: 14px; line-height: 20px; }
+#act-q.lh-search { display: block; width: 100%; max-width: none; box-sizing: border-box; }
+.o_notification_close svg { width: 14px; height: 14px; vertical-align: middle; }
+@media screen and (max-width: 767.98px) {
+  .step-foot-grp { flex-wrap: wrap; width: 100%; margin-left: 0; }
+  .step-foot-grp > button { flex: 1 1 150px; justify-content: center; }
+}
+
+/* ===== Round 2 (CEO F5-4): Master Table rows: a very long name or category widens the table; the actions stay in view ===== */
+@media screen and (min-width: 768px) {
+  #mpanel td.mc-nm input, #cnt td.mc-nm input { max-width: 420px; }
+  #cnt table:is(.m-prods, .m-brands) :is(th:last-child, td.mc-ac) { position: sticky; right: 0; z-index: 1; background-color: var(--hs-bg, #fff); }
+  #cnt table:is(.m-prods, .m-brands) tbody tr:hover td.mc-ac { background-color: color-mix(in srgb, #3C3C43 6%, #fff); }
+  #cnt table:is(.m-prods, .m-brands) tbody tr.bulk-sel td.mc-ac { background-color: var(--hs-accent-fill); }
+}
+
+/* ===== Round 2 (CEO F6-3): Price List list on a tablet: every column, Frequent and Edit included, fits the screen; the Edit column stays pinned if it ever does not ===== */
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.pl-list thead th { white-space: normal; overflow-wrap: break-word; }
+  #cnt table.pl-list :is(th, td) { padding-inline: 6px; }
+  #cnt table.pl-list :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.pl-list :is(th, td):last-child { padding-right: 10px; }
+  #cnt table.pl-list td.pl-nm, #cnt table.pl-list th:nth-child(2) { min-width: 116px; }
+  #cnt table.pl-list td.pl-sp { min-width: 100px; }
+  #cnt table.pl-list td.pl-pr { min-width: 88px; }
+  #cnt table.pl-list :is(th:last-child, td.pl-ac) { position: sticky; right: 0; z-index: 1; background-color: var(--hs-bg, #fff); }
+  #cnt table.pl-list tbody tr:hover td.pl-ac { background-color: color-mix(in srgb, #3C3C43 6%, #fff); }
+  #cnt table.pl-list tbody tr.bulk-sel td.pl-ac { background-color: var(--hs-accent-fill); }
+}
+
+/* ===== Round 2: text size sweep (nothing readable below 13 px; table cells and buttons at 14 px) ===== */
+#cnt table.q-table td:is(.cr-dt, .cr-mk, .cr-di) { font-size: 14px; }
+#cnt .pl-no, #cnt table.pl-list .pl-no { font-size: 13px; }
+#cnt .st-btn { font-size: 13px; }
+.lh-count, .lh-warnbadge, .bom-spec, #cnt table.bom-t .bom-spec { font-size: 13px; }
+#mo .bpr-head, .rec-bar .rec-saved, .rec-counts, .tb-exp-head, .lh-pop .lh-f { font-size: 13px; }
+@media screen and (max-width: 767.98px) {
+  #tbar-wrap .btn, #tbar-wrap .tb-exp > summary, #tbar-wrap .lh-stage, #tbar-wrap .lh-search { font-size: 14px; }
+  #tbar-wrap .btn .tbar-lbl { font-size: inherit; }
+  #tbar-wrap .lh-tabs .nav-link { font-size: 14px; }
+  #cnt .tx-m:not(.tx-xs) { font-size: 13px; }
+}
+
+/* Master Table Products on a tablet: tighter cells so the row fits, the pinned actions cover the rest */
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.m-prods :is(th, td) { padding-inline: 8px; }
+  #cnt table.m-prods :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.m-prods th { min-width: 0 !important; }
+  #mpanel td.mc-nm input, #cnt table.m-prods td.mc-nm input { min-width: 150px; }
+  #cnt table.m-prods td.mc-ct select { min-width: 124px; }
+  #cnt table.m-prods td.mc-sp input { min-width: 140px; }
+}
