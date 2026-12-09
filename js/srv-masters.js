@@ -536,7 +536,7 @@
       });
     }).then(function (r) { return r; }, function (e) {
       fail(e);
-      if (done) tell(done + ' of ' + moved.length + ' product(s) were moved to ' + to + ' before the error. The category was not deleted.', 'warning');
+      if (done) tell(done + ' of ' + moved.length + ' products were moved to ' + to + ' before the error. The category was not deleted.', 'warning');
       return { ok: false, moved: done };
     });
   };
@@ -556,7 +556,7 @@
       });
     }).then(function (r) { return r; }, function (e) {
       fail(e);
-      if (done) tell(done + ' of ' + moved.length + ' template(s) were moved before the error. The group was not deleted.', 'warning');
+      if (done) tell(done + ' of ' + moved.length + ' templates were moved before the error. The group was not deleted.', 'warning');
       return { ok: false, moved: done };
     });
   };

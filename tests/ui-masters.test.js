@@ -228,17 +228,32 @@ t('saving with a duplicate customer name or unpriced template lines asks first; 
   run('window.__yes = true'); run('saveBomTemplate()'); assert.strictEqual(run('DB.boms.length'), nb + 1);
 });
 
+t('Price List boxes (list and pivot): two decimals at rest, the unit stays on the name line, the plural word is right', function () {
+  seed();
+  run("_plBrand = 'b1'; _plView = 'list'"); run('plRefresh()');
+  var h = env.getEl('pl-body').innerHTML;
+  assert.ok(/class="pl-in" value="90.00"/.test(h) && /class="pl-in" value="12,34,567.50"/.test(h), 'list boxes show two decimals: ' + h.slice(0, 300));
+  run("__el = { dataset: { b: 'b1', p: 'p2' }, value: '', select: function () {} }; plFocus(__el)"); assert.strictEqual(run('__el.value'), 90, 'typing shows the plain number');
+  run('plBlur(__el)'); assert.strictEqual(run('__el.value'), '90.00');
+  run("_plBrand = ''; _plView = 'pivot'"); run('plRefresh()');
+  h = env.getEl('pl-body').innerHTML;
+  assert.ok(/<th scope="row" class="pl-pvn">[^]*?\/ Mtr<\/span><span class="pl-no">/.test(h), 'unit before the product number: ' + h.slice(0, 400));
+  assert.strictEqual(run('_nn(1, "product")'), '1 product'); assert.strictEqual(run('_nn(2, "product")'), '2 products'); assert.strictEqual(run('_nn(2, "category", "categories")'), '2 categories');
+  run("DB.brands[1].on = 1; _plBrand = ''; _plView = 'list'"); run('plRefresh()');
+  assert.ok(/title="Average of 2 brand prices"/.test(env.getEl('pl-body').innerHTML), 'the (2) after the average is named');
+});
 t('Price Matrix cells: Indian grouping on screen, plain numbers stored, 72px minimum width, aria-label', function () {
   seed();
   assert.strictEqual(run('_numIN(1234567.5)'), '12,34,567.5'); assert.strictEqual(run('_numIN(90)'), '90'); assert.strictEqual(run('_numIN(1000)'), '1,000');
   var h = run('rPrice()');
-  assert.ok(/class="pm-i" value="12,34,567.5"/.test(h), 'grouped value on screen');
+  assert.ok(/class="pm-i" value="12,34,567.50"/.test(h), 'grouped value with two decimals on screen');
+  assert.strictEqual(run('_priceBox(210)'), '210.00'); assert.strictEqual(run('_priceBox(1250.5)'), '1,250.50'); assert.strictEqual(run('_priceBox(99999999999.5)'), '99,99,99,99,999.50');
   assert.ok(/aria-label="[^"]*price per[^"]*"/.test(h) && /onfocus="pmFocus\(this\)"/.test(h) && /onblur="pmBlur\(this\)"/.test(h));
   run("__el = { dataset: { b: 'b1', p: 'p2' }, value: '12,34,567.5', closest: function () { return null; }, select: function () {} }; pmCellChange(__el)");
   assert.strictEqual(run('DB.prices.b1_p2'), 1234567.5, 'the stored price is a plain number');
-  assert.strictEqual(run('typeof DB.prices.b1_p2'), 'number'); assert.strictEqual(run('__el.value'), '12,34,567.5', 'shown grouped again');
+  assert.strictEqual(run('typeof DB.prices.b1_p2'), 'number'); assert.strictEqual(run('__el.value'), '12,34,567.50', 'shown grouped again, two decimals');
   run("__el = { dataset: { b: 'b1', p: 'p2' }, value: '', select: function () {} }; pmFocus(__el)"); assert.strictEqual(run('__el.value'), 1234567.5, 'focus shows the plain number');
-  run('pmBlur(__el)'); assert.strictEqual(run('__el.value'), '12,34,567.5');
+  run('pmBlur(__el)'); assert.strictEqual(run('__el.value'), '12,34,567.50');
   var css = read('css/masters-ui.css');
   assert.ok(/\.pm-table \.pm-i \{[^}]*min-width: 72px/.test(css) && /text-align: right/.test(css), 'min-width 72px, right aligned');
   assert.ok(/pm-wrap/.test(h), 'scroll-hint shadows (pm-wrap)');

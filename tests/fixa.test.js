@@ -660,6 +660,7 @@ t('E13: print does not use the default title as project / site', function () {
 t('E15: clearing a price cell says what was removed', function () {
   var E = fresh(); clearToasts(E);
   var el = E.makeEl('c'); el.dataset = { b: 'b1', p: 'p1' }; el.value = ''; E.ctx.__el = el;
+  E.run('var askConfirm = function (m, o, y) { if (y) y(); };');                  // removing a price asks first (the same rule in every price box)
   E.run('pmCellChange(__el)');
   ok(/Price removed.*MCB 16A.*100\.00/.test(lastToast(E)), lastToast(E));
 });
