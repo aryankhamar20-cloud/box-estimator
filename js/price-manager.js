@@ -516,23 +516,24 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
   save();
 }
 /* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
-var PRM_DASH = 8, prmDashAll = false, prmDashShown = false;
+var PRM_DASH = 8, prmDashAll = false, prmDashShown = false, prmDashQ = '';
 function _prmOnDash() { return typeof PAGE === 'string' && PAGE === 'dash' && _prmAllowed(); }
-function _prmDashRows() {
-  var brands = _prmBrands(), out = [];
+function _prmDashRows(all) {
+  var brands = _prmBrands(), out = [], q = all ? '' : prmDashQ;
   _prmProducts().forEach(function (p) {
     if (!p.price_volatile) return;
     var any = false;
     brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (_prmFreqBrand(p, b.id) && DB.prices[k] !== undefined) { out.push({ p: p, b: b, k: k }); any = true; } });
     if (!any) out.push({ p: p, b: null, k: null });            /* a ticked product with no price yet still shows, with a way to add one */
   });
+  if (q) out = out.filter(function (r) { return (r.p.n + ' ' + (r.b ? r.b.n : '') + ' ' + (r.p.cat || '')).toLowerCase().indexOf(q) >= 0; });      /* the search box of the card */
   return out;
 }
 /* the rows come product by product: one box per product */
 function _prmDashGroups(rows) {
   var out = [];
   rows.forEach(function (r) { var g = out[out.length - 1]; if (!g || g.p !== r.p) out.push(g = { p: r.p, rows: [] }); g.rows.push(r); });
-  return prmDashAll ? out : out.slice(0, PRM_DASH);
+  return (prmDashAll || prmDashQ) ? out : out.slice(0, PRM_DASH);
 }
 function _prmDashState(info, k) {
   if (!info.known) return '';
@@ -549,6 +550,7 @@ function _prmDashCount(info, rows) {
 }
 function _prmDashBody() {
   var rows = _prmDashRows(), info = _prmLatest(), canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
+  if (!rows.length) return '<div class="tx-m dfq-none">No product or brand matches "' + Safe.esc(prmDashQ) + '".</div>';
   var total = 0, seen = null; rows.forEach(function (r) { if (r.p !== seen) { total++; seen = r.p; } });
   var i = 0;
   return '<div class="tbl-scroll"><table class="o_list_table dfq-tbl"><thead><tr><th scope="col">Product</th><th scope="col">Brand</th><th scope="col" class="td-num">Price ₹</th><th scope="col">Status</th></tr></thead><tbody>' + _prmDashGroups(rows).map(function (g) {
@@ -569,7 +571,7 @@ function _prmDashBody() {
 function prmDashHtml() {
   if (!_prmAllowed() || !(DB.products || []).length) return '';
   _prmCheckWho();
-  var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows();
+  var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows(true);
   var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price List</button>';
   if (!rows.length) {
     if (!canEdit || !_srv()) return '';
@@ -577,7 +579,7 @@ function prmDashHtml() {
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
-    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), rows) + '</span><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
+    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
     '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
 /* only the card is redrawn: the page stays where the user scrolled it */
@@ -586,6 +588,12 @@ function _prmDashDraw() {
   if (b) b.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false');
   if (sb) { sb.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false'); sb.textContent = prmDashShown ? 'Hide prices' : 'Price List'; }
   if (body) body.innerHTML = Safe.raw(prmDashShown ? _prmDashBody() : '');
+}
+function prmDashSearch(v) {
+  prmDashQ = String(v || '').trim().toLowerCase();
+  if (prmDashQ) prmDashShown = true;
+  var c = document.getElementById('dfq-count'); if (c) c.textContent = _prmDashCount(_prmLatest(), _prmDashRows());
+  _prmDashDraw();
 }
 function prmDashFold() { prmDashShown = !prmDashShown; _prmDashDraw(); }
 function prmDashToggle() { prmDashAll = !prmDashAll; _prmDashDraw(); }

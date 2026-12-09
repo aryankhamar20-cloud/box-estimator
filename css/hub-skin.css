@@ -1221,3 +1221,6 @@ details.adv > summary { display: none; }
 #cnt .dfq-tbl th:nth-child(3) { width: 20%; }
 #cnt .dfq-tbl td, #cnt .dfq-tbl td.td-num { background: none; padding-top: 2px; padding-bottom: 2px; height: 36px; }
 #cnt .dfq-tbl td.td-num input { height: 30px; }
+#cnt .dfq-q { width: 210px; max-width: 100%; margin-left: auto; }
+#cnt #dash-freq .dfq-q + .mh-auto { margin-left: 8px; }
+#cnt .dfq-none { padding: 14px 16px; }
