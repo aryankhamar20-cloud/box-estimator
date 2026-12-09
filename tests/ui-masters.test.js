@@ -162,7 +162,7 @@ t('no emoji, arrow, dingbat or multiplication-sign glyph icons in the generated 
 
 t('dialog titles have no leading blank or plus sign, placeholders are neutral', function () {
   seed();
-  [['addBrand()', 'Add Brand'], ['addCat()', 'Add Category'], ['addUnit()', 'Add Unit'], ['addProduct()', 'Add Product'], ['openAddProductMo(null)', 'Add Product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM Template']].forEach(function (p) {
+  [['addBrand()', 'Add Brand'], ['addCat()', 'Add Category'], ['addUnit()', 'Add Unit'], ['addProduct()', 'Add products and prices'], ['openAddProductMo(null)', 'Add Product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM Template']].forEach(function (p) {
     run(p[0]); var d = run('__dlg'); assert.strictEqual(d.title, p[1]); run('closeMo()');
   });
   run("openDlg('   + padded', '<p>x</p>', null)"); assert.strictEqual(run('__dlg').title, '+ padded'.replace('+ ', '+ '), 'leading blanks are trimmed'); run('closeMo()');
@@ -302,7 +302,48 @@ t('Masters: counts open their records, inline edits say Saved, unpriced template
   run("brandEdit(DB.brands[0].id, 'note', 'n2')"); assert.strictEqual(env.getEl('px-save').textContent, 'Saved');
   run("brandEdit(DB.brands[0].id, 'n', '')"); assert.strictEqual(env.getEl('px-save').textContent, 'Not saved: type the brand name');
   run("mTab='boms'; DB.boms[0].items = [{ pid: 'nope', bid: 'nope', qty: 1 }]"); assert.ok(/mToggleNoPrice\('bom'\)/.test(run('rMasters()')), 'warning for unpriced templates');
-  run('__dlg = null; addProduct()'); assert.ok(/np-newcat/.test(run('__dlg').body), 'the full Add Product dialog'); run('closeMo()');
+  run('__dlg = null; addProduct()'); assert.ok(/pln-body/.test(run('__dlg').body), 'Add Product opens the line entry grid'); run('closeMo()');
+});
+
+/* ── Add products and prices by lines ── */
+function pln(rows) { return JSON.parse(run('JSON.stringify((function () { var r = _plnCheck(' + JSON.stringify(rows) + '); return { errs: r.errs, groups: r.groups.map(function (g) { return { name: g.name, cat: g.cat, existing: !!g.existing, rows: g.rows }; }) }; })())')); }
+function ln(o) { return Object.assign({ cat: 'AC', name: 'New MCB', spec: '16A', unit: 'Nos', bid: 'b1', code: '', price: '100' }, o || {}); }
+t('Lines: category and brand must come from the masters; name and price are required; hostile text is refused', function () {
+  seed(); run("DB.brands.push({id:'b3',n:'Third',cat:'Primary',on:1})");
+  assert.deepStrictEqual(Object.keys(pln([ln()]).errs), [], 'a good line');
+  assert.ok(/category/i.test(pln([ln({ cat: 'Made up' })]).errs[0]), 'a category that is not in the masters');
+  assert.ok(/brand/i.test(pln([ln({ bid: 'b2' })]).errs[0]), 'an inactive brand is not offered');
+  assert.ok(/brand/i.test(pln([ln({ bid: '' })]).errs[0]));
+  assert.ok(/name/i.test(pln([ln({ name: '' })]).errs[0]));
+  assert.ok(/price/i.test(pln([ln({ price: '' })]).errs[0]) && /price/i.test(pln([ln({ price: '0' })]).errs[0]));
+  assert.ok(/name/i.test(pln([ln({ name: '<img src=x onerror=1>' })]).errs[0]));
+  assert.deepStrictEqual(pln([ln({ name: '', price: '', spec: '', code: '', cat: '', bid: '' })]).groups, [], 'an empty line is ignored');
+});
+t('Lines: one product on several lines is ONE product; a second price of a brand needs its own part code', function () {
+  seed(); run("DB.brands.push({id:'b3',n:'Third',cat:'Primary',on:1})");
+  var r = pln([ln(), ln({ bid: 'b3', price: '120' })]);
+  assert.deepStrictEqual(r.errs, {}); assert.strictEqual(r.groups.length, 1); assert.strictEqual(r.groups[0].rows.length, 2);
+  r = pln([ln(), ln({ price: '120' })]); assert.ok(/part code/i.test(r.errs[1]), 'same brand again, no code');
+  r = pln([ln({ code: 'A-1' }), ln({ code: 'a-1', price: '130' })]); assert.ok(/code/i.test(r.errs[1]), 'same code twice');
+  r = pln([ln({ code: 'A-1' }), ln({ code: 'A-2', price: '130' })]); assert.deepStrictEqual(r.errs, {}, 'two models of one brand');
+  r = pln([ln(), ln({ bid: 'b3', spec: 'other' })]); assert.ok(/specification/i.test(r.errs[1]), 'one product has one specification');
+  r = pln([ln(), ln({ cat: 'DC', bid: 'b3' })]); assert.ok(/category/i.test(r.errs[1]), 'same name in two categories');
+});
+t('Lines: a name that exists only gets new prices; never overwrites; saved in one go (local)', function () {
+  seed(); run("DB.brands.push({id:'b3',n:'Third',cat:'Primary',on:1})");
+  var ex = 'Cable';
+  assert.ok(/already/i.test(pln([ln({ name: ex, cat: 'DC', bid: 'b1' })]).errs[0]), 'its brand already has a price');
+  assert.ok(/already exists in the category/i.test(pln([ln({ name: ex, cat: 'AC', bid: 'b3' })]).errs[0]), 'another category');
+  var g = pln([ln({ name: ex, cat: 'DC', bid: 'b3', price: '77' })]); assert.deepStrictEqual(g.errs, {}); assert.strictEqual(g.groups[0].existing, true);
+  run('plnSave(' + JSON.stringify([ln({ name: ex, cat: 'DC', bid: 'b3', price: '77' }), ln({ name: 'Fresh item', bid: 'b1', price: '10.5' }), ln({ name: 'Fresh item', bid: 'b3', price: '11', code: 'F-3' })]) + ')');
+  assert.strictEqual(run('DB.prices.b3_p2'), 77, 'price added to the existing product');
+  assert.strictEqual(run('DB.prices.b1_p2'), 90, 'the old price was not touched');
+  assert.strictEqual(run('DB.products.length'), 3, 'one new product');
+  var id = run("DB.products.filter(function (p) { return p.n === 'Fresh item'; })[0].id");
+  assert.strictEqual(run('DB.prices.b1_' + id), 10.5); assert.strictEqual(run('DB.prices.b3_' + id), 11);
+  assert.strictEqual(run("DB.products.filter(function (p) { return p.n === 'Fresh item'; })[0].codes.b3"), 'F-3');
+  run('plnSave(' + JSON.stringify([ln({ name: 'Bad one', cat: 'Nope' })]) + ')');
+  assert.strictEqual(run('DB.products.length'), 3, 'a line with a problem saves nothing');
 });
 
 console.log('\nui-masters.test.js: ' + passed + ' passed, ' + failed + ' failed');

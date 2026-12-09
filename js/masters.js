@@ -848,7 +848,7 @@ function prodEdit(id, field, val, el) { if (!_need('edit_masters')) return false
   return true;
 }
 /* one Add Product dialog for the whole app (rule 2): the one of the price list, which also takes a new category and the brand prices */
-function addProduct() { openAddProductMo(null); }
+function addProduct() { openPriceLines(); }           /* new products are made by lines (js/pricelist.js); the form window is only for changing one product */
 function delProd(id) { if (!_need('delete_masters')) return;
   var p = DB.products.find(function (x) { return _same(x.id, id); }); if (!p) return;
   var u = SU.productUsage(_usageDb(), id);

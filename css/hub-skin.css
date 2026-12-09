@@ -1189,3 +1189,20 @@ details.adv > summary { display: none; }
 #cnt .pur-tg { gap: 6px; }
 #cnt .pur-tg svg { transform: rotate(-90deg); transition: transform .15s ease; }
 #cnt .pur-tg[aria-expanded="true"] svg { transform: none; }
+/* Add products and prices by lines */
+.pln-tbl { width: 100%; min-width: 980px; border-collapse: collapse; }
+.pln-tbl th { text-align: left; font-weight: 600; padding: 6px 6px; white-space: nowrap; }
+.pln-tbl td { padding: 4px 6px; vertical-align: middle; }
+.pln-tbl select, .pln-tbl input { width: 100%; min-width: 0; }
+.pln-tbl .pln-n { width: 28px; text-align: center; }
+.pln-tbl .pln-cat { min-width: 120px; }
+.pln-tbl .pln-name { min-width: 160px; }
+.pln-tbl .pln-spec { min-width: 180px; }
+.pln-tbl .pln-unit { width: 74px; }
+.pln-tbl .pln-brand { min-width: 110px; }
+.pln-tbl .pln-code { min-width: 120px; }
+.pln-tbl .pln-price { width: 96px; text-align: right; }
+.pln-tbl .pln-act { white-space: nowrap; }
+.pln-tbl .pln-act .btn + .btn { margin-left: 4px; }
+.pln-tbl tr.pln-bad td { background: rgba(255, 59, 48, .06); }
+.pln-tbl .pln-err { color: var(--hs-red); font-size: 12px; padding-top: 0; }

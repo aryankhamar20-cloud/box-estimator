@@ -1435,7 +1435,7 @@ function _headerActs(pg) {
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
   if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
   if (pg === 'pricelist') {
-    var addProd = _tb('btn btn-primary','openAddProductMo(null)','product','Add Product');
+    var addProd = _tb('btn btn-primary','openPriceLines()','product','Add Product');
     if (typeof _plPrmOn === 'function' && _plPrmOn()) return addProd;
     var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('prices')",'Export Prices (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
     var shown = 0, all = 0;

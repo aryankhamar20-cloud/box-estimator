@@ -430,7 +430,7 @@ t('add brand / category / unit / product keep the text literally and the ids are
   env.run('addBrand()'); setVals(env, { 'nb-name': P1, 'nb-cat': 'Other', 'nb-note': P2 }); env.run('moOk()');
   env.run('addCat()'); setVals(env, { 'nc-name': P3 }); env.run('moOk()');
   env.run('addUnit()'); setVals(env, { 'nu-name': P6 }); env.run('moOk()');
-  env.run('addProduct()'); setVals(env, { 'np-name': P2, 'np-cat': P3, 'np-unit': P6, 'np-spec': P4, 'np-size': P5 }); env.run('moOk()');
+  env.run('plnSave(' + JSON.stringify([{ cat: P3, name: P2, spec: P4, unit: P6, bid: env.db().brands[0].id, code: P2, price: '12.5' }]) + ')');
   var db = env.db();
   assert.strictEqual(db.brands[0].n, P1); assert.strictEqual(db.brands[0].note, P2); assert.ok(U.isSafeId(db.brands[0].id), db.brands[0].id);
   assert.ok(db.product_cats.indexOf(P3) >= 0); assert.ok(db.units.indexOf(P6) >= 0);
@@ -1230,7 +1230,7 @@ var FAIL_CASES = [
   C('addBrand', { call: 'addBrand()', dlg: true, fields: { 'nb-name': 'New brand', 'nb-cat': 'Primary', 'nb-note': '' } }),
   C('addCat', { call: 'addCat()', dlg: true, fields: { 'nc-name': 'New cat' } }),
   C('addUnit', { call: 'addUnit()', dlg: true, fields: { 'nu-name': 'Box' } }),
-  C('addProduct', { call: 'addProduct()', dlg: true, fields: { 'np-name': 'New product', 'np-cat': 'AC', 'np-unit': 'Nos', 'np-spec': '', 'np-size': '' } }),
+  C('addProduct', { call: 'openAddProductMo(null)', dlg: true, fields: { 'np-name': 'New product', 'np-cat': 'AC', 'np-unit': 'Nos', 'np-spec': '', 'np-size': '' } }),
   C('catRename', { after: "__el = { dataset: { old: 'Spare cat' }, value: 'Renamed cat' }; catRename(__el)", verify: "__el.value === 'Spare cat'" }),
   C('unitRename', { after: "__el = { dataset: { old: 'Kg' }, value: 'Kilo' }; unitRename(__el)", verify: "__el.value === 'Kg'" }),
   C('prodEdit new category', { after: "__el = { value: 'Brand new cat' }; prodEdit('p2', 'cat', 'Brand new cat', __el)", verify: "__el.value === 'Spare cat'" }),
