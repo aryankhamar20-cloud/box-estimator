@@ -745,11 +745,11 @@ function prmFreqPickSave(pid) {
   _prmFreqWrite(p, null, true, ids, function () { closeMo(); });
 }
 function _prmFreqWrite(p, el, want, ids, done) {
-  if (!_srv()) { var was = p.price_volatile, wasB = p.vbrands; if (!commit(function () { p.price_volatile = want; p.vbrands = want ? ids.slice() : []; }, function () { p.price_volatile = was; p.vbrands = wasB; }, 'the product')) { if (el) el.checked = !want; return false; } if (done) done(); _prmFreqRepaint(); return true; }
+  if (!_srv()) { var was = p.price_volatile, wasB = p.vbrands; if (!commit(function () { p.price_volatile = want; p.vbrands = want ? ids.slice() : []; }, function () { p.price_volatile = was; p.vbrands = wasB; }, 'the product')) { if (el) el.checked = !want; return false; } if (done) done(); _prmFreqRepaint(); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }
   _saveState('Saving…');
   return Store.guard('price-volatile-' + p.id, function () {
     return Store.save('products', { id: p.id, _v: p._v, price_volatile: want, volatile_brand_ids: want ? ids.map(Number) : [] }, { quiet: true }).then(function (row) { MastersSrv.map.productFrom(row, p); return true; });
-  }).then(function () { _saveState('Saved'); if (done) done(); _prmFreqRepaint(); return true; }, function (e) {
+  }).then(function () { _saveState('Saved'); if (done) done(); _prmFreqRepaint(); toast(want ? 'Frequent price on for ' + p.n : 'Frequent price off for ' + p.n); return true; }, function (e) {
     if (el) el.checked = !want; _saveState('Not saved'); MastersSrv.fail(e); return false;
   });
 }

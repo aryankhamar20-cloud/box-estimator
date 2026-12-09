@@ -288,15 +288,15 @@ function plCellChange(el) { if (!_need('edit_masters')) return;
   _saveState(ok ? 'Saved' : 'Not saved');
   if (ok) _plAfterPrice(el);
 }
-function plBulkSetPrice() { if (!_need('edit_masters')) return;
+function plBulkSetPrice(again, err) { if (!_need('edit_masters')) return;
   var sel = _plSelectedVisible(); if (!sel.length) return;
   var brand = _plBrandOk(), targets = brand ? [gB(brand)] : aB();
   if (!targets.length) { toast('No active brands.', 'warning'); return; }
-  askPrompt('Set price (₹ per unit) for ' + sel.length + ' product(s)' + (brand ? ' for ' + gB(brand).n : ' for ALL ' + targets.length + ' active brands') + ':', '',
+  askPrompt('Set price (₹ per unit) for ' + sel.length + ' product(s)' + (brand ? ' for ' + gB(brand).n : ' for ALL ' + targets.length + ' active brands') + ':' + (err ? ' ' + err : ''), again || '',
     { title: 'Set price', okLabel: 'Set price', placeholder: '0.00', inputmode: 'decimal' }, function (raw) {
     var v = SU.parsePrice(raw);
     if (v === null) { toast('No price entered - nothing changed.', 'info'); return; }
-    if (isNaN(v) || v <= 0) { toast('Enter a price greater than 0 (use Clear prices to remove prices).', 'warning'); return; }
+    if (isNaN(v) || v <= 0 || v > _PRICE_MAX) { var why = v > _PRICE_MAX ? 'The price must be between 0.01 and 99,99,99,999.99.' : 'Enter a price greater than 0 (use Clear prices to remove prices).'; toast(why, 'warning'); setTimeout(function () { plBulkSetPrice(raw, why); }, 0); return; }
     function apply() {
       if (_srv()) {
         var ops = []; sel.forEach(function (p) { targets.forEach(function (b) { ops.push({ bid: b.id, pid: p.id, v: Math.round(v * 100) / 100 }); }); });
