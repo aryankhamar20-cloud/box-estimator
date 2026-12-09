@@ -440,7 +440,7 @@ t('add brand / category / unit / product keep the text literally and the ids are
 });
 t('save customer with hostile fields: stored literally, valid id, screens inert', function () {
   env.reset(); env.run("openAddCustomer()");
-  setVals(env, { 'c-name': P1, 'c-firm': P2, 'c-phone': P3, 'c-email': P4, 'c-city': P5, 'c-addr': P6, 'c-notes': P1, 'c-tags': P2 + ',' + P3 });
+  setVals(env, { 'c-name': P1, 'c-firm': P2, 'c-phone': '9876543210', 'c-email': P4, 'c-city': P5, 'c-addr': P6, 'c-notes': P1, 'c-tags': P2 + ',' + P3 });
   env.run('moOk()');
   var c = env.db().customers[0];
   assert.ok(c, 'customer not saved: ' + env.toasts.join('|'));
@@ -1059,12 +1059,12 @@ t('role user and customers: may add, may change the notes of an existing custome
   setVals(env, { 'c-name': 'New by user', 'c-notes': 'hello' }); env.run('moOk()');
   assert.deepStrictEqual(env.db().customers.map(function (c) { return c.name; }), ['New by user', 'Cust One']);
   env.run("openEditCustomer('c1')");
-  setVals(env, { 'c-name': 'HACKED NAME', 'c-phone': '999', 'c-notes': 'only this may change' }); env.run('moOk()');
+  setVals(env, { 'c-name': 'HACKED NAME', 'c-phone': '9999999999', 'c-notes': 'only this may change' }); env.run('moOk()');
   var c1 = env.db().customers.filter(function (c) { return c.id === 'c1'; })[0];
   assert.strictEqual(c1.name, 'Cust One'); assert.strictEqual(c1.phone, '123'); assert.strictEqual(c1.notes, 'only this may change');
   env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 2);
-  asRole(env, 'manager'); env.run("openEditCustomer('c1')"); setVals(env, { 'c-name': 'Cust One (manager)', 'c-phone': '555' }); env.run('moOk()');
-  c1 = env.db().customers.filter(function (c) { return c.id === 'c1'; })[0]; assert.strictEqual(c1.name, 'Cust One (manager)'); assert.strictEqual(c1.phone, '555');
+  asRole(env, 'manager'); env.run("openEditCustomer('c1')"); setVals(env, { 'c-name': 'Cust One (manager)', 'c-phone': '5555555555' }); env.run('moOk()');
+  c1 = env.db().customers.filter(function (c) { return c.id === 'c1'; })[0]; assert.strictEqual(c1.name, 'Cust One (manager)'); assert.strictEqual(c1.phone, '5555555555');
   env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 2, 'manager cannot delete');
   asRole(env, 'admin'); env.run("deleteCustomer('c1')"); assert.strictEqual(env.db().customers.length, 1);
   openUp(env);
