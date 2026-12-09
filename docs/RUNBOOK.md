@@ -189,3 +189,26 @@ When reporting a problem send the exact message and a screenshot, never a passwo
 | Add alerting for site down, certificate expiry and errors | Owner decision |
 | Move GitHub and first-administrator ownership to company accounts; second person with server access | Owner |
 | Run `tools/e2e-real/sql/e2e_support_rollback.sql` to remove test helper functions from the live database (read its header first) | Owner |
+
+## 12. Round 3 server work (A-C01, A-C02, A-C03, A-C07, A-C08): status 2026-12-10
+
+**Paused by the owner on 2026-12-10. Nothing on the server has been changed.** Only read-only commands were run (listing files, reading the config key names, one read-only Supabase schema listing). No file was added, edited or deleted on the server; the live site and `/api/` answer as before.
+
+Findings (read 2026-12-10):
+
+| Topic | Finding |
+|---|---|
+| HSTS live | `Strict-Transport-Security: max-age=300`, set in `/www/server/nginx/conf/snippets/estimator-security-headers.conf` (used only by the Estimator vhost). Next single step: `max-age=86400`, then one step per week (week, month, year). Never `includeSubDomains` or `preload` |
+| Nightly backup on the server | `/etc/cron.d/mysolar-sqlite-backup` runs `/usr/local/sbin/mysolar-sqlite-backup.sh` at 02:30 for four SQLite apps only (oqc, wadesk, tripnote, epc), into `/root/backups/sqlite-nightly`, 14 days kept. There is no Supabase dump on this server (no `pg_dump`, `psql`, `jq`). Estimator is not in it |
+| Planned A-C01 | A NEW separate script and cron file for the Estimator only (read-only REST export of every table of schema `estimator` plus the files of bucket `estimator-files`, using the service key already in `/www/estimator/estimator-config.php`, into `/root/backups/estimator-nightly`). The SQLite script and other apps are not touched. The schema has 40 objects (37 tables and views); the table list is read from the API, so new tables are included automatically |
+| Alert channel (A-C03) | None exists on the server: no mail program, aaPanel push (mail, DingTalk) is empty, the Hub probe only reports to the Hub. Plan: script plus cron, log and status file, sends through a channel the owner picks (for example a phone push or Gmail app password kept in a root-only file). Owner decision needed |
+| nginx limits (A-C08) | Other vhosts already use `limit_req` (Hub 20 per minute for sign-in, 300 per minute for the API, status 429). Planned for the Estimator: three zones, about 600 per minute for `/api/`, 20 per minute for `/api/auth/login|forgot|reset`, 60 per minute for `/sso/` |
+
+Undo lines (for when the work is done): each change gets its own dated copy first, in `/root/estimator-r3-backup-<date>/`.
+
+* A-C01: delete the new cron file `/etc/cron.d/estimator-nightly-backup`; the script and folder can stay.
+* A-C03: delete `/etc/cron.d/estimator-monitor`.
+* A-C07: restore the dated copy of `estimator-security-headers.conf`, `nginx -t`, `nginx -s reload`.
+* A-C08: restore the dated copy of `estimator.mysolarhome.net.conf`, `nginx -t`, `nginx -s reload`.
+
+Not started: A-C01, A-C02, A-C03, A-C07, A-C08 (all five).
