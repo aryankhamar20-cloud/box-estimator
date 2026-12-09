@@ -1528,9 +1528,9 @@ function go(pg) {
   var _bcLabel = _isBoms ? 'BOM Templates' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
   if(typeof _trackRecent==='function') _trackRecent(pg, _bcLabel);
-  document.querySelectorAll('.sni,.ni').forEach(n => n.classList.remove('on'));
+  document.querySelectorAll('.sni,.ni').forEach(n => { n.classList.remove('on'); n.removeAttribute('aria-current'); });
   const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
-  if (ni) ni.classList.add('on');
+  if (ni) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
 
   const [t, s] = _isBoms ? ['BOM Templates', 'Ready box templates'] : pg === 'price' ? ['Price List', META.price[1]] : META[pg] || [pg, ''];
   var _tw=document.getElementById('tbar-wrap');
@@ -1588,8 +1588,18 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   if (e.key !== 'Escape') return;
   Array.prototype.forEach.call(document.querySelectorAll('details.tb-exp[open]') || [], function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
 });
+/* progress bars are drawn as plain divs: name them for a screen reader (role, 0-100, current value from the bar width) */
+function _decorateBars() {
+  Array.prototype.forEach.call(document.querySelectorAll('.progress-bar:not([role])'), function (b) {
+    var w = parseFloat(b.style && b.style.width);
+    b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100');
+    b.setAttribute('aria-valuenow', String(isFinite(w) ? Math.round(w) : 0));
+    if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Progress');
+  });
+}
 function _afterRender(pg) {
   try {
+    _decorateBars();
     if (pg !== 'build') _asText('');
     var slot = document.getElementById('tbar-steps');       // the step bar sits in the title line, not on an empty strip of its own
     if (slot) { slot.innerHTML = ''; var st = pg === 'build' && document.querySelector('#cnt .o_form_statusbar.wiz'); if (st && slot.appendChild) slot.appendChild(st); }
