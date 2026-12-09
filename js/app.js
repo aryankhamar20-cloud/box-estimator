@@ -1192,7 +1192,7 @@ function lhDrop(key, label, body, cls, name, icon) {
 }
 function lhFilterLabel(n) { return 'Filter' + (n ? ' (' + n + ')' : ''); }   // the small arrow is drawn by CSS
 function lhFilter(n, body, clearCode) {
-  return lhDrop('filter', lhFilterLabel(n), body + '<button type="button" class="btn btn-secondary lh-clear" data-lh-close onclick="' + clearCode + '">Clear filters</button>', 'lh-flt' + (n ? ' on' : ''), n ? 'Filter, ' + n + ' applied' : 'Filter');
+  return lhDrop('filter', lhFilterLabel(n), body + '<button type="button" class="lh-link lh-clear" data-lh-close onclick="' + clearCode + '">Clear filters</button>', 'lh-flt' + (n ? ' on' : ''), n ? 'Filter, ' + n + ' applied' : 'Filter');
 }
 /* things to put right, real counts only: [{label, n, code, on}] */
 function lhWarn(items) {
@@ -1200,7 +1200,7 @@ function lhWarn(items) {
   if (!list.length) return '';
   var total = list.reduce(function (s, i) { return s + i.n; }, 0);
   return '<div class="lh-warnlist" role="group" aria-label="Things to fix: ' + Safe.num(total, 0) + '" data-warn-n="' + Safe.num(total, 0) + '"><div class="tb-exp-head">Things to fix (' + Safe.num(total, 0) + ')</div>' + list.map(function (i) {
-    return '<button type="button" class="btn btn-secondary' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '">' + Safe.esc(i.label) + ' (' + Safe.num(i.n, 0) + ')</button>';
+    return '<button type="button" class="lh-row' + (i.on ? ' on' : '') + '" aria-pressed="' + (i.on ? 'true' : 'false') + '" data-lh-close onclick="' + i.code + '"><span class="lh-rl">' + Safe.esc(i.label) + '</span><span class="lh-rc">' + Safe.num(i.n, 0) + '</span></button>';
   }).join('') + '</div>';
 }
 function _lhFilterState(n) {
@@ -1231,7 +1231,7 @@ function _lhCompose(slot) {
   var inp = slot.querySelector('input.lh-search'); if (!inp) return;
   var f = slot.querySelector('.lh-flt');
   if (!f) { f = _lhNode(lhFilter(0, '', '')); f.querySelector('.lh-clear').remove(); slot.insertBefore(f, slot.firstChild); }
-  var pop = f.querySelector('.lh-pop'), btn = f.querySelector('.lh-btn'), col = _lhNode('<div class="lh-col"><div class="tb-exp-head">Filters</div></div>');
+  var pop = f.querySelector('.lh-pop'), btn = f.querySelector('.lh-btn'), col = _lhNode('<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('search', 16) + '<span>Filters</span></div></div>');
   while (pop.firstChild) col.appendChild(pop.firstChild);
   pop.appendChild(col);
   var clear = col.querySelector('.lh-clear');
@@ -1241,6 +1241,7 @@ function _lhCompose(slot) {
   Array.prototype.forEach.call(slot.querySelectorAll('.lh-warnlist, #pl-warn, #pmx-warn, #prm-warn'), function (w) {
     if (!f.contains(w)) col.insertBefore(w, clear);   // a wrapper moves with its list, so the page can still refresh it
   });
+  if (col.children.length === 1) col.insertBefore(_lhNode('<div class="lh-empty">No filters on this list.</div>'), clear);
   var extra = _lhPanelExtra(); if (extra) pop.insertAdjacentHTML('beforeend', Safe.raw(extra));
   f.insertBefore(_lhNode('<span class="lh-chips"></span>'), btn);
   f.insertBefore(inp, btn);
@@ -1367,17 +1368,28 @@ function lhFavDel(i) {
   var view = _lhView(), list = _lhFavList(view); if (!list[i]) return;
   list.splice(i, 1); if (_lhFavStore(view, list)) go(PAGE);
 }
+function lhClearAll() {   // search + filters + group of this list, with the same field table the chips and favorites use
+  var view = _lhView();
+  _lhFields(view).forEach(function (f) { f[1](f[2]); });
+  _lhGroup[view] = '';
+  if (PAGE === 'quotes') qPage = 0;
+  go(PAGE);
+}
 function _lhPanelExtra() {
   var view = _lhView(); if (!_lhFields(view).length) return '';
   var cur = _lhGroupKey(), groups = _LH_GROUPS[view] || [];
-  var g = groups.length ? '<div class="lh-col"><div class="tb-exp-head">Group By</div>' + groups.map(function (x) {
-    return '<button type="button" class="btn btn-secondary' + (cur === x[0] ? ' on' : '') + '" aria-pressed="' + (cur === x[0] ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')">' + Safe.esc(x[1]) + '</button>';
-  }).join('') + '</div>' : '';
-  return g + '<div class="lh-col"><div class="tb-exp-head">Favorites</div>' + _lhFavList(view).map(function (x, i) {
-    return '<div class="lh-fav"><button type="button" class="btn btn-secondary lh-fav-go" data-lh-close title="' + Safe.attr(x.n) + '" onclick="lhFavApply(' + Safe.num(i, 0) + ')">' + Safe.esc(x.n) + '</button>' +
-      '<button type="button" class="btn btn-secondary lh-fav-x" aria-label="' + Safe.attr('Delete favorite ' + x.n) + '" onclick="lhFavDel(' + Safe.num(i, 0) + ')">&#215;</button></div>';
-  }).join('') + '<input id="lh-favname" type="text" maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
-    '<button type="button" class="btn btn-secondary" onclick="lhFavSave()">Save current search</button></div>';
+  var g = '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('list', 16) + '<span>Group By</span></div>' + (groups.length ? groups.map(function (x) {
+    var on = cur === x[0];
+    return '<button type="button" class="lh-row' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')"><span class="lh-rl">' + Safe.esc(x[1]) + '</span>' + (on ? '<span class="lh-rk">' + svgIcon('check', 16) + '</span>' : '') + '</button>';
+  }).join('') : '<div class="lh-empty">Nothing to group by on this list.</div>') + '</div>';
+  var favs = _lhFavList(view);
+  return g + '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('save', 16) + '<span>Favorites</span></div>' + (favs.length ? favs.map(function (x, i) {
+    return '<div class="lh-fav"><button type="button" class="lh-row lh-fav-go" data-lh-close title="' + Safe.attr(x.n) + '" onclick="lhFavApply(' + Safe.num(i, 0) + ')"><span class="lh-rl">' + Safe.esc(x.n) + '</span></button>' +
+      '<button type="button" class="lh-fav-x" title="' + Safe.attr('Delete favorite ' + x.n) + '" aria-label="' + Safe.attr('Delete favorite ' + x.n) + '" onclick="lhFavDel(' + Safe.num(i, 0) + ')">&#215;</button></div>';
+  }).join('') : '<div class="lh-empty">No saved views yet.</div>') +
+    '<div class="lh-save"><input id="lh-favname" type="text" maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
+    '<button type="button" class="lh-link" onclick="lhFavSave()">Save current search</button></div>' +
+    '<button type="button" class="lh-link lh-clearall" data-lh-close onclick="lhClearAll()">Clear everything</button></div>';
 }
 /* a menu always stays inside the screen (rule 28) */
 function _fitPop(p) {
