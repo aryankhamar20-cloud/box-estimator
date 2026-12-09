@@ -775,6 +775,12 @@ function _initGlobalKeys() {
       if (side) side.classList.remove('nav-open');
       if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on'))closeMo();
     }
+    /* Enter in a plain one-line box of a dialog saves it (same as the Save button). Not in a grid or table, not in a box that handles Enter itself, not when Save is hidden or off. */
+    if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      var _mo = document.getElementById('mo'), _t = e.target, _okb = document.getElementById('mo-ok');
+      if (_mo && _mo.classList.contains('on') && _t && _t.tagName === 'INPUT' && _mo.contains(_t) && /^(text|number|email|tel)$/.test(_t.type || '') &&
+          !_t.closest('table') && !_t.hasAttribute('onkeydown') && _okb && !_okb.disabled && _okb.style.display !== 'none' && _moOk) { e.preventDefault(); moOk(); }
+    }
     if(!(e.ctrlKey||e.metaKey)) return;
     if(e.key!=='s'&&e.key!=='n'&&e.key!=='k') return;
     if(!CURRENT_USER){ e.preventDefault(); return; }      // login screen: no shortcut may reach the app behind it
