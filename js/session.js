@@ -351,7 +351,7 @@
     try { _closeOverlays(); } catch (e) { /* ignore */ }
     CURRENT_USER = null;
     try { _wipeSessionMemory(); } catch (e) { /* ignore */ }
-    try { var _cnt = $('cnt'); if (_cnt) _cnt.innerHTML = ''; document.title = 'Sign in — Box Estimator'; } catch (e) { /* ignore */ }   /* nothing of the old page stays behind the sign-in screen */
+    try { var _cnt = $('cnt'); if (_cnt) _cnt.innerHTML = Safe.html``; document.title = 'Sign in — Box Estimator'; } catch (e) { /* ignore */ }   /* nothing of the old page stays behind the sign-in screen */
     closeMustChange(true);
     showServerLogin(Store.SESSION_ENDED + (kept ? ' Your unsaved estimate was kept as a draft.' : ''), 'warn');
   }
