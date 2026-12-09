@@ -1468,3 +1468,15 @@ details.adv > summary { display: none; }
   #tbar-wrap .lh-pop > .lh-col { padding: 12px; }
   #tbar-wrap .lh-pop > .lh-col + .lh-col { border-left: 0; border-top: 1px solid var(--hs-sep); }
 }
+/* ===== Left menu title row (owner 2026-12-09): same height as the header bar, first item clear below it ===== */
+@media screen and (min-width: 992px) {
+  .o_main_navbar.o-nav { min-height: 54px; }
+  #side { padding-top: 0; }
+  #side .o-side-hd { box-sizing: border-box; flex: 0 0 auto; height: 54px; min-height: 54px; margin: 0 -8px 6px; padding: 0 12px; gap: 8px; align-items: center; border-bottom: 1px solid var(--hs-sep); overflow: hidden; }
+  #side .o-side-toggle { height: 30px; min-height: 30px; padding: 0; }
+  #side.collapsed .o-side-hd { padding: 0; justify-content: center; }
+}
+@media screen and (min-width: 992px) and (max-width: 1279.98px) {
+  #side .o-side-toggle { width: 28px; height: 28px; min-height: 28px; flex-basis: 28px; }
+}
+/* ===== end Left menu title row ===== */
