@@ -1177,7 +1177,7 @@ const META = {
   build:    ['New Quote', 'Step-by-step BOM builder'],
   quotes:   ['Quotes', 'Manage quotations · Track status'],
   purchase: ['Product Orders', 'Component procurement lists'],
-  price:    ['Price Matrix', 'Brand × Product pricing — edit inline'],
+  price:    ['Price List', 'Brand × Product pricing — edit inline'],
   masters:  ['Master Table', 'Brands · Products · Categories · Units'],
   customers:['Customers', 'Customer database · Contacts · Quote history'],
   settings: ['Settings', 'Theme · Preferences · Data'],
@@ -2046,7 +2046,7 @@ function rQuotes() {
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
       '<td class="mono tx-r fw6 cr-am">₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
       (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
-      '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?(q.discType==='amount'?'₹'+esc(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
+      '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?(q.discType==='amount'?'₹'+fmtm(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
       '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
     '</tr>';

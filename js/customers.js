@@ -202,7 +202,7 @@ function _custBody(tab) {
       '<div class="mo-pair">' + _fld('Mobile', inp('c-phone', 'phone', '+91', 0, 'tel')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91', 0, 'tel')) + '</div>' +
       _fld('Email', inp('c-email', 'email', 'name@example.com', 0, 'email')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
       '<div class="o_horizontal_separator">Address</div><div class="mo-field-group">' +
-      _fld('Address', '<textarea id="c-addr" rows="2" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'City')) +
+      _fld('Address', '<textarea id="c-addr" rows="2" maxlength="400" style="resize:vertical">' + Safe.esc(c.address || '') + '</textarea>') + _fld('City', inp('c-city', 'city', 'City')) +
       '<div class="mo-pair">' + _fld('State', '<select id="c-state">' + _opts(ML.indiaStates, c.state, 'Select state...') + '</select>') + _fld('PIN Code', inp('c-pin', 'pin', '6 digits', 6, 'numeric')) + '</div>' + _fld('Country',inp('c-country', 'country', 'Country')) + '</div></div>';
   }
   if (tab === 1) {
