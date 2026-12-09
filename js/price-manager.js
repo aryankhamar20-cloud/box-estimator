@@ -551,17 +551,18 @@ function _prmDashBody() {
   var rows = _prmDashRows(), info = _prmLatest(), canEdit = typeof _userCan !== 'function' || _userCan('edit_masters');
   var total = 0, seen = null; rows.forEach(function (r) { if (r.p !== seen) { total++; seen = r.p; } });
   var i = 0;
-  return '<div class="dfq-grid">' + _prmDashGroups(rows).map(function (g) {
-    var unit = g.p.unit || 'Nos';
-    return '<div class="dfq-item"><div class="dfq-name" title="' + Safe.esc(g.p.n) + '">' + Safe.esc(g.p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></div>' +
-      g.rows.map(function (r) {
-        if (!r.b) return '<div class="dfq-pw"><span class="dfq-brand tx-m">No price yet</span>' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</div>';
-        return '<div class="dfq-pw"><span class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</span>' +
-          '<input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
-          ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)">' +
-          '<span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></div>';
-      }).join('') + '</div>';
-  }).join('') + '</div>' +
+  return '<div class="tbl-scroll"><table class="o_list_table dfq-tbl"><thead><tr><th scope="col">Product</th><th scope="col">Brand</th><th scope="col" class="td-num">Price ₹</th><th scope="col">Status</th></tr></thead><tbody>' + _prmDashGroups(rows).map(function (g) {
+    var unit = g.p.unit || 'Nos', first = true;
+    return g.rows.map(function (r) {
+      var name = first ? '<td class="dfq-name" title="' + Safe.esc(g.p.n) + '"><b>' + Safe.esc(g.p.n) + '</b> <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></td>' : '<td></td>';
+      first = false;
+      if (!r.b) return '<tr class="dfq-r">' + name + '<td class="tx-m">No price yet</td><td class="td-num">' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</td><td></td></tr>';
+      return '<tr class="dfq-r">' + name + '<td class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</td>' +
+        '<td class="td-num"><input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
+        ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"></td>' +
+        '<td><span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></td></tr>';
+    }).join('');
+  }).join('') + '</tbody></table></div>' +
     (total > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + total + ' products') + '</button>' : '') +
     '<div class="dfq-foot"><button type="button" class="link-btn" onclick="prmDashOpen()">Open the Price List page</button></div>';
 }

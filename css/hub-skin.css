@@ -1206,3 +1206,18 @@ details.adv > summary { display: none; }
 .pln-tbl .pln-act .btn + .btn { margin-left: 4px; }
 .pln-tbl tr.pln-bad td { background: rgba(255, 59, 48, .06); }
 .pln-tbl .pln-err { color: var(--hs-red); font-size: 12px; padding-top: 0; }
+/* Dashboard frequent prices as a table: one line per product and brand */
+#cnt .dfq-tbl { width: 100%; border-collapse: collapse; }
+#cnt .dfq-tbl th { text-align: left; font-weight: 600; padding: 8px 12px; }
+#cnt .dfq-tbl th.td-num { text-align: right; }
+#cnt .dfq-tbl td { padding: 4px 12px; vertical-align: middle; }
+#cnt .dfq-tbl tr.dfq-r + tr.dfq-r td { border-top: 0; }
+#cnt .dfq-tbl td.dfq-name { white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+#cnt .dfq-tbl td.td-num { text-align: right; }
+#cnt .dfq-tbl input.dfq-price { width: 110px; text-align: right; font-weight: 600; }
+#cnt .dfq-tbl { table-layout: fixed; }
+#cnt .dfq-tbl th:nth-child(1) { width: 36%; }
+#cnt .dfq-tbl th:nth-child(2) { width: 28%; }
+#cnt .dfq-tbl th:nth-child(3) { width: 20%; }
+#cnt .dfq-tbl td, #cnt .dfq-tbl td.td-num { background: none; padding-top: 2px; padding-bottom: 2px; height: 36px; }
+#cnt .dfq-tbl td.td-num input { height: 30px; }
