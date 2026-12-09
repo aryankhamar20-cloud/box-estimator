@@ -699,6 +699,37 @@
       return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved: ' + (typeof _purItemName === 'function' ? _purItemName(it) + ', ' : '') + n + ' of ' + (+it.qty || 0) + ' received', 2200); return SS.reloadPO(po.id); });
     }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
   };
+  /* Vendor / Note of one line (A-B03): PATCH with the LINE's own lock; no redraw (the cursor stays), edits of one line are sent one after the other so the second uses the new lock */
+  var itemQ = {};
+  SS.setItemText = function (po, ii, f, v) {
+    var it = po.items[ii]; if (!it) return Promise.resolve();
+    var k = po.id + ':' + it.id;
+    var run = function () {
+      var body = { expected_updated_at: it._v };
+      if (f === 'vendor') body.vendor = v; else { body.po_note = v; if (it.note) body.note = ''; }
+      return Store.action('purchaseOrders', po.id, 'items/' + it.id, body, { method: 'PATCH' }).then(function (raw) {
+        if (raw && raw.updated_at) it._v = raw.updated_at;
+        it[f] = v; if (f === 'poNote') it.note = '';
+        toast('Saved: ' + (f === 'vendor' ? 'Vendor' : 'Note') + ' of ' + (typeof _purItemName === 'function' ? _purItemName(it) : 'the line'), 2200);
+      });
+    };
+    var p = (itemQ[k] || Promise.resolve()).then(run, run);
+    itemQ[k] = p.catch(function () {});
+    return p.catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
+  };
+  /* A-B04: every open line of one order set to its ordered quantity, line by line (each line has its own lock), then the order is read again */
+  SS.receiveAll = function (po, idxs) {
+    return Store.guard('rca:' + po.id, function () {
+      var chain = Promise.resolve(), n = 0;
+      idxs.forEach(function (ii) {
+        var it = po.items[ii]; if (!it) return;
+        chain = chain.then(function () {
+          return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: +it.qty || 0 }, { method: 'PATCH' }).then(function (raw) { n++; if (raw && raw.updated_at) it._v = raw.updated_at; });
+        });
+      });
+      return chain.then(function () { toast('Saved: ' + po.qno + ', ' + n + (n === 1 ? ' line' : ' lines') + ' fully received', 2500); return SS.reloadPO(po.id); });
+    }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
+  };
   SS.voidPO = function (po, reason) {
     return Store.guard('pv:' + po.id, function () {
       return Store.action('purchaseOrders', po.id, 'void', { expected_updated_at: po._v, reason: reason }).then(function (raw) { SS.putPO(raw); _updateCounts(); toast('Product order voided', 2500); SS.touch(); go('purchase'); });
