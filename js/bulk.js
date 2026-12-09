@@ -59,18 +59,26 @@ function bulkHead(key) {
 function bulkCellTap(e, td) {
   if (e && e.stopPropagation) e.stopPropagation();
   var b = td && td.querySelector ? td.querySelector('input.bulk-ck') : null;
-  if (b && e && e.target === td) b.click();
+  if (b && e && e.target === td) { _bulkCellShift = !!e.shiftKey; try { b.click(); } finally { _bulkCellShift = false; } }          /* the click on the cell padding is a click on the box: it keeps the Shift key */
 }
+var _bulkCellShift = false;
 function bulkRowCk(key, id, label, tdCls, stop) {
   if (!bulkOn(key)) return '';
   return '<td class="' + (tdCls ? Safe.attr(tdCls) + ' ' : '') + 'bulk-ck-td" onclick="bulkCellTap(event,this)"><input type="checkbox" class="form-check-input bulk-ck" data-k="' + Safe.attr(key) + '" data-id="' + Safe.attr(id) +
     '" aria-label="' + Safe.attr('Select ' + label) + '"' + (_bulkGet(key).has(String(id)) ? ' checked' : '') + ' onchange="bulkToggle(this.dataset.k,this.dataset.id,this.checked)"></td>';
 }
+/* a phone: one row "N selected | Actions | Clear", the actions open from the Actions button (details.bulk-menu > summary.bulk-menu-sum + span.bulk-acts) */
+function _bulkPhone() { try { return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767.98px)').matches; } catch (e) { return false; } }
+function bulkActMenu(btn) { var d = btn && btn.closest ? btn.closest('details.bulk-menu') : null; if (d) d.open = false; bulkAct(btn.dataset.k, btn.dataset.a); }
 function bulkBarHtml(key) {
   var c = _bulkCfg[key]; if (!c) return '';
   var n = bulkCounts(key);
   /* nothing ticked: one quiet line tells that the rows can be ticked (the bar itself only shows after a tick) */
-  if (!n.sel) return _bulkRows(key).length && bulkOn(key) ? '<div class="bulk-hint">Tick rows to change many at once. Shift-click ticks a range.</div>' : '';
+  if (!n.sel) {
+    if (!(_bulkRows(key).length && bulkOn(key))) return '';
+    var only = bulkActions(key).every(function (a) { return a.direct; });          /* a role that can only export: say so */
+    return '<div class="bulk-hint">' + (only ? 'Tick rows to export them' : 'Tick rows to change many at once') + '. Shift-click ticks a range.</div>';
+  }
   var acts = n.shown ? bulkActions(key) : [];
   var hid = n.hidden ? '<span class="bulk-hid">' + Safe.esc(n.hidden + ' hidden by the filters ' + (n.hidden === 1 ? 'is' : 'are') + ' not changed') + '</span>' : '';
   /* every shown row is ticked and more rows match the search and filters on the other pages: offer them, one click (like a mail list) */
@@ -80,9 +88,10 @@ function bulkBarHtml(key) {
     if (tickedNow === rowsNow.length) more = '<button type="button" class="link-btn bulk-more" data-k="' + Safe.attr(key) + '" onclick="bulkAllRecs(this.dataset.k)">Select all ' + Safe.num(recsAll.length, 0) + ' ' + Safe.esc(c.noun[1]) + '</button>';
   }
   return '<div class="bulk-bar" role="region" aria-label="' + Safe.attr('Bulk actions for the selected ' + c.noun[1]) + '"><span class="bulk-n"><b>' + Safe.num(n.shown, 0) + '</b> selected</span>' + more + hid +
+    (_bulkPhone() && acts.length ? '<details class="bulk-menu"><summary class="btn btn-secondary bulk-menu-sum">Actions</summary>' : '') +
     '<span class="bulk-acts">' + acts.map(function (a) {
-      return '<button type="button" class="btn btn-secondary" data-k="' + Safe.attr(key) + '" data-a="' + Safe.attr(a.id) + '" onclick="bulkAct(this.dataset.k,this.dataset.a)">' + Safe.esc(a.label) + '</button>';
-    }).join('') + '</span><button type="button" class="btn btn-secondary bulk-clear" data-k="' + Safe.attr(key) + '" onclick="bulkClear(this.dataset.k)">Clear selection</button></div>';
+      return '<button type="button" class="btn btn-secondary" data-k="' + Safe.attr(key) + '" data-a="' + Safe.attr(a.id) + '" onclick="bulkActMenu(this)">' + Safe.esc(a.label) + '</button>';
+    }).join('') + '</span>' + (_bulkPhone() && acts.length ? '</details>' : '') + '<button type="button" class="btn btn-secondary bulk-clear" data-k="' + Safe.attr(key) + '" onclick="bulkClear(this.dataset.k)">Clear selection</button></div>';
 }
 
 /* ── selection ──────────────────────────────────────────────────────── */
@@ -136,7 +145,7 @@ var _bulkLast = Object.create(null);
 function _bulkRange(e) {
   var t = e && e.target; if (!t || !t.classList || !t.classList.contains('bulk-ck') || t.classList.contains('bulk-all') || !t.dataset) return;
   var key = t.dataset.k, id = String(t.dataset.id), last = _bulkLast[key]; _bulkLast[key] = id;
-  if (!e.shiftKey || last === undefined || last === id || !_bulkCfg[key]) return;
+  if (!(e.shiftKey || _bulkCellShift) || last === undefined || last === id || !_bulkCfg[key]) return;
   var boxes = Array.prototype.filter.call(document.querySelectorAll('input.bulk-ck[data-k="' + key + '"]'), function (b) { return !b.classList.contains('bulk-all') && b.getClientRects().length; });
   var i = -1, j = -1; boxes.forEach(function (b, n) { if (String(b.dataset.id) === id) i = n; if (String(b.dataset.id) === last) j = n; });
   if (i < 0 || j < 0) return;
@@ -154,7 +163,7 @@ function _bulkEsc(e) {
   if (!bulkCounts(key).sel || !(t.closest('.bulk-host') || t.closest('table') || t.closest('.bulk-bar'))) return;
   e.preventDefault(); bulkClear(key);
 }
-if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('click', _bulkRange); document.addEventListener('keydown', _bulkEsc); }
+if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('click', _bulkRange, true); document.addEventListener('keydown', _bulkEsc);          /* capture: the tick cell (bulkCellTap) stops the click before it bubbles up to the document */ }
 /* leaving a page, switching the company, opening another page of a list: nothing stays ticked */
 function bulkLeave(page) { Object.keys(_bulkCfg).forEach(function (k) { if (_bulkCfg[k].page === page) _bulkPut(k, new Set()); }); }
 function bulkClearAll() { Object.keys(_bulkCfg).forEach(function (k) { _bulkPut(k, new Set()); }); }
@@ -189,6 +198,11 @@ function _bulkSeq(recs, fn, whyFn) {
     });
   }, Promise.resolve()).then(function () { return { done: done, failed: failed }; });
 }
+/* a row the server refuses with 422 says one plain sentence (the server's "correct the highlighted fields" points at fields that are not on this screen) */
+function _bulkWhy(e) {
+  if (e && (e.status === 422 || e.kind === 'validation')) return 'The server did not accept this change (check the record).';
+  return typeof Store !== 'undefined' && Store.messageFor ? Store.messageFor(e) : String(e && e.message || e);
+}
 function _bulkCanEdit() { return typeof _userCan !== 'function' || _userCan('edit_masters'); }
 function _bulkNames(c, recs, max) {
   var m = max || 4, names = recs.slice(0, m).map(function (r) { return Safe.esc(c.name(r)); }).join(', ');
@@ -196,7 +210,7 @@ function _bulkNames(c, recs, max) {
 }
 /* the preview under the field: what will happen, before anything is saved */
 function _bulkPlanHtml(c, plan) {
-  var h = '<p class="bulk-line"><b>' + Safe.num(plan.change.length, 0) + ' will change</b>' + (plan.same.length ? ', ' + Safe.num(plan.same.length, 0) + ' already ' + (plan.same.length === 1 ? 'has' : 'have') + ' this value' : '') + '.</p>';
+  var h = '<p class="bulk-line"><b>' + Safe.num(plan.change.length, 0) + (plan.words ? ' ' + _bulkNoun(c, plan.change.length) + ' ' + plan.words.will : ' will change') + '</b>' + (plan.same.length ? ', ' + Safe.num(plan.same.length, 0) + ' already ' + (plan.same.length === 1 ? 'has' : 'have') + ' this value' : '') + '.</p>';
   var by = Object.create(null), order = [];
   plan.skip.forEach(function (s) { if (!by[s[1]]) { by[s[1]] = []; order.push(s[1]); } by[s[1]].push(s[0]); });
   order.forEach(function (why) { h += '<p class="bulk-line bulk-skip">' + Safe.num(by[why].length, 0) + ' skipped because ' + Safe.esc(why) + ': ' + _bulkNames(c, by[why], 4) + '.</p>'; });
@@ -205,6 +219,18 @@ function _bulkPlanHtml(c, plan) {
 
 /* ── the window of an action ────────────────────────────────────────── */
 function _bulkVal() { var el = typeof document !== 'undefined' ? document.getElementById('bk-val') : null; return el ? (_bulkCur && _bulkCur.act && _bulkCur.act.field && _bulkCur.act.field.type === 'text' ? String(el.value || '').trim() : String(el.value || '')) : ''; }
+/* what each action is called in its window, and what its result says ("2 templates hidden"); an action may bring its own words */
+var _BULK_VERB = { active: 'Hide or show', cat: 'Change category of', unit: 'Change unit of', note: 'Change note of', group: 'Change group of', status: 'Change status of', freq: 'Change Frequent price of' };
+var _BULK_WORDS = {
+  active: function (v) { return v === '0' ? { will: 'will be hidden', done: 'hidden' } : { will: 'will be shown', done: 'shown' }; },
+  cat: function (v) { return { will: 'will move to ' + v, done: 'moved to ' + v }; },
+  unit: function (v) { return { will: 'will change to ' + v, done: 'changed to ' + v }; },
+  note: function () { return { will: 'will get the new note', done: 'got the new note' }; },
+  group: function (v) { return { will: 'will move to group ' + v, done: 'moved to group ' + v }; },
+  freq: function (v) { return v === '1' ? { will: 'will be marked as Frequent price', done: 'marked as Frequent price' } : { will: 'will stop being a Frequent price', done: 'no longer a Frequent price' }; }
+};
+function _bulkWords(a, v) { return a.words ? a.words(v) : (_BULK_WORDS[a.id] ? _BULK_WORDS[a.id](v) : null); }
+function bulkKey(e) { if (e && e.key === 'Enter') { e.preventDefault(); var ok = document.getElementById('mo-ok'); if (ok && !ok.disabled) bulkOk(); } }          /* Enter in the field saves, like the Save button */
 function bulkAct(key, id) {
   var c = _bulkCfg[key]; if (!c) return;
   if (_bulkBusy) { toast('A bulk change is still saving. Wait until it has finished.', 'info'); return; }
@@ -214,12 +240,12 @@ function bulkAct(key, id) {
   if (a.direct) { a.direct(recs); return; }
   var n = bulkCounts(key), noun = _bulkNoun(c, recs.length);
   _bulkCur = { key: key, cfg: c, act: a, recs: recs };
-  openDlg('Change ' + recs.length + ' ' + noun,
+  openDlg((_BULK_VERB[a.id] || 'Change') + ' ' + recs.length + ' ' + noun,
     '<div class="bulk-dlg"><p class="bulk-line">' + Safe.esc(recs.length + ' ' + noun + ' selected' + (n.hidden ? '. ' + n.hidden + ' hidden by the filters ' + (n.hidden === 1 ? 'is' : 'are') + ' not changed' : '')) + '.</p>' +
     '<label class="form-label" for="bk-val">' + Safe.esc(a.field.label) + '</label>' +
     (a.field.type === 'text'
-      ? '<input id="bk-val" type="text" class="bulk-sel-fld" maxlength="' + Safe.num(a.field.max || 300, 0) + '" placeholder="' + Safe.attr(a.field.placeholder || '') + '" autocomplete="off" oninput="bulkPreview()">'
-      : '<select id="bk-val" class="bulk-sel-fld" onchange="bulkPreview()"><option value="">' + Safe.esc(a.field.placeholder || 'Choose...') + '</option>' +
+      ? '<input id="bk-val" type="text" class="bulk-sel-fld" maxlength="' + Safe.num(a.field.max || 300, 0) + '" placeholder="' + Safe.attr(a.field.placeholder || '') + '" autocomplete="off" oninput="bulkPreview()" onkeydown="bulkKey(event)">'
+      : '<select id="bk-val" class="bulk-sel-fld" onchange="bulkPreview()" onkeydown="bulkKey(event)"><option value="">' + Safe.esc(a.field.placeholder || 'Choose...') + '</option>' +
         a.field.options().map(function (o) { return '<option value="' + Safe.attr(o[0]) + '">' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select>') +
     '<div id="bk-prev" class="bulk-prev" role="status" aria-live="polite"></div></div>', bulkOk, { width: '520px', tall: false, ok: 'Save' });
   bulkPreview();
@@ -228,29 +254,53 @@ function bulkPreview() {
   var s = _bulkCur, prev = document.getElementById('bk-prev'), ok = document.getElementById('mo-ok'); if (!s || !prev) return;
   var v = _bulkVal();
   if (!v) { prev.textContent = _bulkCur.act.field.type === 'text' ? 'Type the text to see what will change.' : 'Choose a value to see what will change.'; if (ok) ok.disabled = true; return; }
-  var plan = s.act.plan(s.recs, v);
-  prev.innerHTML = Safe.raw(_bulkPlanHtml(s.cfg, plan));
+  var plan = s.act.plan(s.recs, v); plan.words = _bulkWords(s.act, v);
+  var note = '';
+  if (s.act.id === 'unit' && plan.change.length) {                      /* prices are per unit: a priced product that changes unit keeps its numbers */
+    var pids = Object.create(null); Object.keys(DB.prices || {}).forEach(function (k) { pids[k.slice(k.indexOf('_') + 1)] = 1; });
+    if (plan.change.some(function (p) { return pids[p.id]; })) note = '<p class="bulk-line bulk-note">Prices are per unit; check them after the change.</p>';
+  }
+  prev.innerHTML = Safe.raw(_bulkPlanHtml(s.cfg, plan) + note);
   if (ok) ok.disabled = !plan.change.length;
 }
 function bulkOk() {
   var s = _bulkCur; if (!s || _bulkBusy) return;
   var v = _bulkVal();
   if (!v) { toast(s.act.field && s.act.field.type === 'text' ? 'Type the text first.' : 'Choose a value first.', 'warning'); return; }
-  var plan = s.act.plan(bulkSelected(s.key), v);
+  var plan = s.act.plan(bulkSelected(s.key), v); plan.words = _bulkWords(s.act, v);
   if (!plan.change.length) { toast('Nothing to change.', 'info'); return; }
   var ask = s.act.confirm ? s.act.confirm(v, plan) : null;
   closeMo();
   if (ask) askConfirm(ask.msg, { title: ask.title, okLabel: ask.ok, danger: !!ask.danger }, function () { _bulkRun(s, v, plan); });
   else _bulkRun(s, v, plan);
 }
+var _bulkSavingMsg = '';
+/* "void" / "it is void" -> void; several reasons are joined */
+function _bulkSkipWhy(skip) { var w = []; skip.forEach(function (s) { var t = String(s[1]).replace(/^it is /, ''); if (w.indexOf(t) < 0) w.push(t); }); return w.join(', '); }
+/* after a bulk change the page is drawn again: keyboard focus goes to the bar (rows still ticked) or the list, not to the top of the page */
+function _bulkFocusBack(key) {
+  setTimeout(function () {
+    try {
+      var el = document.querySelector('.bulk-bar .bulk-acts button') || document.querySelector('input.bulk-ck[data-k="' + key + '"]:not(.bulk-all)');
+      if (el && el.focus) el.focus({ preventScroll: true });
+    } catch (e) { /* no DOM */ }
+  }, 60);
+}
+function _bulkUnsave() {                                                /* the "Saving N ..." toast is replaced by the result, not left beside it */
+  var m = _bulkSavingMsg; _bulkSavingMsg = '';
+  try {
+    var box = document.getElementById('toast-container'); if (!m || !box) return;
+    Array.prototype.slice.call(box.children).forEach(function (o) { var c = o.querySelector && o.querySelector('.o_notification_content'); if (c && c.textContent === m && o.parentNode) o.parentNode.removeChild(o); });
+  } catch (e) { /* the toast is a convenience */ }
+}
 function _bulkRun(s, v, plan) {
   var r;
   try { r = s.act.apply(plan, v); }
   catch (e) { console.error('bulk change failed:', e); toast('Not changed: the change could not be applied. Reload the page and try again.', 7000, 'error'); return; }
   if (r && typeof r.then === 'function') {
-    _bulkBusy = true; toast('Saving ' + plan.change.length + ' ' + _bulkNoun(s.cfg, plan.change.length) + '...', 'info');
-    r.then(function (x) { _bulkBusy = false; _bulkDone(s, plan, x); }, function (e) {
-      _bulkBusy = false; toast('Not finished: ' + (typeof Store !== 'undefined' && Store.messageFor ? Store.messageFor(e) : 'the server did not answer') + ' Check the list, then try again.', 8000, 'error');
+    _bulkBusy = true; _bulkSavingMsg = 'Saving ' + plan.change.length + ' ' + _bulkNoun(s.cfg, plan.change.length) + '...'; toast(_bulkSavingMsg, 'info');
+    r.then(function (x) { _bulkBusy = false; _bulkUnsave(); _bulkDone(s, plan, x); }, function (e) {
+      _bulkBusy = false; _bulkUnsave(); toast('Not finished: ' + (typeof Store !== 'undefined' && Store.messageFor ? Store.messageFor(e) : 'the server did not answer') + ' Check the list, then try again.', 8000, 'error');
       if (s.cfg.repaint) s.cfg.repaint();
     });
   } else _bulkDone(s, plan, r);
@@ -263,9 +313,14 @@ function _bulkDone(s, plan, r) {
   if (failed.length) {
     var why = []; failed.forEach(function (f) { if (why.indexOf(f[1]) < 0) why.push(f[1]); });
     toast(done + ' changed, ' + failed.length + ' failed: ' + why.slice(0, 2).join(' / '), 9000, 'warning');
-  } else toast(done + ' ' + _bulkNoun(c, done) + ' changed' + (plan.skip.length ? ', ' + plan.skip.length + ' skipped' : ''), 'success');
+  } else {
+    var msg = done + ' ' + _bulkNoun(c, done) + ' ' + (plan.words ? plan.words.done : 'changed') + (s.key === 'pl' && s.act.id === 'active' && plan.words && plan.words.done === 'hidden' ? ' (still listed here, tagged Inactive)' : '') + (plan.skip.length ? ', ' + plan.skip.length + ' skipped (' + _bulkSkipWhy(plan.skip) + ')' : '') + (plan.same.length ? '. ' + plan.same.length + ' already had it' : '') + (s.key === 'cust' && s.act.id === 'active' && plan.words && plan.words.done === 'archived' ? '. Tick Include archived in the filter to see ' + (done === 1 ? 'it' : 'them') + '.' : '');
+    var back = s.act.undo ? s.act.undo(plan, failed) : null;                /* one step back for the whole change (quote status) */
+    if (back && typeof toastEMS === 'function') toastEMS(msg, 'success', 8000, [{ label: 'Undo', fn: back }]); else toast(msg, 'success');
+  }
   var stale = failed.some(function (f) { return f[2] === 'stale' || f[2] === 'conflict'; });
   if (stale && c.reload) c.reload(); else if (c.repaint) c.repaint();
+  _bulkFocusBack(s.key);
   if (failed.length && typeof _infoDialog === 'function') {
     _infoDialog(failed.length + ' of ' + plan.change.length + ' ' + _bulkNoun(c, plan.change.length) + ' not changed',
       '<p>' + Safe.esc(done + ' changed. These stay ticked, so you can run the action again once the cause is fixed.') + '</p><ul class="bulk-fails">' +
@@ -360,17 +415,31 @@ bulkRegister('quotes', {
     return [
       { id: 'status', label: 'Change status', can: _canSalesAdmin,
         field: { label: 'Status', placeholder: 'Choose a status...', options: function () { return EDITABLE_STATUSES.map(function (s) { return [s, stLabel(s)]; }); } },
+        words: function (v) { var l = stLabel(SalesUtils.normStatus(v)); return { will: 'will be marked ' + l, done: 'marked ' + l }; },
         plan: function (recs, v) {
           var st = SalesUtils.normStatus(v);
           return _bulkPlan(recs, function (q) { var why = _qStRefuse(q, st); return why ? why : (q.status === st ? 'same' : 'change'); });
         },
+        undo: function (plan, failed) {                                   /* every quote goes back to the status it had, in one step */
+          var u = plan.undoInfo, bad = Object.create(null); failed.forEach(function (f) { bad[f[0].id] = 1; });
+          var recs = plan.change.filter(function (q) { return !bad[q.id]; });
+          if (!u || !recs.length) return null;
+          return function () {
+            var say = function () { toast('Status change undone for ' + _nn(recs.length, 'quote') + '.'); };
+            if (_serverMode()) { _bulkSeq(recs, function (q) { return SrvSales.statusCall(q.id, u.old[q.id]); }).then(function () { _updateCounts(); if (SrvSales.touch) SrvSales.touch(); say(); go('quotes'); }); return; }
+            var now = (DB.activity || []).slice();
+            var r = _bulkCommit(recs, _Q_ST_FIELDS, function (q) { _restoreFields(q, u.snap[q.id]); }, 'the undo', { mutate: function () { DB.activity = u.act; }, undo: function () { DB.activity = now; } });
+            if (r.ok !== false) { _updateCounts(); say(); go('quotes'); }
+          };
+        },
         confirm: function (v, plan) {
-          return SalesUtils.normStatus(v) === 'lost' ? { title: 'Mark as lost', ok: 'Mark ' + plan.change.length + ' as lost', danger: true, msg: 'Mark ' + plan.change.length + ' quote' + (plan.change.length === 1 ? '' : 's') + ' as lost? A lost quote is closed. You can change the status back later.' } : null;
+          return SalesUtils.normStatus(v) === 'lost' ? { title: 'Mark as lost', ok: 'Mark ' + plan.change.length + ' as lost', danger: true, msg: 'Mark ' + plan.change.length + ' quote' + (plan.change.length === 1 ? '' : 's') + ' as lost? A lost quote is closed. You can change the status back later. No reason is saved with a bulk change: add one on a single quote if you need it.' } : null;
         },
         apply: function (plan, v) {
           var st = SalesUtils.normStatus(v);
-          if (_serverMode()) return _bulkSeq(plan.change, function (q) { return SrvSales.statusCall(q.id, st); }).then(function (r) { _updateCounts(); if (SrvSales.touch) SrvSales.touch(); return r; });
-          var act = (DB.activity || []).slice();
+          var oldSt = Object.create(null), snap = Object.create(null); plan.change.forEach(function (q) { oldSt[q.id] = q.status; snap[q.id] = _saveFields(q, _Q_ST_FIELDS); });
+          if (_serverMode()) { plan.undoInfo = { old: oldSt }; return _bulkSeq(plan.change, function (q) { return SrvSales.statusCall(q.id, st); }, _bulkWhy).then(function (r) { _updateCounts(); if (SrvSales.touch) SrvSales.touch(); return r; }); }
+          var act = (DB.activity || []).slice(); plan.undoInfo = { snap: snap, act: act };
           var r = _bulkCommit(plan.change, _Q_ST_FIELDS, function (q) { _qStApply(q, st); }, 'the status change', { undo: function () { DB.activity = act; } });
           if (r.ok !== false) _updateCounts();
           return r;
@@ -380,7 +449,7 @@ bulkRegister('quotes', {
   }
 });
 
-/* Customers: Hide / Show is the archive flag of the single archive / restore */
+/* Customers: Archive / Restore is the archive flag of the single archive / restore */
 bulkRegister('cust', {
   page: 'customers', noun: ['customer', 'customers'],
   id: function (c) { return c.id; }, name: function (c) { return c.name; },
@@ -389,13 +458,15 @@ bulkRegister('cust', {
   reload: function () { if (typeof custReload === 'function') custReload(); else go('customers'); },
   actions: function () {
     return [
-      { id: 'active', label: 'Hide / Show', can: _bulkCanEdit, field: _bulkShowHide(),
+      { id: 'active', label: 'Archive / Restore', can: _bulkCanEdit,
+        field: { label: 'Archive status', placeholder: 'Choose Archive or Restore...', options: function () { return [['0', 'Archive'], ['1', 'Restore']]; } },
+        words: function (v) { return v === '0' ? { will: 'will be archived', done: 'archived' } : { will: 'will be restored', done: 'restored' }; },
         plan: function (recs, v) { return _bulkPlan(recs, function (c) { return !c.archived === (v === '1') ? 'same' : 'change'; }); },
-        confirm: function (v, plan) { return v === '0' ? _bulkHideAsk('customers', plan.change.length, 'They leave the list and the customer pickers (they are archived); their quotes stay linked.') : null; },
+        confirm: function (v, plan) { var n = plan.change.length, w = n === 1 ? 'customer' : 'customers'; return v === '0' ? { title: 'Archive customers', ok: 'Archive ' + n + ' ' + w, danger: true, msg: 'Archive ' + n + ' ' + w + '? They leave the list and the customer pickers; their quotes stay linked. Nothing is deleted: you can restore ' + (n === 1 ? 'it' : 'them') + ' at any time (tick Include archived in the filter).' } : null; },
         apply: function (plan, v) {
           var show = v === '1';
           if (typeof _srvCust === 'function' && _srvCust()) return _bulkSeq(plan.change, function (c) { return Store.guard('cust-arch-' + c.id, function () { return SrvCustomers.setActive(c.id, show); }); }, function (e) { return SrvCustomers.explain(e).text; });
-          return _bulkCommit(plan.change, ['archived'], function (c) { c.archived = !show; }, 'the Hide / Show change');
+          return _bulkCommit(plan.change, ['archived'], function (c) { c.archived = !show; }, 'the Archive / Restore change');
         } },
       { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { _custExportRun(recs); } }
     ];
@@ -444,7 +515,7 @@ bulkRegister('mprods', {
   rows: function () { var l = _prodFiltered(); return l.length > prodLimit ? l.slice(0, prodLimit) : l; },
   repaint: function () { go('masters'); },
   reload: function () { if (typeof MastersSrv !== 'undefined' && MastersSrv.reload) MastersSrv.reload(); else go('masters'); },
-  actions: function () { return [_bulkProdCat(), _bulkProdUnit(), _bulkProdActive(), { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { exportMastersCSV('products', recs); } }]; }
+  actions: function () { return [_bulkProdActive(), _bulkProdCat(), _bulkProdUnit(), { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { exportMastersCSV('products', recs); } }]; }
 });
 
 /* BOM Templates (the Master Table menu entry of the same name): Hide / Show is the template's active flag (_active, the server's is_active),

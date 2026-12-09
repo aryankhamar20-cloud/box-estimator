@@ -179,7 +179,7 @@ t('clearing the rate box resets the row to the Price Matrix price (not 0); a typ
   eq(E.run('BLD.boms[0].items[0].cr'), null); eq(E.run('BLD.boms[0].items[0].rate'), 100); eq(E.run('effRate(BLD.boms[0].items[0])'), 100);
   eq(box.value, 100, 'the box shows the matrix price');
   box.value = '-5'; E.run('onRate(11, -5)');
-  eq(E.run('BLD.boms[0].items[0].cr'), 0); eq(box.value, 0, 'negative clamps to 0 and the box shows it');
+  eq(E.run('BLD.boms[0].items[0].cr'), null, 'a negative rate is refused, the old rate stays'); eq(box.value, 100, 'and the box shows it again'); ok(/must be 0 or more/.test(lastToast(E)), lastToast(E));
 });
 t('clearing the rate where the matrix has no price says so', function () {
   var E = fresh(); giveBld(E); E.run('DB.prices={}');
@@ -216,7 +216,7 @@ t('BOM margin box: 250 is limited to 100 and shown back; box qty above 1,000,000
   E.run('document.activeElement = null');
   E.ctx.document.activeElement = box;
   E.run('setBomMargin(0, "250")');
-  eq(E.run('BLD.boms[0].margin'), 100); eq(box.value, 100); ok(/limited to 0-100%/.test(lastToast(E)));
+  eq(E.run('BLD.boms[0].margin'), 100); eq(box.value, 100); ok(/must be from 0 to 100%/.test(lastToast(E)));
   box.value = '5000000'; E.run('setBomQty(0, 5000000)');
   eq(E.run('BLD.boms[0].qty'), 1000000); eq(box.value, 1000000);
   E.run('setBomMargin(0, "")'); eq(E.run('BLD.boms[0].margin'), null, 'blank = the quote margin again');
@@ -366,17 +366,22 @@ t('palette: entries carry page / perm and are filtered by role; "Change Theme" i
   var E = fresh();
   ok(E.run('CMD_ACTIONS.every(function (a) { return typeof a.run === "function" && a.fn === undefined; })'), 'entries use run');
   ok(E.run('CMD_ACTIONS.filter(function (a) { return /Theme/i.test(a.label); }).length') === 0, 'Change Theme removed');
-  eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Export Price CSV"; })[0].perm'), 'view_cost');
+  eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Export prices (CSV)"; })[0].perm'), 'view_cost');
   eq(E.run('CMD_ACTIONS.filter(function (a) { return a.label === "Product Orders"; })[0].page'), 'purchase');
   asUser(E, 'uu');
+  E.run('PAGE = "build"');                          // Save, Print and Cost breakdown are offered only while a quote is open
   var all = paletteAll(E, '');
-  ['Product Orders', 'Price List', 'Masters', 'Company Profile', 'Export Price CSV', 'Cost Breakdown'].forEach(function (l) {
+  ['Product Orders', 'Price List', 'Masters', 'Company Profile', 'Export prices (CSV)', 'Cost breakdown'].forEach(function (l) {
     ok(paletteAll(E, l.split(' ')[0].toLowerCase()).indexOf(l) < 0, 'role user is offered ' + l);
   });
   ok(all.indexOf('Dashboard') >= 0 && all.indexOf('New Quote') >= 0, 'user keeps the quote entries: ' + all);
   asUser(E, 'um');
   ok(paletteAll(E, 'invoices').indexOf('Invoices') < 0, 'no Invoices entry any more');
-  ok(paletteAll(E, 'price').indexOf('Export Price CSV') >= 0 && paletteAll(E, 'cost').indexOf('Cost Breakdown') >= 0, 'manager has price + cost');
+  ok(paletteAll(E, 'price').indexOf('Export prices (CSV)') >= 0 && paletteAll(E, 'cost').indexOf('Cost breakdown') >= 0, 'manager has price + cost');
+  E.run('PAGE = "dash"');
+  ok(paletteAll(E, 'cost').indexOf('Cost breakdown') < 0 && paletteAll(E, 'save').indexOf('Save quote') < 0 && paletteAll(E, 'print').indexOf('Print / PDF') < 0, 'Save, Print and Cost breakdown are not offered when no quote is open');
+  E.run('PAGE = "build"');
+  ok(paletteAll(E, 'save').indexOf('Save quote') >= 0 && paletteAll(E, 'print').indexOf('Print / PDF') >= 0, 'they are offered while a quote is open');
   ok(paletteAll(E, 'profile').indexOf('Company Profile') < 0, 'manager cannot edit the profile');
   asUser(E, 'ua');
   ok(paletteAll(E, 'profile').indexOf('Company Profile') >= 0, 'admin');
@@ -497,11 +502,11 @@ t('Clear is admin-only (function and button) and leaves one entry about the clea
 /* ====================================================================== */
 /* Q2-L1 / L12 product orders                                              */
 /* ====================================================================== */
-t('a part-received PO shows Partial with its percentage, not Pending 0%; filter "partial" finds it', function () {
+t('a part-received PO shows Partial with items received, not Pending 0%; filter "partial" finds it', function () {
   var E = fresh(); poSeed(E);
   E.run('DB.purchases[0].items[0].rcvd = 10;');             // 10 of 40 units
   var h = E.run('rPurchase()');
-  ok(/Partial \(25%\)/.test(h), 'Partial text missing');
+  ok(/Partial \(0 of \d+\)/.test(h), 'Partial text missing');
   ok(h.indexOf('Pending') < 0 || h.indexOf('badge-secondary">Pending') < 0, 'still shows Pending');
   eq(E.run('_purStatus(DB.purchases[0])'), 'partial');
   E.run('DB.purchases[0].items.forEach(function (i) { i.rcvd = i.qty; });'); ok(/Complete/.test(E.run('rPurchase()')));
@@ -639,7 +644,7 @@ t('E16: Batch Brand leaves a priced row as it was when the new brand has no pric
 t('E7: a GST rate above 100 is shown as the 100 that is kept, with a message', function () {
   var E = fresh(); var box = E.field('co-gst-rate', '150'); clearToasts(E);
   E.run('PAGE="x"; syncCOFromForm()');
-  eq(E.run('CO.gstRate'), 100); eq(String(box.value), '100'); ok(/100 was entered instead of 150/.test(lastToast(E)), lastToast(E));
+  eq(E.run('CO.gstRate'), 100); eq(String(box.value), '100'); ok(/cannot be above 100; kept 100/.test(lastToast(E)), lastToast(E));
 });
 t('E8: leaving Company Profile with unsaved edits says so', function () {
   var E = fresh(); clearToasts(E);
@@ -671,15 +676,41 @@ t('V11: the price list shows paise', function () {
   var h = E.run('_plListHtml ? _plListHtml(DB.products, "") : ""');
   ok(h.indexOf('38.50') >= 0, h.slice(0, 300));
 });
-t('V18: a dialog with nothing to save offers Close, not Discard', function () {
+t('V18: a dialog with nothing to save offers Close, not Cancel', function () {
   var E = fresh(); var b = E.makeEl('c'); E.ctx.document.querySelector = function (s) { return s === '#mo-f .btn-secondary' ? b : null; };
   E.run('openMo("Help", "x", null)'); eq(b.textContent, 'Close');
-  E.run('openMo("Edit", "x", function(){})'); eq(b.textContent, 'Discard');
+  E.run('openMo("Edit", "x", function(){})'); eq(b.textContent, 'Cancel');
 });
 
 /* ====================================================================== */
 /* hygiene                                                                 */
 /* ====================================================================== */
+t('R2 product orders: project read from the quote, order kept under a stage list, count words, unpriced print line', function () {
+  var E = fresh(); poSeed(E, { title: 'New Quote' });
+  E.run('DB.quotes=[{id:501,qno:"Q-0001",project:"Shah Residence",title:"New Quote"}]');
+  ok(/Shah Residence/.test(E.run('rPurchase()')), 'the project of the quote is on the card');
+  E.run('purFilter="pending"; purSearch=""; setPurRcvd(701, 0, "5")');
+  eq(E.run('_purStatus(DB.purchases[0])'), 'partial');
+  ok(/pur-card/.test(E.run('rPurchase()')), 'the card stays under Status: Pending after its first received quantity');
+  E.run('purFilter="complete"');
+  ok(!/pur-card/.test(E.run('rPurchase()')), 'a hand-made change of the status list ends the keeping');
+  E.run('purFilter="pending"');
+  ok(!/pur-card/.test(E.run('rPurchase()')), 'and it does not come back');
+  E.run('purFilter="all"; DB.purchases.push({id:702,qid:501,qno:"Q-0002",customer:"B",title:"x",date:"2026-10-03",status:"pending",void:true,items:[]})');
+  ok(/1 product order [(]1 void hidden[)]/.test(E.run('rPurchase()')), 'count says how many void orders are hidden');
+  E.run('DB.purchases[0].items[0].pRate=0; printPO(701)');
+  var h = E.opened[E.opened.length - 1];
+  ok(h.indexOf('Price on request') >= 0 && /1 item has no price: the total is not final/.test(h) && h.indexOf('Shah Residence') >= 0, 'unpriced line, footnote and project on the print');
+});
+t('R2 product orders: hint above the items, note why the list is narrowed when opened from a quote', function () {
+  var E = fresh(); poSeed(E);
+  E.run('DB.quotes=[{id:501,qno:"Q-0001",project:"P",title:"T"}]; viewQuotePurchase(501);');
+  var h = E.run('rPurchase()');
+  ok(/Showing orders for Q-0001/.test(h), 'one-line note');
+  ok(/Type the quantity in the Received box; it saves when you leave the box/.test(h), 'hint above the Items table');
+  E.run('purSearch="zzz"');
+  ok(!/Showing orders for/.test(E.run('rPurchase()')), 'the note ends when the search is changed by hand');
+});
 t('JS files stay LF (no CR characters)', function () {
   ['app.js', 'sales-utils.js', 'shell.js'].forEach(function (f) {
     var src = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');

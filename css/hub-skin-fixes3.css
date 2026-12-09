@@ -1,0 +1,358 @@
+/* Box Estimator: Round 2 CSS fixes, part 3 (R2-CSS2). Loaded after css/hub-skin-fixes2.css. Hub look, 36 px controls, nothing hidden. */
+
+/* ===== (a) Master Table Products: a long category or product name must not push Unit, Active and Brands off the screen =====
+   The Category box is capped (the closed box ends in ...; the whole name is in the list when it opens and in the tooltip), the Spec column gives way first,
+   the name box stops growing at 260 px below 1400 px (the whole name is in the tooltip), the Actions column stays pinned (fixes2). */
+@media screen and (min-width: 768px) {
+  #cnt table.m-prods thead th { min-width: 0 !important; }
+  #cnt table.m-prods thead th:nth-last-child(5) { white-space: normal; }                     /* "Technical Specification" may wrap, so its column can shrink */
+  #cnt table.m-prods td.mc-ct select { max-width: 230px; text-overflow: ellipsis; }
+  #cnt table.m-prods td.mc-sp input { width: 100%; min-width: 84px; field-sizing: fixed; }
+  #cnt table.m-prods td.mc-un select { min-width: 68px; }
+  #cnt table.m-prods :is(th, td).td-c { padding-inline: 6px; }
+  #cnt table.m-prods thead th:nth-last-child(3) { width: 40px !important; }                        /* Active and Brands: the width written in the page leaves 17 px of air */
+  #cnt table.m-prods thead th:nth-last-child(2) { width: 48px !important; }
+}
+@media screen and (min-width: 768px) and (max-width: 1599.98px) {
+  #cnt table.m-prods td.mc-nm input { max-width: 340px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1399.98px) {
+  #cnt table.m-prods td.mc-nm input { min-width: 180px; max-width: 260px; }
+  #cnt table.m-prods td.mc-ct select { max-width: 210px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.m-prods :is(th, td) { padding-inline: 6px; }
+  #cnt table.m-prods :is(th, td):first-child { padding-left: 10px; }
+  #cnt table.m-prods td.mc-nm input { min-width: 140px; max-width: 200px; }
+  #cnt table.m-prods td.mc-ct select { min-width: 120px; max-width: 150px; }
+  #cnt table.m-prods td.mc-sp input { min-width: 76px; }
+}
+
+/* ===== (b) Bulk bars stay in view while the list scrolls =====
+   The bar is sticky (hub-skin-bulk.css) but its parents (.bulk-host and .bulk-slot) were only as tall as the bar, so it left with them. While a bar is showing the two wrappers
+   add no box of their own: the bar then sticks inside the whole page content, and keeps its 12 px gap below. */
+#cnt .bulk-host:has(.bulk-bar), #cnt .bulk-host:has(.bulk-bar) > .bulk-slot { display: contents; }
+#cnt .bulk-host .bulk-bar { margin-bottom: 12px; }
+/* on a phone the pane under the page header is short: the bar is count + Clear on one line and the actions in two columns (about 150 px instead of 226 px) */
+@media screen and (max-width: 767.98px) {
+  #cnt .bulk-bar { gap: 6px 8px; padding: 8px 10px; }
+  #cnt .bulk-bar .bulk-n { order: 1; flex: 1 1 auto; }
+  #cnt .bulk-bar .bulk-clear { order: 2; min-height: 40px; padding-inline: 12px; }
+  #cnt .bulk-bar :is(.bulk-more, .bulk-hid) { order: 3; flex: 1 0 100%; }
+  #cnt .bulk-bar .bulk-acts { order: 4; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; width: 100%; }
+  #cnt .bulk-bar .bulk-acts .btn { min-height: 40px; padding-inline: 8px; white-space: normal; line-height: 18px; }
+}
+
+/* ===== (c) Master Table Brands / Products cards on a phone =====
+   The name box takes the whole card width (the "in N templates" note is under it, the menu button sits over its right end), the row-select box is top-left beside the name
+   with the word "Select" under it, so it can no longer be mistaken for the Active box further down. Category, Unit and the rest keep the old order. */
+@media screen and (max-width: 767.98px) {
+  #cnt table:is(.m-prods, .m-brands) tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  #cnt table.m-prods tbody tr { grid-template-areas: "nm nm" "ct un" "sp sp" "on pc"; }
+  #cnt table.m-brands tbody tr { grid-template-areas: "nm nm" "ct ct" "nt nt" "on pc"; }
+  #cnt table:is(.m-prods, .m-brands) tbody tr:has(> td.bulk-ck-td) { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  #cnt table.m-prods tbody tr:has(> td.bulk-ck-td) { grid-template-areas: "ck nm nm" ". ct un" ". sp sp" ". on pc"; }
+  #cnt table.m-brands tbody tr:has(> td.bulk-ck-td) { grid-template-areas: "ck nm nm" ". ct ct" ". nt nt" ". on pc"; }
+  #cnt table:is(.m-prods, .m-brands) tbody tr:has(> td.bulk-ck-td) > td.mc-un { grid-column: 3; }
+  #cnt table:is(.m-prods, .m-brands) td.mc-nm { grid-area: nm; display: block; min-width: 0; height: auto; white-space: normal; }
+  #cnt table:is(.m-prods, .m-brands) td.mc-nm input { display: block; width: 100%; min-width: 0; max-width: none; field-sizing: fixed; padding-right: 52px; }
+  #cnt table:is(.m-prods, .m-brands) td.mc-nm .mc-used { display: inline-block; margin-top: 4px; }
+  #cnt table:is(.m-prods, .m-brands) td.mc-ac { grid-area: nm; justify-self: end; align-self: start; z-index: 1; height: 44px; }
+  #cnt table:is(.m-prods, .m-brands) tbody tr > td.bulk-ck-td { grid-area: ck; align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    width: 48px; min-width: 48px; height: 44px; margin: 0 0 0 -8px; padding: 0; }
+  #cnt table:is(.m-prods, .m-brands) td.bulk-ck-td::after { content: "Select"; font-size: 13px; line-height: 14px; color: var(--hs-label2); }
+}
+
+/* ===== (d) Categories and Units cards: the name box has the whole card width, the product count and the delete button are on the line below ===== */
+.cat-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+.cat-card > .cat-name { grid-column: 1 / -1; width: 100%; min-width: 0; }
+.cat-card > .cat-cnt { grid-column: 1; justify-self: start; white-space: nowrap; }
+.cat-card > .btn { grid-column: 2; justify-self: end; }
+.cat-no { display: none; }                                     /* the order circle was removed from the markup; the rule in masters-ui.css is unused */
+
+/* ===== (e) Customers cards on a phone =====
+   Row 1: tick box (with the word Select) | name, firm, type | menu button. Then only the facts the customer has: Phone, City, GSTIN, one per line (cells JS marks no-val are left out,
+   so there is no "Phone -" line), then stars | quotes | documents on one line. The Welcome and other toasts go to the bottom so they never cover the first cards. */
+.cust-table td.cc-rt svg, #cnt td.cc-rt svg { width: 16px; height: 16px; }
+@media screen and (max-width: 767.98px) {
+  #cnt table.cust-table tbody tr.cust-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nm nm ac" "ph ph ph" "ct ct ct" "gs gs gs" "rt qt dc"; gap: 4px 10px; position: relative; }
+  #cnt table.cust-table tbody tr.cust-row:has(> td.bulk-ck-td) { grid-template-columns: 48px minmax(0, 1fr) auto auto; grid-template-areas: "ck nm nm ac" ". ph ph ph" ". ct ct ct" ". gs gs gs" ". rt qt dc"; }
+  #cnt table.cust-table td.no-val { display: none; }
+  #cnt table.cust-table td.cc-gs { display: block; grid-area: gs; text-align: left; white-space: normal; }
+  #cnt table.cust-table td.cc-gs.no-val { display: none; }
+  #cnt table.cust-table td.cc-gs, #cnt table.cust-table td.cc-gs .mono { font-size: 14px; }
+  #cnt table.cust-table td.cc-nm { min-width: 0; padding-right: 4px; }
+  #cnt table.cust-table td.cc-rt { grid-area: rt; text-align: left; align-self: center; }
+  #cnt table.cust-table td.cc-qt { grid-area: qt; text-align: left; }
+  #cnt table.cust-table td.cc-dc { grid-area: dc; text-align: right; }
+  #cnt table.cust-table td.cc-ac { align-self: start; }
+  #cnt table.cust-table tbody tr > td.bulk-ck-td { grid-area: ck; align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 48px; min-width: 48px; height: 44px; margin: 0 0 0 -8px; padding: 0; }
+  #cnt table.cust-table td.bulk-ck-td::after { content: "Select"; font-size: 13px; line-height: 14px; color: var(--hs-label2); }
+  .o_notification_manager { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-width: none; }
+}
+
+/* ===== Keyboard focus is visible on every checkbox, radio, switch and tick box (components.css turned the outline off for every input) =====
+   2 px ring in the accent colour, 2 px off the box, 3:1 against white and against the tinted rows. */
+input.form-check-input:focus-visible, input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, .bulk-ck:focus-visible, .mc-chk input:focus-visible {
+  outline: 3px solid var(--hs-accent); outline-offset: 2px; box-shadow: none; }
+:is(a, button, summary, [role=button], [role=link], [role=tab], [role=menuitem], [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--hs-accent); outline-offset: 2px; }
+
+/* ===== BOM Templates list below 1500 px: Load (the main action) stays a button, Edit, Clone, Hide and Delete are in the "..." menu next to it ===== */
+@media screen and (min-width: 768px) and (max-width: 1499.98px) {
+  #cnt table.m-boms td.bm-ac { display: table-cell; white-space: nowrap; text-align: right; }
+  #cnt table.m-boms td.bm-ac > .row-acts { display: inline-flex; vertical-align: middle; }
+  #cnt table.m-boms td.bm-ac > .row-acts > button:not([aria-label^="Load "]) { display: none; }
+  #cnt table.m-boms td.bm-ac > .row-menu { display: inline-block; vertical-align: middle; margin-left: 6px; }
+  #cnt table.m-boms thead th:last-child { width: 1% !important; }
+  #cnt table.m-boms thead th:nth-last-child(4) { min-width: 100px !important; }          /* Specs */
+  #cnt table.m-boms thead th:nth-last-child(6) { min-width: 140px !important; }          /* Template Name */
+  #cnt table.m-boms :is(th, td) { padding-inline: 8px; }
+  #cnt .o_card:has(> table.m-boms) { overflow: visible !important; }                      /* the menu must not be cut by the card */
+  #cnt table.m-boms .row-menu-pop { position: absolute; left: auto; right: 0; top: calc(100% + 4px); bottom: auto; max-height: none; z-index: 60; }   /* opens under its own button */
+}
+
+/* ===== BOM Templates: the opened template's component table: headers line up with their values, nothing touches the card edge; phone lines say what each number is ===== */
+#cnt table.bom-sub :is(th.bs-h-rt, th.bs-h-tt, td.bs-rt, td.bs-tt) { text-align: right; }
+#cnt table.bom-sub :is(th.bs-h-qt, td.bs-qt) { text-align: center; }
+#cnt table.bom-sub :is(th, td):last-child { padding-right: 16px; }
+#cnt table.bom-sub :is(th, td):first-child { padding-left: 34px; }
+#cnt table.m-boms thead th:first-child { border-top-left-radius: var(--hs-r2); }
+#cnt table.m-boms thead th:last-child { border-top-right-radius: var(--hs-r2); }
+#cnt table.bom-sub tr.bs-total:last-child td:first-child { border-bottom-left-radius: var(--hs-r2); }
+#cnt table.bom-sub tr.bs-total:last-child td:last-child { border-bottom-right-radius: var(--hs-r2); }
+@media screen and (max-width: 767.98px) {
+  #cnt table.bom-sub :is(th, td):is(:first-child, :last-child) { padding-inline: 0; }
+  #cnt table.bom-sub td.bs-qt::before { content: "Qty "; }
+  #cnt table.bom-sub td.bs-rt::before { content: "Rate "; }
+  #cnt table.bom-sub td.bs-tt::before { content: "Amount "; }
+  #cnt table.bom-sub td:is(.bs-qt, .bs-rt, .bs-tt)::before { font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+}
+@media screen and (max-width: 767.98px) {
+  /* BOM Templates phone card: the tick box is top-left with the word Select, the category pill no longer touches it */
+  #cnt table.m-boms tbody tr.bom-row:has(> td.bulk-ck-td) { grid-template-columns: 44px 24px minmax(0, 1fr) auto; grid-template-areas: "ck ch nm ac" ". . ct ct" ". . sp sp" ". . it co"; }
+  #cnt table.m-boms tbody tr.bom-row > td.bulk-ck-td { grid-area: ck; align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 44px; min-width: 44px; height: 44px; margin: 0 0 0 -8px; padding: 0; }
+  #cnt table.m-boms td.bulk-ck-td::after { content: "Select"; font-size: 13px; line-height: 14px; color: var(--hs-label2); }
+  /* Load stays a button on the card too (the other actions are in the ... menu), on its own line */
+  #cnt table.m-boms tbody tr.bom-row { grid-template-areas: "ch nm ac" ". ct ct" ". sp sp" ". it co" ". ld ld"; }
+  #cnt table.m-boms tbody tr.bom-row:has(> td.bulk-ck-td) { grid-template-areas: "ck ch nm ac" ". . ct ct" ". . sp sp" ". . it co"; }
+  #cnt table.m-boms td.bm-ac { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  #cnt table.m-boms td.bm-ac > .row-acts { display: inline-flex; }
+  #cnt table.m-boms td.bm-ac > .row-acts > button:not([aria-label^="Load "]) { display: none; }
+  #cnt table.m-boms td.bm-ac > .row-menu { display: block; }
+}
+
+/* ===== Price List > Add products and prices: all seven fields (and the Price, which is required) are on screen ===== */
+.mo-bx table.pln-tbl :is(.pln-cat, .pln-name, .pln-spec, .pln-brand, .pln-code, .pln-unit, .pln-price) { width: 100%; min-width: 0; field-sizing: fixed; }
+.mo-bx table.pln-tbl td.pln-c { min-width: 0; }
+/* 1200 px and wider: one line per product, fixed column shares, no sideways scroll at 1280 (the dialog is 1146 px inside) */
+@media screen and (min-width: 1200px) {
+  .mo-bx table.pln-tbl { table-layout: fixed; width: 100%; min-width: 0; }
+  .mo-bx table.pln-tbl :is(th, td) { padding-inline: 4px; overflow: visible; }
+  .mo-bx table.pln-tbl th:nth-child(1) { width: 36px; }
+  .mo-bx table.pln-tbl th:nth-child(2) { width: 12%; }
+  .mo-bx table.pln-tbl th:nth-child(3) { width: 18%; }
+  .mo-bx table.pln-tbl th:nth-child(4) { width: 14%; }
+  .mo-bx table.pln-tbl th:nth-child(5) { width: 76px; }
+  .mo-bx table.pln-tbl th:nth-child(6) { width: 12%; }
+  .mo-bx table.pln-tbl th:nth-child(8) { width: 108px; }
+  .mo-bx table.pln-tbl th:nth-child(9) { width: 92px; }
+  .mo-bx table.pln-tbl th { white-space: normal; }
+  .mo-bx table.pln-tbl :is(th:last-child, td.pln-act) { position: static; }
+  .mo-bx table.pln-tbl td.pln-act { white-space: nowrap; }
+  .mo-bx table.pln-tbl td.pln-msg-pad { display: none; }
+}
+/* below 1200 px: every line is a card, the label of each box is above it */
+@media screen and (max-width: 1199.98px) {
+  .mo-bx table.pln-tbl { display: block; min-width: 0; width: 100%; }
+  .mo-bx table.pln-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mo-bx table.pln-tbl tbody { display: block; }
+  .mo-bx table.pln-tbl tr.pln-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "n act" "cat name" "spec spec" "unit brand" "code price"; gap: 8px 12px; align-items: end;
+    margin: 0 0 12px; padding: 10px 12px 12px; border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); }
+  .mo-bx table.pln-tbl tr.pln-row.pln-bad { border-color: var(--hs-red, #FF3B30); }
+  .mo-bx table.pln-tbl tr.pln-msg { display: block; margin: -6px 0 12px; }
+  .mo-bx table.pln-tbl tr.pln-msg > td { display: block; padding: 0 4px; }
+  .mo-bx table.pln-tbl tr.pln-msg > td:empty { display: none; }
+  .mo-bx table.pln-tbl tr.pln-row { height: auto; min-height: 0; }
+  .mo-bx table.pln-tbl td.pln-c :is(input, select) { margin: 0; }
+  .mo-bx table.pln-tbl tr.pln-row > td { display: block; height: auto; padding: 0; width: auto; min-width: 0; text-align: left; background: none; border: 0; box-shadow: none; }
+  .mo-bx table.pln-tbl td.pln-n { grid-area: n; align-self: center; font-weight: 600; font-size: 14px; }
+  .mo-bx table.pln-tbl td.pln-n::before { content: "Line "; font-weight: 600; }
+  .mo-bx table.pln-tbl td.pln-act { grid-area: act; justify-self: end; position: static; white-space: nowrap; }
+  .mo-bx table.pln-tbl td.pln-c-cat { grid-area: cat; } .mo-bx table.pln-tbl td.pln-c-name { grid-area: name; } .mo-bx table.pln-tbl td.pln-c-spec { grid-area: spec; }
+  .mo-bx table.pln-tbl td.pln-c-unit { grid-area: unit; } .mo-bx table.pln-tbl td.pln-c-brand { grid-area: brand; } .mo-bx table.pln-tbl td.pln-c-code { grid-area: code; } .mo-bx table.pln-tbl td.pln-c-price { grid-area: price; }
+  .mo-bx table.pln-tbl td.pln-c::before { content: attr(data-l); display: block; margin-bottom: 4px; font-size: 14px; line-height: 18px; color: var(--hs-label2); text-decoration: none; }
+}
+@media screen and (max-width: 599.98px) {
+  .mo-bx table.pln-tbl tr.pln-row { grid-template-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "n act" "cat cat" "name name" "spec spec" "brand brand" "code code" "unit price"; }
+}
+
+/* ===== Price List Pivot and Matrix: price boxes show 12,34,567.89 whole; the box sits under its right-aligned heading; every Matrix category block has the same column widths ===== */
+#cnt .pl-pivot td.pl-pc { padding: 6px 8px; }
+#cnt .pl-pivot td.pl-pc input.pl-in { display: block; width: 100%; min-width: 150px; max-width: 170px; margin-left: auto; padding: 4px 8px; }
+#cnt .pl-pivot thead th:not(.pl-pvh-first):not(:first-child) { padding-right: 16px; }              /* heading text ends where the box text ends (box 8 px padding + cell 8 px) */
+.pm-table th.pm-hd, .pm-table td.pm-cell { min-width: 130px; }
+.pm-table .pm-i { min-width: 110px; padding: 4px 8px; }
+@media screen and (min-width: 768px) {
+  .pm-table :is(th.pm-prodh, th.pm-prodc) { width: 260px; min-width: 260px; max-width: 260px; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+}
+.pm-table { width: auto; min-width: 0; }                      /* every category block has the same column widths, whatever its number of brands */
+
+/* ===== tablets: Master Table Products at 768 and the Price List list at 1000 fit the pane (no sideways scroll) ===== */
+@media screen and (min-width: 768px) and (max-width: 899.98px) {
+  #cnt table.m-prods td.mc-ct select { min-width: 100px; max-width: 118px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1099.98px) {
+  #cnt table.pl-list td.pl-sp { min-width: 72px; }
+  #cnt table.pl-list :is(th, td) { padding-inline: 4px; }
+  #cnt table.pl-list :is(th, td):first-child { padding-left: 10px; }
+  #cnt table.pl-list :is(th, td):last-child { padding-right: 8px; }
+  #cnt table.pl-list :is(td.pl-nm, th:nth-child(2)) { min-width: 94px; }
+}
+
+/* ===== bulk bar on a tablet (768 to 1099 px): at most two rows: count + Clear, then the actions ===== */
+@media screen and (min-width: 768px) and (max-width: 1099.98px) {
+  #cnt .bulk-bar { gap: 6px 8px; padding: 6px 12px; }
+  #cnt .bulk-bar .bulk-n { order: 1; flex: 1 1 auto; }
+  #cnt .bulk-bar .bulk-clear { order: 2; }
+  #cnt .bulk-bar :is(.bulk-more, .bulk-hid) { order: 3; flex: 1 0 100%; }
+  #cnt .bulk-bar .bulk-acts { order: 4; flex: 1 0 100%; margin-inline-end: 0; gap: 6px; }
+  #cnt .bulk-bar .btn { padding-inline: 10px; }
+}
+
+/* ===== bulk bar on a phone: ONE row "N selected | Actions | Clear selection"; the actions open under the Actions button (markup: details.bulk-menu > summary.bulk-menu-sum + span.bulk-acts) ===== */
+@media screen and (max-width: 767.98px) {
+  #cnt .bulk-bar { padding: 8px 10px; gap: 6px 8px; align-items: center; }
+  #cnt .bulk-bar .bulk-n { order: 1; flex: 1 1 auto; min-width: 0; }
+  #cnt .bulk-bar .bulk-menu { order: 2; position: relative; }
+  #cnt .bulk-bar .bulk-menu > summary.bulk-menu-sum { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding-inline: 14px; cursor: pointer; list-style: none; }
+  #cnt .bulk-bar .bulk-menu > summary.bulk-menu-sum::-webkit-details-marker { display: none; }
+  #cnt .bulk-bar .bulk-menu > summary.bulk-menu-sum::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #cnt .bulk-bar .bulk-menu[open] > summary.bulk-menu-sum { background: var(--hs-accent-fill); border-color: var(--hs-accent); }
+  #cnt .bulk-bar .bulk-clear { order: 3; }
+  #cnt .bulk-bar .bulk-menu > .bulk-acts { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 2px; width: max-content; min-width: 220px; max-width: calc(100vw - 32px); padding: 6px;
+    background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); box-shadow: var(--hs-shadow); }
+  #cnt .bulk-bar .bulk-menu > .bulk-acts .btn { width: 100%; justify-content: flex-start; min-height: 44px; border-color: transparent; background: none; text-align: left; }
+  #cnt .bulk-bar .bulk-menu > .bulk-acts .btn:hover { background: var(--hs-fill, #f5f5f7); }
+}
+
+/* ===== Price List cards on a phone: one Edit button (no one-item menu), 40 px tick cell, Frequent box 28 px ===== */
+@media screen and (max-width: 767.98px) {
+  #cnt table.pl-list td.pl-ac > .row-menu, #cnt table.pl-list td.pl-ac > .row-acts { display: none; }
+  #cnt table.pl-list td.pl-ac > .pl-edit-ph { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; min-width: 64px; padding-inline: 14px; border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); background: var(--hs-bg); color: var(--hs-label); font-weight: 600; }
+  #cnt table.pl-list td.bulk-ck-td { display: flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; }
+  #cnt table.pl-list td.pl-fq .prm-freq { width: 28px; height: 28px; }
+}
+
+/* ===== Edit product dialog: brand names 14 px, price boxes right-aligned (the skin's centring rule is more specific than the inline style) ===== */
+#mo .bpr-row .np-bl, #mo .bpr-head .h-b, #mo .bpr-head .h-c, #mo .bpr-head .h-p { font-size: 14px; }
+#mo #mo-b .bpr-row input.np-pr, #mo #pcopy .bpr-row input.np-pr, #mo .bpr-row input.np-pr.np-pr { text-align: right !important; }
+.prm-note { white-space: nowrap; }
+
+/* ===== Master Table Brands: a very long brand name (57 characters) no longer pushes Active and Prices off the screen ===== */
+@media screen and (min-width: 768px) {
+  #cnt table.m-brands thead th { min-width: 0 !important; }
+  #cnt table.m-brands td.mc-nt input { width: 100%; min-width: 90px; field-sizing: fixed; }
+  #cnt table.m-brands :is(th, td).td-c { padding-inline: 6px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1599.98px) { #cnt table.m-brands td.mc-nm input { max-width: 340px; } }
+@media screen and (min-width: 768px) and (max-width: 1399.98px) { #cnt table.m-brands td.mc-nm input { min-width: 180px; max-width: 260px; } }
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.m-brands :is(th, td) { padding-inline: 6px; }
+  #cnt table.m-brands :is(th, td):first-child { padding-left: 10px; }
+  #cnt table.m-brands td.mc-nm input { min-width: 140px; max-width: 200px; }
+  #cnt table.m-brands td.mc-nt input { min-width: 76px; }
+  #cnt table.m-brands td.mc-ct select { min-width: 100px; max-width: 130px; }
+}
+
+/* ===== Master Table header with a filter chip ("No price x"): the search box gives way, the header stays one row ===== */
+@media screen and (min-width: 768px) {
+  #tbar-wrap.tbar:has(> .tbar-flt > .lh-dd.lh-flt) > .tbar-flt { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
+  #tbar-wrap .lh-dd.lh-flt { flex: 1 1 0; min-width: 0; }
+  #tbar-wrap .lh-dd.lh-flt .lh-chips { flex: 0 0 auto; }
+}
+@media screen and (min-width: 768px) {
+  #tbar-wrap .lh-flt > input.lh-search { min-width: 40px; }
+  #tbar-wrap .lh-flt .lh-warnbadge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* ===== Master Table: the tab strip stays where it is on every tab (it is pushed to the right end of the filter area; Categories and Units have no search box) ===== */
+@media screen and (min-width: 768px) {
+  #tbar-wrap.tbar > .tbar-flt:has(> .lh-tabs) { flex: 1 1 0; min-width: 0; }
+  #tbar-wrap.tbar > .tbar-flt > .lh-tabs { margin-left: auto; flex: 0 0 auto; }
+}
+@media screen and (min-width: 768px) {
+  #tbar-wrap.tbar > .tbar-flt { min-height: 38px; }                      /* the content below does not move by 2 px between tabs */
+  #cnt table:is(.m-brands, .m-prods) td.mc-nm { padding-block: 8px; }
+  #cnt table:is(.m-brands, .m-prods) td.mc-nm .mc-used { display: block; margin-top: 2px; }
+}
+/* ===== Master Table text sizes: nothing below 14 px (hint, column headings, footer count, "in 1 template", "2 prices") ===== */
+#cnt :is(.bulk-hint, .lh-count, .mc-used), #cnt table:is(.m-brands, .m-prods, .m-boms) :is(.th-sort, .badge, .mc-used) { font-size: 14px; }
+
+/* ===== Hidden / inactive rows are dimmed with a muted text colour and a light tint, not with opacity (opacity .75 gave 2.8 to 3.4 : 1 on text, buttons and the Hidden badge) ===== */
+.m-off { opacity: 1; }
+#cnt tr.m-off:not(.bulk-sel) > td { background-color: var(--hs-fill-soft); }
+#cnt tr.m-off :is(td, input, select, .tx-xs, .mc-used) { color: var(--hs-label2); }
+#cnt tr.m-off .bm-pill { background: var(--hs-fill); color: var(--hs-label); }
+
+/* ===== Product Orders cards: Items / Print PO / Void stay on one nowrap line beside the facts (1000 px of card and wider) or on one line under them (740 to 999 px); a very long customer name is two lines ===== */
+#cnt .pur-card-hdr .act-btns { flex-wrap: nowrap; white-space: nowrap; gap: 6px; }
+#cnt .pur-c-cust { min-width: 0; overflow-wrap: anywhere; }
+#cnt .pur-card-hdr .pur-c-cust > .pur-l + .fw6 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@container (min-width: 1000px) {
+  #cnt .pur-card-hdr { grid-template-columns: minmax(92px, .8fr) minmax(130px, 1.6fr) 84px minmax(112px, 124px) 92px 96px auto; gap: 8px 10px; }
+  #cnt .pur-card-hdr .act-btns { grid-column: auto; justify-content: flex-end; align-self: center; }
+  #cnt .pur-c-amt { align-items: flex-end; text-align: right; }
+}
+@container (min-width: 740px) and (max-width: 999.98px) {
+  #cnt .pur-card-hdr { grid-template-columns: minmax(84px, .8fr) minmax(120px, 1.6fr) 84px minmax(112px, 124px) 92px 96px; gap: 8px 10px; }
+  #cnt .pur-card-hdr .act-btns { grid-column: 1 / -1; justify-content: flex-end; align-self: center; }
+  #cnt .pur-c-amt { align-items: flex-end; text-align: right; }
+}
+/* a complete item row is marked by a light green tint, not by fading the row (the Received box stays at full contrast) */
+#cnt tr.row-done, .row-done { opacity: 1; }
+#cnt table.pur-items tr.row-done > td { background-color: color-mix(in srgb, #34C759 7%, #fff); }
+
+/* ===== Customer form: PIN Code and Credit Limit are left-aligned like the other boxes; file boxes in dialogs look like the secondary buttons next to them ===== */
+#mo input#c-pin, #mo input#c-credit, .mo-bx input#c-pin, .mo-bx input#c-credit { text-align: left !important; }
+#mo input[type=file], .mo-bx input[type=file] { width: 100%; min-height: 36px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 14px; color: var(--hs-label); }
+#mo input[type=file]::file-selector-button, .mo-bx input[type=file]::file-selector-button { height: 36px; margin: 0 12px 0 0; padding: 0 14px; border: 1px solid var(--hs-ctl-line); border-radius: var(--hs-r1); background: var(--hs-bg); color: var(--hs-label); font: inherit; font-weight: 600; cursor: pointer; }
+#mo input[type=file]::file-selector-button:hover, .mo-bx input[type=file]::file-selector-button:hover { background: var(--hs-fill-soft); }
+
+/* ===== Customers table: a ticked row is tinted all the way to the pinned Actions cell; GSTIN heading and cells are aligned the same way ===== */
+@media screen and (min-width: 768px) {
+  #cnt table.cust-table tbody tr.bulk-sel td.cc-ac { background: var(--hs-accent-fill); }
+  #cnt table.cust-table :is(td.cc-gs, thead th:nth-last-child(5)) { text-align: left; }
+}
+
+/* ===== Quotes list: tighter cell padding so every column and the whole Actions cell fit the pane from 768 to 1499 px ===== */
+@media screen and (min-width: 768px) and (max-width: 1499.98px) {
+  #cnt table.q-table :is(th, td) { padding-inline: 5px; }
+  #cnt table.q-table :is(th, td):first-child { padding-left: 10px; }
+  #cnt table.q-table :is(th, td):last-child { padding-right: 8px; }
+}
+@media screen and (min-width: 1400px) and (max-width: 1499.98px) { table.q-table th.w270 { width: 266px; } }
+@media screen and (min-width: 1400px) and (max-width: 1499.98px) { #cnt table.q-table .row-acts .btn-sm { font-size: 0; gap: 0; } }
+@media screen and (min-width: 1100px) and (max-width: 1399.98px) {
+  #cnt table.q-table th.w190 { width: 135px !important; }
+  #cnt table.q-table th.cr-ti { width: 110px !important; min-width: 100px !important; }
+}
+@media screen and (min-width: 1100px) and (max-width: 1399.98px) {
+  #cnt table.q-table td.cr-cu { min-width: 130px; }
+  #cnt table.q-table td.cr-ti { min-width: 100px; }
+}
+
+/* ===== 14 px minimum for small labels; 36 px (40 on a phone) hit areas for link buttons and Received boxes; red frame on a refused field ===== */
+#cnt :is(.o_kpi_label, .list-count, .lh-warnbadge, .th-sort), #cnt .pur-card :is(.pur-l, .badge, .pur-card-meta, td.cr-qt .tx-xs, .mono.tx-xs), #cnt table.cust-table .badge { font-size: 14px; }
+#cnt .pur-card-hdr .pur-c .link-btn { min-height: 36px; padding-inline: 4px; margin-block: -4px; display: inline-flex; align-items: center; }
+#cnt .pur-card table.pur-items .link-btn { min-height: 36px; }
+#cnt .pur-card table.pur-items input.rcvd-in { min-height: 36px; height: 36px; }
+@media (max-width: 767.98px) {
+  #cnt .pur-card-hdr .pur-c .link-btn, #cnt .pur-card table.pur-items .link-btn { min-height: 40px; }
+  #cnt .pur-card table.pur-items input.rcvd-in { min-height: 40px; height: 40px; }
+}
+#mo :is(input, select, textarea):is(.is-invalid, [aria-invalid="true"]), .mo-bx :is(input, select, textarea):is(.is-invalid, [aria-invalid="true"]), #cnt :is(input, select, textarea):is(.is-invalid, [aria-invalid="true"]) { border-color: var(--hs-red); box-shadow: 0 0 0 1px var(--hs-red); }
+#qcnt, #pcnt, .o_nav_entry .badge, .o_nav_entry .lh-rc { font-size: 14px !important; }
+/* CEO final R2: Quotes list at 1200-1279 px had 60 px of sideways scroll (Margin + wide Actions): Margin goes too, as it already does below 1200 px */
+@media screen and (min-width: 1200px) and (max-width: 1279.98px) {
+  #cnt table.q-table :is(th.cr-mk, td.cr-mk) { display: none; }
+}

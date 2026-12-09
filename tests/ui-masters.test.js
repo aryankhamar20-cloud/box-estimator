@@ -168,7 +168,7 @@ t('dialog titles have no leading blank or plus sign, placeholders are neutral', 
   run("openDlg('   + padded', '<p>x</p>', null)"); assert.strictEqual(run('__dlg').title, '+ padded'.replace('+ ', '+ '), 'leading blanks are trimmed'); run('closeMo()');
   run('openAddCustomer()'); var b = run('__dlg').body; run('custTab(1)'); b += String(env.getEl('mo-b').innerHTML); run('closeMo()');
   assert.ok(!/Rajesh|98765|Patel|rajesh|Ahmedabad|Solar Systems|SBIN|24AAAAA/.test(b), 'no real-looking sample data in the customer dialog');
-  assert.ok(/placeholder="Customer name"/.test(b) && /placeholder="\+91"/.test(b));
+  assert.ok(/placeholder="Name or firm"/.test(b) && /placeholder="\+91"/.test(b));
   ['js/masters.js', 'js/pricelist.js'].forEach(function (f) { assert.ok(!/placeholder="(e\.g\.|DCDB|AC MCB|32A 4P)/.test(read(f)), f + ': example-style placeholder left'); });
 });
 
@@ -181,7 +181,7 @@ t('delete flows ask with the Odoo dialog (danger + clear label) and only then ch
   assert.strictEqual(run("DB.brands.some(function (b) { return b.id === 'b9'; })"), false, 'confirmed: gone');
   /* every other delete */
   run("DB.products.push({id:'p9',n:'FreeP',cat:'AC',unit:'Nos',on:1}); DB.units.push('Roll'); DB.product_cats.push('Empty'); DB.bomGroups.push('Spare'); DB.customers.push({id:'c9',name:'Gone',documents:[],tags:[]}); DB.pricelists.push({id:'pl9',name:'PL9',prices:{},created:'2026-01-01'}); DB.boms.push({id:'t9',n:'T9',cat:'DCDB',items:[]})");
-  var cases = [["delProd('p9')", 'Delete product'], ["delUnit('Roll')", 'Delete unit'], ["delCat('Empty')", 'Delete category'], ["bomGroupDelete(DB.bomGroups.indexOf('Spare'))", 'Delete group'], ["deleteCustomer('c9')", 'Delete customer'], ["deletePricelistTpl('pl9')", 'Delete pricelist'], ["delBomTmpl('t9')", 'Delete template']];
+  var cases = [["delProd('p9')", 'Delete product'], ["delUnit('Roll')", 'Delete unit'], ["delCat('Empty')", 'Delete category'], ["bomGroupDelete(DB.bomGroups.indexOf('Spare'))", 'Delete group'], ["deleteCustomer('c9')", 'Delete customer'], ["deletePricelistTpl('pl9')", 'Delete price list'], ["delBomTmpl('t9')", 'Delete template']];
   cases.forEach(function (c) {
     run('window.__asks.length = 0; window.__yes = false'); run(c[0]);
     var x = run('window.__asks'); assert.strictEqual(x.length, 1, c[0] + ': one question'); assert.strictEqual(x[0].o.danger, true, c[0] + ': danger'); assert.strictEqual(x[0].o.okLabel, c[1], c[0] + ': label');
@@ -207,10 +207,10 @@ t('bulk "Set price" uses the prompt dialog; all brands asks a second question; C
   assert.strictEqual(run('window.__prompts.length'), 1); assert.ok(/Set price/.test(run('window.__prompts[0].o.title')) && run('window.__prompts[0].o.inputmode') === 'decimal');
   assert.strictEqual(run('window.__asks.length'), 1, 'all active brands: a second question'); assert.strictEqual(run('DB.prices.b1_p2'), 90, 'declined: unchanged');
   run('window.__yes = true; window.__asks.length = 0'); run('plBulkSetPrice()');
-  assert.strictEqual(run('DB.prices.b1_p2'), 120);
-  run("window.__pval = null; window.__prompts.length = 0; DB.prices.b1_p2 = 90"); run('plBulkSetPrice()'); assert.strictEqual(run('DB.prices.b1_p2'), 90, 'cancel = nothing');
+  assert.strictEqual(run('DB.prices.b1_p2'), 120); assert.strictEqual(run('_plSel.size'), 0, 'the ticks are cleared after the change');
+  run("_plSel = new Set(['p2']); window.__pval = null; window.__prompts.length = 0; DB.prices.b1_p2 = 90"); run('plBulkSetPrice()'); assert.strictEqual(run('DB.prices.b1_p2'), 90, 'cancel = nothing');
   run("window.__pval = 'abc'"); run('plBulkSetPrice()'); assert.strictEqual(run('DB.prices.b1_p2'), 90, 'garbage = nothing');
-  run("window.__asks.length = 0; window.__yes = false"); run('plBulkClearPrices()'); assert.strictEqual(run('window.__asks.length'), 1); assert.strictEqual(run('window.__asks[0].o.danger'), true);
+  run("_plSel = new Set(['p2']); window.__asks.length = 0; window.__yes = false"); run('plBulkClearPrices()'); assert.strictEqual(run('window.__asks.length'), 1); assert.strictEqual(run('window.__asks[0].o.danger'), true);
   run("window.__yes = true"); run('plBulkClearPrices()'); assert.strictEqual(run('DB.prices.b1_p2'), undefined);
   run("_plSel = new Set()");
 });
@@ -237,14 +237,14 @@ t('Price List boxes (list and pivot): two decimals at rest, the unit stays on th
   run('plBlur(__el)'); assert.strictEqual(run('__el.value'), '90.00');
   run("_plBrand = ''; _plView = 'pivot'"); run('plRefresh()');
   h = env.getEl('pl-body').innerHTML;
-  assert.ok(/<th scope="row" class="pl-pvn">[^]*?\/ Mtr<\/span><span class="pl-no">/.test(h), 'unit before the product number: ' + h.slice(0, 400));
+  assert.ok(/<th scope="row" class="pl-pvn" title="[^"]+">[^]*?\/ Mtr<\/span><span class="pl-no">/.test(h), 'unit before the product number: ' + h.slice(0, 400));
   assert.strictEqual(run('_nn(1, "product")'), '1 product'); assert.strictEqual(run('_nn(2, "product")'), '2 products'); assert.strictEqual(run('_nn(2, "category", "categories")'), '2 categories');
   run("DB.brands[1].on = 1; _plBrand = ''; _plView = 'list'"); run('plRefresh()');
-  assert.ok(/title="Average of 2 brand prices"/.test(env.getEl('pl-body').innerHTML), 'the (2) after the average is named');
+  assert.ok(/title="Average of 2 brands"/.test(env.getEl('pl-body').innerHTML) && /aria-label="average of 2 brands"/.test(env.getEl('pl-body').innerHTML), 'the (2) after the average is named and labelled');
 });
 t('Price Matrix cells: Indian grouping on screen, plain numbers stored, 72px minimum width, aria-label', function () {
   seed();
-  assert.strictEqual(run('_numIN(1234567.5)'), '12,34,567.5'); assert.strictEqual(run('_numIN(90)'), '90'); assert.strictEqual(run('_numIN(1000)'), '1,000');
+  assert.strictEqual(run('_numIN(1234567.5)'), '12,34,567.50'); assert.strictEqual(run('_numIN(90)'), '90'); assert.strictEqual(run('_numIN(1000)'), '1,000');
   var h = run('rPrice()');
   assert.ok(/class="pm-i" value="12,34,567.50"/.test(h), 'grouped value with two decimals on screen');
   assert.strictEqual(run('_priceBox(210)'), '210.00'); assert.strictEqual(run('_priceBox(1250.5)'), '1,250.50'); assert.strictEqual(run('_priceBox(99999999999.5)'), '99,99,99,99,999.50');
@@ -332,7 +332,7 @@ t('Lines: category and brand must come from the masters; name and price are requ
   assert.ok(/name/i.test(pln([ln({ name: '' })]).errs[0]));
   assert.ok(/price/i.test(pln([ln({ price: '' })]).errs[0]) && /price/i.test(pln([ln({ price: '0' })]).errs[0]));
   assert.ok(/name/i.test(pln([ln({ name: '<img src=x onerror=1>' })]).errs[0]));
-  assert.ok(/between 0.01 and 99,99,99,999.99/.test(pln([ln({ price: '1000000000' })]).errs[0]), 'a price above 99,99,99,999.99 is refused before anything is sent'); assert.deepStrictEqual(Object.keys(pln([ln({ price: '999999999.99' })]).errs), [], 'the largest price is accepted');
+  assert.ok(/Enter a price from 0.01 to 99,99,99,999.99/.test(pln([ln({ price: '1000000000' })]).errs[0]), 'a price above 99,99,99,999.99 is refused before anything is sent'); assert.deepStrictEqual(Object.keys(pln([ln({ price: '999999999.99' })]).errs), [], 'the largest price is accepted');
   assert.deepStrictEqual(pln([ln({ name: '', price: '', spec: '', code: '', cat: '', bid: '' })]).groups, [], 'an empty line is ignored');
 });
 t('Lines: one product on several lines is ONE product; a second price of a brand needs its own part code', function () {
@@ -362,5 +362,24 @@ t('Lines: a name that exists only gets new prices; never overwrites; saved in on
   assert.strictEqual(run('DB.products.length'), 3, 'a line with a problem saves nothing');
 });
 
+t('Categories and Units cards: no unexplained number, a written product count, named name boxes', function () {
+  seed();
+  var c = run('rMCats()'), u = run('rMUnits()');
+  assert.ok(!/cat-no/.test(c) && !/cat-no/.test(u), 'the blue order circle is gone');
+  assert.ok(/class="badge badge-secondary cat-cnt"[^>]*>\d+ products?</.test(c) && /class="badge badge-secondary cat-cnt"[^>]*>\d+ products?</.test(u), 'the count is written out');
+  assert.ok(/aria-label="Category name: [^"]+"/.test(c) && /class="cat-name"/.test(c), 'category name box is named');
+  assert.ok(/aria-label="Unit name: [^"]+"/.test(u) && /class="cat-name"/.test(u), 'unit name box is named');
+});
+
+
+t('empty Brands / Products / Categories / Units: the message is real markup outside the table, not escaped text', function () {
+  seed(); run("DB.brands = []; DB.products = []; DB.product_cats = []; DB.units = [];");
+  var b = run('mTab = "brands"; rMBrands()'), p = run('mTab = "products"; rMProds()'), c = run('rMCats()'), u = run('rMUnits()');
+  [[b, 'No brands yet', 'mb-empty'], [p, 'No products yet', 'mp-empty']].forEach(function (x) {
+    assert.ok(x[0].indexOf('<div class="empty"') >= 0 && x[0].indexOf('&lt;div') < 0, x[1] + ': the block is markup');
+    assert.ok(x[0].indexOf(x[1]) >= 0 && x[0].indexOf('id="' + x[2] + '"') >= 0 && !/<td[^>]*class="empty"/.test(x[0]), x[1] + ': it sits outside the table');
+  });
+  assert.ok(/No categories yet/.test(c) && /No units yet/.test(u), 'Categories and Units say so');
+});
 console.log('\nui-masters.test.js: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

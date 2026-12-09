@@ -673,7 +673,7 @@
   };
 
   U.importPricesCSV = function (text, state) {
-    var rep = { kind: 'prices', errors: [], warnings: [], set: 0, cleared: 0 }, st = cloneState(state);
+    var rep = { kind: 'prices', errors: [], warnings: [], set: 0, cleared: 0, big: [], removed: [] }, st = cloneState(state);
     var rows = U.parseCSV(text), hdrIdx = -1, i;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
@@ -712,12 +712,15 @@
         var cell = String(rr[bc.col] == null ? '' : rr[bc.col]).trim();
         if (cell === '') return;
         var key = U.priceKey(bc.bid, pid);
-        if (cell === '-' ) { if (key in st.prices) { delete st.prices[key]; rep.cleared++; } return; }
+        function _gone() { if (key in st.prices) { rep.removed.push({ row: rowNo, product: prod.n, brand: bc.name, old: st.prices[key] }); delete st.prices[key]; rep.cleared++; } }
+        if (cell === '-' ) { _gone(); return; }
         var v = U.parsePrice(cell);
         if (v === null) return;
-        if (isNaN(v) || v < 0) { rep.errors.push({ row: rowNo, msg: bc.name + ': ' + U.qt(cell) + ' is not a valid price' }); return; }
-        if (v === 0) { if (key in st.prices) { delete st.prices[key]; rep.cleared++; } return; }
-        if (v > 1e9) { rep.errors.push({ row: rowNo, msg: bc.name + ': price too large' }); return; }
+        if (isNaN(v) || v < 0) { rep.errors.push({ row: rowNo, msg: prod.n + ' - ' + bc.name + ': ' + U.qt(cell) + ' is not a price. Type a number such as 1250 or 1250.50.' }); return; }
+        if (v === 0) { _gone(); return; }
+        if (v > 1e9) { rep.errors.push({ row: rowNo, msg: prod.n + ' - ' + bc.name + ': the price is too large' }); return; }
+        var old = st.prices[key];
+        if (old > 0 && Math.abs(v - old) / old > 0.25) rep.big.push({ row: rowNo, product: prod.n, brand: bc.name, old: old, nv: v });          /* the same 25% rule as typing a price */
         st.prices[key] = v; rep.set++;
       });
     }

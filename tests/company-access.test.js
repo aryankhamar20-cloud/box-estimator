@@ -587,6 +587,40 @@ t('Q3-13e: a GSTIN that does not look right gets a warning (not a block), a good
   E.run('__toasts.length=0; CO.gstin="24aaaaa0000a1z5"; saveCoProfile();'); E.flush();
   ok(!toasts(E).some(function (m) { return /GSTIN/.test(m); }), toasts(E).join('|')); eq(E.run('CO.gstin'), '24AAAAA0000A1Z5');
 });
+t('R2 area-7: Company Profile checks everything in ONE pass, a red line under each bad box, the first bad box gets the cursor; empty boxes are fine', function () {
+  var E = profileEnv();
+  E.run("var __fx = {}, __foc = [];" +
+    "['co-name','co-gst','co-ph','co-em','co-web','co-bank','co-ifsc','co-upi','co-pan','co-pin','co-qpfx','co-maxdisc'].forEach(function (id, i) {" +
+    " var kids = [], cl = {}; __fx[id] = { id: id, value: '', _i: i, classList: { add: function (c) { cl[c] = 1; }, remove: function (c) { delete cl[c]; }, contains: function (c) { return !!cl[c]; } }," +
+    "  setAttribute: function () {}, removeAttribute: function () {}, addEventListener: function () {}, scrollIntoView: function () {}, focus: function () { __foc.push(id); }," +
+    "  parentNode: { appendChild: function (d) { kids.push(d.textContent); __fx[id]._kids = kids; } }, compareDocumentPosition: function (o) { return o._i > this._i ? 4 : 2; } };});" +
+    "__fx['co-name'].value = 'Good'; __fx['co-qpfx'].value = 'Q';" +
+    "var __gid = document.getElementById; document.getElementById = function (id) { return __fx[id] || __gid.call(document, id); };");
+  E.run("__fx['co-ph'].value='abcde'; __fx['co-pin'].value='12ab'; __fx['co-gst'].value='abc123'; __fx['co-em'].value='x'; __fx['co-pan'].value='xx'; __fx['co-ifsc'].value='zz'; __fx['co-upi'].value='nope'; __fx['co-web'].value='not a site'; __fx['co-bank'].value='12';");
+  var bad = E.run('coCheckProfile().map(function (b) { return b.el.id; })');
+  eq(bad, ['co-gst', 'co-ph', 'co-em', 'co-web', 'co-bank', 'co-ifsc', 'co-upi', 'co-pan', 'co-pin'], 'all nine bad boxes in one pass, in page order');
+  E.run('coShowProblems(coCheckProfile())');
+  eq(E.run('__foc'), ['co-gst'], 'the first bad box gets the cursor');
+  ok(/GSTIN should be 15/.test(E.run("__fx['co-gst']._kids[0]")) && /one @/.test(E.run("__fx['co-upi']._kids[0]")), 'a reason under each box');
+  eq(E.run("__fx['co-maxdisc'].classList.contains('is-invalid')"), false, 'an untouched empty Discount limit box is never red');
+  E.run("__fx['co-ph'].value='9876543210'; __fx['co-pin'].value='363421'; __fx['co-gst'].value='24AAAAA0000A1Z5'; __fx['co-em'].value='a@b.com'; __fx['co-pan'].value='AAAAA0000A'; __fx['co-ifsc'].value='HDFC0001234'; __fx['co-upi'].value='x@upi'; __fx['co-web'].value='https://www.example.com/a'; __fx['co-bank'].value='1234 5678-9012';");
+  eq(E.run('coCheckProfile().length'), 0, 'good values pass (website with scheme and path, account with spaces and hyphens, email with an s)');
+  E.run("['co-ph','co-pin','co-gst','co-em','co-pan','co-ifsc','co-upi','co-web','co-bank'].forEach(function (id) { __fx[id].value = ''; });");
+  eq(E.run('coCheckProfile().length'), 0, 'every optional box may be empty');
+  eq(E.run("__fx['co-name'].value='';coCheckProfile().map(function(b){return b.el.id;})"), ['co-name'], 'the company name is required');
+});
+t('R2 area-7: Activity log shows the day once as a heading and only the time on each row, status words in Title Case, a plain empty-search sentence', function () {
+  var E = profileEnv();
+  eq(E.run('_actStatusWords("Q-0007 status draft to void; Lost to won")'), 'Q-0007 status Draft to Void; Lost to Won');
+  eq(E.run('_actStatusWords("Settings changed")'), 'Settings changed');
+  var w = E.run('_actWhen({ at: "2026-12-09T08:30:00", by: "Asha Admin" }, "")');
+  ok(/^\d{2}:\d{2} \u00b7 Asha Admin$/.test(w.rest), w.rest); ok(/09/.test(w.day) && /2026/.test(w.day), w.day);
+  var old = E.run('_actWhen({ ts: "09 Dec 2026, 23:12" }, "09 Dec 2026, 23:12")'); eq(old.day, '09 Dec 2026'); eq(old.rest, '23:12');
+  E.run('DB.activity = [{ msg: "Settings changed", at: "2026-12-09T08:30:00", by: "A" }, { msg: "Quote Q-1 draft to lost", at: "2026-12-09T09:30:00", by: "A" }]');
+  var h = E.run('_actListHtml("")');
+  eq((h.match(/fw6 tx-sm mt3 mb2/g) || []).length, 1, 'one day heading for two rows of the same day'); ok(/Draft to Lost/.test(h));
+  ok(/No activity matches your search\./.test(E.run('_actListHtml("zzzz")')));
+});
 function logoEnv() {
   var E = profileEnv();
   E.run("FileReader = function () { var self = this; this.readAsDataURL = function (f) { self.onload({ target: { result: f.__data } }); }; };" +

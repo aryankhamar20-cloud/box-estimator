@@ -171,7 +171,7 @@ async function browserChecks() {
       const b4 = await read();
       await p.evaluate(() => { const i = activeBOM().items[0], q = document.getElementById('bqt' + i.id); q.value = 7; q.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(500);
       const af = await read();
-      check('builder: after a quantity change the BOM tab pill, the cost-by-category panel and the sidebar total all change together', af.tab !== b4.tab && af.br !== b4.br && af.sc !== b4.sc && af.tab.replace(/[^\d]/g, '') === af.sc.replace(/[^\d.]/g, '').replace(/\.\d+$/, ''), JSON.stringify({ b4, af }));
+      check('builder: after a quantity change the BOM tab pill, the cost-by-category panel and the sidebar total all change together', af.tab !== b4.tab && af.br !== b4.br && af.sc !== b4.sc && af.tab.replace(/[^\d.]/g, '') === af.sc.replace(/[^\d.]/g, ''), JSON.stringify({ b4, af }));
       await s.ctx.close();
     }
     {
@@ -222,7 +222,7 @@ async function browserChecks() {
       const s = await open(375, 'admin'), p = s.page;
       await p.evaluate(() => { newQuote(true); }); await sleep(800);
       await p.evaluate(() => { const b = [...document.querySelectorAll('#cnt button')].filter(x => /Add to Quote/.test(x.innerText))[0]; if (b) b.click(); }); await sleep(900);
-      await p.evaluate(() => { const c = [...document.querySelectorAll('#cnt button')].filter(x => /Configure BOMs/.test(x.innerText))[0]; if (c) c.click(); }); await sleep(1200);
+      await p.evaluate(() => { const c = [...document.querySelectorAll('#cnt button')].filter(x => /Configure BOM/.test(x.innerText))[0]; if (c) c.click(); }); await sleep(1200);
       const h = await p.evaluate(() => { const r = document.querySelector('input[type=range]'); return r ? Math.round(r.getBoundingClientRect().height) : -1; });
       check('375 px: the margin slider of the builder is at least 32 px high', h >= 32, 'height ' + h);
       await s.ctx.close();

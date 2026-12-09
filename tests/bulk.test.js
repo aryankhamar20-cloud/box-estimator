@@ -14,7 +14,7 @@ function t(name, fn) { cases.push({ name: name, fn: fn }); }
 
 /* ── local mode ─────────────────────────────────────────────────────── */
 var env = E.makeEnv({
-  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qStToast', '_qLostAsk', '_qShareSent', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
+  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', '_qStCell1', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qStToast', '_qLostAsk', '_qShareSent', '_shareDialogNote', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
   lines: ['const STATUSES', 'const EDITABLE_STATUSES', 'var _Q_PSZ', 'var qShowVoid', 'var _Q_ST_FIELDS', 'var _shareQid', 'var _qStBtn', 'var QUOTE_ST_CLASS', 'var QUOTE_BADGE_CLASS', 'const ST_COL'],
   stubs: [
     "var mTab = 'brands';",
@@ -106,20 +106,20 @@ t('Price List: select, select-all, hidden rows are counted and never changed', f
   assert.ok(/2 hidden by the filters are not changed/.test(run("bulkBarHtml('pl')")), 'the bar says it');
   var r = doAct('pl', 'cat', 'Misc');
   assert.deepStrictEqual(J("DB.products.map(function (p) { return p.cat; })"), ['Protection', 'Protection', 'Misc', 'Misc'], 'only the two visible rows changed category');
-  assert.ok(/2 will change/.test(r.preview) && !r.disabled);
+  assert.ok(/2 \w+ will /.test(r.preview) && !r.disabled);
   assert.strictEqual(ids('pl').length, 0, 'the selection is cleared after the action');
   assert.strictEqual(run('__pc'), 1, 'ONE commit for the whole change');
-  assert.ok(env.toasts.some(function (m) { return /2 products changed/.test(m); }), 'success toast');
+  assert.ok(env.toasts.some(function (m) { return /2 products (moved to|changed)/.test(m); }), 'success toast');
 });
 t('Price List: Frequent price mark / unmark keeps the per-brand list and opens no extra window', function () {
   seed();
   run("DB.products[0].vbrands = ['b1']; bulkToggle('pl', 'p1', true); bulkToggle('pl', 'p2', true); bulkToggle('pl', 'p3', true)");
   run("DB.products[2].price_volatile = true");                                    // p3 is already marked
   var r = doAct('pl', 'freq', '1');
-  assert.ok(/2 will change/.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
+  assert.ok(/2 \w+ will /.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
   assert.deepStrictEqual(J("DB.products.map(function (p) { return !!p.price_volatile; })"), [true, true, true, false]);
   assert.deepStrictEqual(J("DB.products[0].vbrands"), ['b1'], 'the per-brand list is untouched');
-  assert.strictEqual(r.title, 'Change 3 products', 'only the one small window was opened');
+  assert.strictEqual(r.title, 'Change Frequent price of 3 products', 'only the one small window was opened');
   run("bulkToggle('pl', 'p1', true)");
   doAct('pl', 'freq', '0');
   assert.strictEqual(run('DB.products[0].price_volatile'), false);
@@ -129,7 +129,7 @@ t('Price List: Hide / Show goes through askConfirm, the product keeps its prices
   seed();
   run("bulkToggle('pl', 'p1', true); bulkToggle('pl', 'p4', true)");
   var r = doAct('pl', 'active', '0');
-  assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), 'p4 is already hidden: ' + r.preview);
+  assert.ok(/1 \w+ will /.test(r.preview) && /1 already has this value/.test(r.preview), 'p4 is already hidden: ' + r.preview);
   assert.strictEqual(run('__asks.length'), 1); assert.strictEqual(run('__asks[0].o.danger'), true); assert.ok(/Nothing is deleted/.test(run('__asks[0].m')));
   assert.deepStrictEqual(J("DB.products.map(function (p) { return p.on; })"), [0, 1, 1, 0]);
   assert.strictEqual(run('DB.products.length'), 4); assert.strictEqual(run('DB.prices.b1_p1'), 100, 'prices stay');
@@ -179,7 +179,7 @@ t('Quotes: change status in local mode: ONE commit, the Activity log entry of a 
   run("qShowVoid = true; bulkAll('quotes', true)");                               // q1 draft, q2 sent, q3 void, q4 draft
   run("window.__logN = DB.activity.length");
   var r = doAct('quotes', 'status', 'sent');
-  assert.ok(/2 will change/.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
+  assert.ok(/2 \w+ will /.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
   assert.ok(/1 skipped because it is void: Q-0003/.test(r.preview), 'the refused row is listed with the reason: ' + r.preview);
   assert.deepStrictEqual(J("DB.quotes.map(function (q) { return q.status; })"), ['sent', 'sent', 'void', 'sent']);
   assert.strictEqual(run('__pc'), 1, 'ONE commit');
@@ -206,7 +206,7 @@ t('Quotes: Lost asks first; a void quote cannot be changed to anything', functio
   assert.deepStrictEqual(J("DB.quotes.map(function (q) { return q.status; })"), ['lost', 'sent', 'void', 'draft']);
   run("bulkToggle('quotes', 'q3', true)");
   run("bulkAct('quotes', 'status'); document.getElementById('bk-val').value = 'draft'; bulkPreview()");
-  assert.ok(/0 will change/.test(env.getEl('bk-prev').innerHTML) && env.getEl('mo-ok').disabled === true, 'nothing to change: Save is off');
+  assert.ok(/0 \w+ will /.test(env.getEl('bk-prev').innerHTML) && env.getEl('mo-ok').disabled === true, 'nothing to change: Save is off');
   assert.ok(/it is void: Q-0003/.test(env.getEl('bk-prev').innerHTML));
 });
 t('Quotes: Export selection writes only the ticked rows', function () {
@@ -219,14 +219,14 @@ t('Quotes: Export selection writes only the ticked rows', function () {
 });
 
 /* ── Customers ──────────────────────────────────────────────────────── */
-t('Customers: select, select-all, hidden by the search, Hide / Show with undo, Export selection', function () {
+t('Customers: select, select-all, hidden by the search, Archive / Restore with undo, Export selection', function () {
   seed();
   run("bulkAll('cust', true)");
   assert.strictEqual(ids('cust').length, 2, 'archived rows are not in the list: not ticked');
   run("custSearch = 'Ravi'");
   assert.deepStrictEqual(J("bulkCounts('cust')"), { sel: 2, shown: 1, hidden: 1 });
   var r = doAct('cust', 'active', '0');
-  assert.ok(/1 will change/.test(r.preview)); assert.strictEqual(run('__asks.length'), 1);
+  assert.ok(/1 customer will be archived/.test(r.preview)); assert.strictEqual(run('__asks.length'), 1);
   assert.deepStrictEqual(J("DB.customers.map(function (c) { return !!c.archived; })"), [true, false, true], 'the customer the search hides is not changed');
   assert.strictEqual(run('DB.customers.length'), 3, 'nothing is deleted');
   /* Show an archived one (the Archived box is ticked), the browser refuses the save */
@@ -247,7 +247,7 @@ t('Master Table brands: select, select-all, hidden by the search, Hide / Show wi
   run("brandSearch = 'Alpha'");
   assert.deepStrictEqual(J("bulkCounts('mbrands')"), { sel: 3, shown: 1, hidden: 2 });
   var r = doAct('mbrands', 'active', '0');
-  assert.ok(/1 will change/.test(r.preview));
+  assert.ok(/1 \w+ will /.test(r.preview));
   assert.deepStrictEqual(J("DB.brands.map(function (b) { return b.on; })"), [0, 1, 1], 'the two brands the search hides are not changed');
   run("brandSearch = ''; bulkClearAll(); bulkAll('mbrands', true)");
   env.sb.__quotaFail = true; var snap = J(BR); doAct('mbrands', 'active', '1'); env.sb.__quotaFail = false;
@@ -262,11 +262,11 @@ t('Master Table products: Change category and Hide / Show, hidden by the categor
   assert.deepStrictEqual(J("bulkCounts('mprods')"), { sel: 3, shown: 1, hidden: 2 });
   var r = doAct('mprods', 'cat', 'Misc');
   assert.deepStrictEqual(J("DB.products.map(function (p) { return p.cat; })"), ['Protection', 'Protection', 'Misc', 'Cables']);
-  assert.ok(/1 will change/.test(r.preview));
+  assert.ok(/1 \w+ will /.test(r.preview));
   run("prodCatFilter = ''; bulkClearAll(); bulkToggle('mprods', 'p2', true); bulkToggle('mprods', 'p3', true)");
   r = doAct('mprods', 'cat', 'Misc');
-  assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), 'p3 is already Misc');
-  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['cat', 'unit', 'active', 'export']);
+  assert.ok(/1 \w+ will /.test(r.preview) && /1 already has this value/.test(r.preview), 'p3 is already Misc');
+  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['active', 'cat', 'unit', 'export']);
   run("window.__can = ['sales_admin']");
   assert.strictEqual(run("bulkActions('mprods').length"), 0, 'no actions without edit_masters');
 });
@@ -307,13 +307,13 @@ t('Master Table brands: Change category and Change note (one text for all, with 
   seed();
   run("brandSearch = 'a'; bulkAll('mbrands', true)");                                // Alpha, Beta, Gamma all contain an a
   var r = doAct('mbrands', 'cat', 'Import');
-  assert.ok(/will change/.test(r.preview), r.preview);
+  assert.ok(/ will (move|be|change)/.test(r.preview), r.preview);
   assert.ok(J("DB.brands.every(function (b) { return b.cat === 'Import'; })") || J('DB.brands').length > 0);
   run("brandSearch = ''; bulkClearAll(); bulkToggle('mbrands', 'b1', true); bulkToggle('mbrands', 'b2', true)");
   run("bulkAct('mbrands', 'note')");
   assert.ok(/<input id="bk-val" type="text"[^>]*maxlength="300"/.test(run('window.__dlg.body')), 'one text box');
   env.getEl('bk-val').value = '  Authorised dealer  '; run('bulkPreview()');
-  assert.ok(/2 will change/.test(env.getEl('bk-prev').innerHTML), env.getEl('bk-prev').innerHTML);
+  assert.ok(/2 \w+ will /.test(env.getEl('bk-prev').innerHTML), env.getEl('bk-prev').innerHTML);
   run('bulkOk()');
   assert.deepStrictEqual(J("DB.brands.map(function (b) { return b.note; })").slice(0, 3), ['Authorised dealer', 'Authorised dealer', J('DB.brands[2].note')], 'trimmed text on the ticked two only');
   assert.strictEqual(J('DB.brands[2].note') === 'Authorised dealer', false);
@@ -328,7 +328,7 @@ t('Master Table products: Change unit', function () {
   seed();
   run("DB.units = ['Nos', 'Mtr']; bulkToggle('mprods', 'p1', true); bulkToggle('mprods', 'p2', true)");
   var r = doAct('mprods', 'unit', 'Mtr');
-  assert.ok(/2 will change/.test(r.preview));
+  assert.ok(/2 \w+ will /.test(r.preview));
   assert.deepStrictEqual(J("DB.products.map(function (p) { return p.unit; })"), ['Mtr', 'Mtr', 'Nos', 'Nos']);
   assert.strictEqual(run('__pc'), 1, 'ONE commit');
 });
@@ -351,7 +351,7 @@ t('BOM Templates: tick boxes, select-all, Hide / Show (asks first) and Change gr
   assert.deepStrictEqual(J("DB.boms.map(function (t) { return t._active; })"), [true, true, true]);
   run("bulkClearAll(); bulkToggle('boms', 't1', true); bulkToggle('boms', 't2', true)");
   r = doAct('boms', 'group', 'ACDB');
-  assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
+  assert.ok(/1 \w+ will /.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
   assert.deepStrictEqual(J("DB.boms.map(function (t) { return t.cat; })"), ['ACDB', 'ACDB', 'ACDB']);
   env.sb.__quotaFail = true; var before = J(BOMS);
   run("bulkClearAll(); bulkToggle('boms', 't1', true)"); doAct('boms', 'group', 'SMB'); env.sb.__quotaFail = false;
@@ -388,7 +388,7 @@ t('Quotes: the status is a menu button (aria-haspopup), keyboard menu, a pick go
   assert.ok(run('!!window.__menuEl'), 'the menu opens');
   var mh = String(run('window.__menuEl.innerHTML'));
   assert.ok(/role="menuitemradio"/.test(mh) && ['Draft', 'Sent', 'Won', 'Lost'].every(function (s) { return mh.indexOf('>' + s + '<') >= 0; }), 'Draft / Sent / Won / Lost');
-  assert.ok(/Draft \u2192 Sent \(when shared\) \u2192 Won \/ Lost/.test(mh), 'the one-line help');
+  assert.ok(/Draft, then Sent when you share it, then Won or Lost/.test(mh), 'the one-line help');
   assert.ok(/aria-checked="true"[^>]*data-st="draft"/.test(mh) || /data-st="draft"/.test(mh));
   assert.strictEqual(run("__btn.getAttribute('aria-expanded')"), 'true');
   run("qStMenuKey({ key: 'Escape', preventDefault: function () {}, stopPropagation: function () {} })");
@@ -429,7 +429,7 @@ t('Quotes: Won asks nothing; Lost asks for an optional reason (max 120), kept on
 });
 t('Share: a share that is made marks a Draft as Sent once, with Undo; Sent / Won / Lost are never changed; no rights, no change', function () {
   seed();
-  run("window.__ems = []; window.toastEMS = function (m, ty, d, a) { window.__ems.push({ m: m, a: a || [] }); }; window.open = function () {}; window.__rep2 = 0;");
+  run("window.__ems = []; window.toastEMS = function (m, ty, d, a) { window.__ems.push({ m: m, a: a || [] }); }; window.open = function () { return {}; }; window.__rep2 = 0;");
   function share(qid, how) {
     run("_shareQid = " + JSON.stringify(qid) + "; document.getElementById('mo-b').innerHTML = '<textarea id=\"share-msg\">hello</textarea>'");
     if (how !== 'wa') run("document.execCommand = function () { return true; }; document.getElementById('share-msg').select = function () {}");
@@ -439,7 +439,7 @@ t('Share: a share that is made marks a Draft as Sent once, with Undo; Sent / Won
   share('q1', 'wa');
   assert.strictEqual(run("_byId(DB.quotes, 'q1').status"), 'sent', 'WhatsApp share marks the Draft Sent');
   assert.strictEqual(run('DB.activity.length - __logN'), 1, 'one log entry');
-  assert.ok(run('__ems.length') === 1 && run('__ems[0].m') === 'Marked as Sent' && run('__ems[0].a[0].label') === 'Undo', 'toast "Marked as Sent" with Undo');
+  assert.ok(run('__ems.length') === 1 && /^Q\S* marked as Sent$/.test(run('__ems[0].m')) && run('__ems[0].a[0].label') === 'Undo', 'toast "Q-... marked as Sent" with Undo');
   share('q1', 'wa'); share('q1', 'wa');
   assert.strictEqual(run('DB.activity.length - __logN'), 1, 'marked once: sharing again changes nothing'); assert.strictEqual(run('__ems.length'), 1);
   ['q2'].forEach(function (id) { share(id, 'wa'); });
@@ -454,13 +454,19 @@ t('Share: a share that is made marks a Draft as Sent once, with Undo; Sent / Won
   assert.strictEqual(run("_byId(DB.quotes, 'q1').statusAt"), undefined); assert.strictEqual(run('DB.activity.length - __logN'), 0, 'and removes the log entry');
   /* Copy counts as the share too; a role without status rights shares without changing */
   share('q4', 'copy'); assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'sent', 'Copy marks Sent');
+  /* nothing shared, nothing marked: a blocked pop-up and a failed copy leave the Draft alone and say so */
+  run("_byId(DB.quotes, 'q4').status = 'draft'; window.open = function () { return null; }; window.__toasts = []; window.toast = function (m) { window.__toasts.push(String(m)); };");
+  share('q4', 'wa'); assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'draft', 'a blocked WhatsApp window does not mark Sent');
+  assert.ok(/did not open/.test(run('__toasts.join("|")')), 'and the blocked window is said');
+  run("window.open = function () { return {}; }; _shareQid = 'q4'; document.getElementById('mo-b').innerHTML = '<textarea id=share-msg>hello</textarea>'; document.execCommand = function () { return false; }; document.getElementById('share-msg').select = function () {}; copyShareMsg()");
+  assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'draft', 'a failed copy does not mark Sent'); assert.ok(/Could not copy/.test(run('__toasts.join("|")')), 'and the failed copy is said');
   run("window.__can = ['edit_masters']; _byId(DB.quotes, 'q4').status = 'draft'"); share('q4', 'wa');
   assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'draft', 'no rights: shared, status unchanged');
 });
 t('Quotes list: the Status column header carries the one-line flow help', function () {
   seed();
   var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');       // rQuotes needs the whole page: the header text is checked in the source
-  assert.ok(src.indexOf('title="Draft ' + String.fromCharCode(8594) + ' Sent (when shared) ' + String.fromCharCode(8594) + ' Won / Lost">Status</th>') >= 0, 'the header help');
+  assert.ok(src.indexOf('title="Draft, then Sent when you share it, then Won or Lost">Status</th>') >= 0, 'the header help');
   assert.ok(src.indexOf('var statusCell = _qStCell(q, canAdmin);') >= 0, 'the list draws the status buttons');
 });
 
@@ -474,12 +480,12 @@ ts('server mode: Price List mark Frequent saves one product after the other and 
   assert.ok(S.run('DB.products[0].price_volatile === false'), 'a cost role gets the flag from the server');
   S.run("_plSel = new Set(" + JSON.stringify(pids) + ")");
   S.run("bulkAct('pl', 'freq')"); S.field('bk-val', '1'); S.run('bulkPreview()');
-  assert.ok(/3 will change/.test(S.html('bk-prev')), 'the preview counts the three: ' + S.html('bk-prev'));
+  assert.ok(/3 \w+ will /.test(S.html('bk-prev')), 'the preview counts the three: ' + S.html('bk-prev'));
   S.run('bulkOk()');
   await H.waitFor(function () { return pids.every(function (id) { return S.run('gPr(' + JSON.stringify(id) + ').price_volatile === true'); }); }, 'all three marked');
   await H.waitFor(function () { return S.run('_bulkBusy') === false; }, 'idle');
   assert.strictEqual(S.run('_plSel.size'), 0, 'selection cleared after the saves');
-  assert.ok(S.toasts().some(function (m) { return /3 products changed/.test(m); }), S.toasts().join(' | '));
+  assert.ok(S.toasts().some(function (m) { return /3 products marked as Frequent price/.test(m); }), S.toasts().join(' | '));
   var srv = ctx.mock.state().data[1].products.filter(function (p) { return pids.indexOf(String(p.id)) >= 0; });
   assert.ok(srv.length === 3 && srv.every(function (p) { return p.price_volatile === true; }), 'the SERVER holds the flag');
   /* a row somebody else changed meanwhile (stale _v): that one fails with a reason and stays ticked, the others are saved */
@@ -522,9 +528,9 @@ ts('server mode: Master Table brands note + BOM Templates Hide / Group save one 
   var bids = JSON.parse(S.run('JSON.stringify(DB.brands.slice(0, 2).map(function (b) { return b.id; }))'));
   S.run("_bulkGet('mbrands').clear(); " + bids.map(function (id) { return "bulkToggle('mbrands', '" + id + "', true)"; }).join(';'));
   S.run("bulkAct('mbrands', 'note')"); S.field('bk-val', 'Bulk note test'); S.run('bulkPreview()');
-  assert.ok(/2 will change/.test(S.html('bk-prev')), S.html('bk-prev'));
+  assert.ok(/2 \w+ will /.test(S.html('bk-prev')), S.html('bk-prev'));
   S.run('bulkOk()');
-  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 brands changed/.test(m); }); }, 'brand notes saved: ' + S.toasts().join(' | '));
+  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 brands got the new note/.test(m); }); }, 'brand notes saved: ' + S.toasts().join(' | '));
   var sb = ctx.mock.state().data[1].brands.filter(function (b) { return bids.indexOf(String(b.id)) >= 0; });
   assert.ok(sb.length === 2 && sb.every(function (b) { return b.note === 'Bulk note test'; }), 'the SERVER holds the note');
   /* templates */
@@ -533,7 +539,7 @@ ts('server mode: Master Table brands note + BOM Templates Hide / Group save one 
   S.run("_bulkGet('boms').clear(); " + tids.map(function (id) { return "bulkToggle('boms', '" + id + "', true)"; }).join(';'));
   S.run("window.__asks2 = []; askConfirm = function (m, o, y) { window.__asks2.push(m); y(); }");
   S.run("bulkAct('boms', 'active')"); S.field('bk-val', '0'); S.run('bulkPreview(); bulkOk()');
-  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 templates changed/.test(m); }); }, 'templates hidden: ' + S.toasts().join(' | '));
+  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 templates hidden/.test(m); }); }, 'templates hidden: ' + S.toasts().join(' | '));
   assert.strictEqual(S.run('__asks2.length'), 1, 'Hide asked first');
   var st = ctx.mock.state().data[1];
   var key = Object.keys(st).filter(function (k) { return /template/.test(k) && Array.isArray(st[k]) && st[k].length && 'is_active' in st[k][0]; })[0];

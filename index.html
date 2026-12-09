@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="css/hub-skin.css">
 <link rel="stylesheet" href="css/hub-skin-bulk.css">
 <link rel="stylesheet" href="css/hub-skin-fixes2.css">
+<link rel="stylesheet" href="css/hub-skin-fixes3.css">
 </head>
 <body>
 <div id="app">
@@ -55,7 +56,8 @@
     <div class="o-hide-m">
       <button class="o_navbar_btn hd-btn" id="sftr-help-btn" onclick="toggleHelp(event)" title="Help" aria-label="Help" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.3"/><path d="M10 14.2v.3"/></svg></button>
       <div id="help-menu" class="dropdown-menu dropdown-menu-end" role="menu" aria-label="Help">
-        <button type="button" class="dropdown-item" role="menuitem" onclick="showHowTo();closeHelp()">Documentation</button>
+        <button type="button" class="dropdown-item" role="menuitem" onclick="showHowTo();closeHelp()">How to use (short)</button>
+        <a class="dropdown-item" role="menuitem" href="manual.html" target="_blank" rel="noopener" onclick="closeHelp()">Full manual (Demo &amp; instructions)</a>
         <button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts();closeHelp()">Keyboard shortcuts</button>
         <button type="button" class="dropdown-item" role="menuitem" onclick="showQuickRef();closeHelp()">Quick reference</button>
         <div class="dropdown-divider" role="separator"></div>
@@ -107,7 +109,7 @@
     <div class="tbar" id="tbar-wrap" style="display:none">
       <div class="tbar-info">
         <nav id="breadcrumb" class="breadcrumb" aria-label="Breadcrumb"></nav>
-        <h1 class="tbar-title" id="tbt"></h1>
+        <h1 class="tbar-title" id="tbt" tabindex="-1"></h1>
         <div class="tbar-sub" id="tbs"></div>
         <span class="tx-xs tx-m" id="autosave-txt" role="status"></span>
       </div>
@@ -123,13 +125,13 @@
 <div id="nav-overlay"></div>
 <div id="o-home" class="o_home_menu"></div>
 <div id="toast-container" class="o_notification_manager"></div>
-<span id="autosave-dot" aria-hidden="true"></span>
+<span id="autosave-dot" role="img" aria-label="Autosave: nothing to save" title="Autosave: nothing to save"></span>
 
 <div class="mo-ov" id="mo" onclick="_closeMo(event)" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mo-h">
   <div class="mo-bx modal-content">
     <div class="mo-h modal-header">
       <h2 id="mo-h" class="mo-h-title modal-title">&mdash;</h2>
-      <button type="button" class="mo-close" onclick="closeMo()" aria-label="Close"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+      <button type="button" class="mo-close" onclick="moDismiss()" aria-label="Close"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
     </div>
     <div id="mo-b" class="modal-body"></div>
     <div class="mo-f modal-footer" id="mo-f">
@@ -166,10 +168,15 @@
       <span class="cmd-inp-esc" aria-hidden="true">Esc</span>
     </div>
     <div id="cmd-results" role="listbox" aria-label="Commands"></div>
+    <div class="osearch-hint">
+      <span class="osearch-hint-item"><kbd>&uarr;&darr;</kbd> navigate</span>
+      <span class="osearch-hint-item"><kbd>Enter</kbd> run</span>
+      <span class="osearch-hint-item"><kbd>Esc</kbd> close</span>
+    </div>
   </div>
 </div>
 
-<aside id="qnotes-pan" aria-label="Quote notes">
+<aside id="qnotes-pan" role="complementary" aria-label="Quote notes">
   <div class="qnotes-hd">
     <span class="qnotes-hd-title" id="qnotes-title">Notes</span>
     <button type="button" onclick="closeNotes()" class="icon-btn" aria-label="Close notes"><svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
@@ -178,7 +185,7 @@
   <div class="qnotes-input">
     <textarea id="note-text" aria-label="Add a note" placeholder="Add a note&hellip;" rows="3" maxlength="2000"></textarea>
     <div id="note-count" class="tx-xs tx-m" aria-live="polite">2000 characters left</div>
-    <button type="button" class="btn btn-primary" onclick="addNote()">Add Note</button>
+    <button type="button" class="btn btn-primary" id="note-add" onclick="addNote()" disabled>Add Note</button>
   </div>
 </aside>
 

@@ -196,7 +196,7 @@ function _doSwitchCompany(cid) {
   _updateHeaderUser();                     // the company name in the header and the tick in the switcher follow the switch
   go('dash'); closeCompanyDropdown();
   var cn=(COMPANIES.find(function(c){return c.id===cid;})||{}).name||cid;
-  toast('Switched to: '+cn + (_kept ? ' (unsaved quote kept as a draft in the previous company)' : ''), _kept ? 4500 : 2000);
+  toast('Switched to '+cn + (_kept ? ' (unsaved quote kept as a draft in the previous company)' : ''), _kept ? 4500 : 2000);
 }
 function loadCoFromCompany(cid) {
   _coUnsaved = false;   // the form is filled again from what is saved
@@ -526,10 +526,13 @@ function _completeLogin(user) {
   loadCoFromCompany(CURRENT_COMPANY_ID); restoreDB();
   _loadServerData();                         // server mode: the entities moved to the server are read now (Store.registerLoader)
   _resetBuilder();
-  var ls=document.getElementById('auth-screen'); if(ls) ls.style.display='none';
+  var ls=document.getElementById('auth-screen');
+  var _freshSignIn = !!ls && ls.style.display !== 'none' && (!ls.getClientRects || ls.getClientRects().length > 0);      // the person really typed a sign-in; a reload with a live session passes no sign-in screen
+  if(ls) ls.style.display='none';
   var app=document.getElementById('app'); if(app) app.style.display='';
-  _updateHeaderUser(); go('dash');
-  toast('Welcome, '+user.name, 2200, 'success');
+  _updateHeaderUser(); go(_bootPage());
+  if (_freshSignIn || window._pwChangedNote) toast((window._pwChangedNote ? 'Password changed. ' : '')+'Welcome, '+user.name, window._pwChangedNote ? 3500 : 1500, 'success');
+  window._pwChangedNote = false;
   setTimeout(checkDraftRestore, 600);
 }
 function _updateHeaderCompany() { _updateHeaderUser(); }
@@ -550,6 +553,9 @@ function toggleSidebar() {
 }
 function _applyRoleMenus() {
   var admin = _userCan('manage_users');
+  /* the Activity log button of the title bar: a role the server sends no activity to does not get a button that leads nowhere */
+  var actOk = _activityVisible();
+  document.querySelectorAll('.hd-btn[onclick="showActivityLog()"]').forEach(function(el){ el.style.display = actOk ? '' : 'none'; });
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
   ['users','companies','settings','purchase','price','masters','boms','pricelist','profile'].forEach(function(pg){
     var ok = _pageAllowed(pg === 'boms' ? 'masters' : pg);
@@ -757,6 +763,11 @@ function openOdooSearch() {
   closeCmdPal();
   var _try = document.querySelector('.osearch-hint-try');   // the example uses markup:, which only cost roles can search
   if (_try && _try.style) _try.style.display = _canViewCost() ? '' : 'none';
+  var _sIn = document.getElementById('osearchInput');       // the words follow what this role can find; a phone gets a short one
+  if (_sIn) {
+    var _sFull = 'Search quotes, orders, customers' + (_gsAllowed('products') ? ', products' : '');
+    _sIn.placeholder = (window.innerWidth < 600 ? 'Search' : _sFull) + '\u2026'; _sIn.setAttribute('aria-label', _sFull);
+  }
   document.getElementById('osearchOverlay').classList.add('open');
   document.getElementById('osearchPanel').classList.add('open');
   document.getElementById('osearchPanel').style.display = '';
@@ -776,20 +787,30 @@ function closeOdooSearch() {
 }
 
 // ── Global keyboard shortcuts (Esc / Ctrl+S / Ctrl+N / Ctrl+K) ─────
+/* the phone menu drawer: closing it also takes the dimmed overlay away, resets the hamburger and (Esc) puts the keyboard back on it */
+function _closeNavDrawer(refocus) {
+  var side = document.getElementById('side'); if (!side) return;
+  var wasOpen = side.classList.contains('nav-open');
+  side.classList.remove('nav-open');
+  var ov = document.getElementById('nav-overlay'); if (ov) ov.style.display = 'none';
+  var nb = document.getElementById('nav-toggle'); if (nb) { nb.setAttribute('aria-expanded', 'false'); if (wasOpen && refocus && nb.focus && nb.getClientRects().length) nb.focus(); }
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', function () { if (window.innerWidth > 768) _closeNavDrawer(false); });
 function _initGlobalKeys() {
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+      var _gsOv = document.getElementById('osearchOverlay'), _gsWasOpen = !!(_gsOv && _gsOv.classList.contains('open'));
       closeOdooSearch();
+      if (_gsWasOpen) _gsBackToIcon();
       closeCmdPal();
       closeNotes();
-      var side = document.getElementById('side');
-      if (side) side.classList.remove('nav-open');
-      if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on'))closeMo();
+      _closeNavDrawer(true);
+      if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on')&&!(typeof askOpen==='function'&&askOpen()))moDismiss();
     }
     /* Enter in a plain one-line box of a dialog saves it (same as the Save button). Not in a grid or table, not in a box that handles Enter itself, not when Save is hidden or off. */
     if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       var _mo = document.getElementById('mo'), _t = e.target, _okb = document.getElementById('mo-ok');
-      if (_mo && _mo.classList.contains('on') && _t && _t.tagName === 'INPUT' && _mo.contains(_t) && /^(text|number|email|tel)$/.test(_t.type || '') &&
+      if (_mo && _mo.classList.contains('on') && _t && _t.tagName === 'INPUT' && _mo.contains(_t) && /^(text|number|email|tel|password)$/.test(_t.type || '') &&
           !_t.closest('table') && !_t.hasAttribute('onkeydown') && _okb && !_okb.disabled && _okb.style.display !== 'none' && _moOk) { e.preventDefault(); moOk(); }
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && e.target && e.target.id === 'note-text') { e.preventDefault(); if (typeof addNote === 'function') addNote(); return; }   /* Ctrl+Enter in the note box adds the note */
@@ -875,11 +896,16 @@ function _numOk(n) {
   return v;
 }
 const fmt  = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0'; return Math.round(v).toLocaleString('en-IN'); };
+/* a day with the month in words, "09 Dec 2026": the same on every computer, so it cannot be read as day/month or month/day */
+function _fmtDateLong(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? m[3] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1] : '';
+}
 /* date + time of an ISO timestamp, date in the company format (Q4-11) */
 function fmtDateTime(ts) {
   var d = new Date(ts); if (isNaN(d.getTime())) return '';
   var p2 = function(n){ return (n < 10 ? '0' : '') + n; };
-  return fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())) + ', ' + d.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+  return fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())) + ', ' + p2(d.getHours()) + ':' + p2(d.getMinutes());      // 24-hour like the Activity log
 }
 const fmtm = n => { var v = _numOk(n); if (v === null) return _DEV_HOST ? 'NaN' : '0.00'; return v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); };
 const fd   = (n, d=1) => (+n||0).toFixed(d);
@@ -1000,10 +1026,10 @@ function svgIcon(name, size) {
 }
 // icon button with title + aria-label; the handler gets the record id through data-id.
 // fn is the NAME of a function written in our own code (never data); anything else is refused.
-function iconBtn(name, label, fn, id, cls) {
+function iconBtn(name, label, fn, id, cls, txt) {
   if (!/^[A-Za-z_$][\w$]*$/.test(String(fn))) fn = 'void';
   // REVIEW-accepted: fn is a function NAME written in our own code and checked above; the record id travels in data-id
-  return '<button type="button" class="btn btn-secondary btn-sm'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(fn)+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+'</button>';
+  return '<button type="button" class="btn btn-secondary btn-sm'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(fn)+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+(txt?'<span class="ib-txt">'+esc(txt)+'</span>':'')+'</button>';
 }
 
 /* Row actions, two renderings of the same list (Q4-4): icon buttons for wide screens, a text menu (details) on phones.
@@ -1035,8 +1061,9 @@ function stBadge(kind, status) {
 // live (not void) records
 function _liveQuotes() { return (DB.quotes||[]).filter(function(q){ return q.status !== 'void'; }); }
 function _updateCounts() {
-  var qc = document.getElementById('qcnt');       if (qc) qc.textContent = _liveQuotes().length;
-  var pc = document.getElementById('pcnt');       if (pc) pc.textContent = (DB.purchases||[]).filter(function(p){return !p.void;}).length;
+  var qn = _liveQuotes().length, pn = (DB.purchases||[]).filter(function(p){return !p.void;}).length;
+  var qc = document.getElementById('qcnt');       if (qc) { qc.textContent = qn; qc.style.display = qn ? '' : 'none'; }       // a badge with 0 says nothing
+  var pc = document.getElementById('pcnt');       if (pc) { pc.textContent = pn; pc.style.display = pn ? '' : 'none'; }
 }
 
 const gP   = (bid, pid) => { if(!bid||!pid) return 0; var v=DB.prices[bid+'_'+pid]; if(v===undefined && typeof SrvSales!=='undefined' && SrvSales.on() && !_canViewCost()){ var sr=SrvSales.sellRate(bid,pid); return sr!==undefined?sr:0; } return (v!==undefined&&!isNaN(+v))?+v:0; };
@@ -1189,6 +1216,8 @@ function autoQno() {
 let PAGE = 'dash', mTab = 'brands', pmFilter = '', pmBrand = '', qFilter = 'all', qSearch = '', bomSearch = '', tmplSearch = '', qSortCol = 'savedAt', qSortDir = -1, qPage = 0, qDue = '';
 var _qSrchT = null;
 // list state for Quotes / Purchase (declared here so strict mode never sees an undeclared name)
+var purFromQuote = '';      /* the quote number a product order list was opened for (viewQuotePurchase): a one-line note says why the list is narrowed */
+var purKeep = null;      /* orders that stay in the list after a received quantity moved them out of the chosen stage: { f: stage, s: search, ids } (R2-A4-26) */
 var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false, purOpen = {};     /* purOpen: the product orders whose items are shown; every card starts closed */
 
 const META = {
@@ -1265,11 +1294,12 @@ function _lhCompose(slot) {
   pop.appendChild(col);
   var clear = col.querySelector('.lh-clear');
   Array.prototype.forEach.call(slot.querySelectorAll('select.lh-stage'), function (s) {
-    if (!s.options || !s.options.length || typeof document.createElement !== 'function') { var l = _lhNode('<label class="lh-f">Stage</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null); return; }
-    var box = _lhNode('<div class="lh-opts" role="group" aria-label="Stage"><div class="lh-gl">Stage</div></div>'), all = s.options[0].value;
+    if (!s.options || !s.options.length || typeof document.createElement !== 'function') { var l = _lhNode('<label class="lh-f">Status</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null); return; }
+    var sl = Safe.esc(s.getAttribute('aria-label') || 'Status');      // the heading is the select's own word (Status)
+    var box = _lhNode('<div class="lh-opts" role="group" aria-label="' + sl + '"><div class="lh-gl">' + sl + '</div></div>'), all = s.options[0].value;
     Array.prototype.forEach.call(s.options, function (o, i) {
       if (!i) return;   // the first option is "all"; pressing the active row again goes back to it
-      var m = /^(?:Stage:\s*)?(.*?)\s*\((\d+)\)\s*$/.exec(o.text) || [0, o.text, ''], on = s.value === o.value;
+      var m = /^(?:(?:Stage|Status):\s*)?(.*?)\s*\((\d+)\)\s*$/.exec(o.text) || [0, o.text, ''], on = s.value === o.value;
       var b = document.createElement('button'); b.type = 'button'; b.className = 'lh-row lh-opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('data-v', o.value);
       var t = document.createElement('span'); t.className = 'lh-rl'; var k = document.createElement('span'); k.className = 'lh-rk'; if (on) k.innerHTML = Safe.raw(svgIcon('check', 16)); t.appendChild(k); var d = document.createElement('i'); d.className = 'lh-dot'; t.appendChild(d); t.appendChild(document.createTextNode(m[1])); b.appendChild(t);
       var c = document.createElement('span'); c.className = 'lh-rc'; c.textContent = m[2]; b.appendChild(c);
@@ -1288,7 +1318,7 @@ function _lhCompose(slot) {
     if (!f.contains(w)) col.insertBefore(w, clear);   // a wrapper moves with its list, so the page can still refresh it
   });
   if (col.children.length === 1) col.insertBefore(_lhNode('<div class="lh-empty">No filters on this list.</div>'), clear);
-  var extra = _lhPanelExtra(); if (extra) pop.insertAdjacentHTML('beforeend', Safe.raw(extra));
+  var extra = _lhPanelExtra(); if (extra) { pop.insertAdjacentHTML('beforeend', Safe.raw(extra)); if (clear && clear.remove) clear.remove(); }   // one "Clear filters" in the panel (it also clears the search words and the group)
   f.insertBefore(_lhNode('<span class="lh-chips"></span>'), btn);
   f.insertBefore(inp, btn);
   f.insertBefore(_lhNode('<button type="button" class="lh-warnbadge" aria-haspopup="true" aria-expanded="false" data-lh-toggle="filter"></button>'), btn);
@@ -1301,9 +1331,21 @@ function _lhChrome(f) {
   var b = f.querySelector('.lh-warnbadge'); if (!b) return;
   var list = f.querySelector('.lh-warnlist'), n = list ? +list.getAttribute('data-warn-n') || 0 : 0;
   b.hidden = !list;
-  b.innerHTML = Safe.raw(svgIcon('alert', 14) + ' ' + Safe.num(n, 0));
+  b.innerHTML = Safe.raw(svgIcon('alert', 14) + ' ' + Safe.num(n, 0) + (n === 1 ? ' needs fixing' : ' need fixing'));
   b.setAttribute('aria-label', 'Things to fix: ' + n);
   b.title = 'Things to fix: ' + n;
+  /* only one thing to fix (Customers: No phone number): the pill applies that filter directly (a second press takes it off); several: it opens the panel */
+  var rows = list ? list.querySelectorAll('.lh-row') : [], one = rows.length === 1 ? rows[0] : null;
+  if (one) {
+    var what = String((one.querySelector('.lh-rl') || {}).textContent || '').trim(), on = one.getAttribute('aria-pressed') === 'true';
+    b.removeAttribute('data-lh-toggle'); b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', 'Things to fix: ' + n + '. ' + (on ? 'Press to show everyone again.' : 'Press to show only: ' + what + '.'));
+    b.title = on ? 'Showing only: ' + what + '. Press to show everyone again.' : 'Press to show only: ' + what;
+    b.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); one.click(); };
+  } else {
+    b.setAttribute('data-lh-toggle', 'filter'); b.setAttribute('aria-haspopup', 'true'); b.removeAttribute('aria-pressed'); b.onclick = null;
+  }
 }
 
 /* what each list remembers: [read, write, empty value, chip text (none for the search words)] */
@@ -1313,11 +1355,11 @@ function _lhFields(view) {
   var brand = function (v) { var b = gB(v); return 'Brand: ' + (b ? b.n : v); };
   switch (view) {
     case 'quotes': return [[function () { return qSearch; }, function (v) { qSearch = v; }, ''],
-      [function () { return qFilter; }, function (v) { qFilter = v; }, 'all', function (v) { return 'Stage: ' + stLabel(v); }],
+      [function () { return qFilter; }, function (v) { qFilter = v; }, 'all', function (v) { return 'Status: ' + stLabel(v); }],
       [function () { return qDue; }, function (v) { qDue = v; }, '', function (v) { return v === 'expired' ? 'Expired' : 'Expiring soon'; }],
       [function () { return qShowVoid; }, function (v) { qShowVoid = v; }, false, yes('Show void')]];
     case 'purchase': return [[function () { return purSearch; }, function (v) { purSearch = v; }, ''],
-      [function () { return purFilter; }, function (v) { purFilter = v; }, 'all', function (v) { return 'Stage: ' + String(v).charAt(0).toUpperCase() + String(v).slice(1); }],
+      [function () { return purFilter; }, function (v) { purFilter = v; }, 'all', function (v) { return 'Status: ' + String(v).charAt(0).toUpperCase() + String(v).slice(1); }],
       [function () { return purShowVoid; }, function (v) { purShowVoid = v; }, false, yes('Show void')]];
     case 'price': return [[function () { return pmFilter; }, function (v) { pmFilter = v; }, ''],
       [function () { return pmBrand; }, function (v) { pmBrand = v; }, '', brand],
@@ -1358,10 +1400,11 @@ function _lhGroupKey() {
   return k && (_LH_GROUPS[v] || []).some(function (g) { return g[0] === k; }) ? k : '';
 }
 function _lhGroupName(item, k) { var v = String(item[k] || '').trim(); return !v ? 'Not set' : k === 'status' ? stLabel(v) : v; }
+function _stOrd(label) { var i = ['Draft', 'Sent', 'Won', 'Lost', 'Void'].indexOf(label); return i < 0 ? 9 : i; }   // Group By Status follows the flow, not the alphabet
 function lhGroupSort(list) {
   var k = _lhGroupKey(); if (!k) return list;
   return list.map(function (x, i) { return [_lhGroupName(x, k), i, x]; })
-    .sort(function (a, b) { return a[0].localeCompare(b[0]) || a[1] - b[1]; }).map(function (r) { return r[2]; });
+    .sort(function (a, b) { return (k === 'status' ? _stOrd(a[0]) - _stOrd(b[0]) : 0) || a[0].localeCompare(b[0]) || a[1] - b[1]; }).map(function (r) { return r[2]; });
 }
 function lhGroupHead(item, prev, cols, all) {
   var k = _lhGroupKey(); if (!k) return '';
@@ -1399,9 +1442,15 @@ function _lhFavStore(view, list) {
 function lhFavSave() {
   var el = document.getElementById('lh-favname'), name = String((el && el.value) || '').trim().slice(0, 40), view = _lhView();
   if (!name) { toast('Type a name for the favorite.', 'warning'); if (el) { el.hidden = false; el.focus(); } return; }
+  var had = _lhFavList(view).some(function (x) { return x.n === name; });
   var list = _lhFavList(view).filter(function (x) { return x.n !== name; });
   list.push({ n: name, v: _lhFields(view).map(function (f) { return f[0](); }), g: _lhGroupKey() });
-  if (_lhFavStore(view, list.slice(-12))) go(PAGE);
+  if (_lhFavStore(view, list.slice(-12))) {
+    var sb = document.querySelector('#tbar-flt input.lh-search');                                 // the page is drawn again: the cursor goes back to the search box
+    if (sb && sb.id) { _osbKeep = { id: sb.id, s: sb.value.length, e: sb.value.length, pg: PAGE }; _osbFiring = true; }
+    try { go(PAGE); } finally { _osbFiring = false; }
+    toast((had ? 'Replaced the saved view "' : 'Saved view "') + name + '" (kept in this browser).', 4000);
+  }
 }
 function lhFavAsk() {   // first press shows the name box, the next press saves
   var el = document.getElementById('lh-favname');
@@ -1429,7 +1478,7 @@ function lhClearAll() {   // search + filters + group of this list, with the sam
 function _lhPanelExtra() {
   var view = _lhView(); if (!_lhFields(view).length) return '';
   var cur = _lhGroupKey(), groups = _LH_GROUPS[view] || [];
-  var g = '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('layers', 16) + '<span>Group By</span></div>' + (groups.length ? groups.map(function (x) {
+  var g = !groups.length ? '' : '<div class="lh-col"><div class="tb-exp-head lh-ch">' + svgIcon('layers', 16) + '<span>Group By</span></div>' + (groups.length ? groups.map(function (x) {
     var on = cur === x[0];
     return '<button type="button" class="lh-row' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="lhGroupSet(\'' + x[0] + '\')"><span class="lh-rl"><span class="lh-rk">' + (on ? svgIcon('check', 16) : '') + '</span>' + Safe.esc(x[1]) + '</span></button>';
   }).join('') : '<div class="lh-empty">Nothing to group by on this list.</div>') + '</div>';
@@ -1440,7 +1489,7 @@ function _lhPanelExtra() {
   }).join('') : '<div class="lh-empty">No saved views yet.</div>') +
     '<div class="lh-save"><input id="lh-favname" type="text" hidden maxlength="40" aria-label="Name of the favorite" placeholder="Name this search" autocomplete="off" onkeydown="if(event.key===\'Enter\')lhFavSave()">' +
     '<button type="button" class="lh-link" onclick="lhFavAsk()">Save current search</button></div>' +
-    '<button type="button" class="lh-link lh-clearall" data-lh-close onclick="lhClearAll()">Clear everything</button></div>';
+    '<button type="button" class="lh-link lh-clearall" data-lh-close onclick="lhClearAll()">Clear filters</button></div>';
 }
 /* a menu always stays inside the screen (rule 28) */
 function _fitPop(p) {
@@ -1484,35 +1533,36 @@ if (typeof document !== 'undefined' && document.addEventListener) {
    cls / click / icon / label / id are literals written here (click = constant handler code, never data) */
 function _headerActs(pg) {
   const _tb = function(cls, click, icon, label, id) { return '<button type="button" class="'+Safe.attr(cls)+'"'+(id?' id="'+Safe.attr(id)+'"':'')+(click?' onclick="'+Safe.raw(click)+'"':'')+'>'+svgIcon(icon)+'<span class="tbar-lbl">'+esc(label)+'</span></button>'; };
-  const _qa = function (items, n, cls) {
+  const _qa = function (items, n, cls, lbl) {
     if (!items.length) return '';
     var count = items.filter(function (i) { return i[0]; }).length;
-    return '<details class="tb-exp tb-qa' + (cls ? ' ' + cls : '') + ' tb-gear"><summary class="btn btn-secondary" title="Actions" aria-label="Actions' + (n ? ', ' + Safe.num(n, 0) + ' selected' : '') + '">' + svgIcon('gear') + (n ? '<span class="tb-n">' + Safe.num(n, 0) + '</span>' : '') + '</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
+    return '<details class="tb-exp tb-qa' + (cls ? ' ' + cls : '') + ' tb-gear"><summary class="btn btn-secondary" title="' + esc(lbl || 'Actions') + '" aria-label="' + esc(lbl || 'Actions') + (n ? ', ' + Safe.num(n, 0) + ' selected' : '') + '">' + svgIcon('gear') + (n ? '<span class="tb-n">' + Safe.num(n, 0) + '</span>' : '') + '</summary><div class="tb-exp-pop' + (count > 7 ? ' two' : '') + '">'
       + items.map(function (i) {
         if (!i[0]) return '<div class="tb-exp-head">' + esc(i[1]) + '</div>';
         return '<button type="button" class="btn btn-secondary" onclick="var d=this.closest(\'details\');d.open=false;d.querySelector(\'summary\').focus();' + Safe.raw(i[0]) + '">' + esc(i[1]) + '</button>';
       }).join('') + '</div></details>';
   };
   const canEdit = function () { return _userCan('edit_masters'); };
-  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['showActivityLog()','Activity']], 0, 'tb-phone');
+  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + (_activityVisible() ? _qa([['showActivityLog()','Activity']], 0, 'tb-phone') : '');
   if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
-  if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export Excel (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
-  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export Excel (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
+  if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export report (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
+  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export report (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
   if (pg === 'pricelist') {
     var addProd = _tb('btn btn-primary','openPriceLines()','product','Add Product');
     if (typeof _plPrmOn === 'function' && _plPrmOn()) return addProd;
-    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('prices')",'Export Prices (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
+    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('prices')",'Export prices for import (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
     /* the selection actions (Set price, Clear prices, Frequent, Category, Hide / Show, Export) are the bulk bar above the table (js/bulk.js) */
-    return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export Excel (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
+    return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export report (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
   if (pg === 'masters') {
-    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']];
+    /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Templates tab: groups and templates); each kind stays reachable from its own tab */
+    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
     return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : []));
   }
-  if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;a.scrollIntoView();}",'Export / Import']]);
-  if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add Customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export Excel (CSV)']] : []);
+  if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;(document.getElementById('set-backup-h')||a).scrollIntoView();}",'Backup, export and import']], 0, '', 'Backup, export and import');
+  if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export report (CSV)']] : [], 0, '', 'More actions (export)');
   return '';
 }
 /* selected rows changed: the Quick actions button shows how many (rule 29) */
@@ -1521,6 +1571,34 @@ function _qaRefresh() {
   if (ta && typeof PAGE === 'string') ta.innerHTML = Safe.raw(_headerActs(PAGE));
 }
 
+/* The address bar follows the page ("#/customers"): F5 comes back to the same page and Back / Forward step between pages.
+   Only "#/<page>" is ours: the Demo & instructions ids and the password-recovery link use other hashes and are never touched. */
+var _hashBusy = false;
+function _hashPageOf(h) {
+  var m = /^#\/([a-z]+)$/.exec(String(h || ''));
+  return m && Object.prototype.hasOwnProperty.call(META, m[1]) && m[1] !== 'build' ? m[1] : '';
+}
+function _hashWrite(pg, prev) {
+  if (_hashBusy || !CURRENT_USER || typeof location === 'undefined' || typeof history === 'undefined' || !history.pushState || !Object.prototype.hasOwnProperty.call(META, pg)) return;
+  var want = '#/' + pg;
+  try {
+    if (location.hash === want) return;
+    if (prev === pg || !_hashPageOf(location.hash)) history.replaceState(null, '', location.pathname + location.search + want);
+    else history.pushState(null, '', location.pathname + location.search + want);
+  } catch (e) { /* the address bar is a convenience only */ }
+}
+/* the page the address asks for, if this person may open it; otherwise the Dashboard (no message: it is only a restored address) */
+function _bootPage() {
+  var pg = '';
+  try { pg = _hashPageOf(typeof location !== 'undefined' ? location.hash : ''); } catch (e) { pg = ''; }
+  return pg && _pageAllowed(pg) ? pg : 'dash';
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', function () {
+  if (!CURRENT_USER) return;
+  var pg = _bootPage(); if (!pg || pg === PAGE) return;
+  _hashBusy = true; try { go(pg); } finally { _hashBusy = false; }
+  try { if (location.hash !== '#/' + PAGE) history.replaceState(null, '', location.pathname + location.search + '#/' + PAGE); } catch (e) { /* ignore */ }
+});
 function go(pg) {
   if (!_pageAllowed(pg)) {
     if (CURRENT_USER) toast(ADMIN_PAGES[pg] ? 'Only an admin can open this page. Ask an administrator.' : 'Your role cannot open this page. Ask an administrator if you need it.', 'warning');
@@ -1530,7 +1608,14 @@ function go(pg) {
   var _prevPage = PAGE;
   /* leaving a Company Profile with typed, unsaved changes: ask first (Stay / Leave) */
   if (_prevPage === 'profile' && pg !== 'profile' && _coUnsaved && CURRENT_USER && !window._coLeaveOk && typeof askConfirm === 'function') {
-    askConfirm('Your Company Profile changes are not saved yet. Leave this page and lose them?', { title: 'Unsaved Company Profile', okLabel: 'Leave', cancelLabel: 'Stay' }, function () { window._coLeaveOk = true; try { go(pg); } finally { window._coLeaveOk = false; } });
+    askConfirm('Your Company Profile changes are not saved yet. Leave this page and lose them?', { title: 'Unsaved Company Profile', okLabel: 'Leave', cancelLabel: 'Stay', focus: 'cancel' }, function () { window._coLeaveOk = true; try { go(pg); } finally { window._coLeaveOk = false; } });
+    return;
+  }
+  /* leaving the quote editor with edits that are not saved: Save / Discard / Stay (Stay is the default and Esc). A menu click must not lose work silently. */
+  if (_prevPage === 'build' && pg !== 'build' && CURRENT_USER && !window._bldLeaveOk && !_osbFiring && typeof askConfirm === 'function' && typeof _bldDirty === 'function' && _bldDirty()) {
+    askConfirm(_bldName() + ' has changes that are not saved yet.', { title: 'Leave this quote?', okLabel: 'Save quote', cancelLabel: 'Stay', focus: 'cancel',
+      extra: { label: 'Discard changes', run: function () { autoSaveClear(); _resetBuilder(); window._bldLeaveOk = true; try { go(pg); } finally { window._bldLeaveOk = false; } } } },
+      function () { saveQuote(); });
     return;
   }
   /* a click inside a page (tick a box, change a filter) redraws the same page: the screen stays where the user scrolled it.
@@ -1541,11 +1626,13 @@ function go(pg) {
   if (_prevPage !== pg && typeof bulkLeave === 'function') bulkLeave(_prevPage);        // rows ticked on the page we leave are not ticked when we come back
   if (typeof closeNotes === 'function') closeNotes();
   PAGE = pg;
+  _hashWrite(pg, _prevPage);
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
   var _isBoms = pg === 'masters' && mTab === 'boms';
   var _bcLabel = _isBoms ? 'BOM Templates' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
-  if(typeof _trackRecent==='function') _trackRecent(pg, (pg==='build' && typeof BLD!=='undefined' && BLD && BLD.qno) ? _bcLabel + ' ' + BLD.qno : _bcLabel);
+  /* a saved quote is listed by its number and customer ("Q-0006 · Sun Fields"); a new one is just "New Quote" (its number is only a suggestion until it is saved) */
+  if(typeof _trackRecent==='function') _trackRecent(pg, (pg==='build' && typeof BLD!=='undefined' && BLD && BLD._origId && BLD.qno) ? String(BLD.qno) + (BLD.customer ? ' \u00b7 ' + String(BLD.customer).slice(0, 40) : '') : _bcLabel);
   document.querySelectorAll('.sni,.ni').forEach(n => { n.classList.remove('on'); n.removeAttribute('aria-current'); });
   const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
   if (ni) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
@@ -1567,13 +1654,16 @@ function go(pg) {
     var _bq = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
     if (_bq && _tbt) _tbt.textContent = _bq.qno;
     var _slot = document.getElementById('tbar-flt');
-    if (_slot) _slot.innerHTML = Safe.raw('<span class="lh-stage-ro">Stage: ' + esc(_bq ? stLabel(_bq.status) : 'New') + '</span>');
+    if (_slot) _slot.innerHTML = Safe.raw('<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: ' + esc(_bq ? stLabel(_bq.status) : 'New') + '</span>');
   }
   _osbRestoreFocus();
   if (_lhOpen) _lhSync();
   if(pg==='dash' && typeof drawDashCharts==='function') setTimeout(drawDashCharts, 60);
   _bcRender();
   _afterRender(pg);
+  /* a new page: the keyboard (and a screen reader) starts at its title, not on the menu item that was pressed or the top of the page */
+  if (_prevPage !== pg && !_osbFiring && CURRENT_USER && !_overlayOpen()) { var _h1 = document.getElementById('tbt'); if (_h1 && _h1.focus) { try { _h1.focus({preventScroll: true}); } catch (e) { /* focus is a convenience */ } } }
+  if (_prevPage !== pg) { var _c0 = document.getElementById('cnt'); if (_c0) { try { _c0.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { _c0.scrollTop = 0; } } }      // a new page starts at the top
   if (_keepY > 0) { var _c2 = document.getElementById('cnt'); if (_c2) { try { _c2.scrollTo({ top: _keepY, behavior: 'instant' }); } catch (e) { _c2.scrollTop = _keepY; } } }
   if (typeof bulkAfterRender === 'function') bulkAfterRender();
   if (typeof qStRefocus === 'function') qStRefocus();                          // the bulk bar and the select-all box follow the ticked rows
@@ -1695,8 +1785,8 @@ function drillQuotes(kind, title) {
   var list = (DB.quotes || []).filter(function (q) { return q.status !== 'void' && is(q); })
     .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
   var sum = list.reduce(function (t, q) { return t + (+SalesUtils.quotePayable(q) || 0); }, 0);
-  drillList(title.charAt(0).toUpperCase() + title.slice(1) + ' · ₹' + fmt(sum), [['Quote'], ['Customer'], ['Date'], ['Status'], ['Total ₹', 1]],
-    list.map(function (q) { return { id: q.id, open: 'openQuote', cells: [esc(q.qno), esc(q.customer || '—'), esc(fmtDate(q.date)), stBadge('quote', q.status), '₹' + fmt(SalesUtils.quotePayable(q))] }; }),
+  drillList(title.charAt(0).toUpperCase() + title.slice(1) + ' · ₹' + fmtm(sum), [['Quote'], ['Customer'], ['Date'], ['Status'], ['Amount ₹', 1]],
+    list.map(function (q) { return { id: q.id, open: 'openQuote', cells: [esc(q.qno), esc(q.customer || '—'), esc(fmtDate(q.date)), stBadge('quote', q.status), '₹' + fmtm(SalesUtils.quotePayable(q))] }; }),
     'No quotes here yet.');
 }
 function _brandsPriced(pid) { return aB().filter(function (b) { return (DB.prices || {})[b.id + '_' + pid] > 0; }).length; }
@@ -1710,6 +1800,16 @@ function drillProducts(cat, kind) {
   drillList(cat || (kind === 'priced' ? 'Priced products' : kind === 'unpriced' ? 'Unpriced products' : 'All products'), [['Product'], ['Category'], ['Brands with a price', 1]],
     list.map(function (p) { return { id: p.id, open: _userCan('edit_masters') ? 'openAddProductMo' : '', cells: [esc(p.n), esc(p.cat || '—'), String(_brandsPriced(p.id))] }; }),
     'No products here.');
+}
+/* the brand x product pairs of a category that have no price yet: what a coverage bar is short of (an empty category = all of them) */
+function drillMissing(cat) {
+  var rows = [];
+  (DB.products || []).forEach(function (p) {
+    if (cat && p.cat !== cat) return;
+    aB().forEach(function (b) { if (!((DB.prices || {})[b.id + '_' + p.id] > 0)) rows.push({ id: p.id, open: _userCan('edit_masters') ? 'openAddProductMo' : '', cells: [esc(p.n), esc(b.n)] }); });
+  });
+  drillList((cat || 'All products') + ': prices missing' + (rows.length > 300 ? ' (first 300 of ' + rows.length + ')' : ''), [['Product'], ['Brand with no price']], rows.slice(0, 300),
+    'Every active brand has a price for every product here.');
 }
 function drillBrands() {
   var list = (DB.brands || []).filter(function (b) { return b.on; });
@@ -1751,10 +1851,28 @@ function rDash() {
     return x < y ? -1 : x > y ? 1 : 0;
   }).slice(0,6);
 
+  /* a company with no quote and no product yet: the first steps, in the order they are needed (each button only for a role that may open its page) */
+  var _gsBtn = function (ok, code, label) { return ok ? '<button type="button" class="btn btn-secondary btn-sm" onclick="' + code + '">' + esc(label) + '</button>' : ''; };
+  var getStarted = (!(DB.quotes || []).length && !(DB.products || []).length && !_loadFailed()) ? (
+    '<div class="o_card mb4 get-started"><h2 class="card-hdr-title mb2">Get started</h2>' +
+    '<div class="tx-sm tx-m mb3">Set up these in this order, then make your first quote.</div>' +
+    [
+      ['1', 'Company Profile', 'Your name, address and GSTIN for the printouts.', _gsBtn(_userCan('edit_profile') && _pageAllowed('profile'), "go('profile')", 'Open Company Profile')],
+      ['2', 'Master Table', 'Units, categories, brands and products.', _gsBtn(_pageAllowed('masters'), 'openMasterTable()', 'Open Master Table')],
+      ['3', 'Price List', 'A price for each brand and product.', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Price List')],
+      ['4', 'BOM Templates', 'A ready list of parts for each type of box.', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Templates')],
+      ['5', 'New Quote', 'Pick a template, a brand and a margin.', _gsBtn(_userCan('quote'), 'newQuote()', 'New Quote')]
+    ].map(function (s) { return '<div class="flex ic g2 jb mb2"><div><span class="fw6">' + s[0] + '. ' + esc(s[1]) + '</span> <span class="tx-sm tx-m">' + esc(s[2]) + '</span></div>' + s[3] + '</div>'; }).join('') +
+    (_pageAllowed('masters') ? '' : '<div class="tx-sm tx-m mt2">Ask an administrator or a manager to set up steps 1 to 4.</div>') +
+    '</div>') : '';
+  var _decided = Safe.num(D.wonCount, 0) + Safe.num(D.lostCount, 0);      // a win rate needs at least one quote that was won or lost
+
   return `
+  ${getStarted}
   <!-- KPI ROW -->
+  <h2 class="sr-only">Key figures</h2>
   <div class="o_scorecard_grid stagger-in mb4">
-    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show these quotes">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show all quotes in a list" aria-label="Show all quotes in a list">
       <div class="o_scorecard_label" data-info="Total Quotes">Total Quotes</div>
       <div class="o_scorecard_value">${Safe.num(D.total,0)}</div>
       <div class="o_scorecard_sub">
@@ -1762,28 +1880,29 @@ function rDash() {
         <span class="badge badge-success">${Safe.num(D.wonCount,0)} won</span>
       </div>
     </div>
-    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('pipeline','Draft and sent quotes')" title="Show these quotes">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('pipeline','Draft and sent quotes')" title="Show the draft and sent quotes in a list" aria-label="Show the draft and sent quotes in a list">
       <div class="o_scorecard_label" data-info="Pipeline value (draft + sent)">Pipeline value (draft + sent)</div>
-      <div class="o_scorecard_value is-pos">₹${fmt(D.pipelineValue)}</div>
+      <div class="o_scorecard_value is-pos">₹${fmtm(D.pipelineValue)}</div>
       <div class="o_scorecard_sub">
         <span class="badge badge-secondary">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
       </div>
     </div>
-    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show these quotes">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show the won quotes in a list" aria-label="Show the won quotes in a list">
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
-      <div class="o_scorecard_value is-pos">₹${fmt(D.wonValue)}</div>
+      <div class="o_scorecard_value is-pos">₹${fmtm(D.wonValue)}</div>
       <div class="o_scorecard_sub">
         <span class="badge badge-success">${Safe.num(D.wonCount,0)} won quote${D.wonCount!==1?'s':''}</span>
-        <span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>
+        ${_decided ? `<span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>` : `<span class="badge badge-secondary chip-neutral" title="Win rate is Won divided by Won plus Lost. No quote is won or lost yet.">No won quotes yet</span>`}
       </div>
     </div>
     ${viewCost ? `
-    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('margin','Sent and won quotes')" title="Weighted margin on cost: sent and won quotes">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('margin','Sent and won quotes')" title="Weighted margin on cost: sent and won quotes" aria-label="Show the sent and won quotes behind this margin">
       <div class="o_scorecard_label" data-info="Avg. Margin">Avg. Margin</div>
       <div class="o_scorecard_value">${avgM===null?'—':fd(avgM,1)+'%'}</div>
+      ${avgM===null ? '<div class="o_scorecard_sub"><span class="badge badge-secondary">No data yet</span></div>' : ''}
       <div class="o_scorecard_sub"><div class="progress"><div class="progress-bar bg-success" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div></div>
     </div>` : `
-    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('sent','Waiting for answer')" title="Show these quotes">
+    <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('sent','Waiting for answer')" title="Show the quotes waiting for an answer" aria-label="Show the quotes waiting for an answer">
       <div class="o_scorecard_label" data-info="Waiting for answer">Waiting for answer</div>
       <div class="o_scorecard_value">${St.sent.count}</div>
       <div class="o_scorecard_sub"><span class="badge badge-secondary">sent quotes</span></div>
@@ -1793,15 +1912,15 @@ function rDash() {
   <!-- PIPELINE (compact, full width) -->
   <div class="o_card o_card_flush mb4">
     <div class="card-hdr">
-      <div class="card-hdr-title">Quote Pipeline</div>
-      <div class="card-hdr-sub">${esc(fmtDate(today()))}</div>
+      <h2 class="card-hdr-title">Quote Pipeline</h2>
+      <div class="card-hdr-sub">As of ${esc(_fmtDateLong(today()))}</div>
     </div>
     <div class="pipeline">
       ${pipe.map(function(pp){return `
-        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')">
+        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')" title="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list" aria-label="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list: ${Safe.num(pp.c,0)}">
           <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
           <div class="pipe-l">${esc(pp.l)}</div>
-          <div class="pipe-v">₹${fmt(pp.v)}</div>
+          <div class="pipe-v">₹${fmtm(pp.v)}</div>
         </div>`;}).join('')}
     </div>
   </div>
@@ -1821,19 +1940,19 @@ function rDash() {
         <thead><tr>
           <th scope="col" class="w100">Quote</th>
           <th scope="col">Customer</th>
-          <th scope="col" class="w120 tx-r">Total ₹</th>
+          <th scope="col" class="w120 tx-r">Amount ₹</th>
           <th scope="col" class="w110">Status</th>
         </tr></thead>
         <tbody class="hov">
-          ${recent.map(function(q){var cu=String(q.customer||'—'), ti=String(q.title||'');return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
+          ${recent.map(function(q){var cu=String(q.customer||'—'), tt=String(q.title||'').trim(), ti=String(q.project||'').trim()||(/^New (Estimate|Quote)$/.test(tt)?'':tt);return '<tr tabindex="0" role="link" onclick="openQuote(this.dataset.id)" data-id="'+esc(q.id)+'">'+
             '<td><span class="mono fw6 text-primary">'+esc(q.qno)+'</span></td>'+
-            '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div></td>'+
-            '<td class="mono tx-r fw6">₹'+fmt(SalesUtils.quotePayable(q))+'</td>'+
+            '<td class="ell"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div>'+(ti?'<div class="tx-xs tx-m ell" title="'+esc(ti)+'">'+esc(ti)+'</div>':'')+'</td>'+
+            '<td class="mono tx-r fw6">₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
             '<td>'+stBadge('quote',q.status)+'</td>'+
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button></div>`}
+      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New Quote</button></div>`}
     </div>
   </div>
 
@@ -1843,17 +1962,17 @@ function rDash() {
     <div class="o_card">
       <div class="sh mb3">
         <h2 class="sh-title">Price Coverage</h2>
-        ${_userCan('edit_masters') ? `<button class="btn btn-secondary mh-auto" onclick="drillProducts('', 'all')">Open</button>` : ''}
+        ${_userCan('edit_masters') && _pageAllowed('pricelist') ? `<button class="btn btn-secondary mh-auto" onclick="go('pricelist')">Open Price List</button>` : ''}
       </div>
       ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build a quote.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
         var act=Safe.num(priceCoverage()[cat],0);      // computed once per render in masters.js (O(prices)), not once per category x price x product
         var tot=pr.length*ab.length;
         var pct=tot?(act/tot*100):0;
-        return '<div class="mb3 drillable" tabindex="0" role="link" data-cat="'+esc(cat)+'" onclick="drillProducts(this.dataset.cat)">'+
+        return '<div class="mb3 drillable" tabindex="0" role="link" data-cat="'+esc(cat)+'" onclick="drillMissing(this.dataset.cat)" title="'+esc('Show the products and brands of '+cat+' that have no price yet')+'" aria-label="'+esc(cat+': '+act+' of '+tot+' prices entered. Show the ones missing.')+'">'+
           '<div class="flex jb tx-sm mb1">'+
             '<span class="fw6 ell" title="'+esc(cat)+'">'+esc(cat)+'</span>'+
-            '<span class="tx-xs tx-m">'+act+'/'+tot+'</span>'+
+            '<span class="tx-xs tx-m" title="Prices entered, out of every active brand for every product of this category">'+act+' of '+tot+' prices</span>'+
           '</div>'+
           '<div class="progress"><div class="progress-bar '+(pct>70?'bg-success':pct>40?'':'bg-danger')+'" style="width:'+pct.toFixed(0)+'%"></div></div>'+
         '</div>';
@@ -1863,14 +1982,14 @@ function rDash() {
 
     <!-- Activity -->
     <div class="o_card">
-      <div class="sh mb3"><h2 class="sh-title">Recent Activity</h2></div>
+      <div class="sh mb3"><h2 class="sh-title">Recent Activity</h2>${(_activityVisible() && (DB.activity||[]).length>8) ? '<button type="button" class="btn btn-secondary mh-auto" onclick="showActivityLog()">See all</button>' : ''}</div>
       <div class="act-scroll">
-        ${(DB.activity&&DB.activity.length) ? (DB.activity||[]).slice(0,14).map(function(a){
+        ${(DB.activity&&DB.activity.length) ? (DB.activity||[]).slice(0,8).map(function(a){
           return '<div class="act-item">'+
             '<span class="act-dot"></span>'+
             '<div><div class="act-msg">'+esc(a.msg)+'</div><div class="tx-xs tx-m">'+esc(a.ts||'')+'</div></div>'+
           '</div>';
-        }).join('') : '<div class="tx-sm tx-m">No activity yet</div>'}
+        }).join('') : '<div class="tx-sm tx-m">' + (_activityVisible() ? 'No activity yet' : 'Recent activity is visible to managers and administrators.') + '</div>'}
       </div>
     </div>
   </div>
@@ -1881,15 +2000,15 @@ function rDash() {
     <div class="card-body chart-grid">
       <div class="dash-chart-wrap">
         <div class="card-link chart-link" tabindex="0" role="link" onclick="drillQuotes('all','Quotes by status')" title="Show these quotes">
-          <div class="o_dash_title">Value by status</div>
+          <h3 class="o_dash_title">Value by status</h3>
           <canvas id="cv-pipeline" tabindex="0" class="drillable" onclick="event.stopPropagation();drillQuotes('all','Quotes by status')" width="300" height="150" role="img" aria-label="Value of quotes by status, bar chart"></canvas>
         </div>
         ${_chartDataBlock('pipeline','Value by status',['Status','Quotes','Value ₹'],
-          pipe.map(function(pp){return [pp.l, Safe.num(pp.c,0), '₹'+fmt(pp.v)];}))}
+          pipe.map(function(pp){return [pp.l, Safe.num(pp.c,0), '₹'+fmtm(pp.v)];}))}
       </div>
       <div class="dash-chart-wrap">
         <div class="card-link chart-link" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show these quotes">
-          <div class="o_dash_title">Win Rate</div>
+          <h3 class="o_dash_title">Win Rate</h3>
           <canvas id="cv-donut" tabindex="0" class="drillable" onclick="event.stopPropagation();drillQuotes('decided','Won and lost quotes')" width="150" height="150" role="img" aria-label="Win rate, donut chart: ${Safe.num(D.wonCount,0)} won, ${Safe.num(D.lostCount,0)} lost"></canvas>
         </div>
         ${_chartDataBlock('donut','Win rate',['Result','Quotes'],
@@ -1897,12 +2016,12 @@ function rDash() {
       </div>
       <div class="dash-chart-wrap">
         <div class="chart-link">
-          <div class="o_dash_title">Won, last 6 months</div>
+          <h3 class="o_dash_title">Won, last 6 months</h3>
           <canvas id="cv-monthly" tabindex="0" class="drillable" onclick="drillQuotes('won6','Won quotes, last 6 months')" width="260" height="150" role="img" aria-label="Won revenue for the last 6 months, bar chart"></canvas>
         </div>
         ${_chartDataBlock('monthly','Won, last 6 months',['Month','Won ₹'],
           _monthsWon(6).map(function(m){
-            return [new Date(m.year, m.month, 1).toLocaleString('en-IN',{month:'short', year:'numeric'}), '₹'+fmt(m.value)]; }))}
+            return [new Date(m.year, m.month, 1).toLocaleString('en-IN',{month:'short', year:'numeric'}), '₹'+fmtm(m.value)]; }))}
       </div>
     </div>
   </div>`;
@@ -1952,7 +2071,7 @@ function _warnUnpriced(bom, bid) {
 }
 
 function stepNav(n) {
-  if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast('No box has any item yet. Load a template in step 1 or add a row, then open the next step.', 'warning'); return; }
+  if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast('No BOM has any item yet. Add a template in step 1 or add a row, then open the next step.', 'warning'); return; }
   if (n > 2) {
     dropEmptyRows(BLD.boms);
     var half = unfinishedRow(BLD.boms);
@@ -1973,12 +2092,12 @@ function rBreak(rows) {
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
   if (!tot) return '';
   // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so they follow the shared Odoo palette
-  return `<div class="dv"></div><details class="cost-bd" ${_cbOpen?'open':''} ><summary class="tx-xs fw6 tx-m mb2" onclick="_cbOpen=!this.parentNode.open">COST BREAKDOWN</summary>
+  return `<div class="dv"></div><details class="cost-bd" ${_cbOpen?'open':''} ><summary class="tx-xs fw6 tx-m mb2" onclick="_cbOpen=!this.parentNode.open">Cost breakdown</summary>
   ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>`<div class="br-r">
     <span class="br-dot chbg-${i%6}"></span>
     <div class="f1 tx-xs truncate">${esc(c)}</div>
     <div class="br-bar"><div class="br-fill chbg-${i%6}" style="width:${(v/tot*100).toFixed(0)}%"></div></div>
-    <div class="mono tx-xs tx-r br-amt">\u20b9${fmt(v)}</div>
+    <div class="mono tx-xs tx-r br-amt">\u20b9${fmtm(v)}</div>
   </div>`).join('')}</details>`;
 }
 
@@ -2014,7 +2133,11 @@ function _qList() {
     .filter(function(q){ return !qDue || due(q)===qDue; })
     .filter(function(q){
       if (!_qs) return true;
-      return [q.qno,q.customer,q.project,q.title,q.site,q.status].join(' ').toLowerCase().includes(_qs);
+      var hay = [q.qno,q.customer,q.project,q.title,q.site,q.status].join(' ').toLowerCase();
+      if (hay.includes(_qs)) return true;
+      if (!/\d/.test(_qs)) return false;
+      var pay = SalesUtils.quotePayable(q), amt = [pay.toFixed(2), String(Math.round(pay)), Number(pay).toLocaleString('en-IN', { maximumFractionDigits: 2 })].join(' ');   // an amount: 8511, 8,511 or 8511.50
+      return amt.includes(_qs) || amt.replace(/,/g, '').includes(_qs.replace(/,/g, ''));
     })
     .sort(function(a,b){
       var c;
@@ -2037,6 +2160,7 @@ function rQuotes() {
   var due = _qDue;
   var nExp = DB.quotes.filter(function(q){ return due(q)==='expired'; }).length, nSoon = DB.quotes.filter(function(q){ return due(q)==='soon'; }).length;
   var list = _qList();
+  var onlyVoid = voidCount > 0 && !qShowVoid && f === 'all' && !_qs && !qDue;          // every quote is void: the list is empty because they are hidden, not because there are none
   var totV = list.reduce(function(s,q){return s+(q.status==='void'?0:SalesUtils.quotePayable(q));},0);
   var totalPages = Math.max(1,Math.ceil(list.length/_qPSz));
   qPage = Math.max(0, Math.min(qPage, totalPages-1));
@@ -2045,45 +2169,48 @@ function rQuotes() {
   // sortable header: a real button inside the th, aria-sort on the th (Q4-6); the arrow is drawn by CSS (no glyph)
   var sortTh = function(col, label, cls){
     var on = qSortCol===col, st = on ? (qSortDir>0?'ascending':'descending') : 'none';
-    return '<th scope="col" class="'+Safe.attr(cls||'')+'" aria-sort="'+st+'"><button type="button" class="th-sort'+(on?' on':'')+'" onclick="qSortCol=\''+col+'\';qSortDir*=-1;qPage=0;go(\'quotes\')">'+esc(label)+'<span class="th-arrow" aria-hidden="true"></span></button></th>';
+    return '<th scope="col" class="'+Safe.attr(cls||'')+'" aria-sort="'+st+'"><button type="button" class="th-sort'+(on?' on':'')+'" onclick="qSortBy(\''+col+'\')">'+esc(label)+'<span class="th-arrow" aria-hidden="true"></span></button></th>';
   };
   // phones have no column headers (card rows): the same sorting as a select
-  var sortSel = '<label class="lh-f only-phone">Sort by<select class="only-phone q-sort" aria-label="Sort quotes" onchange="var v=this.value.split(\':\');qSortCol=v[0];qSortDir=+v[1];qPage=0;go(\'quotes\')">'+
+  var sortSel = '<label class="lh-f only-phone" data-info="">Sort by<select class="only-phone q-sort" aria-label="Sort quotes" onchange="var v=this.value.split(\':\');qSortCol=v[0];qSortDir=+v[1];qPage=0;go(\'quotes\')">'+
     [['savedAt',-1,'Newest first'],['savedAt',1,'Oldest first'],['qno',-1,'Quote # (high to low)'],['qno',1,'Quote # (low to high)'],['customer',1,'Customer A to Z'],['final',-1,'Amount (high to low)'],['final',1,'Amount (low to high)']].map(function(o){
       return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(qSortCol===o[0]&&qSortDir===o[1]?' selected':'')+'>'+esc(o[2])+'</option>'; }).join('')+'</select></label>';
 
-  var stageSel = '<select class="lh-stage" aria-label="Stage" onchange="qFilter=this.value;qPage=0;go(\'quotes\')">' + ['all'].concat(STATUSES).map(function(s){
+  var stageSel = '<select class="lh-stage" aria-label="Status" onchange="qFilter=this.value;qPage=0;go(\'quotes\')">' + ['all'].concat(STATUSES).map(function(s){
     var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
-    return '<option value="'+Safe.attr(s)+'"'+(f===s?' selected':'')+'>Stage: '+esc(stLabel(s))+' ('+cnt+')</option>';
+    return '<option value="'+Safe.attr(s)+'"'+(f===s?' selected':'')+'>Status: '+esc(stLabel(s))+' ('+cnt+')</option>';
   }).join('') + '</select>';
   var filterBody = '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(qShowVoid?' checked':'')+' onchange="qShowVoid=this.checked;qPage=0;go(\'quotes\')"> Show void ('+voidCount+')</label>' + sortSel;
   var warn = lhWarn([
     {label:'Expired quotes', n:nExp, on:qDue==='expired', code:"qDue=qDue==='expired'?'':'expired';qPage=0;go('quotes')"},
     {label:'Expiring within 7 days', n:nSoon, on:qDue==='soon', code:"qDue=qDue==='soon'?'':'soon';qPage=0;go('quotes')"}]);
 
+  var poOf = {};                                                  // the quotes that have a live product order (a voided order does not count)
+  (DB.purchases || []).forEach(function (p) { if (p && !p.void) poOf[String(p.qid)] = 1; });
   var rows = pageList.map(function(q, qi){
-    var isVoid = q.status === 'void';
+    var isVoid = q.status === 'void', hasPO = !!poOf[String(q.id)];
     var statusCell = _qStCell(q, canAdmin);
     var al = [];
     if (!isVoid && _canEditQuote(q)) al.push({i:'edit',l:'Edit',t:'Edit',f:'editQ'});
-    if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:''});
+    if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:'',t:'Restore'});
     al.push({i:'print',l:'Print',t:'Print',f:'printQ',c:''});
     if (!isVoid) al.push({i:'share',l:'Share',f:'shareQuote'});
     al.push({i:'clone',l:'Clone',f:'cloneQuote'});
     al.push({i:'note',l:'Notes',f:'openNotes'});
-    if (canAdmin && !isVoid) al.push({i:'cart',l:'Product order',f:'genPur'});
+    if (canAdmin && !isVoid) al.push({i:'cart',l:hasPO?'Open product order':'Make product order',f:'genPur',c:hasPO?'has-po':''});   // one icon, two clear meanings: make the order / open the one that exists
     if (canAdmin && !isVoid) al.push({i:'void',l:'Void quote',f:'voidQuote',c:'text-danger'});
-    if (!canAdmin && _serverMode() && q.status==='draft' && SalesUtils.canEditQuote(CURRENT_USER?CURRENT_USER.role:'user', CURRENT_USER?CURRENT_USER.id:null, q)) al.push({i:'check',l:'Send quote (mark as sent)',f:'sendMyDraft',c:''});   // the database lets a user send ITS OWN draft (set_quote_status draft -> sent); the rest of the status list stays with managers
-    if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'text-danger'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
+    if (!canAdmin && _serverMode() && q.status==='draft' && SalesUtils.canEditQuote(CURRENT_USER?CURRENT_USER.role:'user', CURRENT_USER?CURRENT_USER.id:null, q)) al.push({i:'check',l:'Send quote (mark as sent)',f:'sendMyDraft',c:'',t:'Send'});   // the database lets a user send ITS OWN draft (set_quote_status draft -> sent); the rest of the status list stays with managers
+    if (!canAdmin && _canDeleteDraft(q)) al.push({i:'void',l:_serverMode()?'Void my draft':'Delete my draft',f:'hardDeleteDraft',c:'text-danger',t:_serverMode()?'Void':'Delete'});   // server mode: numbers stay gapless, a draft is VOIDED (with a reason), never deleted
     var cu = String(q.customer||'—'), ti = String(q.title||'');
-    // the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click and Enter
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(q, pageList[qi-1], (viewCost?9:8) + (typeof bulkOn === 'function' && bulkOn('quotes') ? 1 : 0), list) : '') + '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'" tabindex="0" role="link">'+
+    // a mouse click on the row opens the quote through the same rules as the Edit button (editQ: void / locked / role): shell.js listens for the click. The row is not a tab stop (it holds buttons): the keyboard opens it with the quote number or Edit.
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(q, pageList[qi-1], (viewCost?9:8) + (typeof bulkOn === 'function' && bulkOn('quotes') ? 1 : 0), list) : '') + '<tr class="hov cr'+(isVoid?' row-void':'')+'" data-qid="'+esc(q.id)+'">'+
       (typeof bulkRowCk === 'function' ? bulkRowCk('quotes', q.id, q.qno) : '')+
-      '<td class="cr-no"><span class="mono fw6 text-primary'+(isVoid?' tx-strike':'')+'">'+esc(q.qno)+'</span>'+(isVoid?'':expiryBadge(q))+'</td>'+
+      '<td class="cr-no"><button type="button" class="link-btn mono fw6'+(isVoid?' tx-strike':'')+'" data-id="'+esc(q.id)+'" onclick="openQuote(this.dataset.id)" title="'+esc((isVoid?'View ':'Open ')+q.qno)+'" aria-label="'+esc((isVoid?'View ':'Open ')+q.qno)+'">'+esc(q.qno)+'</button>'+
+        (hasPO?' <span class="badge badge-info po-chip" title="This quote has a product order">PO<span class="sr-only"> (has a product order)</span></span>':'')+(isVoid?'':' '+expiryBadge(q))+'</td>'+
       '<td class="ell cr-cu"><div class="fw6 ell" title="'+esc(cu)+'">'+esc(cu)+'</div><div class="tx-xs tx-m ell" title="'+esc(q.project||'')+'">'+esc(q.project||'')+'</div></td>'+
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
-      '<td class="mono tx-r fw6 cr-am">₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
+      '<td class="mono tx-r fw6 cr-am"'+(viewCost?' title="'+esc('Margin '+_qListMargin(q))+'"':'')+'>₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
       (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(_qListMargin(q))+'</td>':'')+
       '<td class="mono tx-r tx-sm tx-m cr-di'+(q.discount?'':' no-disc')+'">'+(q.discount?(q.discType==='amount'?'₹'+fmtm(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
@@ -2094,17 +2221,18 @@ function rQuotes() {
   return lhTools(
     '<input id="q-search" class="lh-search" type="search" placeholder="Search quotes…" aria-label="Search quotes" value="'+esc(qSearch||'')+'" '+
       'oninput="qSearch=this.value;qPage=0;_osbDefer(this,function(){go(\'quotes\')})" '+
-      'onkeydown="if(event.key===\'Escape\'){qSearch=\'\';this.value=\'\';go(\'quotes\');}" '+
+      'onkeydown="if(event.key===\'Escape\'){this.value=\'\';qSearchClear();}" '+
       'autocomplete="off" spellcheck="false">'+
     lhFilter((qShowVoid?1:0)+(qDue?1:0), filterBody, "qDue='';qShowVoid=false;qFilter='all';qPage=0;go('quotes')") +
     stageSel + warn) +
   (list.length===0 && _loadFailed() ? _loadFailed() : list.length===0 ?
     '<div class="o_view_nocontent o_view_nocontent_card">'+
-      '<div class="o_view_nocontent_title">'+(f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
-      (_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':'')+
-      ((f!=='all'||_qs||qDue)?'<button class="btn btn-secondary mt3" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';go(\'quotes\')">Clear filters</button> ':'')+
-      '<button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button>'+
+      '<div class="o_view_nocontent_title">'+(onlyVoid?'No active quotes':f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
+      (onlyVoid?'<div class="o_nocontent_help">'+Safe.num(voidCount,0)+' void quote'+(voidCount!==1?'s are':' is')+' hidden.</div>':_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':(f!=='all'||qDue)?'<div class="o_nocontent_help">No quote has this stage or date.</div>':'<div class="o_nocontent_help">Quotes you save will show up here.</div>')+
+      '<div class="flex g2 jc mt3">'+(onlyVoid?'<button type="button" class="btn btn-secondary" onclick="qShowVoid=true;qPage=0;go(\'quotes\')">Show void quotes</button>':(f!=='all'||_qs||qDue)?'<button type="button" class="btn btn-secondary" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';qPage=0;go(\'quotes\')">Clear filters</button>':'')+
+      '<button type="button" class="btn btn-primary" onclick="newQuote()">New Quote</button></div>'+
     '</div>' :
+  '<a class="skip-link" href="#pm-tbody" onclick="return qSkipToList(event)">Skip to the quotes list</a>'+
   (typeof bulkHost === 'function' ? bulkHost('quotes') : '')+
   '<div class="rt-wrap"><table class="cards fixed q-table o_list_table">'+
     '<thead><tr>'+
@@ -2115,8 +2243,8 @@ function rQuotes() {
       sortTh('savedAt','Date','w96')+
       sortTh('final','Amount ₹','w120 tx-r')+
       (viewCost?'<th scope="col" class="w96 tx-r cr-mk">Margin</th>':'')+
-      '<th scope="col" class="w72 tx-r cr-di">Disc</th>'+
-      '<th scope="col" class="w110" title="Draft → Sent (when shared) → Won / Lost">Status</th>'+
+      '<th scope="col" class="w96 tx-r cr-di">Discount</th>'+
+      '<th scope="col" class="w110" title="Draft, then Sent when you share it, then Won or Lost">Status</th>'+
       '<th scope="col" class="w270">Actions</th>'+
     '</tr></thead>'+
     '<tbody id="pm-tbody">'+rows+'</tbody>'+
@@ -2129,6 +2257,25 @@ function rQuotes() {
   '</div>' : ''));
 }
 
+
+/* a column header: the same column flips its direction, another column starts as it should (numbers and dates newest / highest first, names and quote numbers A to Z) */
+function qSortBy(col) {
+  if (qSortCol === col) qSortDir *= -1; else { qSortCol = col; qSortDir = (col === 'qno' || col === 'customer') ? 1 : -1; }
+  qPage = 0; go('quotes');
+}
+/* Esc in the search box: the words go, the list is drawn again and the cursor stays in the box (the single-letter shortcuts must not fire from a lost focus) */
+function qSearchClear() {
+  qSearch = ''; qPage = 0;
+  _osbKeep = { id: 'q-search', s: 0, e: 0, pg: 'quotes' }; _osbFiring = true;
+  try { go('quotes'); } finally { _osbFiring = false; }
+}
+/* "Skip to the quotes list": the first control of the first row */
+function qSkipToList(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var b = document.querySelector('#pm-tbody tr[data-qid] input, #pm-tbody tr[data-qid] button');
+  if (b && b.focus) b.focus();
+  return false;
+}
 
 /* why this quote cannot get this status ('' = it can). One rule for the status list of a row and for the bulk change (js/bulk.js). */
 function _qStRefuse(q, st) {
@@ -2160,6 +2307,11 @@ function _qStTitle(q) {
 }
 /* the Status cell of a quote row: a menu button for a role that may change the status, the plain pill for the others */
 function _qStCell(q, canAdmin) {
+  var cell = _qStCell1(q, canAdmin);
+  /* the Lost reason is a tooltip on a desktop; a phone or tablet has no hover, so it is written under the status there */
+  return q.status === 'lost' && q.lostReason ? cell + '<span class="only-phone st-why tx-xs tx-m">' + esc(q.lostReason) + '</span>' : cell;
+}
+function _qStCell1(q, canAdmin) {
   var tip = _qStTitle(q);
   if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
     return '<button type="button" class="st-btn '+Safe.attr(Object.prototype.hasOwnProperty.call(ST_COL,q.status)?ST_COL[q.status]:'st-draft')+'" data-id="'+esc(q.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="'+esc('Status of '+q.qno+': '+stLabel(q.status)+'. Change status')+'"'+(tip?' title="'+esc(tip)+'"':'')+
@@ -2184,7 +2336,7 @@ function qStMenu(btn, last) {
   m.setAttribute('onkeydown', 'qStMenuKey(event)');
   m.innerHTML = Safe.raw(EDITABLE_STATUSES.map(function (s) {
     return '<button type="button" role="menuitemradio" class="st-item" tabindex="-1" aria-checked="'+(q.status===s?'true':'false')+'" data-id="'+esc(q.id)+'" data-st="'+Safe.attr(s)+'" onclick="qStPick(this.dataset.id,this.dataset.st)">'+esc(stLabel(s))+'</button>';
-  }).join('') + '<div class="st-help">Draft → Sent (when shared) → Won / Lost</div>');
+  }).join('') + '<div class="st-help">Draft, then Sent when you share it, then Won or Lost</div>');
   document.body.appendChild(m);
   var r = btn.getBoundingClientRect(), h = m.offsetHeight || 190, w = m.offsetWidth || 170, vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
   m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
@@ -2212,6 +2364,7 @@ function qStPick(id, st) {
   var q = _byId(DB.quotes, id); if (!q) return;
   if (SalesUtils.normStatus(st) === q.status) { if (b && b.focus) b.focus(); return; }
   _qStFocusId = id;                                           // the list is drawn again: the focus goes back to this row's status button
+  if (b && b.isConnected && b.focus) b.focus();               // a dialog opened from here (Lost) hands the focus back to the button when it closes
   updQSt(id, st);
 }
 function qStRefocus() {
@@ -2221,17 +2374,22 @@ function qStRefocus() {
 }
 function _qRedraw() { if (PAGE === 'quotes' || PAGE === 'dash') go(PAGE); }
 /* a toast with an Undo button (the real toast of shell.js); without it the plain toast */
-function _toastUndo(msg, undoFn) {
-  if (undoFn && typeof toastEMS === 'function') toastEMS(msg, 'success', 7000, [{ label: 'Undo', fn: undoFn }]); else toast(msg);
+function _toastUndo(msg, undoFn, ms) {
+  if (undoFn && typeof toastEMS === 'function') toastEMS(msg, 'success', ms || 7000, [{ label: 'Undo', fn: undoFn }]); else toast(msg, ms || 3000);
+}
+/* the Share dialog says after a share that the quote is Sent now (the help line under the buttons) */
+function _shareDialogNote(q) {
+  var n = document.getElementById('share-sent-note');
+  if (n) n.textContent = ' ' + q.qno + ' is marked as Sent.';
 }
 /* Lost asks for an optional short reason; after = what the caller does when it is saved (the quote view re-opens) */
 function _qLostAsk(id, after) {
   var q = _byId(DB.quotes, id); if (!q) return;
   openDlg('Mark ' + q.qno + ' as lost',
-    '<label class="form-label" for="lost-reason">Reason (optional)</label><input id="lost-reason" type="text" maxlength="120" placeholder="Why was it lost? (shown when you point at the status)" autocomplete="off">',
+    '<label class="form-label" for="lost-reason">Reason (optional)</label><input id="lost-reason" type="text" maxlength="120" placeholder="Reason, e.g. price too high" autocomplete="off">',
     function () {
       var r = String((document.getElementById('lost-reason') || {}).value || '').trim().slice(0, 120);
-      closeMo(); updQSt(id, 'lost', { reason: r, noAsk: true });
+      closeMo(); updQSt(id, 'lost', { reason: r, noAsk: true, poOk: true });
       if (typeof after === 'function') after();
     }, { width: '440px', tall: false, ok: 'Mark as lost' });
   setTimeout(function () { var el = document.getElementById('lost-reason'); if (el && el.focus) el.focus(); }, 60);
@@ -2246,16 +2404,18 @@ function _qShareSent() {
   if (_serverMode()) {
     SrvSales.statusCall(q.id, 'sent').then(function () {
       _updateCounts(); if (SrvSales.touch) SrvSales.touch();
-      _toastUndo('Marked as Sent', admin ? function () {
-        SrvSales.statusCall(q.id, 'draft').then(function () { _updateCounts(); _qRedraw(); toast('Back to Draft'); }, function (e) { toast('Not changed: ' + (Store.messageFor ? Store.messageFor(e) : 'the server did not accept it'), 'warning'); });
-      } : null);
+      _shareDialogNote(q);
+      _toastUndo(q.qno + ' marked as Sent' + (admin ? '' : '. Only a manager or administrator can change it now.'), admin ? function () {
+        SrvSales.statusCall(q.id, 'draft').then(function () { _updateCounts(); _qRedraw(); toast(q.qno + ' is back to Draft'); }, function (e) { toast('Not changed: ' + (Store.messageFor ? Store.messageFor(e) : 'the server did not accept it'), 'warning'); });
+      } : null, 5000);
       _qRedraw();
     }, function (e) { toast('Not marked as Sent: ' + (Store.messageFor ? Store.messageFor(e) : 'the server did not accept it'), 'warning'); });
     return;
   }
   var snap = _saveFields(q, _Q_ST_FIELDS), act = (DB.activity || []).slice();
   _qStApply(q, 'sent'); persistDB(); _updateCounts();
-  _toastUndo('Marked as Sent', function () { _restoreFields(q, snap); DB.activity = act; persistDB(); _updateCounts(); _qRedraw(); toast('Back to Draft'); });
+  _shareDialogNote(q);
+  _toastUndo(q.qno + ' marked as Sent', function () { _restoreFields(q, snap); DB.activity = act; persistDB(); _updateCounts(); _qRedraw(); toast(q.qno + ' is back to Draft'); }, 5000);
   _qRedraw();
 }
 /* the one path of a status change from the screen (the status menu, the Stage list of the quote view). o = {reason, noAsk} */
@@ -2270,6 +2430,12 @@ function updQSt(id, st, o) {
   }
   var oldSt = q.status;
   if (oldSt === st) return;
+  var _po = (oldSt === 'won' && st !== 'won' && !o.poOk) ? (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; }) : [];
+  if (_po.length) {                                           // a Won quote with a product order: the order stays, say so before the change
+    askConfirm(q.qno + ' is Won and has ' + (_po.length > 1 ? _po.length + ' product orders' : 'a product order') + '. Changing it to ' + stLabel(st) + ' does not cancel ' + (_po.length > 1 ? 'them' : 'it') + '; ' + (_po.length > 1 ? 'they stay' : 'it stays') + ' in Product Orders until you void ' + (_po.length > 1 ? 'them' : 'it') + ' there. Change the status anyway?',
+      { title: 'Change status', okLabel: 'Change to ' + stLabel(st) }, function () { o.poOk = true; updQSt(id, st, o); }, function () { _qRedraw(); });
+    return;
+  }
   if (st === 'lost' && !o.noAsk) { _qLostAsk(id); return; }
   if (_serverMode()) { SrvSales.setStatus(id, st, o.reason); return; }
   var _snapS = _saveFields(q, _Q_ST_FIELDS), _actS = (DB.activity || []).slice();
@@ -2294,11 +2460,16 @@ function _moFooter(html) {
   var mf = document.getElementById('mo-f');
   if (mf) { mf.innerHTML = html; mf.setAttribute('data-custom', '1'); }
 }
+function _reasonClear(el) {
+  if (!el || !el.value || !String(el.value).trim()) return;
+  el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
+  var er = document.getElementById('reason-err'); if (er && er.parentNode) er.parentNode.removeChild(er);
+}
 function _reasonDialog(o) {
   openMo(o.title,
     '<div class="dlg-text mb3">'+Safe.raw(o.intro)+'</div>'+   /* markup built by the callers: every name inside went through esc() */
     '<label class="form-label" for="reason-txt">'+esc(o.label||'Reason (required)')+'</label>'+
-    '<textarea id="reason-txt" rows="3" maxlength="300" placeholder="'+esc(o.ph||'Why is this being voided?')+'"></textarea>',
+    '<textarea id="reason-txt" rows="3" maxlength="300" placeholder="'+esc(o.ph||'Why is this being voided?')+'" oninput="_reasonClear(this)"></textarea>',   /* typing takes the red message away */
     function() {
       var rt = document.getElementById('reason-txt'), r = String((rt||{}).value || '').trim();
       if (!r) {                       /* the reason is said under the box, where the cursor goes */
@@ -2318,6 +2489,22 @@ function _infoDialog(title, html) {
   openMo(title, '<div class="dlg-text">'+html+'</div>', null);
   _moFooter('<button class="btn btn-primary" onclick="closeMo()">Close</button>');
 }
+/* print and share put the company's address, phone, GSTIN and bank on the paper: a manager sees one line when they are missing (role user sees nothing) */
+function _profileGapLine() {
+  if (!_canSalesAdmin()) return '';
+  var miss = [['address', CO.address], ['phone', CO.phone], ['GSTIN', CO.gstin], ['bank details', CO.bank || CO.bankName]].filter(function (f) { return !String(f[1] || '').trim(); }).map(function (f) { return f[0]; });
+  if (!miss.length) return '';
+  return '<div class="alert alert-warning tx-sm mb3" role="status">Company profile is incomplete (' + esc(miss.join(', ')) + ' missing), so it will not be on the paper. ' +
+    (_userCan('edit_profile') ? '<button type="button" class="link-btn" onclick="closeMo();go(\'profile\')">Open Company Profile</button>' : 'Ask an administrator to complete it.') + '</div>';
+}
+/* a quote with goods received cannot be voided: say which order, what to do, and take the user there (msg = the server's own sentence when the count is not known here) */
+function _voidBlockedDialog(q, received, po, msg) {
+  var poNo = po && po.no ? ' <b>' + esc(po.no) + '</b>' : '';
+  openMo('Cannot void ' + q.qno,
+    '<div class="dlg-text">' + (received ? 'The product order' + poNo + ' for <b>' + esc(q.qno) + '</b> already has <b>' + Safe.num(received, 0) + '</b> unit' + (received === 1 ? '' : 's') + ' received.' : (msg ? esc(msg) : 'The product order' + poNo + ' for <b>' + esc(q.qno) + '</b> already has goods received.')) + ' ' +
+    'Goods that were received cannot be voided with the quote. If they were entered by mistake, set the received quantities back to 0 on Product Orders first, then void the quote.</div>', null);
+  _moFooter('<button type="button" class="btn btn-secondary" onclick="closeMo()">Close</button><button type="button" class="btn btn-primary" data-id="' + esc(q.id) + '" onclick="viewQuotePurchase(this.dataset.id)">Open Product Orders</button>');
+}
 function voidQuote(id) {
   var _q0 = _byId(DB.quotes, id);
   /* server mode: a user may void its OWN draft (database: set_quote_status, with a reason, refused when a product order exists) */
@@ -2325,18 +2512,14 @@ function voidQuote(id) {
   var q = _byId(DB.quotes, id);
   if (!q || q.status === 'void') return;
   var chk = _serverMode() ? SrvSales.voidPlan(q) : SalesUtils.quoteVoidCheck(q, DB.purchases);      // rules are in js/sales-utils.js (tested); server mode: the database decides (409 with the reason)
-  if (!chk.ok && chk.reason === 'received') {
-    _infoDialog('Cannot void ' + q.qno,
-      'The product order for <b>' + esc(q.qno) + '</b> already has <b>' + Safe.num(chk.received,0) + '</b> unit' + (chk.received === 1 ? '' : 's') + ' received.<br>' +
-      'Goods that were received cannot be voided with the quote. If the received quantities were entered by mistake, set them back to 0 on the Product Orders page first.');
-    return;
-  }
+  if (!chk.ok && chk.reason === 'received') { _voidBlockedDialog(q, chk.received, chk.purchase); return; }
   if (!chk.ok) return;
   var purs = chk.purchases;
   var canDelete = q.status === 'draft' && !purs.length && !_serverMode();    // server mode: drafts are voided, never deleted
   var intro = 'Void quote <b>' + esc(q.qno) + '</b> (' + esc(q.customer || 'no customer') + ', ₹' + fmt(SalesUtils.quotePayable(q)) + ')?<br>' +
     'It stays in the list marked <i>void</i>, and the number is never reused.' +
-    (purs.length ? '<br>' + purs.length + ' product order' + (purs.length>1?'s':'') + ' will be voided too.' : '');
+    (purs.length ? '<br>' + purs.length + ' product order' + (purs.length>1?'s':'') + ' will be voided too.' : '') +
+    (_isAdmin() ? '' : '<br><span class="tx-m">Only an administrator can restore it.</span>');
   _reasonDialog({
     title: _canSalesAdmin() ? 'Void quote' : 'Void my draft', intro: intro, okLabel: _canSalesAdmin() ? 'Void quote' : 'Void my draft',
     extra: canDelete ? '<button class="btn btn-secondary btn-text-danger" data-id="'+esc(q.id)+'" onclick="hardDeleteDraft(this.dataset.id)" title="Draft with no product order: remove it completely">Delete permanently</button>' : '',
@@ -2352,8 +2535,20 @@ function _doVoidQuote(q, reason) {
   _updateCounts();
   log('Voided quote ' + q.qno + ' — ' + reason);
   persistDB();
-  toast(q.qno + ' voided', 2500);
+  _qVoidToast(q);
   go('quotes');
+}
+/* after a void: say where the quote went; an administrator gets Undo (the quote and the orders voided with it come back) */
+function _qVoidToast(q) {
+  var admin = _isAdmin(), msg = q.qno + ' voided. It stays in the list as void.' + (admin ? '' : ' Only an administrator can restore it.');
+  if (typeof toastEMS === 'function') {
+    var btns = [{ label: 'Show void', fn: function () { qShowVoid = true; qPage = 0; go('quotes'); } }];
+    if (admin) btns.push({ label: 'Undo', fn: function () {
+      if (_serverMode()) { SrvSales.restoreQuote(q); return; }
+      var plan = SalesUtils.restoreQuotePlan(q, DB.purchases); if (plan.ok) _doRestoreQuote(q, plan);
+    } });
+    toastEMS(msg, 'info', 8000, btns);
+  } else toast(msg, 5000);
 }
 function _isAdmin() { return typeof _userCan === 'function' && _userCan('manage_users'); }
 function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
@@ -2361,11 +2556,11 @@ function _clearVoid(rec) { SalesUtils.clearVoid(rec); }
 function restoreQuote(id) {
   if (!_isAdmin()) { toast('Only an administrator can restore a voided quote', 'warning'); return; }
   var q = _byId(DB.quotes, id); if (!q) return;
-  if (_serverMode()) { askConfirm('Restore ' + q.qno + '? It goes back to the status it had, with its product orders that were voided with it.', {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ SrvSales.restoreQuote(q); }); return; }
+  if (_serverMode()) { askConfirm('Restore ' + q.qno + '? It goes back to the status it had (Draft, Sent or Won), with its product orders that were voided with it.', {title:'Restore quote', okLabel:'Restore quote'}, function(){ SrvSales.restoreQuote(q); }); return; }
   var plan = SalesUtils.restoreQuotePlan(q, DB.purchases);
   if (!plan.ok) { toast(plan.error, 'warning'); return; }
   var also = (plan.purchases.length ? ' ' + plan.purchases.length + ' product order' + (plan.purchases.length > 1 ? 's' : '') + ' come back too.' : '');
-  askConfirm('Restore ' + q.qno + ' as "' + plan.status + '"?' + also, {title:'Restore quote', okLabel:'Restore quote', danger:true}, function(){ _doRestoreQuote(q, plan); });
+  askConfirm('Restore ' + q.qno + '? It goes back to ' + stLabel(plan.status) + '.' + also, {title:'Restore quote', okLabel:'Restore quote'}, function(){ _doRestoreQuote(q, plan); });
 }
 function _doRestoreQuote(q, plan) {
   var was = q.voidReason;
@@ -2411,6 +2606,8 @@ function genPur(qid) {
   if (!_needSalesAdmin()) return;
   const q = _byId(DB.quotes, qid); if(!q) { toast('That quote is not in the list any more. Reload the page and try again.', 'warning'); return; }
   if (q.status === 'void') { toast('This quote is void, so no product order can be made from it', 'warning'); return; }
+  var _hasLive = (DB.purchases || []).some(function (p) { return _eqId(p.qid, q.id) && !p.void; });
+  if (_hasLive) { viewQuotePurchase(q.id); return; }        // the order exists: open it (Product Orders, searched for this quote), no question about the status, no toast
   if(q.status==='draft'||q.status==='lost'){
     var why = q.status==='draft' ? 'is still a Draft' : 'is marked Lost';
     askConfirm(q.qno+' '+why+'. A product order is normally made from a Won quote.\nMake the product order anyway?', {title:'Make product order', okLabel:'Make product order'}, function(){ _genPurGo(q); });
@@ -2448,6 +2645,7 @@ function _genPurGo(q) {
   _updateCounts();
   log('Product order: ' + q.qno + ' — ' + q.customer);
   toast('Product order created'); persistDB();
+  purSearch = ''; purFilter = 'all'; purShowVoid = false;      // an old search must not hide the order that was just made
   go('purchase');
 }
 
@@ -2464,25 +2662,41 @@ function _purItemName(it) { var p = gPr(it.pid); return (p && p.n) || it.n || it
 function _purItemBrand(it) { var b = gB(it.bid); return (b && b.n) || it.make || it.bid || '—'; }
 function _purItemSpec(it) { var p = gPr(it.pid); return (p && p.spec) || it.tech || ''; }
 
+/* the project of a product order: read from its quote (the order itself carries only the quote title); a default title is no project */
+function _purProject(pur) {
+  var q = pur && pur.qid != null ? _byId(DB.quotes, pur.qid) : null, p = String((q && q.project) || '').trim();
+  if (p) return p;
+  var t = String((pur && pur.title) || '').trim();
+  return /^New (Estimate|Quote)$/.test(t) ? '' : t;
+}
+/* a received quantity may move an order out of the stage list that is open: keep it there until the person changes the stage or the search */
+function _purKeepSet(pur) {
+  if (!pur || purFilter === 'all') return;
+  var s = String(purSearch || '').trim();
+  if (!purKeep || purKeep.f !== purFilter || purKeep.s !== s) purKeep = { f: purFilter, s: s, ids: {} };
+  purKeep.ids[pur.id] = 1;
+}
 function rPurchase() {
   var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
-  var _ps  = purSearch || '';
+  var _ps  = String(purSearch || '').trim();
   var _pf  = purFilter || 'all';
   var voidCount = DB.purchases.filter(function(p){return p.void;}).length;
 
   if (!DB.purchases.length && _loadFailed()) return _loadFailed();
   if (!DB.purchases.length) return '<div class="o_view_nocontent o_view_nocontent_card">'+
-    '<div class="o_view_nocontent_title">No product orders</div>'+
-    '<div class="o_nocontent_help">Go to Quotes, open a quote’s actions and choose Product order.</div>'+
-    '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">View Quotes</button></div>';
+    '<div class="o_view_nocontent_title">No product orders yet</div>'+
+    '<div class="o_nocontent_help">A product order is made from a Won quote: mark the quote Won, then choose Make product order.</div>'+
+    '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">Go to Quotes</button></div>';
 
   var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
 
+  var _keep = purKeep && purKeep.f === _pf && purKeep.s === _ps ? purKeep.ids : null;
+  if (!_keep) purKeep = null;      // the stage or the search was changed by hand: the kept orders go back to the normal rule
   var list = DB.purchases.filter(function(pur){
     if (pur.void && !purShowVoid) return false;
-    if (_pf!=='all' && _purStatus(pur)!==_pf) return false;
+    if (_pf!=='all' && _purStatus(pur)!==_pf && !(_keep && _keep[pur.id])) return false;
     if (_ps) {
-      var hay = (pur.qno||'')+' '+(pur.no||'')+' '+(pur.customer||'')+' '+(pur.title||'');
+      var hay = (pur.qno||'')+' '+(pur.no||'')+' '+(pur.customer||'')+' '+(pur.title||'')+' '+_purProject(pur);
       (pur.items||[]).forEach(function(i){hay+=' '+_purItemName(i)+' '+_purItemBrand(i);});
       if (!hay.toLowerCase().includes(_ps.toLowerCase())) return false;
     }
@@ -2496,9 +2710,9 @@ function rPurchase() {
   });
 
   var pool = DB.purchases.filter(function(p){ return purShowVoid || !p.void; });
-  var stageSel = '<select class="lh-stage" aria-label="Stage" onchange="purFilter=this.value;go(\'purchase\')">' + [['all','All'],['pending','Pending'],['partial','Partial'],['complete','Complete']].map(function(o){
+  var stageSel = '<select class="lh-stage" aria-label="Status" onchange="purFilter=this.value;go(\'purchase\')">' + [['all','All'],['pending','Pending'],['partial','Partial'],['complete','Complete']].map(function(o){
     var n = o[0]==='all' ? pool.length : pool.filter(function(p){ return _purStatus(p)===o[0]; }).length;
-    return '<option value="'+Safe.attr(o[0])+'"'+(_pf===o[0]?' selected':'')+'>Stage: '+esc(o[1])+' ('+n+')</option>';
+    return '<option value="'+Safe.attr(o[0])+'"'+(_pf===o[0]?' selected':'')+'>Status: '+esc(o[1])+' ('+n+')</option>';
   }).join('') + '</select>';
   var sortSel = '<label class="lh-f">Sort by<select aria-label="Sort product orders" onchange="var v=this.value.split(\':\');purSort=v[0];purSortDir=+v[1];go(\'purchase\')">' + [['date',-1,'Newest first'],['customer',1,'Customer A to Z'],['total',-1,'Total (high to low)']].map(function(o){
     return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(purSort===o[0]?' selected':'')+'>'+esc(o[2])+'</option>';
@@ -2514,12 +2728,12 @@ function rPurchase() {
     var tc   = _tot(pur);
     var prog = SalesUtils.purchaseProgress(pur);
     var rcvd = Safe.num(prog.linesDone, 0);
-    var pct  = prog.pct;
+    var pct  = items.length ? Math.floor(rcvd * 100 / items.length) : prog.pct;      // by items, not by units: Nos and metres are not added together
     var stCls = pur.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info';
-    var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+pct+'%)';
+    var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+rcvd+' of '+items.length+')';
     var pid = esc(pur.id);
     var noPrice = items.filter(function(it){ return !(+(it.pRate||it.rate)||0); }).length;     // lines with no rate: their total is 0 and the order total is too low
-    var ref = (!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '';
+    var ref = _purProject(pur);
     var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
     var open = !!purOpen[pur.id];
     return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+(open?' pur-open':'')+'">'+
@@ -2527,18 +2741,19 @@ function rPurchase() {
         col('Quote', '<button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
         col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
         col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
-        col('Status', '<span class="badge '+stCls+'"'+(!pur.void&&prog.status==='partial'?' title="'+esc('Partial: '+pct+'% of all the units ordered have been received')+'"':'')+'>'+stTxt+'</span>'+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<span class="pur-card-meta">'+esc(pur.voidReason)+'</span>':''))+
+        col('Status', '<span class="badge '+stCls+'"'+(!pur.void&&prog.status==='partial'?' title="'+esc('Partial: '+rcvd+' of '+items.length+(items.length===1?' item':' items')+' fully received')+'"':'')+'>'+stTxt+'</span>'+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<span class="pur-card-meta">'+esc(pur.voidReason)+'</span>':''))+
         col('Received', '<span title="Items fully received, out of the items on this order" class="'+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+' fw6">'+rcvd+'/'+items.length+(items.length===1?' item':' items')+'</span>'+
           '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>')+
         col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>'+(noPrice?'<span class="pur-card-meta">'+noPrice+(noPrice===1?' item has':' items have')+' no price</span>':''):'', 'pur-c-amt')+
         '<div class="act-btns shrink">'+
-          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" onclick="purToggle(this.dataset.id)">'+svgIcon('down',14)+'Items ('+items.length+')</button>'+
-          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed">Mark as reviewed</button>':'')+
-          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="Print product order">'+svgIcon('print')+'Print PO</button>':'')+
-          (canAdmin&&!pur.void?iconBtn('void','Void product order','voidPurchase',pur.id,'text-danger'):'')+
+          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" aria-label="'+esc('Items ('+items.length+') of '+pur.qno)+'" onclick="purToggle(this.dataset.id)">'+svgIcon('down',14)+'Items ('+items.length+')</button>'+
+          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed" aria-label="'+esc('Mark as reviewed, '+pur.qno)+'">Mark as reviewed</button>':'')+
+          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="'+esc('Print PO for '+pur.qno)+'">'+svgIcon('print')+'Print PO</button>':'')+
+          (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'text-danger','Void'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
+      (canAdmin&&!pur.void?'<div class="tx-sm tx-m pur-hint" style="padding:8px 12px">Type the quantity in the Received box; it saves when you leave the box.</div>':'')+
       '<table class="mod-table cards pur-items o_list_table">'+
         '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
@@ -2565,11 +2780,13 @@ function rPurchase() {
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div>'+
+  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div><div class="o_nocontent_help">Nothing fits the search or stage you chose.</div>'+
     '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
-  return '<div class="mod-wrap">'+toolbar+cards+
-    '<div class="lh-count">'+list.length+(list.length!==DB.purchases.length?' of '+DB.purchases.length:'')+(DB.purchases.length===1?' product order':' product orders')+'</div></div>';
+  if (purFromQuote && _ps !== purFromQuote) purFromQuote = '';      // the search was changed by hand: the note ends
+  var fromNote = purFromQuote ? '<div class="tx-sm tx-m mb2 pur-from" role="status">Showing orders for '+esc(purFromQuote)+'. <button type="button" class="link-btn" onclick="purSearch=\'\';purShowVoid=false;purFromQuote=\'\';go(\'purchase\')">Show all orders</button></div>' : '';
+  return '<div class="mod-wrap">'+toolbar+fromNote+cards+
+    '<div class="lh-count">'+list.length+(list.length!==pool.length?' of '+pool.length:'')+(pool.length===1?' product order':' product orders')+(!purShowVoid&&voidCount?' ('+voidCount+' void hidden)':'')+'</div></div>';
 }
 
 /* open / close the items of one product order (the card header or its Items button); nothing is redrawn, so a typed quantity is never lost */
@@ -2630,7 +2847,8 @@ function setPurRcvd(id, ii, val) {
   }
   n = qtyIsDecimal(it.pid) ? round2(n) : n;
   if (n > ordered) { toast(who + 'you typed ' + shown + ', which is more than the ' + (ordered % 1 ? fmtm(ordered) : fmt(ordered)) + ' ordered. Nothing was recorded.', 5000, 'warning'); go('purchase'); return; }
-  if (_serverMode()) { toast('Saving…', 1500); SrvSales.setReceived(pur, ii, n); return; }
+  _purKeepSet(pur);      // under a stage list the order stays visible even when this quantity moves it to another stage
+  if (_serverMode()) { SrvSales.setReceived(pur, ii, n); return; }      // one toast: "Saved: ..." when the server has answered
   it.rcvd = n;
   pur.updatedAt = _nowIso();
   if (persistDB() !== false) toast('Saved: ' + _purItemName(it) + ', ' + n + ' of ' + ordered + ' received', 2200);
@@ -2670,6 +2888,7 @@ function printPO(id) {
 function _printPODoc(pur) {
   function line(it){ return round2((+it.qty||0)*(+(it.pRate!==undefined?it.pRate:it.rate)||0)); }
   const tot = round2(pur.items.reduce((s,i)=>s+line(i),0));
+  const noPriceN = pur.items.filter(function(i){ return !(+(i.pRate!==undefined?i.pRate:i.rate)||0); }).length;      // lines with no rate print "Price on request", not 0.00
   const rows = pur.items.map((it,i)=>{
     const p=gPr(it.pid), b=gB(it.bid);
     const name = it.n || (p?p.n:it.pid), spec = it.tech || (p?p.spec:''), brand = it.make || (b?b.n:'');
@@ -2678,8 +2897,9 @@ function _printPODoc(pur) {
     return '<tr><td class="c">'+(i+1)+'</td>' +
       '<td><div class="dsc">'+esc(name)+'</div>'+(spec?'<div class="sub">'+esc(spec)+'</div>':'')+(extra?'<div class="sub">'+esc(extra)+'</div>':'')+'</td>' +
       '<td>'+(brand?esc(brand):'—')+'</td>' +
-      '<td class="c num">'+esc(String(it.qty))+' '+esc(unitOf(it.pid))+'</td><td class="r num">₹'+fmtm(rate)+'</td>' +
-      '<td class="r num" style="font-weight:700">₹'+fmtm(line(it))+'</td></tr>';
+      '<td class="c num">'+esc(String(it.qty))+' '+esc(unitOf(it.pid))+'</td>' +
+      (rate ? '<td class="r num">₹'+fmtm(rate)+'</td><td class="r num" style="font-weight:700">₹'+fmtm(line(it))+'</td></tr>'
+            : '<td class="r" colspan="2">Price on request</td></tr>');
   }).join('');
   var poBody =
     '<div class="pg">' + printButtons() +
@@ -2691,11 +2911,12 @@ function _printPODoc(pur) {
       '<div class="doc-meta">Against quote: ' + esc(pur.qno || '') + '</div>') +
     '<div class="parties">' +
       '<div class="party"><div class="lbl">Customer</div><div class="pname">' + esc(pur.customer || '—') + '</div></div>' +
-      '<div class="party"><div class="lbl">Project</div><div class="pname">' + esc((!/^New (Estimate|Quote)$/.test(pur.title) && pur.title) || '—') + '</div></div>' +
+      '<div class="party"><div class="lbl">Project</div><div class="pname">' + esc(_purProject(pur) || '—') + '</div></div>' +
     '</div>' +
     '<div class="items"><table><thead><tr><th class="c" style="width:30px">Sr</th><th>Item</th><th style="width:100px">Brand</th>' +
       '<th class="c" style="width:46px">Qty</th><th class="r" style="width:90px">Rate ₹</th><th class="r" style="width:100px">Amount ₹</th></tr></thead><tbody>' + rows +
       '<tr class="tot"><td colspan="5" class="r" style="font-weight:700">TOTAL</td><td class="r num" style="font-weight:700">₹' + fmtm(tot) + '</td></tr></tbody></table></div>' +
+    (noPriceN ? '<div class="fine" style="margin-top:8px">' + noPriceN + (noPriceN === 1 ? ' item has' : ' items have') + ' no price: the total is not final.</div>' : '') +
     '<div class="foot"><div class="fine">' + esc(CO.name || 'MY SOLAR') + ' · ' + esc(pur.no || ('PO for ' + (pur.qno || ''))) + '</div>' + printSignature() + '</div>' +
     '</div>';
   _openPrintWindow('PO-' + (pur.qno == null ? '' : pur.qno), printCss(), poBody, 'Popup blocked, so nothing was printed. Allow popups for this site in the browser address bar and try again.');
@@ -2744,11 +2965,11 @@ function openMo(a, b, c, d) {
   // A dialog may replace the footer buttons (see _moFooter); put the default Discard / Save back first
   var _mf = document.getElementById('mo-f');
   if (_mf && (_mf.getAttribute('data-custom') || !document.getElementById('mo-ok'))) {
-    _mf.innerHTML = '<button class="btn btn-secondary" onclick="closeMo()">Discard</button><button class="btn btn-primary" id="mo-ok" onclick="moOk()">Save</button>';
+    _mf.innerHTML = '<button class="btn btn-secondary" onclick="moDismiss()">Cancel</button><button class="btn btn-primary" id="mo-ok" onclick="moOk()">Save</button>';
     _mf.removeAttribute('data-custom');
   }
   setMoSize('');                                  // back to the default width (a dialog that needs more calls setMoSize after openMo)
-  _moTrigger = document.activeElement || null;
+  _moTrigger = document.activeElement || null; _moTriggerKey = _openerKey(_moTrigger);
   document.getElementById('mo-h').textContent = title;
   var _moov=document.querySelector('.mo-ov');
   if(_moov){_moov.setAttribute('aria-label', title);_moov.removeAttribute('aria-hidden');}
@@ -2762,9 +2983,9 @@ function openMo(a, b, c, d) {
     });
   });
   document.getElementById('mo').classList.add('on');
-  _moOk = ok || null;
+  _moOk = ok || null; _moDirty = false; _moWatch();
   var _noBtn = document.querySelector('#mo-f .btn-secondary');
-  if (_noBtn) _noBtn.textContent = ok ? 'Discard' : 'Close';     // nothing to save = nothing to discard
+  if (_noBtn) _noBtn.textContent = ok ? 'Cancel' : 'Close';     // nothing to save = nothing to cancel
   var _okBtn = document.getElementById('mo-ok');
   _okBtn.style.display = ok ? '' : 'none';
   _okBtn.textContent = 'Save';                    // a dialog that wants another label (Add user, Reset password) sets it after openMo; never keep the last dialog's label
@@ -2781,6 +3002,7 @@ function setMoSize(size) {
   if (MO_SIZES.indexOf(size) >= 0) bx.classList.add('mo-' + size);
 }
 function closeMo() {
+  _moDirty = false;
   document.getElementById('mo').classList.remove('on');
   if (typeof prodCopyClose === 'function') prodCopyClose();
   if (window._moReset) window._moReset();
@@ -2792,9 +3014,23 @@ function closeMo() {
 }
 /* Back to the control that opened the dialog. A control that is gone or hidden (an item of the name menu closes its menu when pressed, a list row was redrawn)
    cannot take the focus: use the button of the menu it was in, else the page content, instead of dropping the keyboard user at the top of the page. */
+/* the opener may be drawn again while the window is open (the page redraws): it is found again by its id, else by its name on the page */
+function _openerKey(el) {
+  if (!el || el === document.body || !el.getAttribute) return null;
+  return { id: el.id || '', tag: el.tagName, label: String(el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) };
+}
+function _findOpener(k) {
+  if (!k) return null;
+  var el = k.id ? document.getElementById(k.id) : null;
+  if (!el && k.label) el = Array.prototype.filter.call(document.querySelectorAll('#cnt ' + k.tag.toLowerCase()), function (c) { return String(c.getAttribute('aria-label') || c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) === k.label && c.getClientRects().length > 0; })[0] || null;
+  return el;
+}
+var _moTriggerKey = null;
 function _focusAfterDialog(t) {
   try {
     if (t && document.body.contains(t) && t.getClientRects().length > 0 && typeof t.focus === 'function') { t.focus(); return; }
+    var again = _findOpener(_moTriggerKey); _moTriggerKey = null;
+    if (again && again.focus) { again.focus(); return; }
     var host = t && t.closest ? t.closest('#user-menu, #co-dd, #help-menu, #recent-dd') : null;
     var map = { 'user-menu': '.hd-user-chip', 'co-dd': '.hd-company-chip', 'help-menu': '#sftr-help-btn', 'recent-dd': '.hd-btn[aria-haspopup]' };
     var alt = host && map[host.id] ? document.querySelector(map[host.id]) : null;
@@ -2804,7 +3040,22 @@ function _focusAfterDialog(t) {
     if (document.activeElement === document.body || !document.activeElement) { var firstCtl = document.querySelector('#cnt button, #cnt a[href], #cnt input, #cnt select'); if (firstCtl && firstCtl.getClientRects().length) firstCtl.focus({preventScroll: true}); }
   } catch (e) { /* focus is a convenience: the dialog is closed either way */ }
 }
-function _closeMo(e) { if (e.target === document.getElementById('mo')) closeMo(); }
+function _closeMo(e) { if (e.target === document.getElementById('mo')) moDismiss(); }
+/* A person closes a form window (Esc, X, a click outside, Cancel): if something was typed or changed in it, ask first (Keep editing is the default).
+   A window with nothing to save, or with nothing changed, closes at once. Code that closes the window after a save still calls closeMo() directly. */
+var _moDirty = false;
+function _moWatch() {
+  var b = document.getElementById('mo-b'); if (!b || b._dirtyW || !b.addEventListener) return;
+  b._dirtyW = 1;
+  ['input', 'change'].forEach(function (ev) { b.addEventListener(ev, function (e) { var t = e.target; if (t && t.closest && t.closest('[data-nodirty]')) return; _moDirty = true; }); });
+}
+function moDismiss() {
+  if (_moOk && _moDirty && typeof askConfirm === 'function' && !(typeof askOpen === 'function' && askOpen())) {
+    askConfirm('You changed something in this window and have not saved it.', { title: 'Discard changes?', okLabel: 'Discard changes', cancelLabel: 'Keep editing', danger: true }, function () { closeMo(); });
+    return;
+  }
+  closeMo();
+}
 function moOk() { if (_moOk) _moOk(); }
 
 /* ══════════════════════════════════════════════════════
@@ -2857,7 +3108,7 @@ var ML = {
   gstTypes: ['Regular','Composition','Unregistered','SEZ Unit','SEZ Developer','Consumer'],
   priorities: ['High','Medium','Low'],
   leadSources: ['Direct Inquiry','Reference / Referral','Exhibition / Trade Show','Online / Website','Social Media','Cold Call','Distributor Network','Agent / Broker','Government Tender','Other'],
-  docTypes: ['GST Certificate','PAN Card','Trade License','Shop Act License','MSME Certificate','IEC Code','Aadhar Card','Electricity Bill','Company Incorporation','Director Aadhar','Bank Statement','Cancelled Cheque','Agreement / Contract','Product Order','Other'],
+  docTypes: ['GST Certificate','PAN Card','Trade License','Shop Act License','MSME Certificate','IEC Code','Aadhaar Card','Electricity Bill','Company Incorporation','Director Aadhaar','Bank Statement','Cancelled Cheque','Agreement / Contract','Product Order','Other'],
   pricelistTypes: ['Standard','Wholesale','Retail','Distributor','Government / PSU','Special Project','Seasonal Offer'],
   ratings: ['A+','A','B+','B','C'],
   currencies: ['INR ₹','USD $','EUR €','AED د.إ'],
@@ -2888,24 +3139,28 @@ function _rAppSettings() {
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
       _srow('Auto-save interval', 'How often to auto-save your draft quote (seconds). Kept in this browser only.',
         '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> s')) +
-    settingsCard('Quote defaults', 'Applied to every new quote',
+    settingsCard('Tax and discount defaults', 'Applied to every new quote',
       _srow('GST rate %', 'GST percentage used on quotes when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
-        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" aria-label="GST rate in percent" onchange="coNumDone(this)" oninput="syncCOFromForm()"> %') +
+        '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" aria-label="GST rate in percent" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> %') +
       _srow('Default discount %', 'Pre-fill discount percentage on all new quotes',
-        '<input type="number" id="co-default-disc" min="0" max="50" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" aria-label="Default discount in percent" onchange="coNumDone(this)" oninput="syncCOFromForm()"> %')) +
+        '<input type="number" id="co-default-disc" min="0" max="100" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" aria-label="Default discount in percent" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> %') +
+      _srow('More quote defaults', 'Margin, quote number prefix, payment terms, delivery, validity, the default note and "GST is ticked by default" are set in Company Profile (Quote defaults).',
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="go(\'profile\')">Open Company Profile</button>')) +
     settingsCard('Display and formatting', 'How data is displayed throughout the app',
-      _srow('Date format', 'Format used on screens, quotes and prints (exports keep the ISO date). Kept in this browser only.',
+      _srow('Date format', 'The date is shown this way on screens, quotes and prints. Exports always use YYYY-MM-DD. Kept in this browser only.',
         _ssel('co-date-fmt', CO.dateFormat||'DD/MM/YYYY', [
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
           ['MM/DD/YYYY','MM/DD/YYYY (US)'],
           ['YYYY-MM-DD','YYYY-MM-DD (ISO)']
         ], 'Date format')) +
-      _srow('Message time', 'How long notification messages stay visible. Kept in this browser only.',
+      _srow('How long messages stay', 'How long a pop-up message stays on screen. Kept in this browser only.',
         _ssel('co-toast-dur', CO.toastDuration||3000, [
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
-        ], 'Message time'))) +
+        ], 'How long messages stay'))) +
     lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
-    '<details class="adv"><summary class="btn btn-secondary">Advanced: export, backup and import</summary>' +
+    '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:20px 0 4px">Backup, export and import</h2>' +
+    '<div class="tx-sm tx-m mb3">Download a copy of your data, export lists to CSV, and load products from CSV.</div>' +
+    '<details class="adv" id="set-backup" open><summary class="btn btn-secondary">Backup, export and import</summary>' +
     settingsCard('Export', 'CSV and report export preferences',
       _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format. Kept in this browser only.',
         _ssel('co-csv-sep', CO.csvSep||',', [
@@ -2952,8 +3207,12 @@ function rProfile() {
     '<div class="flex ic jb mb4 wrap g3">'+
       '<div>'+
         '<h2 class="page-title">Company Profile</h2>'+
-        '<div class="tx-sm tx-m">Used on all quotations and print headers</div>'+
         '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
+      '</div>'+
+      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
+    '</div>'+
+    '<div class="mb4">'+                              /* what the page is for and how complete it is sit under the sticky Save strip, not in it */
+      '<div class="tx-sm tx-m">Used on all quotations and print headers</div>'+
         '<div class="flex ic g2 mt1">'+
           Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
             var miss=[['company name',CO.name],['address',CO.address],['phone',CO.phone],['GSTIN',CO.gstin],['bank details',CO.bank||CO.bankName],['logo',CO.logoData],['email',CO.email],['UPI ID',CO.upi]]
@@ -2963,8 +3222,6 @@ function rProfile() {
               '<span class="tx-xs tx-m">'+pct+'% profile complete'+(miss.length?'. Missing: '+miss.join(', '):'')+'</span>';
           })())+
         '</div>'+
-      '</div>'+
-      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
     '</div>'+
 
     '<div class="profile-grid gr2">'+
@@ -2988,11 +3245,11 @@ function rProfile() {
 
         _card('Bank &amp; Payment',
             pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
-            pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. A/C 12345678901234')+
+            pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
             pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
             pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi'))+
 
-        _card('Quotation Defaults',
+        _card('Quote defaults',
             '<div class="gr2 g2 prefix-grid">'+
               pFld('Default Margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
               pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
@@ -3104,16 +3361,24 @@ function syncCOFromForm() {
          'co-terms':'termsDefault','co-del':'deliveryDefault',
          'co-note':'noteDefault'};
   // numeric fields: an empty or invalid entry never changes the saved value (and never turns into a default)
-  var num={'co-mgnd':['marginDefault',0,99],'co-gst-rate':['gstRate',0,100],'co-default-disc':['defaultDisc',0,100],'co-autosave':['autoSaveInt',30,600],'co-val-days':['_validityDays',1,3650],'co-maxdisc':['maxDiscountPctUser',0,100]};
+  var num={'co-mgnd':['marginDefault',0,99,'Default margin'],'co-gst-rate':['gstRate',0,100,'GST rate'],'co-default-disc':['defaultDisc',0,100,'Default discount'],'co-autosave':['autoSaveInt',30,600,'Auto-save interval'],'co-val-days':['_validityDays',1,3650,'Quote validity'],'co-maxdisc':['maxDiscountPctUser',0,100,'Discount limit for users']};
   var intervalChanged=false;
+  /* while a key is being typed (input event) nothing is clamped, rewritten or announced: a half-typed 9 on the way to 90 is not an error.
+     Out of range or empty, the saved value stays as it was. The change event / Save applies the limit once, shows it in the box and says it once. */
+  var _ev=(typeof event!=='undefined'&&event)?event:null, typing=!!(_ev&&_ev.type==='input');
   Object.keys(num).forEach(function(id){
     var el=document.getElementById(id); if(!el) return;
+    var raw=String(el.value==null?'':el.value).trim();
     var v=SU.parsePrice(el.value);
+    if(raw===''){ el.classList.remove('is-invalid'); return; }          // empty = nothing typed: the saved value stays, the box is not red
     if(v===null||isNaN(v)){ el.classList.add('is-invalid'); return; }
     el.classList.remove('is-invalid');
     var spec=num[id], c=Math.max(spec[1],Math.min(spec[2],v));
-    /* say it and show it. Not for a value below a positive minimum: that would rewrite the box while somebody is still typing */
-    if(v>spec[2]||v<0){ el.value=c; toast('Allowed: '+spec[1]+' to '+spec[2]+'. '+c+' was entered instead of '+v+'.',5000,'warning'); }
+    if(typing && c!==v) return;
+    if(c!==v){
+      el.value=c;
+      toast(v>spec[2] ? spec[3]+' cannot be above '+spec[2]+'; kept '+c+'.' : spec[3]+' cannot be below '+spec[1]+'; kept '+c+'.',5000,'warning');
+    }
     if(spec[0]==='_validityDays'){ CO.validityDefault=Math.round(c)+' Days'; if(_serverMode()) CO.validityDays=Math.round(c); }
     else { if(spec[0]==='autoSaveInt' && CO.autoSaveInt!==c) intervalChanged=true; CO[spec[0]]=c; }
   });
@@ -3132,10 +3397,62 @@ function syncCOFromForm() {
 
 function _setSaveState(text) { var s = document.getElementById('set-save'); if (s) s.textContent = text; }
 
+/* Company Profile: light checks of what was typed, ALL in one pass (the server checks again). Empty is fine except the company name.
+   Returns [{el, msg}] in page order; only boxes that are on the page are looked at. */
+function coCheckProfile() {
+  var bad = [], el, v;
+  function box(id) { var e = document.getElementById(id); return e && e.value != null ? e : null; }
+  function val(e) { return String(e.value).trim(); }
+  function add(e, msg) { bad.push({ el: e, msg: msg }); }
+  if ((el = box('co-name'))) { v = val(el).replace(/\s+/g, ' '); if (!v) add(el, 'Company name is required.'); else if (v.length > 80) add(el, 'Company name can have at most 80 characters (it has ' + v.length + ').'); else if (/[<>"]/.test(v)) add(el, 'The name cannot contain < > or ".'); }      // the same rule as Add Company
+  if ((el = box('co-tag')) && (v = val(el)) && /[<>"]/.test(v)) add(el, 'The tagline cannot contain < > or ".');
+  if ((el = box('co-gst')) && (v = val(el)) && !SU.checkGSTIN(v)) add(el, 'GSTIN should be 15 characters, for example 24AAAAA0000A1Z5.');
+  if ((el = box('co-ph')) && (v = val(el)) && !SU.checkPhone(v)) add(el, 'Phone should have 10 to 13 digits.');
+  if ((el = box('co-em')) && (v = val(el)) && !SU.checkEmail(v)) add(el, 'That does not look like an email address (name@company.com).');
+  if ((el = box('co-web')) && (v = val(el))) {
+    var host = v.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, '').split(/[\/?#:]/)[0];
+    if (/\s/.test(v) || !/^[^\s.]+(\.[^\s.]+)+$/.test(host)) add(el, 'That does not look like a website address (for example www.example.com).');
+  }
+  if ((el = box('co-bank')) && (v = val(el)) && !/^\d{6,20}$/.test(v.replace(/[\s-]/g, ''))) add(el, 'Account number should be 6 to 20 digits.');
+  if ((el = box('co-ifsc')) && (v = val(el)) && !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(v)) add(el, 'IFSC should be 4 letters, a zero and 6 letters or digits, for example HDFC0001234.');
+  if ((el = box('co-upi')) && (v = val(el)) && !/^[^\s@]+@[^\s@]+$/.test(v)) add(el, 'UPI ID should have one @ in it, for example 9999999999@upi.');
+  if ((el = box('co-pan')) && (v = val(el)) && !SU.checkPAN(v)) add(el, 'PAN should be 10 characters, for example AAAAA0000A.');
+  if ((el = box('co-pin')) && (v = val(el)) && !/^\d{6}$/.test(v)) add(el, 'PIN code should be 6 digits.');
+  [['co-qpfx', 'Quote prefix'], ['co-popfx', 'Product order prefix']].forEach(function (p) {
+    if (!(el = box(p[0]))) return;
+    v = val(el);
+    var ok = (_serverMode() && typeof MastersSrv !== 'undefined') ? MastersSrv.prefixOk(v) : /^[A-Za-z0-9-]{1,8}$/.test(v);
+    if (!ok && (v || p[0] === 'co-qpfx')) add(el, p[1] + ': 1 to 8 letters or digits, a hyphen only inside (for example Q or MS-A).');
+  });
+  [['co-mgnd', 'Default margin', 0, 99], ['co-val-days', 'Quote validity', 1, 3650], ['co-maxdisc', 'Discount limit for users', 0, 100]].forEach(function (n) {
+    if (!(el = box(n[0]))) return;
+    v = val(el);
+    if (v !== '' && (SU.parsePrice(v) === null || isNaN(SU.parsePrice(v)))) add(el, n[1] + ' should be a number from ' + n[2] + ' to ' + n[3] + '.');
+  });
+  bad.sort(function (a, b) { return a.el.compareDocumentPosition ? (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1) : 0; });
+  return bad;
+}
+/* a red line under each bad box (read by screen readers), the first bad box gets the cursor; typing in a box clears its own line */
+function coShowProblems(bad) {
+  var root = document.querySelector('.profile-wrap') || document;
+  if (typeof _fieldsReset === 'function') _fieldsReset(root);
+  bad.forEach(function (b) {
+    var e = b.el, host = e.parentNode, id = 'co-err-' + e.id, d = document.createElement('div');
+    d.className = 'field-err'; d.id = id; d.setAttribute('role', 'alert'); d.setAttribute('data-fe', '1'); d.textContent = b.msg;
+    if (host) host.appendChild(d);
+    e.classList.add('is-invalid'); e.setAttribute('aria-invalid', 'true'); e.setAttribute('aria-describedby', id); e._feId = id;
+    if (!e._coInv) { e._coInv = true; e.addEventListener('input', function () { if (typeof _fieldGood === 'function') _fieldGood(e); }); }
+  });
+  var first = bad[0] && bad[0].el;
+  if (first) { try { first.scrollIntoView({ block: 'center' }); first.focus(); } catch (e) { /* the red lines are the message */ } }
+}
 function saveCoProfile(){
   if(!_userCan('edit_profile')){toast('Only an admin can change the company profile.','warning');return;}
   if(PAGE!=='profile'){toast('Go to Company Profile to save.','warning');return;}
   syncCOFromForm();
+  var _bad=coCheckProfile();
+  if(_bad.length){ coShowProblems(_bad); toast('Nothing was saved. '+(_bad.length===1?'One box needs':_bad.length+' boxes need')+' attention: see the red '+(_bad.length===1?'line':'lines')+'.','warning'); return; }
+  if(typeof _fieldsReset==='function') _fieldsReset(document.querySelector('.profile-wrap')||document);
   var _nm=String(CO.name||'').trim().replace(/\s+/g,' ');
   if(!_nm){toast('Company name is required.','warning');return;}
   if(_nm.length>80){toast('Company name can have at most 80 characters (it has '+_nm.length+').','warning');return;}
@@ -3175,7 +3492,7 @@ function saveCoProfile(){
 
 function refreshProfileStatus() {
   if (_coUnsaved) { _showCoUnsaved(); return; }
-  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.profileStatus('Loaded from the server'); return; }
+  if (_serverMode() && typeof MastersSrv!=='undefined') { MastersSrv.profileStatus('Saved'); return; }
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
@@ -3188,8 +3505,8 @@ function coHeaderPreview() {
   var logoHtml = _logoImg('preview');
   var pos = CO.logoPos;
   var nameBlock = '<div class="hp-name">'+esc(CO.name)+'</div>' +
-    '<div class="hp-sub">'+esc(CO.tagline)+'</div>' +
-    '<div class="hp-sub">'+esc(CO.phone)+' &nbsp;&middot;&nbsp; '+esc(CO.website)+'</div>';
+    (String(CO.tagline||'').trim() ? '<div class="hp-sub">'+esc(CO.tagline)+'</div>' : '') +
+    (function(){ var parts=[CO.phone,CO.website].filter(function(x){return String(x||'').trim();}).map(function(x){return esc(x);}); return parts.length ? '<div class="hp-sub">'+parts.join(' &nbsp;&middot;&nbsp; ')+'</div>' : ''; })();      /* no lone dot when a part is empty */
   if (pos === 'right') {
     return '<div class="hp-row hp-between">'+nameBlock+logoHtml+'</div>';
   } else if (pos === 'center') {
@@ -3338,6 +3655,8 @@ function renameBOM(idx,name){
   // Update the BOM tab label immediately without full re-render
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
+  /* every other place that shows this name (the BOM name box of step 2, the box of step 1) follows at once, except the box being typed in */
+  if (idx === BLD.activeBom) Array.prototype.forEach.call(document.querySelectorAll('input.bom-name-in'), function (n) { if (n !== document.activeElement) n.value = name; });
   autoSaveSchedule();
 }
 /* show the value that is really used in the box being edited (it keeps focus until the change event is done) */
@@ -3379,10 +3698,15 @@ function setBomMargin(idx,val){
   bldSnapDebounced('Set BOM margin');
   if(BLD.boms[idx]){
     var blank=(val===''||val===null||val===undefined||isNaN(+val));
+    if(blank && String(val==null?'':val).trim()!==''){           // letters: the margin stays as it was
+      var s2k=document.getElementById('s2-bom-mk'), oldMk=BLD.boms[idx].margin; if(s2k) s2k.value=(oldMk===null||oldMk===undefined)?'':oldMk;
+      toast('BOM margin must be from 0 to 100%. The margin was not changed.','warning'); return;
+    }
+    if(blank) toast('BOM margin cleared: it follows the quote margin.','info');
     var n=blank?null:Math.max(0,Math.min(100,+val));
     if(n!==null&&_serverMode()) n=round2(n);
     BLD.boms[idx].margin=n;
-    if(!blank&&n!==+val){ _showClamped(n); toast('BOM margin is limited to 0-100%','warning'); }
+    if(!blank&&n!==+val){ _showClamped(n); toast(round2(+val)===n||(+val>0&&+val<100)?'Margin rounded to '+n+'%.':'BOM margin must be from 0 to 100%. It was set to '+n+'%.','warning'); }
     var s2Mk=document.getElementById('s2-bom-mk');              // the box must show what is used, also after Tab/click moved the focus (QA-2)
     if(s2Mk&&idx===BLD.activeBom&&!blank&&+s2Mk.value!==n) s2Mk.value=n;
   }
@@ -3394,7 +3718,12 @@ function setBomQty(idx, val, fromInput) {
   if (fromInput && (val === '' || isNaN(+val) || +val < 1)) return;   /* wait until a valid number is typed */
   var _bqMax = _serverMode() ? 10000 : QTY_MAX;
   var newQty = Math.min(_bqMax, Math.max(1, Math.round(+val) || 1));
-  if (!fromInput && +val !== newQty) { _showClamped(newQty); if (+val > _bqMax) toast('Maximum number of boxes is ' + fmt(_bqMax), 'warning'); }
+  if (!fromInput && +val !== newQty) {
+    _showClamped(newQty);
+    if (+val > _bqMax) toast('Maximum number of boxes is ' + fmt(_bqMax) + '. It was set to ' + fmt(_bqMax) + '.', 'warning');
+    else if (!(+val >= 1)) toast('Number of boxes must be at least 1. It was set to 1.', 'warning');
+    else toast('Number of boxes must be a whole number. ' + val + ' was rounded to ' + newQty + '.', 'warning');
+  }
   bldSnapDebounced('Set BOM qty');
   BLD.boms[idx].qty = newQty;
   // Sync the DOM input value so +/- buttons show correct number (not while typing)
@@ -3529,7 +3858,7 @@ function bomTabsHtml(){
     var isAct=i===BLD.activeBom;
     return '<div class="bom-tab'+(isAct?' on':'')+'" role="presentation" data-bom-idx="'+i+'">'+
       '<button type="button" class="bom-tab-btn" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
-        '<span class="bom-tab-name">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmt(cost)+'</span>':'')+
+        '<span class="bom-tab-name">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmtm(cost)+'</span>':'')+
       '</button>'+
       (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">'+svgIcon('x',14)+'</button>':'')+
     '</div>';
@@ -3604,7 +3933,7 @@ function showBomBreakdown(tmplId) {
   var t = gBom(tmplId); if (!t) return;
   if (!_userCan('view_cost')) { toast('Cost details are visible to admin and manager only', 'warning'); return; }
   openMo(
-    'Cost Breakdown \u2014 '+t.n,   // dialog title is set with textContent: no esc() here
+    'Cost breakdown \u2014 '+t.n,   // dialog title is set with textContent: no esc() here
     '<div class="tx-sm tx-m mb3">'+esc(t.specs)+'</div>'+
     bomCostBreakdown(t, BLD.margin),
     null
@@ -3617,7 +3946,7 @@ function showBomBreakdownForQuote(bomIdx) {
   if (!_userCan('view_cost')) { toast('Cost details are visible to admin and manager only', 'warning'); return; }
   var mgn = (bom.margin!==null&&bom.margin!==undefined) ? bom.margin : BLD.margin;
   openMo(
-    'Cost Breakdown \u2014 '+bom.name,   // dialog title is set with textContent: no esc() here
+    'Cost breakdown \u2014 '+bom.name,   // dialog title is set with textContent: no esc() here
     bomCostBreakdown(bom, mgn),
     null
   );
@@ -3660,11 +3989,11 @@ function custPickerHTML() {
   return '<div class="o_card mb3 s1-start">' + '<div class="s1-start-cust">'
     + '<label class="form-label mb2" for="s1-cust">Customer</label>'
     + '<div class="flex ic g2">'
-      + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="120" placeholder="Type a name or choose an existing customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
+      + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="200" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
       + '<datalist id="s1-cust-dl">' + opts + '</datalist>'
       + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
     + '</div>'
-    + '<div class="tx-xs tx-m mt2" id="s1-cust-link">' + esc(_custLinkText()) + '</div>'
+    + '<div class="tx-xs tx-m mt2 s1-cust-link" id="s1-cust-link" aria-live="polite">' + esc(_custLinkText()) + '</div>'
     + '</div>'
     + (_userCan('view_cost') ? '<div class="s1-start-mg"><label class="form-label mb2" for="s1-margin">Margin % (on cost)</label>'
       + '<input type="number" id="s1-margin" min="0" max="100" step="any" value="' + Safe.num(BLD.margin, 0) + '" onchange="setQuoteMargin(this.value)"></div>' : '')
@@ -3675,9 +4004,14 @@ function custPickerHTML() {
 function setQuoteMargin(val) {
   bldSnapDebounced('Set margin');
   var blank = (val === '' || val === null || val === undefined || isNaN(+val));
-  var n = blank ? coMarkupDefault() : Math.max(0, Math.min(100, +val));
+  if (blank) {                                             // empty or not a number: the margin stays as it was, and the box and the message say so
+    var keep = +BLD.margin || 0, kb = document.getElementById('s1-margin'); if (kb) kb.value = keep;
+    toast('Margin must be from 0 to 100%. The margin was not changed.', 'warning'); return;
+  }
+  var n = Math.max(0, Math.min(100, +val));
+  if (n !== +val) toast('Margin must be from 0 to 100%. It was set to ' + n + '%.', 'warning');
+  else if (round2(n) !== n) { toast('Margin rounded to ' + round2(n) + '%.', 'info'); n = round2(n); }
   if (_serverMode()) n = round2(n);
-  if (!blank && n !== +val) toast('Quote margin is limited to 0-100%', 'warning');
   BLD.margin = n;
   (BLD.boms || []).forEach(function (b) { b.margin = null; });
   var el = document.getElementById('s1-margin'); if (el && +el.value !== n) el.value = n;
@@ -3706,12 +4040,18 @@ function ieSave() {
 }
 function ieKey(e) {
   if (e.key === 'Enter') { e.preventDefault(); ieSave(); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ieCancel(); }
+  else if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation();
+    var host = _ie && _ie.box; ieCancel();
+    var back = host && host.querySelector('button, a[href]'); if (back && back.focus) back.focus();      // the Change button is back: the cursor goes there, not to the page
+  }
 }
 function _rebuildHere() {
   var c = document.getElementById('cnt'), y = c ? c.scrollTop : 0;
+  var _a = document.activeElement, inCust = !!(_a && _a.closest && _a.closest('#cust-box'));      // Done / Enter in the customer box
   go('build');
   c = document.getElementById('cnt'); if (c) c.scrollTop = y;
+  if (inCust) { var cb = document.querySelector('#cust-box button'); if (cb && cb.focus) cb.focus(); }      // back on its Change button, not the top of the page
 }
 function marginEdit(sfx) {
   ieOpen('mg-box' + (sfx || ''), 'Margin % (on cost)', numOr(BLD.margin, 0), function (val) {
@@ -3750,9 +4090,9 @@ function resetRowSell(id) {
 function onRowMargin(id, val) {
   var it = (activeBOM().items || []).filter(function (x) { return x.id === id; })[0]; if (!it) return;
   var raw = String(val === null || val === undefined ? '' : val).trim();
-  if (raw === '') { resetRowSell(id); return; }
+  if (raw === '') { resetRowSell(id); toast('Row margin cleared: it follows the quote margin.', 'info'); return; }
   var mk = round2(+raw);
-  if (!isFinite(mk) || mk < 0 || mk > 1000) { toast('Row margin % must be from 0 to 1000', 'warning'); _rebuildHere(); return; }
+  if (!isFinite(mk) || mk < 0 || mk > 1000) { toast('Row margin must be from 0 to 1000%. The margin was not changed.', 'warning'); _rebuildHere(); return; }
   if (it.mr === mk) return;
   bldSnap('Set row margin');
   it.mr = mk; delete it.mrClear;
@@ -3773,9 +4113,9 @@ function custEdit() {
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
-  box.innerHTML = Safe.raw('<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="120" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" onkeydown="custKey(event)">'
+  box.innerHTML = Safe.raw('<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="200" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" onkeydown="custKey(event)">'
     + '<datalist id="b-cust-dl">' + opts + '</datalist>'
-    + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New</button>'
+    + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
     + '<button type="button" class="btn btn-primary" onclick="_rebuildHere()">Done</button>');
   var i = document.getElementById('b-cust'); if (i && i.focus) i.focus();
 }
@@ -3803,7 +4143,9 @@ function custNewFromWizard() {
     BLD.customer = nc.name; BLD.customerId = String(nc.id);
     if (!String(BLD.project || '').trim() && nc.firm) BLD.project = nc.firm;
     if (!String(BLD.site || '').trim() && nc.city) BLD.site = nc.city;
-    return origGo('build');
+    var _r = origGo('build');
+    var _fb = document.querySelector('#cnt button[onclick="custNewFromWizard()"], #cust-box button'); if (_fb && _fb.focus) _fb.focus();      // the page was drawn again: keyboard back on the customer control
+    return _r;
   };
   openAddCustomer();
 }
@@ -3828,7 +4170,16 @@ function rStep1(){
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="openBomBuilder(null)">+ New BOM</button>':'')+'</div>';
 
   var noMatch=_tQ&&!_boms.length;
-  var cardsHtml=noMatch?
+  var allHidden=!_tQ&&!_btag2&&!_boms.length&&DB.boms.length>0&&DB.boms.every(function(t){return t._active===false;});
+  var noneYet=!DB.boms.length;                          // a new company: nothing to pick from yet, so say what to do
+  var cardsHtml=noneYet?
+    '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No BOM templates yet</div>'+
+    '<div class="o_nocontent_help">A BOM template is a ready list of components that you add to a quote in one click. Add products and brands in Master Table first, then save a template. You can also add an empty BOM to this quote and fill it row by row.</div>'+
+    (_userCan('edit_masters')?'<div class="flex g2 jc mt3"><button type="button" class="btn btn-secondary" onclick="openMasterTable()">Open Master Table</button><button type="button" class="btn btn-secondary" onclick="openBomTemplates()">Open BOM Templates</button></div>':'<div class="o_nocontent_help mt2">Ask an administrator or a manager to add them.</div>')+'</div>':
+    allHidden?
+    '<div class="o_card"><div class="fw6">All templates are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Templates.</div>'+
+    (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Templates</button>':'')+'</div>':
+    noMatch?
     '<div class="o_card"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
     cats.map(function(cat){
@@ -3847,11 +4198,11 @@ function rStep1(){
           '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
           '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
           '<div class="tc-spec">'+esc(t.specs)+'</div>'+
-          (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmt(cost)+' cost</div>':'')+
+          (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' cost</div>':'')+
           '<div class="tc-actions">'+
             '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to Quote')+'</button>'+
             '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
-            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'">Cost</button>':'')+
+            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+t.n)+'">Cost</button>':'')+
           '</div>'+
         '</div>';
       }).join('')+
@@ -3867,7 +4218,7 @@ function rStep1(){
     BLD.boms.map(function(b,i){
       return '<div class="ad-row">'+
         '<span class="ad-num">'+(i+1)+'</span>'+
-        '<input class="ad-name" value="'+esc(b.name)+'" title="'+esc(b.name)+'" oninput="BLD.boms['+i+'].name=this.value;this.title=this.value;autoSaveSchedule()">'+
+        '<input class="ad-name" value="'+esc(b.name)+'" title="'+esc(b.name)+'" oninput="renameBOM('+i+',this.value);this.title=this.value">'+
         '<span class="ad-meta">'+(b.items||[]).length+((b.items||[]).length===1?' item':' items')+'</span>'+
         '<span class="ad-sep">Qty</span>'+
         '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
@@ -3876,7 +4227,7 @@ function rStep1(){
     }).join('')+
     '</div>'+
     '<div class="ad-actions">'+
-      '<button type="button" onclick="'+(BLD.boms.length?'':'addBOM();')+'BLD.step=2;go(\'build\')" class="btn btn-primary grow">'+(BLD.boms.length>0?'Configure BOMs':'Add Custom BOM')+'</button>'+
+      '<button type="button" onclick="'+(BLD.boms.length?'':'addBOM();')+'BLD.step=2;go(\'build\')" class="btn '+(BLD.step>=4?'btn-secondary':'btn-primary')+' grow">'+(BLD.boms.length>0?'Configure BOM':'Add empty BOM')+'</button>'+
       (BLD.boms.length?'<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">+ Empty BOM</button>':'')+
     '</div>'+
   '</div>';
@@ -3973,10 +4324,12 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   if(!BLD.boms||!BLD.boms.length){
     return '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
-      '<div class="o_nocontent_help">Go back to <b>Step 1</b> to add standard templates,<br>or start a custom BOM from scratch.</div>'+
+      (DB.boms.some(function(t){return t._active!==false;})
+        ? '<div class="o_nocontent_help">Go back to <b>Step 1</b> to add a BOM template,<br>or add an empty BOM and fill it row by row.</div>'
+        : '<div class="o_nocontent_help">There are no BOM templates yet,<br>so add an empty BOM and fill it row by row.</div>')+
       '<div class="flex g2 jc mt3">'+
-        '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>'+
-        '<button type="button" onclick="addBOM()" class="btn btn-secondary">+ Add Custom BOM</button>'+
+        (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>':'')+
+        '<button type="button" onclick="addBOM()" class="btn btn-secondary">+ Add empty BOM</button>'+
       '</div>'+
     '</div>';
   }
@@ -4010,24 +4363,24 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
-      '<td><select class="bom-sel-prod" title="'+esc(prod?prod.n:(r.pid||'Select product'))+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+
+      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?prod.n:(r.pid||'Select product'))+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+
         '<div class="bom-spec" title="'+(prod?esc(prod.spec):'')+'">'+(prod?esc(prod.spec):'')+'</div></td>'+
-      '<td><select id="bbr'+Safe.num(r.id,0)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
-      '<td><input type="number" class="bom-qty-in" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><select id="bbr'+Safe.num(r.id,0)+'" aria-label="Brand, row '+(i+1)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
+      '<td><input type="number" class="bom-qty-in" aria-label="Quantity, row '+(i+1)+'" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
-        '<input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(r.rate,0):'')+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
+        '<input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(r.rate,0):'')+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" aria-label="Cost rate, row '+(i+1)+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
         (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to the Price List rate" aria-label="Reset the rate to the Price List rate">'+svgIcon('refresh',13)+'</button>':'')+
       '</div></td>'+
       '<td class="tx-r"><input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(iMgn,0):'')+'" id="bmg'+Safe.num(r.id,0)+'" class="bom-mg-in tx-r'+(r.mr!==null&&r.mr!==undefined?' cr':'')+'" aria-label="Margin % of this row" title="Margin % on cost for this product. Empty = the quote margin." onchange="onRowMargin('+Safe.num(r.id,0)+',this.value)"></td>':'')+
       '<td class="mono tx-r text-success bom-sell"'+(_userCan('view_cost')?'>'+sellCellHtml(r):' id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(r.sell))+'</td>'+
-      '<td><input class="bom-note-in" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><input class="bom-note-in" aria-label="Note, row '+(i+1)+'" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
       '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')" title="Remove row">'+svgIcon('trash',15)+'</button></td>'+
     '</tr>';
   }).join('');
 
   var allSumHtml=BLD.boms.length>1?
     '<div class="o_card mt3 card-tint">'+
-      '<div class="form-label mb2">All BOMs Combined</div>'+
+      '<div class="form-label mb2">Summary by BOM</div>'+
       '<table class="mini-tbl">'+
         '<thead><tr>'+
           '<th scope="col">BOM</th><th scope="col" class="tx-r">Items</th><th scope="col" class="tx-r">Qty</th>'+
@@ -4039,7 +4392,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           var isAct=i===BLD.activeBom;
           return '<tr class="mini-row'+(isAct?' on':'')+'" tabindex="0" role="link" onclick="switchBOM('+i+')">'+
             '<td class="'+(isAct?'fw6':'')+'">'+
-            esc(bs.bom.name)+' <button type="button" class="link-btn" aria-label="Cost breakdown" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()">'+svgIcon('chart',14)+'</button>'+
+            esc(bs.bom.name)+' <button type="button" class="link-btn" aria-label="'+esc('Cost breakdown of '+bs.bom.name)+'" title="Cost breakdown" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()">'+svgIcon('chart',14)+'</button>'+
             '</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bom.items.length,0)+'</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bomQty,1)+'</td>'+
@@ -4061,13 +4414,13 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     '<div>'+
       '<div class="o_card mb3">'+
         '<div class="gr3 g2 bld-hdr-grid" role="group" aria-label="Quotation details">'+
-          '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value"></div>'+
+          '<div><label class="form-label" for="b-qno">Quote No.</label><input id="b-qno" value="'+esc(BLD.qno)+'"'+_qnoAttrs()+' oninput="BLD.qno=this.value;_bldClearFieldErr(this)"></div>'+
           '<div><div class="bld-lbl"><label class="form-label" for="b-dt">Date</label>'+
-            '<span class="field-hint" id="b-dt-fmt"'+(typeof navigator!=='undefined'&&/^en-(IN|GB)/.test(navigator.language||'')?' hidden':'')+'>'+esc(fmtDate(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=fmtDate(this.value)">'+
+            '<span class="field-hint" id="b-dt-fmt" title="The date as it is printed on the quote">'+esc(_fmtDateLong(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=_fmtDateLong(this.value)">'+
           '</div>'+
           '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2" id="cust-box"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="custEdit()">Change</button></div></div>'+
-          '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
-          '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
+          '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" maxlength="200" placeholder="Short name for this quote" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
+          '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" maxlength="200" placeholder="Project or site name" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
       '</div>'+
       '<div class="o_card o_card_flush">'+
@@ -4075,7 +4428,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           bomTabsHtml()+
         '</div>'+
         '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from the Price List (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this box" aria-label="Clear all rows of this box">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from the Price List (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
@@ -4098,7 +4451,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       allSumHtml+
     '</div>'+
     '<div class="sum">'+
-      '<div class="fw6 mb1">Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+' </div>'+
+      '<div class="fw6 mb1">Quote Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+'</div>'+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total cost</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs, before freight and GST)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="tx-m" id="gst-c-lbl">GST @ '+Safe.num(bldGstRate(),0)+'%</span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
@@ -4169,7 +4522,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
       '<td>'+
         '<div class="flex ic g2 wrap">'+
         '<span class="fw6">'+esc(bom.name)+'</span>'+(isActive?'<span class="badge badge-primary">Active</span>':'')+
-        (vc?'<button type="button" class="btn btn-secondary btn-sm" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="Cost breakdown">'+svgIcon('chart')+'Breakdown</button>':'')+
+        (vc?'<button type="button" class="btn btn-secondary btn-sm" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+bom.name)+'">'+svgIcon('chart')+'Cost breakdown</button>':'')+
         '</div>'+
       '</td>'+
       '<td class="tx-c tx-m">'+Safe.num(bom.items.length,0)+'</td>'+
@@ -4229,7 +4582,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '<div class="card-body">'+
           '<div class="mb3">'+
             '<span class="form-label">Site Address</span>'+
-            '<input id="s3-site" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
+            '<input id="s3-site" aria-label="Site address" maxlength="200" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
           '</div>'+
           '<div class="gr3 g3">'+
             '<div>'+
@@ -4258,7 +4611,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
     '<div class="flex col g4">'+
 
       '<div class="o_card o_card_flush">'+
-        '<div class="card-hdr"><div class="card-hdr-title">All BOMs Combined</div></div>'+
+        '<div class="card-hdr"><div class="card-hdr-title">Pricing by BOM</div></div>'+
         '<div class="tbl-x"><table class="s3-tbl">'+
           '<thead><tr>'+
             '<th scope="col">BOM</th>'+
@@ -4320,6 +4673,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
 /* Charges / discount setters: update the numbers only - never re-render rows or touch the focused input. */
 function setCharge(key, val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
+  if (commit && val !== '' && val !== null && +val < 0) toast((key === 'freight' ? 'Freight' : 'Other charges') + ' cannot be negative. It was set to 0.', 'warning');
   if (_serverMode()) n = Math.min(9999999999.99, round2(n));          // the database refuses more than 2 decimals
   if (BLD[key] !== n) bldSnapDebounced('Set ' + key);         // before the change, so Ctrl+Z brings back what was typed over; the change event after typing changes nothing and adds no step
   BLD[key] = n;
@@ -4334,6 +4688,12 @@ function setDiscount(val, commit) {
   var n = (val === '' || val === null || isNaN(+val)) ? 0 : Math.max(0, +val);
   var say = function (m) { if (typeof toast === 'function') toast(m, 5000, 'warning'); };
   var box = document.getElementById('s3-discount');
+  if (commit && val !== '' && val !== null && +val < 0) say('Discount cannot be negative. It was set to 0.');
+  /* an amount above the BOM subtotal would make the quote free or negative: refused with the figure */
+  if (BLD.discType === 'amount' && commit && n > 0) {
+    var _sub0 = calcQuoteTotals(BLD).subtotal;
+    if (n > _sub0) { n = _sub0; say('Discount cannot be more than the BOM subtotal (\u20b9' + fmtm(_sub0) + '). It was set to the subtotal.'); }
+  }
   /* a percent above 100 is a typing mistake (200 meant rupees): never turn it silently into 100% off */
   if (BLD.discType !== 'amount' && n > 100) {
     if (!commit) return;
@@ -4442,7 +4802,7 @@ function rStep4() {
     '<div class="s4-header">'+
       '<div class="flex ic jb wrap g3">'+
         '<div><div class="s4-co">'+esc(CO.name)+'</div>'+
-          '<div class="tx-sm tx-m">'+esc(CO.tagline)+' \u00b7 '+esc((CO.address||'').split(',')[0])+'</div></div>'+
+          (function(){ var sub=[CO.tagline,(CO.address||'').split(',')[0]].map(function(x){return String(x||'').trim();}).filter(Boolean).join(' \u00b7 '); return sub?'<div class="tx-sm tx-m">'+esc(sub)+'</div>':''; })()+'</div>'+
         '<div class="tx-r">'+
           '<div class="s4-doc">QUOTATION</div>'+
           '<div class="mono text-primary">'+esc(BLD.qno||'(new)')+'</div>'+
@@ -4465,7 +4825,7 @@ function rStep4() {
     '<div class="step-foot step-foot-card">'+
       '<button type="button" class="btn btn-secondary" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing &amp; Terms</button>'+
       (_userCan('quote')?'<span class="step-foot-grp"><button type="button" class="btn btn-secondary" onclick="printWithBOMSelector()">'+svgIcon('print')+'Print / PDF</button>'+
-      '<button type="button" class="btn btn-secondary" onclick="saveQuote()">'+svgIcon('save')+'Save quote</button></span>':'')+
+      '<button type="button" class="btn '+(BLD.step===4?'btn-primary':'btn-secondary')+'" onclick="saveQuote()">'+svgIcon('save')+'Save quote</button></span>':'')+
     '</div>'+
   '</div>';
 }
@@ -4497,7 +4857,7 @@ function pickBox(id, value, list, onset, label) {
 }
 function pickSet(sel, id) {
   var inp = document.getElementById(id); if (!inp) return;
-  if (sel.value === '__custom') { inp.hidden = false; inp.focus(); return; }
+  if (sel.value === '__custom') { inp.hidden = false; inp.focus(); if (inp.select) inp.select(); return; }      // typing replaces the old choice, it does not join it
   inp.hidden = true; inp.value = sel.value; inp.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
@@ -4661,7 +5021,7 @@ function updSum() {
   /* Step 2: the cost pill on every BOM tab and the cost-by-category panel follow the rows at once (they were drawn once and went stale) */
   var tabCost = document.querySelectorAll('.bom-tab-cost');
   for (var ti = 0; ti < tabCost.length && ti < BLD.boms.length; ti++) {
-    var tt = '\u20b9' + fmt(bomCostOf(BLD.boms[ti]));
+    var tt = '\u20b9' + fmtm(bomCostOf(BLD.boms[ti]));
     if (tabCost[ti].textContent !== tt) tabCost[ti].textContent = tt;
   }
   _wzReview();
@@ -4724,14 +5084,15 @@ function unfinishedRow(boms){
 }
 function addRow(){
   var _p0=DB.products[0], _b0=aB()[0];
-  if(!_p0){toast('Add a product in Masters first','warning');return;}
-  if(!_b0){toast('Add an active brand in Masters first','warning');return;}
-  bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];_b.items.push({id:uid(),pid:'',bid:'',qty:'',cr:null,rate:0,mr:null,note:''});go('build');}
+  if(!_p0){toastEMS('There are no products yet. Add products in Master Table first.','warning',6000,_userCan('edit_masters')?[{label:'Open Master Table',fn:function(){openMasterTable();}}]:undefined);return;}
+  if(!_b0){toastEMS('There is no active brand yet. Add a brand in Master Table first.','warning',6000,_userCan('edit_masters')?[{label:'Open Master Table',fn:function(){openMasterTable();}}]:undefined);return;}
+  bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];var _nr={id:uid(),pid:'',bid:'',qty:'',cr:null,rate:0,mr:null,note:''};_b.items.push(_nr);go('build');
+  var _ps=document.querySelector('#btr'+_nr.id+' select.bom-sel-prod'); if(_ps&&_ps.focus) _ps.focus();}      // the cursor goes to the new row's Product box
 function delRow(id){bldSnap('Delete row');var _b=activeBOM();_b.items=(_b.items||[]).filter(function(i){return i.id!==id;});go('build');}
 function clearBom(){
   var _b=activeBOM();
   if(!(_b.items||[]).length){_b.items=[];go('build');return;}
-  askConfirm('Clear all rows?', {title:'Clear BOM', okLabel:'Clear all rows', danger:true}, function(){ bldSnap('Clear BOM'); var b2=activeBOM(); b2.items=[]; go('build'); });
+  askConfirm('Clear all ' + _b.items.length + ' row' + (_b.items.length === 1 ? '' : 's') + (_b.name ? ' of "' + _b.name + '"' : '') + '?', {title:'Clear BOM', okLabel:'Clear all rows', danger:true}, function(){ bldSnap('Clear BOM'); var b2=activeBOM(); b2.items=[]; go('build'); });
 }
 function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('Select a brand','warning');return;}bldSnap('Batch brand');var _bb=activeBOM(),_bid=sel.value;_applyBrand(_bb,_bid);go('build');}
 function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
@@ -4746,7 +5107,12 @@ function onRate(id,val){
     autoSaveSchedule();
     return;
   }
-  val = Math.max(0, +raw);  // clamp: no negative rates
+  if (+raw < 0) {                                  // a negative rate is refused: the old rate stays and the box shows it again
+    if (re) re.value = effRate(it);
+    toast('Rate must be 0 or more. The rate was not changed.', 'warning'); return;
+  }
+  val = +raw;
+  if (val > 999999999.99) { val = 999999999.99; toast('Rate is limited to 9,99,99,999.99. It was set to the limit.', 'warning'); }
   if (_serverMode()) val = Math.min(999999999.99, round2(val));       // the database refuses more than 2 decimals
   if(it.cr!==val) bldSnapDebounced('Set rate');
   it.cr=val;
@@ -4776,10 +5142,15 @@ function _bldDirty() { return !!(BLD && BLD.boms) && _bldSig() !== _bldBase; }
 // true = go ahead (nothing to lose, or the user agreed to discard)
 // callback style: onYes runs once nothing is left to lose (at once when the estimate is clean, else after the dialog).
 // The return value is true when onYes has already run by the time this returns (clean estimate), false while the dialog is open or was declined.
+/* how the quote in the editor is named in a question: "Q-0006 (Sun Fields)" when it was saved before, else "The new quote" */
+function _bldName() {
+  if (BLD && BLD._origId && BLD.qno) return String(BLD.qno) + (BLD.customer ? ' (' + String(BLD.customer).slice(0, 40) + ')' : '');
+  return 'The new quote' + (BLD && BLD.customer ? ' for ' + String(BLD.customer).slice(0, 40) : '');
+}
 function _confirmDiscardBld(what, onYes, onNo) {
   var done = false;
   if (!_bldDirty()) { done = true; if (onYes) onYes(); return done; }
-  askConfirm('The current quote has unsaved changes.\n\nDiscard them and ' + what + '?', {title:'Unsaved changes', okLabel:'Discard changes', danger:true}, function(){
+  askConfirm(_bldName() + ' has unsaved changes.\n\nDiscard them and ' + what + '?', {title:'Unsaved changes', okLabel:'Discard changes', danger:true}, function(){
     done = true;
     autoSaveClear();                 // the autosaved draft belonged to the estimate that was just discarded
     if (onYes) onYes();
@@ -4883,7 +5254,7 @@ function _quoteViewHtml(q) {
       '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
       (viewCost?'<td class="td-num text-primary">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
   }).join('');
-  h += '<div class="fw6 mb2">Bill of materials</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
+  h += '<div class="fw6 mb2">BOMs in this quote</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
     '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Margin</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   // totals chain from the snapshot
   var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
@@ -4902,7 +5273,7 @@ function _quoteViewHtml(q) {
     h += '<div class="fw6 mb2">Product orders</div>';
     h += pos.length ? '<div class="mb4">'+pos.map(function(p){
       var prog = SalesUtils.purchaseProgress(p);
-      return '<div class="flex ic g2 wrap mb1"><span class="badge badge-secondary">'+Safe.num((p.items||[]).length,0)+' items</span>'+
+      return '<div class="flex ic g2 wrap mb1"><span class="badge badge-secondary">'+Safe.num((p.items||[]).length,0)+((p.items||[]).length===1?' item':' items')+'</span>'+
         '<span class="badge '+(p.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info')+'">'+esc(p.void?'Void':stLabel(prog.status))+'</span>'+Safe.raw(poBadges(p))+
         '<span class="tx-sm tx-m">'+esc(fmtDate(p.date)||'')+'</span></div>';
     }).join('')+'<button type="button" class="btn btn-secondary btn-sm mt1" data-id="'+esc(q.id)+'" onclick="viewQuotePurchase(this.dataset.id)">Open product orders</button></div>' : '<div class="tx-sm tx-m mb4">No product order.</div>';
@@ -4917,7 +5288,7 @@ function _quoteViewHtml(q) {
 }
 function viewQuotePurchase(qid) {
   var q = _byId(DB.quotes, qid); if (!q || !_needPage('purchase')) return;
-  purSearch = q.qno; purFilter = 'all'; purShowVoid = true;
+  purSearch = q.qno; purFilter = 'all'; purShowVoid = true; purFromQuote = q.qno;
   closeMo(); go('purchase');
 }
 function openQuoteView(id) {
@@ -4945,8 +5316,8 @@ function _quoteRecordBar(q) {
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
     ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
   var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
-    ? '<select class="lh-stage" aria-label="Stage" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Stage: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
-    : '<span class="lh-stage-ro">Stage: '+esc(stLabel(q.status))+'</span>';
+    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Stage: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
+    : '<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: '+esc(stLabel(q.status))+'</span>';
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
   return '<div class="rec-bar"><button type="button" class="btn btn-secondary" onclick="closeMo();newQuote()">New</button>' +
@@ -4974,7 +5345,8 @@ function editQ(id){
   if (!_canEditQuote(q)) { toast(q.status!=='draft' ? 'Your role can edit draft quotes only' : 'You can edit only the draft quotes you created', 'warning'); return; }
   /* a quote the customer may already hold: say so before it is changed (Clone keeps the old one as it is) */
   if ((q.status === 'sent' || q.status === 'won') && !_editWarned[q.id]) {
-    askConfirm(q.qno + ' is ' + q.status + ', so the customer may already hold it. Saving a change replaces what is stored here.\n\nTo keep the old quote as it is, use Clone and change the copy.', { title: 'Change a ' + q.status + ' quote?', okLabel: 'Change this quote' }, function () { _editWarned[q.id] = true; editQ(id); });
+    var _poE = (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; })[0];
+    askConfirm(q.qno + ' is ' + q.status + ', so the customer may already hold it. Nothing changes until you save. Saving a change replaces what is stored here.' + (_poE ? '\n\nIts product order' + (_poE.no ? ' ' + _poE.no : '') + ' is not changed by this edit.' : '') + '\n\nTo keep the old quote as it is, use Clone and change the copy.', { title: 'Open ' + q.qno + ' for editing?', okLabel: 'Open for editing', extra: { label: 'Print instead', run: function () { printQ(id); } } }, function () { _editWarned[q.id] = true; editQ(id); });
     return;
   }
   _confirmDiscardBld('open ' + q.qno, function(){
@@ -4986,6 +5358,7 @@ function editQ(id){
   });
 }
 function _openQuoteInBuilder(q){
+  _draftChecked = true;      // see _cloneInto
   undoReset();
   var qm=numOr(q.margin,coMarkupDefault());
   var boms=q.boms&&q.boms.length?JSON.parse(JSON.stringify(q.boms)):[Object.assign(newBomEntry(q.title),{items:JSON.parse(JSON.stringify(q.items||[])),margin:qm})];
@@ -5031,12 +5404,27 @@ function saveQuote(){
   }
   _saveQuoteStep2();
 }
+/* the hint about a missing customer comes AFTER a save that worked, never before an error */
+function _saveTip() { if (!BLD.customer || !String(BLD.customer).trim()) toast('Tip: add the customer name before you share the quote.', 3000); }
+/* a field the save refused: the toast says it, the box is marked, the message stays under it, and the cursor is there */
+function _bldFieldErr(id, msg) {
+  toast(msg, 4500, 'error');
+  var el = document.getElementById(id); if (!el) return;
+  _bldClearFieldErr(el);
+  el.classList.add('is-invalid'); el.setAttribute('aria-invalid', 'true');
+  var d = document.createElement('div'); d.className = 'field-err'; d.id = id + '-err'; d.textContent = msg;
+  if (el.parentNode) el.parentNode.appendChild(d);
+  el.setAttribute('aria-describedby', d.id);
+  try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
+}
+function _bldClearFieldErr(el) {
+  if (!el) return;
+  el.classList.remove('is-invalid'); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
+  var d = document.getElementById(el.id + '-err'); if (d && d.parentNode) d.parentNode.removeChild(d);
+}
 function _saveQuoteStep2(){
   if(!BLD.boms||!BLD.boms.some(function(b){return (b.items||[]).length>0;})) return;
-  if(!BLD.customer||!BLD.customer.trim()){
-    toast('Tip: add customer name before sharing', 3000);
-  }
-  if (_serverMode()) { SrvSales.saveQuote(); return; }       // the server numbers, prices, freezes and locks; the screen takes its answer
+  if (_serverMode()) { SrvSales.saveQuote().then(function (q) { if (q) _saveTip(); }); return; }       // the server numbers, prices, freezes and locks; the screen takes its answer
   _ensureCounters();
   if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { toast("This quote belongs to another company. Switch back to save it, or start a new quote.", 5000, "error"); return; }
   var old = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
@@ -5047,10 +5435,10 @@ function _saveQuoteStep2(){
 
   // number: required, and not used by any other quote
   var qno = String(BLD.qno || '').trim();
-  if (!qno) { toast('Enter a quote number', 'warning'); return; }
+  if (!qno) { _bldFieldErr('b-qno', 'Enter a quote number.'); return; }
   var clash = SalesUtils.findQuoteNoClash(DB.quotes, qno, old ? old.id : undefined);
   if (clash) {
-    if (old) { toast('Quote number ' + qno + ' is already used by another quote. Change the number and save again.', 4500, 'error'); return; }
+    if (old) { _bldFieldErr('b-qno', 'Quote number ' + qno + ' is already used by another quote. Change the number and save again.'); return; }
     var nxt = autoQno();
     askConfirm('Quote number ' + qno + ' already exists (' + (clash.customer || 'no customer') + ').\n\nSave this quote as ' + nxt + ' instead?', {title:'Quote number in use', okLabel:'Save as ' + nxt}, function(){
       BLD.qno = nxt; BLD._autoQno = nxt;
@@ -5115,6 +5503,7 @@ function _saveQuoteFinish(qno, old){
     _updateCounts();
     log('Quote saved: '+saved.qno+' — ₹'+fmtm(SalesUtils.quotePayable(saved)));
     toast(saved.qno+' saved — ₹'+fmtm(SalesUtils.quotePayable(saved)||0));
+    _saveTip();
     go('quotes');
   } catch(e) {
     console.error('saveQuote failed:', e);
@@ -5236,8 +5625,9 @@ function _printSelectorOpen(view) {
   }).join('');
 
   var body =
+    _profileGapLine() +
     '<div class="mb4"' + (n === 1 ? ' hidden' : '') + '>' +
-      '<div class="dlg-step">Step 1 \u2014 Select BOMs to Include</div>' +
+      '<div class="dlg-step">Step 1 \u2014 Select boxes to include</div>' +
       '<div class="flex col g2">' + bomRows + '</div>' +
       '<div class="flex g2 mt2">' +
         '<button type="button" class="btn btn-secondary" onclick="pSelAll(true)">Select all</button>' +
@@ -5523,7 +5913,7 @@ function _hasPrice(bid, pid) {
   if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) return SrvSales.sellRate(bid, pid) !== undefined;
   return DB.prices[bid+'_'+pid] !== undefined;
 }
-function _brandPriceTxt(bid, pid) { return _canViewCost() ? ' \u20b9' + _fmtPrice(DB.prices[bid+'_'+pid]) : ''; }
+function _brandPriceTxt(bid, pid) { return _canViewCost() ? ' \u20b9' + fmtm(DB.prices[bid+'_'+pid]) : ''; }
 
 // Add product_cats to DB if missing
 var DEFAULT_PRODUCT_CATS = ['Enclosure','DC Protection','AC Protection','AC Control','Wiring','Cable','Glands & Lugs','Structural','Indicators','Others'];
@@ -5534,10 +5924,11 @@ if (!DB.product_cats) DB.product_cats = DEFAULT_PRODUCT_CATS.slice();
 /* ─────────────────────────────────────────────────────────────
    GLOBAL SEARCH ENGINE
 ───────────────────────────────────────────────────────────── */
-var _gsQ = '', _gsActive = -1, _gsResults = [], _gsFilter = 'all', _gsDebounce = null;
+var _gsQ = '', _gsActive = -1, _gsResults = [], _gsFilter = 'all', _gsDebounce = null, _gsNotes = [];
 var _gsFilters = [
   {k:'all',     label:'All',       icon:'search'},
   {k:'quotes',  label:'Quotes',    icon:'doc'},
+  {k:'orders',  label:'Product Orders', icon:'cart'},
   {k:'boms',    label:'BOM Templates', icon:'box'},
   {k:'products',label:'Products',  icon:'cart',     masters:true},
   {k:'brands',  label:'Brands',    icon:'tag',      masters:true},
@@ -5558,10 +5949,12 @@ function gSearchFocus() {
   if (_gsQ.length > 0) gSearchRender();
 }
 
+/* after Esc closes the search the keyboard goes back to the search icon, not to the page body */
+function _gsBackToIcon() { var b = document.getElementById('searchTrigger'); if (b && b.focus) b.focus(); }
 function gSearchKey(e) {
   if (e.key==='Escape') {
     e.stopPropagation();                         // first Esc clears the text, second Esc closes the panel
-    if (_gsQ) gSearchClear(); else closeOdooSearch();
+    if (_gsQ) gSearchClear(); else { closeOdooSearch(); _gsBackToIcon(); }
     return;
   }
   if (e.key==='Enter'){e.preventDefault();var _n=document.querySelectorAll('.gs-item');if(_gsActive<0&&_n.length)_gsActive=0;if(_gsActive>=0)gSearchGo(_gsActive);return;}
@@ -5592,6 +5985,7 @@ function gSearchClear() {
 function _gsAllowed(k) {
   if (k === 'price') return _userCan('view_cost') && _userCan('edit_masters');
   if (k === 'products' || k === 'brands') return _pageAllowed('masters');
+  if (k === 'orders') return _pageAllowed('purchase');           // the page rule of the menu: a role that cannot open Product Orders does not find them
   return true;
 }
 function gSearchSetFilter(f) {
@@ -5613,6 +6007,11 @@ function gSearch(q, filter) {
   }).trim();
 
   var _cost = _canViewCost();
+  _gsNotes = [];                                  // conditions that were typed but do nothing: said under the box instead of silently giving a long list
+  for (var _ck in conditions) {
+    if (!/^(status|cat|margin|mgn|markup|cost|sell|date)$/.test(_ck)) _gsNotes.push(_ck + ': is not a search condition. Use status:, cat: or date:.');
+    else if (!_cost && /^(margin|mgn|markup|cost|sell)$/.test(_ck)) _gsNotes.push(_ck + ': is not available for your role and was left out.');
+  }
   function matchCond(obj) {
     for (var k in conditions) {
       var cv = conditions[k];
@@ -5712,6 +6111,26 @@ function gSearch(q, filter) {
     });
   }
 
+  // ── PRODUCT ORDERS ──  number, quote, customer, status. Only a status: condition applies to an order.
+  if ((filter === 'all' || filter === 'orders') && _gsAllowed('orders') && Object.keys(conditions).every(function(k){ return k === 'status'; })) {
+    (DB.purchases || []).forEach(function(po) {
+      var st = po.void ? 'void' : _purStatus(po);
+      var stTxt = po.void ? 'Void' : st === 'complete' ? 'Complete' : st === 'pending' ? 'Pending' : 'Partial';
+      var text = [po.no, po.qno, po.customer, po.title, _purProject(po), stTxt].filter(Boolean).join(' ');
+      if (!matchText(text) || !matchCond({status: st})) return;
+      var its = po.items || [];
+      var tot = its.reduce(function(s, i){ return s + (+(i.qty) || 0) * (+(i.pRate || i.rate) || 0); }, 0);
+      results.push({
+        type: 'po', id: po.id,
+        title: (po.no ? po.no + ' \u00b7 ' : 'Product order \u00b7 ') + (po.qno || '') + ' \u2014 ' + (po.customer || 'No customer'),
+        sub: stTxt + ' \u00b7 ' + its.length + (its.length === 1 ? ' item' : ' items') + (_cost && tot ? ' \u00b7 \u20b9' + fmtm(tot) : ''),
+        tag: stTxt, tagClass: po.void ? '' : st === 'complete' ? 'text-success' : st === 'partial' ? 'text-info' : '',
+        icon: 'cart',
+        action: function(p){ return function(){ purSearch = p.no || p.qno || ''; purFilter = 'all'; purShowVoid = !!p.void; purOpen[p.id] = true; go('purchase'); }; }(po)
+      });
+    });
+  }
+
   // CUSTOMERS  (status: / cost conditions do not apply to a customer)
   if ((filter === 'all' || filter === 'customers') && conditions.status === undefined) {
     DB.customers.forEach(function(cust) {
@@ -5768,32 +6187,37 @@ function gSearchRender() {
   if (bar) {
     bar.innerHTML = _gsVisibleFilters().map(function(f){
       var cnt = gSearch(_gsQ, f.k).length;
-      return '<button type="button" class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" data-f="'+esc(f.k)+'" onclick="gSearchSetFilter(this.dataset.f)">'+
-        svgIcon(f.icon,14)+esc(f.label)+' <span class="gs-cnt">('+cnt+')</span>'+
+      return '<button type="button" class="gs-chip'+(f.k===_gsFilter?' gs-chip-on':'')+'" data-f="'+esc(f.k)+'" onclick="gSearchSetFilter(this.dataset.f)"'+(!cnt && f.k!==_gsFilter && f.k!=='all'?' disabled aria-disabled="true" title="'+Safe.attr('No '+f.label.toLowerCase()+' match')+'"':'')+'>'+
+        svgIcon(f.icon,14)+esc(f.label)+(cnt?' <span class="gs-cnt">('+cnt+')</span>':'')+
       '</button>';
     }).join('');
   }
 
   if (!_gsResults.length) {
+    var _vis = _gsVisibleFilters().filter(function(f){ return f.k !== 'all'; });
+    var _inAll = _gsFilter !== 'all' ? gSearch(_gsQ, 'all').length : 0;      // the chip hides results that the other chips have
     panel.innerHTML =
-      '<div class="gs-empty">'+svgIcon('search',24)+'<div>No results for <b>"'+esc(_gsQ)+'"</b></div>' +
-      '<div class="tx-sm tx-m">Try a different keyword or use conditions like <b>status:won</b></div></div>';
+      '<div class="gs-empty">'+svgIcon('search',24)+'<div>No results for <b>"'+esc(_gsQ)+'"</b>'+(_gsFilter !== 'all' ? ' in ' + esc(((_vis.filter(function(f){ return f.k === _gsFilter; })[0]) || {}).label || 'this list') : '')+'</div>' +
+      (_inAll ? '<div class="tx-sm tx-m"><button type="button" class="link-btn" onclick="gSearchSetFilter(\'all\')">Show the ' + _inAll + (_inAll === 1 ? ' result' : ' results') + ' in All</button></div>'
+              : '<div class="tx-sm tx-m">Try a different word. You can also search by quote number, customer, city, phone or product order number' + (_gsAllowed('products') ? ', product or brand' : '') + '.</div>') +
+      _gsNotesHtml() + '</div>';
     return;
   }
 
   // Group by type
   var groups = {};
-  var typeLabels = {quote:'Quotes', customer:'Customers', bom:'Templates', product:'Products', brand:'Brands', price:'Prices'};
+  var typeLabels = {quote:'Quotes', po:'Product Orders', customer:'Customers', bom:'BOM Templates', product:'Products', brand:'Brands', price:'Prices'};
+  var typeFilter = {quote:'quotes', po:'orders', customer:'customers', bom:'boms', product:'products', brand:'brands', price:'price'};
   _gsResults.forEach(function(r){ if (!groups[r.type]) groups[r.type] = []; groups[r.type].push(r); });
 
-  var html = '';
+  var html = _gsNotesHtml();
   var itemIdx = 0, shown = [];
-  ['quote','customer','bom','product','brand','price'].forEach(function(type) {
+  ['quote','po','customer','bom','product','brand','price'].forEach(function(type) {
     if (!groups[type]) return;
     html += '<div class="gs-section">'+esc(typeLabels[type])+' ('+groups[type].length+')</div>';
     groups[type].slice(0,8).forEach(function(r) {
       shown.push(r);
-      html += '<div class="gs-item" role="option" id="gs-opt-'+itemIdx+'" aria-selected="false" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')">'+
+      html += '<div class="gs-item" role="option" id="gs-opt-'+itemIdx+'" aria-selected="false" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')" title="'+Safe.attr(r.title + ' | ' + r.sub)+'">'+
         '<div class="gs-ico">'+svgIcon(r.icon)+'</div>'+
         '<div class="grow">'+
           '<div class="gs-main">'+esc(r.title)+'</div>'+
@@ -5803,9 +6227,14 @@ function gSearchRender() {
       '</div>';
       itemIdx++;
     });
+    if (groups[type].length > 8 && _gsFilter === 'all')
+      html += '<div class="gs-more tx-sm tx-m">Showing 8 of ' + groups[type].length + '. <button type="button" class="link-btn" data-f="' + Safe.attr(typeFilter[type]) + '" onclick="gSearchSetFilter(this.dataset.f)">Show all ' + groups[type].length + ' ' + esc(typeLabels[type].toLowerCase()) + '</button></div>';
   });
   _gsResults = shown;           // index in the panel == index in _gsResults (only the first 8 per group are shown)
   panel.innerHTML = html;
+}
+function _gsNotesHtml() {
+  return _gsNotes.length ? '<div class="gs-note tx-sm tx-m" role="note">' + _gsNotes.map(esc).join('<br>') + '</div>' : '';
 }
 
 function gSearchGo(idx) {
@@ -5923,7 +6352,7 @@ function _initApp() {
   if (typeof _loadRecent==='function') _loadRecent();
   if (typeof _restoreSidebarState==='function') _restoreSidebarState();
   newQuote(true);
-  if (!CURRENT_USER) { showLoginScreen(); } else { go('dash'); }
+  if (!CURRENT_USER) { showLoginScreen(); } else { go(_bootPage()); }
   _updateHeaderCompany();
   }
   /* the Customer boxes of steps 2 and 3 keep BLD.customerId in step with the typed name (their own handler sets BLD.customer first) */
@@ -6001,20 +6430,30 @@ function showHowTo() {
      ['Search filter','Type to filter products instantly'],['Brand filter','Narrow by one brand']]
   )) +
   htSection(nx(),'','Create a Quotation',
-    'Click <b>New Quote</b> on the Dashboard to start the 4-step quote.',
-    [['Step 1','Select BOM templates (DCDB, ACDB, etc.)'],['Step 2','Choose brands, adjust qty per component'],
-     ['Step 3','Set box qty, freight, discount, GST'],['Step 4','Review, save, print the quotation']]
+    'Click <b>New Quote</b> in the left menu or on the Dashboard. The bar at the top of the quote shows the four steps.',
+    [['Select Template','Pick BOM templates (DCDB, ACDB, etc.)'],['Configure BOM','Choose brands, adjust qty per component'],
+     ['Pricing & Terms','Set box qty, freight, discount, GST'],['Review','Check, save, print the quotation']]
   ) +
   (!_userCan('edit_masters') ? '' : htSection(nx(),'','Build Custom BOM Templates',
-    'Open <b>BOM Templates</b> in the Master menu to create reusable box templates with custom rates.',
+    'Open <b>BOM Templates</b> in the left menu to create reusable box templates with custom rates.',
     [['Create','+ Build New Template button'],['Edit','Edit button on any template'],
-     ['Clone','Duplicate to start a variation'],['Load','Use in Step 1 immediately']]
+     ['Clone','Duplicate to start a variation'],['Use','Use in a new quote']]
+  )) +
+  (!_pageAllowed('customers') ? '' : htSection(nx(),'','Keep Customers',
+    'Open <b>Customers</b> in the left menu. Add each customer once, then pick them on a quote.',
+    [['Add','Add Customer button'],['Edit','Edit button on any customer'],
+     ['Quotes','Open the quotes of a customer from the list'],['Archive','Hides a customer you no longer use (managers and admins)']]
   )) +
   htSection(nx(),'','Track Quotations',
     'In <b>Quotes</b>, update status as your deal progresses. Print, edit, or make a product order from any saved quote.',
     [['Draft','Newly created'],['Sent','Shared with customer'],
      ['Won / Lost','Mark outcome'],['Product order','Make it from a won quote']]
   ) +
+  (!_pageAllowed('purchase') ? '' : htSection(nx(),'','Receive Product Orders',
+    'Open <b>Product Orders</b> in the left menu. A Won quote gives one list of items to buy.',
+    [['Order','Make it from a won quote in Quotes'],['Receive','Type the quantity received for each item'],
+     ['Status','Pending, Partial or Complete follows the quantities'],['Print','Print PO prints the order for your supplier']]
+  )) +
   '</div></div>';
   openMo('How to Use \u2014 MY SOLAR Box Estimator', html, null);
   setTimeout(function(){
@@ -6048,14 +6487,15 @@ function showKeyboardShortcuts() {
     ['/', 'Open global search (when not typing)'],
     ['↑↓', 'Navigate search results'],
     ['Enter', 'Open selected result'],
-    ['Esc', 'Close search / modal'],
-    ['Ctrl + S', 'Save quote (in wizard)'],
+    ['Esc', 'Close search, menus and panels; clears ticked rows'],
+    ['Ctrl + N', 'New Quote'],
+    ['Ctrl + S', 'Save the quote or the Company Profile'],
     ['Ctrl + Z / Ctrl + Y', 'Undo / redo in the quote wizard'],
     ['Ctrl + Enter', 'Add the note (in the Notes box)'],
-    ['N', 'New quote (from any screen)'],
-    ['P', 'Open the Price List'],
-    ['D', 'Go to dashboard'],
-    ['Q', 'Go to quotes'],
+    ['N', 'New Quote (when you are not typing)'],
+    ['P', 'Open the Price List (when you are not typing)'],
+    ['D', 'Go to dashboard (when you are not typing)'],
+    ['Q', 'Go to quotes (when you are not typing)'],
   ];
   openMo('Keyboard Shortcuts',
     '<div class="flex col g2">' +
@@ -6077,8 +6517,8 @@ function showQuickRef() {
   openMo('Quick Reference',
     '<div class="gr2 g3 dlg-scroll">' +
     [
-      ['Dashboard',    ['Pipeline by status','Win rate','Recent quotes and activity','Frequent prices']],
-      ['New Quote',    ['Quote with several boxes','Per-BOM brand select','Qty \u00d7 Rate' + (_userCan('view_cost') ? ' (+ margin)' : '') + ' = total','Print the quotation']],
+      ['Dashboard',    ['Pipeline by status','Win rate'].concat(_activityVisible() ? ['Recent quotes and activity'] : ['Recent quotes']).concat(_userCan('view_cost') ? ['Frequent prices'] : [])],
+      ['New Quote',    ['Quote with several boxes','Choose a brand for each box','Qty \u00d7 Rate' + (_userCan('view_cost') ? ' (+ margin)' : '') + ' = total','Print the quotation']],
       ['Price List',   ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
       ['Quotes',       ['Draft \u2192 Sent \u2192 Won or Lost','Search and stage filter','Print the quotation','Make a product order from a Won quote']],
       ['Customers',    ['Add and edit customers','Quotes and documents of each customer','Start a new quote for a customer']],
@@ -6348,7 +6788,7 @@ function shareQuote(qid) {
   var msg =
     '*Quotation from ' + (CO.name||'MY SOLAR') + '*\n\n' +
     'Quote No: ' + q.qno + '\n' +
-    'Customer: ' + (q.customer||'—') + '\n' +
+    (q.customer ? 'Customer: ' + q.customer + '\n' : '') +
     (q.project ? 'Project: ' + q.project + '\n' : '') +
     'Date: '     + fmtDate(q.date) + '\n' +
     (q.validity ? 'Validity: ' + q.validity + '\n' : '') + '\n' +
@@ -6360,21 +6800,21 @@ function shareQuote(qid) {
 
   var to = _shareTo(q);
   openMo('Share Quote ' + q.qno,
-    '<div class="flex col g3">' +
+    '<div class="flex col g3">' + _profileGapLine() +
     (to.phone || to.email ? '<div class="tx-sm tx-m">To: ' + esc([q.customer, to.phone, to.email].filter(Boolean).join(' · ')) + '</div>' : '') +
     (expiring ? '<div>' + expiring + '</div>' : '') +
     '<textarea id="share-msg" class="share-msg" rows="12">'+
       esc(msg) + '</textarea>' +
     '<div class="flex g2">' +
-      '<button type="button" class="btn btn-secondary grow" data-to="' + esc(to.wa) + '" onclick="shareViaWhatsApp(this.dataset.to)">'+
+      '<button type="button" class="btn btn-primary grow" data-to="' + esc(to.wa) + '" onclick="shareViaWhatsApp(this.dataset.to)">'+
         svgIcon('chat') + 'WhatsApp</button>' +
-      '<button type="button" class="btn btn-primary grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" data-to="' + esc(to.email) + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust,this.dataset.to)">'+
+      '<button type="button" class="btn btn-secondary grow" data-qno="' + esc(q.qno) + '" data-cust="' + esc(q.customer||'') + '" data-to="' + esc(to.email) + '" onclick="shareViaEmail(this.dataset.qno,this.dataset.cust,this.dataset.to)">'+
         svgIcon('mail') + 'Email</button>' +
       '<button type="button" class="btn btn-secondary grow" onclick="copyShareMsg()">'+
         svgIcon('clone') + 'Copy</button>' +
     '</div>' +
     '<div class="tx-xs tx-m">This message has the total only. To send the full quote, use Print / Save PDF from the quotes list and attach the file.' +
-      (q.status === 'draft' && (_canSalesAdmin() || _serverMode()) ? ' Sending it by WhatsApp, Email or Copy marks the quote as Sent.' : '') +
+      (q.status === 'draft' && (_canSalesAdmin() || _serverMode()) ? ' The quote is marked as Sent when you press WhatsApp, Email or Copy.' + (_canSalesAdmin() ? '' : ' After this only a manager or administrator can change the quote.') + '<span id="share-sent-note"></span>' : '') +
       (to.wa ? '' : ' This customer has no phone number saved, so WhatsApp will ask you to choose who to send it to.') + '</div>' +
     '</div>',
     null
@@ -6396,8 +6836,9 @@ function shareViaWhatsApp(to) {
   var msg = document.getElementById('share-msg');
   if (!msg) return;
   var text = encodeURIComponent(msg.value);
-  window.open('https://wa.me/'+String(to||'').replace(/\D/g,'')+'?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
-  _qShareSent();
+  var w = window.open('https://wa.me/'+String(to||'').replace(/\D/g,'')+'?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
+  if (w) _qShareSent();
+  else toast('WhatsApp did not open: the browser blocked the new window. Allow pop-ups for this site, or press Copy. The quote is not marked as Sent.', 7000, 'warning');
 }
 
 function shareViaEmail(qno, customer, to) {
@@ -6413,16 +6854,13 @@ function copyShareMsg() {
   var msg = document.getElementById('share-msg');
   if (!msg) return;
   msg.select();
-  try {
-    document.execCommand('copy');
-    toast('Message copied to clipboard');
-    _qShareSent();
-  } catch(e) {
-    navigator.clipboard && navigator.clipboard.writeText(msg.value).then(function(){
-      toast('Copied');
-      _qShareSent();
-    });
-  }
+  var done = function () { toast('Message copied to clipboard'); _qShareSent(); };
+  var failed = function () { toast('Could not copy. The text is selected: press Ctrl+C to copy it. The quote is not marked as Sent.', 7000, 'warning'); };
+  var copied = false;
+  try { copied = !!document.execCommand('copy'); } catch (e) { copied = false; }
+  if (copied) { done(); return; }
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg.value).then(done, failed);
+  else failed();
 }
 
 /* ── 7. EXPIRY ALERT on Dashboard ────────────────────────── */
@@ -6446,11 +6884,13 @@ function rExpiryAlerts() {
 }
 
 /* ── 8. ACTIVITY LOG (enhanced) ──────────────────────────── */
+/* the activity log is for admin and manager when the server holds it (the server sends this role nothing) */
+function _activityVisible() { return !(_serverMode() && !_canSalesAdmin()); }
 function rActivityLog() {
-  if (_serverMode() && !_canSalesAdmin()) return '<div class="tx-sm tx-m tx-c p4">The activity log is for admin and manager only.</div>';   // the server sends this role nothing
+  if (!_activityVisible()) return '<div class="tx-sm tx-m tx-c p4">The activity log is for admin and manager only.</div>';   // the server sends this role nothing
   if (!DB.activity.length) return '<div class="tx-sm tx-m tx-c p4">No activity yet</div>';
   return '<input id="act-q" class="lh-search mb3" type="search" aria-label="Search the activity log" placeholder="Search the activity shown here…" value="'+esc(_actQ)+'" oninput="actLogFilter(this.value)" autocomplete="off" spellcheck="false">'+
-    '<div id="act-list" aria-live="polite">'+_actListHtml(_actQ)+'</div>';
+    '<div id="act-list" aria-live="polite" style="min-height:300px;max-height:60vh;overflow-y:auto">'+_actListHtml(_actQ)+'</div>';      // a fixed height: the dialog does not jump while searching
 }
 var _actQ = '';      // the text typed in the Activity log search box (only the rows already loaded are searched)
 function actLogFilter(v) {
@@ -6465,8 +6905,8 @@ function _actListHtml(q) {
       var line = SalesUtils.logLine(a);
       if (needle && (am + ' ' + line).toLowerCase().indexOf(needle) < 0) return '';
       n++;
-      var dm = /^(.*?\d{4})(?!\d)/.exec(String(line)), day = dm ? dm[1] : '';
-      var head = day && day !== lastDay ? '<div class="fw6 tx-sm mt3 mb2">'+esc(day)+'</div>' : '';
+      var when = _actWhen(a, line), day = when.day;
+      var head = day && day !== lastDay ? '<div class="fw6 tx-sm mt3 mb2">'+esc(day)+'</div>' : '';       // the day once as a heading, only the time on each row
       lastDay = day;
       var dotCls = am.includes('saved')||am.includes('Quote') ? 'dot-a' :
           am.includes('Purchase') || am.includes('Product order') ? 'dot-t' :
@@ -6474,11 +6914,28 @@ function _actListHtml(q) {
       return head + '<div class="act-item">' +
         '<span class="act-dot '+dotCls+'"></span>'+
         '<div class="grow">'+
-          '<div class="act-msg fw6">'+esc(am)+'</div>'+
-          '<div class="tx-xs tx-m">'+esc(line)+'</div>'+
+          '<div class="act-msg fw6">'+esc(_actStatusWords(am))+'</div>'+
+          '<div class="tx-xs tx-m">'+esc(when.rest)+'</div>'+
         '</div></div>';
     }).join('');
-  return n ? '<div class="flex col">' + rows + '</div>' : '<div class="tx-sm tx-m tx-c p4">Nothing in the loaded activity matches "' + esc(String(q)) + '".</div>';
+  return n ? '<div class="flex col">' + rows + '</div>' : '<div class="tx-sm tx-m tx-c p4">No activity matches your search.</div>';
+}
+/* day (company date format) and the line under a row (time and person): from the ISO time of new entries, else from the text stored with older ones */
+function _actWhen(a, line) {
+  var iso = a && a.at ? new Date(a.at) : null;
+  if (iso && !isNaN(iso.getTime())) {
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var dayIso = iso.getFullYear() + '-' + p2(iso.getMonth() + 1) + '-' + p2(iso.getDate());
+    return { day: fmtDate(dayIso), rest: p2(iso.getHours()) + ':' + p2(iso.getMinutes()) + (a.by ? ' · ' + a.by : '') };
+  }
+  var dm = /^(.*?\d{4})(?!\d)[,\s]*(.*)$/.exec(String(line));
+  return dm ? { day: dm[1], rest: dm[2] } : { day: '', rest: String(line) };
+}
+/* "draft to void" in an entry reads "Draft to Void", like the status words on the screens */
+function _actStatusWords(msg) {
+  var st = /\b(draft|sent|won|lost|void)( to )(draft|sent|won|lost|void)\b/gi;
+  var tc = function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); };
+  return String(msg).replace(st, function (m, a, mid, b) { return tc(a) + mid + tc(b); });
 }
 
 function showActivityLog() {
@@ -6535,28 +6992,30 @@ var _cmdItems = [];
    (quote search results) is only ever captured as DATA in a closure. */
 var CMD_ACTIONS = [
   {ico:'',  label:'New Quote',             sub:'Start a new quote wizard',        key:'N',  perm:'quote', run:function(){ newQuote(); }},
-  {ico:'', label:'View Quotes',            sub:'All quotations list',             key:'Q',  page:'quotes',    run:function(){ go('quotes'); }},
-  {ico:'', label:'Dashboard',              sub:'KPIs, pipeline, analytics',       key:'D',  page:'dash',      run:function(){ go('dash'); }},
+  {ico:'', label:'Quotes',                 sub:'All quotes',                      key:'Q',  page:'quotes',    run:function(){ go('quotes'); }},
+  {ico:'', label:'Dashboard',              sub:'Totals, pipeline and charts',     key:'D',  page:'dash',      run:function(){ go('dash'); }},
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
-  {ico:'', label:'Product Orders',         sub:'Component procurement',           key:'',   page:'purchase',  run:function(){ go('purchase'); }},
-  {ico:'', label:'Price List',             sub:'Brand × product rates',           key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
-  {ico:'',  label:'Master Table',      sub:'Products, brands, templates',     key:'',   page:'masters',   run:function(){ openMasterTable(); }},
-  {ico:'',  label:'BOM Templates',     sub:'Ready box templates',             key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
+  {ico:'', label:'Product Orders',         sub:'Components to buy for won quotes', key:'',   page:'purchase',  run:function(){ go('purchase'); }},
+  {ico:'', label:'Price List',             sub:'Rates by brand and product',      key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
+  {ico:'',  label:'Master Table',      sub:'Products, brands, categories, units', key:'',   page:'masters',   run:function(){ openMasterTable(); }},
+  {ico:'',  label:'BOM Templates',     sub:'Ready-made box templates',        key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
-  {ico:'', label:'Cost Breakdown',         sub:'Open breakdown for active BOM',   key:'B',  perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
-  {ico:'', label:'Save Quote',             sub:'Save the open quote',           key:'S',  perm:'quote', run:function(){ saveQuote(); }},
-  {ico:'',  label:'Print / PDF',           sub:'Print or save as PDF',            key:'',   perm:'quote', run:function(){ printWithBOMSelector(); }},
-  {ico:'',  label:'Export Quotes CSV',      sub:'Download all quotes',             key:'',   page:'quotes',    run:function(){ exportQuotesCSV(); }},
-  {ico:'',  label:'Export Price CSV',       sub:'Download the Price List',           key:'',   page:'price', perm:'view_cost', run:function(){ exportPriceCSV(); }},
-  {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   run:function(){ showActivityLog(); }},
-  {ico:'', label:'How to Use',             sub:'Open usage guide',                key:'',   run:function(){ showHowTo(); }},
-  {ico:'', label:'Keyboard Shortcuts',    sub:'View all shortcuts',              key:'/',  run:function(){ showKeyboardShortcuts(); }},
+  {ico:'', label:'Cost breakdown',         sub:'Cost of the BOM you are editing', key:'',   when:'build', perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
+  {ico:'', label:'Save quote',             sub:'Save the open quote',             key:'Ctrl+S', when:'build', perm:'quote', run:function(){ saveQuote(); }},
+  {ico:'',  label:'Print / PDF',           sub:'Print or save the open quote',    key:'',   when:'build', perm:'quote', run:function(){ printWithBOMSelector(); }},
+  {ico:'',  label:'Export quotes (CSV)',    sub:'Download all quotes',             key:'',   page:'quotes',    run:function(){ exportQuotesCSV(); }},
+  {ico:'',  label:'Export prices (CSV)',    sub:'Download the Price List',         key:'',   page:'price', perm:'view_cost', run:function(){ exportPriceCSV(); }},
+  {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   ok:function(){ return _activityVisible(); }, run:function(){ showActivityLog(); }},
+  {ico:'', label:'Search',                 sub:'Quotes, orders, customers, products', key:'/', run:function(){ openOdooSearch(); }},
+  {ico:'', label:'Help guide',             sub:'How to use the app',              key:'',   run:function(){ showHowTo(); }},
+  {ico:'', label:'Keyboard shortcuts',    sub:'Keys and what they do',           key:'',   run:function(){ showKeyboardShortcuts(); }},
 ];
 /* An entry is offered only when the role may open its page (page) and holds its permission (perm): the same rules as go() and the buttons. */
 function _cmdAllowed(a) {
   if (!a) return false;
   if (a.page && !_pageAllowed(a.page)) return false;
   if (a.perm && !_userCan(a.perm)) return false;
+  if (a.ok && !a.ok()) return false;
   return true;
 }
 
@@ -6565,6 +7024,8 @@ function openCmdPal() {
   var inp = document.getElementById('cmd-input');
   if (!pal) return;
   _cmdOpen = true;
+  _cmdIdx = -1;
+  if (inp) inp.value = '';                 // a palette opened again starts empty, not with the last words
   pal.classList.add('open');
   setTimeout(function(){ if(inp) inp.focus(); }, 50);
   renderCmdResults('');
@@ -6576,9 +7037,9 @@ function closeCmdPal() {
   _cmdIdx  = -1;
 }
 /* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
-var _CMD_ICON = {'New Quote':'plus','View Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Price List':'rupee','Master Table':'box','BOM Templates':'box',
-  'Company Profile':'home','Change Theme':'moon','Cost Breakdown':'box','Save Quote':'save','Print / PDF':'print','Export Quotes CSV':'download','Export Price CSV':'download',
-  'Activity Log':'activity','How to Use':'book','Keyboard Shortcuts':'keyboard'};
+var _CMD_ICON = {'New Quote':'plus','Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Price List':'rupee','Master Table':'box','BOM Templates':'box',
+  'Company Profile':'home','Cost breakdown':'box','Save quote':'save','Print / PDF':'print','Export quotes (CSV)':'download','Export prices (CSV)':'download',
+  'Search':'search','Activity Log':'activity','Help guide':'book','Keyboard shortcuts':'keyboard'};
 function renderCmdResults(q) {
   var el = document.getElementById('cmd-results');
   if (!el) return;
@@ -6586,9 +7047,9 @@ function renderCmdResults(q) {
   _cmdItems = [];
   var matched = [];
 
-  var allowed = CMD_ACTIONS.filter(_cmdAllowed);     // entries the role may not use are never offered (QA 2, Q2-H2)
+  var allowed = CMD_ACTIONS.filter(function(a){ return _cmdAllowed(a) && (a.when !== 'build' || PAGE === 'build'); });     // entries the role may not use are never offered (QA 2, Q2-H2); Save, Print and Cost breakdown only while a quote is open
   if (!q) {
-    matched = allowed.slice(0, 8);
+    matched = allowed;
   } else {
     matched = allowed.filter(function(a) {
       return String(a.label || '').toLowerCase().includes(q) || String(a.sub || '').toLowerCase().includes(q);
@@ -6609,7 +7070,7 @@ function renderCmdResults(q) {
     return;
   }
   _cmdItems = matched;
-  el.innerHTML = (q ? '' : '<div class="cmd-section">Quick Actions</div>') +
+  el.innerHTML = (q ? '' : '<div class="cmd-section">Quick actions</div>') +
     matched.map(function(a, i) {
       return '<div class="cmd-item' + (i===_cmdIdx?' active':'') + '" data-idx="'+i+'" onclick="execCmdItem('+i+')">'+
         '<div class="cmd-ico2">'+svgIcon(Object.prototype.hasOwnProperty.call(_CMD_ICON,a.label)?_CMD_ICON[a.label]:(a.quote?'doc':'search'),16)+'</div>'+
@@ -6653,28 +7114,33 @@ var _autoSaveT = null;
 var _autoSaveDirty = false;
 
 // returns true when a draft was written. An estimate that belongs to another company is never written into this company's slot.
+/* the small dot at the bottom left: its own words, idle unless a draft is really being saved */
+function _asDot(cls) {
+  var d = document.getElementById('autosave-dot'); if (!d) return;
+  d.className = cls || '';
+  var t = cls === 'saving' ? 'Autosave: saving the draft' : cls === 'saved' ? 'Autosave: draft saved' : 'Autosave: nothing to save';
+  d.title = t; d.setAttribute('aria-label', t);
+}
 function _asText(t) { var e = document.getElementById('autosave-txt'); if (e) e.textContent = t; }
 function autoSaveNow() {
-  if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; })) { if (typeof PAGE !== 'undefined' && PAGE === 'build') _asText('Draft not saved yet: add at least one item'); return false; }
-  if (!_bldDirty()) { _asText(''); return false; }
-  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) return false;
+  if (!BLD || !BLD.boms || !BLD.boms.some(function(b){ return (b.items||[]).length > 0; })) { _asDot(''); if (typeof PAGE !== 'undefined' && PAGE === 'build') _asText('Draft not saved yet: add at least one item'); return false; }
+  if (!_bldDirty()) { _asDot(''); _asText(''); return false; }
+  if (BLD._cid && BLD._cid !== CURRENT_COMPANY_ID) { _asDot(''); return false; }
   try {
     var _dts = new Date().toISOString();
     localStorage.setItem(_ckey('draft'), JSON.stringify({bld: BLD, ts: _dts}));
     if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.saveDraftNow(false, _dts);
-    var dot = document.getElementById('autosave-dot');
-    if (dot) { dot.className = 'saved'; setTimeout(function(){ dot.className=''; }, 2000); }
+    _asDot('saved'); setTimeout(function(){ _asDot(''); }, 2000);
     _autoSaveDirty = false;
     _asText('Draft saved ' + new Date().toTimeString().slice(0, 5));
     return true;
-  } catch(e) { console.error('autoSave failed:', e); _asText('Draft not saved: this computer storage is full or blocked'); return false; }
+  } catch(e) { console.error('autoSave failed:', e); _asDot(''); _asText('Draft not saved: this computer storage is full or blocked'); return false; }
 }
 function autoSaveSchedule() {
   if (typeof PAGE !== 'undefined' && PAGE !== 'build') return;
   _autoSaveDirty = true;
   _asText('Saving draft…');
-  var dot = document.getElementById('autosave-dot');
-  if (dot) dot.className = 'saving';
+  _asDot('saving');
   clearTimeout(_autoSaveT);
   _autoSaveT = setTimeout(autoSaveNow, 3000);
 }
@@ -6683,8 +7149,7 @@ function autoSaveClear() {
   clearTimeout(_autoSaveT); _autoSaveDirty = false;      // a pending autosave of the discarded estimate must not fire later
   try { localStorage.removeItem(_ckey('draft')); } catch(e) {}
   if (_serverMode() && typeof SrvSales !== 'undefined') SrvSales.dropDrafts();
-  var dot = document.getElementById('autosave-dot');
-  if (dot) dot.className = '';
+  _asDot('');
 }
 // "Unsaved draft found" dialog: shown once per page load, only when an autosaved draft is newer than the
 // last save of the same quote and holds real work. (The old prompt used the removed #toast element.)
@@ -6797,7 +7262,7 @@ function renderNotes(q) {
   if (ta && ta.dataset && ta.dataset.qid !== String(q.id)) { ta.value = ''; ta.dataset.qid = String(q.id); _noteCount(); }
   var notes = q.notes || [];
   if (!notes.length) {
-    body.innerHTML = '<div class="tx-sm tx-m tx-c p4">No notes yet.<br>Add the first note below.</div>';
+    body.innerHTML = '<div class="tx-sm tx-m tx-c p4">No notes yet.<br>Add the first note below. A reason for Lost is also kept here as a note.</div>';
     return;
   }
   body.innerHTML = notes.map(function(n, i) {
@@ -6826,6 +7291,7 @@ function deleteNote(idx) {
 function _noteCount() {
   var ta = document.getElementById('note-text'), c = document.getElementById('note-count');
   if (ta && c) c.textContent = (2000 - ta.value.length) + ' characters left';
+  var ab = document.getElementById('note-add'); if (ab && ta) ab.disabled = !ta.value.trim();      // Add Note works only when there is something to add
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('input', function (e) { if (e.target && e.target.id === 'note-text') _noteCount(); });
 function addNote() {
@@ -6957,6 +7423,7 @@ function cloneQuote(qid) {
   newQuote(false, function(){ _cloneInto(q); });     // fresh number, today's date, nothing carried over except the content
 }
 function _cloneInto(q) {
+  _draftChecked = true;      // a Clone or Edit started the wizard: the old-draft question is not asked over it (it is asked on a plain start)
   var cp = function(o){ return JSON.parse(JSON.stringify(o)); };
   BLD.customer  = q.customer || '';
   if (q.customerId != null && q.customerId !== '') { BLD.customerId = q.customerId; BLD.customerName0 = q.customer || ''; }

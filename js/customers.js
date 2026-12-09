@@ -18,7 +18,7 @@ function _custNoPhone(c) { return !String(c.phone || '').trim() && !String(c.pho
 var _cw = null, _cwTab = 0, _cwOrig = null;     // working copy, active tab, record being edited (or null)
 var _cwRO = false;                              // server mode: the open customer is view-only for this person
 var _cwErr = null;                              // server mode: { text, fields, stale } shown at the top of the open editor
-var _cwDocs = null, _cwDocsMsg = '', _cwDocsBusy = false;   // server mode: documents of the open customer (null = not loaded yet), status line, upload running
+var _cwDocs = null, _cwDocsMsg = '', _cwDocsBusy = false, _cwDocsBad = false;   // server mode: documents of the open customer (null = not loaded yet), status line, upload running
 
 /* ── server mode helpers ────────────────────────────────────────── */
 function _srvCust() { return typeof Store !== 'undefined' && Store.mode === 'server' && typeof Store.usesServer === 'function' && Store.usesServer('customers') && typeof SrvCustomers !== 'undefined'; }
@@ -28,16 +28,94 @@ function _custCanEdit(c) { if (!c) return true; if (_userCan('edit_masters')) re
 function _qN(c) { return typeof c.quoteCount === 'number' ? c.quoteCount : SU.customerQuotes(DB, c).length; }
 function _docN(c) { return typeof c.docCount === 'number' ? c.docCount : (c.documents || []).length; }
 
+/* ── small helpers (Round 2) ── */
+function _pluralN(n, one, many) { return (+n === 1) ? one : many; }
+/* a customer name inside a toast: at most about 40 characters */
+function _cn(v) { var t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); return t.length > 40 ? t.slice(0, 40).replace(/\s+$/, '') + '...' : t; }
+function _cq(v) { return '"' + _cn(v) + '"'; }
+function _kbText(bytes) { var n = +bytes || 0; return n < 1024 ? 'under 1 KB' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+function _docKind(d) {
+  var m = String((d && d.mime) || '').toLowerCase();
+  if (!m && d && typeof d.data === 'string') { var mm = /^data:([^;,]+)/.exec(d.data); m = mm ? mm[1].toLowerCase() : ''; }
+  return { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP' }[m] || '';
+}
+function _pricedText(n) { n = +n || 0; return n + ' ' + _pluralN(n, 'product', 'products') + ' priced'; }
+/* the Documents and Pricelist tabs: say when the change is kept */
+function _custSaveNote(kind) {
+  var t = kind === 'docs-srv' ? 'Documents and pricelists are saved as soon as you add them.'
+    : kind === 'docs-local' ? 'Documents are kept when you press Save changes.'
+    : 'Pricelist changes are saved as soon as you press Assign or Unassign.';
+  return '<div class="tx-sm tx-m cust-savenote" style="margin:0 0 8px">' + Safe.esc(t) + '</div>';
+}
+/* Name rules: at least 2 characters; with the server: none of < > " (the server refuses them; local data is stored as typed and always shown as text); the box is marked and the reason says which */
+function _custNameErrs(name, firm) {
+  var e = {}, n = String(name || '').trim(), f = String(firm || '').trim();
+  if (n.length < 2) e.name = 'Enter a name of at least 2 characters.';
+  else if (_srvCust() && /[<>"]/.test(n)) e.name = 'Name cannot contain < > or " characters. Remove them, then save again.';
+  if (_srvCust() && /[<>"]/.test(f)) e.firm = 'Firm cannot contain < > or " characters. Remove them, then save again.';
+  return e;
+}
+/* Same name / look-alike names: one question. A customer with the same name and the same details is a hard stop under the Name box. go() saves. */
+function _custSimilarGo(name, rec, go) {
+  var res = Similar.check('customer', name, { orig: _cwOrig, rec: rec });
+  if (res.dup) {
+    var m = 'A customer named ' + _cq(res.dup.name) + ' with the same details already exists. Change the name or a detail.';
+    _custShowErr({ text: m, fields: { name: m }, plain: true });
+    return;
+  }
+  if (!res.near.length) { go(); return; }
+  var first = res.near[0].rec;
+  askConfirm('A customer with a similar name already exists: ' + res.near.map(function (x) { return _cq(x.name); }).join(', ') + '.',
+    { title: 'Similar customer found', okLabel: 'Save anyway', cancelLabel: 'Keep editing', extra: { label: 'Open existing', run: function () { if (first && first.id != null) { _cw = null; _cwOrig = null; closeMo(); openEditCustomer(first.id); } } } },
+    function () { go(); });
+}
+/* Server mode: the quote count of a customer is kept by the server. When a quote is saved, voided, restored or given to another customer
+   (js/srv-sales.js putQuote calls this), the customers it touches are read again; at once when the Customers page is open, else when it is opened. */
+var _custStaleIds = {};
+function custQuotesChanged(q, was) {
+  if (!q || !_srvCust()) return;
+  var ids = [], now = q.customerId != null && q.customerId !== '' ? String(q.customerId) : '', before = was && was.c != null && was.c !== '' ? String(was.c) : '';
+  if (now) ids.push(now);
+  if (before && before !== now) ids.push(before);
+  var isVoid = q.status === 'void' || !!q.voidedAt;
+  if (!ids.length || (was && before === now && was.v === isVoid)) return;
+  ids.forEach(function (id) { _custStaleIds[id] = true; });
+  if (typeof PAGE === 'string' && PAGE === 'customers') _custRefreshStale();
+}
+function _custRefreshStale() {
+  var ids = Object.keys(_custStaleIds);
+  if (!ids.length || !_srvCust()) return;
+  _custStaleIds = {};
+  Promise.all(ids.map(function (id) { return SrvCustomers.reloadOne(id).then(null, function () { return null; }); })).then(function () { _custListRefresh(); });
+}
+/* after a save the page is drawn again: the cursor goes to that customer's row (else the Add button), so a keyboard user is not dropped at the top */
+function _custFocusRow(id) {
+  setTimeout(function () {
+    var rows = document.querySelectorAll('#cust-body tr.cust-row'), row = null, i;
+    for (i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-id') === String(id)) { row = rows[i]; break; }
+    var t = row || document.querySelector('#tbar-acts .btn-primary');
+    if (t && t.focus) { try { t.focus(); } catch (e) { /* focus is a convenience */ } }
+  }, 80);
+}
+/* Esc in the search box empties it (the box keeps the cursor) */
+function custSearchKey(e, el) { if (e && e.key === 'Escape' && el && el.value) { e.preventDefault(); e.stopPropagation(); el.value = ''; custFilterInput(''); } }
+/* "Open pricelist" in the Pricelist tab: leave the customer window (ask first when something was typed) and open that list */
+function custOpenPl(plId) {
+  var go2 = function () { _cw = null; _cwOrig = null; closeMo(); if (typeof openPricelistTpl === 'function') openPricelistTpl(plId); };
+  if (typeof _moDirty !== 'undefined' && _moDirty && typeof askConfirm === 'function') { askConfirm('You changed something in this window and have not saved it.', { title: 'Discard changes?', okLabel: 'Discard changes', cancelLabel: 'Keep editing', danger: true }, go2); return; }
+  go2();
+}
+
 function _custTypes() {
   var t = ML.customerTypes.slice();
   DB.customers.forEach(function (c) { if (c.type && t.indexOf(c.type) < 0) t.push(c.type); });
   return t;
 }
 function _custList() {
-  var q = _q(custSearch);
+  var q = _q(custSearch).trim();
   var list = DB.customers.filter(function (c) {
     if (c.archived && !custShowArchived) return false;
-    if (q && _q([c.name, c.firm, c.phone, c.city, c.gstin, c.type].join(' ')).indexOf(q) < 0) return false;
+    if (q && _q([c.name, c.firm, c.phone, c.city, c.state, c.gstin, c.type].join(' ')).indexOf(q) < 0) return false;
     if (custTypeFilter === '_docs') return _docN(c) > 0;
     if (custTypeFilter === '_nophone') return _custNoPhone(c);
     if (custTypeFilter === '_pl') return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); });
@@ -56,7 +134,7 @@ function _custList() {
 function _starsHtml(rating) {
   var n = SU.ratingStars(rating).n, out = '', i;
   for (i = 0; i < 5; i++) out += '<svg class="' + (i < n ? 'star-on' : 'star-off') + '" width="12" height="12" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 2l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/></svg>';
-  return '<span class="rt-stars" role="img" aria-label="' + Safe.attr(rating ? 'Rating ' + rating + ': ' + n + ' of 5 stars' : 'No rating') + '" title="' + Safe.attr(rating || 'no rating') + '">' + out + '</span>';
+  return '<span class="rt-stars" role="img" aria-label="' + Safe.attr(rating ? 'Rating ' + rating + ': ' + n + ' of 5 stars' : 'No rating') + '" title="' + Safe.attr(rating ? 'Rating ' + rating : 'No rating') + '">' + out + '</span>';
 }
 /* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
@@ -81,23 +159,23 @@ function _custRows() {
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var html = list.map(function (c, ci) {
     var qcnt = _qN(c), docCnt = _docN(c), id = Safe.esc(c.id);
-    var typeTag = c.type ? '<span class="badge badge-info">' + Safe.esc(c.type) + '</span>' : '';
+    var typeTag = c.type && !(c.type === 'Business' && ML.customerTypes.indexOf('Business') < 0) ? '<span class="badge badge-info">' + Safe.esc(c.type) + '</span>' : '';
     return (typeof lhGroupHead === 'function' ? lhGroupHead(c, list[ci - 1], _custCs(), list) : '') + '<tr data-id="' + id + '" tabindex="0" role="link" aria-label="' + Safe.attr('Open customer ' + c.name) + '" onclick="openEditCustomer(this.dataset.id)" class="cust-row' + (c.archived ? ' cust-arch' : '') + '">' +
       (typeof bulkRowCk === 'function' ? bulkRowCk('cust', c.id, c.name, '', true) : '') +
       '<td class="cc-nm"><div class="cust-name">' + Safe.esc(c.name) + (c.archived ? ' <span class="badge badge-secondary tx-cap">archived</span>' : '') + '</div><div class="cust-firm">' + Safe.esc(c.firm || '') + '</div>' + (typeTag ? '<div style="margin-top:3px">' + typeTag + '</div>' : '') + '</td>' +
-      '<td class="cust-phone cc-ph">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
-      '<td class="cust-meta cc-ct">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
-      '<td class="td-num cc-gs">' + (c.gstin ? '<span class="mono tx-sm">' + Safe.esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="cust-phone cc-ph' + (c.phone ? '' : ' no-val') + '">' + (c.phone ? Safe.esc(c.phone) : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="cust-meta cc-ct' + (c.city ? '' : ' no-val') + '">' + (c.city ? Safe.esc(c.city) + (c.state ? ', ' + Safe.esc(c.state) : '') : '<span class="tx-m">—</span>') + '</td>' +
+      '<td class="cc-gs' + (c.gstin ? '' : ' no-val') + '">' + (c.gstin ? '<span class="mono tx-sm">' + Safe.esc(c.gstin) + '</span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-c cc-rt">' + Safe.raw(_starsHtml(c.rating)) + '</td>' +
-      (qcnt > 0 ? '<td class="td-c cc-qt" onclick="event.stopPropagation()"><button type="button" class="badge badge-primary" style="border:0;cursor:pointer" title="Show quotes" data-id="' + id + '" onclick="custQuotes(this.dataset.id)">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></button></td>'
-        : '<td class="td-c cc-qt"><span class="badge badge-secondary" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;quotes</span></span></td>') +
-      '<td class="td-c cc-dc">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;docs</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
+      (qcnt > 0 ? '<td class="td-c cc-qt" onclick="event.stopPropagation()"><button type="button" class="badge badge-primary" style="border:0;cursor:pointer" title="Show quotes" aria-label="' + Safe.attr('Show ' + qcnt + ' ' + _pluralN(qcnt, 'quote', 'quotes') + ' of ' + c.name) + '" data-id="' + id + '" onclick="custQuotes(this.dataset.id)">' + qcnt + '<span class="only-phone-i">&nbsp;' + _pluralN(qcnt, 'quote', 'quotes') + '</span></button></td>'
+        : '<td class="td-c cc-qt"><span class="badge badge-secondary" title="Quotes">' + qcnt + '<span class="only-phone-i">&nbsp;' + _pluralN(qcnt, 'quote', 'quotes') + '</span></span></td>') +
+      '<td class="td-c cc-dc' + (docCnt > 0 ? '' : ' no-val') + '">' + (docCnt > 0 ? '<span class="badge badge-info" title="Documents">' + docCnt + '<span class="only-phone-i">&nbsp;' + _pluralN(docCnt, 'doc', 'docs') + '</span></span>' : '<span class="tx-m">—</span>') + '</td>' +
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
   if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="status"><div class="empty-title">Loading customers...</div></div></td></tr>'), count: 0 };
   if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
-    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add Customer (top right) to create the first one.</div>') + '</div></td></tr>'), count: list.length };
+    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add customer (top right) to create the first one.</div>') + '</div></td></tr>'), count: list.length };
 }
 /* sortable header (button in th + aria-sort); Rating starts with the best customers first */
 function _custTh(col, label, cls) {
@@ -110,17 +188,22 @@ function custSortCol(col) {
   go('customers');
   setTimeout(function () { var b = document.querySelector('#cnt button.th-sort[data-col="' + col + '"]'); if (b && b.focus) b.focus(); }, 0);
 }
-function rCustomers() {
+/* the four counters above the list: drawn again when a document or a pricelist action in the open customer changes them */
+function _custKpiHtml() {
   var live = DB.customers.filter(function (c) { return !c.archived; });
   var installers = live.filter(function (c) { return c.type === 'Installer'; }).length;
   var withDocs = live.filter(function (c) { return _docN(c) > 0; }).length;
   var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
-  var r = _custRows();
-  var kpi = '<div class="o_kpi_strip">' +
-    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'\',\'All customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
+  return '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'\',\'All customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
     '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'Installer\',\'Installers\')"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
     '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_docs\',\'With documents\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
-    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
+    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div>';
+}
+function _custKpiRefresh() { if (typeof PAGE !== 'string' || PAGE !== 'customers') return; var k = document.getElementById('cust-kpi'); if (k) k.innerHTML = Safe.raw(_custKpiHtml()); }
+function rCustomers() {
+  if (_srvCust() && Object.keys(_custStaleIds).length) setTimeout(_custRefreshStale, 0);      // quote counts that changed while another page was open
+  var r = _custRows();
+  var kpi = '<div class="o_kpi_strip" id="cust-kpi">' + _custKpiHtml() + '</div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var noPhone = DB.customers.filter(function (c) { return !c.archived && _custNoPhone(c); }).length;
   var typeSel = '<label class="lh-f" data-info="Customer Type">Type<select aria-label="Filter by type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
@@ -128,8 +211,8 @@ function rCustomers() {
     '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option>' +
     (custTypeFilter === '_nophone' ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
   var sortBox = '<label class="lh-f only-phone">Sort by<select aria-label="Sort by" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select></label>';
-  var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Archived</label>';
-  var toolbar = lhTools('<input id="cust-search" class="lh-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, GSTIN…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" style="width:100%" autocomplete="off">' +
+  var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Include archived</label>';
+  var toolbar = lhTools('<input id="cust-search" type="search" class="lh-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, state, GSTIN, type…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" onkeydown="custSearchKey(event,this)" style="width:100%" autocomplete="off" spellcheck="false">' +
     lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
     lhWarn([{ label: 'No phone number', n: noPhone, on: custTypeFilter === '_nophone', code: "custToggleNoPhone()" }]));
   var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
@@ -198,7 +281,7 @@ function _custBody(tab) {
   }
   if (tab === 0) {
     return '<div class="mo-section"><div class="o_horizontal_separator">Contact Information</div><div class="mo-field-group">' +
-      _fld('Contact Name', inp('c-name', 'name', 'Customer name'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Company name')) +
+      _fld('Contact name', inp('c-name', 'name', 'Name or firm'), true) + _fld('Firm / Company', inp('c-firm', 'firm', 'Company name')) +
       '<div class="mo-pair">' + _fld('Mobile', inp('c-phone', 'phone', '+91', 0, 'tel')) + _fld('Alternate Phone', inp('c-phone2', 'phone2', '+91', 0, 'tel')) + '</div>' +
       _fld('Email', inp('c-email', 'email', 'name@example.com', 0, 'email')) + _fld('Website', inp('c-web', 'website', 'www.example.com')) + '</div>' +
       '<div class="o_horizontal_separator">Address</div><div class="mo-field-group">' +
@@ -223,11 +306,11 @@ function _custBody(tab) {
     if (_srvCust()) return _custDocsServer();
     var docs = c.documents || [], total = docs.reduce(function (s, d) { return s + (d.data ? d.data.length : 0); }, 0);
     var rows = docs.length ? docs.map(function (d) {
-      return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + (d.data ? '' : ' · no file') + '</div></div>' +
+      return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + (_docKind(d) ? ' · ' + _docKind(d) : '') + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + _kbText(d.size) : '') + (d.data ? '' : ' · no file') + '</div></div>' +
         '<div style="display:flex;gap:6px">' + (d.data ? '<button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' : '') +
         '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button></div></div>';
     }).join('') : '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
-    return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
+    return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div>' + _custSaveNote('docs-local') + '<div class="mo-field-group">' + rows + '</div>' +
       (total ? '<div class="tx-xs tx-m" style="margin:6px 0">Files for this customer: ' + (total / 1024).toFixed(0) + ' KB (browser storage is limited to about 5 MB in total)</div>' : '') +
       (/No documents/i.test(rows) ? '<div class="doc-attach">' : '<button type="button" class="btn btn-secondary btn-sm" onclick="var n=this.nextElementSibling;if(n){n.className=\x27doc-attach\x27;this.disabled=true}">Add document</button><div class="doc-attach is-off">') + '<div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 512 KB)</div>' +
       _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
@@ -238,10 +321,10 @@ function _custBody(tab) {
   var free = DB.pricelists.filter(function (pl) { return pl.assignedTo == null && pl.status !== 'archived'; });
   if (!_cw.id) return '<div class="mo-section"><div class="alert alert-info">Save the customer first, then assign pricelists here.</div></div>';
   if (typeof _userCan === 'function' && !_userCan('edit_masters')) return '<div class="mo-section"><div class="alert alert-info">Pricelists are given to customers by a manager or an administrator.' + (pls.length ? ' Assigned: ' + Safe.esc(pls.map(function (pl) { return pl.name; }).join(', ')) + '.' : '') + '</div></div>';
-  return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' +
+  return '<div class="mo-section"><div class="o_horizontal_separator">Assigned pricelists</div>' + _custSaveNote('pl') +
     (pls.length ? pls.map(function (pl) {
-      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + (_plOnServer() && !pl._loaded ? Safe.num(pl.priceCount || 0) : Object.keys(pl.prices || {}).length) + '</span></div>' +
-        '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary btn-sm text-danger" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
+      return '<div class="mo-field-group"><div class="mo-field-row"><span class="mo-field-lbl">Name</span><span class="fw6">' + Safe.esc(pl.name) + '</span></div><div class="mo-field-row"><span class="mo-field-lbl">Prices</span><span>' + _pricedText(_plOnServer() && !pl._loaded ? Safe.num(pl.priceCount || 0) : Object.keys(pl.prices || {}).length) + '</span></div>' +
+        '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="custOpenPl(this.dataset.id)">Open pricelist</button> <button class="btn btn-secondary btn-sm text-danger" data-id="' + Safe.esc(pl.id) + '" onclick="custUnassignPl(this.dataset.id)">Unassign</button> <button class="btn btn-secondary btn-sm" data-id="' + Safe.esc(pl.id) + '" onclick="exportTplCSV(this.dataset.id)">Export CSV</button></div></div>';
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
     (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="custAssignPl()">Assign</button></div></div>'
@@ -281,7 +364,7 @@ function _custAfterRender() {
     Object.keys(_cwErr.fields).forEach(function (k) {
       var f = _custFieldEl(k), el = f && document.getElementById(f.id);
       if (el) {
-        el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err c-fe-' + f.id);
+        el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'c-err c-fe-' + f.id); if (el.classList) el.classList.add('is-invalid');
         /* the reason sits right under the red box */
         if (el.parentNode && !document.getElementById('c-fe-' + f.id)) {
           var fe = document.createElement('div'); fe.className = 'field-err'; fe.id = 'c-fe-' + f.id; fe.textContent = String(_cwErr.fields[k]);
@@ -329,34 +412,10 @@ function openEditCustomer(id) {
   if (!c) { toast('That customer is not in the list any more. Reload the page.', 'warning'); return; }
   openAddCustomer(c);
 }
-var _cwSnap = '';
-/* Cancel and Esc on the customer window ask first when something was typed (the Add products grid does the same) */
-function _custDirty() {
-  if (!_cw || _cwRO || !document.getElementById('cpanel')) return false;
-  try { _custCollect(); } catch (e) { return false; }
-  return JSON.stringify(_cw) !== _cwSnap;
-}
-function custCancel() {
-  if (_custDirty()) { askConfirm('You typed changes that are not saved. Close the window and drop them?', { title: 'Close without saving', okLabel: 'Close and drop', danger: true }, function () { closeMo(); }); return; }
-  closeMo();
-}
-function _custCloseGuard() {
-  var mo = document.getElementById('mo');
-  var cancel = document.querySelector('#mo-f .btn-secondary');
-  if (cancel) cancel.setAttribute('onclick', 'custCancel()');
-  if (!mo || mo._custEsc || typeof mo.addEventListener !== 'function') return;
-  mo._custEsc = 1;
-  mo.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !document.getElementById('cpanel') || (typeof askOpen === 'function' && askOpen())) return;
-    if (!_custDirty()) return;
-    e.preventDefault(); e.stopPropagation();
-    custCancel();
-  });
-}
 function openAddCustomer(existing) {
   /* server mode: a person who may not change this customer (a user, somebody else's customer) gets a read-only view with only a Close button */
   _cwRO = !!(_srvCust() && existing && !_custCanEdit(existing));
-  _cwErr = null; _cwDocs = null; _cwDocsMsg = ''; _cwDocsBusy = false;
+  _cwErr = null; _cwDocs = null; _cwDocsMsg = ''; _cwDocsBusy = false; _cwDocsBad = false;
   if (existing && !_userCan('edit_masters') && !_srvCust()) toast('Your role can read this customer and change the notes only.', 4500, 'info');
   _cwOrig = existing || null;
   _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
@@ -365,8 +424,6 @@ function openAddCustomer(existing) {
   openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'New customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer' });
   if (typeof setMoSize === 'function') setMoSize('record');      // a record page: the whole screen
   _custAfterRender();
-  _cwSnap = JSON.stringify(_cw);
-  if (!_cwRO) _custCloseGuard();
   if (!_cwRO) setTimeout(function () { var e = document.getElementById('c-name'); if (e && e.focus && !(document.activeElement && document.activeElement.id === 'c-name')) e.focus(); }, 180);      // the cursor starts in the Name box
   if (_cwRO) toast('You can view this customer. Only an admin, a manager or the person who added it can change it.', 5000, 'info');
 }
@@ -386,14 +443,16 @@ function saveCustomerForm(withoutFile) {
     if (!cur) { toast('That customer is not in the list any more, so the notes were not saved. Reload the page.', 'warning'); return; }
     var svN = _saveFields(cur, ['notes']), newNotes = String((_cw && _cw.notes) || '').trim().slice(0, 2000);
     if (!commit(function () { cur.notes = newNotes; }, function () { _restoreFields(cur, svN); }, 'the notes')) return;
-    _cw = null; _cwOrig = null; closeMo(); go('customers'); toast('Notes saved', 3000, 'success');
+    _cw = null; _cwOrig = null; closeMo(); go('customers'); _custFocusRow(cur.id); toast('Notes saved', 3000, 'success');
     return;
   }
   _custCollect();
   var w = _cw, name = String(w.name || '').trim();
   if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Name is required.' }, plain: true }); return; }
-  if (typeof Similar !== 'undefined') {                       // same name with no different detail: refused; look-alikes: asks
-    if (Similar.allow('customer', name, { orig: _cwOrig, rec: w }, function () { saveCustomerForm(true); })) _saveCustomerGo(name);
+  var nerr = _custNameErrs(name, w.firm);
+  if (Object.keys(nerr).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: nerr, plain: true }); return; }
+  if (typeof Similar !== 'undefined') {                       // same name and details: refused under the Name box; look-alikes: one question
+    _custSimilarGo(name, w, function () { _saveCustomerGo(name); });
     return;
   }
   var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
@@ -426,10 +485,10 @@ function _saveCustomerGo(name) {
   if (!w.id) w.id = uid();
   if (!commit(function () { if (idx >= 0) DB.customers[idx] = w; else DB.customers.unshift(w); },
               function () { if (idx >= 0) DB.customers[idx] = prev; else DB.customers = DB.customers.filter(function (x) { return x !== w; }); if (!hadId) w.id = ''; }, 'the customer')) return;   // storage refused: undone, dialog stays open
-  var isNew = !_cwOrig;
+  var isNew = !_cwOrig, savedId = w.id;
   _cw = null; _cwOrig = null;
-  closeMo(); go('customers');
-  toast((isNew ? 'Customer added: ' : 'Customer updated: ') + name, 3500, 'success');
+  closeMo(); go('customers'); _custFocusRow(savedId);
+  toast((isNew ? 'Customer added: ' : 'Customer updated: ') + _cn(name), 3500, 'success');
   if (notes.length) setTimeout(function () { toast('Please check: ' + notes.join('; '), 9000, 'warning'); }, 400);
 }
 
@@ -439,8 +498,10 @@ function _srvSaveForm() {
   _custCollect();
   var name = String(_cw.name || '').trim();
   if (!name) { _custShowErr({ text: 'Name is required.', fields: { name: 'Name is required.' }, plain: true }); return; }
+  var nerr = _custNameErrs(name, _cw.firm);
+  if (Object.keys(nerr).length) { _custShowErr({ text: 'Please correct the highlighted fields.', fields: nerr, plain: true }); return; }
   if (typeof Similar !== 'undefined') {
-    if (Similar.allow('customer', name, { orig: _cwOrig, rec: _cw }, _srvSaveForm)) _srvSaveGo(name);
+    _custSimilarGo(name, _cw, function () { _srvSaveGo(name); });
     return;
   }
   var dup = DB.customers.some(function (x) { return (!_cwOrig || !_same(x.id, _cwOrig.id)) && _q(x.name).trim() === _q(name).trim() && !x.archived; });
@@ -474,8 +535,8 @@ function _srvSaveGo(name) {
   Store.guard(btn || 'cust-save', function () { return SrvCustomers.save(w, _cwOrig); }).then(function (r) {
     if (_cw !== w) return;                           // closed or replaced while the server was working
     _cw = null; _cwOrig = null; _cwDocs = null;
-    closeMo(); go('customers');
-    toast(r.unchanged ? 'No changes to save.' : (isNew ? 'Customer added: ' : 'Customer updated: ') + name, 3500, r.unchanged ? 'info' : 'success');
+    closeMo(); go('customers'); _custFocusRow(r && r.record ? r.record.id : w.id);
+    toast(r.unchanged ? 'No changes to save.' : (isNew ? 'Customer added: ' : 'Customer updated: ') + _cn(name), 3500, r.unchanged ? 'info' : 'success');
     if (notes.length) setTimeout(function () { toast('Please check: ' + notes.join('; '), 9000, 'warning'); }, 400);
   }, function (e) {
     if (_cw !== w) return;
@@ -505,7 +566,7 @@ function custDocAdd() { if (_srvCust()) { _srvDocAdd(); return; } if (!_need('ed
     if ((storageUsage() + data.length * 2) > 4.8 * 1024 * 1024) { toast(fname + ' was not attached: browser storage would be full (about 5 MB). Remove other documents or export a backup first.', 8000, 'error'); return; }
     _cw.documents.push({ id: SU.genId('d'), type: type, name: name, added: today(), data: data, size: file.size, mime: chk.mime });
     _cwTab = 2; _custRender();
-    toast('Attached: ' + name + ' (' + Math.round(file.size / 1024) + ' KB). Press Save to keep it.', 4000, 'success');
+    toast('Attached: ' + name + ' (' + _kbText(file.size) + '). Press Save to keep it.', 4000, 'success');
   };
   reader.onerror = function () { toast('Could not read ' + fname + '. Choose it again, or save a new copy of it.', 5000, 'error'); };
   reader.readAsDataURL(file);
@@ -550,20 +611,20 @@ function _custDocsServer() {
   else if (_cwDocs === false) rows = '<div class="tx-m" style="text-align:center;padding:24px" role="alert">' + Safe.esc(_cwDocsMsg || 'The documents could not be loaded.') + '<div class="mt2"><button type="button" class="btn btn-secondary" onclick="_custLoadDocs()">Try again</button></div></div>';
   else if (!_cwDocs.length) rows = '<div class="tx-m" style="text-align:center;padding:24px">No documents attached yet</div>';
   else rows = _cwDocs.map(function (d) {
-    return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : '') + '</div></div>' +
+    return '<div class="doc-item"><div class="doc-item-info"><div class="doc-item-name">' + Safe.esc(d.name) + '</div><div class="doc-item-meta">' + Safe.esc(d.type) + (_docKind(d) ? ' · ' + _docKind(d) : '') + ' · added ' + Safe.esc(fmtDate(d.added)) + (d.size ? ' · ' + _kbText(d.size) : '') + '</div></div>' +
       '<div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocView(this.dataset.did)">View</button><button class="btn btn-secondary btn-sm" data-did="' + Safe.esc(d.id) + '" onclick="custDocDownload(this.dataset.did)">Download</button>' +
       (_userCan('edit_masters') ? '<button class="btn btn-secondary btn-sm text-danger" data-did="' + Safe.esc(d.id) + '" onclick="custDocDel(this.dataset.did)">Remove</button>' : '') + '</div></div>';
   }).join('');
-  return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div><div class="mo-field-group">' + rows + '</div>' +
-    '<div class="tx-xs tx-m" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
+  return '<div class="mo-section"><div class="o_horizontal_separator">Customer Documents</div>' + _custSaveNote('docs-srv') + '<div class="mo-field-group">' + rows + '</div>' +
+    '<div class="' + (_cwDocsBad ? 'tx-sm text-danger' : 'tx-xs tx-m') + '" id="doc-msg" role="status" style="margin:6px 0">' + Safe.esc(_cwDocsMsg) + '</div>' +
     (/No documents/i.test(rows) ? '<div class="doc-attach">' : '<button type="button" class="btn btn-secondary btn-sm" onclick="var n=this.nextElementSibling;if(n){n.className=\x27doc-attach\x27;this.disabled=true}">Add document</button><div class="doc-attach is-off">') + '<div class="doc-attach-t">Attach new document (PDF, JPG, PNG or WebP, max 5 MB)</div>' +
     _fld('Type', '<select id="doc-type">' + ML.docTypes.map(function (s) { return '<option>' + Safe.esc(s) + '</option>'; }).join('') + '</select>') +
     _fld('Name', '<input id="doc-name" maxlength="200" placeholder="Document name">') + _fld('File', '<input type="file" id="doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="doc-file">') +
     '<button type="button" id="doc-attach" class="btn btn-secondary" style="margin-top:8px" onclick="custDocAdd()">' + _ico('upload') + 'Attach</button></div></div>';
 }
-function _custDocMsg(text) {
-  _cwDocsMsg = text || '';
-  var el = document.getElementById('doc-msg'); if (el) el.textContent = _cwDocsMsg;
+function _custDocMsg(text, bad) {
+  _cwDocsMsg = text || ''; _cwDocsBad = !!bad;
+  var el = document.getElementById('doc-msg'); if (el) { el.textContent = _cwDocsMsg; el.className = _cwDocsBad ? 'tx-sm text-danger' : 'tx-xs tx-m'; }
 }
 function _custLoadDocs() {
   var w = _cw; if (!w || !w.id || !_srvCust()) return;
@@ -577,12 +638,13 @@ function _custLoadDocs() {
   });
 }
 /* the list page behind the editor shows the document counts: redraw its rows after an upload / removal */
-function _custKeepDocs() { var rec = _cw && _cw.id && SrvCustomers.find(_cw.id); if (rec && Array.isArray(_cwDocs)) rec.documents = _cwDocs.slice(); }
+function _custKeepDocs() { var rec = _srvCust() && _cw && _cw.id && SrvCustomers.find(_cw.id); if (rec && Array.isArray(_cwDocs)) rec.documents = _cwDocs.slice(); }
 function _custListRefresh() {
   _custKeepDocs();
   if (typeof PAGE !== 'string' || PAGE !== 'customers') return;
   var r = _custRows(), b = document.getElementById('cust-body'); if (b) b.innerHTML = Safe.esc(r.html);
   if (typeof bulkSync === 'function') bulkSync('cust');
+  _custKpiRefresh();
 }
 function _srvDocAdd() {
   var w = _cw; if (!w || !w.id || _cwDocsBusy) return;
@@ -590,19 +652,18 @@ function _srvDocAdd() {
   var type = (document.getElementById('doc-type') || {}).value || 'Other';
   var name = ((document.getElementById('doc-name') || {}).value || '').trim() || type;
   var fileEl = document.getElementById('doc-file'), file = fileEl && fileEl.files && fileEl.files[0];
-  if (!file) { _custDocMsg('Choose a file to attach.'); toast('Choose a file to attach.', 'warning'); return; }
+  if (!file) { _custDocMsg('Choose a file to attach.', true); return; }
   _cwDocsBusy = true; _custDocMsg('Uploading ' + file.name + '...');
   Store.guard(document.getElementById('doc-attach') || 'doc-attach', function () { return SrvCustomers.uploadDoc(w.id, file, { type: type, name: name }); }).then(function (d) {
     _cwDocsBusy = false;
     if (_cw !== w) return;
-    _cwDocs = [d].concat(Array.isArray(_cwDocs) ? _cwDocs : []); _cwDocsMsg = 'Attached: ' + d.name + ' (' + Math.round(d.size / 1024) + ' KB).';
+    _cwDocs = [d].concat(Array.isArray(_cwDocs) ? _cwDocs : []); _cwDocsBad = false; _cwDocsMsg = 'Attached: ' + d.name + ' (' + _kbText(d.size) + ').';
     _cwTab = 2; _custRender(); _custListRefresh(); toast('Attached: ' + d.name, 3500, 'success');
   }, function (e) {
     _cwDocsBusy = false;
     if (_cw !== w) return;
     var x = SrvCustomers.explain(e);
-    _custDocMsg('Not attached: ' + SU.qt(file.name) + '. ' + x.text);
-    toast(SU.qt(file.name) + ' was not attached. ' + x.text, 7000, 'error');
+    _custDocMsg('Not attached: ' + SU.qt(file.name) + '. ' + x.text, true);      // said once, under the file box
   });
 }
 function _srvDocOpen(did, download) {
@@ -625,7 +686,7 @@ function _srvDocDel(did) {
     if (!reason) { toast('A reason is needed to remove a document.', 'warning'); return; }
     Store.guard('doc-del-' + did, function () { return SrvCustomers.voidDoc(w.id, did, reason.slice(0, 200)); }).then(function () {
       if (_cw !== w) return;
-      _cwDocs = (_cwDocs || []).filter(function (x) { return !_same(x.id, did); }); _cwDocsMsg = 'Removed: ' + d.name;
+      _cwDocs = (_cwDocs || []).filter(function (x) { return !_same(x.id, did); }); _cwDocsBad = false; _cwDocsMsg = 'Removed: ' + d.name;
       _cwTab = 2; _custRender(); _custListRefresh(); toast('Document removed', 3000, 'success');
     }, function (e) { toast(SU.qt(d.name) + ' was not removed. ' + SrvCustomers.explain(e).text, 6000, 'error'); });
   });
@@ -645,6 +706,7 @@ function _srvPlAssign(assign, plId) {
     MastersSrv.assignPricelist(id, next).then(function (ok) {
       if (!ok) return;                                  // MastersSrv already told the person why
       if (_cw && _same(_cw.id, cid)) _custRender();
+      _custListRefresh();
       toast(assign ? 'Pricelist assigned' : 'Unassigned');
     });
   }
@@ -660,7 +722,7 @@ function custAssignPl() { if (!_need('edit_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, sel.value); });
   if (pl && _cw.id) {
     var svA = _saveFields(pl, ['assignedTo']), cid = _cw.id;
-    if (commit(function () { pl.assignedTo = cid; }, function () { _restoreFields(pl, svA); }, 'the assignment')) { _custRender(); toast('Pricelist assigned'); }
+    if (commit(function () { pl.assignedTo = cid; }, function () { _restoreFields(pl, svA); }, 'the assignment')) { _custRender(); _custListRefresh(); toast('Pricelist assigned'); }
   }
 }
 function custUnassignPl(plId) { if (!_need('edit_masters')) return;
@@ -669,7 +731,7 @@ function custUnassignPl(plId) { if (!_need('edit_masters')) return;
   var pl = DB.pricelists.find(function (p) { return _same(p.id, plId); });
   if (pl) {
     var svU = _saveFields(pl, ['assignedTo']);
-    if (commit(function () { delete pl.assignedTo; }, function () { _restoreFields(pl, svU); }, 'the change')) { _custRender(); toast('Unassigned'); }
+    if (commit(function () { delete pl.assignedTo; }, function () { _restoreFields(pl, svU); }, 'the change')) { _custRender(); _custListRefresh(); toast('Unassigned'); }
   }
 }
 
@@ -678,9 +740,10 @@ function custQuotes(id) {
   var c = DB.customers.find(function (x) { return _same(x.id, id); });
   if (!c || typeof drillList !== 'function') return;
   var list = SU.customerQuotes(DB, c);
-  drillList('Quotes of ' + c.name, [['Quote'], ['Date'], ['Status']], list.map(function (q) {
-    return { id: q.id, open: 'openQuoteView', cells: [Safe.esc(q.qno || q.id), Safe.esc(q.date ? fmtDate(q.date) : '—'), Safe.esc(q.status || '')] };
-  }), 'Open the Quotes page to see them.');
+  drillList('Quotes of ' + c.name, [['Quote'], ['Project'], ['Date'], ['Status'], ['Total ₹', 1]], list.map(function (q) {
+    return { id: q.id, open: 'openQuote', cells: ['<span class="mono fw6 text-primary">' + Safe.esc(q.qno || q.id) + '</span>', Safe.esc(q.project || q.title || '—'), Safe.esc(q.date ? fmtDate(q.date) : '—'),
+      (typeof stBadge === 'function' ? stBadge('quote', q.status) : Safe.esc(q.status || '')), '₹' + fmt(SalesUtils.quotePayable(q))] };
+  }), 'This customer has no quotes yet.');
 }
 /* "New quote for this customer" */
 function useCustomer(id) {
@@ -742,12 +805,12 @@ function archiveCustomer(id) {
   if (!_need('edit_masters')) return;
   var c = SrvCustomers.find(id); if (!c) return;
   askConfirm('Archive customer ' + SU.qt(c.name) + '? ' + (_qN(c) > 0 ? 'A customer with quotes cannot be removed, so it is archived: hidden from the list and the customer pickers, its quotes stay linked, and you can restore it later.' : 'It is hidden from the list and the customer pickers, and you can restore it later.'),{ title: 'Archive customer', okLabel: 'Archive customer' }, function () {
-    Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast(SU.qt(c.name) + ' archived. Tick Archived in the filter to see it.'); }, function (e) { _srvActErr(e, id); });
+    Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, false); }).then(function () { go('customers'); toast(_cq(c.name) + ' archived. Tick Include archived in the filter to see it.'); }, function (e) { _srvActErr(e, id); });
   });
 }
 function restoreCustomer(id) {
   if (!_need('edit_masters')) return;
-  var rc = SrvCustomers.find(id), rn = rc && rc.name ? SU.qt(rc.name) + ' ' : 'Customer ';
+  var rc = SrvCustomers.find(id), rn = rc && rc.name ? _cq(rc.name) + ' ' : 'Customer ';
   Store.guard('cust-arch-' + id, function () { return SrvCustomers.setActive(id, true); }).then(function () { go('customers'); toast(rn + 'restored'); }, function (e) { _srvActErr(e, id); });
 }
 /* server mode: the CSV is built from the loaded cache (every cell through Safe.csv, formula-safe); a partly loaded list is completed first */

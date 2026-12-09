@@ -674,17 +674,17 @@ function _applyImportNow(data, fname) {
 }
 
 /* ── masters CSV import / export (Settings > Data) ──────────────── */
-var _mastersCsvPending = null;
+var _mastersCsvPending = null, _mastersCsvRisky = null;
 function _mastersState() { return { brands: DB.brands, products: DB.products, boms: DB.boms, prices: DB.prices, product_cats: DB.product_cats, bomGroups: DB.bomGroups, units: DB.units }; }
 
 function exportMastersCSV(kind, only) {                  // only = the rows of the bulk bar (Export selection), else all
   if (!_need('edit_masters')) return;
   var st = _mastersState(), d = today(), part = only ? '_selection' : '';
   if (only && (kind === 'brands' || kind === 'products')) { st = Object.assign({}, st); st[kind] = only; }
-  if (kind === 'brands') downloadCSV('Brands_' + d + part + '.csv', [SU.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
-  else if (kind === 'products') downloadCSV('Products_' + d + part + '.csv', [SU.csvTemplate('products')[0], ['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
+  if (kind === 'brands') downloadCSV('Brands_' + d + part + '.csv', [['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat || '', b.note || '', b.on ? 1 : 0]; })));
+  else if (kind === 'products') downloadCSV('Products_' + d + part + '.csv', [['id', 'name', 'category', 'spec', 'size', 'unit', 'active']].concat(st.products.map(function (p) { return [p.id, p.n, p.cat || '', p.spec || '', p.size || '', p.unit || 'Nos', p.on === 0 ? 0 : 1]; })));
   else if (kind === 'prices') downloadCSV('PriceMatrix_' + d + '.csv', SU.pricesToRows(st));
-  else if (kind === 'boms') downloadCSV('BOM_Templates_' + d + '.csv', [SU.csvTemplate('boms')[0]].concat(SU.bomsToRows(st)));
+  else if (kind === 'boms') downloadCSV('BOM_Templates_' + d + '.csv', SU.bomsToRows(st));
   var n = kind === 'brands' ? (st.brands || []).length : kind === 'boms' ? (st.boms || []).length : (st.products || []).length;
   if (typeof toast === 'function') toast(kind === 'prices' ? 'Exported the prices of ' + n + (n === 1 ? ' product' : ' products') : 'Exported ' + n + ' ' + (kind === 'boms' ? (n === 1 ? 'template' : 'templates') : kind === 'brands' ? (n === 1 ? 'brand' : 'brands') : (n === 1 ? 'product' : 'products')));
 }
@@ -727,7 +727,19 @@ function _previewMastersCsv(kind, text, fname) {
     } catch (e) { console.warn('master data check failed:', e); rep.warnings.push({ row: '-', msg: 'The master data check could not run. After Apply, check the imported rows in Masters.' }); }
   }
   _mastersCsvPending = next ? { kind: kind, next: next } : null;
-  var summary = kind === 'prices' ? (rep.set + ' price(s) set, ' + rep.cleared + ' cleared') : (rep.added + ' added, ' + rep.updated + ' updated');
+  var summary = kind === 'prices' ? (rep.set + (rep.set === 1 ? ' price' : ' prices') + ' set, ' + rep.cleared + ' removed') : (rep.added + ' added, ' + rep.updated + ' updated');
+  function _rs(v) { return '₹' + (typeof _priceBox === 'function' ? _priceBox(v) : v); }
+  /* prices import: say which prices move a lot or disappear, by product name (the Apply button asks once more when there are any) */
+  function priceNotes() {
+    if (kind !== 'prices' || !next) return '';
+    var h = '';
+    if (rep.big && rep.big.length) h += '<div class="fw6 tx-sm" style="margin-top:10px">Large changes (' + rep.big.length + ')</div><table class="o_list_table tx-xs"><thead><tr><th>Product</th><th>Brand</th><th>Now</th><th>New</th></tr></thead><tbody>' +
+      rep.big.slice(0, 100).map(function (x) { return '<tr><td>' + Safe.esc(x.product) + '</td><td>' + Safe.esc(x.brand) + '</td><td>' + Safe.esc(_rs(x.old)) + '</td><td>' + Safe.esc(_rs(x.nv)) + '</td></tr>'; }).join('') + (rep.big.length > 100 ? '<tr><td colspan="4">... and ' + (rep.big.length - 100) + ' more</td></tr>' : '') + '</tbody></table>';
+    if (rep.removed && rep.removed.length) h += '<div class="fw6 tx-sm" style="margin-top:10px">Prices that will be removed (' + rep.removed.length + ')</div><table class="o_list_table tx-xs"><thead><tr><th>Product</th><th>Brand</th><th>Now</th></tr></thead><tbody>' +
+      rep.removed.slice(0, 100).map(function (x) { return '<tr><td>' + Safe.esc(x.product) + '</td><td>' + Safe.esc(x.brand) + '</td><td>' + Safe.esc(_rs(x.old)) + '</td></tr>'; }).join('') + (rep.removed.length > 100 ? '<tr><td colspan="3">... and ' + (rep.removed.length - 100) + ' more</td></tr>' : '') + '</tbody></table>';
+    return h;
+  }
+  _mastersCsvRisky = kind === 'prices' && next && ((rep.big && rep.big.length) || (rep.removed && rep.removed.length)) ? { big: rep.big.length, removed: rep.removed.length } : null;
   function rowsTable(list, cls) {
     if (!list.length) return '';
     return '<div class="fw6 tx-sm" style="margin-top:10px">' + (cls === 'err' ? 'Problems' : 'Warnings') + ' (' + list.length + ')</div>' +
@@ -735,9 +747,16 @@ function _previewMastersCsv(kind, text, fname) {
       list.slice(0, 200).map(function (x) { return '<tr><td>' + Safe.esc(x.row) + '</td><td>' + Safe.esc(x.msg) + '</td></tr>'; }).join('') +
       (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
   }
-  var body = '<div class="alert alert-info">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup of the current data is downloaded first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
-    '<div style="max-height:360px;overflow:auto">' + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
-  openDlg('Import ' + ({ brands: 'Brands', products: 'Products', prices: 'Prices', boms: 'Box templates' })[kind] + ' (CSV)', body, next ? function () { _applyMastersCsv(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
+  var body = '<div class="alert alert-info">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup file of the current data is saved first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
+    '<div style="max-height:360px;overflow:auto">' + priceNotes() + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
+  openDlg('Import ' + ({ brands: 'Brands', products: 'Products', prices: 'Prices', boms: 'Box templates' })[kind] + ' (CSV)', body, next ? function () { _applyMastersCsvAsk(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
+}
+/* a prices file that moves prices by more than 25% or removes prices: ask once more, focus on Cancel */
+function _applyMastersCsvAsk() {
+  var k = _mastersCsvRisky;
+  if (!k || typeof askConfirm !== 'function') { _applyMastersCsv(); return; }
+  var parts = []; if (k.big) parts.push(k.big + (k.big === 1 ? ' price changes' : ' prices change') + ' by more than 25%'); if (k.removed) parts.push(k.removed + (k.removed === 1 ? ' price is' : ' prices are') + ' removed');
+  askConfirm(parts.join(' and ') + '. Apply the import anyway? A backup file is saved first.', { title: 'Apply price import', okLabel: 'Apply import', danger: true }, function () { _applyMastersCsv(); });
 }
 function _applyMastersCsv() {
   if (!_need('edit_masters')) { _mastersCsvPending = null; return; }
@@ -759,7 +778,7 @@ function _applyMastersCsv() {
   dropSafetyCopy();
   closeMo();
   log('CSV import: ' + p.kind);
-  toast('Import applied.', 4000, 'success');
+  toast(p.kind === 'prices' ? 'Backup saved, then prices imported.' : 'Import applied.', 4000, 'success');
   go(PAGE);
 }
 
@@ -772,7 +791,7 @@ function _applyMastersCsvServer(p) {
     return MastersSrv.reload().then(function () { return r; });
   }).then(function (r) {
     closeMo();
-    if (r.ok) { log('CSV import: ' + p.kind); toast('Import applied' + (r.steps.length ? ': ' + r.steps.join(', ') : ' (nothing changed)') + '.', 6000, 'success'); return; }
+    if (r.ok) { log('CSV import: ' + p.kind); toast((p.kind === 'prices' ? 'Backup saved, then prices imported' : 'Import applied') + (r.steps.length ? ': ' + r.steps.join(', ') : ' (nothing changed)') + '.', 6000, 'success'); return; }
     _showImportReport('Import stopped - the server refused a step', [MastersSrv.errText(r.error)], r.steps.length ? ['Already saved before that step: ' + r.steps.join(', ') + '. The rest of the file was NOT applied; fix the problem and import the file again (rows already saved are simply updated).'] : ['Nothing was saved.']);
   });
 }

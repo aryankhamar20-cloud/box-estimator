@@ -119,11 +119,13 @@ t('saving a legacy template keeps its old rate as a fallback WITHOUT the fixed f
   var it = env.db().boms[0].items[0];
   assert.strictEqual(it.rate, 77); assert.strictEqual(it.fixedRate, undefined);
 });
-t('the template list says "matrix cost", marks fixed items and older template prices', function () {
+t('the template list says "Total at Price List rates", marks fixed items and older template prices', function () {
   setup();
   env.run("DB.boms=[{id:'t1',n:'T',cat:'DCDB',items:[{pid:'p1',bid:'b1',qty:2,rate:555},{pid:'p2',bid:'b1',qty:1,rate:300,fixedRate:true},{pid:'p3',bid:'b1',qty:1,rate:77}]}]");
   var html = env.run('_bomListHtml()');
-  assert.ok(/Total \(matrix cost \+ 1 fixed price \+ 1 template price\)/.test(html), 'total label');
+  assert.ok(/Total at Price List rates \(with 1 fixed price and 1 template price\)/.test(html), 'total label');
+  assert.ok(!/Est\. Cost/.test(html) && />Cost ₹</.test(html), 'the column says Cost');
+  assert.ok(/Use T in a new quote/.test(html), 'the Use button says where it goes');
   assert.ok(/>fixed</.test(html) && /template price</.test(html));
   assert.ok(!/price-matrix cost/.test(html), 'the old, untrue label is gone');
   assert.ok(/₹100\.00|₹100/.test(html), 'matrix price 100 shown for the legacy item, not 555');

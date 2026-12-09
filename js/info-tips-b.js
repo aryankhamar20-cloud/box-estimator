@@ -15,6 +15,7 @@
 
   /* ───────────── MASTERS: Brands ───────────── */
   T['brand name'] = 'The make or supplier of a product, for example Havells. Each brand is a column in the Price List. Names must be unique.';
+  T['masters|brand type'] = 'The kind of goods the brand sells: Primary, Import, Indian, Own, Generic or Other. It is not the product category.';
   T['masters|category'] = 'Groups similar things. For a brand: the kind of goods (Primary, Import, Indian, Own ...). For a product: its product category. For a template: its BOM group.';
   T['note / description'] = 'A free note about the brand for your own reference, for example the supplier or a contact. It is searchable.';
   T['note (optional)'] = 'A free note about the brand for your own reference. You can leave it empty.';
@@ -162,6 +163,7 @@
   T['purchase|rate'] = 'The buying (cost) rate per unit, frozen from the quote when this list was made. Only managers and administrators see rates.';
   T['purchase|total'] = 'Quantity times rate for this line. Only managers and administrators see totals.';
   T['purchase|rcvd'] = 'Received so far out of the quantity ordered. The list becomes Partial and then Complete as goods arrive.';
+  T['purchase|received'] = 'How many of this item have arrived, out of the quantity ordered. Type the number in the box; it saves when you leave the box. Only admin and manager can change it.';
   T['purchase|update'] = 'Type the quantity received, never more than ordered. Only admin and manager can change it.';
   T['quote changed'] = 'The quote was changed after this list was made. Check the quantities; void this list and make a new one if needed, then press Mark as reviewed.';
   T['void product order'] = 'Cancels a product order when nothing has been received yet. A reason is required; the list stays on record, marked void.';

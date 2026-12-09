@@ -12,8 +12,8 @@ scenario('ch5-new-estimate', { as: 'admin', height: 800 }, async ({ r, page, A, 
   await r.clickText('+ Add to Quote', { hold: 1400 });
   await r.caption('Step 4: or start with an empty BOM and add every line yourself');
   await r.hover(await r.byText('Start with Empty BOM').then(h => h.asElement()), 1600);
-  await r.caption('Step 5: press Configure BOMs to open the parts list');
-  await r.clickText('Configure BOMs', { hold: 1200 });
+  await r.caption('Step 5: press Configure BOM to open the parts list');
+  await r.clickText('Configure BOM', { hold: 1200 });
   await r.caption('Step 6: set how many boxes of this BOM you quote');
   await r.click('button[aria-label="Increase BOM quantity"]', { hold: 900 });
   await r.caption('Step 7: set the markup % this BOM is sold with');

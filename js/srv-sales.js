@@ -220,7 +220,7 @@
     SS.loadAll().then(again, again);
   };
   /* what a page needs when the user opens it (from another page): the lists are read again so another person's work shows up */
-  var PAGE_LOADS = { dash: ['quotes', 'dash', 'activity'], quotes: ['quotes'], purchase: ['purchases', 'quotes'] };
+  var PAGE_LOADS = { dash: ['quotes', 'dash', 'activity'], quotes: ['quotes', 'purchases'], purchase: ['purchases', 'quotes'] };
   SS.enter = function (pg) {
     if (!on() || !PAGE_LOADS[pg] || !CURRENT_USER) return;
     var now = Date.now(); SS.lastFresh = SS.lastFresh || {};
@@ -276,7 +276,13 @@
     for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(rec.id)) { list[i] = rec; return rec; }
     list.unshift(rec); return rec;
   }
-  SS.putQuote = function (raw) { var q = SS.mapQuote(raw); upsert(DB.quotes, q); return q; };
+  SS.putQuote = function (raw) {
+    var q = SS.mapQuote(raw), old = (DB.quotes || []).filter(function (x) { return String(x.id) === String(q.id); })[0];
+    var was = old ? { c: old.customerId, v: old.status === 'void' || !!old.voidedAt } : null;
+    upsert(DB.quotes, q);
+    if (typeof custQuotesChanged === 'function') custQuotesChanged(q, was);      // the Customers list shows a quote count the server keeps: read it again
+    return q;
+  };
   /* fetch the saved quote (fresh, whole) and its notes, then run fn(quote) */
   SS.openFresh = function (id, fn, opts) {
     opts = opts || {};
@@ -453,6 +459,11 @@
         return q;
       });
     }).catch(function (e) {
+      /* a hand-typed number that another quote already has: the Quote No. box says so and takes the cursor (the local save does the same) */
+      if (typed && e && e.kind === 'conflict' && e.status === 409 && /quote n|already|exists|duplicate|in use/i.test(e.message || '') && typeof _bldFieldErr === 'function' && document.getElementById('b-qno')) {
+        _bldFieldErr('b-qno', 'Quote number ' + typed + ' is already used by another quote. Change the number and save again.');
+        return null;
+      }
       SS.fail(e, { what: old ? old.qno : 'this quote', kept: 'Your edits are kept as a draft.', reload: function () {
         SS.saveDraftNow(true);
         var id = BLD._origId, mine = JSON.parse(JSON.stringify(BLD));
@@ -516,10 +527,10 @@
   SS.statusCall = function (id, st) {
     var q = _byId(DB.quotes, id); if (!q) return Promise.reject(new Error('This quote is no longer in the list.'));
     return Store.guard('qs:' + id, function () {
-      return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) { return SS.putQuote(raw); });
+      return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }, { quiet: true }).then(function (raw) { return SS.putQuote(raw); });      /* quiet: every caller (bulk dialog, Share, its Undo) says the refusal itself, so no second toast */
     });
   };
-  SS.setStatus = function (id, st, reason) {
+  SS.setStatus = function (id, st, reason, opt) {         /* opt.undo: this IS an Undo (no Undo button on its toast); opt.withdrew: the Lost reason of the change that is undone */
     var q = _byId(DB.quotes, id); if (!q) return Promise.resolve();
     var old = q.status;
     return Store.guard('qs:' + id, function () {
@@ -528,8 +539,11 @@
       return Store.action('quotes', id, 'status', body).then(function (raw) {
         var nq = SS.putQuote(raw);
         if (st === 'lost' && reason) { if (!nq.lostReason) nq.lostReason = String(reason).slice(0, 120); SS.addNote(nq, 'Lost: ' + String(reason).slice(0, 120)); }   // also kept as a note of the quote
-        var undo = old && old !== st && old !== 'void' ? function () { SS.setStatus(id, old); } : null;
-        if (typeof _qStToast === 'function') _qStToast(nq, st, undo);
+        var undo = old && old !== st && old !== 'void' && !(opt && opt.undo) && (typeof _canSalesAdmin !== 'function' || _canSalesAdmin()) ? function () { SS.setStatus(id, old, undefined, { undo: true, withdrew: st === 'lost' && !!reason }); } : null;
+        if (opt && opt.undo) {
+          toast(nq.qno + ' is back to ' + (typeof stLabel === 'function' ? stLabel(st) : st) + '.', 4000);                  // an Undo has no Undo of its own
+          if (opt.withdrew) SS.addNote(nq, 'Lost reason withdrawn (status restored)');                                     // the Lost note stays on the server: say it is withdrawn
+        } else if (typeof _qStToast === 'function') _qStToast(nq, st, undo);
         else toast(nq.qno + ' is now ' + st + '.', 3000);
         _updateCounts(); SS.touch();
         go(PAGE === 'dash' ? 'dash' : 'quotes');
@@ -540,15 +554,21 @@
     });
   };
   SS.voidPlan = function (q) {
-    return { ok: true, purchases: (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; }) };
+    var purs = (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; }), got = 0, hit = null;
+    purs.forEach(function (p) { var r = (p.items || []).reduce(function (s, i) { return s + (+i.rcvd || 0); }, 0); if (r > 0) { got += r; if (!hit) hit = p; } });
+    return hit ? { ok: false, reason: 'received', received: got, purchase: hit, purchases: purs } : { ok: true, purchases: purs };         // the dialog must not promise a void the server will refuse
   };
   SS.voidQuote = function (q, reason) {
     return Store.guard('qv:' + q.id, function () {
       return Store.action('quotes', q.id, 'status', { expected_updated_at: q._v, status: 'void', reason: reason }).then(function () {
         return Promise.all([SS.loadQuotes(), SS.loadPurchases()]);
-      }).then(function () { _updateCounts(); toast(q.qno + ' voided', 2500); SS.touch(); go('quotes'); });
+      }).then(function () { _updateCounts(); _qVoidToast(q); SS.touch(); go('quotes'); });
     }).catch(function (e) {
-      if (e && (e.kind === 'conflict') && e.status === 409 && /received/i.test(e.message || '')) _infoDialog('Cannot void ' + esc(q.qno), esc(e.message));
+      if (e && (e.kind === 'conflict') && e.status === 409 && /received/i.test(e.message || '')) {          // one dialog (with the way to the order), no second toast
+        var hit = (DB.purchases || []).filter(function (p) { return _eqId(p.qid, q.id) && !p.void; })[0];
+        _voidBlockedDialog(q, 0, hit, e.message);
+        return;
+      }
       SS.fail(e, { what: q.qno, reload: function () { SS.loadQuotes().then(function () { go('quotes'); }); } });
     });
   };
@@ -579,7 +599,7 @@
       }).then(function (rows) { q.notes = (rows || []).map(SS.mapNote); if (_eqId(_notesQid, q.id)) renderNotes(q); SS.touch(); });
     }).catch(function (e) {
       var ta = document.getElementById('note-text');
-      if (ta && !ta.value && _eqId(_notesQid, q.id)) ta.value = text;      // a failed save keeps what was typed
+      if (ta && !ta.value && _eqId(_notesQid, q.id)) { ta.value = text; if (typeof _noteCount === 'function') _noteCount(); }      // a failed save keeps what was typed
       SS.fail(e);
     });
   };
@@ -666,7 +686,9 @@
     return Store.guard('po:' + q.id, function () {
       return Store.action('quotes', q.id, 'purchase-order', {}).then(function (raw) {
         var po = SS.putPO(raw);
-        _updateCounts(); toast('Product order ' + po.no + ' created'); SS.touch(); go('purchase');
+        _updateCounts(); toast('Product order ' + po.no + ' created'); SS.touch();
+        purSearch = ''; purFilter = 'all'; purShowVoid = false;      // an old search must not hide the order that was just made
+        go('purchase');
       });
     }).catch(function (e) { SS.fail(e, { what: q.qno }); });
   };

@@ -157,12 +157,40 @@ t('quotes list: phone card rows, row opens the quote, actions as icons and as a 
   ok(/<table class="cards fixed q-table o_list_table">/.test(h), 'card/fixed table classes missing');
   var rows = tags(h, 'tr').filter(function (tr) { return attr(tr, 'data-qid') !== null; });
   eq(rows.length, 2, 'void quote is hidden by default; draft + won shown');
-  rows.forEach(function (tr) { eq(attr(tr, 'tabindex'), '0'); eq(attr(tr, 'role'), 'link'); ok(attr(tr, 'onclick') === null, 'row click is delegated in shell.js'); });
+  rows.forEach(function (tr) { ok(attr(tr, 'tabindex') === null && attr(tr, 'role') === null, 'the row holds buttons: it is not a tab stop'); ok(attr(tr, 'onclick') === null, 'row click is delegated in shell.js'); });
+  ok(/<button type="button" class="link-btn mono fw6"[^>]*onclick="openQuote\(this\.dataset\.id\)"[^>]*aria-label="Open Q-0001">Q-0001<\/button>/.test(h), 'the quote number opens the quote from the keyboard');
+  ok(/class="skip-link" href="#pm-tbody"/.test(h), 'skip to the list link');
   ['cr-no', 'cr-cu', 'cr-ti', 'cr-dt', 'cr-am', 'cr-st', 'cr-ac'].forEach(function (c) { ok(h.indexOf(c) >= 0, 'cell class ' + c); });
   ok(h.indexOf('<details class="row-menu"') >= 0 && /<summary class="row-more" aria-label="Actions for Q-0001"/.test(h), 'phone actions menu missing');
   ok(/class="menu-item/.test(h), 'menu items missing');
   tags(h, 'button').forEach(function (b) { if (hasClass(b, 'xs')) ok(attr(b, 'aria-label'), 'icon button without a name: ' + b); });
   ok(/shell\.js/.test('shell.js') && /closest\('tr\[data-qid\]'\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'shell.js'), 'utf8')), 'delegated row click missing in shell.js');
+});
+t('quotes list: when every quote is void the empty page says so and offers Show void quotes (never No quotes yet)', function () {
+  seed('Customer');
+  run('DB.quotes.forEach(function (q) { q.status = "void"; }); qShowVoid = false; qFilter = "all"; qSearch = ""; qDue = ""');
+  var h = page('rQuotes()');
+  ok(/No active quotes/.test(h) && !/No quotes yet/.test(h), 'wrong title: ' + h.slice(0, 200));
+  ok(/void quotes? (is|are) hidden/.test(h) && /Show void quotes<\/button>/.test(h), 'void hint and button');
+  ok((h.match(/btn-primary/g) || []).length === 1 && /btn btn-primary" onclick="newQuote\(\)">New Quote</.test(h), 'one primary button: New Quote');
+  run('qShowVoid = false; DB.quotes.length = 0');
+  h = page('rQuotes()'); ok(/No quotes yet/.test(h) && !/Show void quotes/.test(h), 'a really empty list says No quotes yet');
+});
+t('quotes list: a new sort column starts in its own direction; search finds an amount; Group By Status follows the flow', function () {
+  seed('Customer');
+  run('qSortCol = "savedAt"; qSortDir = -1; qShowVoid = true; qSearch = ""; qFilter = "all"; qDue = ""; qPage = 0');
+  run('qSortBy("qno")'); eq(run('qSortCol + ":" + qSortDir'), 'qno:1', 'quote number starts A to Z');
+  run('qSortBy("qno")'); eq(run('qSortDir'), -1, 'the same column flips');
+  run('qSortBy("final")'); eq(run('qSortCol + ":" + qSortDir'), 'final:-1', 'a new column does not inherit the direction');
+  run('qSortBy("customer")'); eq(run('qSortDir'), 1, 'names A to Z');
+  run('qSearch = String(Math.round(SalesUtils.quotePayable(DB.quotes[0])))');
+  ok(run('_qList().some(function (q) { return q.id === DB.quotes[0].id; })'), 'search by amount finds the quote');
+  run('qSearch = Number(SalesUtils.quotePayable(DB.quotes[0])).toLocaleString("en-IN", { maximumFractionDigits: 2 })');
+  ok(run('_qList().some(function (q) { return q.id === DB.quotes[0].id; })'), 'search by the amount with commas finds the quote');
+  run('qSearch = ""; _lhGroup.quotes = "status"; qSortCol = "qno"; qSortDir = 1');
+  var order = run('_qList().map(function (q) { return q.status; }).join(",")').split(',');
+  ok(['draft', 'sent', 'won', 'lost', 'void'].map(function (s) { return order.indexOf(s); }).filter(function (i) { return i >= 0; }).every(function (v, i, a) { return !i || a[i - 1] <= v; }), 'groups in flow order: ' + order.join(','));
+  run('_lhGroup.quotes = ""');
 });
 t('long and hostile names: ellipsis + title tooltip, escaped (quotes, dashboard, purchase)', function () {
   seed(HOSTILE);
@@ -244,14 +272,14 @@ t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date 
   tabs.forEach(function (b) { ok(attr(b, 'tabindex') === '0' || attr(b, 'tabindex') === '-1'); });
   ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="form-label" for="' + id + '">') >= 0, 'label for ' + id); });
   ok(/<input type="date" id="b-dt"[^>]*value="2026-10-14"/.test(s2), 'date input keeps ISO');
-  ok(s2.indexOf('id="b-dt-fmt">10/14/2026<') >= 0, 'formatted date label (company format MM/DD/YYYY)');
+  ok(/id="b-dt-fmt"[^>]*>14 Oct 2026</.test(s2), 'date label spells the month (14 Oct 2026), so it cannot be read as day/month or month/day');
 });
 t('dates follow the company date format in lists, dialogs, notes and the share text; data stays ISO', function () {
   seed('Customer');
   var q = page('rQuotes()');
   ok(q.indexOf('>10/14/2026<') >= 0, 'quotes list date'); ok(q.indexOf('>2026-10-14<') < 0, 'ISO date shown in quotes list');
   var p = page('rPurchase()'); ok(p.indexOf('10/14/2026') >= 0 && !/ · 2026-10-14/.test(p), 'purchase date');
-  var d = page('rDash()'); ok(/Quote Pipeline<\/div>\s*<div class="card-hdr-sub">\d\d\/\d\d\/\d{4}</.test(d), 'dashboard date uses fmtDate');
+  var d = page('rDash()'); ok(/Quote Pipeline<\/h2>\s*<div class="card-hdr-sub">As of \d\d [A-Z][a-z]{2} \d{4}</.test(d), 'dashboard date is labelled and spells the month (As of 09 Dec 2026), like the Recent Activity dates');
   eq(page('fmtDateTime("2026-10-14T10:30:00").slice(0,10)'), '10/14/2026', 'notes date');
   var csv = page('(function(){var r=[];return String(DB.quotes[0].date);})()'); eq(csv, '2026-10-14', 'stored date is ISO');
 });
@@ -297,7 +325,7 @@ t('breadcrumbs are hierarchical: Home / Section or list, the current level is th
   eq(trail('build'), 'Home');
   var html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   eq((html.match(/<h1[\s>]/g) || []).length, 1, 'one h1 in index.html');
-  ok(/<h1 class="tbar-title" id="tbt">/.test(html), 'the page title is the h1');
+  ok(/<h1 class="tbar-title" id="tbt" tabindex="-1">/.test(html), 'the page title is the h1 (tabindex -1: go() puts the keyboard on it after a page change)');
   ok(html.indexOf('recent-cnt') < 0, 'red counter on "Recently viewed" is still in index.html');
   run('_trackRecent("quotes","Quotes")'); eq(page('document.getElementById("recent-cnt")'), 'null', 'no counter element');
 });

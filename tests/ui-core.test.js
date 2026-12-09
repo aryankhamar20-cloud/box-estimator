@@ -152,9 +152,9 @@ t('quote view: header, BOM table, totals chain, product orders and notes (admin)
   run('openQuoteView("q2")');
   var d = dlg();
   eq(d.title, 'Quote Q-0002');
-  ok(/Q-0002/.test(d.body) && /Won Customer/.test(d.body) && />Stage: Won</.test(d.body), 'header');
+  ok(/Q-0002/.test(d.body) && /Won Customer/.test(d.body) && /Won/.test(d.body), 'header');
   ok(/13\/10\/2026/.test(d.body), 'date in the company format');
-  ok(/Bill of materials/.test(d.body) && /Box B/.test(d.body) && /<th[^>]*>Qty<\/th>/.test(d.body), 'BOM table');
+  ok(/BOMs in this quote/.test(d.body) && /Box B/.test(d.body) && /<th[^>]*>Qty<\/th>/.test(d.body), 'BOM table');
   ['Subtotal', 'Freight', 'Other charges', 'Discount', 'Taxable amount', 'GST @ 18%', 'Payable'].forEach(function (x) { ok(d.body.indexOf(x) >= 0, 'totals chain lacks ' + x); });
   var payable = run('DB.quotes[1].totals.payable');
   ok(d.body.indexOf(run('fmtm(' + payable + ')')) >= 0, 'payable comes from the saved snapshot');

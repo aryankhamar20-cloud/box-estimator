@@ -61,6 +61,7 @@
       return;
     }
     var msg = Store.messageFor(e), ft = fieldText(e);
+    if (e.kind === 'validation' && /cannot contain < > or/i.test(msg + ' ' + ft)) { msg = 'Use a name without < > or quotes.'; ft = ''; }          /* the server's rule, in plain words */
     if (ft && msg.indexOf(ft) < 0 && e.kind === 'validation') msg = msg + (/[.!?]$/.test(msg) ? ' ' : '. ') + ft;
     if (o.form) formErr(msg);
     tell(msg, 'error');
@@ -342,7 +343,7 @@
         clearInvalid();
         writeUi();
         var hprev = document.getElementById('co-hdr-preview'); if (hprev && typeof coHeaderPreview === 'function') hprev.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
-        MS.profileStatus(r.saved ? 'Saved on the server' : 'Nothing changed');
+        MS.profileStatus(r.saved ? 'Saved' : 'Nothing changed');
         if (typeof _coUnsaved !== 'undefined') _coUnsaved = false;
         tell(r.saved ? 'Company Profile saved' : 'Nothing to save: the profile is already up to date.', r.saved ? 'success' : 'info');
         return true;
@@ -380,10 +381,10 @@
         opts.map(function (s) { return '<option value="' + Safe.esc(s) + '"' + (s === v ? ' selected' : '') + '>' + Safe.esc(s) + '</option>'; }).join('') + '</select></div>');
     }
     return Safe.html`<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
-      <div class="gr2 g2">${fld('Product Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', '0')}</div>
+      <div class="gr2 g2">${fld('Product Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', 'e.g. 10')}</div>
       ${gst}
       <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${stateFld()}</div>
-      ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', '363421')}
+      ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', 'e.g. 380001')}
       </div></div>`;
   };
 

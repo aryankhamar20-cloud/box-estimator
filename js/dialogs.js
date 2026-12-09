@@ -1,6 +1,7 @@
 /* Box Estimator: Odoo-style confirm / prompt dialogs (replace window.confirm / window.prompt).
  *
- *   askConfirm(message, { title, okLabel, cancelLabel, danger }, onYes, onNo)
+ *   askConfirm(message, { title, okLabel, cancelLabel, danger, extra: { label, run } }, onYes, onNo)
+ *     extra = one more button between Cancel and OK: it closes the question as "no", then calls run()
  *   askPrompt(message, defaultValue, { title, okLabel, placeholder, type, inputmode }, onValue, onCancel)
  *
  * Callback style (no Promise): the code after a confirm() moves into onYes. The dialog sits on its own overlay,
@@ -19,6 +20,31 @@
     return e;
   }
 
+  /* The button that opened a question may be drawn again by the answer (a page redraw): it is found again by its id, else by its
+     action (onclick, data-id) and name, so the keyboard stays on the same button instead of falling to the top of the page. */
+  function sigOf(e) {
+    if (!e || e === document.body || !e.getAttribute) return null;
+    return { id: e.id || '', tag: e.tagName, on: e.getAttribute('onclick') || '', di: e.getAttribute('data-id') || '',
+             lab: String(e.getAttribute('aria-label') || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
+  }
+  function findAgain(k) {
+    if (!k) return null;
+    var el = k.id ? document.getElementById(k.id) : null;
+    if (!el) {
+      var all = document.querySelectorAll(k.tag.toLowerCase());
+      for (var i = 0; i < all.length && !el; i++) {
+        var c = all[i];
+        if ((c.getAttribute('onclick') || '') === k.on && (c.getAttribute('data-id') || '') === k.di &&
+            String(c.getAttribute('aria-label') || c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) === k.lab) el = c;
+      }
+    }
+    return el && el.getClientRects && el.getClientRects().length ? el : null;
+  }
+  function refocus(c) {
+    if (!c.key || (c.prev && document.body.contains(c.prev))) return;
+    var a = findAgain(c.key); if (a && typeof a.focus === 'function') { try { a.focus(); } catch (e) {} }
+  }
+
   function close(result) {
     if (!cur) return;
     var c = cur; cur = null;
@@ -26,6 +52,11 @@
     if (c.ov.parentNode) c.ov.parentNode.removeChild(c.ov);
     if (c.prev && typeof c.prev.focus === 'function') { try { c.prev.focus(); } catch (e) {} }
     if (c.done) c.done(result);
+    refocus(c);                                                  // the answer redrew the page: the same button again
+    if (c.key) setTimeout(function () {                          // an answer that redraws a little later (after the server replied)
+      var a = document.activeElement;
+      if (!a || a === document.body || a.id === 'cnt') refocus({ key: c.key, prev: null });
+    }, 250);
   }
 
   function build(kind, message, opts, input) {
@@ -53,22 +84,24 @@
     cancel.type = 'button';
     var ok = el('button', opts.danger ? 'btn btn-secondary text-danger' : 'btn btn-primary', opts.okLabel || (kind === 'prompt' ? 'OK' : (opts.danger ? 'Yes, continue' : 'OK')));
     ok.type = 'button';
-    foot.appendChild(cancel); foot.appendChild(ok);
+    var extra = null;
+    if (opts.extra && opts.extra.label) { extra = el('button', 'btn btn-secondary', opts.extra.label); extra.type = 'button'; }
+    foot.appendChild(cancel); if (extra) foot.appendChild(extra); foot.appendChild(ok);
     content.appendChild(head); content.appendChild(body); content.appendChild(foot); box.appendChild(content);
     ov.appendChild(box);
-    return { ov: ov, box: box, ok: ok, cancel: cancel };
+    return { ov: ov, box: box, ok: ok, cancel: cancel, extra: extra };
   }
 
   function open(kind, message, opts, input, done) {
     var none = kind === 'prompt' ? null : false;
     if (cur) close(none);                                        // only one at a time
     var b = build(kind, message, opts, input);
-    var state = { ov: b.ov, prev: document.activeElement, done: done };
+    var state = { ov: b.ov, prev: document.activeElement, done: done, key: sigOf(document.activeElement) };
     state.onKey = function (e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(none); return; }
       if (e.key === 'Enter' && kind === 'prompt' && e.target === input) { e.preventDefault(); e.stopPropagation(); b.ok.click(); return; }
       if (e.key === 'Tab') {                                     // focus stays inside the dialog
-        var f = [input, b.cancel, b.ok].filter(Boolean);
+        var f = [input, b.cancel, b.extra, b.ok].filter(Boolean);
         var i = f.indexOf(document.activeElement);
         if (i < 0) { e.preventDefault(); f[0].focus(); return; }
         if (e.shiftKey && i === 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -78,11 +111,12 @@
     cur = state;
     document.addEventListener('keydown', state.onKey, true);
     b.cancel.addEventListener('click', function () { close(none); });
+    if (b.extra) b.extra.addEventListener('click', function () { close(none); if (opts && opts.extra && typeof opts.extra.run === 'function') opts.extra.run(); });
     b.ov.addEventListener('mousedown', function (e) { if (e.target === b.ov) close(none); });
     document.body.appendChild(b.ov);
     setTimeout(function () {                                      // default focus: the field, else the safe button
       if (cur !== state) return;
-      (input || (opts && opts.danger ? b.cancel : b.ok)).focus();
+      (input || (opts && (opts.danger || opts.focus === 'cancel') ? b.cancel : b.ok)).focus();
       if (input && input.select) input.select();
     }, 0);
     return b;

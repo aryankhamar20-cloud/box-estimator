@@ -181,8 +181,9 @@ t('login errors: empty email / password stay on the form with the sentence; wron
   E.run('showLoginScreen()');
   E.field('sl-email', ''); E.field('sl-pass', ''); E.run('doServerLogin()');
   eq(E.text('sl-err'), 'Enter your email address.'); ok(!E.hidden('sl-err'));
-  E.field('sl-email', 'nobody-at-all'); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your email address.');
-  E.field('sl-email', 'admin@mock.test'); E.field('sl-pass', ''); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your password.');
+  E.field('sl-email', 'nobody-at-all'); E.run('doServerLogin()'); eq(E.text('sl-err'), 'That does not look like an email address (name@company.com).');
+  E.field('sl-email', 'a@'); E.run('doServerLogin()'); eq(E.text('sl-err'), 'That does not look like an email address (name@company.com).');
+  E.field('sl-email', 'admin@mock.test'); E.field('sl-pass', ''); E.run('doServerLogin()'); eq(E.text('sl-err'), 'Enter your password.', 'an address with the letter s (admin@mock.test) is accepted');
   eq(E.seen.length, 0, 'no request for an incomplete form');
   E.field('sl-pass', 'definitely-wrong-1'); E.run('doServerLogin()');
   return waitFor(function () { return E.text('sl-err') === 'Incorrect email or password'; }, 'wrong password message').then(function () {
@@ -394,7 +395,7 @@ t('company switch: the server accepts first, then the screen follows; the last u
     return waitFor(function () { return E.run('CURRENT_COMPANY_ID') === '1'; }, 'switch back');
   }).then(function () {
     eq(E.run('Store.session.activeCompanyId'), '1'); eq(E.store.ms_last_company, uid + '|1'); eq(E.text('hd-company-name'), 'Mock Solar Pvt Ltd', 'header follows the switch');
-    ok(E.toasts().some(function (m) { return /Switched to: Mock Solar/.test(m); }));
+    ok(E.toasts().some(function (m) { return /Switched to Mock Solar/.test(m); }));
     return signIn(serverEnv(), 'user');
   }).then(function () {
     var U = serverEnv(); U.store.ms_last_company = '2';

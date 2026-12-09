@@ -149,7 +149,7 @@ t('choosing a new password lifts the lock and the sign-in carries on into the ap
   eq(E.reg['app'].hasAttribute('inert'), false, 'the app is live again');
   eq(E.run('Store.session.mustChange'), false);
   ok(E.run('Store.session.csrf') !== oldCsrf, 'a new CSRF token came with the new session');
-  ok(E.toasts().indexOf('Password changed.') >= 0, 'told');
+  ok(E.toasts().some(function (m) { return /^Password changed\. Welcome, /.test(m); }), 'told once, together with the welcome: ' + E.toasts().join(' | '));
   eq(M.state().users.filter(function (u) { return u.email === 'newbie@mock.test'; })[0].must_change_password, false, 'the server lifted the flag');
   var c = L.makeClient(base);
   eq((await c.loginWith('newbie@mock.test', TEMP)).status, 401, 'the temporary password no longer works');

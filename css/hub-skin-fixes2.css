@@ -56,6 +56,7 @@
   #cnt table.q-table tbody tr.cr > td.bulk-ck-td .bulk-ck { width: 28px; height: 28px; }
   #cnt table.q-table tbody tr.cr > td.cr-mk { grid-area: mk; text-align: left; }
   #cnt table.q-table tbody tr.cr > td.cr-di { grid-area: di; text-align: right; }
+  #cnt table.q-table tbody tr.cr > td.cr-di.no-disc { display: none; }
   #cnt table.q-table td.cr-mk::before { content: "Margin "; }
   #cnt table.q-table tbody tr.cr > td.cr-cu { overflow: visible; white-space: normal; }
   #cnt table.q-table td.cr-cu .ell, #cnt table.q-table td.cr-ti { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; max-width: none; }
@@ -127,3 +128,298 @@
   #cnt table.m-prods td.mc-ct select { min-width: 124px; }
   #cnt table.m-prods td.mc-sp input { min-width: 140px; }
 }
+
+/* ===== Round 2: Review step on a phone: Qty, Rate and Amount are on screen without a sideways scroll ===== */
+@media screen and (max-width: 767.98px) {
+  #cnt table.s4-tbl { min-width: 0; table-layout: auto; }
+  #cnt table.s4-tbl :is(th, td) { padding-inline: 5px; font-size: 13px; }
+  #cnt table.s4-tbl th { white-space: normal; line-height: 1.25; }
+  #cnt table.s4-tbl :is(th, td):first-child { display: none; }
+  #cnt table.s4-tbl :is(th, td):nth-child(2) { padding-left: 12px; overflow-wrap: anywhere; }
+  #cnt table.s4-tbl :is(th, td):last-child { padding-right: 12px; }
+  #cnt table.s4-tbl :is(th, td):nth-child(3) { width: 56px; min-width: 0; overflow-wrap: anywhere; }
+  #cnt table.s4-tbl th:nth-child(4), #cnt table.s4-tbl td:nth-child(4) { width: 34px; min-width: 0; }
+  #cnt table.s4-tbl th:nth-child(5), #cnt table.s4-tbl td:nth-child(5) { width: 64px; min-width: 0; }
+  #cnt table.s4-tbl th:nth-child(6), #cnt table.s4-tbl td:nth-child(6) { width: 74px; min-width: 0; }
+}
+
+/* ===== Round 2 (area-6 audit): Price List pivot and list headers ===== */
+.pl-pivot th.pl-pvn { width: 280px; max-width: 280px; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.pl-pivot thead th.pl-pvh { min-width: 0 !important; }
+.pl-pivot :is(th, td).pl-avg, .pl-pivot thead th:last-child { min-width: 84px; white-space: nowrap; }
+.pl-list td.pl-pr, .pl-list td.pl-pr * { white-space: nowrap; }
+@media screen and (min-width: 1200px) {
+  .pl-list thead th, .pl-list thead th .th-sort { white-space: nowrap; }
+  .pl-list thead th:has(.th-sort[data-col=cat]) { min-width: 96px; }
+}
+.pl-list thead th .o_info_btn { display: inline-flex; vertical-align: middle; }
+@media screen and (max-width: 767.98px) {
+  .pl-pivot th.pl-pvn { width: 200px; max-width: 200px; }
+  table.pl-list td.pl-fq { grid-column: 2 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; }
+  .pl-list .pl-un, .pl-list td.pl-un { display: none !important; }
+  #cnt table.pl-list td.pl-sp-0 { display: none; }
+}
+
+/* Price List: small text up to 14 px, a roomier Only-filled-prices box, 36 px search pill and Filter */
+#cnt :is(.pl-saved, .pl-head, .pl-list, .pl-pivot) :is(.tx-xs, .pl-no, .badge, .pl-title) { font-size: 14px; }
+#cnt .pl-no, #cnt .np-bl .pl-no { font-size: 14px; }
+.pl-fed { min-height: 36px; gap: 8px; }
+.pl-fed input { width: 20px; height: 20px; }
+#tbar-wrap :is(.lh-search, .lh-stage, .btn:not(.btn-primary)) { min-height: 36px; }
+
+/* ===== Round 2 (area-3 audit): Quotes list with titles: every action visible at 1200-1399 (icon-only Edit/Print), Title and Amount get room ===== */
+@media screen and (min-width: 1200px) and (max-width: 1399.98px) {
+  #cnt table.q-table .row-acts .btn-sm { font-size: 0; gap: 0; }   /* the label text goes, the icon and its title / aria-label stay */
+  table.q-table th.w270 { width: 238px; }
+  #cnt table.q-table :is(th.cr-di, td.cr-di) { display: none; }   /* Discount goes first; Margin stays */
+}
+@media screen and (min-width: 992px) {
+  #cnt table.q-table td.cr-ti { max-width: 140px; }
+  #cnt table.q-table th.cr-ti, #cnt table.q-table td.cr-ti { min-width: 120px; }
+  #cnt table.q-table :is(th.cr-am, td.cr-am) { min-width: 124px; white-space: nowrap; }
+}
+@media screen and (min-width: 992px) and (max-width: 1199.98px) {
+  #cnt table.q-table td.cr-cu { min-width: 130px; }
+  #cnt table.q-table td.cr-ti { max-width: 112px; }
+  #cnt table.q-table th.cr-ti, #cnt table.q-table td.cr-ti { min-width: 100px; }
+  #cnt table.q-table :is(th.cr-am, td.cr-am) { min-width: 118px; }
+}
+
+/* ===== Round 2 (area-2 audit): New Quote on a phone: New, title, Stage, Save and Print share one row, the step pills scroll on the next ===== */
+@media screen and (max-width: 480px) {
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) { gap: 4px 6px; padding-bottom: 6px; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-acts { display: contents; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-acts > .tb-new { order: 1; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-info { order: 2; flex: 1 1 0; min-width: 0; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-flt { order: 3; flex: 0 0 auto; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-acts > .btn:not(.tb-new) { order: 4; flex: 0 0 auto; width: 40px; min-width: 40px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-acts > .btn:not(.tb-new) .tbar-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-steps { order: 9; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) .lh-stage-ro { font-size: 13px; white-space: nowrap; }
+}
+
+/* ===== Round 2 (area-2 audit #11): Configure BOM grid: Sell and the pencil are always in view. Narrow pane (768-1365): the phone card layout; 1366-1499: compact columns that fit; only Remove stays pinned ===== */
+@media screen and (min-width: 768px) and (max-width: 1365.98px) {
+  #cnt table.bom-t, #cnt table.bom-t tbody { display: block; width: 100%; min-width: 0; }
+  #cnt table.bom-t thead { display: none; }
+  #cnt table.bom-t tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 12px; border-bottom: 1px solid var(--hs-sep); }
+  #cnt table.bom-t tbody tr > td { display: block; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; grid-column: 1 / -1; }
+  #cnt table.bom-t td :is(input, select):not([type=checkbox]) { width: 100%; min-width: 0; }
+  #cnt table.bom-t td.bom-row-no { grid-column: 1 / 6; grid-row: 1; align-self: center; font-weight: 600; }
+  #cnt table.bom-t td.bom-row-no::before { content: "Line "; }
+  #cnt table.bom-t td:has([aria-label="Remove row"]) { grid-column: 6; grid-row: 1; justify-self: end; }
+  #cnt table.bom-t td:has(.bom-qty-in) { grid-column: span 2; }
+  #cnt table.bom-t td:has(.bom-rate-in) { grid-column: span 2; }
+  #cnt table.bom-t td.bom-sell { grid-column: span 2; align-self: end; padding-bottom: 10px; white-space: nowrap; }
+  #cnt table.bom-t td:has(.bom-qty-in)::before { content: "Qty"; }
+  #cnt table.bom-t td:has(.bom-rate-in)::before { content: "Cost rate ₹"; }
+  #cnt table.bom-t td.bom-sell::before { content: "Sell "; }
+  #cnt table.bom-t :is(td:has(.bom-qty-in), td:has(.bom-rate-in))::before { display: block; font-size: 13px; color: var(--hs-label2); }
+  #cnt table.bom-t td.bom-sell::before { font-family: var(--hs-font); font-size: 13px; color: var(--hs-label2); }
+  #cnt table.bom-t :is(th, td):is(:last-child, :nth-last-child(2), :nth-last-child(3)) { position: static; width: auto; min-width: 0; max-width: none; background: transparent; box-shadow: none; }
+  #cnt table.bom-t td :is(input, select):not([type=checkbox]), #cnt table.bom-t td select:not(.bom-sel-prod) { min-width: 0; width: 100%; }
+  #cnt table.bom-t td:has(.bom-mg-in) { grid-column: span 2; }
+  #cnt table.bom-t td:has(.bom-mg-in)::before { content: "Margin %"; display: block; font-size: 13px; color: var(--hs-label2); }
+  #cnt table.bom-t input.bom-mg-in, #cnt table.bom-t input.bom-note-in { width: 100%; max-width: none; }
+  #cnt table.bom-t tbody tr > td { background: transparent; border: 0; padding: 0; text-align: left; }
+  #cnt table.bom-t td :is(input, select) { margin-block: 0; }
+  #cnt table.bom-t td.bom-sell { padding-bottom: 10px; }
+  /* a roomy pane: two selects side by side, quantity, rate, margin and Sell on one line */
+  #cnt table.bom-t tbody tr { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; }
+  #cnt table.bom-t td.bom-row-no { grid-column: 1 / 11; }
+  #cnt table.bom-t td:has([aria-label="Remove row"]) { grid-column: 12; }
+  #cnt table.bom-t td:has(.bom-sel-prod) { grid-column: span 6; }
+  #cnt table.bom-t td:has(select:not(.bom-sel-prod)) { grid-column: span 6; }
+  #cnt table.bom-t td:has(.bom-qty-in) { grid-column: span 2; }
+  #cnt table.bom-t td:has(.bom-rate-in) { grid-column: span 3; }
+  #cnt table.bom-t td:has(.bom-mg-in) { grid-column: span 3; }
+  #cnt table.bom-t td.bom-sell { grid-column: span 4; padding-bottom: 8px; }
+  #cnt table.bom-t td:has(.bom-note-in) { grid-column: 1 / -1; }
+  #cnt table.bom-t input.bom-rate-in { width: 100%; max-width: none; margin: 0; }
+}
+@media screen and (min-width: 1366px) and (max-width: 1499.98px) {
+  #cnt table.bom-t { table-layout: auto; }
+  #cnt table.bom-t :is(th, td):nth-last-child(-n+3) { position: static; background: none; box-shadow: none; max-width: none; }
+  #cnt table.bom-t :is(th, td):last-child { position: sticky; right: 0; z-index: 2; background: var(--hs-bg, #fff); width: 40px; min-width: 40px; }
+  #cnt table.bom-t th:nth-child(2) { width: 150px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(3) { width: 125px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(4) { width: 56px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(5) { width: 84px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(6) { width: 72px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(7) { width: 100px; min-width: 0; }
+  #cnt table.bom-t th:nth-child(8) { width: 90px; min-width: 0; }
+  #cnt table.bom-t td :is(input, select):not([type=checkbox]) { min-width: 0; width: 100%; }
+  #cnt table.bom-t td.bom-sell { vertical-align: top; padding-top: 18px; white-space: nowrap; }
+  #cnt table.bom-t select:not(.bom-sel-prod) { padding-right: 20px; }
+  #cnt table.bom-t th .o_info_btn { display: none; }
+}
+@media screen and (min-width: 1500px) {
+  #cnt table.bom-t select:not(.bom-sel-prod) { min-width: 150px; }
+}
+
+/* ===== Round 2 (area-2, area-3 audits): Pricing total never breaks, Site & Terms stack on a phone, a void quote keeps readable action buttons ===== */
+#s3-sell-total, td.mono.text-success#s3-sell-total { white-space: nowrap; min-width: max-content; }
+@media screen and (max-width: 480px) {
+  #wz-3 .gr3.g3:has(.pick-sel) { grid-template-columns: minmax(0, 1fr); }
+  #wz-3 .gr3.g3 .pick-sel { width: 100%; }
+}
+#cnt tr.row-void { opacity: 1; }
+#cnt tr.row-void > td:not(.cr-ac):not(.bulk-ck-td) { opacity: .6; }
+#cnt tr.row-void .row-acts .btn, #cnt tr.row-void .row-more { color: var(--hs-label, #1d1d1f); opacity: 1; }
+
+/* ===== Round 2 (area-1 audit): global search rows never run text under the type pill; the company name shows from 992 px ===== */
+.gs-item > :not(.gs-ico):not(.gs-tag) { min-width: 0; flex: 1 1 auto; }
+.gs-item :is(.gs-main, .gs-sub) { overflow-wrap: anywhere; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.gs-item .gs-tag { margin-left: auto; }
+@media screen and (min-width: 992px) and (max-width: 1399.98px) {
+  .o-nav .hd-company-chip svg { display: none; }
+  .o-nav .hd-company-chip span { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+}
+
+/* ===== Round 2 (area-2 addendum b): New Quote top bar at 992-1199: one row (icon-only Save / Print), step pills keep clear of their tick ===== */
+@media screen and (min-width: 992px) and (max-width: 1199.98px) {
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) { flex-wrap: nowrap; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-acts > .btn:not(.tb-new) { width: 40px; min-width: 40px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-flt { flex: 0 0 auto; }
+  #tbar-steps .o_arrow_button { padding-inline: 14px 10px; gap: 6px; white-space: nowrap; }
+  #tbar-steps .o_arrow_button > :is(svg, .ws-n, .ws-ico) { flex: 0 0 auto; margin-right: 2px; }
+}
+
+/* ===== Round 2 (area-3 #19c, area-2 #12): Notes panel fills a phone; the Review step keeps its Back / Print / Save footer ===== */
+@media screen and (max-width: 480px) {
+  #qnotes-pan { width: 100vw; max-width: 100vw; padding-left: var(--safe-l, 0px); padding-right: var(--safe-r, 0px); }
+}
+#cnt .wz-one #wz-4 .step-foot { display: flex; }
+
+/* ===== Round 2 (area-1 audit batch 3-5, area-3 batch 5): Dashboard grid, sizes, targets, focus ring, toasts, Quotes details ===== */
+@media screen and (min-width: 700px) and (max-width: 1099.98px) { .o_scorecard_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media screen and (min-width: 1100px) { .o_scorecard_grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#cnt :is(.o_scorecard_label, .o_chart_note, .card-hdr-sub, .dash-row .tx-xs, .chart-toggle) { font-size: 14px; }
+#cnt .chart-toggle { min-height: 36px; display: inline-flex; align-items: center; }
+#cnt .o_dash_title { font-size: 16px; line-height: 24px; }       /* chart sub-titles are smaller than the 18px card title */
+.o_avatar.o_avatar_28, #side .ni-badge { font-size: 13px; }
+.o-side-toggle { min-width: 36px; min-height: 36px; }
+#cnt .dash-row { align-items: start; }
+@media screen and (min-width: 1500px) { #cnt table.recent-tbl { max-width: none; width: 100%; } #cnt table.recent-tbl th.w120, #cnt table.recent-tbl th.w110 { width: 150px; } #cnt table.recent-tbl td .ell { white-space: normal; overflow-wrap: anywhere; } }
+/* a visible ring on every input, even where an earlier rule removed the outline */
+#cnt :is(input, select, textarea):focus-visible, .mo-bx :is(input, select, textarea):focus-visible { outline: 2px solid var(--hs-accent) !important; outline-offset: 0; }
+/* toasts: bottom right, clear of the page header and the first rows */
+#toast-container, .o_notification_manager { top: auto !important; bottom: calc(16px + var(--safe-b, 0px)); right: calc(16px + var(--safe-r, 0px)); justify-content: flex-end; }
+@media screen and (max-width: 767.98px) { #toast-container, .o_notification_manager { left: 12px; right: 12px; width: auto; bottom: calc(76px + var(--safe-b, 0px)); align-items: stretch; } }
+/* Quotes: expiry badge away from the number, status pill and detail text at 14px, bigger (i) hit area without moving anything */
+#cnt table.q-table td.cr-no .badge { margin-left: 8px; }
+#cnt table.q-table .st-btn { min-height: 32px; font-size: 14px; }
+#cnt table.q-table :is(td.cr-ti, td.cr-cu .tx-xs, td.cr-cu .tx-m) { font-size: 14px; }
+#cnt .lh-count, #cnt .bulk-hint { font-size: 14px; }
+#cnt table.q-table th .o_info_btn::after { inset: -10px; }
+@media screen and (min-width: 1500px) { #cnt table.q-table td.cr-cu { min-width: 200px; } #cnt table.q-table td.cr-ti { max-width: 240px; } }
+@media screen and (min-width: 768px) { #cnt table.q-table td.cr-cu { min-width: 160px; } #cnt table.q-table td.cr-cu .ell { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; } }
+
+/* ===== Round 2 (area-2 batch 4): Pricing "All BOMs Combined" as cards at 992-1199 so Unit sell, Total sell and the subtotal are in view; step 1 customer row wraps; Stage is plain text; wizard touch targets ===== */
+@media screen and (min-width: 992px) and (max-width: 1199.98px) {
+  #cnt table.s3-tbl, #cnt table.s3-tbl :is(tbody, tfoot) { display: block; width: 100%; min-width: 0; }
+  #cnt table.s3-tbl thead { display: none; }
+  #cnt table.s3-tbl tr:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--hs-sep); }
+  #cnt table.s3-tbl tr > td { display: block; padding: 0; border: 0; min-width: 0; }
+  #cnt table.s3-tbl tr.bom-pick > td:first-child { flex: 1 0 100%; }
+  #cnt table.s3-tbl tr.bom-pick > td { background: transparent; }
+  #cnt table.s3-tbl tr.bom-pick.on { background: var(--hs-accent-fill); }
+  #cnt table.s3-tbl tr.bom-pick > td:nth-child(2)::before { content: "Items "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.stepper)::before { content: "BOM qty "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.mk-in)::before { content: "Markup "; }
+  #cnt table.s3-tbl tr.bom-pick > td:has(.stepper), #cnt table.s3-tbl tr.bom-pick > td:has(.mk-in) { display: flex; align-items: center; gap: 8px; }
+  #cnt table.s3-tbl td[id^="s3-bom-ucost"]::before { content: "Unit cost "; }
+  #cnt table.s3-tbl td[id^="s3-bom-usell"]::before { content: "Unit sell "; }
+  #cnt table.s3-tbl td[id^="s3-bom-sell"]::before { content: "Total sell "; }
+  #cnt table.s3-tbl tr.bom-pick > td::before { font-family: var(--hs-font); font-weight: 400; color: var(--hs-label2); }
+}
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt #wz-1 .card-body .flex:has(.ad-pick, #c-pick, [id^=cust]) { flex-wrap: wrap; }
+}
+#tbar-wrap .lh-stage-ro { border: 0; background: none; box-shadow: none; padding-inline: 4px; color: var(--hs-label2); min-height: 0; pointer-events: none; }
+/* touch targets: at least 36 px (40 on a phone) with an invisible hit area, rows keep their height */
+#cnt :is(.ad-del, [aria-label="Remove this BOM"], [aria-label="Remove row"], [aria-label="Change sell price"], .stepper button) { position: relative; }
+#cnt :is([aria-label="Remove this BOM"], [aria-label="Remove row"], [aria-label="Change sell price"]) { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+#cnt .stepper > button, #cnt .bom-toolbar .stepper > button { width: 36px; min-width: 36px; height: 36px; min-height: 36px; line-height: 34px; }
+#cnt .stepper { height: 38px; min-height: 38px; }
+#cnt input[type=checkbox].form-check-input { width: 20px; height: 20px; }
+@media screen and (max-width: 480px) { #cnt :is([aria-label="Remove this BOM"], [aria-label="Remove row"], [aria-label="Change sell price"]) { min-width: 40px; min-height: 40px; } #cnt .stepper button { width: 40px; min-width: 40px; } #cnt .stepper { min-height: 40px; } }
+
+/* ===== Round 2 (area-2 last items): contrast of the added-template button, Pricing rows one line high on wide screens ===== */
+.tc-btn-add.tc-btn-added, .tc-btn-add.tc-btn-added:hover { color: #1e7a37; }
+@media screen and (min-width: 1440px) {
+  #cnt table.s3-tbl tr.bom-pick > td:first-child > .flex { flex-wrap: nowrap; white-space: nowrap; }
+}
+@media screen and (min-width: 1200px) { #cnt .sum-line > span:first-child { white-space: nowrap; } }
+
+/* ===== Round 2 (area-2 #17): Step 1 customer row wraps, so "+ New customer" is never cut ===== */
+#cnt .s1-start-cust > .flex { flex-wrap: wrap; }
+#cnt .s1-start-cust #s1-cust { flex: 1 1 200px !important; min-width: 0; }
+#cnt .s1-start-cust > .flex > .btn { flex: 0 0 auto; }
+
+/* ===== Round 2 (area-7 #12, #14): dialog error lines look like errors; Notes panel never scrolls sideways ===== */
+.mo-bx .sl-err, .mo-bx .field-err, .mo-bx .invalid-feedback { color: var(--hs-bad-t); font-size: 14px; line-height: 20px; margin: 4px 0 0; display: flex; align-items: flex-start; gap: 6px; }
+.mo-bx .sl-err::before, .mo-bx .field-err::before { content: ""; flex: 0 0 16px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM7.25 4.5h1.5v4.5h-1.5zM7.25 10.25h1.5v1.5h-1.5z'/%3E%3C/svg%3E") center / 16px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM7.25 4.5h1.5v4.5h-1.5zM7.25 10.25h1.5v1.5h-1.5z'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.mo-bx :is(input, select, textarea).is-invalid, .mo-bx :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--hs-red); box-shadow: 0 0 0 1px var(--hs-red); }
+#qnotes-pan, #qnotes-pan .qnotes-body, #qnotes-pan .note-item { overflow-x: hidden; min-width: 0; }
+.note-txt { overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
+.note-item { position: relative; }
+.note-del { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ===== Round 2 (area-9 batch 4 #17): icon-only row buttons and (i) buttons reach 36 px (40 on a phone) without taller rows ===== */
+@media screen and (min-width: 768px) {
+  #cnt .row-acts .btn-sm { min-width: 36px; }
+  #cnt td .btn.btn-sm:not(:has(span)):not(.row-more) { min-width: 36px; }
+}
+@media screen and (min-width: 1200px) and (max-width: 1399.98px) { table.q-table th.w270 { width: 266px; } }
+@media screen and (max-width: 767.98px) { #cnt .row-acts .btn-sm, #cnt summary.row-more { min-width: 40px; min-height: 40px; } }
+.o_info_btn { position: relative; }
+.o_info_btn::after { content: ""; position: absolute; inset: -10px; }   /* a 36 px tap area around the 16 px circle; no layout change */
+#cnt td a.link-btn, #cnt td .link-btn { min-height: 36px; display: inline-flex; align-items: center; }
+#cnt td .badge-btn, #cnt button.badge { min-height: 28px; }
+.bom-toolbar, .bom-toolbar-left { flex-wrap: wrap; row-gap: 6px; }
+
+/* ===== Round 2 (area-8 #12, area-7 batches 5-6 tap sizes, company chip): quantity box shows 7 digits, header buttons 36 px, company name from 768 px ===== */
+#cnt .stepper > input[type=number], #cnt .bom-toolbar .stepper > input[type=number] { width: 64px; min-width: 64px; }
+@media screen and (min-width: 768px) {
+  .o_menu_systray .o_navbar_btn.hd-btn, .o_menu_systray > div.o-hide-m button { min-width: 36px; width: 36px; }
+  #side .o-side-toggle { width: 36px; height: 36px; flex-basis: 36px; }
+  .mo-field-val select { min-width: min(320px, 100%); }
+}
+@media screen and (min-width: 768px) and (max-width: 991.98px) {
+  .o-nav .hd-company-chip svg { display: none; }
+  .o-nav .hd-company-chip span { display: inline-block; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+}
+@media screen and (min-width: 1200px) and (max-width: 1399.98px) { .o-nav .hd-company-chip span { max-width: 150px; } }
+#cnt .bom-toolbar { display: flex; flex-wrap: wrap; }
+#cnt .bom-toolbar .bom-icos { flex-wrap: wrap; flex: 0 0 auto; }
+#cnt .bom-toolbar .stepper > input[type=number] { width: 56px; min-width: 56px; }
+#cnt .bom-toolbar .bom-toolbar-right { flex-wrap: wrap; row-gap: 6px; max-width: 100%; }
+#cnt .bom-toolbar .stepper > input[type=number] { width: 60px; min-width: 60px; }
+
+/* ===== Round 2 (area-7 batch 5 a): Users and Companies - the title sits next to the Add button, not beside the header icons ===== */
+#tbar-wrap.tbar > .tbar-flt:has(> .btn:only-child) { flex: 0 0 auto; }
+#tbar-wrap.tbar:has(> .tbar-flt > .btn:only-child) > .tbar-info { flex: 1 1 auto; margin-left: 12px; }
+
+/* ===== Round 2 (area-7 batch 5 c): dialog labels keep "Current password (i) *" on one line ===== */
+@media screen and (min-width: 600px) { .mo-bx .mo-field-lbl { width: 200px; } }
+@media screen and (max-width: 599.98px) {
+  .mo-bx .mo-field-row { flex-direction: column; gap: 2px; }
+  .mo-bx .mo-field-lbl { width: auto; padding-top: 0; }
+  .mo-bx .mo-field-val { width: 100%; }
+}
+.mo-bx .mo-field-lbl .info-i, .mo-bx .mo-field-lbl .req { white-space: nowrap; }
+
+/* ===== Round 2 (area-7 batch 6 f): Company Profile - full-width boxes with one right edge, aligned pairs, lighter placeholders ===== */
+#cnt:has(#co-name) .mod-wrap :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea) { width: 100%; max-width: none; box-sizing: border-box; }
+#cnt:has(#co-name) .mod-wrap .gr2 { align-items: end; }
+#cnt:has(#co-name) .mod-wrap .gr2 > div { min-width: 0; }
+#cnt:has(#co-name) .mod-wrap .prefix-grid { grid-template-columns: 1fr 1fr; }
+#cnt:has(#co-name) ::placeholder { color: #6e6e73; opacity: 1; }
+/* number boxes in Settings: no spinner, like the other boxes */
+#co-gst-rate, #co-autosave, #co-default-disc { -moz-appearance: textfield; appearance: textfield; }
+#co-gst-rate::-webkit-outer-spin-button, #co-gst-rate::-webkit-inner-spin-button, #co-autosave::-webkit-outer-spin-button, #co-autosave::-webkit-inner-spin-button, #co-default-disc::-webkit-outer-spin-button, #co-default-disc::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ===== Round 2 (area-7 batch 6 e): remaining small targets reach 36 px high without moving the layout ===== */
+#cnt .link-btn { min-height: 36px; display: inline-flex; align-items: center; }
+#cnt .form-switch { min-height: 36px; display: inline-flex; align-items: center; }

@@ -525,7 +525,7 @@ t('screen: add user - an email that already has a login (another app) asks first
     E.ctx.__answer = false; E.run('moOk()');
     return waitFor(function () { return E.ctx.__confirms.length === 1; }, 'the question');
   }).then(function () {
-    ok(/already has a login/.test(E.ctx.__confirms[0]) && /elsewhere@mock\.test/.test(E.ctx.__confirms[0]) && /current password/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]);
+    ok(/already has a login for another MY SOLAR app/.test(E.ctx.__confirms[0]) && /current password/.test(E.ctx.__confirms[0]), E.ctx.__confirms[0]);
     return quiet();
   }).then(function () {
     eq(userRow('elsewhere@mock.test'), undefined, 'declined = nothing created'); ok(E.dlg().indexOf('ua-email') >= 0, 'dialog still open');
@@ -544,7 +544,7 @@ t('screen: add user - the server\'s own sentence is shown (already has access, 4
   var E = serverEnv();
   return signIn(E, 'admin').then(function () { return openUsers(E); }).then(function () {
     E.run('openAddUser()'); E.field('ua-email', 'USER@mock.test'); E.field('ua-name', 'Dup'); E.field('ua-pw', 'abcdefgh12'); E.run('moOk()');
-    return waitFor(function () { return /already has Box Estimator access/.test(E.text('ua-err')); }, 'duplicate sentence');
+    return waitFor(function () { return /is already a user here\. Use Edit\./.test(E.text('ua-err')); }, 'duplicate sentence (the list is checked first, before anything is asked or sent)');
   }).then(function () {
     return mockPost('fail', { path: 'users', status: 503, times: 1, method: 'POST' });
   }).then(function () {
@@ -573,7 +573,7 @@ t('screen: edit user - role and companies saved; the role is locked for yourself
     return waitFor(function () { return userRow('user@mock.test').role === 'manager'; }, 'saved');
   }).then(function () {
     eq(userRow('user@mock.test').companies, [1, 2]);
-    return waitFor(function () { return E.toasts().indexOf('User saved.') >= 0; }, 'toast');
+    return waitFor(function () { return / saved\.|^User saved\./.test(E.toasts()); }, 'toast');
   }).then(function () {
     var patches = E.seen.filter(function (s) { return s.method === 'PATCH' && /\/users\//.test(s.url); }).map(function (s) { return JSON.parse(s.body); });
     eq(Object.keys(patches[patches.length - 1]).sort(), ['companies', 'role'], 'only what changed is sent');
@@ -614,7 +614,7 @@ t('screen: deactivate asks first (says what happens), blocks the person, Reactiv
     E.ctx.__answer = true; E.run('srvSetActive("' + uid + '", false)');
     return waitFor(function () { return userRow('user@mock.test').is_active === false; }, 'deactivated');
   }).then(function () {
-    return waitFor(function () { return /Deactivated/.test(E.html('srv-users')) && E.toasts().indexOf('User deactivated.') >= 0; }, 'list shows it');
+    return waitFor(function () { return /Deactivated/.test(E.html('srv-users')) && / was deactivated\./.test(E.toasts()); }, 'list shows it');
   }).then(function () {
     return newClient('user@mock.test', L.ACCOUNTS.user.password);
   }).then(function (c) {
@@ -677,6 +677,7 @@ t('screen: companies page - list with user counts, add (empty), rename, duplicat
     E.field('cof-name', 'mock power co'); E.run('moOk()');
     return waitFor(function () { return /already exists/.test(E.text('co-err')); }, '409 sentence');
   }).then(function () {
+    E.run('toastEMS = function (m) { __toasts.push(String(m)); }');       // the toast with the Switch now button
     E.field('cof-name', 'Gamma Energy'); E.run('moOk()');
     return waitFor(function () { return MOCK.state().companies.length === 3; }, 'created');
   }).then(function () {

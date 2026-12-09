@@ -196,7 +196,7 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   var q = qs(u, u.run('BLD._origId'));
   eq(q.totals.payable, provisional, 'the preview figure is the saved figure');
   u.run('openQuoteView(BLD._origId)');
-  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'read-only view');
+  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('BOMs in this quote') >= 0; }, 'read-only view');
   u.run('BLD.step = 2');
   var html = u.run('rBuild()') + u.run('rQuotes()') + u.run('rDash()') + u.run('document.getElementById("mo-b").innerHTML') + u.run('document.getElementById("mo-f").innerHTML');
   COSTS.forEach(function (c) { eq(holds(u, c), [], 'user holds cost ' + c); ok(html.indexOf(c) < 0, 'cost ' + c + ' on a user screen'); });
@@ -251,7 +251,7 @@ t('ownership: a user edits only its own draft; another user\'s quote opens read-
   await u.run('SrvSales.loadAll()');
   eq(u.run('_canEditQuote(_byId(DB.quotes, ' + theirs.id + '))'), false);
   u.run('openQuote(' + theirs.id + ')');
-  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'read-only view');
+  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('BOMs in this quote') >= 0; }, 'read-only view');
   ok(/edit only the draft quotes you created/.test(u.run('document.getElementById("mo-b").innerHTML')), 'the view says why');
   eq(u.run('BLD._origId === undefined'), true, 'not opened in the builder');
   // force it: load the record into the user's builder and press save
@@ -633,7 +633,7 @@ t('hostile data: text from the server (names, titles, notes, reasons, terms) is 
   M.state().data[1].purchases[0].customer_name = evil; M.state().data[1].purchases[0].title = evil; M.state().data[1].purchases[0].items[0].vendor = evil;
   await m.run('SrvSales.loadAll()');
   var pages = [m.run('rQuotes()'), m.run('rDash()'), m.run('rPurchase()'), m.run('rActivityLog()'), m.run('rStep4()')];
-  m.run('openQuoteView(' + id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'view');
+  m.run('openQuoteView(' + id + ')'); await waitFor(function () { return m.run('document.getElementById("mo-b").innerHTML').indexOf('BOMs in this quote') >= 0; }, 'view');
   pages.push(m.run('document.getElementById("mo-b").innerHTML'));
   m.field('qnotes-body', ''); m.field('qnotes-title', '');
   pages.push(m.run('(function(){ renderNotes(_byId(DB.quotes, ' + id + ')); return document.getElementById("qnotes-body").innerHTML; })()'));
@@ -888,7 +888,7 @@ t('final SQL, user: "Void my draft" (with a reason) replaces delete; refused by 
   await u.run('SrvSales.loadAll()');
   eq(u.run('_canEditQuote(_byId(DB.quotes, ' + d3.id + '))'), false);
   u.run('openQuote(' + d3.id + ')');
-  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('Bill of materials') >= 0; }, 'read-only view of a sent quote');
+  await waitFor(function () { return u.run('document.getElementById("mo-b").innerHTML').indexOf('BOMs in this quote') >= 0; }, 'read-only view of a sent quote');
   await u.run('Store.get("quotes", ' + d3.id + ').then(function (r) { SrvSales.putQuote(r); })');
   u.run('_openQuoteInBuilder(_byId(DB.quotes, ' + d3.id + '))'); u.run('BLD.title = "forced"'); u.run('saveQuote()');
   await waitFor(function () { return u.toasts().some(function (x) { return /A sent quote can only be changed by a manager/.test(x); }); }, 'the SQL sentence');

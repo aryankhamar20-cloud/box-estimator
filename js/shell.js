@@ -48,7 +48,7 @@
     { id: 'companies', name: 'Companies',       run: function () { go('companies'); } },
     { id: 'users',     name: 'Users',           run: function () { go('users'); } },
     { id: 'settings',  name: 'Settings',        run: function () { go('settings'); } },
-    { id: 'help',      name: 'Documentation',   run: function () { if (typeof showHowTo === 'function') showHowTo(); } }
+    { id: 'help',      name: 'How to use (short)',   run: function () { if (typeof showHowTo === 'function') showHowTo(); } }
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -86,7 +86,8 @@
     try { localStorage.setItem(INFO_KEY, infoIconsOn() ? 'off' : 'on'); } catch (e) { /* private window: the switch holds for this page only */ document.body.classList.toggle('no-info'); }
     applyInfoIcons();
     var b = document.getElementById('menuInfo');
-    if (b) { var on = infoIconsOn(); b.textContent = 'Show info icons: ' + (on ? 'On' : 'Off'); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    if (b) { var on = infoIconsOn(); b.setAttribute('aria-checked', on ? 'true' : 'false'); var st = document.getElementById('menuInfoState'); if (st) { st.textContent = on ? 'On' : 'Off'; st.className = 'badge ' + (on ? 'badge-primary' : 'badge-secondary'); } }
+    if (typeof toast === 'function') toast('Info icons are ' + (infoIconsOn() ? 'on' : 'off') + '.', 2000);
   };
   applyInfoIcons();
 
@@ -114,7 +115,7 @@
     renderWelcome();
     var box = $('o-apps'); if (!box) return;
     var q = homeQ.trim().toLowerCase();
-    homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
+    homeList = APPS.filter(function (a) { return (typeof _pageAllowed !== "function" || _pageAllowed(a.id)) && (a.id !== 'activity' || typeof _activityVisible !== 'function' || _activityVisible()) && (!q || a.name.toLowerCase().indexOf(q) >= 0); });
     if (homeIdx >= homeList.length) homeIdx = 0;
     box.innerHTML = homeList.length ? homeList.map(function (a, i) {
       return '<button type="button" class="o_app' + (q && i === homeIdx ? ' kb' : '') + '" data-app="' + escH(a.id) + '">' +
@@ -382,6 +383,8 @@
   if (typeof window.go === 'function') {
     var _go = window.go;
     window.go = function (pg) {
+      /* signed out (the session ended while a call was running): nothing is drawn again behind the sign-in screen, and its title stays */
+      if (typeof Store !== 'undefined' && Store && Store.mode === 'server' && typeof CURRENT_USER !== 'undefined' && !CURRENT_USER) return;
       var keep = null; try { keep = focusKey(pg); } catch (e0) { keep = null; }   /* the page is drawn again in place: remember what had the focus (see focusKey) */
       var r = _go.apply(this, arguments);
       try {
@@ -424,12 +427,19 @@
     type = NC[type] ? type : 'success';
     var text = String(msg == null ? '' : msg).replace(/^\s+/, '');
     if (!text) return;
+    /* the same words already on screen: that toast goes and the new one takes its place, so its timer starts again and nothing stacks */
+    Array.prototype.slice.call(box.children).forEach(function (o) { var c = o.querySelector && o.querySelector('.o_notification_content'); if (c && c.textContent === text && !(actions && actions.length)) box.removeChild(o); });
+    /* an Undo belongs to the LAST change only: a new Undo toast takes the older ones away, so an old Undo can never bring back an older state */
+    var hasUndo = !!(actions && actions.some(function (a) { return a && a.label === 'Undo'; }));
+    if (hasUndo) Array.prototype.slice.call(box.children).forEach(function (o) { if (o.getAttribute && o.getAttribute('data-undo') === '1') box.removeChild(o); });
     while (box.children.length >= 4) box.removeChild(box.firstChild);
     var sticky = actions && actions.length && !dur;
     /* errors stay 8 s, everything else 3.2 s (SalesUtils.toastMs); the timer pauses while the mouse or keyboard focus is on the toast */
     var ms = (typeof SalesUtils !== 'undefined' && SalesUtils.toastMs) ? SalesUtils.toastMs(type, dur) : Math.max(type === 'error' ? 8000 : 1800, dur || 3200);
+    if (text.length > 70 && ms < 6000) ms = 6000;        // a long sentence needs time to be read: at least 6 s
     var el = document.createElement('div');
     el.className = 'o_notification' + (sticky ? ' sticky' : ''); el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    if (hasUndo) el.setAttribute('data-undo', '1');
     el.style.setProperty('--nc', NC[type]); el.style.setProperty('--nd', ms + 'ms');
     el.innerHTML = '<div class="o_notification_bar"></div><div class="o_notification_body"><div class="o_notification_content"></div><div class="o-notif-btns"></div><button type="button" class="o_notification_close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><div class="o_notification_progress"></div>';
     el.querySelector('.o_notification_content').textContent = text;
@@ -470,10 +480,10 @@
     var out = groups.map(function (g) {
       var items = g[1].filter(function (it) { return typeof _pageAllowed === 'function' && _pageAllowed(it[0]); });
       if (!items.length) return '';
-      return (g[0] ? '<div class="dropdown-header" role="presentation">' + g[0] + '</div>' : '') +
+      return '<div class="dropdown-divider" role="separator"></div>' + (g[0] ? '<div class="dropdown-header" role="presentation">' + g[0] + '</div>' : '') +      // every group (Company, Access, Settings) opens with the same divider and heading
         items.map(function (it) { return '<button type="button" class="dropdown-item" role="menuitem" data-page="' + it[0] + '" onclick="go(this.dataset.page)">' + it[1] + '</button>'; }).join('');
     }).join('');
-    return out ? '<div class="dropdown-divider" role="separator"></div>' + out : '';
+    return out;
   }
   var _tum = window.toggleUserMenu;
   window.toggleUserMenu = function () {
@@ -487,10 +497,10 @@
         '<div><div class="um-name">' + escH(u.name || 'User') + '</div><div class="um-role">' + escH(u.role ? SafeUI.role(u.role) : '') + '</div>' + (srvMode && u.email ? '<div class="um-mail">' + escH(u.email) + '</div>' : '') + '</div></div>' +
         '<a id="menuManual" class="dropdown-item" role="menuitem" href="manual.html" target="_blank" rel="noopener">Demo &amp; instructions</a>' +      // the demo page (manual.html): a new tab, a plain link, no data passed
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Keyboard shortcuts</button>' +
-        '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()">Show info icons: ' + (infoIconsOn() ? 'On' : 'Off') + '</button>' +
+        '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>Info icons</span><span id="menuInfoState" class="badge ' + (infoIconsOn() ? 'badge-primary' : 'badge-secondary') + '">' + (infoIconsOn() ? 'On' : 'Off') + '</span></button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette</button>' +
         '<button type="button" class="dropdown-item um-m" role="menuitem" onclick="showRecentDialog()">Recently viewed</button>' +
-        '<button type="button" class="dropdown-item um-m um-m-co" role="menuitem" onclick="toggleCompanyDropdown()">Switch company</button>' +
+        ((typeof _allowedCompanies === 'function' ? _allowedCompanies().length : 2) > 1 ? '<button type="button" class="dropdown-item um-m um-m-co" role="menuitem" onclick="toggleCompanyDropdown()">Switch company</button>' : '') +      /* a person with ONE company has nothing to switch to */
         configItems() +
         '<div class="dropdown-divider" role="separator"></div>' +
         (srvMode ? '<button type="button" class="dropdown-item" role="menuitem" onclick="openChangePassword()">Change password</button>' : '') +

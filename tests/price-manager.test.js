@@ -160,6 +160,9 @@ t('more than 25% difference asks first; no keeps the old price, yes saves it', f
   assert.strictEqual(run("DB.prices['1_1']"), 140);
   run("prmPriceChange({ value: '-5', dataset: { b: '1', p: '1' } })");
   assert.strictEqual(run("DB.prices['1_1']"), 140, 'a bad value is refused');
+  run("window.__asks.length = 0; prmPriceChange({ value: '1000000000', dataset: { b: '1', p: '1' } })");
+  assert.strictEqual(run("DB.prices['1_1']"), 140, 'a price above 99,99,99,999.99 is refused with a message, the old price stays');
+  assert.strictEqual(run('window.__asks.length'), 0, 'refused before any question');
 });
 
 t('rows are paged', function () {

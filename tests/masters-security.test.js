@@ -64,7 +64,7 @@ function parseTags(html) {
   return out;
 }
 var BAD_TAGS = ['script', 'img', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'frame', 'frameset', 'applet', 'form', 'video', 'audio', 'source', 'math', 'style', 'noscript', 'template', 'details', 'marquee', 'body', 'html', 'head'];
-var OK_ATTR = /^(class|style|id|value|placeholder|title|type|checked|selected|disabled|colspan|rowspan|label|inputmode|autocomplete|maxlength|rows|for|accept|min|max|step|name|width|height|viewbox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|d|x|y|cx|cy|r|rx|ry|points|role|tabindex|aria-[a-z-]+|data-[a-z0-9-]+|onclick|onchange|oninput|onfocus|onblur|onpaste|onkeydown|scope|focusable)$/;
+var OK_ATTR = /^(class|style|id|value|placeholder|title|type|checked|selected|disabled|colspan|rowspan|label|inputmode|autocomplete|spellcheck|required|maxlength|rows|for|accept|min|max|step|name|width|height|viewbox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|d|x|y|cx|cy|r|rx|ry|points|role|tabindex|aria-[a-z-]+|data-[a-z0-9-]+|onclick|onchange|oninput|onfocus|onblur|onpaste|onkeydown|scope|focusable)$/;
 var KNOWN = {};
 ['app.js', 'shell.js', 'storage.js', 'masters.js', 'customers.js', 'pricelist.js', 'store-utils.js', 'sales-utils.js', 'validate.js'].forEach(function (f) {
   var s = read('js/' + f), m, re = /(?:function|var|let|const)\s+([A-Za-z_$][\w$]*)/g;
@@ -108,7 +108,7 @@ function assertInert(label, html, opts) {
     if (bad.length && !(opts.doc && /^(html|head|body|meta|style)$/.test(e.tag))) assert.fail(label + ': dangerous tag <' + e.tag + '> in output: ' + String(html).slice(0, 300));
     e.attrs.forEach(function (a) {
       if (opts.doc) { if (/^on/.test(a.name)) assert.fail(label + ': inline handler ' + a.name + ' in print document'); return; }
-      if (!OK_ATTR.test(a.name)) assert.fail(label + ': unexpected attribute "' + a.name + '" on <' + e.tag + '> (attribute breakout?): ' + a.value.slice(0, 120));
+      if (!OK_ATTR.test(a.name) && !(a.name === 'href' && e.tag === 'a' && /^#[a-z-]+$/.test(a.value))) assert.fail(label + ': unexpected attribute "' + a.name + '" on <' + e.tag + '> (attribute breakout?): ' + a.value.slice(0, 120));
       if (/^on/.test(a.name)) {
         handlers++;
         var r;

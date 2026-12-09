@@ -43,7 +43,8 @@
     'admin': ROLE_ADMIN,
     'manager': ROLE_MANAGER,
     'user': ROLE_USER,
-    'access': 'Pages about people and companies. Only administrators see Users and Companies.',
+    'access': 'The page about people: who can sign in and which role each person has. Only administrators see it.',
+    'company': 'Your company details (Company Profile) and the list of companies. Only administrators see these pages.',
 
     /* ---------- Users page ---------- */
     'user management': 'The people who can sign in to Box Estimator. Only administrators can open this page and change roles, companies and passwords.',
@@ -123,7 +124,7 @@
     'confirm before delete': 'When on, the program asks "are you sure" before deleting masters such as brands, products or customers.',
     'auto-save interval': 'Every how many seconds your unsaved quote is saved as a draft (30 to 600). If you close the page by mistake, the draft can be restored.',
     'gst rate %': 'The GST percentage added when "Add GST" is ticked on a quote. A saved quote keeps the rate it was saved with.',
-    'default discount %': 'The discount percentage already filled in on new quotes, from 0 to 50. Can be changed on each quote.',
+    'default discount %': 'The discount percentage already filled in on new quotes, from 0 to 100. Can be changed on each quote.',
     'date format': 'How dates look on screens, quotes and prints. Exported files keep the ISO format (year-month-day).',
     'message time': 'How long the small message boxes stay on screen after an action.',
     'csv separator': 'The character between values in downloaded CSV files. Choose semicolon if Excel puts everything in one column.',

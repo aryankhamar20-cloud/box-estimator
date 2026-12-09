@@ -739,6 +739,61 @@ t('pricelist tab (pricelists on the server): assign / unassign go through Master
   }).then(function (u) { return u.req('PUT', 'pricelists/' + plA + '/assignments', { customer_ids: [2] }); })
     .then(function (r) { eq(r.status, 403, 'a user cannot assign a pricelist'); });
 });
+t('R2 customers: name rules mark the Name box, one similar-name question with Open existing, same name and details stops under the Name box, plurals, search Escape, document size words', function () {
+  var E = serverEnv(), base;
+  return signIn(E, 'manager').then(function () {
+    base = E.run('DB.customers.length');
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'similar.js'), 'utf8'), E.ctx);
+    E.seen.length = 0;
+    openNew(E); E.field('c-name', 'A'); save(E);
+    eq(E.run('_cwErr.fields.name'), 'Enter a name of at least 2 characters.');
+    eq(E.reg['c-name'].getAttribute('aria-invalid'), 'true', 'the Name box is marked');
+    E.field('c-name', 'Bad "Name"'); save(E);
+    ok(/Name cannot contain < > or " characters/.test(E.run('_cwErr.fields.name')), E.run('_cwErr.fields.name'));
+    E.field('c-name', 'Zeta Energy'); E.field('c-firm', 'Firm <b>'); save(E);
+    ok(/Firm cannot contain/.test(E.run('_cwErr.fields.firm')));
+    eq(E.writes('POST', /customers/).length, 0, 'nothing was sent');
+    E.field('c-firm', ''); save(E);
+    return waitFor(function () { return E.run('DB.customers.length') === base + 1; }, 'Zeta saved');
+  }).then(function () {
+    E.run('var __ask = null; askConfirm = function (m, o, y, n) { __ask = { m: m, o: o, y: y, n: n }; };');
+    openNew(E); E.field('c-name', 'Zeta Energy'); save(E);
+    ok(/with the same details already exists/.test(E.run('_cwErr.fields.name')), 'the same name and details is a hard stop under the Name box');
+    eq(E.run('__ask'), null, 'no question for it');
+    E.field('c-name', 'Zeta Energi'); save(E);
+    ok(/similar name already exists: "Zeta Energy"/.test(E.run('__ask.m')), E.run('__ask && __ask.m'));
+    eq(E.run('__ask.o.extra.label'), 'Open existing'); eq(E.run('__ask.o.okLabel'), 'Save anyway'); eq(E.run('__ask.o.cancelLabel'), 'Keep editing');
+    E.seen.length = 0;
+    E.run('__ask.y()');
+    return waitFor(function () { return E.run('DB.customers.length') === base + 2; }, 'saved anyway');
+  }).then(function () {
+    ok(E.run('_pluralN(1, "quote", "quotes")') === 'quote' && E.run('_pluralN(2, "quote", "quotes")') === 'quotes');
+    eq(E.run('_kbText(10)'), 'under 1 KB'); eq(E.run('_kbText(2048)'), '2 KB'); eq(E.run('_kbText(3 * 1048576)'), '3.0 MB');
+    eq(E.run('_pricedText(1)'), '1 product priced'); eq(E.run('_pricedText(3)'), '3 products priced');
+    eq(E.run('_cn("' + new Array(60).join('x') + '")').length, 43, 'a long name is cut to about 40 characters in a toast');
+    var h = E.run('rCustomers()');
+    ok(h.indexOf('id="cust-kpi"') >= 0 && /type="search"/.test(h) && /onkeydown="custSearchKey\(event,this\)"/.test(h), 'KPI strip has an id; search is a search box with Esc');
+    ok(!/class="td-num cc-gs/.test(h), 'GSTIN cell is not right-aligned');
+    E.run('custSearch = "zeta"');
+    E.run('custSearchKey({ key: "Escape", preventDefault: function () {}, stopPropagation: function () {} }, { value: "zeta" })');
+    eq(E.run('custSearch'), '', 'Esc empties the search');
+  });
+});
+t('R2 customers: a quote saved, voided or moved to another customer reads the touched customers again (the quote count is the server\'s)', function () {
+  var E = serverEnv();
+  return signIn(E, 'manager').then(function () {
+    E.run('var __r = []; SrvCustomers.reloadOne = function (id) { __r.push(String(id)); return Promise.resolve(null); }; PAGE = "dash";');
+    E.run('custQuotesChanged({ customerId: "7", status: "draft" }, null)');
+    eq(E.run('__r.length'), 0, 'another page is open: nothing is read yet');
+    E.run('_custRefreshStale()'); eq(E.run('__r'), ['7'], 'read when the page is opened');
+    E.run('custQuotesChanged({ customerId: "7", status: "draft" }, { c: "7", v: false })'); E.run('_custRefreshStale()');
+    eq(E.run('__r.length'), 1, 'a plain re-save changes no count');
+    E.run('PAGE = "customers"; custQuotesChanged({ customerId: "7", status: "void" }, { c: "7", v: false })');
+    eq(E.run('__r.length'), 2, 'void: read at once while the Customers page is open');
+    E.run('custQuotesChanged({ customerId: "8", status: "draft" }, { c: "7", v: false })');
+    eq(E.run('__r.slice(2).sort()'), ['7', '8'], 'moved to another customer: both customers');
+  });
+});
 t('local mode is unchanged: ids are local strings, add / edit / archive / delete / documents go through persistDB and the blob, no request is made', function () {
   var E = makeEnv(); E.run('Store.reset(); Store.init({ mode: "local" });');
   // local login (the PIN prototype) is not needed: put a signed-in admin in place

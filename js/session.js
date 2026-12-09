@@ -144,6 +144,7 @@
     return true;
   }
   function showServerLogin(msg, kind) {
+    try { document.title = 'Sign in — Box Estimator'; } catch (e) { /* ignore */ }      /* signed out or expired: the tab title no longer names the page that was open */
     var ls = authShell();
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
     if (ssoOnly()) {
@@ -164,7 +165,7 @@
         <input id="sl-email" name="username" class="form-control" type="text" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="name@company.com" aria-describedby="sl-err" required></div>
       <div class="o_auth_field"><label class="form-label" for="sl-pass">Password</label>
         <div class="o_auth_pass">
-          <input id="sl-pass" name="password" class="form-control" type="password" autocomplete="current-password" maxlength="200" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" aria-describedby="sl-err sl-caps" onkeydown="slCaps(event)" onkeyup="slCaps(event)" required>
+          <input id="sl-pass" name="password" class="form-control" type="password" autocomplete="current-password" maxlength="200" placeholder="Your password" aria-describedby="sl-err sl-caps" onkeydown="slCaps(event)" onkeyup="slCaps(event)" required>
           <button type="button" id="sl-toggle" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></svg></button>
         </div>
         <div id="sl-caps" class="form-text" hidden>Caps Lock is on.</div></div>
@@ -315,7 +316,8 @@
     var email = (($('sl-email') || {}).value || '').trim();
     var pw = ($('sl-pass') || {}).value || '';
     slErr('');
-    if (!email || email.indexOf('@') < 1) { slErr('Enter your email address.'); var f = $('sl-email'); if (f && f.focus) f.focus(); return false; }
+    if (!email) { slErr('Enter your email address.'); var f = $('sl-email'); if (f && f.focus) f.focus(); return false; }
+    if (!/^[^@ ]+@[^@ ]+$/.test(email)) { slErr('That does not look like an email address (name@company.com).'); var f2 = $('sl-email'); if (f2 && f2.focus) f2.focus(); return false; }
     if (!pw) { slErr('Enter your password.'); var g = $('sl-pass'); if (g && g.focus) g.focus(); return false; }
     var btn = $('sl-submit');
     Store.guard(btn || 'sl-submit', function () {
@@ -401,11 +403,20 @@
       <h2 id="mcp-title" class="o_auth_title">Choose a new password</h2>
       <div class="alert alert-warning" role="status">Your password was set by an administrator. Choose your own before you continue. This is the same password you use for MySolar 360.</div>
       <div class="o_auth_field"><label class="form-label" for="mcp-cur">Temporary password</label>
-        <input id="mcp-cur" name="current" class="form-control" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <div class="o_auth_pass">
+          <input id="mcp-cur" name="current" class="form-control" type="password" autocomplete="current-password" maxlength="200" aria-describedby="mcp-err" required>
+          <button type="button" id="mcp-toggle0" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw('mcp-cur', 'mcp-toggle0')">${Safe.raw(EYE_SVG)}</button>
+        </div></div>
       <div class="o_auth_field"><label class="form-label" for="mcp-new">New password</label>
-        <input id="mcp-new" name="new" class="form-control" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters" aria-describedby="mcp-err" required></div>
+        <div class="o_auth_pass">
+          <input id="mcp-new" name="new" class="form-control" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters" aria-describedby="mcp-err" required>
+          <button type="button" id="mcp-toggle1" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw('mcp-new', 'mcp-toggle1')">${Safe.raw(EYE_SVG)}</button>
+        </div></div>
       <div class="o_auth_field"><label class="form-label" for="mcp-new2">Repeat new password</label>
-        <input id="mcp-new2" name="new2" class="form-control" type="password" autocomplete="new-password" maxlength="72" aria-describedby="mcp-err" required></div>
+        <div class="o_auth_pass">
+          <input id="mcp-new2" name="new2" class="form-control" type="password" autocomplete="new-password" maxlength="72" aria-describedby="mcp-err" required>
+          <button type="button" id="mcp-toggle2" class="o_auth_eye" aria-label="Show password" aria-pressed="false" onclick="slTogglePw('mcp-new2', 'mcp-toggle2')">${Safe.raw(EYE_SVG)}</button>
+        </div></div>
       <div id="mcp-err" class="alert alert-danger" role="alert" hidden></div>
       <button type="submit" id="mcp-submit" class="btn btn-primary">Save new password</button>
       <p class="o_auth_links"><a href="#" id="mcp-out" onclick="return mcpSignOut(event)">Sign out</a></p>
@@ -453,7 +464,8 @@
         var after = mcpDone;
         mcpDone = null; mcpCancel = null;
         closeMustChange(false);
-        toast('Password changed.', 'success');
+        if (after || !CURRENT_USER) window._pwChangedNote = true;          // one toast: "Password changed. Welcome, Name" (js/app.js, the sign-in finishing)
+        else toast('Password changed.', 'success');
         if (after) after();
         else if (CURRENT_USER) refreshPermissions();                                    /* the lock came up in the middle of the session: carry on */
         else serverBoot();
@@ -496,7 +508,7 @@
       + '<div class="mo-field-row"><span class="mo-field-lbl req">Current password</span><div class="mo-field-val"><input id="cp-cur" type="password" autocomplete="current-password" maxlength="200"></div></div>'
       + '<div class="mo-field-row"><span class="mo-field-lbl req">New password</span><div class="mo-field-val"><input id="cp-new" type="password" autocomplete="new-password" maxlength="72" placeholder="8 to 72 characters"></div></div>'
       + '<div class="mo-field-row"><span class="mo-field-lbl req">Repeat new password</span><div class="mo-field-val"><input id="cp-new2" type="password" autocomplete="new-password" maxlength="72"></div></div>'
-      + '</div><div id="cp-err" class="sl-err" role="alert" hidden></div>'
+      + '</div><div id="cp-err" class="field-err" role="alert" hidden></div>'
       + '<div class="notice" style="margin-top:10px">This is the same password you use for MySolar 360: changing it here changes it there too.</div>',
       function () { saveChangePassword(); });
     scrubOnClose = true;
@@ -504,11 +516,11 @@
   function cpErr(text) { var e = $('cp-err'); if (!e) { toast(text, 'warning'); return; } e.textContent = text || ''; if (text) e.removeAttribute('hidden'); else e.setAttribute('hidden', ''); }
   function saveChangePassword() {
     var cur = ($('cp-cur') || {}).value || '', nw = ($('cp-new') || {}).value || '', nw2 = ($('cp-new2') || {}).value || '';
-    cpErr('');
-    if (!cur) return cpErr('Enter your current password.');
-    if (nw.length < 8) return cpErr('The new password must be at least 8 characters.');
-    if (nw !== nw2) return cpErr('The two new passwords do not match.');
-    if (nw === cur) return cpErr('The new password must be different from the current one.');
+    clearFieldErr(); cpErr('');
+    if (!cur) return fieldErr('cp-err', 'cp-cur', 'Enter your current password.');
+    if (nw.length < 8) return fieldErr('cp-err', 'cp-new', 'The new password must be at least 8 characters.');
+    if (nw !== nw2) return fieldErr('cp-err', 'cp-new2', 'The two new passwords do not match.');
+    if (nw === cur) return fieldErr('cp-err', 'cp-new', 'The new password must be different from the current one.');
     Store.guard('change-password', function () {
       return Store.changePassword(cur, nw).then(function (r) {
         if (r && typeof r.csrf_token === 'string' && Store.session) Store.session.csrf = r.csrf_token;         /* the session id and CSRF token were renewed */
@@ -518,10 +530,11 @@
     }).catch(function (e) {
       if (e && e.status === 401) {
         /* wrong current password, or the session ended: ask the server which */
-        Store.me().then(function (p) { if (!p) { Store.clearSession(); onSessionExpired(); } else cpErr('The current password is not correct.'); }, function () { cpErr(Store.messageFor(e)); });
+        Store.me().then(function (p) { if (!p) { Store.clearSession(); onSessionExpired(); } else fieldErr('cp-err', 'cp-cur', 'The current password is not correct.'); }, function () { cpErr(Store.messageFor(e)); });
         return;
       }
-      cpErr((e && e.fields && e.fields.new_password) || Store.messageFor(e));
+      if (e && e.fields && e.fields.new_password) return fieldErr('cp-err', 'cp-new', e.fields.new_password);
+      cpErr(Store.messageFor(e));
     });
   }
 
@@ -561,15 +574,22 @@
   /* a refused box says why right under itself (red line) and the dialog's own message line repeats it for screen readers; the next try clears both */
   function clearFieldErr() {
     Array.prototype.forEach.call(document.querySelectorAll('.sl-fe') || [], function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
-    Array.prototype.forEach.call(document.querySelectorAll('[aria-invalid="true"]') || [], function (n) { n.removeAttribute('aria-invalid'); });
+    Array.prototype.forEach.call(document.querySelectorAll('[aria-invalid="true"]') || [], function (n) { n.removeAttribute('aria-invalid'); n.removeAttribute('aria-describedby'); if (n.classList) n.classList.remove('is-invalid'); });
   }
+  /* ONE red line per refusal: the dialog's own message line (role=alert) moves under the box that was refused, the box is marked
+     (red frame, aria-invalid, aria-describedby) and gets the cursor; typing in the box clears both */
   function fieldErr(errId, inputId, text) {
     clearFieldErr(); inlineErr(errId, text);
-    var el = $(inputId);
+    var el = $(inputId), line = $(errId);
     if (el) {
       el.setAttribute('aria-invalid', 'true');
-      var d = document.createElement('div'); d.className = 'field-err sl-fe'; d.textContent = text;
-      var host = (el.closest && el.closest('.mo-field-val')) || el.parentNode; if (host && host.appendChild) host.appendChild(d);
+      if (el.classList) el.classList.add('is-invalid');
+      if (line) {
+        var host = (el.closest && el.closest('.mo-field-val')) || el.parentNode;
+        if (host && host.appendChild && line.parentNode !== host) host.appendChild(line);
+        el.setAttribute('aria-describedby', errId);
+      }
+      if (el.addEventListener && !el._seInv) { el._seInv = true; el.addEventListener('input', function () { clearFieldErr(); inlineErr(errId, ''); }); }
       if (el.focus) el.focus();
     }
   }
@@ -705,7 +725,7 @@
       ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div>
         <div class="srv-hint">8 to 72 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
-      </div><div id="ua-err" class="sl-err" role="alert" hidden></div>`;
+      </div><div id="ua-err" class="field-err" role="alert" hidden></div>`;
     openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
     scrubOnClose = true;
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Add user';
@@ -718,9 +738,11 @@
     inlineErr('ua-err', ''); clearFieldErr();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fieldErr('ua-err', 'ua-email', 'Enter a valid email address.');
     if (!name) return fieldErr('ua-err', 'ua-name', 'Enter the person\'s name.');
-    if (role !== 'admin' && role !== 'manager' && role !== 'user') return inlineErr('ua-err', 'Choose a role: Admin, Manager or User.');
+    if (role !== 'admin' && role !== 'manager' && role !== 'user') return fieldErr('ua-err', 'ua-role', 'Choose a role: Admin, Manager or User.');
     var cos = role === 'admin' ? COMPANIES.map(function (c) { return c.id; }) : pickedCompanies('ua');
     if (!cos.length) return inlineErr('ua-err', 'Tick at least one company.');
+    var dup = !link && usersCache.filter(function (x) { return String(x.email || '').trim().toLowerCase() === email; })[0];      // already in the list: say so before asking anything
+    if (dup) return fieldErr('ua-err', 'ua-email', (dup.full_name || email) + ' is already a user here. Use Edit.');
     if (!link && pw.length < 8) return fieldErr('ua-err', 'ua-pw', 'The temporary password must be at least 8 characters.');
     var rec = { email: email, full_name: name, role: role, companies: cos.map(numId) };
     if (link) rec.link_existing = true; else rec.password = pw;
@@ -733,7 +755,7 @@
       });
     }).catch(function (e) {
       if (e && e.status === 409 && e.code === 'exists_in_auth' && !link) {
-        askConfirm(email + ' already has a login (for example for MySolar 360).\nGive this person access to Box Estimator with their current password?', { title: 'Existing account', okLabel: 'Give access' }, function () { srvAddUserSave(true); });
+        askConfirm('This email already has a login for another MY SOLAR app.\nGive this person access to Box Estimator with their current password?', { title: 'Existing account', okLabel: 'Give access' }, function () { srvAddUserSave(true); });
         return;
       }
       if (e && e.status === 401) return;
@@ -767,7 +789,7 @@
         ${roleHint ? Safe.html`<div class="srv-hint">${roleHint}</div>` : ''}<div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>An admin can open every company.</div></div></div>
       ${companyChecks('ue', have, u.role === 'admin')}
       <div class="mo-field-row"><span class="mo-field-lbl">Account</span><div class="mo-field-val">${acct}</div></div>
-      </div><div id="ue-err" class="sl-err" role="alert" hidden></div>`;
+      </div><div id="ue-err" class="field-err" role="alert" hidden></div>`;
     window._srvEditId = String(u.id);
     openMo('user-edit-mo', 'Edit User', body, function () { srvEditUserSave(); });
   }
@@ -790,7 +812,7 @@
     }
     if (Object.keys(patch).length === 1) { closeMo(); toast('Nothing changed.', 'info'); return; }
     Store.guard('save-user', function () {
-      return Store.save('users', patch, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast('User saved.', 'success'); });
+      return Store.save('users', patch, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast((name || u.email) + ' saved.', 'success'); });
     }).catch(function (e) {
       if (e && e.status === 401) return;
       inlineErr('ue-err', Store.messageFor(e));
@@ -801,7 +823,7 @@
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     function go1() {
       Store.guard('active-' + u.id, function () {
-        return Store.save('users', { id: u.id, is_active: active }, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast(active ? 'User reactivated.' : 'User deactivated.', 'success'); });
+        return Store.save('users', { id: u.id, is_active: active }, { quiet: true }).then(function () { closeMo(); refreshUserViews(); toast((u.full_name || u.email) + (active ? ' can sign in again.' : ' was deactivated.'), 'success'); });
       }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('ue-err', Store.messageFor(e)); if (e && (e.status === 404 || e.status === 409)) refreshUserViews(); });
     }
     if (active) return go1();
@@ -816,7 +838,7 @@
     window._srvEditId = String(u.id);
     var body = Safe.html`<div class="notice"><div>Set a new temporary password for <b>${u.full_name || u.email}</b> (${u.email}). This changes the password for ALL MySolar apps, because they share one login. Prefer the Hub for this.</div></div>
       <div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="rp-pw">New password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="rp-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${genPassword()}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('rp-pw')">Generate</button></div>
-      <div class="srv-hint">8 to 72 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="sl-err" role="alert" hidden></div>`;
+      <div class="srv-hint">8 to 72 characters. You will see it once after saving.</div></div></div></div><div id="rp-err" class="field-err" role="alert" hidden></div>`;
     openMo('user-reset-mo', 'Reset password', body, function () { srvResetSave(); });
     scrubOnClose = true;
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Reset password';
@@ -906,21 +928,26 @@
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }
     window._srvCoId = c ? String(c.id) : '';
     var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
-      <div id="co-err" class="sl-err" role="alert" hidden></div>
+      <div id="co-err" class="field-err" role="alert" hidden></div>
       <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
     openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });
   }
   function serverCompanySave() {
     var name = (($('cof-name') || {}).value || '').trim().replace(/\s+/g, ' ');       // one space between words, none at the ends
     inlineErr('co-err', '');
-    if (!name) return inlineErr('co-err', 'Type the company name, then press Save.');
-    if (/[<>"]/.test(name)) return inlineErr('co-err', 'The name cannot contain < > or ".');
+    clearFieldErr();
+    if (!name) return fieldErr('co-err', 'cof-name', 'Type the company name, then press Save.');
+    if (/[<>"]/.test(name)) return fieldErr('co-err', 'cof-name', 'The name cannot contain < > or ".');
     var id = window._srvCoId, rec = id ? { id: numId(id), name: name } : { name: name };
     Store.guard('save-company', function () {
+      var before = COMPANIES.map(function (c) { return c.id; });
       return Store.save('companies', rec, { quiet: true }).then(function (shape) {
         applyCompanyShape(shape);
         closeMo(); renderCompanies();
-        toast(id ? 'Company renamed.' : 'Company created. Switch to it to set up its profile.', 'success');
+        if (id) { toast('Company renamed.', 'success'); return; }
+        var made = COMPANIES.filter(function (c) { return before.indexOf(c.id) < 0 && !c.archived; })[0];      // the new company: a button takes the admin there to set up its profile
+        if (made && typeof toastEMS === 'function') toastEMS('Company created. Switch to it to set up its profile.', 'success', 8000, [{ label: 'Switch now', fn: function () { serverSwitchCompany(made.id); } }]);
+        else toast('Company created. Switch to it to set up its profile.', 'success');
       });
     }).catch(function (e) { if (!(e && e.status === 401)) inlineErr('co-err', Store.messageFor(e)); });
   }

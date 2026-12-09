@@ -446,6 +446,15 @@ t('price matrix exported with ";" imports back unchanged (the comment row does n
   var csv2 = '"# note; with; semicolons"\nproduct_id;product;Havells [b1]\np1;MCB 16A;250,5\n';
   var o2 = U.importPricesCSV(csv2, st); assert.deepStrictEqual(o2.report.errors, []); assert.strictEqual(o2.next.prices.b1_p1, 250.5);
 });
+t('price import names the product: a change over 25% and a removed price are listed, a bad price says product and brand', function () {
+  var st = stateWith({ prices: { b1_p1: 250, b2_p1: 300 } });
+  var o = U.importPricesCSV('product_id,Havells [b1],Polycab [b2]\np1,400,-\n', st);
+  assert.deepStrictEqual(o.report.errors, []);
+  assert.strictEqual(o.report.big.length, 1); assert.strictEqual(o.report.big[0].product, 'MCB 16A'); assert.strictEqual(o.report.big[0].brand, 'Havells');
+  assert.strictEqual(o.report.removed.length, 1); assert.strictEqual(o.report.removed[0].brand, 'Polycab'); assert.strictEqual(o.report.cleared, 1);
+  var s2 = U.importPricesCSV('product_id,Havells [b1]\np1,260\n', st); assert.strictEqual(s2.report.big.length, 0);
+  var bad = U.importPricesCSV('product_id,Havells [b1]\np1,abc\n', st); assert.ok(/MCB 16A - Havells/.test(bad.report.errors[0].msg), bad.report.errors[0].msg);
+});
 t('brands and BOM templates exported with ";" round trip through their importers', function () {
   var st = stateWith();
   var brandsCsv = U.toCSV([U.csvTemplate('brands')[0], ['id', 'name', 'category', 'note', 'active']].concat(st.brands.map(function (b) { return [b.id, b.n, b.cat, 'a; b', 1]; })), ';');

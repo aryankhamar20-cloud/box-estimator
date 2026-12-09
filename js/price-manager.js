@@ -2,7 +2,7 @@
  * The current price stays in DB.prices and is saved by setPrice (js/masters.js), the same save as the Price Matrix.
  * History is read from GET price-history (server mode only). It is optional: when it is missing the prices still work.
  * Admin and manager only (view_cost); nothing is asked from the server for another role. */
-var PRM_PAGE = 100, PRM_MAX = 2000, PRM_FRESH_MS = 30000, PRM_BIG = 0.25;
+var PRM_PAGE = 100, PRM_MAX = 2000, PRM_FRESH_MS = 30000, PRM_BIG = 0.25, PRM_PRICE_MAX = 999999999.99;      /* the same cap as the Price List boxes and the server: 99,99,99,999.99 */
 var prmView = 'prices', prmSearch = '', prmCat = '', prmBrandF = '', prmFreqOnly = false, prmOldOnly = false, prmPageNo = 0;
 var prmLogFrom = '', prmLogTo = '', prmLogLimit = 500, prmLogPage = 0;
 var prmPeriod = 'day', prmAnAt = '', prmAnProd = '', prmAnBrand = '';
@@ -24,7 +24,7 @@ function _prmWhen(at) {
   var t = Date.parse(at);
   if (!isFinite(t)) return '';
   var d = _prmIST(t).toISOString();
-  return _prmDay(d.slice(0, 10)) + ', ' + d.slice(11, 16);
+  return (typeof fmtDate === 'function' ? fmtDate(d.slice(0, 10)) : _prmDay(d.slice(0, 10))) + ', ' + d.slice(11, 16);
 }
 function _prmNum(v) { return v === null || v === undefined ? null : (isFinite(Number(v)) ? Number(v) : null); }
 function _prmMoney(v) { return _prmNum(v) === null ? '—' : '₹' + _numIN(v); }
@@ -48,7 +48,7 @@ function _prmNote(text, retry) {
   return '<div class="alert alert-info prm-note" role="status">' + Safe.esc(text) +
     (retry ? ' <button type="button" class="btn btn-secondary btn-sm" onclick="prmRetry()">Try again</button>' : '') + '</div>';
 }
-function _prmEmpty(title) { return '<div class="empty o_card"><div class="empty-title">' + Safe.esc(title) + '</div></div>'; }
+function _prmEmpty(title, sub) { return '<div class="empty o_card"><div class="empty-title">' + Safe.esc(title) + '</div>' + (sub ? '<div class="empty-sub">' + Safe.esc(sub) + '</div>' : '') + '</div>'; }
 
 /* ── the history reader ─────────────────────────────────────────── */
 function _prmWho() {
@@ -209,7 +209,7 @@ function _prmWarnHtml(info) {
 function _prmFilterCount() { return (prmCat ? 1 : 0) + (prmBrandF ? 1 : 0) + (prmFreqOnly ? 1 : 0) + (prmOldOnly ? 1 : 0); }
 function _prmHead(info) {
   var cats = _catsAll().slice().sort(_prmAsc);
-  return lhTools('<input id="prm-search" class="lh-search" aria-label="Search prices" placeholder="Search prices…" value="' + Safe.esc(prmSearch) + '" oninput="prmSearchInput(this.value)" autocomplete="off">' +
+  return lhTools('<input id="prm-search" class="lh-search" aria-label="Search products" placeholder="Search products…" value="' + Safe.esc(prmSearch) + '" oninput="prmSearchInput(this.value)" autocomplete="off">' +
     lhFilter(_prmFilterCount(),
       '<label class="lh-f">Category<select aria-label="Category" onchange="prmFilterSet(\'cat\',this.value)"><option value="">All categories</option>' +
         cats.map(function (c) { return '<option value="' + Safe.esc(c) + '"' + (prmCat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>' +
@@ -341,7 +341,7 @@ function _prmMoverTable(title, list) {
       '<td class="td-c" data-l="Change">' + _prmPct(g.before, g.after) + '</td></tr>';
   }).join('');
   return '<div class="prm-half"><h3 class="prm-h">' + Safe.esc(title) + '</h3>' +
-    (list.length ? _prmTable('prm-t prm-mov', [['Product'], ['Brand'], ['Before', 1], ['After', 1], ['Change', 1]], body) : _prmEmpty('None')) + '</div>';
+    (list.length ? _prmTable('prm-t prm-mov', [['Product'], ['Brand'], ['Before', 1], ['After', 1], ['Change', 1]], body) : _prmEmpty('None', title === 'Biggest rises' ? 'No price went up in this period.' : 'No price went down in this period.')) + '</div>';
 }
 function _prmMoversHtml(s) {
   var groups = prmGroup(s.rows), ats = [];
@@ -489,8 +489,12 @@ function prmAnSet(which, v) {
 function prmPriceChange(el) { if (!_need('edit_masters')) return;
   var bid = el.dataset.b, pid = el.dataset.p, key = SU.priceKey(bid, pid), old = DB.prices[key], res = _pmParse(el.value);
   function show() { el.value = DB.prices[key] === undefined ? '' : _priceBox(DB.prices[key]); }
-  if (res.kind === 'bad') { show(); toast('Enter a valid price (a number, no negatives).', 3500, 'warning'); _saveState('Not saved: enter a valid price'); return; }
-  if (res.kind === 'set' && res.v > 999999999.99) { show(); toast('A price can be at most 99,99,99,999.99.', 3500, 'warning'); _saveState('Not saved: price too large'); return; }
+  var wrap = el.closest ? (el.closest('.prm-pw, .dfq-pw') || el) : el;
+  if (res.kind === 'bad' || (res.kind === 'set' && res.v > PRM_PRICE_MAX)) {
+    /* the typed text stays (red box + one message under it) until a valid price is typed or Esc brings the old price back */
+    _fieldBad(el, _PRICE_RANGE, wrap);
+    if (el.addEventListener) el.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { el.removeEventListener('keydown', esc); show(); _fieldGood(el); } });
+ _saveState('Not saved: ' + (res.kind === 'bad' ? 'enter a valid price' : 'price too large')); return; }
   var nv = res.kind === 'set' ? res.v : null;
   if (nv === (old === undefined ? null : old)) { show(); return; }
   function done(ok) {
@@ -508,7 +512,7 @@ function prmPriceChange(el) { if (!_need('edit_masters')) return;
     var r = setPrice(bid, pid, nv === null ? '' : String(nv));
     if (r && typeof r.then === 'function') r.then(done); else done(r);
   }
-  _priceGuard(bid, pid, old, nv, save, function () { show(); _saveState('Not saved'); });          // over 25% and removals ask first: js/masters.js, the same rule in every price box
+  _priceGuard(bid, pid, old, nv, save, function () { show(); _saveState('Not saved'); if (el.focus) el.focus(); });          // over 25% and removals ask first: js/masters.js, the same rule in every price box
 }
 /* ── Dashboard card: the frequent prices, closed until clicked, then changed right there (same save as above) ── */
 var PRM_DASH = 8, prmDashAll = false, prmDashShown = false, prmDashQ = '', prmDashOpenP = {};
@@ -530,11 +534,13 @@ function _prmDashGroups(rows) {
   rows.forEach(function (r) { var g = out[out.length - 1]; if (!g || g.p !== r.p) out.push(g = { p: r.p, rows: [] }); g.rows.push(r); });
   return (prmDashAll || prmDashQ) ? out : out.slice(0, PRM_DASH);
 }
+/* a chevron (not the long arrow of the 'down' icon) for the folds of the Dashboard card */
+function _prmChev() { return '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5"/></svg>'; }
 function _prmDashState(info, k) {
   if (!info.known) return '';
   if (info.today[k]) return '<span class="badge badge-success">Today</span>';
   var h = info.last[k];
-  return '<span class="badge badge-warning" title="' + Safe.esc(h ? 'Last change ' + _prmWhen(h.changed_at) : 'Not changed today') + '">Not today</span>';
+  return '<span class="badge badge-warning" title="' + Safe.esc(h ? 'Last change ' + _prmWhen(h.changed_at) : 'Not changed today') + '">Not updated today</span>';
 }
 function _prmDashCount(info, rows) {
   var names = Object.create(null); rows.forEach(function (r) { names[r.p.id] = 1; });
@@ -552,7 +558,7 @@ function _prmDashBody() {
     var unit = g.p.unit || 'Nos', pid = Safe.esc(g.p.id), n = g.rows.filter(function (r) { return r.b; }).length;
     var open = !!prmDashQ || !!prmDashOpenP[g.p.id];
     var head = '<tr class="dfq-prod"><td colspan="4"><button type="button" class="dfq-ptg" data-p="' + pid + '" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="prmDashProd(this.dataset.p)">' +
-      (typeof svgIcon === 'function' ? svgIcon('down', 16) : '') + '<b>' + Safe.esc(g.p.n) + '</b> <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span><span class="tx-xs tx-m dfq-nb">' + (n ? n + (n === 1 ? ' brand' : ' brands') : 'No price yet') + '</span></button></td></tr>';
+      _prmChev() + '<b>' + Safe.esc(g.p.n) + '</b> <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span><span class="tx-xs tx-m dfq-nb">' + (n ? n + (n === 1 ? ' brand' : ' brands') : 'No price yet') + '</span></button></td></tr>';
     return head + g.rows.map(function (r) {
       var hid = open ? '' : ' hidden';
       if (!r.b) return '<tr class="dfq-r" data-pg="' + pid + '"' + hid + '><td></td><td class="tx-m">No price yet</td><td class="td-num">' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</td><td></td></tr>';
@@ -575,7 +581,7 @@ function prmDashHtml() {
     return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in the Price List to see it here.</span>' + open + '</div></div>';
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
-    '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
+    '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + _prmChev() + 'Frequent prices</button></h2>' +
     '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), _prmDashRows()) + '</span><input type="search" id="dfq-q" class="dfq-q" style="position:relative;z-index:1" placeholder="Find product or brand" aria-label="Find a product or brand in the frequent prices" value="' + Safe.esc(prmDashQ) + '" autocomplete="off" oninput="prmDashSearch(this.value)"><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Show prices') + '</button></div>' +
     '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
@@ -589,7 +595,7 @@ function _prmDashDraw() {
 function prmDashSearch(v) {
   prmDashQ = String(v || '').trim().toLowerCase();
   if (prmDashQ) prmDashShown = true;
-  var c = document.getElementById('dfq-count'); if (c) c.textContent = _prmDashCount(_prmLatest(), _prmDashRows());
+  var c = document.getElementById('dfq-count'); if (c) c.textContent = _prmDashCount(_prmLatest(), _prmDashRows(true));          /* the count is of all frequent products, not of what the search shows */
   _prmDashDraw();
 }
 /* a product row opens or closes its own brand rows; nothing is redrawn, so a typed price is never lost */

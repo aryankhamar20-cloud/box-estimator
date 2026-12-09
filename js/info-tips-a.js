@@ -44,12 +44,13 @@
 
   /* ======================= DASHBOARD ======================= */
   pre('dash', {
-    'total quotes': 'How many quotes this company has, not counting void ones. The chips show how many are Sent and how many are Won. Press the tile to open the Quotes list.',
-    'pipeline value (draft + sent)': 'The NET PAYABLE total (GST included) of quotes that are still Draft or Sent, so not yet decided by the customer. Void quotes are left out.',
-    'won revenue (incl. gst)': 'The NET PAYABLE total of quotes the customer accepted: status Won, GST included. Win % is Won divided by Won plus Lost.',
+    'total quotes': 'How many quotes this company has, not counting void ones. The chips show how many are Sent and how many are Won. Press the tile to see these quotes in a list.',
+    'pipeline value (draft + sent)': 'The NET PAYABLE total (GST included) of quotes that are still Draft or Sent, so not yet decided by the customer. Void quotes are left out. Press the tile to see them in a list.',
+    'won revenue (incl. gst)': 'The NET PAYABLE total of quotes the customer accepted: status Won, GST included. Win % is Won divided by Won plus Lost; until a quote is won or lost there is no win rate. Press the tile to see the won quotes in a list.',
     'avg. margin': 'Average margin on cost over Sent and Won quotes: (selling amount after discount minus cost) divided by cost. Freight, other charges and GST are left out.' + MARKUP_ROLE,
     'waiting for answer': 'How many quotes have been sent to customers and have no answer yet (status Sent). Press the tile to see them.',
-    'quote pipeline': 'Quotes grouped by status, each with its number of quotes and its value. Press a box to open the Quotes list filtered to that status.',
+    'quote pipeline': 'Quotes grouped by status, each with its number of quotes and its value. Press a box to see the quotes of that status in a list.',
+    'dash|won': ST.won,
     'dash|draft': ST.draft,
     'dash|sent': ST.sent,
     'dash|lost': ST.lost,
