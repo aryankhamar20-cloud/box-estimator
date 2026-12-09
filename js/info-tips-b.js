@@ -143,6 +143,7 @@
   T['bank name'] = 'The name of the bank.';
   T['customer documents'] = 'Scans or photos of papers such as a GST certificate. Removing one needs a reason and only hides it; the file is kept for the record.';
   T['customers|type'] = 'What kind of paper this is, for example GST Certificate, PAN Card or Agreement. It helps to find it later.';
+  T['customers|customer type'] = 'The kind of customer, for example Installer or Distributor. Pick one to list only those.';
   T['customers|name'] = 'A label for this document. If you leave it empty, the document type is used.';
   T['customers|file'] = 'The scan or photo to attach. PDF, JPG, PNG or WebP only, up to 5 MB. The app checks that the file really is that kind.';
   T['assigned pricelists'] = 'Saved pricelists given to this customer. Use Unassign to take one back. Create pricelists on the Standard Pricelist page.';

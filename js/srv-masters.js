@@ -313,7 +313,15 @@
     gst_rate: 'co-gst-rate', pan: 'co-pan', state: 'co-state', pin: 'co-pin', po_prefix: 'co-popfx', max_discount_pct_user: 'co-maxdisc' };
   function markFields(e) {
     if (!e || !isObj(e.fields) || typeof document === 'undefined') return;
-    Object.keys(e.fields).forEach(function (k) { var el = document.getElementById(FIELD_IDS[k] || ''); if (el && el.classList) el.classList.add('is-invalid'); });
+    Object.keys(e.fields).forEach(function (k) {
+      var el = document.getElementById(FIELD_IDS[k] || '');
+      if (el && el.classList) { el.classList.add('is-invalid'); if (!el.__invOff) { el.__invOff = true; el.addEventListener('input', function () { el.classList.remove('is-invalid'); }); } }
+    });
+  }
+  /* a save went through: no box keeps its red frame from an earlier failed save */
+  function clearInvalid() {
+    if (typeof document === 'undefined') return;
+    Object.keys(FIELD_IDS).forEach(function (k) { var el = document.getElementById(FIELD_IDS[k]); if (el && el.classList) el.classList.remove('is-invalid'); });
   }
   /* explicit "Save Profile" */
   MS.saveProfile = function () {
@@ -325,6 +333,7 @@
     MS.profileStatus('Saving…');
     return Store.guard('save-profile', function () { return MS.saveSettings(); }).then(function (r) {
       if (r.ok) {
+        clearInvalid();
         writeUi();
         var hprev = document.getElementById('co-hdr-preview'); if (hprev && typeof coHeaderPreview === 'function') hprev.innerHTML = coHeaderPreview();      /* REVIEW triaged: coHeaderPreview() escapes every company field */
         MS.profileStatus(r.saved ? 'Saved on the server' : 'Nothing changed');

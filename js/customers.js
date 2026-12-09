@@ -123,7 +123,7 @@ function rCustomers() {
     '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div></div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var noPhone = DB.customers.filter(function (c) { return !c.archived && _custNoPhone(c); }).length;
-  var typeSel = '<label class="lh-f">Type<select aria-label="Filter by type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
+  var typeSel = '<label class="lh-f" data-info="Customer Type">Type<select aria-label="Filter by type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
     _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
     '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option>' +
     (custTypeFilter === '_nophone' ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
