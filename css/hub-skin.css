@@ -1508,3 +1508,12 @@ details.adv > summary { display: none; }
   #cnt table.bom-t :is(th, td):nth-last-child(2) { position: sticky; right: 54px; z-index: 2; background: var(--hs-bg, #fff); }
 }
 /* ===== end Configure BOM grid ===== */
+
+/* ===== Master Table: Category and Unit selects and the name box get room (CEO F5-2) ===== */
+@media screen and (min-width: 768px) {
+  #mpanel td.mc-nm input, #cnt td.mc-nm input { max-width: none; width: 100%; display: block; }
+  #cnt table.m-prods td.mc-ct select { width: 100%; min-width: 150px; }
+  #cnt table.m-brands td.mc-ct select { width: 100%; min-width: 112px; }
+  #cnt table.m-prods td.mc-un select { width: 100%; min-width: 76px; }
+}
+/* ===== end Master Table selects ===== */
