@@ -1224,3 +1224,156 @@ details.adv > summary { display: none; }
 #cnt .dfq-q { width: 210px; max-width: 100%; margin-left: auto; }
 #cnt #dash-freq .dfq-q + .mh-auto { margin-left: 8px; }
 #cnt .dfq-none { padding: 14px 16px; }
+/* ===== Comfortable density and icon scale (owner 2026-12-09: "everything feels compact") =====
+   Look and size only. Supersedes the 2026-12-07 compact blocks above on computers and tablets (768 px and up); phones keep their 44 px touch sizes.
+   One control height (36 px) for buttons, fields, selects, the search box and the quantity stepper in the same row; rows at least 48 px;
+   cell padding 10px 12-14px; text 14 px or more outside chips; icons: 16 px in buttons and table actions, 18 px in menus and the top bar, 14 px in chips. */
+@media screen and (min-width: 768px) {
+  :root { --odoo-btn-h: 36px; --odoo-btn-sm-h: 36px; --odoo-input-h: 36px; --odoo-searchbox-h: 36px; }
+
+  /* controls: one height, 14 px text */
+  :is(#tbar-wrap, #cnt, .mo-bx) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select) { height: 36px; min-height: 36px; padding-block: 4px; font-size: 14px; }
+  :is(#tbar-wrap, #cnt, .mo-bx) .btn { min-height: 36px; padding-block: 4px; font-size: 14px; }
+  :is(#tbar-wrap, #cnt) .btn:not(.btn-sm) { height: 36px; }
+  :is(#tbar-wrap, #cnt, .mo-bx) .btn.btn-sm, #cnt .btn-sm { height: 36px; min-height: 36px; padding-inline: 12px; font-size: 14px; }
+  #tbar-wrap .btn, #tbar-wrap .lh-stage, #tbar-wrap .lh-search { height: 36px; min-height: 36px; }
+  #tbar-wrap :is(.lh-stage, .lh-search, .lh-tabs .nav-link) { height: 36px; min-height: 36px; }
+  #tbar-wrap .lh-tabs .nav-link { font-size: 14px; }
+  #tbar-wrap .lh-dd.lh-flt { min-height: 36px; }
+  #tbar-wrap .lh-flt > input.lh-search, #tbar-wrap .lh-flt input { height: 32px; min-height: 32px; font-size: 14px; }
+  #tbar-wrap .lh-flt > .lh-btn { width: 32px; height: 32px; min-height: 32px; }
+  #tbar-wrap .lh-flt > .lh-btn::after { font-size: 14px; }
+  .lh-stage-ro { height: 36px; font-size: 14px; }
+  .lh-warnbadge { height: 32px; padding-inline: 8px; font-size: 13px; }
+  #tbar-wrap .tb-gear > summary { min-width: 36px; }
+  .row-acts { gap: 2px; }
+  .row-acts .btn-sm, #cnt .row-acts .btn-sm { height: 36px; min-width: 34px; padding: 0 8px; }
+  .row-acts .btn svg, .btn svg, .link-btn svg, .ad-del svg, .mo-close svg { width: 16px; height: 16px; flex: 0 0 16px; }
+  .badge svg, .o_tag svg, .chip svg, .ni-badge svg { width: 14px; height: 14px; }
+  .lh-count { padding: 10px 2px; font-size: 13px; }
+  .lh-chip { font-size: 13px; line-height: 22px; }
+  #cnt .ie input#ie-in { height: 36px; min-height: 36px; }
+  .ie .btn { min-width: 36px; }
+  .sell-box .sell-btn { min-width: 32px; min-height: 32px; }
+  .sell-box .sell-btn svg { width: 16px; height: 16px; }
+  #cnt .mg-line .btn { height: 36px; min-height: 36px; padding: 0 12px; }
+
+  /* quantity stepper: 36 px pill, 28 px round buttons, same height as the fields beside it */
+  #cnt .stepper, .mo-bx .stepper, #cnt .bom-toolbar .stepper { height: 36px; min-height: 36px; padding: 3px; gap: 2px; }
+  #cnt .stepper button, .mo-bx .stepper button, #cnt .bom-toolbar .stepper button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; line-height: 26px; font-size: 16px; }
+  #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { width: 40px; min-width: 40px; height: 28px; min-height: 28px; font-size: 14px; }
+  #cnt .bom-toolbar :is(input:not([type=checkbox]), select, .btn) { height: 36px; min-height: 36px; }
+  #cnt .bom-toolbar .btn.bom-ico { width: 36px; min-width: 36px; }
+
+  /* top bar and left menu: 36 px buttons, 18 px icons */
+  .o_navbar_btn, .o-nav-btn.o_menu_toggle, .o_menu_toggle { min-height: 36px; height: 36px; }
+  .o_navbar_btn svg, .o_menu_toggle svg, .hd-btn svg { width: 18px; height: 18px; }
+  .hd-btn { min-width: 36px; }
+  #side .ni { min-height: 44px; }
+  #side .ni .nic, #side .ni.on .nic { width: 32px; height: 32px; flex-basis: 32px; border-radius: 8px; }
+  #side .ni .nic svg { width: 18px; height: 18px; }
+  #side .o-side-title { white-space: nowrap; }
+  #side .o-side-toggle svg { width: 16px; height: 16px; }
+
+  /* tables: 10px 12px cells, rows at least 48 px, names whole */
+  #cnt table.o_list_table :is(th, td), #cnt table.q-table :is(th, td), #cnt table.cards :is(th, td), #cnt table.pl-list :is(th, td), #cnt table.cust-table :is(th, td),
+  #cnt table.m-brands :is(th, td), #cnt table.m-prods :is(th, td), #cnt table.m-boms :is(th, td), #cnt table.s3-tbl :is(th, td), #cnt table.s4-tbl :is(th, td), #cnt table.pur-items :is(th, td) { padding-block: 10px; padding-inline: 12px; }
+  #cnt table :is(th, td):first-child { padding-left: 16px; }
+  #cnt table :is(th, td):last-child { padding-right: 16px; }
+  #cnt table.m-brands :is(th, td), #cnt table.m-prods :is(th, td) { padding-block: 6px; }
+  #cnt table.s4-totals td { padding-block: 10px; }
+  #cnt table.o_list_table:not(.iet):not(.bom-t) tbody td, #cnt table.cards tbody td { height: 56px; }
+  #cnt table.s4-tbl tbody td, #cnt table.s3-tbl tbody td { height: 48px; }
+  #cnt .th-sort { min-height: 36px; font-size: 13px; }
+  #cnt table.bom-t :is(th, td) { padding-inline: 6px; }
+  #cnt table.bom-t tbody td { padding-block: 6px; }
+  #cnt table.bom-t tbody :is(select, input) { height: 36px; min-height: 36px; }
+  #cnt table.bom-t tbody :is(td.bom-row-no, td.bom-sell) { line-height: 36px; }
+  #cnt table.bom-t .bom-sel-prod { min-width: 190px; }
+  #cnt table.bom-t th.mw155 { min-width: 190px; }
+  #cnt table.bom-t th.mw100 { min-width: 150px; }
+  #cnt table.bom-t select:not(.bom-sel-prod) { min-width: 140px; }
+  #cnt table.bom-t .bom-spec { width: auto; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: 12px; line-height: 1.35; padding: 2px 4px 0; }
+  .bom-spec { font-size: 12px; }
+  #cnt table.bom-t input.bom-note-in { min-width: 120px; }
+  #cnt table.pl-list :is(th, td) { padding-inline: 8px; }
+  #cnt table.pl-list :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.pl-list :is(th, td):last-child { padding-right: 12px; }
+  #cnt table.pl-list td.pl-nm, #cnt table.pl-list th:nth-child(2) { min-width: 136px; }
+  #cnt table.pl-list .prm-fqb { white-space: normal; text-align: left; line-height: 1.3; }
+  #cnt .pl-seg .appl-seg-btn, #tbar-wrap .appl-seg-btn { height: 36px; min-height: 36px; font-size: 14px; }
+  #cnt table.pl-list .pl-no { font-size: 12px; }
+  #cnt table.pl-list td.pl-sp { min-width: 120px; }
+  #cnt table.pl-list td.pl-pr { white-space: normal; word-break: keep-all; min-width: 110px; }
+  #cnt table.pl-list th .th-sort { white-space: normal; text-align: left; line-height: 1.25; }
+  #cnt table.q-table td:is(.cr-cu, .cr-ti), #cnt table.cust-table td { overflow: visible; text-overflow: clip; }
+  #cnt table.cust-table td.cc-nm { min-width: 210px; }
+  #cnt table.cust-table td.cc-ph { white-space: nowrap; }
+  #cnt table.cust-table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7)) { padding-inline: 8px; }
+  #cnt table.cust-table td.cc-nm { min-width: 200px; }
+  /* Quotes list: every column keeps its own width (the Title column was squeezed to 0 px and its text ran into the Date); the table scrolls inside its wrapper when the columns need more room */
+  #cnt table.q-table.fixed { table-layout: auto; }
+  #cnt table.q-table th.cr-ti, #cnt table.q-table td.cr-ti { min-width: 100px; }
+  #cnt table.q-table td.cr-dt, #cnt table.q-table td.cr-no { white-space: nowrap; }
+  #cnt table.q-table td.cr-cu { min-width: 130px; }
+  #cnt table.q-table :is(th, td) { padding-inline: 8px; font-family: var(--hs-font); line-height: 1.4; }
+  #cnt table.q-table :is(th, td):first-child { padding-left: 16px; }
+  #cnt table.q-table :is(th, td):last-child { padding-right: 12px; }
+  #cnt table.q-table td:is(.cr-cu, .cr-ti) { white-space: normal; }
+
+  /* dashboard frequent prices: 48 px rows, names whole, price box 36 px */
+  #cnt .dfq-tbl th { padding: 10px 12px; }
+  #cnt .dfq-tbl td, #cnt .dfq-tbl td.td-num { padding-block: 6px; height: 48px; }
+  #cnt .dfq-tbl td.dfq-name { white-space: normal; max-width: none; overflow: visible; text-overflow: clip; }
+  #cnt .dfq-tbl td.td-num input, #cnt .dfq-tbl input.dfq-price { height: 36px; min-height: 36px; }
+  #cnt .dfq-fold { min-height: 36px; }
+  #cnt .dfq-q { width: 240px; }
+  #cnt .dfq-none { padding: 16px; }
+
+  /* small text: nothing under 12 px, secondary lines 13 px */
+  #cnt .pur-card-hdr .pur-c > .pur-l + * { min-height: 28px; }
+  .s1-tip, .s1-tip b, .np-bl, .ad-meta, .ad-sep, .ad-num { font-size: 13px; }
+  .np-bl { line-height: 22px; }
+  #cnt .mc-nm .tx-xs, #cnt td .tx-xs { font-size: 13px; }
+  .lh-pop .lh-f { font-size: 13px; }
+  .tb-exp-head { font-size: 13px; }
+  .mo-close { width: 36px; height: 36px; min-width: 36px; }
+  .menu-item, .dropdown-item { min-height: 40px; }
+  /* BOM templates list: the card never cuts the Actions column; it scrolls inside */
+  #cnt .o_card_flush:has(table.m-boms) { overflow-x: auto !important; }   /* the page sets overflow:hidden inline */
+  /* names in lists wrap instead of ending in an ellipsis */
+  #cnt table :is(td.ell, td .ell) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  #cnt td.cc-rt svg { width: 14px; height: 14px; }
+  .wiz-steps .o_arrow_button { height: 36px; min-height: 36px; font-size: 14px; }
+}
+/* laptop widths: the unit is already beside every price ("/ Nos"), so its column gives the room to the names */
+@media screen and (min-width: 768px) and (max-width: 1399.98px) {
+  #cnt table.pl-list:not(.pl-brand):has(td.pl-ck) :is(th:nth-child(5), td.pl-un) { display: none; }
+}
+@media screen and (min-width: 768px) {
+  /* Add products and prices grid: 6 px between boxes, 13 px error line */
+  .mo-bx table.pln-tbl :is(th, td) { padding-inline: 6px; }
+  .mo-bx table.pln-tbl :is(th, td):first-child { padding-left: 12px; }
+  .pln-tbl .pln-err { font-size: 13px; }
+}
+/* 992-1279 px: the slim left menu (204 px) keeps every name and count whole */
+@media screen and (min-width: 992px) and (max-width: 1279.98px) {
+  #side .ni { gap: 8px; padding-inline: 6px; }
+  #side .ni .nic, #side .ni.on .nic { width: 28px; height: 28px; flex-basis: 28px; }
+  #side .ni .nic svg { width: 17px; height: 17px; }
+  #side { flex-basis: 204px; width: 204px; scrollbar-width: thin; }
+  #side.collapsed { flex-basis: 56px; width: 56px; }
+  #side .o-side-hd { font-size: 14px; gap: 6px; }
+  #side .o-side-toggle { width: 28px; height: 28px; flex-basis: 28px; }
+}
+/* phones: 40 px header controls (the touch size), names and codes whole, no text under 12 px */
+@media screen and (max-width: 767.98px) {
+  #tbar-wrap .btn, #tbar-wrap .lh-stage, #tbar-wrap .lh-stage-ro { height: 40px; min-height: 40px; }
+  #tbar-wrap .lh-dd.lh-flt { min-height: 40px; }
+  #tbar-wrap .lh-flt > input.lh-search, #tbar-wrap .lh-flt input { height: 36px; min-height: 36px; font-size: 16px; }
+  #tbar-wrap .lh-flt > .lh-btn { width: 36px; height: 36px; min-height: 36px; }
+  #cnt table.cust-table td.cc-gs { overflow: visible; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  #cnt table.pl-list .pl-no { font-size: 12px; }
+}
+.bm-pill { font-size: 12px; }
+/* ===== end Comfortable density and icon scale ===== */
