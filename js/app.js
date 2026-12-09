@@ -881,6 +881,12 @@ function _eqId(a, b) { return a !== null && a !== undefined && b !== null && b !
 function _byId(list, id) { return (list || []).find(function(x){ return _eqId(x.id, id); }); }
 // ids go into inline handlers through data-id (safe for any id text):  <button data-id="..." onclick="fn(this.dataset.id)">
 // cost / sell basis for markup maths (ex-GST). Uses the saved totals when present, else cost and sell.
+/* the Margin column of the Quotes list: the real markup of the saved quote (same basis as the Dashboard), else the typed default */
+function _qListMargin(q) {
+  var rm = SalesUtils.weightedMarkup([quoteMarkupBasis(q)]);
+  if (rm !== null && isFinite(rm)) return (Math.round(rm * 100) / 100) + '%';
+  return q.margin === undefined || q.margin === null ? '—' : q.margin + '%';
+}
 function quoteMarkupBasis(q) {
   var t = q && q.totals;
   /* CEO decision (Fix-A follow-up): average markup = (subtotal - discount - cost) / cost. Freight, other charges and GST are NOT part of it
@@ -2061,7 +2067,7 @@ function rQuotes() {
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
       '<td class="mono tx-r fw6 cr-am">₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
-      (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(q.margin===undefined||q.margin===null?'—':q.margin+'%')+'</td>':'')+
+      (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(_qListMargin(q))+'</td>':'')+
       '<td class="mono tx-r tx-sm tx-m cr-di">'+(q.discount?(q.discType==='amount'?'₹'+fmtm(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
       '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
