@@ -259,7 +259,7 @@ body.no-info .o_info_btn { display: none; }
   main#cnt:focus, main#cnt:focus-visible { outline: none; }
   /* V10, E27: messages at the bottom, away from the header buttons; at the top while a dialog is open, away from its buttons */
   #toast-container { top: auto; bottom: calc(16px + var(--safe-b, 0px)); }
-  body:has(.mo-ov.on, .ask-ov) #toast-container { top: calc(8px + var(--safe-t, 0px)); bottom: auto; }
+  body:has(.mo-ov.on, .ask-ov) #toast-container { top: calc(var(--nav-h, 54px) + 6px + var(--safe-t, 0px)); bottom: auto; }
   /* V14: (i) is visible on the blue NET PAYABLE bar */
   .net-pay .o_info_btn { color: #fff; border-color: #fff; }
   /* V15: a message with a list or line breaks reads as one text, not as columns */
