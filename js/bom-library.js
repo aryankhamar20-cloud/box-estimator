@@ -231,7 +231,7 @@ var BomLib = (function () {
       '</div><div class="tx-xs tx-m mb2">Every box from saved quotes (void quotes left out) and the box templates.</div><div id="bl-body">' + body() + '</div></div>';
   }
   function button() {
-    return allowed() ? '<div class="bl-entry"><button type="button" class="btn btn-secondary btn-sm" onclick="blOpen()" title="All box BOMs used in saved quotes and templates">From past quotes</button></div>' : '';
+    return allowed() ? '<button type="button" class="btn btn-secondary btn-sm" onclick="blOpen()" title="All box BOMs used in saved quotes and templates">From past quotes</button>' : '';
   }
   function redrawBody() { var el = document.getElementById('bl-body'); if (el) el.innerHTML = body(); }
 

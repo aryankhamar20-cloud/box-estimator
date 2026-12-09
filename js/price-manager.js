@@ -514,7 +514,9 @@ function _prmDashRows() {
   var brands = _prmBrands(), out = [];
   _prmProducts().forEach(function (p) {
     if (!p.price_volatile) return;
-    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (DB.prices[k] !== undefined) out.push({ p: p, b: b, k: k }); });
+    var any = false;
+    brands.forEach(function (b) { var k = SU.priceKey(b.id, p.id); if (DB.prices[k] !== undefined) { out.push({ p: p, b: b, k: k }); any = true; } });
+    if (!any) out.push({ p: p, b: null, k: null });            /* a ticked product with no price yet still shows, with a way to add one */
   });
   return out;
 }
@@ -534,7 +536,7 @@ function _prmDashCount(info, rows) {
   var names = Object.create(null); rows.forEach(function (r) { names[r.p.id] = 1; });
   var p = Object.keys(names).length, text = p + (p === 1 ? ' product' : ' products');
   if (!info.known) return text;
-  var n = rows.filter(function (r) { return !info.today[r.k]; }).length;
+  var n = rows.filter(function (r) { return r.k && !info.today[r.k]; }).length;
   return text + (n ? ' · ' + n + ' not updated today' : ' · all updated today');
 }
 function _prmDashBody() {
@@ -545,13 +547,15 @@ function _prmDashBody() {
     var unit = g.p.unit || 'Nos';
     return '<div class="dfq-item"><div class="dfq-name" title="' + Safe.esc(g.p.n) + '">' + Safe.esc(g.p.n) + ' <span class="tx-xs tx-m">/ ' + Safe.esc(unit) + '</span></div>' +
       g.rows.map(function (r) {
+        if (!r.b) return '<div class="dfq-pw"><span class="dfq-brand tx-m">No price yet</span>' + (canEdit ? '<button type="button" class="link-btn" data-p="' + Safe.esc(r.p.id) + '" onclick="prmProductOpen(this.dataset.p)">Add price</button>' : '') + '</div>';
         return '<div class="dfq-pw"><span class="dfq-brand" title="' + Safe.esc(r.b.n) + '">' + Safe.esc(r.b.n) + '</span>' +
           '<input type="text" inputmode="decimal" class="prm-price dfq-price" value="' + Safe.esc(_numIN(DB.prices[r.k])) + '" data-b="' + Safe.esc(r.b.id) + '" data-p="' + Safe.esc(r.p.id) + '"' + (canEdit ? '' : ' disabled') +
           ' aria-label="' + Safe.esc(r.b.n + ', ' + r.p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)">' +
           '<span class="dfq-state" id="dfq-s-' + (i++) + '">' + _prmDashState(info, r.k) + '</span></div>';
       }).join('') + '</div>';
   }).join('') + '</div>' +
-    (total > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + total + ' products') + '</button>' : '');
+    (total > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + total + ' products') + '</button>' : '') +
+    '<div class="dfq-foot"><button type="button" class="link-btn" onclick="prmDashOpen()">Open the Price List page</button></div>';
 }
 function prmDashHtml() {
   if (!_prmAllowed() || !(DB.products || []).length) return '';
@@ -564,13 +568,14 @@ function prmDashHtml() {
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + svgIcon('down', 16) + 'Frequent prices</button></h2>' +
-    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), rows) + '</span>' + open + '</div>' +
+    '<span class="tx-xs tx-m" id="dfq-count">' + _prmDashCount(_prmLatest(), rows) + '</span><button type="button" class="btn btn-secondary mh-auto" id="dfq-show" aria-controls="dfq-body" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" onclick="prmDashFold()">' + (prmDashShown ? 'Hide prices' : 'Price List') + '</button></div>' +
     '<div id="dfq-body">' + (prmDashShown ? _prmDashBody() : '') + '</div></div>';
 }
 /* only the card is redrawn: the page stays where the user scrolled it */
 function _prmDashDraw() {
-  var body = document.getElementById('dfq-body'), b = document.getElementById('dfq-fold');
+  var body = document.getElementById('dfq-body'), b = document.getElementById('dfq-fold'), sb = document.getElementById('dfq-show');
   if (b) b.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false');
+  if (sb) { sb.setAttribute('aria-expanded', prmDashShown ? 'true' : 'false'); sb.textContent = prmDashShown ? 'Hide prices' : 'Price List'; }
   if (body) body.innerHTML = Safe.raw(prmDashShown ? _prmDashBody() : '');
 }
 function prmDashFold() { prmDashShown = !prmDashShown; _prmDashDraw(); }
@@ -583,7 +588,7 @@ function prmDashPaint() {
   if (c) c.textContent = _prmDashCount(info, rows);
   var i = 0;
   _prmDashGroups(rows).forEach(function (g) {
-    g.rows.forEach(function (r) { var el = document.getElementById('dfq-s-' + (i++)); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
+    g.rows.forEach(function (r) { if (!r.b) return; var el = document.getElementById('dfq-s-' + (i++)); if (el) el.innerHTML = Safe.raw(_prmDashState(info, r.k)); });
   });
 }
 function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('list'); }

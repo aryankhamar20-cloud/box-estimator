@@ -229,6 +229,15 @@ t('Dashboard card: only frequent prices, editable; nothing for a role without co
   assert.strictEqual(run('prmDashHtml()'), '');
 });
 
+t('Dashboard card: the Price List button opens the card in place (no page change); a ticked product without a price shows with Add price', function () {
+  seed(); server([]); run("PAGE = 'dash'; prmDashShown = false; DB.products[0].price_volatile = true");
+  var h = run('prmDashHtml()');
+  assert.ok(h.indexOf('id="dfq-show"') >= 0 && h.indexOf('onclick="prmDashFold()">Price List') >= 0, 'the button toggles the card, it does not go to the Price List page');
+  run("Object.keys(DB.prices).forEach(function (k) { delete DB.prices[k]; }); prmDashShown = true");
+  h = run('prmDashHtml()');
+  assert.ok(/No price yet/.test(h) && /Add price/.test(h), 'a ticked product without a price is listed with a way to add one');
+});
+
 t('one product: brand prices, log of its own history, inert output', async function () {
   seed(); var calls = server([hist(1, '1', '1', 90, 100, '2026-12-01')]);
   run("prmProdId = '1'; prmProdBrand = ''"); run('_prmProdHtml()');

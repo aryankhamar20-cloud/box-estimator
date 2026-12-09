@@ -1179,3 +1179,5 @@ details.adv > summary { display: none; }
 .kit-row input[type=number] { width: 84px; flex: 0 0 84px; }
 .kit-off { opacity: .6; }
 .p3 { padding: 12px; }
+/* Dashboard frequent prices: link under the list; no-price row */
+.dfq-foot { padding: 8px 16px 12px; }

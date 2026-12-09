@@ -901,10 +901,15 @@ function bomTagSet(tg) {
   _bomTagFilter = (_q(_bomTagFilter) === _q(tg)) ? '' : tg;
   go('masters');                    // the list, the tags and the Filter count in the title line
 }
+/* "From past quotes" and "Kits": one line, on the same row as the template count (they used to take two rows of their own) */
+function _bomEntryRow() {
+  var h = (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '');
+  return h ? '<div class="flex ic g2">' + h + '</div>' : '';
+}
 function _bomListHtml() {
   var list = _bomFiltered();
-  if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<button class="btn btn-secondary mt3" onclick="bomSearch=\'\';_bomTagFilter=\'\';bomNoPrice=false;go(\'masters\')">Clear filters</button>' : '') + '</div>';
-  return '<div class="flex ic jb mb2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + ' templates · select a row to expand</div></div>' +
+  if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<button class="btn btn-secondary mt3" onclick="bomSearch=\'\';_bomTagFilter=\'\';bomNoPrice=false;go(\'masters\')">Clear filters</button>' : '') + '</div>';
+  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + ' templates · select a row to expand</div>' + _bomEntryRow() + '</div>' +
     '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr><th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Est. Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = _tmplUnpriced(t);
@@ -946,7 +951,7 @@ function rMBoms() {
   return lhTools('<input id="bom-search" class="lh-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
       (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '') +
       lhWarn([{ label: 'Templates with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
-    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '') + '<div id="bom-list">' + _bomListHtml() + '</div>';
+    '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
 function toggleBomRow(idx) {
   var sub = document.getElementById('btr-sub-' + idx), main = document.getElementById('btr-main-' + idx);
@@ -1234,7 +1239,7 @@ function _kitNames(k) {
 }
 function kitsButtonHtml() {
   if (!_kitsOn() || !_userCan('edit_masters')) return '';
-  return '<div class="bl-entry"><button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOM templates that go into a quote together">Kits</button></div>';
+  return '<button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOM templates that go into a quote together">Kits</button>';
 }
 function _kitsListHtml() {
   var list = _kitList(true);
