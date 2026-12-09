@@ -93,7 +93,7 @@ function _emptyMore(total, addLabel, clearCall) {
 }
 /* I-B01: changing a price is ONE action with ONE behaviour in every box and window (Price List, Pivot, Matrix, Price Manager, Dashboard card, Edit prices, Set price):
    a change of more than 25% asks first, removing a price asks first, and a removal says what the price was so it can be typed again. */
-var _PRICE_BIG = 0.25;
+/* the 25% rule lives in ONE function: SU.isBigChange (js/store-utils.js) */
 /* ONE wording for a refused price, and an inline message under the field (not only a toast): aria-invalid + is-invalid, aria-describedby, role=alert, the field gets the focus; typing in it clears the message.
    after = the element the message goes behind (default: the field). Without a DOM that can show it, a toast is the fallback. */
 var _PRICE_RANGE = 'Enter a price from 0.01 to 99,99,99,999.99.';
@@ -125,7 +125,7 @@ function _askCancelFirst() { setTimeout(function () { try { var c = document.que
 function _priceName(bid, pid) { var p = gPr(pid), b = gB(bid); return (p ? p.n : 'this product') + ' (' + (b ? b.n : 'brand') + ')'; }
 /* old = the price now (undefined = none), nv = the new price (null = remove it); save() writes it, back() puts the box as it was */
 function _priceGuard(bid, pid, old, nv, save, back) {
-  if (nv !== null && old > 0 && Math.abs(nv - old) / old > _PRICE_BIG) {
+  if (SU.isBigChange(old, nv)) {
     askConfirm('The price of ' + _priceName(bid, pid) + ' changes from ₹' + _priceBox(old) + ' to ₹' + _priceBox(nv) + ', more than 25%. Save it?', { title: 'Large price change', okLabel: 'Save new price' }, save, back);
     _askCancelFirst();
     return;
@@ -142,7 +142,7 @@ function _priceGuardMany(ops, save) {
   var lines = [];
   ops.forEach(function (o) {
     var old = DB.prices[SU.priceKey(o.bid, o.pid)], nv = (o.v === null || o.v === 0 || o.v === undefined) ? null : o.v;
-    if (nv === null ? old !== undefined : (old > 0 && Math.abs(nv - old) / old > _PRICE_BIG)) lines.push(_priceName(o.bid, o.pid) + ': ₹' + _priceBox(old) + (nv === null ? ' removed' : ' to ₹' + _priceBox(nv)));
+    if (nv === null ? old !== undefined : SU.isBigChange(old, nv)) lines.push(_priceName(o.bid, o.pid) + ': ₹' + _priceBox(old) + (nv === null ? ' removed' : ' to ₹' + _priceBox(nv)));
   });
   if (!lines.length) { save(); return; }
   askConfirm('Check before saving (a change of more than 25%, or a removed price): ' + lines.slice(0, 4).join('; ') + (lines.length > 4 ? '; and ' + (lines.length - 4) + ' more' : '') + '. Save the prices?', { title: 'Large price change', okLabel: 'Save prices' }, save);
@@ -274,13 +274,13 @@ function _pmGroups(cols, used) {
 function _pmEffectiveCat() {
   return pmCat !== null ? pmCat : '*';
 }
-function _pmCell(b, p, used) {
-  var k = SU.priceKey(b.id, p.id), v = DB.prices[k], has = v !== undefined, isUsed = used[k], miss = !has && isUsed;
+function _pmCell(b, p, used, cheap) {
+  var k = SU.priceKey(b.id, p.id), v = DB.prices[k], has = v !== undefined, isUsed = used[k], miss = !has && isUsed, low = !!(cheap && cheap.bids[String(b.id)]);
   /* data-used marks EVERY pair a template uses, so the red outline can come back when its price is cleared later */
-  return '<td class="pm-cell ' + (has ? 'has' : 'miss') + '"' + (isUsed ? ' data-used="1"' : '') + '>' +
+  return '<td class="pm-cell ' + (has ? 'has' : 'miss') + (low ? ' pl-cheapest' : '') + '"' + (isUsed ? ' data-used="1"' : '') + '>' +
     '<input type="text" inputmode="decimal" class="pm-i" value="' + (has ? Safe.esc(_priceBox(v)) : '') + '" placeholder="&mdash;" data-b="' + Safe.esc(b.id) + '" data-p="' + Safe.esc(p.id) + '" ' +
     'aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '" ' +
-    'title="' + Safe.esc(b.n + ' x ' + p.n + ' (₹ per ' + (p.unit || 'Nos') + ')' + (miss ? ' - used in a BOM template, no price' : '')) + '" ' +
+    'title="' + Safe.esc(b.n + ' x ' + p.n + ' (₹ per ' + (p.unit || 'Nos') + ')' + (miss ? ' - used in a BOM template, no price' : '') + (low ? ' - cheapest brand' : '')) + '" ' +
     'onfocus="pmFocus(this)" onblur="pmBlur(this)" onchange="pmCellChange(this)" onpaste="pmPaste(event,this)"></td>';
 }
 /* with many brands a row is wide: show fewer rows at a time so the page stays quick (about 3000 boxes) */
@@ -312,7 +312,7 @@ function _pmBodyHtml() {
       gc.map(function (b) { return '<th scope="col" class="pm-hd">' + Safe.esc(b.n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       ps.map(function (p) {
         return '<tr><th scope="row" class="pm-prodc"><div class="fw6 tx-sm">' + Safe.esc(p.n) + ' <span class="badge badge-secondary tx-cap pm-unit">/ ' + Safe.esc(p.unit || 'Nos') + '</span></div><div class="tx-xs tx-m">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ')) + '</div></th>' +
-          Safe.raw(gc.map(function (b) { return _pmCell(b, p, used); }).join('')) + '</tr>';      /* REVIEW triaged: _pmCell escapes every value */
+          Safe.raw((function (ch) { return gc.map(function (b) { return _pmCell(b, p, used, ch); }).join(''); })(SU.cheapestBrands(DB.prices, gc.map(function (b) { return b.id; }), p.id))) + '</tr>';      /* REVIEW triaged: _pmCell escapes every value */
       }).join('') + '</tbody></table></div></div>';
   });
   if (rows < total) {
@@ -389,6 +389,7 @@ function _pmSync(el) {
   var td = el.closest ? el.closest('td.pm-cell') : null;
   if (td) {
     td.className = 'pm-cell ' + (nv !== undefined ? 'has' : 'miss');
+    if (typeof plMarkRow === 'function' && td.parentNode) plMarkRow(td.parentNode);      /* the cheapest brand of this product may have changed */
   }
 }
 /* typing: the plain number (no commas) is shown and selected; leaving the cell groups it again. Only the display changes, the stored price is a plain number. */

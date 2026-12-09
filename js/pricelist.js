@@ -10,6 +10,28 @@
 var PL_PAGE = 200, _plLimit = PL_PAGE;      // rows shown at once (list and pivot): 2,000 products must not mean 60,000 inputs
 var _plFilter = '', _plCat = '', _plBrand = '', _plView = 'list', _plSel = new Set(), _plPriceMin = '', _plPriceMax = '', _plSortCol = 'n', _plSortDir = 1, _plShowArch = false, _plWarn = '', _plFed = false, _plStatus = '';          /* _plStatus: '' = All, 'on' = Active, 'off' = Hidden (nothing disappears unless it is chosen) */
 
+/* A-B06: "Cheapest: Brand" under the average of a product (two or more brands with different prices). Text only, no cost. */
+function _plCheapLine(pid) {
+  var ch = SU.cheapestBrands(DB.prices, aB().map(function (b) { return b.id; }), pid);
+  if (!ch) return '';
+  var names = ch.order.map(function (id) { var b = gB(id); return b ? b.n : ''; }).filter(Boolean);
+  return '<div class="tx-xs pl-cheap">Cheapest: <b>' + Safe.esc(names.join(', ')) + '</b> ₹' + Safe.esc(fmtm(ch.min)) + ' (₹' + Safe.esc(fmtm(ch.gap)) + ' below the next)</div>';
+}
+/* A-B06: the lowest price of a row in Pivot and Matrix gets the class pl-cheapest (green box); called again after a price in the row is saved */
+function plMarkRow(tr) {
+  if (!tr || !tr.querySelectorAll) return;
+  var cells = tr.querySelectorAll('td.pl-pc, td.pm-cell'), ids = [], pid = '', i;
+  for (i = 0; i < cells.length; i++) { var inp = cells[i].querySelector('input[data-b]'); if (inp) { ids.push(inp.dataset.b); pid = inp.dataset.p; } }
+  if (!ids.length) return;
+  var ch = SU.cheapestBrands(DB.prices, ids, pid), tag = ' - cheapest brand';
+  for (i = 0; i < cells.length; i++) {
+    var inp2 = cells[i].querySelector('input[data-b]'); if (!inp2) continue;
+    var low = !!(ch && ch.bids[String(inp2.dataset.b)]);
+    if (cells[i].classList) { if (low) cells[i].classList.add('pl-cheapest'); else cells[i].classList.remove('pl-cheapest'); }
+    var t = String(inp2.title || '').split(tag).join('');
+    inp2.title = low ? t + tag : t;
+  }
+}
 function _plBrandOk() {
   if (_plBrand && !DB.brands.some(function (b) { return _same(b.id, _plBrand); })) _plBrand = '';
   return _plBrand;
@@ -171,6 +193,7 @@ function _plAfterPrice(el) {
   _plHeadRefresh(DB.products.length - priced);
   var tr = el.closest ? el.closest('tr') : null;
   if (!tr || !tr.querySelector) return;
+  plMarkRow(tr);
   var st = _plStats(el.dataset.p, brand), cv = tr.querySelector('.pl-cv'), avg = tr.querySelector('.pl-avg');
   if (cv) cv.innerHTML = Safe.raw(_plCoverHtml(st, brand, el.dataset.p));
   if (avg) avg.textContent = st ? '₹' + fmtm(st.avg) : '';
@@ -179,8 +202,8 @@ function _plTh(col, label, cls) {
   var on = _plSortCol === col, st = on ? (_plSortDir > 0 ? 'ascending' : 'descending') : 'none';
   return '<th scope="col"' + (cls ? ' class="' + Safe.attr(cls) + '"' : '') + ' aria-sort="' + st + '"><button type="button" class="th-sort' + (on ? ' on' : '') + '" data-col="' + Safe.attr(col) + '" onclick="plSort(this.dataset.col)">' + Safe.esc(label) + '<span class="th-arrow" aria-hidden="true"></span></button></th>';
 }
-function _plInput(b, p, v, label) {
-  return '<input type="text" inputmode="decimal" class="pl-in" value="' + (v !== undefined ? Safe.esc(_priceBox(v)) : '') + '" placeholder="—" data-b="' + Safe.esc(b) + '" data-p="' + Safe.esc(p) + '" aria-label="' + Safe.esc(label || 'Price per unit') + '" onfocus="plFocus(this)" onblur="plBlur(this)" onchange="plCellChange(this)" title="Price per unit (₹). Clear to remove.">';
+function _plInput(b, p, v, label, low) {
+  return '<input type="text" inputmode="decimal" class="pl-in" value="' + (v !== undefined ? Safe.esc(_priceBox(v)) : '') + '" placeholder="—" data-b="' + Safe.esc(b) + '" data-p="' + Safe.esc(p) + '" aria-label="' + Safe.esc(label || 'Price per unit') + '" onfocus="plFocus(this)" onblur="plBlur(this)" onchange="plCellChange(this)" title="Price per unit (₹). Clear to remove.' + (low ? ' - cheapest brand' : '') + '">';
 }
 /* a product name opens its price history and analytics (cost side: admin and manager); in the list the whole row does */
 function _plName(p, tail) {
@@ -203,7 +226,7 @@ function _plListHtml(list, brand) {
   var rows = shownList.map(function (p, pi) {
     var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
     var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
-      : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px" role="img" aria-label="average of ' + Safe.num(st.cnt) + ' brands" title="Average of ' + Safe.num(st.cnt) + ' brands">(' + Safe.num(st.cnt) + ')</span>' : '') : '<span class="tx-m">—</span>');
+      : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px" role="img" aria-label="average of ' + Safe.num(st.cnt) + ' brands" title="Average of ' + Safe.num(st.cnt) + ' brands">(' + Safe.num(st.cnt) + ')</span>' : '') + _plCheapLine(p.id) : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 8 : 10) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       (typeof bulkRowCk === 'function' ? bulkRowCk('pl', p.id, p.n, 'pl-ck') : '') +
@@ -239,15 +262,15 @@ function _plPivotHtml(list, brand) {
     shown += ps.length;
     rows += '<tr class="pl-cat-row"><td colspan="' + (cols.length + 2) + '">' + Safe.raw(catTag(cat)) + ' <span class="tx-xs tx-m">(' + byCat[cat].length + (byCat[cat].length === 1 ? ' product' : ' products') + ')</span></td></tr>';
     ps.forEach(function (p) {
-      var st = _plStats(p.id, brand);
+      var st = _plStats(p.id, brand), ch = SU.cheapestBrands(DB.prices, cols.map(function (b) { return b.id; }), p.id);
       rows += '<tr class="hov"><th scope="row" class="pl-pvn" title="' + Safe.esc(p.n) + '">' + _plName(p, ' <span class="tx-xs tx-m">/ ' + Safe.esc(p.unit || 'Nos') + '</span>') + '</th>' +
-        cols.map(function (b) { return '<td class="pl-pc">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '</td>'; }).join('') +
+        cols.map(function (b) { var low = !!(ch && ch.bids[String(b.id)]); return '<td class="pl-pc' + (low ? ' pl-cheapest' : '') + '">' + _plInput(b.id, p.id, DB.prices[SU.priceKey(b.id, p.id)], b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos'), low) + '</td>'; }).join('') +
         '<td class="tx-xs tx-m pl-avg">' + (st ? '₹' + fmtm(st.avg) : '') + '</td></tr>';
     });
   });
   return '<div class="pm-wrap" style="overflow-x:auto"><table class="pl-pivot' + (_plFed ? ' pl-fed-on' : '') + '" style="min-width:600px"><thead><tr><th scope="col" class="pl-pvh">Product</th>' + cols.map(function (b) { return '<th scope="col" style="text-align:right;min-width:130px">' + Safe.esc(b.n) + '</th>'; }).join('') + '<th scope="col" style="text-align:right">Avg</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     _plMoreHtml(shown, total) +
-    '<div class="tx-xs tx-m" style="margin:8px 12px">' + cols.length + ' brand' + (cols.length === 1 ? '' : 's') + ' shown' + (_plFed ? ' · ' + total + ' product' + (total === 1 ? '' : 's') + ' with a price' : '') + ' · edit any cell; clear it to remove the price</div>';
+    '<div class="tx-xs tx-m" style="margin:8px 12px">' + cols.length + ' brand' + (cols.length === 1 ? '' : 's') + ' shown' + (_plFed ? ' · ' + total + ' product' + (total === 1 ? '' : 's') + ' with a price' : '') + ' · edit any cell; clear it to remove the price · green box = cheapest brand of the product</div>';
 }
 function _plMoreHtml(shown, total) {
   if (shown >= total) return '';
