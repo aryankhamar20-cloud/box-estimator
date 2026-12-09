@@ -62,7 +62,9 @@ function bulkRowCk(key, id, label, tdCls, stop) {
 }
 function bulkBarHtml(key) {
   var c = _bulkCfg[key]; if (!c) return '';
-  var n = bulkCounts(key); if (!n.sel) return '';
+  var n = bulkCounts(key);
+  /* nothing ticked: one quiet line tells that the rows can be ticked (the bar itself only shows after a tick) */
+  if (!n.sel) return _bulkRows(key).length && bulkOn(key) ? '<div class="bulk-hint">Tick rows to change many at once</div>' : '';
   var acts = n.shown ? bulkActions(key) : [];
   var hid = n.hidden ? '<span class="bulk-hid">' + Safe.esc(n.hidden + ' hidden by the filters ' + (n.hidden === 1 ? 'is' : 'are') + ' not changed') + '</span>' : '';
   return '<div class="bulk-bar" role="region" aria-label="' + Safe.attr('Bulk actions for the selected ' + c.noun[1]) + '"><span class="bulk-n"><b>' + Safe.num(n.shown, 0) + '</b> selected</span>' + hid +
@@ -157,7 +159,7 @@ function _bulkPlanHtml(c, plan) {
 }
 
 /* ── the window of an action ────────────────────────────────────────── */
-function _bulkVal() { var el = typeof document !== 'undefined' ? document.getElementById('bk-val') : null; return el ? String(el.value || '') : ''; }
+function _bulkVal() { var el = typeof document !== 'undefined' ? document.getElementById('bk-val') : null; return el ? (_bulkCur && _bulkCur.act && _bulkCur.act.field && _bulkCur.act.field.type === 'text' ? String(el.value || '').trim() : String(el.value || '')) : ''; }
 function bulkAct(key, id) {
   var c = _bulkCfg[key]; if (!c) return;
   if (_bulkBusy) { toast('A bulk change is still saving. Wait until it has finished.', 'info'); return; }
@@ -170,15 +172,17 @@ function bulkAct(key, id) {
   openDlg('Change ' + recs.length + ' ' + noun,
     '<div class="bulk-dlg"><p class="bulk-line">' + Safe.esc(recs.length + ' ' + noun + ' selected' + (n.hidden ? '. ' + n.hidden + ' hidden by the filters ' + (n.hidden === 1 ? 'is' : 'are') + ' not changed' : '')) + '.</p>' +
     '<label class="form-label" for="bk-val">' + Safe.esc(a.field.label) + '</label>' +
-    '<select id="bk-val" class="bulk-sel-fld" onchange="bulkPreview()"><option value="">' + Safe.esc(a.field.placeholder || 'Choose...') + '</option>' +
-    a.field.options().map(function (o) { return '<option value="' + Safe.attr(o[0]) + '">' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select>' +
+    (a.field.type === 'text'
+      ? '<input id="bk-val" type="text" class="bulk-sel-fld" maxlength="' + Safe.num(a.field.max || 300, 0) + '" placeholder="' + Safe.attr(a.field.placeholder || '') + '" autocomplete="off" oninput="bulkPreview()">'
+      : '<select id="bk-val" class="bulk-sel-fld" onchange="bulkPreview()"><option value="">' + Safe.esc(a.field.placeholder || 'Choose...') + '</option>' +
+        a.field.options().map(function (o) { return '<option value="' + Safe.attr(o[0]) + '">' + Safe.esc(o[1]) + '</option>'; }).join('') + '</select>') +
     '<div id="bk-prev" class="bulk-prev" role="status" aria-live="polite"></div></div>', bulkOk, { width: '520px', tall: false, ok: 'Save' });
   bulkPreview();
 }
 function bulkPreview() {
   var s = _bulkCur, prev = document.getElementById('bk-prev'), ok = document.getElementById('mo-ok'); if (!s || !prev) return;
   var v = _bulkVal();
-  if (!v) { prev.textContent = 'Choose a value to see what will change.'; if (ok) ok.disabled = true; return; }
+  if (!v) { prev.textContent = _bulkCur.act.field.type === 'text' ? 'Type the text to see what will change.' : 'Choose a value to see what will change.'; if (ok) ok.disabled = true; return; }
   var plan = s.act.plan(s.recs, v);
   prev.innerHTML = Safe.raw(_bulkPlanHtml(s.cfg, plan));
   if (ok) ok.disabled = !plan.change.length;
@@ -186,7 +190,7 @@ function bulkPreview() {
 function bulkOk() {
   var s = _bulkCur; if (!s || _bulkBusy) return;
   var v = _bulkVal();
-  if (!v) { toast('Choose a value first.', 'warning'); return; }
+  if (!v) { toast(s.act.field && s.act.field.type === 'text' ? 'Type the text first.' : 'Choose a value first.', 'warning'); return; }
   var plan = s.act.plan(bulkSelected(s.key), v);
   if (!plan.change.length) { toast('Nothing to change.', 'info'); return; }
   var ask = s.act.confirm ? s.act.confirm(v, plan) : null;
@@ -270,6 +274,16 @@ function _bulkProdActive() {
     } };
 }
 
+function _bulkProdUnit() {
+  return { id: 'unit', label: 'Change unit', can: _bulkCanEdit,
+    field: { label: 'Unit', placeholder: 'Choose a unit...', options: function () { return (DB.units || []).map(function (x) { return [x, x]; }); } },
+    plan: function (recs, v) { return _bulkPlan(recs, function (p) { return String(p.unit || '') === v ? 'same' : 'change'; }); },
+    apply: function (plan, v) {
+      if (_srv()) return _bulkSeq(plan.change, function (p) { return MastersSrv.prodEditQuiet(p.id, 'unit', v); });
+      return _bulkCommit(plan.change, ['unit'], function (p) { p.unit = v; }, 'the unit change');
+    } };
+}
+
 /* ── the lists ──────────────────────────────────────────────────────── */
 /* Price List: the selection set is _plSel (js/pricelist.js); Set price, Clear prices and Export selection are the functions that were always there */
 bulkRegister('pl', {
@@ -311,7 +325,7 @@ bulkRegister('quotes', {
           var st = SalesUtils.normStatus(v);
           if (_serverMode()) return _bulkSeq(plan.change, function (q) { return SrvSales.statusCall(q.id, st); }).then(function (r) { _updateCounts(); if (SrvSales.touch) SrvSales.touch(); return r; });
           var act = (DB.activity || []).slice();
-          var r = _bulkCommit(plan.change, ['status', 'wonAt', 'updatedAt'], function (q) { _qStApply(q, st); }, 'the status change', { undo: function () { DB.activity = act; } });
+          var r = _bulkCommit(plan.change, _Q_ST_FIELDS, function (q) { _qStApply(q, st); }, 'the status change', { undo: function () { DB.activity = act; } });
           if (r.ok !== false) _updateCounts();
           return r;
         } },
@@ -358,6 +372,20 @@ bulkRegister('mbrands', {
           var want = v === '1' ? 1 : 0;
           if (_srv()) return _bulkSeq(plan.change, function (b) { return MastersSrv.brandEditQuiet(b.id, 'on', want); });
           return _bulkCommit(plan.change, ['on'], function (b) { b.on = want; }, 'the Hide / Show change');
+        } },
+      { id: 'cat', label: 'Change category', can: _bulkCanEdit,
+        field: { label: 'Category', placeholder: 'Choose a category...', options: function () { return SU.BRAND_CATS.map(function (x) { return [x, x]; }); } },
+        plan: function (recs, v) { return _bulkPlan(recs, function (b) { return String(b.cat || '') === v ? 'same' : 'change'; }); },
+        apply: function (plan, v) {
+          if (_srv()) return _bulkSeq(plan.change, function (b) { return MastersSrv.brandEditQuiet(b.id, 'cat', v); });
+          return _bulkCommit(plan.change, ['cat'], function (b) { b.cat = v; }, 'the category change');
+        } },
+      { id: 'note', label: 'Change note', can: _bulkCanEdit,
+        field: { label: 'Note / Description (one text for every selected brand)', type: 'text', max: 300, placeholder: 'Type the note...' },
+        plan: function (recs, v) { return _bulkPlan(recs, function (b) { return String(b.note || '') === v ? 'same' : 'change'; }); },
+        apply: function (plan, v) {
+          if (_srv()) return _bulkSeq(plan.change, function (b) { return MastersSrv.brandEditQuiet(b.id, 'note', v); });
+          return _bulkCommit(plan.change, ['note'], function (b) { b.note = v; }, 'the note change');
         } }
     ];
   }
@@ -369,5 +397,35 @@ bulkRegister('mprods', {
   rows: function () { var l = _prodFiltered(); return l.length > prodLimit ? l.slice(0, prodLimit) : l; },
   repaint: function () { go('masters'); },
   reload: function () { if (typeof MastersSrv !== 'undefined' && MastersSrv.reload) MastersSrv.reload(); else go('masters'); },
-  actions: function () { return [_bulkProdCat(), _bulkProdActive()]; }
+  actions: function () { return [_bulkProdCat(), _bulkProdUnit(), _bulkProdActive()]; }
+});
+
+/* BOM Templates (the Master Table menu entry of the same name): Hide / Show is the template's active flag (_active, the server's is_active),
+   Change group is the group of the single edit. A template has no margin of its own (the margin lives on the quote's BOM and on each line),
+   no export and no company-wide delete here: those are not bulk actions. */
+bulkRegister('boms', {
+  page: 'masters', noun: ['template', 'templates'],
+  id: function (t) { return t.id; }, name: function (t) { return t.n; },
+  recs: function () { return _bomFiltered(); },
+  repaint: function () { go('masters'); },
+  reload: function () { if (typeof MastersSrv !== 'undefined' && MastersSrv.reload) MastersSrv.reload(); else go('masters'); },
+  actions: function () {
+    return [
+      { id: 'active', label: 'Hide / Show', can: _bulkCanEdit, field: _bulkShowHide(),
+        plan: function (recs, v) { return _bulkPlan(recs, function (t) { return (t._active !== false) === (v === '1') ? 'same' : 'change'; }); },
+        confirm: function (v, plan) { return v === '0' ? _bulkHideAsk('templates', plan.change.length, 'They no longer appear when you start a quote from a template; they stay in this list and in the saved quotes.') : null; },
+        apply: function (plan, v) {
+          var want = v === '1';
+          if (_srv()) return _bulkSeq(plan.change, function (t) { return MastersSrv.templateEditQuiet(t.id, { _active: want }); });
+          return _bulkCommit(plan.change, ['_active'], function (t) { t._active = want; }, 'the Hide / Show change');
+        } },
+      { id: 'group', label: 'Change group', can: _bulkCanEdit,
+        field: { label: 'Group', placeholder: 'Choose a group...', options: function () { return (DB.bomGroups || []).map(function (x) { return [x, x]; }); } },
+        plan: function (recs, v) { return _bulkPlan(recs, function (t) { return String(t.cat || '') === v ? 'same' : 'change'; }); },
+        apply: function (plan, v) {
+          if (_srv()) return _bulkSeq(plan.change, function (t) { return MastersSrv.templateEditQuiet(t.id, { cat: v }); });
+          return _bulkCommit(plan.change, ['cat'], function (t) { t.cat = v; }, 'the group change');
+        } }
+    ];
+  }
 });

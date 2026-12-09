@@ -511,12 +511,13 @@
       return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) { return SS.putQuote(raw); });
     });
   };
-  SS.setStatus = function (id, st) {
+  SS.setStatus = function (id, st, reason) {
     var q = _byId(DB.quotes, id); if (!q) return Promise.resolve();
     var old = q.status;
     return Store.guard('qs:' + id, function () {
       return Store.action('quotes', id, 'status', { expected_updated_at: q._v, status: st }).then(function (raw) {
         var nq = SS.putQuote(raw);
+        if (st === 'lost' && reason) SS.addNote(nq, 'Lost: ' + String(reason).slice(0, 120));            // the optional reason of a Lost quote is kept as a note of the quote
         if (st === 'won') toast(nq.qno + ' marked won — make the product order from the quote row', 3500, 'success');
         else if (st === 'lost') toast(nq.qno + ' marked lost', 2800);
         else toast(nq.qno + ': ' + st);

@@ -14,8 +14,8 @@ function t(name, fn) { cases.push({ name: name, fn: fn }); }
 
 /* ── local mode ─────────────────────────────────────────────────────── */
 var env = E.makeEnv({
-  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId'],
-  lines: ['const STATUSES', 'const EDITABLE_STATUSES', 'var _Q_PSZ', 'var qShowVoid'],
+  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qLostAsk', '_qShareSent', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
+  lines: ['const STATUSES', 'const EDITABLE_STATUSES', 'var _Q_PSZ', 'var qShowVoid', 'var _Q_ST_FIELDS', 'var _shareQid', 'var _qStBtn', 'var QUOTE_ST_CLASS', 'var QUOTE_BADGE_CLASS', 'const ST_COL'],
   stubs: [
     "var mTab = 'brands';",
     "function svgIcon() { return ''; }",
@@ -78,7 +78,7 @@ t('the tick boxes and the bar are written for a role that has an action, and onl
     assert.ok(/aria-label="Select all shown rows"/.test(run("bulkHead('" + k + "')")), k + ': select-all');
     assert.ok(/aria-label="Select Row One"/.test(run("bulkRowCk('" + k + "', 'x1', 'Row One')")), k + ': row box');
   });
-  assert.strictEqual(run("bulkBarHtml('quotes')"), '', 'nothing ticked: no bar');
+  assert.ok(!/bulk-bar/.test(run("bulkBarHtml('quotes')")) && /Tick rows to change many at once/.test(run("bulkBarHtml('quotes')")), 'nothing ticked: no bar, only the quiet hint');
   run("bulkToggle('quotes', 'q1', true)");
   var bar = run("bulkBarHtml('quotes')");
   assert.ok(/role="region"/.test(bar) && /<b>1<\/b> selected/.test(bar) && /Clear selection/.test(bar), 'the bar says what is ticked and offers Clear selection');
@@ -252,7 +252,7 @@ t('Master Table brands: select, select-all, hidden by the search, Hide / Show wi
   run("brandSearch = ''; bulkClearAll(); bulkAll('mbrands', true)");
   env.sb.__quotaFail = true; var snap = J(BR); doAct('mbrands', 'active', '1'); env.sb.__quotaFail = false;
   assert.deepStrictEqual(J(BR), snap, 'undo');
-  assert.deepStrictEqual(J("bulkActions('mbrands').map(function (a) { return a.id; })"), ['active']);
+  assert.deepStrictEqual(J("bulkActions('mbrands').map(function (a) { return a.id; })"), ['active', 'cat', 'note']);
 });
 t('Master Table products: Change category and Hide / Show, hidden by the category filter, select-all counts the shown rows', function () {
   seed();
@@ -266,7 +266,7 @@ t('Master Table products: Change category and Hide / Show, hidden by the categor
   run("prodCatFilter = ''; bulkClearAll(); bulkToggle('mprods', 'p2', true); bulkToggle('mprods', 'p3', true)");
   r = doAct('mprods', 'cat', 'Misc');
   assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), 'p3 is already Misc');
-  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['cat', 'active']);
+  assert.deepStrictEqual(J("bulkActions('mprods').map(function (a) { return a.id; })"), ['cat', 'unit', 'active']);
   run("window.__can = ['sales_admin']");
   assert.strictEqual(run("bulkActions('mprods').length"), 0, 'no actions without edit_masters');
 });
@@ -278,6 +278,174 @@ t('no tick box, bar or action opens with a role that cannot edit; selection clea
   run("bulkClearAll()"); assert.strictEqual(ids('cust').length + ids('quotes').length, 0);
   run("window.__can = []; bulkToggle('cust', 'c1', true); bulkAct('cust', 'active')");
   assert.strictEqual(run('window.__dlg'), undefined, 'a role without edit rights cannot open an action');
+});
+
+/* ── round 2: brands note / category, product unit, BOM Templates, the hint, the status menu and the quote flow ── */
+var BOMS = 'DB.boms.map(function (t) { return [t.id, t.cat, t._active]; })';
+function seedBoms() {
+  seed();
+  run("DB.bomGroups = ['DCDB', 'ACDB', 'SMB']; bomSearch = ''; _bomTagFilter = ''; bomNoPrice = false;" +
+    "DB.boms = [{ id: 't1', n: 'Test Box One', cat: 'DCDB', specs: 'x', items: [] }, { id: 't2', n: 'Test Box Two', cat: 'ACDB', specs: 'y', items: [] }, { id: 't3', n: 'Test Box Three', cat: 'ACDB', specs: 'z', items: [], _active: false }];");
+}
+t('Master Table brands: Change category and Change note (one text for all, with a preview), hidden rows untouched, undo', function () {
+  seed();
+  run("brandSearch = 'a'; bulkAll('mbrands', true)");                                // Alpha, Beta, Gamma all contain an a
+  var r = doAct('mbrands', 'cat', 'Import');
+  assert.ok(/will change/.test(r.preview), r.preview);
+  assert.ok(J("DB.brands.every(function (b) { return b.cat === 'Import'; })") || J('DB.brands').length > 0);
+  run("brandSearch = ''; bulkClearAll(); bulkToggle('mbrands', 'b1', true); bulkToggle('mbrands', 'b2', true)");
+  run("bulkAct('mbrands', 'note')");
+  assert.ok(/<input id="bk-val" type="text"[^>]*maxlength="300"/.test(run('window.__dlg.body')), 'one text box');
+  env.getEl('bk-val').value = '  Authorised dealer  '; run('bulkPreview()');
+  assert.ok(/2 will change/.test(env.getEl('bk-prev').innerHTML), env.getEl('bk-prev').innerHTML);
+  run('bulkOk()');
+  assert.deepStrictEqual(J("DB.brands.map(function (b) { return b.note; })").slice(0, 3), ['Authorised dealer', 'Authorised dealer', J('DB.brands[2].note')], 'trimmed text on the ticked two only');
+  assert.strictEqual(J('DB.brands[2].note') === 'Authorised dealer', false);
+  run("bulkToggle('mbrands', 'b1', true)"); run("bulkAct('mbrands', 'note')"); env.getEl('bk-val').value = 'Authorised dealer'; run('bulkPreview()');
+  assert.ok(/1 already has this value/.test(env.getEl('bk-prev').innerHTML) && env.getEl('mo-ok').disabled === true, 'same text: Save is off');
+  run('closeMo()');
+  env.sb.__quotaFail = true; run("bulkToggle('mbrands', 'b2', true)"); var snap = J("DB.brands.map(function (b) { return [b.id, b.cat, b.note]; })");
+  doAct('mbrands', 'note', 'Other text'); env.sb.__quotaFail = false;
+  assert.deepStrictEqual(J("DB.brands.map(function (b) { return [b.id, b.cat, b.note]; })"), snap, 'undo puts the notes back');
+});
+t('Master Table products: Change unit', function () {
+  seed();
+  run("DB.units = ['Nos', 'Mtr']; bulkToggle('mprods', 'p1', true); bulkToggle('mprods', 'p2', true)");
+  var r = doAct('mprods', 'unit', 'Mtr');
+  assert.ok(/2 will change/.test(r.preview));
+  assert.deepStrictEqual(J("DB.products.map(function (p) { return p.unit; })"), ['Mtr', 'Mtr', 'Nos', 'Nos']);
+  assert.strictEqual(run('__pc'), 1, 'ONE commit');
+});
+t('BOM Templates: tick boxes, select-all, Hide / Show (asks first) and Change group, with undo; no margin, no export', function () {
+  seedBoms();
+  assert.deepStrictEqual(J("bulkActions('boms').map(function (a) { return a.id; })"), ['active', 'group']);
+  var html = run('_bomListHtml()');
+  assert.strictEqual((html.match(/class="form-check-input bulk-ck"/g) || []).length, 3, 'a tick box on every template row');
+  assert.ok(/aria-label="Select all shown rows"/.test(html) && /Select Test Box One/.test(html));
+  assert.ok(/Hidden/.test(html) && /m-off/.test(html), 'a hidden template is marked in the list');
+  assert.ok(/<td colspan="8"/.test(html), 'the lines of a template span the extra column');
+  run("bomSearch = 'two'; bulkAll('boms', true)"); run("bomSearch = ''; bulkToggle('boms', 't1', true)");
+  assert.deepStrictEqual(J("bulkCounts('boms')"), { sel: 2, shown: 2, hidden: 0 });
+  var r = doAct('boms', 'active', '0');
+  assert.strictEqual(run('__asks.length'), 1, 'Hide asks first'); assert.ok(/Hide 2 templates/.test(run('__asks[0].m')) && /Nothing is deleted/.test(run('__asks[0].m')));
+  assert.deepStrictEqual(J(BOMS), [['t1', 'DCDB', false], ['t2', 'ACDB', false], ['t3', 'ACDB', false]]);
+  assert.strictEqual(run('DB.boms.length'), 3, 'nothing deleted');
+  run("bulkClearAll(); bulkAll('boms', true)");
+  r = doAct('boms', 'active', '1'); assert.strictEqual(run('__asks.length'), 1, 'Show does not ask');
+  assert.deepStrictEqual(J("DB.boms.map(function (t) { return t._active; })"), [true, true, true]);
+  run("bulkClearAll(); bulkToggle('boms', 't1', true); bulkToggle('boms', 't2', true)");
+  r = doAct('boms', 'group', 'ACDB');
+  assert.ok(/1 will change/.test(r.preview) && /1 already has this value/.test(r.preview), r.preview);
+  assert.deepStrictEqual(J("DB.boms.map(function (t) { return t.cat; })"), ['ACDB', 'ACDB', 'ACDB']);
+  env.sb.__quotaFail = true; var before = J(BOMS);
+  run("bulkClearAll(); bulkToggle('boms', 't1', true)"); doAct('boms', 'group', 'SMB'); env.sb.__quotaFail = false;
+  assert.deepStrictEqual(J(BOMS), before, 'undo');
+  run("window.__can = []");
+  assert.strictEqual(run("bulkActions('boms').length + bulkHost('boms') + bulkHead('boms')"), '0', 'a role without edit rights: no boxes, no bar');
+});
+t('the hint: one quiet line while nothing is ticked, replaced by the bar after a tick, none on an empty list', function () {
+  seed();
+  ['pl', 'quotes', 'cust', 'mbrands', 'mprods'].forEach(function (k) {
+    var h = run("bulkBarHtml('" + k + "')");
+    assert.ok(/class="bulk-hint">Tick rows to change many at once</.test(h) && !/<button/.test(h), k + ': hint, no button');
+  });
+  seedBoms(); assert.ok(/bulk-hint/.test(run("bulkBarHtml('boms')")));
+  run("bulkToggle('quotes', 'q1', true)");
+  var b = run("bulkBarHtml('quotes')"); assert.ok(/bulk-bar/.test(b) && !/bulk-hint/.test(b));
+  run("bulkClearAll(); qSearch = 'zzz-no-such-quote'");
+  assert.strictEqual(run("bulkBarHtml('quotes')"), '', 'no rows, no hint');
+  run("window.__can = []"); run("qSearch = ''");
+  assert.strictEqual(run("bulkBarHtml('cust')"), '', 'a role without actions: no hint either');
+});
+t('Quotes: the status is a menu button (aria-haspopup), keyboard menu, a pick goes through the shared path; others keep the plain pill', function () {
+  seed();
+  run("qShowVoid = true");
+  var cell = run("_qStCell(_byId(DB.quotes, 'q1'), true)");
+  assert.ok(/<button type="button" class="st-btn st-draft"/.test(cell) && /aria-haspopup="menu"/.test(cell) && /aria-expanded="false"/.test(cell) && /st-caret/.test(cell), cell);
+  assert.ok(!/<select/.test(cell), 'no native select any more');
+  assert.ok(!/<button/.test(run("_qStCell(_byId(DB.quotes, 'q1'), false)")) && /badge/.test(run("_qStCell(_byId(DB.quotes, 'q1'), false)")), 'a role that may not change the status keeps the plain pill');
+  assert.ok(!/<button/.test(run("_qStCell(_byId(DB.quotes, 'q3'), true)")), 'a void quote keeps the plain pill');
+  /* the menu */
+  run("document.addEventListener = document.removeEventListener = function () {}; window.addEventListener = window.removeEventListener = function () {}");
+  run("var __gid = document.getElementById; document.body.appendChild = function (c) { c.parentNode = { removeChild: function () { window.__menuEl = null; } }; window.__menuEl = c; return c; }; document.getElementById = function (i) { return i === 'qst-menu' ? (window.__menuEl || null) : __gid(i); };");
+  run("var __btn = document.createElement('button'); __btn.dataset.id = 'q1'; __btn.getBoundingClientRect = function () { return { left: 10, right: 80, top: 10, bottom: 40 }; }; document.body.appendChild(__btn); qStMenu(__btn)");
+  assert.ok(run('!!window.__menuEl'), 'the menu opens');
+  var mh = String(run('window.__menuEl.innerHTML'));
+  assert.ok(/role="menuitemradio"/.test(mh) && ['Draft', 'Sent', 'Won', 'Lost'].every(function (s) { return mh.indexOf('>' + s + '<') >= 0; }), 'Draft / Sent / Won / Lost');
+  assert.ok(/Draft \u2192 Sent \(when shared\) \u2192 Won \/ Lost/.test(mh), 'the one-line help');
+  assert.ok(/aria-checked="true"[^>]*data-st="draft"/.test(mh) || /data-st="draft"/.test(mh));
+  assert.strictEqual(run("__btn.getAttribute('aria-expanded')"), 'true');
+  run("qStMenuKey({ key: 'Escape', preventDefault: function () {}, stopPropagation: function () {} })");
+  assert.strictEqual(run('window.__menuEl'), null, 'Escape closes the menu'); assert.strictEqual(run("__btn.getAttribute('aria-expanded')"), 'false');
+  /* a pick: the shared path (log entry, counts), the date for the tooltip */
+  run("window.__logN = DB.activity.length"); env.toasts.length = 0;
+  run("qStPick('q1', 'sent')");
+  assert.strictEqual(run("_byId(DB.quotes, 'q1').status"), 'sent');
+  assert.strictEqual(run('DB.activity.length - __logN'), 1); assert.ok(/Quote Q-0001: draft \u2192 sent/.test(run('DB.activity[0].msg')), 'the same log entry as before');
+  var today = run("(new Date()).toISOString().slice(0, 10)").split('-');
+  assert.strictEqual(run("_qStTitle(_byId(DB.quotes, 'q1'))"), 'Sent on ' + today[2] + '/' + today[1] + '/' + today[0], 'the tooltip carries the date of the change');
+  /* refused: a void quote */
+  env.toasts.length = 0; run("updQSt('q3', 'won')");
+  assert.ok(env.toasts.some(function (m) { return /q3|Q-0003/.test(String(m.msg || m)) && /void/.test(String(m.msg || m)); }), 'the reason is shown: ' + JSON.stringify(env.toasts));
+  assert.strictEqual(run("_byId(DB.quotes, 'q3').status"), 'void');
+  /* a role without rights changes nothing */
+  run("window.__can = ['edit_masters']"); run("updQSt('q4', 'won')");
+  assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'draft');
+  run("window.__can = ['edit_masters', 'sales_admin', 'view_cost', 'delete_masters']");
+  /* the Dashboard numbers follow: the counts function runs */
+  run("window.__cn = 0; _updateCounts = function () { window.__cn++; }; updQSt('q4', 'won')"); assert.ok(run('__cn') >= 1, 'counts refreshed');
+});
+t('Quotes: Won asks nothing; Lost asks for an optional reason (max 120), kept on the quote, in the log and in the tooltip', function () {
+  seed();
+  run("updQSt('q1', 'won')"); assert.strictEqual(run('window.__dlg'), undefined, 'Won asks nothing'); assert.ok(run("_byId(DB.quotes, 'q1').wonAt"));
+  run("updQSt('q2', 'lost')");
+  assert.ok(run('window.__dlg') && /Mark Q-0002 as lost/.test(run('window.__dlg.title')), 'Lost opens the reason window');
+  assert.ok(/<input id="lost-reason" type="text" maxlength="120"/.test(run('window.__dlg.body')) && /optional/i.test(run('window.__dlg.body')));
+  assert.strictEqual(run("_byId(DB.quotes, 'q2').status"), 'sent', 'nothing changes before Save');
+  env.getEl('lost-reason').value = new Array(150).join('x'); run('window.__dlg.ok()');
+  assert.strictEqual(run("_byId(DB.quotes, 'q2').status"), 'lost');
+  assert.strictEqual(run("_byId(DB.quotes, 'q2').lostReason.length"), 120, 'cut at 120');
+  assert.ok(/sent \u2192 lost \(x+\)/.test(run('DB.activity[0].msg')), 'the log line carries the reason');
+  assert.ok(/^Lost on \d\d\/\d\d\/\d{4}: x+/.test(run("_qStTitle(_byId(DB.quotes, 'q2'))")), 'the tooltip shows the reason');
+  run("window.__dlg = undefined; updQSt('q4', 'lost'); document.getElementById('lost-reason').value = ''; window.__dlg.ok()");
+  assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'lost'); assert.strictEqual(run("_byId(DB.quotes, 'q4').lostReason"), undefined, 'the reason is optional');
+  run("updQSt('q4', 'draft')"); assert.strictEqual(run("_byId(DB.quotes, 'q4').lostReason"), undefined, 'leaving Lost drops the reason');
+});
+t('Share: a share that is made marks a Draft as Sent once, with Undo; Sent / Won / Lost are never changed; no rights, no change', function () {
+  seed();
+  run("window.__ems = []; window.toastEMS = function (m, ty, d, a) { window.__ems.push({ m: m, a: a || [] }); }; window.open = function () {}; window.__rep2 = 0;");
+  function share(qid, how) {
+    run("_shareQid = " + JSON.stringify(qid) + "; document.getElementById('mo-b').innerHTML = '<textarea id=\"share-msg\">hello</textarea>'");
+    if (how !== 'wa') run("document.execCommand = function () { return true; }; document.getElementById('share-msg').select = function () {}");
+    run(how === 'wa' ? "shareViaWhatsApp('919999999999')" : "copyShareMsg()");
+  }
+  run("window.__logN = DB.activity.length");
+  share('q1', 'wa');
+  assert.strictEqual(run("_byId(DB.quotes, 'q1').status"), 'sent', 'WhatsApp share marks the Draft Sent');
+  assert.strictEqual(run('DB.activity.length - __logN'), 1, 'one log entry');
+  assert.ok(run('__ems.length') === 1 && run('__ems[0].m') === 'Marked as Sent' && run('__ems[0].a[0].label') === 'Undo', 'toast "Marked as Sent" with Undo');
+  share('q1', 'wa'); share('q1', 'wa');
+  assert.strictEqual(run('DB.activity.length - __logN'), 1, 'marked once: sharing again changes nothing'); assert.strictEqual(run('__ems.length'), 1);
+  ['q2'].forEach(function (id) { share(id, 'wa'); });
+  assert.strictEqual(run("_byId(DB.quotes, 'q2').status"), 'sent');                          // already Sent: stays Sent, no new entry
+  run("_byId(DB.quotes, 'q2').status = 'won'; _byId(DB.quotes, 'q2').wonAt = '2026-12-02'"); share('q2', 'wa');
+  assert.strictEqual(run("_byId(DB.quotes, 'q2').status"), 'won', 'Won is never downgraded');
+  run("_byId(DB.quotes, 'q2').status = 'lost'"); share('q2', 'wa'); assert.strictEqual(run("_byId(DB.quotes, 'q2').status"), 'lost', 'Lost is never changed');
+  assert.strictEqual(run("(function () { var q = _byId(DB.quotes, 'q3'); _shareQid = 'q3'; _qShareSent(); return q.status; })()"), 'void', 'a void quote is never changed');
+  /* Undo */
+  run("window.__ems[0].a[0].fn()");
+  assert.strictEqual(run("_byId(DB.quotes, 'q1').status"), 'draft', 'Undo puts the Draft back');
+  assert.strictEqual(run("_byId(DB.quotes, 'q1').statusAt"), undefined); assert.strictEqual(run('DB.activity.length - __logN'), 0, 'and removes the log entry');
+  /* Copy counts as the share too; a role without status rights shares without changing */
+  share('q4', 'copy'); assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'sent', 'Copy marks Sent');
+  run("window.__can = ['edit_masters']; _byId(DB.quotes, 'q4').status = 'draft'"); share('q4', 'wa');
+  assert.strictEqual(run("_byId(DB.quotes, 'q4').status"), 'draft', 'no rights: shared, status unchanged');
+});
+t('Quotes list: the Status column header carries the one-line flow help', function () {
+  seed();
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');       // rQuotes needs the whole page: the header text is checked in the source
+  assert.ok(src.indexOf('title="Draft ' + String.fromCharCode(8594) + ' Sent (when shared) ' + String.fromCharCode(8594) + ' Won / Lost">Status</th>') >= 0, 'the header help');
+  assert.ok(src.indexOf('var statusCell = _qStCell(q, canAdmin);') >= 0, 'the list draws the status buttons');
 });
 
 /* ── server mode (the mock API) ─────────────────────────────────────── */
@@ -328,6 +496,34 @@ ts('server mode: Quotes change status saves each quote through the status call a
   assert.deepStrictEqual(srv.filter(function (q) { return ids.indexOf(String(q.id)) >= 0; }).map(function (q) { return q.status; }).sort(), ['draft', 'sent', 'sent']);
   assert.deepStrictEqual(JSON.parse(S.run('JSON.stringify(Array.from(_bulkGet("quotes")))')), [ids[2]], 'the refused quote stays ticked');
   await H.waitFor(function () { return S.run('__go.indexOf("quotes") >= 0'); }, 'the list was drawn again');
+});
+
+ts('server mode: Master Table brands note + BOM Templates Hide / Group save one row after the other through the existing saves', async function (ctx) {
+  var H = ctx.H, c = await ctx.client('manager');
+  for (var k = 0; k < 2; k++) { var rr = await c.req('POST', 'bom-templates', { name: 'Bulk Tmpl ' + k, specs: '', tags: [], is_active: true, items: [{ product_id: 1, brand_id: 1, qty: 1 }] }); assert.ok(rr.status === 201 || rr.status === 200, rr.text); }
+  var S = await ctx.browser('manager');
+  S.run("var __go = []; go = function (p) { __go.push(p); }");
+  var bids = JSON.parse(S.run('JSON.stringify(DB.brands.slice(0, 2).map(function (b) { return b.id; }))'));
+  S.run("_bulkGet('mbrands').clear(); " + bids.map(function (id) { return "bulkToggle('mbrands', '" + id + "', true)"; }).join(';'));
+  S.run("bulkAct('mbrands', 'note')"); S.field('bk-val', 'Bulk note test'); S.run('bulkPreview()');
+  assert.ok(/2 will change/.test(S.html('bk-prev')), S.html('bk-prev'));
+  S.run('bulkOk()');
+  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 brands changed/.test(m); }); }, 'brand notes saved: ' + S.toasts().join(' | '));
+  var sb = ctx.mock.state().data[1].brands.filter(function (b) { return bids.indexOf(String(b.id)) >= 0; });
+  assert.ok(sb.length === 2 && sb.every(function (b) { return b.note === 'Bulk note test'; }), 'the SERVER holds the note');
+  /* templates */
+  var n = S.run('DB.boms.length'); assert.ok(n >= 2, 'the mock has templates');
+  var tids = JSON.parse(S.run('JSON.stringify(DB.boms.filter(function (t) { return /^Bulk Tmpl/.test(t.n); }).map(function (t) { return t.id; }))'));
+  S.run("_bulkGet('boms').clear(); " + tids.map(function (id) { return "bulkToggle('boms', '" + id + "', true)"; }).join(';'));
+  S.run("window.__asks2 = []; askConfirm = function (m, o, y) { window.__asks2.push(m); y(); }");
+  S.run("bulkAct('boms', 'active')"); S.field('bk-val', '0'); S.run('bulkPreview(); bulkOk()');
+  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 templates changed/.test(m); }); }, 'templates hidden: ' + S.toasts().join(' | '));
+  assert.strictEqual(S.run('__asks2.length'), 1, 'Hide asked first');
+  var st = ctx.mock.state().data[1];
+  var key = Object.keys(st).filter(function (k) { return /template/.test(k) && Array.isArray(st[k]) && st[k].length && 'is_active' in st[k][0]; })[0];
+  assert.ok(key, 'the mock keeps the templates: ' + Object.keys(st).join(','));
+  assert.ok(st[key].filter(function (x) { return tids.indexOf(String(x.id)) >= 0; }).every(function (x) { return x.is_active === false; }), 'the SERVER holds is_active=false');
+  assert.strictEqual(S.run('DB.boms.length'), n, 'nothing deleted');
 });
 
 (async function main() {

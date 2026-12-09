@@ -30,3 +30,24 @@
   #cnt .bulk-ck { width: 26px; height: 26px; }
   #cnt .bulk-ph { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 0 8px; padding-inline: 4px; font-size: var(--hs-fs-body); }
 }
+
+/* the hint above a list while nothing is ticked: one quiet line, the same 44px rhythm as the bar, no button */
+#cnt .bulk-hint { display: flex; align-items: center; min-height: 44px; margin: 0 0 4px; padding: 0 4px; color: var(--hs-label2); font-size: var(--hs-fs-cap); line-height: var(--hs-lh-body); }
+@media (max-width: 767.98px) { #cnt .bulk-hint { display: none; } }
+
+/* the status of a quote in the Quotes list: a pill that is a menu button (Draft / Sent / Won / Lost) */
+#cnt .st-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 8px 2px 12px; border: 1px solid var(--hs-sep); border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 16px;
+  cursor: pointer; white-space: nowrap; background: var(--sec-lt); color: var(--sec-dk); }
+#cnt .st-btn.st-won { background: var(--ok-lt); color: var(--ok-dk); }
+#cnt .st-btn.st-lost { background: var(--err-lt); color: var(--err-dk); }
+#cnt .st-btn.st-sent { background: var(--info-lt); color: var(--info-dk); }
+#cnt .st-btn:hover { border-color: currentColor; }
+#cnt .st-btn:focus-visible, .st-item:focus-visible { outline: 2px solid var(--hs-accent); outline-offset: 2px; }
+#cnt .st-caret { width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-1px, -1px); }
+.st-menu { position: fixed; z-index: 2100; min-width: 168px; padding: 6px; background: var(--hs-bg); border: 1px solid var(--hs-sep); border-radius: var(--hs-r2); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.st-menu .st-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--hs-r1); background: transparent; color: var(--hs-label); font-size: var(--hs-fs-body); text-align: left; cursor: pointer; }
+.st-menu .st-item:hover, .st-menu .st-item:focus { background: var(--hs-accent-fill); }
+.st-menu .st-item[aria-checked="true"] { font-weight: 700; }
+.st-menu .st-item[aria-checked="true"]::after { content: ""; width: 10px; height: 5px; margin-inline-start: auto; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.st-menu .st-help { padding: 8px 12px 6px; border-top: 1px solid var(--hs-sep); margin-top: 4px; color: var(--hs-label2); font-size: var(--hs-fs-cap); }
+@media (max-width: 599px) { #cnt .st-btn { min-height: 44px; } }

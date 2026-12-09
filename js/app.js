@@ -1135,7 +1135,7 @@ function openTmplPicker(){
     });
   };
   window._tpRender=function(q){
-    var fl=q?DB.boms.filter(function(b){return (b.n+' '+b.cat+' '+(b.specs||'')).toLowerCase().indexOf(q.toLowerCase())>=0;}):DB.boms;
+    var fl=(q?DB.boms.filter(function(b){return (b.n+' '+b.cat+' '+(b.specs||'')).toLowerCase().indexOf(q.toLowerCase())>=0;}):DB.boms).filter(function(b){return b._active!==false;});   // a hidden template (bulk Hide) is not offered
     return _mk(fl);
   };
   openMo('Select Template — New Quote',
@@ -1143,7 +1143,7 @@ function openTmplPicker(){
       '<input id="tp-q" type="search" placeholder="Search templates…" aria-label="Search templates" '+
         'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" autocomplete="off">'+
     '</div>'+
-    '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms)+'</div>',
+    '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms.filter(function(b){return b._active!==false;}))+'</div>',
   null);
   setTimeout(function(){
     setMoSize('lg');var el=document.getElementById('tp-q');if(el)el.focus();
@@ -1545,7 +1545,8 @@ function go(pg) {
   _bcRender();
   _afterRender(pg);
   if (_keepY > 0) { var _c2 = document.getElementById('cnt'); if (_c2) { try { _c2.scrollTo({ top: _keepY, behavior: 'instant' }); } catch (e) { _c2.scrollTop = _keepY; } } }
-  if (typeof bulkAfterRender === 'function') bulkAfterRender();                          // the bulk bar and the select-all box follow the ticked rows
+  if (typeof bulkAfterRender === 'function') bulkAfterRender();
+  if (typeof qStRefocus === 'function') qStRefocus();                          // the bulk bar and the select-all box follow the ticked rows
   if (_prevPage !== pg && !_osbFiring && typeof SrvSales !== 'undefined' && SrvSales.on()) setTimeout(function(){ SrvSales.enter(pg); }, 0);   // another person's work shows up
 
   var _ta = document.getElementById('tbar-acts');
@@ -2010,15 +2011,7 @@ function rQuotes() {
 
   var rows = pageList.map(function(q, qi){
     var isVoid = q.status === 'void';
-    var statusCell;
-    if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
-      statusCell = '<select class="status-select '+Safe.attr(Object.prototype.hasOwnProperty.call(ST_COL,q.status)?ST_COL[q.status]:'st-draft')+'" aria-label="Status of '+esc(q.qno)+'" data-id="'+esc(q.id)+'" '+
-        'onchange="updQSt(this.dataset.id,this.value)">'+
-        EDITABLE_STATUSES.map(function(s){return '<option value="'+esc(s)+'"'+(q.status===s?' selected':'')+'>'+esc(stLabel(s))+'</option>';}).join('')+
-        '</select>';
-    } else {
-      statusCell = '<span title="'+esc(isVoid ? 'Voided'+(q.voidReason?': '+q.voidReason:'') : '')+'">'+stBadge('quote', q.status)+'</span>';
-    }
+    var statusCell = _qStCell(q, canAdmin);
     var al = [];
     if (!isVoid && _canEditQuote(q)) al.push({i:'edit',l:'Edit',t:'Edit',f:'editQ'});
     if (isVoid && _isAdmin()) al.push({i:'restore',l:'Restore this voided quote',f:'restoreQuote',c:''});
@@ -2071,7 +2064,7 @@ function rQuotes() {
       sortTh('final','Amount ₹','w120 tx-r')+
       (viewCost?'<th scope="col" class="w96 tx-r cr-mk">Margin</th>':'')+
       '<th scope="col" class="w72 tx-r cr-di">Disc</th>'+
-      '<th scope="col" class="w110">Status</th>'+
+      '<th scope="col" class="w110" title="Draft → Sent (when shared) → Won / Lost">Status</th>'+
       '<th scope="col" class="w270">Actions</th>'+
     '</tr></thead>'+
     '<tbody id="pm-tbody">'+rows+'</tbody>'+
@@ -2091,24 +2084,143 @@ function _qStRefuse(q, st) {
   return q.status === 'void' ? 'it is void' : 'use Void quote for that change';
 }
 /* the local change of one quote's status: the status, the won date, the time stamp and the Activity log entry (the bulk change calls this for each quote) */
-function _qStApply(q, st) {
+var _Q_ST_FIELDS = ['status', 'wonAt', 'lostReason', 'statusAt', 'updatedAt'];          // what a status change touches (the bulk change and the Undo of a share put these back)
+function _qStApply(q, st, reason) {
   var oldSt = q.status;
   q.status = st;
   if (st === 'won') { if (!q.wonAt) q.wonAt = today(); } else { delete q.wonAt; }   // wonAt drives the monthly chart
-  q.updatedAt = _nowIso();
-  log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st);
+  reason = st === 'lost' ? String(reason || '').trim().slice(0, 120) : '';           // the optional reason of a Lost quote: in the log line, in the tooltip of the status
+  if (reason) q.lostReason = reason; else delete q.lostReason;
+  q.updatedAt = _nowIso(); q.statusAt = q.updatedAt;
+  log('Quote ' + q.qno + ': ' + oldSt + ' → ' + st + (reason ? ' (' + reason + ')' : ''));
 }
-function updQSt(id, st) {
+/* when the status last changed: the date stored with the change, else the newest status line of the Activity log, else the won date */
+function _qStWhen(q) {
+  if (q.statusAt) return q.statusAt;
+  var a = (DB.activity || []).filter(function (x) { return x && x.at && String(x.msg).indexOf(q.qno) >= 0 && String(x.msg).indexOf('→') >= 0; })[0];
+  return a ? a.at : (q.status === 'won' && q.wonAt ? q.wonAt : '');
+}
+function _qStTitle(q) {
+  if (q.status === 'void') return 'Voided' + (q.voidReason ? ': ' + q.voidReason : '');
+  var w = _qStWhen(q), s = w ? stLabel(q.status) + ' on ' + fmtDate(w) : '';
+  if (q.status === 'lost' && q.lostReason) s += (s ? ': ' : 'Lost: ') + q.lostReason;
+  return s;
+}
+/* the Status cell of a quote row: a menu button for a role that may change the status, the plain pill for the others */
+function _qStCell(q, canAdmin) {
+  var tip = _qStTitle(q);
+  if (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0) {
+    return '<button type="button" class="st-btn '+Safe.attr(Object.prototype.hasOwnProperty.call(ST_COL,q.status)?ST_COL[q.status]:'st-draft')+'" data-id="'+esc(q.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="'+esc('Status of '+q.qno+': '+stLabel(q.status)+'. Change status')+'"'+(tip?' title="'+esc(tip)+'"':'')+
+      ' onclick="qStMenu(this)" onkeydown="qStBtnKey(event,this)">'+esc(stLabel(q.status))+'<span class="st-caret" aria-hidden="true"></span></button>';
+  }
+  return '<span'+(tip?' title="'+esc(tip)+'"':'')+'>'+stBadge('quote', q.status)+'</span>';
+}
+/* the menu of a status button: Draft / Sent / Won / Lost, arrow keys, Escape; a pick goes through updQSt (the one path) */
+var _qStBtn = null, _qStFocusId = null;
+function qStMenuClose(refocus) {
+  var m = document.getElementById('qst-menu'); if (m && m.parentNode) m.parentNode.removeChild(m);
+  document.removeEventListener('mousedown', _qStOutside, true); window.removeEventListener('scroll', _qStScroll, true);
+  var b = _qStBtn; _qStBtn = null;
+  if (b) { b.setAttribute('aria-expanded', 'false'); if (refocus && b.focus) b.focus(); }
+}
+function _qStOutside(e) { var m = document.getElementById('qst-menu'); if (m && !m.contains(e.target) && !(_qStBtn && _qStBtn.contains(e.target))) qStMenuClose(false); }
+function _qStScroll(e) { var m = document.getElementById('qst-menu'); if (!m || !e.target || !m.contains(e.target)) qStMenuClose(false); }
+function qStMenu(btn, last) {
+  var was = _qStBtn === btn; qStMenuClose(false); if (was) return;
+  var q = _byId(DB.quotes, btn.dataset.id); if (!q || !_canSalesAdmin()) return;
+  var m = document.createElement('div'); m.id = 'qst-menu'; m.className = 'st-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Change status of ' + q.qno);
+  m.setAttribute('onkeydown', 'qStMenuKey(event)');
+  m.innerHTML = Safe.raw(EDITABLE_STATUSES.map(function (s) {
+    return '<button type="button" role="menuitemradio" class="st-item" tabindex="-1" aria-checked="'+(q.status===s?'true':'false')+'" data-id="'+esc(q.id)+'" data-st="'+Safe.attr(s)+'" onclick="qStPick(this.dataset.id,this.dataset.st)">'+esc(stLabel(s))+'</button>';
+  }).join('') + '<div class="st-help">Draft → Sent (when shared) → Won / Lost</div>');
+  document.body.appendChild(m);
+  var r = btn.getBoundingClientRect(), h = m.offsetHeight || 190, w = m.offsetWidth || 170, vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+  m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+  m.style.top = (r.bottom + h + 8 > vh && r.top - h - 4 > 8 ? r.top - h - 4 : r.bottom + 4) + 'px';
+  btn.setAttribute('aria-expanded', 'true'); _qStBtn = btn;
+  document.addEventListener('mousedown', _qStOutside, true); window.addEventListener('scroll', _qStScroll, true);
+  var items = m.querySelectorAll('.st-item'), cur = m.querySelector('[aria-checked="true"]') || items[0];
+  var f = last ? items[items.length - 1] : cur; if (f && f.focus) f.focus();
+}
+function qStBtnKey(e, btn) {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (_qStBtn !== btn) qStMenu(btn, e.key === 'ArrowUp'); }
+}
+function qStMenuKey(e) {
+  var m = document.getElementById('qst-menu'); if (!m) return;
+  var items = Array.prototype.slice.call(m.querySelectorAll('.st-item')), i = items.indexOf(document.activeElement), k = e.key;
+  if (k === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (k === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (k === 'Home') { e.preventDefault(); items[0].focus(); }
+  else if (k === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+  else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); qStMenuClose(true); }
+  else if (k === 'Tab') qStMenuClose(false);
+}
+function qStPick(id, st) {
+  var b = _qStBtn; qStMenuClose(false);
+  var q = _byId(DB.quotes, id); if (!q) return;
+  if (SalesUtils.normStatus(st) === q.status) { if (b && b.focus) b.focus(); return; }
+  _qStFocusId = id;                                           // the list is drawn again: the focus goes back to this row's status button
+  updQSt(id, st);
+}
+function qStRefocus() {
+  if (_qStFocusId === null || typeof document === 'undefined') return;
+  var id = _qStFocusId; _qStFocusId = null;
+  Array.prototype.forEach.call(document.querySelectorAll('button.st-btn'), function (b) { if (String(b.dataset.id) === String(id) && b.focus) b.focus(); });
+}
+function _qRedraw() { if (PAGE === 'quotes' || PAGE === 'dash') go(PAGE); }
+/* a toast with an Undo button (the real toast of shell.js); without it the plain toast */
+function _toastUndo(msg, undoFn) {
+  if (undoFn && typeof toastEMS === 'function') toastEMS(msg, 'success', 7000, [{ label: 'Undo', fn: undoFn }]); else toast(msg);
+}
+/* Lost asks for an optional short reason; after = what the caller does when it is saved (the quote view re-opens) */
+function _qLostAsk(id, after) {
+  var q = _byId(DB.quotes, id); if (!q) return;
+  openDlg('Mark ' + q.qno + ' as lost',
+    '<label class="form-label" for="lost-reason">Reason (optional)</label><input id="lost-reason" type="text" maxlength="120" placeholder="Why was it lost? (shown when you point at the status)" autocomplete="off">',
+    function () {
+      var r = String((document.getElementById('lost-reason') || {}).value || '').trim().slice(0, 120);
+      closeMo(); updQSt(id, 'lost', { reason: r, noAsk: true });
+      if (typeof after === 'function') after();
+    }, { width: '440px', tall: false, ok: 'Mark as lost' });
+  setTimeout(function () { var el = document.getElementById('lost-reason'); if (el && el.focus) el.focus(); }, 60);
+}
+/* the Share dialog: a share that is really made (WhatsApp, Email or Copy) marks a Draft as Sent, once, with Undo. Sent, Won and Lost are never changed by it. */
+var _shareQid = null;
+function _qShareSent() {
+  var q = _shareQid != null ? _byId(DB.quotes, _shareQid) : null;
+  if (!q || q.status !== 'draft') return;
+  var admin = _canSalesAdmin(), own = _serverMode() && SalesUtils.canEditQuote(CURRENT_USER ? CURRENT_USER.role : 'user', CURRENT_USER ? CURRENT_USER.id : null, q);
+  if (!admin && !own) return;                                   // a role that may not change the status shares without changing it
+  if (_serverMode()) {
+    SrvSales.statusCall(q.id, 'sent').then(function () {
+      _updateCounts(); if (SrvSales.touch) SrvSales.touch();
+      _toastUndo('Marked as Sent', admin ? function () {
+        SrvSales.statusCall(q.id, 'draft').then(function () { _updateCounts(); _qRedraw(); toast('Back to Draft'); }, function (e) { toast('Not changed: ' + (Store.messageFor ? Store.messageFor(e) : 'the server did not accept it'), 'warning'); });
+      } : null);
+      _qRedraw();
+    }, function (e) { toast('Not marked as Sent: ' + (Store.messageFor ? Store.messageFor(e) : 'the server did not accept it'), 'warning'); });
+    return;
+  }
+  var snap = _saveFields(q, _Q_ST_FIELDS), act = (DB.activity || []).slice();
+  _qStApply(q, 'sent'); persistDB(); _updateCounts();
+  _toastUndo('Marked as Sent', function () { _restoreFields(q, snap); DB.activity = act; persistDB(); _updateCounts(); _qRedraw(); toast('Back to Draft'); });
+  _qRedraw();
+}
+/* the one path of a status change from the screen (the status menu, the Stage list of the quote view). o = {reason, noAsk} */
+function updQSt(id, st, o) {
+  o = o || {};
   if (!_needSalesAdmin()) { go('quotes'); return; }
   var q = _byId(DB.quotes, id); if (!q) return;
   st = SalesUtils.normStatus(st);
-  if (_qStRefuse(q, st)) {
-    toast('Use Void quote for that change', 'warning'); go('quotes'); return;
+  var why = _qStRefuse(q, st);
+  if (why) {
+    toast(why === 'it is void' ? 'Not changed: ' + q.qno + ' is void.' : 'Use Void quote for that change', 'warning'); go('quotes'); return;
   }
   var oldSt = q.status;
   if (oldSt === st) return;
-  if (_serverMode()) { SrvSales.setStatus(id, st); return; }
-  _qStApply(q, st);
+  if (st === 'lost' && !o.noAsk) { _qLostAsk(id); return; }
+  if (_serverMode()) { SrvSales.setStatus(id, st, o.reason); return; }
+  _qStApply(q, st, o.reason);
   if (st === 'won') toast(q.qno + ' marked won — make the product order from the quote row', 3500, 'success');
   else if (st === 'lost') toast(q.qno + ' marked lost', 2800);
   else toast(q.qno + ': ' + st);
@@ -3615,6 +3727,7 @@ function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
   var _boms=DB.boms.filter(function(t){
+    if(t._active===false)return false;                  // hidden in the BOM Templates list (bulk Hide): not offered here
     if(_tQ&&(t.n+' '+t.cat+' '+(t.specs||'')).toLowerCase().indexOf(_tQ)<0)return false;
     if(_btag2&&!(t.tags&&t.tags.some(function(tg){return tg.indexOf(_btag2)>=0;})))return false;
     return true;
@@ -4753,11 +4866,15 @@ function _quoteRecordBar(q) {
     '<div class="rec-counts"><span>Boxes <b>'+Safe.num(boms.length,0)+'</b></span><span>Components <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
 }
 function recStage(id, value) {
-  var pg = PAGE;
+  var pg = PAGE, q0 = _byId(DB.quotes, id);
+  function tail() {
+    if (_serverMode()) { closeMo(); return; }      // the list shows the new stage when the server has accepted it
+    if (PAGE !== pg) go(pg);
+    var q = _byId(DB.quotes, id); if (q) _showQuoteView(q);
+  }
+  if (q0 && SalesUtils.normStatus(value) === 'lost' && q0.status !== 'lost' && !_qStRefuse(q0, 'lost') && _canSalesAdmin()) { _qLostAsk(id, tail); return; }      // Lost asks for its optional reason first
   updQSt(id, value);
-  if (_serverMode()) { closeMo(); return; }      // the list shows the new stage when the server has accepted it
-  if (PAGE !== pg) go(pg);
-  var q = _byId(DB.quotes, id); if (q) _showQuoteView(q);
+  tail();
 }
 
 /* editQ: open a saved quote in the builder (replaces the current estimate only after the unsaved-changes check) */
@@ -6115,6 +6232,7 @@ function getExpiringQuotes() {
 function shareQuote(qid) {
   var q = _byId(DB.quotes, qid);
   if (!q) return;
+  _shareQid = q.id;
   if (q.status === 'void') { toast('This quote is void and cannot be shared. Use Clone to make a new one.', 5000, 'warning'); return; }
   var expiring = expiryBadge(q);
   var msg =
@@ -6166,6 +6284,7 @@ function shareViaWhatsApp(to) {
   if (!msg) return;
   var text = encodeURIComponent(msg.value);
   window.open('https://wa.me/'+String(to||'').replace(/\D/g,'')+'?text='+text, '_blank');   // REVIEW-accepted: fixed https origin, the message is encodeURIComponent()'d
+  _qShareSent();
 }
 
 function shareViaEmail(qno, customer, to) {
@@ -6174,6 +6293,7 @@ function shareViaEmail(qno, customer, to) {
   var subject = encodeURIComponent('Quotation ' + qno + ' from ' + (CO.name||'MY SOLAR'));
   var body = encodeURIComponent(msg.value);
   window.location.href = 'mailto:'+encodeURIComponent(to||'').replace(/%40/g,'@')+'?subject='+subject+'&body='+body;   // REVIEW-accepted: fixed mailto: scheme, subject and body are encodeURIComponent()'d
+  _qShareSent();
 }
 
 function copyShareMsg() {
@@ -6183,9 +6303,11 @@ function copyShareMsg() {
   try {
     document.execCommand('copy');
     toast('Message copied to clipboard');
+    _qShareSent();
   } catch(e) {
     navigator.clipboard && navigator.clipboard.writeText(msg.value).then(function(){
       toast('Copied');
+      _qShareSent();
     });
   }
 }
