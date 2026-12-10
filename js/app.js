@@ -3261,7 +3261,7 @@ function removeLogo() {
   var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
   var up = document.getElementById('logo-up'); if (up) up.hidden = false;
   var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
-  toast('Logo removed \u2014 click Save');
+  toast('Logo removed: click Save profile to keep it');
 }
 function rProfile() {
   if(!_userCan('edit_profile')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div><div class="o_nocontent_help">Only an administrator can change the company profile.</div></div>';
@@ -3279,7 +3279,7 @@ function rProfile() {
         '<h2 class="page-title">Company Profile</h2>'+
         '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
       '</div>'+
-      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
+      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save profile</button>'+
     '</div>'+
     '<div class="mb4">'+                              /* what the page is for and how complete it is sit under the sticky Save strip, not in it */
         '<div class="flex ic g2 mt1">'+
@@ -3298,38 +3298,38 @@ function rProfile() {
       /* ── LEFT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        _card('Company Identity',
-            pFld('Company Name *','co-name',CO.name,"CO.name=this.value",'',80)+
-            pFld('Tagline / Slogan','co-tag',CO.tagline,"CO.tagline=this.value",'e.g. Solar Products & Solutions')+
+        _card('Company identity',
+            pFld('Company name *','co-name',CO.name,"CO.name=this.value",'',80)+
+            pFld('Tagline / slogan','co-tag',CO.tagline,"CO.tagline=this.value",'e.g. Solar Products & Solutions')+
             pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5'))+
 
-        _card('Contact Details',
-            pFld('Full Address *','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
-            pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad')+
+        _card('Contact details',
+            pFld('Full address *','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
+            pFld('City / location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad')+
             '<div class="gr2 g2">'+
-              pFld('Phone / Mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
+              pFld('Phone / mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
               pFld('Email','co-em',CO.email,"CO.email=this.value",'info@example.com')+
             '</div>'+
             pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
 
-        _card('Bank &amp; Payment',
-            pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
-            pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
-            pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
+        _card('Bank and payment',
+            pFld('Bank name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
+            pFld('Account no.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
+            pFld('IFSC code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
             pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi'))+
 
         _card('Quote defaults',
             '<div class="gr2 g2 prefix-grid">'+
-              pFld('Default Margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
-              pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
+              pFld('Default margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
+              pFld('Quote prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
-            '<div><label class="form-label" for="co-terms">Payment Terms</label>'+pickBox('co-terms',CO.termsDefault,termsList(),'CO.termsDefault=this.value;_coTouched()','Payment terms')+'</div>'+
+            '<div><label class="form-label" for="co-terms">Payment terms</label>'+pickBox('co-terms',CO.termsDefault,termsList(),'CO.termsDefault=this.value;_coTouched()','Payment terms')+'</div>'+
             '<div class="gr2 g2">'+
-              '<div><label class="form-label" for="co-del">Delivery Timeline</label>'+pickBox('co-del',CO.deliveryDefault,deliveryList(),'CO.deliveryDefault=this.value;_coTouched()','Delivery timeline')+'</div>'+
-              pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
+              '<div><label class="form-label" for="co-del">Delivery timeline</label>'+pickBox('co-del',CO.deliveryDefault,deliveryList(),'CO.deliveryDefault=this.value;_coTouched()','Delivery timeline')+'</div>'+
+              pFld('Quote validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<label class="form-label" for="co-note">Default Note on Quotation</label>'+
+              '<label class="form-label" for="co-note">Default note on quotation</label>'+
               '<textarea id="co-note" rows="2" oninput="CO.noteDefault=this.value;_coTouched()">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
         (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
@@ -3339,12 +3339,12 @@ function rProfile() {
       /* ── RIGHT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        _card('Company Logo',
+        _card('Company logo',
           '<div id="logo-preview" class="logo-box">'+
             logoPreview+
           '</div>'+
           '<div id="logo-up"'+(CO.logoData?' hidden':'')+'>'+
-            '<span class="form-label">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
+            '<span class="form-label" title="Up to 3 MB; an SVG is converted to PNG and every logo is resized to fit">Upload logo (PNG, JPG, WebP; SVG is converted)</span>'+
             '<label class="drop-zone">'+
               svgIcon('upload')+
               '<span>Click to choose file or drag &amp; drop</span>'+
@@ -3352,32 +3352,21 @@ function rProfile() {
             '</label>'+
           '</div>'+
           '<div>'+
-            '<span class="form-label">Logo Position in Print Header</span>'+
+            '<span class="form-label">Logo position in print header</span>'+
             '<div class="gr3 g2">'+
               logoPos('left','Left',CO.logoPos)+
               logoPos('center','Center',CO.logoPos)+
               logoPos('right','Right',CO.logoPos)+
             '</div>'+
           '</div>'+
-          '<button type="button" id="logo-remove-btn" class="btn btn-secondary btn-text-danger fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove Logo</button>')+
+          '<button type="button" id="logo-remove-btn" class="btn btn-secondary btn-text-danger fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove logo</button>')+
 
-        _card('Quotation Header Preview',
+        _card('Quotation header preview',
           '<div id="co-hdr-preview" class="hdr-preview">'+
             coHeaderPreview()+
           '</div>'+
-          '<div><button type="button" class="btn btn-secondary" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh Preview</button></div>')+
+          '<div><button type="button" class="btn btn-secondary" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh preview</button></div>')+
 
-        /* Tips */
-        '<div class="alert alert-info">'+
-          '<div class="fw6 mb1">Tips</div>'+
-          '<ul class="tips-list">'+
-            '<li>Company Name and Address appear on every print header</li>'+
-            '<li>Logo: PNG, JPG or WebP (an SVG is converted to PNG), up to 3 MB; it is resized to fit</li>'+
-            '<li>GSTIN appears below phone number in the footer</li>'+
-            '<li>Bank details print on the quotation footer</li>'+
-            '<li>Changes apply to future prints after you click Save Profile</li>'+
-          '</ul>'+
-        '</div>'+
 
       '</div>'+
     '</div>'+
@@ -3392,12 +3381,12 @@ var _coUnsaved = false;   // Company Profile: typed but not saved yet (prints al
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) { CO[k] = el.value; _coTouched(); } }
 function _showCoUnsaved() {
   var el = document.getElementById('co-save-status'); if (!el) return;
-  el.textContent = 'Not saved: click Save Profile';
+  el.textContent = 'Not saved: click Save profile';
   if (el.classList) { el.classList.add('text-primary'); el.classList.remove('text-success'); el.classList.remove('tx-m'); }
 }
 function _coTouched() { _coUnsaved = true; _showCoUnsaved(); }
 function _warnUnsavedProfile() {
-  if (_coUnsaved) toast('Company Profile changes are not saved yet. Open Company Profile and click Save Profile, or they will be lost.', 7000, 'warning');
+  if (_coUnsaved) toast('Company Profile changes are not saved yet. Open Company Profile and click Save profile, or they will be lost.', 7000, 'warning');
   return _coUnsaved;
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', function (e) { if (_coUnsaved) { e.preventDefault(); e.returnValue = ''; } });
@@ -3565,7 +3554,7 @@ function refreshProfileStatus() {
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
-    el.textContent = saved ? 'Profile saved to browser' : 'Not yet saved \u2014 click Save Profile';
+    el.textContent = saved ? 'Profile saved to browser' : '\u00a0';
     el.classList.toggle('text-success', saved); el.classList.toggle('text-primary', !saved); el.classList.remove('tx-m');
   }
 }
@@ -3632,7 +3621,7 @@ function uploadLogo(input) {
       if (hp) hp.innerHTML = coHeaderPreview();
       var rmv = document.getElementById('logo-remove-btn');
       if (rmv) rmv.hidden = false;
-      toast('Logo ready \u2014 click Save Profile to keep it');
+      toast('Logo ready: click Save profile to keep it');
     }
   };
   reader.onerror = function() { toast('The logo file could not be read. Choose the file again, or try another picture.', 'warning'); };
