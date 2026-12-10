@@ -578,3 +578,8 @@ body.no-info .o_info_btn { display: none !important; }
 
 /* the page name is not a control: no blue box around it when the app moves focus there */
 #tbt:focus, #tbt:focus-visible { outline: none; box-shadow: none; }
+
+/* product name suggestions in Add products */
+.pln-sg { position: fixed; z-index: 100000; max-height: 240px; overflow: auto; padding: 4px; background: #fff; border: 1px solid #c9ccd2; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.16); }
+body .pln-sg button { display: block; width: 100%; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 14px; color: #111; cursor: pointer; }
+body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }

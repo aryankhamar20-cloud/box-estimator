@@ -939,7 +939,7 @@ function _plnRowHtml(r, i, msg) {
   return '<tr class="pln-row' + (msg ? ' pln-bad' : '') + '" data-i="' + i + '">' +
     '<td class="pln-n tx-m tx-xs" data-l="Line">' + (i + 1) + '</td>' +
     '<td class="pln-c pln-c-cat" data-l="Category *">' + sel('pln-cat', 'Category', catOpts, r.cat, 'Category') + '</td>' +
-    '<td class="pln-c pln-c-name" data-l="Product name *"><input class="pln-name" maxlength="120" list="pln-names" autocomplete="off" aria-label="Product name of line ' + (i + 1) + '" placeholder="Product name" value="' + Safe.esc(r.name) + '"></td>' +
+    '<td class="pln-c pln-c-name" data-l="Product name *"><input class="pln-name" maxlength="120" autocomplete="off" aria-label="Product name of line ' + (i + 1) + '" placeholder="Product name" value="' + Safe.esc(r.name) + '"></td>' +
     '<td class="pln-c pln-c-spec" data-l="Technical specification"><input class="pln-spec" maxlength="300" aria-label="Technical specification of line ' + (i + 1) + '" placeholder="Technical specification" value="' + Safe.esc(r.spec) + '"></td>' +
     '<td class="pln-c pln-c-unit" data-l="Unit">' + sel('pln-unit', 'Unit', unitOpts, r.unit, 'Unit').replace('<option value="">Unit</option>', '') + '</td>' +
     '<td class="pln-c pln-c-brand" data-l="Brand *">' + sel('pln-brand', 'Brand', brOpts, r.bid, 'Brand') + '</td>' +
@@ -989,9 +989,7 @@ function openPriceLines() { if (!_need('edit_masters')) return;
   openDlg('Add products and prices',
     '<div class="mo-section"><div class="flex ic g2 mb2 wrap"><span class="tx-xs tx-m" id="pln-count" style="margin-left:auto"></span></div>' +
     '<div class="tbl-scroll"><table class="pln-tbl o_list_table"><thead><tr><th scope="col">#</th><th scope="col">Category *</th><th scope="col">Product name *</th><th scope="col">Technical specification</th><th scope="col">Unit</th><th scope="col">Brand *</th><th scope="col">Part code / Model no</th><th scope="col" title="Required">Price ₹ *</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="pln-body" oninput="plnCount()" onchange="plnCount()"></tbody></table></div>' +
-    '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">' + _ico('plus') + 'Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">' + _ico('plus') + 'Add 5 lines</button></div></div>'
-    /* typing a product name offers the names that already exist (names only), so the same product is not made twice */
-    + '<datalist id="pln-names">' + DB.products.map(function (p) { return String(p.n || ''); }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort().map(function (n) { return '<option value="' + Safe.esc(n) + '"></option>'; }).join('') + '</datalist>',
+    '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">' + _ico('plus') + 'Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">' + _ico('plus') + 'Add 5 lines</button></div></div>',
     function okLines() { plnSave(); }, { width: '1180px' });
   _plnPaint(rows);
   _plnEscGuard();
@@ -1051,4 +1049,57 @@ function plnSave(given) {
     });
   }, function () { DB.products = before; undoPrices(); saves.forEach(function (s) { _restoreFields(s[0], s[1]); }); }, 'the products')) return;
   finish();
+}
+
+/* ── product name suggestions in "Add products": the names that already exist (names only), so one product is not made twice ──
+   Our own small list: the browser's datalist does not open everywhere. Click or Enter puts the name in the box. */
+var _plnSg = { box: null, input: null, at: -1 };
+function plnNameMatches(typed) {
+  var q = String(typed || '').trim().toLowerCase(); if (!q) return [];
+  var seen = Object.create(null), head = [], rest = [];
+  DB.products.forEach(function (p) {
+    var n = String(p.n || '').trim(), k = n.toLowerCase(), at = k.indexOf(q);
+    if (!n || at < 0 || seen[k]) return;
+    seen[k] = 1; (at === 0 ? head : rest).push(n);
+  });
+  var out = head.sort().concat(rest.sort()).slice(0, 8);
+  return out.length === 1 && out[0].toLowerCase() === q ? [] : out;
+}
+function _plnSgClose() { if (_plnSg.box && _plnSg.box.parentNode) _plnSg.box.parentNode.removeChild(_plnSg.box); _plnSg.box = _plnSg.input = null; _plnSg.at = -1; }
+function _plnSgPick(name) {
+  var el = _plnSg.input; _plnSgClose(); if (!el) return;
+  el.value = name; el.dispatchEvent(new Event('input', { bubbles: true })); _plnSgClose(); el.focus();
+}
+function _plnSgShow(el) {
+  var names = plnNameMatches(el.value); _plnSgClose(); if (!names.length) return;
+  var box = document.createElement('div'); box.className = 'pln-sg'; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', 'Existing products');
+  names.forEach(function (n) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = n;
+    b.onmousedown = function (e) { e.preventDefault(); e.stopPropagation(); _plnSgPick(n); };
+    box.appendChild(b);
+  });
+  var r = el.getBoundingClientRect(), h = Math.min(240, names.length * 32 + 8), below = r.bottom + h < innerHeight;
+  box.style.left = r.left + 'px'; box.style.width = Math.max(r.width, 220) + 'px';
+  box.style.top = (below ? r.bottom + 2 : Math.max(4, r.top - h - 2)) + 'px';
+  document.body.appendChild(box); _plnSg.box = box; _plnSg.input = el; _plnSg.at = -1;
+}
+if (typeof window !== 'undefined' && window.addEventListener && typeof document !== 'undefined' && document.addEventListener) {
+  var _plnIsName = function (e) { return !!(e.target && e.target.classList && e.target.classList.contains('pln-name')); };
+  document.addEventListener('input', function (e) { if (_plnIsName(e)) _plnSgShow(e.target); });
+  document.addEventListener('focusout', function (e) { if (_plnIsName(e)) setTimeout(function () { if (_plnSg.input && document.activeElement !== _plnSg.input) _plnSgClose(); }, 150); });
+  /* on window, before the dialog's own Esc guard: Esc closes the list first */
+  window.addEventListener('keydown', function (e) {
+    if (!_plnSg.box) return;
+    var items = _plnSg.box.children;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      _plnSg.at = (_plnSg.at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      for (var k = 0; k < items.length; k++) items[k].classList.toggle('on', k === _plnSg.at);
+    } else if (e.key === 'Enter' && _plnSg.at >= 0 && !e.ctrlKey) _plnSgPick(items[_plnSg.at].textContent);
+    else if (e.key === 'Escape') _plnSgClose();
+    else { if (e.key === 'Tab' || e.key === 'Enter') _plnSgClose(); return; }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  window.addEventListener('resize', _plnSgClose);
+  window.addEventListener('scroll', function (e) { if (_plnSg.box && e.target !== _plnSg.box) _plnSgClose(); }, true);
+  document.addEventListener('click', function (e) { if (_plnSg.box && !_plnIsName(e)) _plnSgClose(); }, true);
 }
