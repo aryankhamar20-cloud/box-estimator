@@ -146,6 +146,8 @@
     'settings|brands': 'Brands: get a blank template, export the current list, or import a CSV file.',
     'settings|products': 'Products: get a blank template, export the current list, or import a CSV file.',
     'settings|prices (matrix)': 'The price matrix (product by brand): get a blank template, export it, or import a CSV file.',
+    'settings|boms': 'BOMs: get a sample file, export the current list, or import a CSV file.',
+    'settings|prices': 'Prices (product by brand): get a sample file, export them, or import a CSV file.',
     'settings|bom templates': 'BOM templates: get a blank template, export the current list, or import a CSV file.',
 
     /* ---------- Activity log, help and search ---------- */

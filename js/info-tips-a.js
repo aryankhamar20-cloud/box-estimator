@@ -186,6 +186,7 @@
     'build|template name': 'The name the new template will have. It must be different from the names of existing templates.',
     'build|category': 'The group the template is listed under. Choose one that exists, or Custom.',
     'build|specs': 'A short description of the box, such as its rating or size, shown on the template card.',
+    'save bom': 'Saves this box\'s parts to BOM Manager so you can add it in one click next time. A rate you typed by hand is saved as a fixed rate.',
     'save bom as template': 'Saves this box\'s parts as a reusable template so you can add it in one click next time. A rate you typed by hand is saved as a fixed rate. Managers and administrators only.',
     'refresh prices': 'Re-reads every rate from the current prices. A saved quote keeps its old rates until you do this. Hand-typed rates stay unless you tick the box.',
     'margin optimizer': 'Try other margin percentages and see the selling price and profit change before you apply one. Managers and administrators only.',

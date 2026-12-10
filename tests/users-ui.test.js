@@ -462,7 +462,7 @@ t('screen: users table - role, companies, status (Active / Invited / Deactivated
   var E = serverEnv();
   return signIn(E, 'admin').then(function () { E.run('go("users")'); return waitFor(function () { return /Ian Inactive/.test(E.html('srv-users')); }, 'rows'); }).then(function () {
     var h = E.html('srv-users');
-    ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'name escaped'); ok(h.indexOf('<svg') < 0, 'email escaped'); eq(E.ctx.__xss, undefined);
+    ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') >= 0, 'name escaped'); ok(h.indexOf('<svg onload') < 0 && h.indexOf('&lt;svg onload') >= 0, 'email escaped');   /* the row buttons carry our own SVG icons */ eq(E.ctx.__xss, undefined);
     ok(/Deactivated/.test(h) && />Active</.test(h) && h.indexOf('Invited') < 0 && h.indexOf('Last sign-in') < 0 && h.indexOf('Never') < 0, 'the real list carries no last sign-in: no column and no guess');
     ok(/>You</.test(h), 'you marker'); ok(/All companies/.test(h), 'admin = all companies');
     ok(!/PIN|password/i.test(h));
@@ -482,7 +482,7 @@ t('screen: add user - generated password, validation, created, shown ONCE with C
   var E = serverEnv(), secret, before;
   return signIn(E, 'admin').then(function () { return openUsers(E); }).then(function () {
     E.run('openAddUser()');
-    eq(E.text('mo-h'), 'Add User');
+    eq(E.text('mo-h'), 'Add user');
     secret = E.reg['ua-pw'].value; ok(secret.length >= 12 && /^[A-Za-z0-9]+$/.test(secret) && !/[0O1lI]/.test(secret), 'generated: ' + secret.length);
     E.run('srvGenPw("ua-pw")'); ok(E.reg['ua-pw'].value !== secret, 'Generate makes a new one'); secret = E.reg['ua-pw'].value;
     ok(E.html('mo-b').indexOf('PIN') < 0);

@@ -78,7 +78,7 @@ t('screen: button and view for admin / manager only, inside rMBoms()', function 
   assert.ok(env.run('rMBoms()').indexOf('From past quotes') >= 0);
   env.run('blOpen()');
   var html = env.run('rMBoms()');
-  assert.ok(html.indexOf('Back to templates') >= 0 && html.indexOf('Save as template') >= 0);
+  assert.ok(html.indexOf('Back to BOMs') >= 0 && html.indexOf('Save BOM') >= 0);
   env.run('CAN = false');
   var hidden = env.run('rMBoms()');
   assert.ok(hidden.indexOf('From past quotes') < 0 && hidden.indexOf('bl-page') < 0);
@@ -102,14 +102,14 @@ t('screen: list, opened lines and product lookup are inert with hostile names an
 t('save as template: the existing dialog, no old or typed rate in the template; the same lines are then refused', function () {
   var env = makeScreen();
   env.run('blOpen(); BomLib.page(); blSave(0)');
-  assert.strictEqual(env.dlg().title, 'Save BOM as Template');
+  assert.strictEqual(env.dlg().title, 'Save BOM');
   inert(env.dlg().body);
   env.getEl('st-n').value = 'From history'; env.getEl('st-cat').value = 'Custom'; env.getEl('st-sp').value = '';
   env.run('moOk()');
   var boms = env.db().boms;
   assert.strictEqual(boms.length, 1);
   assert.deepStrictEqual(boms[0].items, [{ pid: 'p1', bid: 'b1', qty: 2 }, { pid: 'p2', bid: 'b1', qty: 5 }]);
-  assert.ok(env.run('BomLib.page()').indexOf('Save as template') < 0, 'no button once a template has these lines');
+  assert.ok(env.run('BomLib.page()').indexOf('Save BOM') < 0, 'no button once a template has these lines');
   env.run('blSave(0)');
   assert.strictEqual(env.dlg(), null);
   assert.ok(/already has exactly these lines/.test(env.toasts[env.toasts.length - 1]));

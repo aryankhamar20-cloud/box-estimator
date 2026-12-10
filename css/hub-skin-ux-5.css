@@ -1,1 +1,31 @@
 /* page fixes, group 5 (loads after the skin files) */
+
+/* BOM Manager rows: New quote, Edit (pencil), more. Same height. */
+#cnt table.m-boms td.bm-ac .bm-nq, #cnt table.m-boms td.bm-ac .bm-ed, #cnt table.m-boms td.bm-ac summary.row-more { height: 40px; min-height: 40px; }
+#cnt table.m-boms td.bm-ac .bm-ed { width: 40px; min-width: 40px; padding: 0; vertical-align: middle; justify-content: center; }
+#cnt table.m-boms .bm-nm { min-width: 280px; }
+/* Settings: the date format is shown in full */
+#cnt select#co-date-fmt { min-width: 210px; }
+/* Users and Companies: icon buttons */
+#cnt .btn.ux-ico { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; vertical-align: middle; }
+#cnt .td-actions .btn.ux-ico + .btn.ux-ico { margin-left: 6px; }
+/* Kit list */
+#cnt table.m-kits .km-ac, .mo-bx table.m-kits .km-ac { white-space: nowrap; text-align: right; width: 1%; }
+table.m-kits .km-ac .btn { height: 40px; min-height: 40px; margin-left: 6px; vertical-align: middle; }
+table.m-kits .km-ac .km-ico { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+table.m-kits .km-nm { min-width: 220px; }
+/* BOM window: unit beside the quantity, price source under the rate */
+.mo-bx .bb-table .bb-qc input.bb-qty { display: inline-block; width: 64px; min-width: 0; }
+.mo-bx .bb-table .bb-rate-box { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; height: auto; }
+.mo-bx .bb-table .bb-rate-box .bb-note { flex-basis: 100%; text-align: right; }
+#cnt table.m-boms .bm-co { white-space: nowrap; }
+#cnt table.m-boms th:nth-last-child(2) { white-space: nowrap; }
+/* the same row at every desktop width: wide screens showed every action twice (buttons and the menu) */
+@media screen and (min-width: 768px) {
+  #cnt table.m-boms td.bm-ac > .row-acts { display: none; }
+  #cnt table.m-boms td.bm-ac > .row-menu { display: inline-block; vertical-align: middle; margin-left: 6px; }
+  #cnt table.m-boms thead th:last-child { width: 1% !important; }
+  #cnt .o_card:has(> table.m-boms) { overflow: visible !important; }
+  #cnt table.m-boms .row-menu-pop { position: absolute; left: auto; right: 0; top: calc(100% + 4px); bottom: auto; max-height: none; z-index: 60; }
+}
+#cnt table.m-kits .km-ac .btn.km-nq, .mo-bx table.m-kits .km-ac .btn.km-nq { border: 1px solid #c7c9cf; background: #fff; }

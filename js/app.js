@@ -26,14 +26,14 @@ function rManageCompanies() {
         +'<div class="tx-xs tx-m">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(c.archived?(srv?'':'<button class="btn btn-primary" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="badge badge-primary">Active</span>':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
-        +(srv?'':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>')
-        +(!srv&&!c.archived&&activeCompanies().length>1?'<button class="btn btn-secondary btn-text-danger" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
+        +(c.archived?(srv?'':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="badge badge-primary" data-info="">Active</span>':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +(srv?'':'<button type="button" class="btn btn-secondary ux-ico" title="Edit '+esc(c.name)+'" aria-label="Edit '+esc(c.name)+'" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">'+svgIcon('edit')+'</button>')
+        +(!srv&&!c.archived&&activeCompanies().length>1?'<button type="button" class="btn btn-secondary btn-text-danger ux-ico" title="Archive '+esc(c.name)+'" aria-label="Archive '+esc(c.name)+'" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">'+svgIcon('void')+'</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+'</div>'
-    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add Company</button>'))
+    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'</div>';
 }
@@ -42,16 +42,16 @@ function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===c
 function _openCompanyModal(c) {
   if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(c); return; }       // server mode: js/session.js
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
-  openMo('co-mo', c?'Edit Company':'Add Company',
+  openMo('co-mo', c?'Edit company':'Add company',
     '<div class="mo-field-group">'
-    +'<div class="mo-section-hdr">Company Information</div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company Name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
+    +'<div class="mo-section-hdr">Company information</div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Tagline</span><div class="mo-field-val"><input id="cof-tagline" value="'+(c?esc(c.tagline||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><input id="cof-address" value="'+(c?esc(c.address||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Phone</span><div class="mo-field-val"><input id="cof-phone" value="'+(c?esc(c.phone||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input id="cof-email" type="email" value="'+(c?esc(c.email||''):'')+'"></div></div>'
     +'<div class="mo-pair"><div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote Prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="cof-web" value="'+(c?esc(c.website||''):'')+'"></div></div>'
     +'</div>',
     function(){
@@ -611,22 +611,22 @@ function rManageUsers() {
       '<td><div class="user-avatar" data-parity-allow style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
       '<td><div class="fw7">'+esc(u.name)+'</div>'+(u.email?'<div class="tx-xs tx-m">'+esc(u.email)+'</div>':'')+
       '</td>'+
-      '<td><span class="badge">'+esc(role)+'</span></td>'+
-      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="badge badge-secondary">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
-      '<td class="td-c ph-hide"><span class="badge '+(u.pin?'badge-success':'badge-secondary')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
+      '<td><span class="badge tx-cap" data-info="">'+esc(role)+'</span></td>'+
+      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="badge badge-secondary" data-info="">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
+      '<td class="td-c ph-hide"><span data-info="" class="badge '+(u.pin?'badge-success':'badge-secondary')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
       '<td onclick="event.stopPropagation()" class="td-actions">'+
-        '<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">Edit</button> '+
-        (USERS.length>1?'<button class="btn btn-secondary btn-sm text-danger" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">Del</button>':'')+
+        '<button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit '+esc(u.name)+'" aria-label="Edit '+esc(u.name)+'" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">'+svgIcon('edit')+'</button>'+
+        (USERS.length>1?'<button type="button" class="btn btn-secondary btn-sm text-danger ux-ico" title="Delete user '+esc(u.name)+'" aria-label="Delete user '+esc(u.name)+'" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">'+svgIcon('trash')+'</button>':'')+
       '</td>'+
     '</tr>';
   }).join('');
   return '<div class="mod-wrap">'+
     '<div class="pgt-sub mb3">'+USERS.length+' user'+(USERS.length!==1?'s':'')+'</div>'+
-    lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>')+
+    lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add user</button>')+
     '<div class="o_card o_card_flush" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table compact o_list_table"><thead><tr>'+
         '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
-        '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
+        '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px"><span class="sr-only">Actions</span></th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
   '</div>';
@@ -643,13 +643,13 @@ function _openUserModal(u) {
     var isSel=u&&u.color===c;
     return '<span class="co-btn'+(isSel?' on':'')+'" data-col="'+Safe.attr(c)+'" data-parity-allow style="background:'+Safe.css(c)+'"></span>';
   }).join('');
-  openMo('user-mo',u?'Edit User':'Add User',
+  openMo('user-mo',u?'Edit user':'Add user',
     '<div class="mo-field-group">'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" value="'+(u?esc(u.name):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin: full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager: no users or companies</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User: view and quote only</option></select></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Colour</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
     function(){
       if(!_needAdmin()) return;                  // the role may have changed while the dialog was open
@@ -675,6 +675,8 @@ function _openUserModal(u) {
       closeMo(); go('users'); toast('User saved.','success');
     }
   );
+
+  if(!u){ var _ok=document.getElementById('mo-ok'); if(_ok) _ok.textContent='Add user'; }
 
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.classList.remove('on');});el.classList.add('on');});});},50);}
 function deleteUser(uid) {
@@ -1562,7 +1564,7 @@ function _headerActs(pg) {
   }
   if (pg === 'masters') {
     /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Manager tab: groups and templates); each kind stays reachable from its own tab */
-    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
+    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']].filter(function (k) { return k[0] === mTab; });
     var kit = mTab === 'kits';
     return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1].toLowerCase() + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1].toLowerCase() + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));
@@ -3230,9 +3232,8 @@ function _rAppSettings() {
         ], 'How long messages stay'))) +
     lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
     '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:20px 0 4px">Backup, export and import</h2>' +
-    '<div class="tx-sm tx-m mb3">Download a copy of your data, export lists to CSV, and load products from CSV.</div>' +
     '<details class="adv" id="set-backup" open><summary class="btn btn-secondary">Backup, export and import</summary>' +
-    settingsCard('Export', 'CSV and report export preferences',
+    settingsCard('Export', '',
       _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format. Kept in this browser only.',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']
@@ -3262,7 +3263,7 @@ function removeLogo() {
   var p = document.getElementById('logo-preview'); if (p) p.innerHTML = _noLogoHtml();
   var up = document.getElementById('logo-up'); if (up) up.hidden = false;
   var b = document.getElementById('logo-remove-btn'); if (b) b.hidden = true;
-  toast('Logo removed \u2014 click Save');
+  toast('Logo removed: click Save profile to keep it');
 }
 function rProfile() {
   if(!_userCan('edit_profile')) return '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">Admin access required</div><div class="o_nocontent_help">Only an administrator can change the company profile.</div></div>';
@@ -3280,7 +3281,7 @@ function rProfile() {
         '<h2 class="page-title">Company Profile</h2>'+
         '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
       '</div>'+
-      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
+      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save profile</button>'+
     '</div>'+
     '<div class="mb4">'+                              /* what the page is for and how complete it is sit under the sticky Save strip, not in it */
         '<div class="flex ic g2 mt1">'+
@@ -3299,38 +3300,38 @@ function rProfile() {
       /* ── LEFT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        _card('Company Identity',
-            pFld('Company Name *','co-name',CO.name,"CO.name=this.value",'',80)+
-            pFld('Tagline / Slogan','co-tag',CO.tagline,"CO.tagline=this.value",'e.g. Solar Products & Solutions')+
+        _card('Company identity',
+            pFld('Company name *','co-name',CO.name,"CO.name=this.value",'',80)+
+            pFld('Tagline / slogan','co-tag',CO.tagline,"CO.tagline=this.value",'e.g. Solar Products & Solutions')+
             pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5'))+
 
-        _card('Contact Details',
-            pFld('Full Address *','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
-            pFld('City / Location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad')+
+        _card('Contact details',
+            pFld('Full address *','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
+            pFld('City / location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad')+
             '<div class="gr2 g2">'+
-              pFld('Phone / Mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
+              pFld('Phone / mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
               pFld('Email','co-em',CO.email,"CO.email=this.value",'info@example.com')+
             '</div>'+
             pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
 
-        _card('Bank &amp; Payment',
-            pFld('Bank Name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
+        _card('Bank and payment',
+            pFld('Bank name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
             pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
-            pFld('IFSC Code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
+            pFld('IFSC code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
             pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi'))+
 
         _card('Quote defaults',
             '<div class="gr2 g2 prefix-grid">'+
-              pFld('Default Margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
-              pFld('Quote Prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
+              pFld('Default margin % (on cost)','co-mgnd',(CO.marginDefault==null?20:CO.marginDefault),"syncCOFromForm()",'e.g. 20')+
+              pFld('Quote prefix','co-qpfx',CO.quotePrefx,"CO.quotePrefx=this.value",'Q')+
             '</div>'+
-            '<div><label class="form-label" for="co-terms">Payment Terms</label>'+pickBox('co-terms',CO.termsDefault,termsList(),'CO.termsDefault=this.value;_coTouched()','Payment terms')+'</div>'+
+            '<div><label class="form-label" for="co-terms">Payment terms</label>'+pickBox('co-terms',CO.termsDefault,termsList(),'CO.termsDefault=this.value;_coTouched()','Payment terms')+'</div>'+
             '<div class="gr2 g2">'+
-              '<div><label class="form-label" for="co-del">Delivery Timeline</label>'+pickBox('co-del',CO.deliveryDefault,deliveryList(),'CO.deliveryDefault=this.value;_coTouched()','Delivery timeline')+'</div>'+
-              pFld('Quote Validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
+              '<div><label class="form-label" for="co-del">Delivery timeline</label>'+pickBox('co-del',CO.deliveryDefault,deliveryList(),'CO.deliveryDefault=this.value;_coTouched()','Delivery timeline')+'</div>'+
+              pFld('Quote validity (days)','co-val-days',(parseInt(CO.validityDefault,10)||30),"syncCOFromForm()",'30')+
             '</div>'+
             '<div>'+
-              '<label class="form-label" for="co-note">Default Note on Quotation</label>'+
+              '<label class="form-label" for="co-note">Default note on quotation</label>'+
               '<textarea id="co-note" rows="2" oninput="CO.noteDefault=this.value;_coTouched()">'+esc(CO.noteDefault||'')+'</textarea>'+
             '</div>')+
         (_serverMode() && typeof MastersSrv!=='undefined' ? Safe.raw(MastersSrv.profileExtras()) : '')+      /* REVIEW triaged: built in js/srv-masters.js from pFld() (every value escaped) and constants */
@@ -3340,12 +3341,12 @@ function rProfile() {
       /* ── RIGHT COLUMN ── */
       '<div class="mod-wrap">'+
 
-        _card('Company Logo',
+        _card('Company logo',
           '<div id="logo-preview" class="logo-box">'+
             logoPreview+
           '</div>'+
           '<div id="logo-up"'+(CO.logoData?' hidden':'')+'>'+
-            '<span class="form-label">Upload Logo (PNG, JPG, WebP; SVG is converted)</span>'+
+            '<span class="form-label" title="Up to 3 MB; an SVG is converted to PNG and every logo is resized to fit">Upload logo (PNG, JPG, WebP; SVG is converted)</span>'+
             '<label class="drop-zone">'+
               svgIcon('upload')+
               '<span>Click to choose file or drag &amp; drop</span>'+
@@ -3353,32 +3354,21 @@ function rProfile() {
             '</label>'+
           '</div>'+
           '<div>'+
-            '<span class="form-label">Logo Position in Print Header</span>'+
+            '<span class="form-label">Logo position in print header</span>'+
             '<div class="gr3 g2">'+
               logoPos('left','Left',CO.logoPos)+
               logoPos('center','Center',CO.logoPos)+
               logoPos('right','Right',CO.logoPos)+
             '</div>'+
           '</div>'+
-          '<button type="button" id="logo-remove-btn" class="btn btn-secondary btn-text-danger fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove Logo</button>')+
+          '<button type="button" id="logo-remove-btn" class="btn btn-secondary btn-text-danger fit" onclick="removeLogo()"'+(CO.logoData?'':' hidden')+'>'+svgIcon('trash')+'Remove logo</button>')+
 
-        _card('Quotation Header Preview',
+        _card('Quotation header preview',
           '<div id="co-hdr-preview" class="hdr-preview">'+
             coHeaderPreview()+
           '</div>'+
-          '<div><button type="button" class="btn btn-secondary" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh Preview</button></div>')+
+          '<div><button type="button" class="btn btn-secondary" onclick="go(\'profile\')">'+svgIcon('refresh')+'Refresh preview</button></div>')+
 
-        /* Tips */
-        '<div class="alert alert-info">'+
-          '<div class="fw6 mb1">Tips</div>'+
-          '<ul class="tips-list">'+
-            '<li>Company Name and Address appear on every print header</li>'+
-            '<li>Logo: PNG, JPG or WebP (an SVG is converted to PNG), up to 3 MB; it is resized to fit</li>'+
-            '<li>GSTIN appears below phone number in the footer</li>'+
-            '<li>Bank details print on the quotation footer</li>'+
-            '<li>Changes apply to future prints after you click Save Profile</li>'+
-          '</ul>'+
-        '</div>'+
 
       '</div>'+
     '</div>'+
@@ -3393,12 +3383,12 @@ var _coUnsaved = false;   // Company Profile: typed but not saved yet (prints al
 function coField(el) { var k = el && el.dataset && el.dataset.k; if (CO_TEXT_FIELDS[k] === 1) { CO[k] = el.value; _coTouched(); } }
 function _showCoUnsaved() {
   var el = document.getElementById('co-save-status'); if (!el) return;
-  el.textContent = 'Not saved: click Save Profile';
+  el.textContent = 'Not saved: click Save profile';
   if (el.classList) { el.classList.add('text-primary'); el.classList.remove('text-success'); el.classList.remove('tx-m'); }
 }
 function _coTouched() { _coUnsaved = true; _showCoUnsaved(); }
 function _warnUnsavedProfile() {
-  if (_coUnsaved) toast('Company Profile changes are not saved yet. Open Company Profile and click Save Profile, or they will be lost.', 7000, 'warning');
+  if (_coUnsaved) toast('Company Profile changes are not saved yet. Open Company Profile and click Save profile, or they will be lost.', 7000, 'warning');
   return _coUnsaved;
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', function (e) { if (_coUnsaved) { e.preventDefault(); e.returnValue = ''; } });
@@ -3566,7 +3556,7 @@ function refreshProfileStatus() {
   var el = document.getElementById('co-save-status');
   if (el) {
     var saved = false; try { saved = !!localStorage.getItem(_ckey('co')); } catch(e) {}
-    el.textContent = saved ? 'Profile saved to browser' : 'Not yet saved \u2014 click Save Profile';
+    el.textContent = saved ? 'Profile saved to browser' : '\u00a0';
     el.classList.toggle('text-success', saved); el.classList.toggle('text-primary', !saved); el.classList.remove('tx-m');
   }
 }
@@ -3633,7 +3623,7 @@ function uploadLogo(input) {
       if (hp) hp.innerHTML = coHeaderPreview();
       var rmv = document.getElementById('logo-remove-btn');
       if (rmv) rmv.hidden = false;
-      toast('Logo ready \u2014 click Save Profile to keep it');
+      toast('Logo ready: click Save profile to keep it');
     }
   };
   reader.onerror = function() { toast('The logo file could not be read. Choose the file again, or try another picture.', 'warning'); };

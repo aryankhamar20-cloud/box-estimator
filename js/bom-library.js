@@ -158,7 +158,7 @@ var BomLib = (function () {
   function listHtml(groups) {
     var q = st.q.trim().toLowerCase(), list = groups.filter(function (g) { return matchesSearch(g, q); });
     st.shown = list;
-    if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (groups.length ? 'No matching BOM' : 'No box has been quoted or saved as a template yet') + '</div></div>';
+    if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (groups.length ? 'No matching BOMs' : 'No BOMs yet') + '</div></div>';
     var rows = list.slice(0, st.limit).map(function (g, i) {
       var m = match(g.lines, DB.boms), open = !!st.open_[g.key];
       return '<tr class="bom-row" id="bl-row-' + Safe.num(i) + '" tabindex="0" role="button" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="bl-sub-' + Safe.num(i) + '" onclick="' + Safe.call('blToggle', i) + '">' +
@@ -167,12 +167,12 @@ var BomLib = (function () {
         '<td class="bl-ln tx-c"><span class="only-phone-i">Lines&nbsp;</span>' + g.lines.length + '</td>' +
         '<td class="bl-tm tx-c"><span class="only-phone-i">Used&nbsp;</span>' + g.times + '</td>' +
         '<td class="bl-dt"><span class="only-phone-i">Last&nbsp;</span>' + Safe.esc(day(g.last)) + '</td>' +
-        '<td class="bl-tp"><span class="only-phone-i">Template&nbsp;</span>' + badge(g, m) + '</td>' +
-        '<td class="bl-ac" onclick="event.stopPropagation()">' + (g.templates.length ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="' + Safe.call('blSave', i) + '">Save as template</button>') + '</td></tr>' +
+        '<td class="bl-tp"><span class="only-phone-i">Saved BOM&nbsp;</span>' + badge(g, m) + '</td>' +
+        '<td class="bl-ac" onclick="event.stopPropagation()">' + (g.templates.length ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="' + Safe.call('blSave', i) + '">Save BOM</button>') + '</td></tr>' +
         '<tr class="bom-subrow' + (open ? ' open' : '') + '" id="bl-sub-' + Safe.num(i) + '"><td colspan="7">' + (open ? linesHtml(g) : '') + '</td></tr>';
     }).join('');
-    return '<div class="tx-sm tx-m mb2">' + list.length + (list.length !== groups.length ? ' of ' + groups.length : '') + ' different ' + (groups.length === 1 ? 'BOM' : 'BOMs') + ' · select a row to see its lines</div>' +
-      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomlib"><thead><tr><th scope="col" class="bl-ch"><span class="sr-only">Expand</span></th><th scope="col">Box name(s)</th><th scope="col" class="tx-c">Lines</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Template</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov">' + rows + '</tbody></table></div>' +
+    return '<div class="tx-sm tx-m mb2">' + list.length + (list.length !== groups.length ? ' of ' + groups.length : '') + (list.length === 1 && groups.length === 1 ? ' BOM' : ' BOMs') + '</div>' +
+      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomlib"><thead><tr><th scope="col" class="bl-ch"><span class="sr-only">Expand</span></th><th scope="col">BOM name</th><th scope="col" class="tx-c">Lines</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Saved BOM</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov">' + rows + '</tbody></table></div>' +
       (list.length > st.limit ? '<button type="button" class="btn btn-secondary mt3" onclick="blMore()">Show more (' + (list.length - st.limit) + ' left)</button>' : '');
   }
 
@@ -201,13 +201,13 @@ var BomLib = (function () {
     if (!use.rows.length) return head + '<div class="empty o_card"><div class="fw6">This product is in no BOM</div></div>';
     return head + '<div class="tx-sm mb2">In ' + use.rows.length + ' BOM' + (use.rows.length === 1 ? '' : 's') + ', used ' + use.times + ' time' + (use.times === 1 ? '' : 's') +
       ' in quotes. Typical quantity <b>' + Safe.esc(use.typical) + ' ' + Safe.esc(unit) + '</b>' + (use.min !== use.max ? ' (from ' + Safe.esc(use.min) + ' to ' + Safe.esc(use.max) + ')' : '') + '.</div>' +
-      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomuse"><thead><tr><th scope="col">Box name(s)</th><th scope="col">Brand and quantity</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Template</th></tr></thead><tbody>' +
+      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomuse"><thead><tr><th scope="col">BOM name</th><th scope="col">Brand and quantity</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Saved BOM</th></tr></thead><tbody>' +
       use.rows.map(function (r) {
         return '<tr><td class="bu-nm fw7 tx-sm">' + Safe.esc(namesShort(r.g)) + '</td>' +
           '<td class="bu-br">' + r.brands.map(function (b) { return Safe.esc(bName(b)) + ' × ' + Safe.esc(b.qty); }).join('<br>') + '</td>' +
           '<td class="bu-tm tx-c"><span class="only-phone-i">Used&nbsp;</span>' + r.g.times + '</td>' +
           '<td class="bu-dt"><span class="only-phone-i">Last&nbsp;</span>' + Safe.esc(day(r.g.last)) + '</td>' +
-          '<td class="bu-tp"><span class="only-phone-i">Template&nbsp;</span>' + badge(r.g, match(r.g.lines, DB.boms)) + '</td></tr>';
+          '<td class="bu-tp"><span class="only-phone-i">Saved BOM&nbsp;</span>' + badge(r.g, match(r.g.lines, DB.boms)) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
 
@@ -222,16 +222,20 @@ var BomLib = (function () {
     var on = st.view === v;
     return '<button type="button" class="btn btn-secondary btn-sm' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-v="' + Safe.attr(v) + '" onclick="blView(this.dataset.v)">' + Safe.esc(label) + '</button>';
   }
+  /* the search sits in the page header like every other list (inside the page where there is no header helper) */
+  function findBox(product) {
+    var box = '<input id="bl-search" class="lh-search" aria-label="' + (product ? 'Search products' : 'Search BOMs') + '" placeholder="' + (product ? 'Search products…' : 'Search BOMs…') + '" value="' + Safe.esc(product ? st.pq : st.q) + '" oninput="blSearch(this.value)" autocomplete="off">';
+    return typeof lhTools === 'function' ? lhTools(box) : box;
+  }
   function page() {
     var product = st.view === 'product';
     return '<div class="bl-page"><div class="bl-bar">' +
-      '<button type="button" class="btn btn-secondary btn-sm" onclick="blClose()">Back to templates</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="blClose()">Back to BOMs</button>' +
       viewBtn('all', 'All BOMs') + viewBtn('product', 'By product') +
-      (product && st.pid ? '' : '<input id="bl-search" class="bl-search" aria-label="' + (product ? 'Search products' : 'Search BOMs') + '" placeholder="' + (product ? 'Search products…' : 'Search box, product, quote…') + '" value="' + Safe.esc(product ? st.pq : st.q) + '" oninput="blSearch(this.value)" autocomplete="off">') +
-      '</div><div class="tx-xs tx-m mb2">Every box from saved quotes (void quotes left out) and the box templates.</div><div id="bl-body">' + body() + '</div></div>';
+      (product && st.pid ? '' : findBox(product)) + '</div><div id="bl-body">' + body() + '</div></div>';
   }
   function button() {
-    return allowed() ? '<button type="button" class="btn btn-secondary btn-sm" onclick="blOpen()" title="All box BOMs used in saved quotes and templates">From past quotes</button>' : '';
+    return allowed() ? '<button type="button" class="btn btn-secondary btn-sm" onclick="blOpen()" title="All BOMs used in saved quotes and saved BOMs">From past quotes</button>' : '';
   }
   function redrawBody() { var el = document.getElementById('bl-body'); if (el) el.innerHTML = body(); }
 
@@ -241,7 +245,7 @@ var BomLib = (function () {
     if (!allowed()) return;
     var g = st.shown[i]; if (!g) return;
     var m = match(g.lines, DB.boms);
-    if (m.type === 'exact') { toast('The template ' + m.name + ' already has exactly these lines.', 'warning'); return; }
+    if (m.type === 'exact') { toast('The BOM ' + m.name + ' already has exactly these lines.', 'warning'); return; }
     var items = [];
     for (var k = 0; k < g.lines.length; k++) {
       var l = g.lines[k], p = gPr(l.pid), b = gB(l.bid);

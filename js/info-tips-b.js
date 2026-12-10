@@ -45,6 +45,8 @@
 
   /* ───────────── MASTERS: BOM templates ───────────── */
   T['template name'] = 'The name staff pick when making an estimate, for example ACDB 5 kW. It must be unique.';
+  T['bom name'] = T['template name'];
+  T['masters|group'] = 'The heading the BOM is filed under, for example DCDB or ACDB.';
   T['specs'] = 'A short description of the box, for example 5 kW 3 phase. It helps staff choose the right template and is searchable.';
   T['masters|items'] = 'How many component lines (product, brand and quantity) one box of this template has.';
   T['est. cost ₹'] = 'The cost of ONE box: each line quantity times its rate, added up. Rates come from Product Manager or are fixed in the template. Cost, not selling price.';
@@ -58,6 +60,7 @@
   T['masters|amount'] = 'Quantity times rate for this line.';
   T['masters|total'] = 'Quantity times rate for this line.';
   T['new bom template'] = 'A template is a ready-made list of parts for one type of box. Staff load it into an estimate and then change the quantity.';
+  T['new bom'] = 'A BOM is a ready-made list of parts for one type of box. Staff add it to a quote and then change the quantity.';
   T['manage bom groups'] = 'BOM groups are the headings templates are filed under, for example DCDB or ACDB. Deleting a group moves its templates to another group.';
 
   /* ───────────── PRICE MATRIX ───────────── */

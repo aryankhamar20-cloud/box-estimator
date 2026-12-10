@@ -381,7 +381,7 @@
         opts.map(function (s) { return '<option value="' + Safe.esc(s) + '"' + (s === v ? ' selected' : '') + '>' + Safe.esc(s) + '</option>'; }).join('') + '</select></div>');
     }
     return Safe.html`<div class="o_card o_card_flush"><div class="card-hdr"><div class="card-hdr-title">Documents, limits and tax identity</div></div><div class="card-body flex col g3">
-      <div class="gr2 g2">${fld('Product Order Prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', 'e.g. 10')}</div>
+      <div class="gr2 g2">${fld('Product order prefix', 'co-popfx', CO.poPrefix, 'CO.poPrefix=this.value', 'PO')}${fld('Discount limit for users %', 'co-maxdisc', CO.maxDiscountPctUser, 'syncCOFromForm()', 'e.g. 10')}</div>
       ${gst}
       <div class="gr2 g2">${fld('PAN', 'co-pan', CO.pan, 'CO.pan=this.value', 'e.g. AAAAA0000A')}${stateFld()}</div>
       ${fld('PIN code', 'co-pin', CO.pin, 'CO.pin=this.value', 'e.g. 380001')}

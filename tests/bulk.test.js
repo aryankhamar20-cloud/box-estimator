@@ -343,7 +343,7 @@ t('BOM Templates: tick boxes, select-all, Hide / Show (asks first) and Change gr
   run("bomSearch = 'two'; bulkAll('boms', true)"); run("bomSearch = ''; bulkToggle('boms', 't1', true)");
   assert.deepStrictEqual(J("bulkCounts('boms')"), { sel: 2, shown: 2, hidden: 0 });
   var r = doAct('boms', 'active', '0');
-  assert.strictEqual(run('__asks.length'), 1, 'Hide asks first'); assert.ok(/Hide 2 templates/.test(run('__asks[0].m')) && /Nothing is deleted/.test(run('__asks[0].m')));
+  assert.strictEqual(run('__asks.length'), 1, 'Hide asks first'); assert.ok(/Hide 2 BOMs/.test(run('__asks[0].m')) && /Nothing is deleted/.test(run('__asks[0].m')));
   assert.deepStrictEqual(J(BOMS), [['t1', 'DCDB', false], ['t2', 'ACDB', false], ['t3', 'ACDB', false]]);
   assert.strictEqual(run('DB.boms.length'), 3, 'nothing deleted');
   run("bulkClearAll(); bulkAll('boms', true)");
@@ -539,7 +539,7 @@ ts('server mode: Master Table brands note + BOM Templates Hide / Group save one 
   S.run("_bulkGet('boms').clear(); " + tids.map(function (id) { return "bulkToggle('boms', '" + id + "', true)"; }).join(';'));
   S.run("window.__asks2 = []; askConfirm = function (m, o, y) { window.__asks2.push(m); y(); }");
   S.run("bulkAct('boms', 'active')"); S.field('bk-val', '0'); S.run('bulkPreview(); bulkOk()');
-  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 templates hidden/.test(m); }); }, 'templates hidden: ' + S.toasts().join(' | '));
+  await H.waitFor(function () { return S.run('_bulkBusy') === false && S.toasts().some(function (m) { return /2 BOMs hidden/.test(m); }); }, 'templates hidden: ' + S.toasts().join(' | '));
   assert.strictEqual(S.run('__asks2.length'), 1, 'Hide asked first');
   var st = ctx.mock.state().data[1];
   var key = Object.keys(st).filter(function (k) { return /template/.test(k) && Array.isArray(st[k]) && st[k].length && 'is_active' in st[k][0]; })[0];

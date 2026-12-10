@@ -652,10 +652,9 @@
   function serverUsersPage() {
     loadUsers();
     return '<div class="mod-wrap"><div class="pgt-sub mb3" id="srv-users-sub">People who can sign in to Box Estimator</div>'
-      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add User</button></div>'
+      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add user</button></div>'
       + '<div class="o_card o_card_flush" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
-      + '<div class="notice" style="margin-top:10px">Click a row to change a person\'s role or companies, reset their password or deactivate them. Users are never deleted: their quotes and history stay. '
-      + 'A person who already has a MySolar 360 login keeps the same email and password here.</div></div>';
+      + '</div>';
   }
   function loadUsers() {
     return Store.list('users').then(function (r) {
@@ -676,16 +675,16 @@
     var me = selfId();
     var hasSignIn = usersCache.some(function (u) { return Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at'); });      /* the list may or may not carry it: no column, no "Invited" guess without it */
     var rows = usersCache.map(function (u) {
-      var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary">Deactivated</span>')
-        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success">Active</span>') : Safe.raw('<span class="badge badge-info" title="Has not signed in yet">Invited</span>'));
-      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap">${n}</span> `; });
+      var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary" data-info="">Deactivated</span>')
+        : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success" data-info="">Active</span>') : Safe.raw('<span class="badge badge-info" data-info="" title="Has not signed in yet">Invited</span>'));
+      var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap" data-info="">${n}</span> `; });
       return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
-        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only tx-cap">${SafeUI.role(u.role)}</span></td>
-        <td class="ph-hide"><span class="badge tx-cap">${SafeUI.role(u.role)}</span></td>
+        <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap" data-info="">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only tx-cap">${SafeUI.role(u.role)}</span></td>
+        <td class="ph-hide"><span class="badge tx-cap" data-info="">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
-        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
+        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit ${u.full_name || u.email}" aria-label="Edit ${u.full_name || u.email}" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">${Safe.raw(svgIcon('edit'))}</button></td></tr>`;
     });
     el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's');
@@ -721,12 +720,11 @@
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-email">Email</label><div class="mo-field-val"><input id="ua-email" type="email" maxlength="200" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false"></div></div>
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-name">Name</label><div class="mo-field-val"><input id="ua-name" maxlength="80" autocomplete="off"></div></div>
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-role">Role</label><div class="mo-field-val"><select id="ua-role" onchange="srvRoleChanged('ua')">${roleOptions('user')}</select>
-        <div class="srv-hint" id="ua-admin-note" style="display:none">An admin can open every company.</div></div></div>
+        <div class="srv-hint" id="ua-admin-note" style="display:none">All companies</div></div></div>
       ${companyChecks('ua', [CURRENT_COMPANY_ID], false)}
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div>
-        <div class="srv-hint">8 to 72 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored.</div></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ua-pw">Temporary password</label><div class="mo-field-val"><div class="srv-pw-row"><input id="ua-pw" title="8 to 72 characters. You will see it once after saving. If this email already has a login (for example MySolar 360), that password is kept and this field is ignored." type="text" maxlength="72" autocomplete="off" spellcheck="false" value="${pw}"><button type="button" class="btn btn-secondary" onclick="srvGenPw('ua-pw')">Generate</button></div></div></div>
       </div><div id="ua-err" class="field-err" role="alert" hidden></div>`;
-    openMo('user-add-mo', 'Add User', body, function () { srvAddUserSave(); });
+    openMo('user-add-mo', 'Add user', body, function () { srvAddUserSave(); });
     scrubOnClose = true;
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Add user';
   }
@@ -775,23 +773,21 @@
     var have = (u.companies || []).map(String);
     var roleHint = self ? 'You cannot change your own role.' : (sole ? 'This is the only active administrator. Make another user an admin first.' : '');
     var acct = self
-      ? Safe.html`<div class="srv-hint">This is your account. Change your own password from your name menu (Change password). You cannot deactivate yourself.</div>`
+      ? Safe.html`<span title="Change your own password from your name menu (Change password). You cannot deactivate yourself.">This is your account</span>`
       : Safe.html`<div class="srv-acct"><button type="button" class="btn btn-secondary" data-uid="${u.id}" onclick="srvResetPassword(this.dataset.uid)">Reset password</button>
           ${u.is_active
-            ? Safe.html`<button type="button" class="btn btn-secondary text-danger" id="ue-deact" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,false)"${sole ? Safe.raw(' disabled') : ''}>Deactivate</button>`
-            : Safe.html`<button type="button" class="btn btn-primary" id="ue-react" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,true)">Reactivate</button>`}</div>
-        ${sole ? Safe.html`<div class="srv-hint">The only active administrator cannot be deactivated.</div>` : ''}
-        <div class="srv-hint">${u.is_active ? 'A deactivated person cannot sign in to Box Estimator; their quotes and history stay.' : 'Deactivated: this person cannot sign in.'}</div>`;
+            ? Safe.html`<button type="button" class="btn btn-secondary text-danger" id="ue-deact" data-uid="${u.id}" onclick="srvSetActive(this.dataset.uid,false)" title="${sole ? 'The only active administrator cannot be deactivated.' : 'A deactivated person cannot sign in to Box Estimator; their quotes and history stay.'}"${sole ? Safe.raw(' disabled') : ''}>Deactivate</button>`
+            : Safe.html`<button type="button" class="btn btn-primary" id="ue-react" data-uid="${u.id}" title="Deactivated: this person cannot sign in." onclick="srvSetActive(this.dataset.uid,true)">Reactivate</button>`}</div>
+        ${u.is_active ? '' : Safe.html`<div class="srv-hint">Deactivated</div>`}`;
     var body = Safe.html`<div class="mo-field-group">
       <div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><span class="fw7">${u.email}</span></div></div>
       <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-name">Name</label><div class="mo-field-val"><input id="ue-name" maxlength="80" autocomplete="off" value="${u.full_name || ''}"></div></div>
-      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" onchange="srvRoleChanged('ue')"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select>
-        ${roleHint ? Safe.html`<div class="srv-hint">${roleHint}</div>` : ''}<div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>An admin can open every company.</div></div></div>
+      <div class="mo-field-row"><label class="mo-field-lbl req" for="ue-role">Role</label><div class="mo-field-val"><select id="ue-role" onchange="srvRoleChanged('ue')" title="${roleHint}"${lockRole ? Safe.raw(' disabled') : ''}>${roleOptions(u.role)}</select><div class="srv-hint" id="ue-admin-note"${u.role === 'admin' ? '' : Safe.raw(' style="display:none"')}>All companies</div></div></div>
       ${companyChecks('ue', have, u.role === 'admin')}
       <div class="mo-field-row"><span class="mo-field-lbl">Account</span><div class="mo-field-val">${acct}</div></div>
       </div><div id="ue-err" class="field-err" role="alert" hidden></div>`;
     window._srvEditId = String(u.id);
-    openMo('user-edit-mo', 'Edit User', body, function () { srvEditUserSave(); });
+    openMo('user-edit-mo', 'Edit user', body, function () { srvEditUserSave(); });
   }
   function srvEditUserSave() {
     var u = usersCache.filter(function (x) { return String(x.id) === window._srvEditId; })[0];
@@ -889,7 +885,7 @@
   function serverCompaniesPage() {
     loadCompanies();
     return '<div class="fin"><div class="pgt-sub mb3" id="srv-co-sub"></div>'
-      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
+      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add company</button></div>'
       + '<div id="srv-companies"><div class="p4 tx-m">Loading...</div></div>'
       + '</div>';
   }
@@ -912,16 +908,16 @@
       var n = c.members;       /* null/undefined: the user list was not available */
       var count = typeof n === 'number' ? n + ' user' + (n === 1 ? '' : 's') : '';
       var sub = Safe.html`${n > 0 ? Safe.html`<button type="button" class="link-btn" style="padding-left:0" data-cid="${c.id}" onclick="srvCompanyUsers(this.dataset.cid)">${count}</button>` : count}${c.archived ? (count ? ' · ' : '') + 'archived' : ''}`;
-      var main = c.archived ? Safe.html`<button type="button" class="btn btn-primary" data-cid="${c.id}" aria-label="Restore ${c.name}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
-        : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current">Current</span>')
+      var main = c.archived ? Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" aria-label="Restore ${c.name}" onclick="restoreCompany(this.dataset.cid)">Restore</button>`
+        : (isCur ? Safe.raw('<span class="badge badge-secondary tx-cap srv-current" data-info="">Current</span>')
           : Safe.html`<button type="button" class="btn btn-secondary" data-cid="${c.id}" aria-label="Switch to ${c.name}" onclick="switchCompany(this.dataset.cid)">Switch</button>`);
       return Safe.html`<div class="company-card${isCur ? ' active' : ''}${c.archived ? ' is-archived' : ''}" data-cid="${c.id}">
         <div class="company-avatar">${SafeUI.initials(c.name)}</div>
         <div class="company-main"><div class="fw7 tx-md company-name">${c.name}</div><div class="company-sub">${sub}</div></div>
-        <div class="act-btns">${main}<button type="button" class="btn btn-secondary" data-cid="${c.id}" aria-label="Rename ${c.name}" onclick="openEditCompany(this.dataset.cid)">Rename</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger" data-cid="${c.id}" aria-label="Archive ${c.name}" onclick="removeCompany(this.dataset.cid)">Archive</button>` : ''}</div></div>`;
+        <div class="act-btns">${main}<button type="button" class="btn btn-secondary ux-ico" data-cid="${c.id}" title="Rename ${c.name}" aria-label="Rename ${c.name}" onclick="openEditCompany(this.dataset.cid)">${Safe.raw(svgIcon('edit'))}</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger ux-ico" data-cid="${c.id}" title="Archive ${c.name}" aria-label="Archive ${c.name}" onclick="removeCompany(this.dataset.cid)">${Safe.raw(svgIcon('void'))}</button>` : ''}</div></div>`;
     });
     el.innerHTML = Safe.html`${cards}`;
-    var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') + ' · completely isolated data per company';
+    var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') ;
   }
   function serverCompanyModal(c) {
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }
@@ -929,7 +925,7 @@
     var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
       <div id="co-err" class="field-err" role="alert" hidden></div>
       <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
-    openMo('co-mo', c ? 'Rename company' : 'Add Company', body, function () { serverCompanySave(); });
+    openMo('co-mo', c ? 'Rename company' : 'Add company', body, function () { serverCompanySave(); });
   }
   function serverCompanySave() {
     var name = (($('cof-name') || {}).value || '').trim().replace(/\s+/g, ' ');       // one space between words, none at the ends
