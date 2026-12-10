@@ -1499,10 +1499,10 @@ function kitsStep1Html() {
   if (!on || (!list.length && (!can || q))) return '';
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
   return '<div class="mb3"><div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Kits</h3>' +
-    (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">+ New kit</button>' : '') + '</div>' + '<div class="s1-kits">' +
+    (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">' + svgIcon('plus', 15) + '<span>New kit</span></button>' : '') + '</div>' + '<div class="s1-kits">' +
     shown.map(function (k) {
       return '<div class="o_card s1-kit"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">+ Add kit</button></div>';
+        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">' + svgIcon('plus', 15) + '<span>Add kit</span></button></div>';
     }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div>';
 }
 function kitAdd(id) {
