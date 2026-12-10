@@ -6,6 +6,9 @@
 #cnt table.m-boms .bm-nm { min-width: 280px; }
 /* Settings: the date format is shown in full */
 #cnt select#co-date-fmt { min-width: 210px; }
+/* Users and Companies: icon buttons */
+#cnt .btn.ux-ico { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; vertical-align: middle; }
+#cnt .td-actions .btn.ux-ico + .btn.ux-ico { margin-left: 6px; }
 /* Kit list */
 #cnt table.m-kits .km-ac, .mo-bx table.m-kits .km-ac { white-space: nowrap; text-align: right; width: 1%; }
 table.m-kits .km-ac .btn { height: 40px; min-height: 40px; margin-left: 6px; vertical-align: middle; }

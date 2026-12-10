@@ -26,14 +26,14 @@ function rManageCompanies() {
         +'<div class="tx-xs tx-m">'+esc(c.tagline||'')+(c.gstin?' &middot; GST: '+esc(c.gstin):'')+(c.archived?' &middot; <b>archived</b>':'')+'</div>'
       +'</div>'
       +'<div class="act-btns">'
-        +(c.archived?(srv?'':'<button class="btn btn-primary" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="badge badge-primary">Active</span>':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
-        +(srv?'':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">Edit</button>')
-        +(!srv&&!c.archived&&activeCompanies().length>1?'<button class="btn btn-secondary btn-text-danger" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">Archive</button>':'')
+        +(c.archived?(srv?'':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="restoreCompany(this.dataset.cid)">Restore</button>'):(isA?'<span class="badge badge-primary" data-info="">Active</span>':'<button class="btn btn-secondary" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">Switch</button>'))
+        +(srv?'':'<button type="button" class="btn btn-secondary ux-ico" title="Edit '+esc(c.name)+'" aria-label="Edit '+esc(c.name)+'" data-cid="'+esc(c.id)+'" onclick="openEditCompany(this.dataset.cid)">'+svgIcon('edit')+'</button>')
+        +(!srv&&!c.archived&&activeCompanies().length>1?'<button type="button" class="btn btn-secondary btn-text-danger ux-ico" title="Archive '+esc(c.name)+'" aria-label="Archive '+esc(c.name)+'" data-cid="'+esc(c.id)+'" onclick="removeCompany(this.dataset.cid)">'+svgIcon('void')+'</button>':'')
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
     +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+'</div>'
-    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add Company</button>'))
+    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'</div>';
 }
@@ -42,16 +42,16 @@ function openEditCompany(cid) { var c=COMPANIES.find(function(x){return x.id===c
 function _openCompanyModal(c) {
   if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(c); return; }       // server mode: js/session.js
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
-  openMo('co-mo', c?'Edit Company':'Add Company',
+  openMo('co-mo', c?'Edit company':'Add company',
     '<div class="mo-field-group">'
-    +'<div class="mo-section-hdr">Company Information</div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company Name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
+    +'<div class="mo-section-hdr">Company information</div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Company name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Tagline</span><div class="mo-field-val"><input id="cof-tagline" value="'+(c?esc(c.tagline||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><input id="cof-address" value="'+(c?esc(c.address||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Phone</span><div class="mo-field-val"><input id="cof-phone" value="'+(c?esc(c.phone||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input id="cof-email" type="email" value="'+(c?esc(c.email||''):'')+'"></div></div>'
     +'<div class="mo-pair"><div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote Prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="cof-web" value="'+(c?esc(c.website||''):'')+'"></div></div>'
     +'</div>',
     function(){
@@ -592,7 +592,7 @@ function _companyDropdownHTML() {
   });
   if(_userCan('delete_company')){
     html+='<div class="dropdown-divider" role="separator"></div>'
-        +'<button type="button" role="menuitem" class="o_switch_company_item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
+        +'<button type="button" role="menuitem" class="o_switch_company_item co-dd-add" onclick="openAddCompany()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+' Add company</button>';
   }
   return html;
 }
@@ -611,22 +611,22 @@ function rManageUsers() {
       '<td><div class="user-avatar" data-parity-allow style="background:'+(Safe.css(u.color)||'var(--A)')+'">'+esc(ini)+'</div></td>'+
       '<td><div class="fw7">'+esc(u.name)+'</div>'+(u.email?'<div class="tx-xs tx-m">'+esc(u.email)+'</div>':'')+
       '</td>'+
-      '<td><span class="badge">'+esc(role)+'</span></td>'+
-      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="badge badge-secondary">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
-      '<td class="td-c ph-hide"><span class="badge '+(u.pin?'badge-success':'badge-secondary')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
+      '<td><span class="badge tx-cap" data-info="">'+esc(role)+'</span></td>'+
+      '<td class="tx-sm ph-hide">'+(Array.isArray(u.companyIds)?u.companyIds:[]).map(function(cid){var cx=COMPANIES.find(function(x){return x.id===cid;});return cx?'<span class="badge badge-secondary" data-info="">'+esc(cx.name)+'</span>':esc(cid);}).join(' ')+'</td>'+
+      '<td class="td-c ph-hide"><span data-info="" class="badge '+(u.pin?'badge-success':'badge-secondary')+'">'+(u.pin?'PIN Set':'No PIN')+'</span></td>'+
       '<td onclick="event.stopPropagation()" class="td-actions">'+
-        '<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">Edit</button> '+
-        (USERS.length>1?'<button class="btn btn-secondary btn-sm text-danger" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">Del</button>':'')+
+        '<button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit '+esc(u.name)+'" aria-label="Edit '+esc(u.name)+'" onclick="event.stopPropagation();'+Safe.call('openEditUser',u.id)+'">'+svgIcon('edit')+'</button>'+
+        (USERS.length>1?'<button type="button" class="btn btn-secondary btn-sm text-danger ux-ico" title="Delete user '+esc(u.name)+'" aria-label="Delete user '+esc(u.name)+'" onclick="event.stopPropagation();'+Safe.call('deleteUser',u.id)+'">'+svgIcon('trash')+'</button>':'')+
       '</td>'+
     '</tr>';
   }).join('');
   return '<div class="mod-wrap">'+
     '<div class="pgt-sub mb3">'+USERS.length+' user'+(USERS.length!==1?'s':'')+'</div>'+
-    lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>')+
+    lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add user</button>')+
     '<div class="o_card o_card_flush" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table compact o_list_table"><thead><tr>'+
         '<th scope="col" style="width:44px"><span class="sr-only">Colour</span></th><th scope="col">Name</th><th scope="col" style="width:110px">Role</th>'+
-        '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
+        '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px"><span class="sr-only">Actions</span></th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
   '</div>';
@@ -643,13 +643,13 @@ function _openUserModal(u) {
     var isSel=u&&u.color===c;
     return '<span class="co-btn'+(isSel?' on':'')+'" data-col="'+Safe.attr(c)+'" data-parity-allow style="background:'+Safe.css(c)+'"></span>';
   }).join('');
-  openMo('user-mo',u?'Edit User':'Add User',
+  openMo('user-mo',u?'Edit user':'Add user',
     '<div class="mo-field-group">'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="u-name" value="'+(u?esc(u.name):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin — Full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager — No user settings</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl req">Role</span><div class="mo-field-val"><select id="u-role"><option value="admin"'+(u&&u.role==='admin'?' selected':'')+'>Admin: full access</option><option value="manager"'+(u&&u.role==='manager'?' selected':'')+'>Manager: no users or companies</option><option value="user"'+(u&&u.role==='user'?' selected':'')+'>User — View + Quote only</option></select></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">PIN</span><div class="mo-field-val"><input id="u-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="'+(u?'Leave blank to keep the current PIN':'4 to 8 digits')+'" value=""></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Companies</span><div class="mo-field-val" style="display:flex;flex-direction:column;gap:5px">'+coOpts+'</div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Color</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Colour</span><div class="mo-field-val" style="display:flex;gap:6px;align-items:center">'+colorBtns+'<input type="hidden" id="u-color" value="'+esc(u&&Safe.css(u.color)?u.color:colors[0])+'"></div></div>'
     +'</div>',
     function(){
       if(!_needAdmin()) return;                  // the role may have changed while the dialog was open
@@ -3314,7 +3314,7 @@ function rProfile() {
 
         _card('Bank and payment',
             pFld('Bank name','co-bankname',CO.bankName||'',"CO.bankName=this.value",'e.g. HDFC Bank, Limbdi branch')+
-            pFld('Account no.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
+            pFld('Account No.','co-bank',CO.bank,"CO.bank=this.value",'e.g. 12345678901234')+
             pFld('IFSC code','co-ifsc',CO.ifsc,"CO.ifsc=this.value",'e.g. HDFC0001234')+
             pFld('UPI ID','co-upi',CO.upi||'',  "CO.upi=this.value",'e.g. 9999@upi'))+
 

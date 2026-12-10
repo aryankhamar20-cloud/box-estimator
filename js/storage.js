@@ -836,8 +836,7 @@ function rDataSettings() {
     '<div class="appl-row-r"><span class="badge ' + (warn ? 'badge-danger' : 'badge-primary') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
   if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
     var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']];
-    return settingsCard('Data and backup', 'Your data is kept on the server. Download your own backup copy regularly', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup</div><div class="appl-row-d">Do not rely on an automatic copy: download the company backup below regularly (at least every week) and keep it somewhere safe. CSV lists are there too.</div></div></div>') +
-      _exportCards() +
+    return _exportCards() +
       settingsCard('Masters CSV', '',
         skinds.map(function (k) {
           return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
