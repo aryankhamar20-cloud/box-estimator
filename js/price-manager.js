@@ -263,7 +263,7 @@ function _prmPricesHtml(info) {
     : info.partial ? _prmNote('More than ' + PRM_MAX + ' changes today: some prices shown as not updated today may have changed.') : '';
   if (!rows.length) return note + _prmEmpty(prmView === 'freq' && !activeProducts().some(function (p) { return p.price_volatile; })
     ? 'No frequent prices yet. Tick "Frequent" on a row in the Prices tab and it appears here.'
-    : Object.keys(DB.prices).length ? 'No prices match' : 'No products yet. Use Add Product.');
+    : Object.keys(DB.prices).length ? 'No prices match' : 'No products yet. Use Add product.');
   return note + _prmTable('prm-t prm-prices', [['Product'], ['Technical'], ['Brand'], ['Price ₹'], ['Last change'], ['Frequent', 1]],
     _prm.shown.map(function (r, i) { return _prmRow(r, i, info, fixed, canEdit); }).join('')) + _prmPager(rows.length, prmPageNo);
 }

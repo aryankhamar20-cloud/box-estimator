@@ -1,1 +1,42 @@
 /* page fixes, group 4 (loads after the skin files) */
+/* Product Manager list on a desktop: every column, Edit / Hide / Delete included, fits 1280 to 1536 without a sideways scroll */
+@media screen and (min-width: 1200px) and (max-width: 1599.98px) {
+  #cnt table.pl-list :is(th, td) { padding-inline: 6px; }
+  #cnt table.pl-list :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.pl-list :is(th, td):last-child { padding-right: 10px; }
+}
+@media screen and (min-width: 1200px) {
+  #cnt table.pl-list thead th, #cnt table.pl-list thead th .th-sort { white-space: normal; overflow-wrap: normal; }
+  #cnt table.pl-list :is(th:last-child, td.pl-ac) { position: sticky; right: 0; z-index: 1; background-color: var(--hs-bg, #fff); }
+  #cnt table.pl-list tbody tr:hover td.pl-ac { background-color: color-mix(in srgb, #3C3C43 6%, #fff); }
+  #cnt table.pl-list tbody tr.bulk-sel td.pl-ac { background-color: var(--hs-accent-fill); }
+}
+/* a rating such as 16A/25A/32A/63A is never split between the number and its unit */
+@media screen and (min-width: 768px) { #cnt table.pl-list td.pl-sp { min-width: 150px; overflow-wrap: normal; word-break: normal; } }
+@media screen and (min-width: 1200px) and (max-width: 1359.98px) {
+  #cnt table.pl-list :is(th, td) { padding-inline: 4px; }
+  #cnt table.pl-list :is(th, td):first-child { padding-left: 10px; }
+  #cnt table.pl-list :is(th, td):last-child { padding-right: 8px; }
+}
+@media screen and (min-width: 768px) {
+  /* one brand picked: the price box and its unit stay on one line */
+  #cnt table.pl-list.pl-brand td.pl-pr input.pl-in { display: inline-block; width: 120px; }
+  /* header: the search box and the view buttons never sit on top of each other; the buttons drop to a second line when the filter chips need the room */
+  #tbar-wrap.tbar > .tbar-flt:has(> .lh-dd.lh-flt):has(> .pl-seg) { flex-wrap: wrap; row-gap: 6px; }
+  #tbar-wrap.tbar > .tbar-flt > .lh-dd.lh-flt:has(~ .pl-seg) { flex: 1 1 250px; }
+  #tbar-wrap.tbar > .tbar-flt > .lh-dd.lh-flt:has(.lh-chip):has(~ .pl-seg) { flex-basis: 350px; }
+  /* Pivot: product names break between words only; the brand headings stay while the rows scroll, and the sideways scroll bar is on screen */
+  #cnt .pl-pivot th.pl-pvn { width: 260px; min-width: 260px; max-width: 300px; overflow-wrap: break-word; word-break: normal; }
+  #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 170px)); overflow: auto; }
+  #cnt .pl-pivot thead th { position: sticky; top: 0; z-index: 2; background: var(--hs-bg, #fff); }
+  #cnt .pl-pivot thead th:first-child { left: 0; z-index: 3; }
+  #cnt .pl-pivot .pl-cat-in { position: sticky; left: 12px; display: inline-block; }
+}
+#cnt table.pl-list.pl-brand td.pl-pr { white-space: nowrap; }
+@media screen and (min-width: 768px) { #cnt table.prm-t.prm-mov td.prm-name { min-width: 190px; } }
+/* Master Table, Brands: "in N BOMs" sits beside the name box, so every box of a row is on one line (where the table has the room) */
+@media screen and (min-width: 1400px) {
+  #cnt table.m-brands td.mc-nm { white-space: nowrap; }
+  #cnt table.m-brands td.mc-nm input { display: inline-block; width: 200px; vertical-align: middle; }
+  #cnt table.m-brands td.mc-nm .mc-used { display: inline-block; margin-left: 8px; vertical-align: middle; }
+}
