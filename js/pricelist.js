@@ -939,7 +939,7 @@ function _plnRowHtml(r, i, msg) {
   return '<tr class="pln-row' + (msg ? ' pln-bad' : '') + '" data-i="' + i + '">' +
     '<td class="pln-n tx-m tx-xs" data-l="Line">' + (i + 1) + '</td>' +
     '<td class="pln-c pln-c-cat" data-l="Category *">' + sel('pln-cat', 'Category', catOpts, r.cat, 'Category') + '</td>' +
-    '<td class="pln-c pln-c-name" data-l="Product name *"><input class="pln-name" maxlength="120" autocomplete="off" aria-label="Product name of line ' + (i + 1) + '" placeholder="Product name" value="' + Safe.esc(r.name) + '"></td>' +
+    '<td class="pln-c pln-c-name" data-l="Product name *"><input class="pln-name" maxlength="120" list="pln-names" autocomplete="off" aria-label="Product name of line ' + (i + 1) + '" placeholder="Product name" value="' + Safe.esc(r.name) + '"></td>' +
     '<td class="pln-c pln-c-spec" data-l="Technical specification"><input class="pln-spec" maxlength="300" aria-label="Technical specification of line ' + (i + 1) + '" placeholder="Technical specification" value="' + Safe.esc(r.spec) + '"></td>' +
     '<td class="pln-c pln-c-unit" data-l="Unit">' + sel('pln-unit', 'Unit', unitOpts, r.unit, 'Unit').replace('<option value="">Unit</option>', '') + '</td>' +
     '<td class="pln-c pln-c-brand" data-l="Brand *">' + sel('pln-brand', 'Brand', brOpts, r.bid, 'Brand') + '</td>' +
@@ -987,10 +987,11 @@ function openPriceLines() { if (!_need('edit_masters')) return;
   }
   var rows = []; for (var k = 0; k < _PLN_START; k++) rows.push(_plnBlank());
   openDlg('Add products and prices',
-    '<div class="mo-section"><div class="flex ic g2 mb2 wrap"><span class="tx-xs tx-m">One line = one product + brand + part code + price. Same product name = same product: add a line (or Duplicate) for another brand or model. An existing product only gets the new prices. Ctrl+Enter saves all lines.</span>' +
-    '<span class="tx-xs tx-m" id="pln-count" style="margin-left:auto"></span></div>' +
+    '<div class="mo-section"><div class="flex ic g2 mb2 wrap"><span class="tx-xs tx-m" id="pln-count" style="margin-left:auto"></span></div>' +
     '<div class="tbl-scroll"><table class="pln-tbl o_list_table"><thead><tr><th scope="col">#</th><th scope="col">Category *</th><th scope="col">Product name *</th><th scope="col">Technical specification</th><th scope="col">Unit</th><th scope="col">Brand *</th><th scope="col">Part code / Model no</th><th scope="col" title="Required">Price ₹ *</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="pln-body" oninput="plnCount()" onchange="plnCount()"></tbody></table></div>' +
-    '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">' + _ico('plus') + 'Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">' + _ico('plus') + 'Add 5 lines</button></div></div>',
+    '<div class="mt2 flex g2"><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(1)">' + _ico('plus') + 'Add line</button><button type="button" class="btn btn-secondary btn-sm" onclick="plnAdd(5)">' + _ico('plus') + 'Add 5 lines</button></div></div>'
+    /* typing a product name offers the names that already exist (names only), so the same product is not made twice */
+    + '<datalist id="pln-names">' + DB.products.map(function (p) { return String(p.n || ''); }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort().map(function (n) { return '<option value="' + Safe.esc(n) + '"></option>'; }).join('') + '</datalist>',
     function okLines() { plnSave(); }, { width: '1180px' });
   _plnPaint(rows);
   _plnEscGuard();
