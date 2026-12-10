@@ -15,7 +15,7 @@ function _plCheapLine(pid) {
   var ch = SU.cheapestBrands(DB.prices, aB().map(function (b) { return b.id; }), pid);
   if (!ch) return '';
   var names = ch.order.map(function (id) { var b = gB(id); return b ? b.n : ''; }).filter(Boolean);
-  return '<div class="tx-xs pl-cheap">Cheapest: <b>' + Safe.esc(names.join(', ')) + '</b> ₹' + Safe.esc(fmtm(ch.min)) + ' (₹' + Safe.esc(fmtm(ch.gap)) + ' below the next)</div>';
+  return '<div class="tx-xs pl-cheap" title="' + Safe.attr('Cheapest: ' + names.join(', ') + ', ₹' + fmtm(ch.min) + ' (₹' + fmtm(ch.gap) + ' below the next)') + '">Low: <b>' + Safe.esc(names.join(', ')) + '</b></div>';   /* one short line; the rest on hover (the price is in Min) */
 }
 /* A-B06: the lowest price of a row in Pivot and Matrix gets the class pl-cheapest (green box); called again after a price in the row is saved */
 function plMarkRow(tr) {
@@ -150,7 +150,7 @@ function plRefresh() {
   var priced = DB.products.filter(function (p) { return _plStats(p.id, brand); }).length;
   _plKpisRefresh(priced);
   var tp = document.getElementById('pl-tpls');
-  if (tp) tp.innerHTML = '<div class="pl-saved"><span class="tx-xs fw7 tx-m">Saved price lists:</span>' +
+  if (tp) tp.innerHTML = !DB.pricelists.length ? '' : '<div class="pl-saved"><span class="tx-xs fw7 tx-m">Saved price lists:</span>' +
     (DB.pricelists.length ? DB.pricelists.filter(function (pl) { return _plShowArch || pl.status !== 'archived'; }).map(function (pl) { return '<button class="btn btn-secondary" style="white-space:normal;text-align:left;height:auto" title="' + Safe.attr(pl.name) + '" data-id="' + Safe.esc(pl.id) + '" onclick="openPricelistTpl(this.dataset.id)">' + Safe.esc(pl.name) + '</button>'; }).join('') : '<span class="tx-xs tx-m">None saved yet</span>') +
     (DB.pricelists.some(function (pl) { return pl.status === 'archived'; }) ? '<button type="button" class="btn btn-secondary" onclick="plToggleArch()">' + (_plShowArch ? 'Hide archived' : 'Show archived (' + Safe.num(DB.pricelists.filter(function (pl) { return pl.status === 'archived'; }).length) + ')') + '</button>' : '') +
     '</div>';
