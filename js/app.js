@@ -32,13 +32,9 @@ function rManageCompanies() {
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
-    +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+' &middot; completely isolated data per company</div>'
+    +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+'</div>'
     +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
-    +'<div class="o_card o_card_flush card-iso">'
-      +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
-      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Product Manager &bull; BOM Manager &bull; Company Profile &bull; Draft saves</div>'
-    +'</div>'
     +'</div>';
 }
 function openAddCompanyForm() { _openCompanyModal(null); }
@@ -633,9 +629,6 @@ function rManageUsers() {
         '<th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:90px" class="td-c ph-hide">PIN</th><th scope="col" style="width:110px">Actions</th>'+
       '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '</div></div>'+
-    '<div class="alert alert-info" style="margin-top:10px"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>'+
-      'Click any row to edit user. PIN protects login. Admin role has full access.'+
-    '</div>'+
   '</div>';
 }
 function _needAdmin(msg) { if (_userCan('manage_users')) return true; toast(msg||'Only an admin can manage users.','warning'); return false; }

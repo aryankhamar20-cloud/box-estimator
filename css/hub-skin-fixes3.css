@@ -563,3 +563,15 @@ body.no-info .o_info_btn { display: none !important; }
 #cnt .bom-toolbar .stepper button { width: 26px; min-width: 26px; padding: 0; flex: none; }
 #cnt .bom-toolbar .stepper input { width: 40px !important; min-width: 0; flex: none; text-align: center; padding-inline: 2px; }
 #cnt .bom-toolbar .stepper input[type=number] { width: 36px !important; min-width: 36px !important; max-width: 36px; flex: 0 0 36px; }
+
+/* Companies: the current one looks like every other card (its Active badge says which) */
+#cnt .company-card.active { border-color: var(--hs-sep, #d8dadd); background: var(--hs-bg, #fff); }
+
+/* step line: number and word on one level */
+#tbar-wrap .wiz-steps .o_arrow_button > .ws-txt { display: inline-flex; align-items: center; gap: 6px; line-height: 18px; }
+#tbar-wrap .wiz-steps .o_arrow_button > .ws-txt::before { vertical-align: 0; margin: 0; flex: none; line-height: 18px; }
+#tbar-wrap .wiz-steps .ws-txt > .ws-x { margin-right: -2px; }
+/* the page name is never covered by the step line; the card buttons keep room around their words */
+#tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-info { flex-shrink: 0; margin-right: 6px; }
+#tbar-wrap > .tbar-steps { min-width: 0; }
+#cnt .s1-grid .tc-actions .btn { font-size: 12px; padding-inline: 8px !important; }

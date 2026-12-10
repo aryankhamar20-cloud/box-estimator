@@ -686,7 +686,7 @@ function rMBrands() {
     '<div class="o_list_renderer" id="mb-wrap"' + (r.count ? '' : ' style="display:none"') + '><table class="o_list_table iet cards m-brands"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('mbrands') : '') + _mTh('brands', 'n', 'Brand Name', '', 'min-width:130px') + _mTh('brands', 'cat', 'Brand type', '', 'width:110px') + '<th scope="col" style="min-width:160px">Note / Description</th><th scope="col" style="width:60px" class="td-c">Active</th>' + _mTh('brands', 'prices', 'Prices', 'td-c', 'width:70px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mb-body">' + Safe.esc(r.html) + '</tbody></table></div><div id="mb-empty">' + Safe.esc(r.empty) + '</div>' +
     '<div class="lh-count"><span id="br-count">' + r.count + ' shown</span> of ' + DB.brands.length + ' · ' + DB.brands.filter(function (b) { return b.on; }).length + ' active</div>' +
-    '<div class="alert alert-info m-foot">Edit inline. Untick Active to hide a brand from dropdowns. A brand used in BOM templates or saved quotes cannot be deleted - deactivate it.</div></div>';
+    '</div>';
 }
 /* Esc in the Master Table search boxes clears the search (the first Esc empties it; with nothing typed Esc keeps its usual meaning) */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', function (e) {
