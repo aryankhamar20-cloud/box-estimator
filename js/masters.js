@@ -1386,7 +1386,7 @@ function _kitNames(k) {
 }
 function kitsButtonHtml() {
   if (!_kitsOn() || !_userCan('edit_masters')) return '';
-  return '<button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOM templates that go into a quote together">Kits</button>';
+  return '<button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOMs that go into a quote together">Kits</button>';
 }
 var kitSearch = '';
 /* BOM Manager / Kit Manager: start a new quote with this box or kit already in it */
