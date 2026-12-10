@@ -61,7 +61,7 @@
 
   function decorate(scope) {
     if (!root.document) return 0;
-    var made = 0, page = currentPage();
+    var made = 0, page = currentPage(), todo = [];   // read everything first, add the buttons after: one add per read made the browser restyle the whole page each time (5 s on a quote with a few BOMs)
     var list = (scope && scope.querySelectorAll) ? scope.querySelectorAll(LABELS) : [];
     if (scope && scope.matches && scope.matches(LABELS)) { list = [scope].concat([].slice.call(list)); }
     for (var i = 0; i < list.length; i++) {
@@ -75,6 +75,10 @@
       if (!label || label.length > 80) continue;
       var tip = lookup(explicit != null ? explicit : label, page, noCostRole());
       if (!tip) continue;
+      todo.push([el, label, tip]);
+    }
+    for (var j = 0; j < todo.length; j++) {
+      el = todo[j][0]; label = todo[j][1]; tip = todo[j][2];
       var b = root.document.createElement('button');
       b.type = 'button'; b.className = 'o_info_btn'; b.setAttribute('aria-label', 'About ' + label); b.setAttribute('aria-expanded', 'false');
       b.setAttribute('data-tip', tip);

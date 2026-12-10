@@ -4053,8 +4053,6 @@ function custPickerHTML() {
     + '</div>'
     + '<div class="tx-xs tx-m mt2 s1-cust-link" id="s1-cust-link" aria-live="polite">' + esc(_custLinkText()) + '</div>'
     + '</div>'
-    + (_userCan('view_cost') ? '<div class="s1-start-mg"><label class="form-label mb2" for="s1-margin">Margin % (on cost)</label>'
-      + '<input type="number" id="s1-margin" min="0" max="100" step="any" value="' + Safe.num(BLD.margin, 0) + '" onchange="setQuoteMargin(this.value)"></div>' : '')
     + '</div>';
 }
 
@@ -4306,13 +4304,13 @@ function rStep1(){
   return '<div class="s1-grid">'+
     '<div>'+
       custPickerHTML()+
+      tmplSBar+
       (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
-            tmplSBar+
       cardsHtml+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
       '<div class="s1-tip">'+
-        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?' and set one margin for the quote,':'')+' then check each in Step 2.'+
+        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?' and change the margin in the quote summary,':'')+' then check each in Step 2.'+
       '</div>'+
     '</div>'+
   '</div>';
