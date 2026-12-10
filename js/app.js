@@ -2243,7 +2243,7 @@ function rQuotes() {
   (list.length===0 && _loadFailed() ? _loadFailed() : list.length===0 ?
     '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">'+(onlyVoid?'No active quotes':f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
-      (onlyVoid?'<div class="o_nocontent_help">'+Safe.num(voidCount,0)+' void quote'+(voidCount!==1?'s are':' is')+' hidden.</div>':_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':(f!=='all'||qDue)?'<div class="o_nocontent_help">No quote has this stage or date.</div>':'<div class="o_nocontent_help">Quotes you save will show up here.</div>')+
+      (onlyVoid?'<div class="o_nocontent_help">'+Safe.num(voidCount,0)+' void quote'+(voidCount!==1?'s are':' is')+' hidden.</div>':_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':(f!=='all'||qDue)?'<div class="o_nocontent_help">No quote has this status or date.</div>':'<div class="o_nocontent_help">Quotes you save will show up here.</div>')+
       '<div class="flex g2 jc mt3">'+(onlyVoid?'<button type="button" class="btn btn-secondary" onclick="qShowVoid=true;qPage=0;go(\'quotes\')">Show void quotes</button>':(f!=='all'||_qs||qDue)?'<button type="button" class="btn btn-secondary" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';qPage=0;go(\'quotes\')">Clear filters</button>':
       '<button type="button" class="btn btn-secondary" onclick="newQuote()">'+svgIcon('plus',14)+'New quote</button>')+'</div>'+
     '</div>' :
@@ -2797,7 +2797,7 @@ function rPurchase() {
         '</tbody>'+
       '</table></div>'+
     '</div>';
-  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div><div class="o_nocontent_help">Nothing fits the search or stage you chose.</div>'+
+  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div><div class="o_nocontent_help">Nothing fits the search or status you chose.</div>'+
     '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
 
   if (purFromQuote && _ps !== purFromQuote) purFromQuote = '';      // the search was changed by hand: the note ends
@@ -5398,7 +5398,7 @@ function _quoteRecordBar(q) {
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
     ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
   var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
-    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Stage: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
+    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Status: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
     : '<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: '+esc(stLabel(q.status))+'</span>';
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
