@@ -2756,14 +2756,14 @@ function rPurchase() {
       '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
       (canAdmin&&!pur.void?'<div class="tx-sm tx-m pur-hint" style="padding:8px 12px">Type the quantity in the Received box; it saves when you leave the box. Receive all marks a line, or the whole order, as fully received. Vendor and Note print on the product order.</div>':'')+
       '<table class="mod-table cards pur-items o_list_table">'+
-        '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
+        '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col" class="pur-th-sp">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
         '<tbody>'+items.map(function(it,ii){
           var done = +(it.rcvd||0)>=(+(it.qty)||1);
           var rate = +(it.pRate||it.rate)||0;
           var unit = String(it.unit || unitOf(it.pid) || '');
           return '<tr class="cr'+(done?' row-done':'')+'">'+
             '<td class="td-c tx-m tx-xs cr-n">'+(ii+1)+'</td>'+
-            '<td class="cr-it"><div class="fw6">'+esc(_purItemName(it))+'</div>'+_purVendorNote(pur, it, ii, canAdmin)+'</td>'+
+            '<td class="cr-it"><div class="fw6 pur-name">'+esc(_purItemName(it))+(_purItemSpec(it)?'<div class="tx-xs tx-m fw4 pur-sp-in">'+esc(_purItemSpec(it))+'</div>':'')+'</div>'+_purVendorNote(pur, it, ii, canAdmin)+'</td>'+
             '<td class="tx-sm cr-br">'+esc(_purItemBrand(it))+'</td>'+
             '<td class="tx-xs tx-m cr-sp">'+esc(_purItemSpec(it)||'—')+'</td>'+
             '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+(unit?' <span class="tx-xs tx-m fw4">'+esc(unit)+'</span>':'')+'</td>'+
