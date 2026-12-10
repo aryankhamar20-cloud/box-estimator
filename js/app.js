@@ -3934,7 +3934,7 @@ function bomTabsHtml(){
       (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">'+svgIcon('x',14)+'</button>':'')+
     '</div>';
   }).join('')+
-  '<button type="button" class="bom-tab-add" onclick="addBOM()">+ Add BOM</button>';
+  '<button type="button" class="bom-tab-add" onclick="addBOM()">'+svgIcon('plus',14)+' Add BOM</button>';
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -4184,8 +4184,8 @@ function custEdit() {
   }).join('');
   box.innerHTML = Safe.raw('<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="200" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" onkeydown="custKey(event)">'
     + '<datalist id="b-cust-dl">' + opts + '</datalist>'
-    + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
-    + '<button type="button" class="btn btn-primary" onclick="_rebuildHere()">Done</button>');
+    + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">' + svgIcon('plus', 15) + ' Add customer</button>'
+    + '<button type="button" class="btn btn-secondary" onclick="_rebuildHere()">Done</button>');
   var i = document.getElementById('b-cust'); if (i && i.focus) i.focus();
 }
 function custKey(e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _rebuildHere(); } }
@@ -4193,9 +4193,9 @@ function custKey(e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDe
 function marginLine(sfx) {      /* sfx: the second copy on the same page (Pricing section) needs its own ids */
   sfx = sfx || '';
   var own = (BLD.boms || []).some(function (b) { return numOr(b.margin, null) !== null || (b.items || []).some(function (it) { return numOr(it.mr, null) !== null; }); });
-  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box' + sfx + '"><b id="mg-val' + sfx + '">' + Safe.num(_quoteMgnShown(calcAllBoms()), 0) + '%</b> '
+  return '<div class="mg-line"><span class="tx-m">Margin % (on cost)</span><span id="mg-box' + sfx + '"><b id="mg-val' + sfx + '">' + Safe.num(_quoteMgnShown(calcAllBoms()), 0) + '%</b> ' + (own ? '<span class="tx-xs tx-m" title="Average: BOMs or products have different margins">avg</span> ' : '')
     + '<button type="button" class="btn btn-secondary btn-sm" data-s="' + sfx + '" onclick="marginEdit(this.dataset.s)">Change</button></span></div>'
-    + (own ? '<div class="tx-xs tx-m">Boxes or products have different margins, so this is their average. Change sets one margin for all.</div>' : '');
+
 }
 /* "+ New customer": the normal add-customer dialog. When it saves, the customer comes back into this estimate instead of the Customers page. */
 var _custWizTok = null;
@@ -4400,7 +4400,7 @@ function focusZeroRate() {
   if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
 }
 function _bomStateBadge(miss, n) {
-  return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">&#9888; ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">&#10003; Ready</span>' : '');
+  return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">' + svgIcon('alert', 13) + ' ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">' + svgIcon('check', 13) + ' Ready</span>' : '');
 }
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
@@ -4408,11 +4408,11 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     return '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
       (DB.boms.some(function(t){return t._active!==false;})
-        ? '<div class="o_nocontent_help">Go back to <b>Step 1</b> to add a BOM template,<br>or add an empty BOM and fill it row by row.</div>'
-        : '<div class="o_nocontent_help">There are no BOM templates yet,<br>so add an empty BOM and fill it row by row.</div>')+
+        ? '<div class="o_nocontent_help">Add a BOM template in Step 1, or add an empty BOM.</div>'
+        : '<div class="o_nocontent_help">There are no BOM templates yet. Add an empty BOM.</div>')+
       '<div class="flex g2 jc mt3">'+
-        (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">&#x2190; Select Templates</button>':'')+
-        '<button type="button" onclick="addBOM()" class="btn btn-secondary">+ Add empty BOM</button>'+
+        (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Select templates</button>':'')+
+        '<button type="button" onclick="addBOM()" class="btn btn-secondary">'+svgIcon('plus',15)+' Add empty BOM</button>'+
       '</div>'+
     '</div>';
   }
@@ -4510,7 +4510,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">Qty</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from Product Manager (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -4522,12 +4522,12 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
             '</tr></thead>'+
             '<tbody id="bom-tb">'+rowsHtml+'</tbody>'+
           '</table></div>'+
-          '<button type="button" class="add-row-btn" onclick="addRow()">\uff0b Add Row</button>'
+          '<button type="button" class="add-row-btn" onclick="addRow()">'+svgIcon('plus',15)+' Add row</button>'
         :
           '<div class="o_view_nocontent o_view_nocontent_inline">'+
             '<div class="o_view_nocontent_title">Empty BOM</div>'+
-            '<div class="o_nocontent_help">Add rows manually or go back to Step 1 to load a template</div>'+
-            '<button type="button" class="btn btn-secondary mt3" onclick="addRow()">+ Add Row</button>'+
+            '<div class="o_nocontent_help">Add the first row of this BOM.</div>'+
+            '<button type="button" class="btn btn-secondary mt3" onclick="addRow()">'+svgIcon('plus',15)+' Add row</button>'+
           '</div>'
         )+
       '</div>'+
@@ -4539,11 +4539,10 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs, before freight and GST)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
       '<div class="sum-row tx-sm"><span class="tx-m" id="gst-c-lbl">GST @ '+Safe.num(bldGstRate(),0)+'%</span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
-      '<div class="tx-xs tx-m mt1">Includes freight, other charges, discount and round-off from Pricing &amp; Terms.</div>'+
-      (_userCan('view_cost')?marginLine():'')+
+            (_userCan('view_cost')?marginLine():'')+
       '<div id="rbreak">'+rBreak(_allRows)+'</div>'+
     '<div class="step-foot">'+
-      '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">\u2190 Back</button>'+
+      '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Back</button>'+
       '<span class="step-foot-grp">'+
         '<button type="button" class="btn btn-secondary" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
       '</span>'+
@@ -4561,14 +4560,14 @@ function gstLabel() { return 'Add GST @ ' + bldGstRate() + '%'; }
 /* Text under the GST checkbox. The rate is FROZEN on the quote when it is saved; if the company rate is different now, say so (QA 1, Q1-6). */
 function gstNoteText() {
   var saved = bldGstRate(), co = coGstRate();
-  var base = BLD.gst ? 'GST is calculated once on the taxable amount (BOMs + freight + other − discount).' : 'GST is OFF: prices are ex-GST and the quote prints without a GST line. Tick to add.';
-  return base + (saved !== co ? ' GST ' + saved + '% (saved). Company rate is now ' + co + '%.' : ' GST rate ' + saved + '% (set in App Settings).');
+  return saved !== co ? 'GST ' + saved + '% (saved). Company rate is now ' + co + '%.' : 'GST rate ' + saved + '%.';
 }
 /* Writes the note and, when the saved rate differs from the company rate, a [Use xx%] button after it (DOM only, text never markup). */
 function _gstRateNote() {
   var el = document.getElementById('s3-gst-note'); if (!el) return;
   el.textContent = gstNoteText();
   var co = coGstRate();
+  el.hidden = bldGstRate() === co;      // the note is only shown when the saved rate differs from today's company rate
   if (bldGstRate() === co || _serverMode()) return;
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'btn btn-secondary'; b.id = 's3-gst-use'; b.style.marginLeft = '8px';
@@ -4654,7 +4653,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
               '<label for="s3-gst" id="s3-gst-lbl">'+esc(gstLabel())+'</label>'+
               '<span class="mono fw6 text-primary mh-auto" id="s3-sg">'+(BLD.gst?'\u20b9'+fmtm(T.gst):'not added')+'</span>'+
             '</div>'+
-            '<div class="tx-xs tx-m mt1" id="s3-gst-note">'+esc(gstNoteText())+'</div>'+
+            '<div class="tx-xs tx-m mt1" id="s3-gst-note"'+(bldGstRate()===coGstRate()?' hidden':'')+'>'+esc(gstNoteText())+'</div>'+
           '</div>'+
         '</div>'+
       '</div>';
@@ -4743,7 +4742,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</div>'+
         (_hasCostUI()?'<div class="mt3"><button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from Product Manager">'+svgIcon('refresh')+'Refresh prices</button></div>':'')+
         '<div class="step-foot">'+
-          '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
+          '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">'+svgIcon('arrowl',15)+' Configure BOM</button>'+
           '<span class="step-foot-grp">'+
             '<button type="button" class="btn btn-secondary" onclick="stepNext(3)">Next</button>'+
           '</span>'+
@@ -4829,7 +4828,7 @@ function rStep4() {
     var multi = bs.bomQty > 1;
     var header =
       '<div class="s4-bom-hdr'+(bi?' mt4':'')+'">'+
-        '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="badge badge-primary">\u00d7 '+Safe.num(bs.bomQty,1)+' boxes</span>':'')+'</div>'+
+        '<div class="fw6">'+(bi+1)+'. '+esc(bs.bom.name)+(multi?' <span class="badge badge-primary">\u00d7 '+Safe.num(bs.bomQty,1)+'</span>':'')+'</div>'+
         '<div class="mono tx-sm tx-m">'+Safe.num(bs.bom.items.length,0)+(bs.bom.items.length===1?' item':' items')+
           ' \u00b7 '+(multi?'\u20b9'+fmtm(bs.unitSell)+' \u00d7 '+Safe.num(bs.bomQty,1)+' = ':'')+'<b class="text-success">\u20b9'+fmtm(bs.sell)+'</b></div>'+
       '</div>';
@@ -4906,7 +4905,7 @@ function rStep4() {
       '</div>'+
     '</div>'+
     '<div class="step-foot step-foot-card">'+
-      '<button type="button" class="btn btn-secondary" onclick="BLD.step=3;go(\'build\')">\u2190 Pricing &amp; Terms</button>'+
+      '<button type="button" class="btn btn-secondary" onclick="BLD.step=3;go(\'build\')">'+svgIcon('arrowl',15)+' Pricing &amp; Terms</button>'+
       (_userCan('quote')?'<span class="step-foot-grp"><button type="button" class="btn btn-secondary" onclick="printWithBOMSelector()">'+svgIcon('print')+'Print / PDF</button>'+
       '<button type="button" class="btn '+(BLD.step===4?'btn-primary':'btn-secondary')+'" onclick="saveQuote()">'+svgIcon('save')+'Save quote</button></span>':'')+
     '</div>'+
@@ -4958,6 +4957,7 @@ function rBuild() {
   var miss=rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var STEPS=['Select Template','Configure BOM','Pricing & Terms','Review'];
   /* one scroll (owner): the four steps are sections of one page; BLD.step only says which one to bring into view */
+  if(typeof document!=='undefined'&&document.getElementById&&!document.getElementById('wiz-body')) rBuild.lastStep=1;
   if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ _wzGo(s); },0); }
   setTimeout(_wzWatch,0);
   var hasItems=(BLD.boms||[]).some(function(b){return (b.items||[]).length>0;});
@@ -5113,8 +5113,7 @@ function updSum() {
   setT('s3-sf', R(T.payable));
   var rbox = document.getElementById('rbreak');
   if (rbox) {
-    var act = all.bomSummaries[BLD.activeBom] || all.bomSummaries[0];
-    rbox.innerHTML = Safe.html`${Safe.raw(rBreak(act ? act.rows : []))}`;      /* rBreak escapes every name it prints */
+    rbox.innerHTML = Safe.html`${Safe.raw(rBreak(all.bomSummaries.flatMap(function (bs) { return bs.rows || []; })))}`;      /* all BOMs, as the first draw; rBreak escapes every name it prints */
   }
 }
 
@@ -5331,7 +5330,7 @@ function _quoteViewHtml(q) {
   var rows = qv.boms.map(function(b, i) {
     var L = T.lines && T.lines[i]; if (!L) return '';
     return '<tr><td class="td-c tx-m tx-xs">'+(i+1)+'</td>'+
-      '<td><div class="fw6">'+esc(b.name)+'</div>'+(b.specs?'<div class="tx-xs tx-m">'+esc(b.specs)+'</div>':'')+'<div class="tx-xs tx-m">'+Safe.num((b.items||[]).length,0)+' components</div></td>'+
+      '<td><div class="fw6">'+esc(b.name)+'</div>'+(b.specs?'<div class="tx-xs tx-m">'+esc(b.specs)+'</div>':'')+'<div class="tx-xs tx-m">'+Safe.num((b.items||[]).length,0)+((b.items||[]).length===1?' item':' items')+'</div></td>'+
       '<td class="td-c mono">'+Safe.num(L.qty,1)+'</td>'+
       '<td class="td-num">₹'+fmtm(L.unitSell)+'</td>'+
       '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
@@ -5406,7 +5405,7 @@ function _quoteRecordBar(q) {
   return '<div class="rec-bar"><button type="button" class="btn btn-secondary" onclick="closeMo();newQuote()">New</button>' +
     '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) + act('printQ(this.dataset.id)', 'Print / PDF') +
     '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">Quick actions</summary><div class="tb-exp-pop">' + menu + '</div></details>' + stage + '</div>' +
-    '<div class="rec-counts"><span>Boxes <b>'+Safe.num(boms.length,0)+'</b></span><span>Components <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
+    '<div class="rec-counts"><span>BOMs <b>'+Safe.num(boms.length,0)+'</b></span><span>Items <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
 }
 function recStage(id, value) {
   var pg = PAGE, q0 = _byId(DB.quotes, id);
@@ -5456,6 +5455,7 @@ function _openQuoteInBuilder(q){
     _origId:q.id, _cid:CURRENT_COMPANY_ID, _v:q._v};
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   _bldMarkClean();
+  rBuild.lastStep=null;      // show the step the quote opens on
   go('build');
 }
 
@@ -5740,7 +5740,7 @@ function _printSelectorOpen(view) {
       '<input type="checkbox" class="form-check-input" id="psel-' + i + '" checked>' +
       '<div class="grow">' +
         '<div class="fw6">' + esc(b.name) + esc(qtyTxt) + '</div>' +
-        '<div class="tx-sm tx-m">' + (b.items||[]).length + ((b.items||[]).length === 1 ? ' component' : ' components') +
+        '<div class="tx-sm tx-m">' + (b.items||[]).length + ((b.items||[]).length === 1 ? ' item' : ' items') +
           (b.specs ? ' \xb7 ' + esc(b.specs) : '') + '</div>' +
       '</div>' +
       '<span class="mono fw6 text-success shrink">\u20b9' + fmtm(L.amount) + '</span>' +
@@ -5750,33 +5750,33 @@ function _printSelectorOpen(view) {
   var body =
     _profileGapLine() +
     '<div class="mb4"' + (n === 1 ? ' hidden' : '') + '>' +
-      '<div class="dlg-step">Step 1 \u2014 Select boxes to include</div>' +
+      '<div class="dlg-step">Step 1 \u2014 Select BOMs to include</div>' +
       '<div class="flex col g2">' + bomRows + '</div>' +
       '<div class="flex g2 mt2">' +
         '<button type="button" class="btn btn-secondary" onclick="pSelAll(true)">Select all</button>' +
         '<button type="button" class="btn btn-secondary" onclick="pSelAll(false)">None</button>' +
       '</div>' +
-      '<div class="tx-xs tx-m mt2">Printing the saved quote ' + esc(view.qno) + ' \u2014 NET PAYABLE \u20b9' + fmtm(T.payable) + ' when every BOM is selected.</div>' +
+      '<div class="tx-sm tx-m mt2">All BOMs of ' + esc(view.qno) + ': NET PAYABLE \u20b9' + fmtm(T.payable) + '</div>' +
     '</div>' +
     (n === 1 ? '' : '<div class="dv"></div>') +
     '<div>' +
-      '<div class="dlg-step">' + (n === 1 ? '' : 'Step 2 \u2014 ') + 'Print Content</div>' +
+      '<div class="dlg-step">' + (n === 1 ? '' : 'Step 2 \u2014 ') + 'Print content</div>' +
       '<div class="flex col g2">' +
         '<label class="opt-card">' +
           '<input type="radio" class="form-check-input" name="pmode" value="summary" checked>' +
           '<div>' +
-            '<div class="fw6">Summary Only (Recommended)</div>' +
+            '<div class="fw6">Summary only (recommended)</div>' +
             '<div class="tx-sm tx-m">' +
-              'Quotation with BOM name, qty, unit rate and amount, then freight, discount, GST, round-off and NET PAYABLE.' +
+              'One line per BOM, then charges, GST and NET PAYABLE' +
             '</div>' +
           '</div>' +
         '</label>' +
         '<label class="opt-card">' +
           '<input type="radio" class="form-check-input" name="pmode" value="detail">' +
           '<div>' +
-            '<div class="fw6">Summary + BOM Component Detail</div>' +
+            '<div class="fw6">Summary with BOM items</div>' +
             '<div class="tx-sm tx-m">' +
-              'Adds an annexure page that lists every component of each box with brand, qty and selling rate. Cost price and margin are never printed.' +
+              'Adds a page with the items of each BOM: brand and quantity' +
             '</div>' +
           '</div>' +
         '</label>' +
@@ -5807,7 +5807,7 @@ function _doPrint(n) {
     cb = document.getElementById('psel-' + i);
     if (cb && cb.checked) sel.push(i);
   }
-  if (!sel.length) { toast(' Please select at least one BOM to print'); return; }
+  if (!sel.length) { toast('Select at least one BOM to print'); return; }
   var modeEl = document.querySelector('[name="pmode"]:checked');
   var detail = !!(modeEl && modeEl.value === 'detail');
   var view = _printCtx;
