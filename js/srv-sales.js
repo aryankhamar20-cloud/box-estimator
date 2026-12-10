@@ -441,6 +441,7 @@
     var reprice = !!(BLD._reprice && canCost() && !wasNew);
     return Store.guard('save-quote', function () {
       var so = { expectedUpdatedAt: expected }; if (reprice) so.reprice = true;
+      var rev = wasNew ? BLD._revOf : null;                       // New version: remembered before the saved record replaces the wizard
       return Store.save('quotes', rec, so).then(function (raw) {
         var warnings = raw._warnings || [];
         var q = SS.putQuote(raw);
@@ -450,7 +451,9 @@
         if (typeof _bldMarkClean === 'function') _bldMarkClean();
         autoSaveClear();
         _updateCounts();
-        toast(q.qno + ' saved — ₹' + fmtm(q.totals.payable), 'success');
+        if (rev && typeof _revLink === 'function') _revLink(q, rev);
+        var saved = q.qno + ' saved — ₹' + fmtm(q.totals.payable);
+        if (typeof _savedToast === 'function') _savedToast(q, saved); else toast(saved, 'success');
         if (shown !== null && Math.abs(shown - q.totals.payable) > 0.004 && !canCost()) toast('Total recalculated by the server: ₹' + fmtm(q.totals.payable), 5000, 'info');
         var wl = warnings.filter(function (w) { return w && (w.code === 'no_price' || w.code === 'zero_price') && w.text; });
         if (wl.length) toast(wl[0].text + (wl.length > 1 ? ' (' + (wl.length - 1) + ' more row' + (wl.length === 2 ? '' : 's') + ')' : ''), 6000, 'warning');        /* the database's own wording */

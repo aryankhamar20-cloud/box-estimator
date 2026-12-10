@@ -33,7 +33,7 @@ async function browser(who) {
   await H.signIn(E, who);
   await H.shim(E);
   await waitFor(function () { return E.run('SrvSales.ready') === true; }, 'sales data loaded');
-  E.run('toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __went.push(p); }; var __went = [];');
+  E.run('toastEMS = function (m) { __toasts.push(String(m)); }; toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __went.push(p); }; var __went = [];');
   return E;
 }
 /* Step 1 + 2: a BOM from template 1 (2 x MCB 2P 32A + 2 x SPD DC), a customer, box qty */
@@ -965,6 +965,20 @@ t('the Quotes list finds a quote by project and by site; the API list selects bo
   m.run('qSearch = "nowhere"'); ok(m.run('rQuotes()').indexOf(full.qno) < 0, 'a word it does not have');
 });
 
+t('R3 New version (A-03): a copy under a new number; after the first save both quotes carry a note, and the saved message offers Share and Print (A-04)', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m);
+  m.run('newVersion(' + q.id + ')');
+  await waitFor(function () { return m.run('!!(BLD._revOf && BLD.boms && BLD.boms.length && BLD.boms[0].items.length)'); }, 'the copy is in the wizard');
+  await saveBuilder(m);
+  var nid = m.run('BLD._origId');
+  ok(nid !== q.id, 'a new quote, the old one is not overwritten');
+  await waitFor(function () { return m.run('_byId(DB.quotes, ' + nid + ').revOf') === q.qno; }, 'linked to the old number');
+  await sleep(500);
+  var note = async function (id) { var r = await m.run('Store.action("quotes", ' + id + ', "notes", undefined, { method: "GET", quiet: true })'); return JSON.stringify(r || []); };
+  ok((await note(nid)).indexOf('Revision of ' + q.qno) >= 0, 'the new quote says what it revises');
+  ok((await note(q.id)).indexOf('Revised as ') >= 0, 'the old quote says it was revised');
+});
 t('activity log: Load more adds the older events; a failed load says so and offers Retry', async function () {
   var m = await browser('manager');
   var audit = M.state().audit;

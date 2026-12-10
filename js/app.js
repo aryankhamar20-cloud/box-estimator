@@ -5366,7 +5366,7 @@ function _showQuoteView(q) {
 function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
-  var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') +
+  var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') + act('closeMo();newVersion(this.dataset.id)', 'New version') +
     act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
     ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
     ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
@@ -7517,6 +7517,14 @@ function cloneQuote(qid) {
   if (!q) return;
   if (_serverMode()) { newQuote(false, function(){ SrvSales.openFresh(qid, function(fq){ _cloneInto(fq); }); }); return; }
   newQuote(false, function(){ _cloneInto(q); });     // fresh number, today's date, nothing carried over except the content
+}
+/* A-03: a New version is a clone that remembers the quote it revises; the two get their notes after the first save */
+function newVersion(qid) {
+  var q = _byId(DB.quotes, qid);
+  if (!q) return;
+  var rev = { id: q.id, qno: q.qno };
+  var done = function (src) { _cloneInto(src); BLD._revOf = rev; };
+  newQuote(false, function () { if (_serverMode()) SrvSales.openFresh(qid, done); else done(q); });
 }
 function _cloneInto(q) {
   _draftChecked = true;      // a Clone or Edit started the wizard: the old-draft question is not asked over it (it is asked on a plain start)
