@@ -43,7 +43,7 @@ function _pricedText(n) { n = +n || 0; return n + ' ' + _pluralN(n, 'product', '
 /* the Documents and Pricelist tabs: say when the change is kept */
 function _custSaveNote(kind) {
   var t = kind === 'docs-srv' ? 'Documents and pricelists are saved as soon as you add them.'
-    : kind === 'docs-local' ? 'Documents are kept when you press Save changes.'
+    : kind === 'docs-local' ? 'Documents are kept when you press ' + (_cw && !_cw.id ? 'Add customer.' : 'Save changes.')
     : 'Pricelist changes are saved as soon as you press Assign or Unassign.';
   return '<div class="tx-sm tx-m cust-savenote" style="margin:0 0 8px">' + Safe.esc(t) + '</div>';
 }
@@ -141,7 +141,7 @@ function _starsHtml(rating) {
 /* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
 function _custActs(c) {
-  var acts = c.archived ? [] : [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'Quote' }];      // an archived (hidden) customer gets no new quote: restore first
+  var acts = c.archived ? [] : [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'New quote' }];      // an archived (hidden) customer gets no new quote: restore first
   if (!_srvCust()) {
     acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
     acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'text-danger' });
@@ -175,9 +175,9 @@ function _custRows() {
       '<td class="td-actions cc-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(c.id, _custActs(c), 'Actions for ' + c.name)) + '</td></tr>';
   }).join('');
   if (!html && _srvCust() && SrvCustomers.status() === 'loading') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="status"><div class="empty-title">Loading customers...</div></div></td></tr>'), count: 0 };
-  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-primary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
+  if (!html && _srvCust() && SrvCustomers.status() === 'error') return { html: Safe.raw('<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty" role="alert"><div class="empty-title">The customers could not be loaded</div><div class="tx-sm tx-m mt2">' + Safe.esc(Store.messageFor(SrvCustomers.error())) + '</div><button class="btn btn-secondary mt2" onclick="custReload()">Try again</button></div></td></tr>'), count: 0 };
   return { html: Safe.raw(html || '<tr class="empty-row"><td colspan="' + _custCs() + '" style="padding:0"><div class="empty"><div class="empty-title">' + (custSearch || custTypeFilter ? 'No matching customers' : 'No customers yet') + '</div>' +
-    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<div class="tx-sm tx-m mt2">Use Add customer (top right) to create the first one.</div>') + '</div></td></tr>'), count: list.length };
+    (custSearch || custTypeFilter ? '<button class="btn btn-secondary mt2" onclick="custSearch=\'\';custTypeFilter=\'\';go(\'customers\')">Clear filters</button>' : '<button type="button" class="btn btn-secondary mt2" onclick="openAddCustomer()">' + _ico('plus') + 'Add customer</button>') + '</div></td></tr>'), count: list.length };
 }
 /* sortable header (button in th + aria-sort); Rating starts with the best customers first */
 function _custTh(col, label, cls) {
@@ -214,7 +214,7 @@ function rCustomers() {
     (_fhas(custTypeFilter, '_nophone') ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
   var sortBox = '<label class="lh-f only-phone">Sort by<select aria-label="Sort by" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select></label>';
   var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Include archived</label>';
-  var toolbar = lhTools('<input id="cust-search" type="search" class="lh-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, state, GSTIN, type…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" onkeydown="custSearchKey(event,this)" style="width:100%" autocomplete="off" spellcheck="false">' +
+  var toolbar = lhTools('<input id="cust-search" type="search" class="lh-search" aria-label="Search customers" placeholder="Search customers…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" onkeydown="custSearchKey(event,this)" style="width:100%" autocomplete="off" spellcheck="false">' +
     lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
     lhWarn([{ label: 'No phone number', n: noPhone, on: _fhas(custTypeFilter, '_nophone'), code: "custToggleNoPhone()" }]));
   var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
@@ -423,7 +423,7 @@ function openAddCustomer(existing) {
   _cw = existing ? JSON.parse(JSON.stringify(existing)) : { id: '', name: '', firm: '', phone: '', email: '', city: '', address: '', gstin: '', country: 'India', documents: [], tags: [] };
   if (!_cw.documents) _cw.documents = [];
   _cwTab = 0;
-  openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'New customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer' });
+  openDlg(existing ? (_cwRO ? 'View customer - ' : 'Edit customer - ') + existing.name : 'Add customer', _custPage(0), _cwRO ? null : saveCustomerForm, { ok: existing ? 'Save changes' : 'Add customer' });
   if (typeof setMoSize === 'function') setMoSize('record');      // a record page: the whole screen
   _custAfterRender();
   if (!_cwRO) setTimeout(function () { var e = document.getElementById('c-name'); if (e && e.focus && !(document.activeElement && document.activeElement.id === 'c-name')) e.focus(); }, 180);      // the cursor starts in the Name box
@@ -744,7 +744,7 @@ function custQuotes(id) {
   var list = SU.customerQuotes(DB, c);
   drillList('Quotes of ' + c.name, [['Quote'], ['Project'], ['Date'], ['Status'], ['Total ₹', 1]], list.map(function (q) {
     return { id: q.id, open: 'openQuote', cells: ['<span class="mono fw6 text-primary">' + Safe.esc(q.qno || q.id) + '</span>', Safe.esc(q.project || q.title || '—'), Safe.esc(q.date ? fmtDate(q.date) : '—'),
-      (typeof stBadge === 'function' ? stBadge('quote', q.status) : Safe.esc(q.status || '')), '₹' + fmt(SalesUtils.quotePayable(q))] };
+      (typeof stBadge === 'function' ? stBadge('quote', q.status) : Safe.esc(q.status || '')), '₹' + fmtm(SalesUtils.quotePayable(q))] };
   }), 'This customer has no quotes yet.');
 }
 /* "New quote for this customer" */
@@ -777,7 +777,7 @@ function deleteCustomer(id) { if (_srvCust()) { archiveCustomer(id); return; } i
     var names = qs.slice(0, 5).map(function (q) { return q.qno || q.id; }).join(', ') + (qs.length > 5 ? ' +' + (qs.length - 5) + ' more' : '');
     window._archCust = id;
     openDlg('Cannot delete customer',
-      '<div class="alert alert-info"><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
+      '<div class="alert alert-info"><div><b>' + Safe.esc(c.name) + '</b> has ' + qs.length + ' quote' + (qs.length > 1 ? 's' : '') + ' (' + Safe.esc(names) + '), so the customer cannot be deleted.</div></div><p style="margin-top:10px">You can <b>archive</b> the customer instead: it is hidden from the list and pickers, and the quotes stay linked.</p>',
       function () {
         var x = DB.customers.find(function (y) { return _same(y.id, window._archCust); });
         if (x && commit(function () { x.archived = true; }, function () { delete x.archived; }, 'the archive')) { closeMo(); go('customers'); toast('Customer archived'); }
