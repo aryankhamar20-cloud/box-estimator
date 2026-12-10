@@ -1502,6 +1502,27 @@ function kitToggle(id) {
   _kitPut(k, k.name, k.items || [], show, function () { _kitsAfter(); toast((show ? 'Kit shown: ' : 'Kit hidden: ') + nm); });
 }
 /* New Quote, step 1: the kits as cards; one click adds every BOM of the kit */
+/* step 1: a click on a kit shows the BOMs inside it (kept open across redraws) */
+var _s1KitOpen = Object.create(null);
+function s1KitToggle(id) {
+  var rows = document.querySelectorAll('.s1-kit'), i;
+  for (i = 0; i < rows.length; i++) {
+    if (rows[i].getAttribute('data-kit') !== String(id)) continue;
+    var sub = rows[i].querySelector('.s1-kit-boms'), b = rows[i].querySelector('.s1-kit-tog'); if (!sub || !b) return;
+    var open = sub.hidden; _s1KitOpen[id] = open; sub.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  }
+}
+function _s1KitBomsHtml(k) {
+  var cost = _userCan('view_cost');
+  return (k.items || []).map(function (it) {
+    var t = gBom(String(it.template_id)), qty = Math.max(1, Math.round(+it.qty) || 1);
+    if (!t) return '<div class="s1-kit-bom"><span class="tx-m">removed BOM</span></div>';
+    return '<div class="s1-kit-bom"><span class="s1-kb-n"><span class="fw6">' + Safe.esc(t.n) + '</span><span class="tx-xs tx-m">' + Safe.esc([t.cat, t.specs].filter(Boolean).join(' · ')) + '</span></span>' +
+      '<span class="tx-sm tx-m">Qty ' + Safe.num(qty, 0) + '</span><span class="tx-sm tx-m">' + Safe.num((t.items || []).length, 0) + ' items</span>' +
+      (cost ? '<span class="tx-sm fw6 s1-kb-c">₹' + fmtm(tmplCost(t) * qty) + '</span>' : '') +
+      '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(t.id) + '" onclick="s1Preview(this.dataset.id)">Preview</button></div>';
+  }).join('');
+}
 function kitsStep1Html() {
   var on = _kitsOn(), can = _userCan('edit_masters'), list = on ? _kitList(false) : [];
   var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).toLowerCase() : '';
@@ -1513,8 +1534,9 @@ function kitsStep1Html() {
     '<span class="tx-xs tx-m">' + list.length + ' kit' + (list.length === 1 ? '' : 's') + '</span>' +
     (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">' + svgIcon('plus', 15) + '<span>New kit</span></button>' : '') + '</div>' + '<div class="s1-sec" data-sec="kits"' + (typeof _s1TogHtml === 'function' && !open ? ' hidden' : '') + '><div class="s1-kits">' +
     shown.map(function (k) {
-      return '<div class="o_card s1-kit"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">' + svgIcon('plus', 15) + '<span>Add kit</span></button></div>';
+      var kopen = !!_s1KitOpen[k.id];
+      return '<div class="o_card s1-kit" data-kit="' + Safe.esc(k.id) + '"><button type="button" class="s1-tog s1-kit-tog fw6" data-id="' + Safe.esc(k.id) + '" aria-expanded="' + kopen + '" onclick="s1KitToggle(this.dataset.id)">' + svgIcon('chevron', 14) + '<span>' + Safe.esc(k.name) + '</span></button><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">' + svgIcon('plus', 15) + '<span>Add kit</span></button><div class="s1-kit-boms"' + (kopen ? '' : ' hidden') + '>' + _s1KitBomsHtml(k) + '</div></div>';
     }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div></div>';
 }
 function kitAdd(id) {

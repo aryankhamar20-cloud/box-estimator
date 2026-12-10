@@ -156,7 +156,7 @@ function plRefresh() {
     '</div>';
   _plHeadRefresh(DB.products.length - priced);
   body.innerHTML = (_plView === 'list' && typeof bulkHost === 'function' ? bulkHost('pl') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
-    '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_fl(_plCat).join(', ')) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
+    '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_fl(_plCat).join(', ')) : '') + (list.length < DB.products.length ? ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span>' : '') + '</span>' +
     (_plView === 'pivot' ? '<label class="pl-fed"><input type="checkbox"' + (_plFed ? ' checked' : '') + ' onchange="plFed(this.checked)"> Only filled prices</label>' : '') +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span></div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
@@ -218,17 +218,57 @@ function plRowClick(e) {
   var b = tr.querySelector('.pl-hist'); if (b) prmProductOpen(b.dataset.hist);
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', plRowClick);
+/* "Used in": the BOMs that hold a product, and the kits that hold one of those BOMs */
+function _plUsage() {
+  var map = Object.create(null), kitsOf = Object.create(null);
+  (DB.kits || []).forEach(function (k) { if (k.is_active === false) return; (k.items || []).forEach(function (i) { var t = String(i.template_id); (kitsOf[t] || (kitsOf[t] = [])).push(k); }); });
+  (DB.boms || []).forEach(function (b) {
+    var seen = Object.create(null);
+    (b.items || []).forEach(function (it) {
+      var pid = String(it.pid || ''); if (!pid) return;
+      var u = map[pid] || (map[pid] = { boms: [], kits: [] });
+      if (!seen[pid]) {
+        seen[pid] = { t: b, qty: 0 }; u.boms.push(seen[pid]);
+        (kitsOf[String(b.id)] || []).forEach(function (k) { if (u.kits.indexOf(k) < 0) u.kits.push(k); });
+      }
+      seen[pid].qty += +it.qty || 0;
+    });
+  });
+  return map;
+}
+function _plCount(n, word) { return Safe.num(n, 0) + ' ' + word + (n === 1 ? '' : 's'); }
+function _plUsedHtml(u, p) {
+  if (!u) return '<span class="tx-xs tx-m">Not used</span>';
+  var kits = typeof _kitsOn === 'function' && _kitsOn();
+  return '<button type="button" class="link-btn pl-used" data-id="' + Safe.attr(p.id) + '" onclick="event.stopPropagation();plUsedIn(this.dataset.id)" title="' + Safe.attr('Show the BOMs and kits with ' + p.n) + '">' +
+    '<span>' + _plCount(u.boms.length, 'BOM') + '</span>' + (kits ? '<span>' + _plCount(u.kits.length, 'kit') + '</span>' : '') + '</button>';
+}
+function plUsedIn(pid) {
+  var p = gPr(pid), u = _plUsage()[String(pid)]; if (!p || !u) return;
+  var body = '<table class="o_list_table pl-used-t"><thead><tr><th scope="col">BOM</th><th scope="col" class="tx-r">Qty in one box</th></tr></thead><tbody>' +
+    u.boms.map(function (x) { return '<tr><td class="fw6">' + Safe.esc(x.t.n) + '</td><td class="tx-r">' + Safe.num(x.qty) + ' ' + Safe.esc(p.unit || 'Nos') + '</td></tr>'; }).join('') + '</tbody></table>';
+  if (typeof _kitsOn === 'function' && _kitsOn()) {
+    var own = u.boms.map(function (x) { return String(x.t.id); });
+    body += '<table class="o_list_table pl-used-t mt3"><thead><tr><th scope="col">Kit</th><th scope="col">BOMs in it with this product</th></tr></thead><tbody>' +
+      (u.kits.length ? u.kits.map(function (k) {
+        var names = (k.items || []).filter(function (i) { return own.indexOf(String(i.template_id)) >= 0; }).map(function (i) { var b = gBom(String(i.template_id)); return b ? b.n : ''; }).filter(Boolean);
+        return '<tr><td class="fw6">' + Safe.esc(k.name) + '</td><td>' + Safe.esc(names.join(', ')) + '</td></tr>';
+      }).join('') : '<tr><td colspan="2" class="tx-m">Not in any kit</td></tr>') + '</tbody></table>';
+  }
+  openMo('Used in: ' + p.n, body, null);
+}
 function _plListHtml(list, brand) {
   var brandName = brand ? (gB(brand) || {}).n : '';
   if (typeof lhGroupSort === 'function') list = lhGroupSort(list);
   var shownList = list.length > _plLimit ? list.slice(0, _plLimit) : list;
+  var use = _plUsage();
   var fq = _plCanPrm(), mayMark = typeof _userCan !== 'function' || _userCan('edit_masters');
   var rows = shownList.map(function (p, pi) {
     var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
     var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
       : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px" role="img" aria-label="average of ' + Safe.num(st.cnt) + ' brands" title="Average of ' + Safe.num(st.cnt) + ' brands">(' + Safe.num(st.cnt) + ')</span>' : '') + _plCheapLine(p.id) : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
-    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 8 : 10) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
+    return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 9 : 11) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       (typeof bulkRowCk === 'function' ? bulkRowCk('pl', p.id, p.n, 'pl-ck') : '') +
       '<td class="pl-nm">' + _plName(p) + (p.on === 0 ? ' <span class="badge badge-secondary tx-cap">hidden</span>' : '') + '</td>' +
       '<td class="pl-ct">' + Safe.raw(catTag(p.cat || '')) + '</td>'   /* REVIEW triaged: catTag() returns escaped markup */ +
@@ -237,13 +277,14 @@ function _plListHtml(list, brand) {
       '<td class="pl-pr">' + priceCell + '</td>' +
       (!brand ? '<td class="pl-mn" data-l="Min">' + (st ? '₹' + fmtm(st.min) : '—') + '</td><td class="pl-mx" data-l="Max">' + (st ? '₹' + fmtm(st.max) : '—') + '</td>' : '') +
       '<td class="pl-cv">' + _plCoverHtml(st, brand, p.id) + '</td>' +
+      '<td class="pl-use">' + _plUsedHtml(use[String(p.id)], p) + '</td>' +
       (fq ? '<td class="pl-fq td-c" data-l="Frequent"><input type="checkbox" class="form-check-input prm-freq"' + (p.price_volatile ? ' checked' : '') + (!mayMark || (_srv() && p.price_volatile === undefined) ? ' disabled' : '') + ' data-p="' + id + '" aria-label="' + Safe.esc('Frequent price: ' + p.n) + '" title="Price changes often: show it on the Dashboard" onchange="prmFreqSet(this)">' + (typeof _prmFreqNote === 'function' ? _prmFreqNote(p) : '') + '</td>' : '') +
       '<td class="pl-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices of ' + p.n, f: 'openAddProductMo' }].concat(mayMark ? [{ i: 'eye', l: (p.on === 0 ? 'Show ' : 'Hide ') + p.n, f: 'plToggleProd' }, { i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'text-danger' }] : []), 'Actions for ' + p.n)) +
         '<button type="button" class="btn btn-secondary btn-sm pl-edit-ph only-phone-i" data-id="' + id + '" onclick="event.stopPropagation();openAddProductMo(this.dataset.id)" aria-label="Edit prices of ' + Safe.attr(p.n) + '">Edit</button></td></tr>';          /* phone cards: one Edit button instead of a menu with one item (CSS hides .row-menu in .pl-ac on phone) */
   }).join('');
   return '<table class="o_list_table cards pl-list' + (brand ? ' pl-brand' : '') + '"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('pl') : '') +
     _plTh('n', 'Product') + _plTh('cat', 'Category') + '<th scope="col">Technical Specification</th><th scope="col">Unit</th>' +
-    _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹', 'tx-r') + (!brand ? _plTh('min', 'Min ₹', 'tx-r') + _plTh('max', 'Max ₹', 'tx-r') : '') + '<th scope="col">Coverage</th>' + (fq ? '<th scope="col" class="tx-c">Frequent</th>' : '') + '<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table>' + _plMoreHtml(shownList.length, list.length);
+    _plTh('price', brand ? 'Price (' + brandName + ')' : 'Avg ₹', 'tx-r') + (!brand ? _plTh('min', 'Min ₹', 'tx-r') + _plTh('max', 'Max ₹', 'tx-r') : '') + '<th scope="col">Coverage</th><th scope="col">Used in</th>' + (fq ? '<th scope="col" class="tx-c">Frequent</th>' : '') + '<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + '</tbody></table>' + _plMoreHtml(shownList.length, list.length);
 }
 function _plPivotHtml(list, brand) {
   var cols = brand ? [gB(brand)].filter(Boolean) : aB(), origN = list.length;

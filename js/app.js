@@ -4041,7 +4041,7 @@ function _custSyncLink() {
   }
   var el = document.getElementById('s1-cust-link'); if (el) el.textContent = _custLinkText();
 }
-function custTyped(el) { BLD.customer = el.value; _custSyncLink(); var shown = document.getElementById('b-cust'); if (shown) shown.value = BLD.customer; autoSaveSchedule(); }
+function custTyped(el) { BLD.customer = el.value; _custSyncLink(); ['b-cust', 's1-cust'].forEach(function (id) { var o = document.getElementById(id); if (o && o !== el) o.value = BLD.customer; }); autoSaveSchedule(); }
 function custPickerHTML() {
   var opts = _custActive().slice(0, 500).map(function(c){
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
@@ -4165,20 +4165,16 @@ function sellCellHtml(r) {
     + (own ? '<button type="button" class="link-btn sell-btn" onclick="resetRowSell(' + id + ')" title="Back to the quote margin" aria-label="Back to the quote margin">' + svgIcon('refresh', 13) + '</button>' : '')
     + '</span>';
 }
-/* Customer: the same field becomes editable */
-function custEdit() {
-  var box = document.getElementById('cust-box'); if (!box) return;
+/* Step 2 customer: a search box straight away (pick a name, or New for a new customer) */
+function _custBoxHtml() {
   var opts = _custActive().slice(0, 500).map(function (c) {
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
-  box.innerHTML = Safe.raw('<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="200" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" onkeydown="custKey(event)">'
-    + '<datalist id="b-cust-dl">' + opts + '</datalist>'
-    + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">' + svgIcon('plus', 15) + ' Add customer</button>'
-    + '<button type="button" class="btn btn-secondary" onclick="_rebuildHere()">Done</button>');
-  var i = document.getElementById('b-cust'); if (i && i.focus) i.focus();
+  return '<input id="b-cust" list="b-cust-dl" type="search" autocomplete="off" maxlength="200" placeholder="Search customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)">' +
+    '<datalist id="b-cust-dl">' + opts + '</datalist>' +
+    '<button type="button" class="btn btn-secondary" aria-label="New customer" onclick="custNewFromWizard()">' + svgIcon('plus', 15) + '<span>New</span></button>';
 }
-function custKey(e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _rebuildHere(); } }
 /* the margin as shown beside the totals: read only until "Change" is pressed */
 function marginLine(sfx) {      /* sfx: the second copy on the same page (Pricing section) needs its own ids */
   sfx = sfx || '';
@@ -4226,7 +4222,9 @@ function s1Toggle(k){
 /* the whole header line opens and closes its section, not only the title */
 if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('click',function(e){
   var t=e.target; if(!t||!t.closest) return;
-  var h=t.closest('.s1-bom-head, .s1-kit-head'); if(!h||t.closest('button, a, input, select, label')) return;
+  if(t.closest('button, a, input, select, label')) return;
+  var kit=t.closest('.s1-kit'); if(kit&&!t.closest('.s1-kit-boms')&&typeof s1KitToggle==='function'){ s1KitToggle(kit.getAttribute('data-kit')); return; }
+  var h=t.closest('.s1-bom-head, .s1-kit-head'); if(!h) return;
   var b=h.querySelector('.s1-tog'); if(b) s1Toggle(b.getAttribute('data-k'));
 });
 function _s1TogHtml(k,title,open){ return '<h3 class="sh-title"><button type="button" class="s1-tog" data-k="'+k+'" aria-expanded="'+(open?'true':'false')+'" onclick="s1Toggle(this.dataset.k)">'+svgIcon('chevron',14)+'<span>'+title+'</span></button></h3>'; }
@@ -4506,7 +4504,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '<div><div class="bld-lbl"><label class="form-label" for="b-dt">Date</label>'+
             '<span class="field-hint" id="b-dt-fmt" title="The date as it is printed on the quote">'+esc(_fmtDateLong(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=_fmtDateLong(this.value)">'+
           '</div>'+
-          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2" id="cust-box"><input id="b-cust" value="'+esc(BLD.customer)+'" readonly placeholder="Not chosen"><button type="button" class="btn btn-secondary" aria-label="Change customer" onclick="custEdit()">Change</button></div></div>'+
+          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2" id="cust-box">'+_custBoxHtml()+'</div></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" maxlength="200" placeholder="Short name for this quote" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" maxlength="200" placeholder="Project or site name" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+

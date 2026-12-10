@@ -650,7 +650,7 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
 #cnt .wz-more-w { display: none; }
 /* Configure BOM: one table, the column names once at the top, one item in one row */
 #cnt #wz-2 .tbl-x { container-type: inline-size; }
-@container (min-width: 820px) {
+@container (min-width: 720px) {
   #cnt #wz-2 table.bom-t { display: table; table-layout: fixed; width: 100%; min-width: 0; }
   #cnt #wz-2 table.bom-t thead { display: table-header-group; }
   #cnt #wz-2 table.bom-t tbody { display: table-row-group; }
@@ -674,10 +674,11 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
   #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; }
   #cnt #wz-2 table.bom-t tbody td .bom-spec { width: auto; white-space: normal; font-size: 12px; line-height: 16px; margin-top: 3px; }
 }
-/* below a wide desktop the Step 2 summary sits under the lines, so the table gets the full width */
-@media (max-width: 1599.98px) { #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr); } }
+/* Step 2 summary: at the side on a laptop or desktop, under the lines only on a small window */
+@media (max-width: 1239.98px) { #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1240px) { #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr) 270px; column-gap: 12px; } }
 /* column widths: product gets the free room; Sell and its pencil stay on one line */
-@container (min-width: 820px) {
+@container (min-width: 720px) {
   #cnt #wz-2 table.bom-t thead th.w22 { width: 30px; }
   #cnt #wz-2 table.bom-t thead th.mw100 { width: 188px; }
   #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 56px; }
@@ -706,4 +707,111 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
   body #cnt #wz-2 .bom-toolbar :is(.bom-mg, .bom-batch) { margin-left: 4px; }
   body #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
   body #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
+}
+/* Configure BOM: quote number, date, customer, title and project on one line when there is room */
+#cnt #wz-2 .o_card:has(> .bld-hdr-grid) { container: bomhdr / inline-size; }
+@container bomhdr (min-width: 700px) {
+  body #cnt #wz-2 .bld-hdr-grid { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 8px; }
+  body #cnt #wz-2 .bld-hdr-grid > * { min-width: 0; margin: 0; }
+  body #cnt #wz-2 .bld-hdr-grid > :nth-child(1) { flex: 0 0 100px; }
+  body #cnt #wz-2 .bld-hdr-grid > :nth-child(2) { flex: 0 0 148px; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-cust { flex: 1.4 1 220px; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex: 1 1 110px; }
+  body #cnt #wz-2 .bld-hdr-grid input { width: 100%; min-width: 0; max-width: none; }
+}
+/* beside the summary the number columns are tighter, so the product name keeps its room */
+#cnt #wz-2 .bom-tabs { flex-wrap: wrap; }
+#cnt #wz-2 .bld-grid-2col > :nth-child(2) .truncate { white-space: normal; overflow: visible; text-overflow: clip; }
+/* beside the summary: the four icon buttons sit on the BOM tab line, so the toolbar stays on one line */
+@container bomside (min-width: 860px) and (max-width: 979.98px) {
+  #cnt #wz-2 .bom-tabs { padding-right: 176px; }
+  body #cnt #wz-2 .bom-toolbar { position: relative; flex-wrap: nowrap; column-gap: 8px; }
+  body #cnt #wz-2 .bom-toolbar::after { display: none; }
+  body #cnt #wz-2 .bom-toolbar input.bom-name-in { flex: 1 1 170px; width: 170px; min-width: 150px; max-width: 300px; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-left > span { white-space: nowrap; flex: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-right > :not(.bom-icos) { order: 3; flex: none; }
+  body #cnt #wz-2 .bom-toolbar :is(.bom-mg, .bom-batch) { margin-left: 4px; }
+  body #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
+  body #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos { position: absolute; right: 8px; bottom: calc(100% + 4px); margin: 0; flex-wrap: nowrap; gap: 4px; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
+}
+#cnt #wz-2 table.bom-t tbody tr > td:last-child .btn { margin: 0; min-width: 0; width: 36px; padding-inline: 0; }
+/* list pages: one normal space between the count tiles and the table */
+#cnt .mod-wrap { gap: 12px; }
+#cnt .mod-wrap > .o_kpi_strip { margin-bottom: 0; }
+#cnt .mod-wrap > :empty { display: none; }
+#cnt .mod-wrap > .bulk-host { display: flow-root; margin-bottom: -12px; }
+#cnt .mod-wrap > .bulk-host > .bulk-slot:not(:empty) { margin-bottom: 12px; }
+/* Product Manager average price: plain dark figure, quiet grey "Low" line (green only marks the cheapest box in Pivot / Matrix) */
+body #cnt table.pl-list td.pl-pr { color: var(--hs-label); font-weight: 600; }
+body #cnt table.pl-list td.pl-pr .tx-m { color: var(--hs-label2); font-weight: 400; }
+body #cnt table.pl-list td.pl-pr .pl-cheap { color: var(--hs-label2); font-weight: 400; }
+body #cnt table.pl-list td.pl-pr .pl-cheap b { color: var(--hs-label2); font-weight: 600; }
+/* Product Manager: how many BOMs and kits use a product */
+#cnt table.pl-list button.pl-used { display: inline-flex; flex-direction: column; align-items: flex-start; min-height: 36px; justify-content: center; padding: 0; white-space: nowrap; text-align: left; line-height: 20px; }
+#cnt table.pl-list td.pl-use { white-space: nowrap; }
+table.pl-used-t { width: 100%; } table.pl-used-t :is(th, td) { padding: 8px 10px; text-align: left; vertical-align: top; } table.pl-used-t :is(th, td).tx-r { text-align: right; white-space: nowrap; }
+/* the extra column fits a laptop screen: tighter side padding, the specification takes what is left */
+@media (min-width: 768px) and (max-width: 1499.98px) {
+  body #cnt table.pl-list :is(th, td) { padding-inline: 6px; }
+  body #cnt table.pl-list td.pl-sp { min-width: 0; white-space: normal; }
+  body #cnt table.pl-list td.pl-pr, body #cnt table.pl-list td.pl-pr * { white-space: normal; }
+  body #cnt table.pl-list td.pl-pr { min-width: 98px; }
+}
+/* the empty bulk bar host adds no space of its own */
+#cnt .mod-wrap > .bulk-host:not(:has(.bulk-bar:not([hidden]))) { margin-block: -12px 0; height: 0; overflow: hidden; }
+@media (min-width: 768px) and (max-width: 1499.98px) {
+  body #cnt table.pl-list :is(th, td) { padding-inline: 4px; }
+  body #cnt table.pl-list td.pl-ct, body #cnt table.pl-list td.pl-ct * { white-space: normal; }
+  body #cnt table.pl-list td.pl-ct { max-width: 104px; }
+  body #cnt table.pl-list thead th { white-space: normal; }
+  body #cnt table.pl-list td.pl-ac, body #cnt table.pl-list td.pl-ac * { gap: 0; margin-inline: 0; }
+  body #cnt table.pl-list td.pl-ac .btn { padding-inline: 0; min-width: 34px; width: 34px; }
+}
+#cnt .mod-wrap > .bulk-host:has(.bulk-bar:not([hidden])) { margin-bottom: 0; }
+#cnt table.pl-list td.pl-ct .badge, #cnt table.pl-list td.pl-ct span { border-radius: 8px; }
+/* step 1 kit: the row opens and shows the BOMs inside */
+#cnt .s1-box .s1-kits > .s1-kit { flex-wrap: wrap; cursor: pointer; }
+#cnt .s1-box .s1-kit > .s1-kit-tog { flex: none; max-width: 40%; text-align: left; }
+#cnt .s1-box .s1-kit > .s1-kit-of { flex: 1 1 0; min-width: 0; }
+#cnt .s1-box .s1-kit > .btn { margin-left: auto; }
+#cnt .s1-kit-boms { flex: 0 0 100%; box-sizing: border-box; min-width: 0; cursor: default; padding-left: 24px; border-top: 1px solid var(--o-border); }
+#cnt .s1-kit-boms[hidden] { display: none; }
+#cnt .s1-kit-bom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 0; }
+#cnt .s1-kit-bom + .s1-kit-bom { border-top: 1px solid var(--o-border); }
+#cnt .s1-kit-bom .s1-kb-n { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+/* Brand keeps room for the longest name with its price, so the text never runs under the arrow */
+@container (min-width: 720px) {
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 204px; }
+  #cnt #wz-2 table.bom-t tbody td select { padding-left: 6px; padding-right: 22px; text-overflow: ellipsis; }
+}
+@container (min-width: 720px) and (max-width: 959.98px) {
+  #cnt #wz-2 table.bom-t thead th.w22 { width: 24px; }
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 200px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 46px; }
+  #cnt #wz-2 table.bom-t thead th.w90 { width: 68px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 54px; }
+  #cnt #wz-2 table.bom-t thead th.w85 { width: 106px; }
+  #cnt #wz-2 table.bom-t thead th.mw80 { width: 68px; }
+  #cnt #wz-2 table.bom-t thead th.w28 { width: 40px; }
+}
+@container (min-width: 720px) and (max-width: 819.98px) {
+  #cnt #wz-2 table.bom-t thead th.w22 { width: 22px; }
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 188px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 44px; }
+  #cnt #wz-2 table.bom-t thead th.w90 { width: 62px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 50px; }
+  #cnt #wz-2 table.bom-t thead th.w85 { width: 100px; }
+  #cnt #wz-2 table.bom-t thead th.mw80 { width: 56px; }
+  #cnt #wz-2 table.bom-t thead th.w28 { width: 38px; }
+}
+/* a smaller laptop window: the summary is a little narrower, so the product names stay whole */
+@media (min-width: 1240px) and (max-width: 1399.98px) { body #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr) 240px; } }
+@container (min-width: 720px) and (max-width: 959.98px) {
+  #cnt #wz-2 table.bom-t thead tr > th { font-size: 12px; padding-inline: 2px; }
+}
+@container (min-width: 720px) and (max-width: 819.98px) {
+  #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 58px; }
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 184px; }
 }
