@@ -381,9 +381,5 @@ input.form-check-input:focus-visible, input[type=checkbox]:focus-visible, input[
 /* info icons switched Off: Off everywhere (the price list header rule was winning over the switch) */
 body.no-info .o_info_btn { display: none !important; }
 
-/* "Tick rows to change many…" takes no row any more: a small icon at the top right of the list, the words on hover */
-@media (min-width: 768px) {
-  #cnt .bulk-hint { position: relative; display: block; height: 0; min-height: 0; margin: 0; padding: 0; font-size: 0; z-index: 3; }
-  #cnt .bulk-hint::before { content: "\2611"; position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border: 1px solid var(--hs-sep); border-radius: 8px; background: #fff; color: var(--hs-label2); font-size: 16px; line-height: 26px; text-align: center; cursor: help; }
-  #cnt .bulk-hint:hover::after { content: "Tick rows to select many. Shift-click ticks a range."; position: absolute; right: 44px; top: 9px; white-space: nowrap; padding: 4px 10px; border-radius: 8px; background: #1d1d1f; color: #fff; font-size: 13px; line-height: 18px; }
-}
+/* "Tick rows to change many…" line: not shown (owner: no text, no icon; the tick boxes explain themselves) */
+#cnt .bulk-hint { display: none; }

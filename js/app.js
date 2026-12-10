@@ -6345,7 +6345,7 @@ function gSearchGo(idx) {
 // true while something sits on top of the page: global search, command palette, notes panel, a dialog, the home menu or the login screen
 function _overlayOpen() {
   function on(id, cls) { var el = document.getElementById(id); return !!el && el.classList.contains(cls || 'open'); }
-  if (on('osearchOverlay') || on('osearchPanel') || on('cmd-ov') || on('qnotes-pan') || on('mo', 'on')) return true;
+  if (on('osearchOverlay') || on('osearchPanel') || on('cmd-ov') || on('qnotes-pan') || on('mo', 'on') || (typeof askOpen === 'function' && askOpen())) return true;
   if (document.body.classList.contains('o-home-open')) return true;
   var ls = document.getElementById('auth-screen');
   return !!ls && ls.style.display !== 'none';
