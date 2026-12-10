@@ -1096,7 +1096,7 @@ function sqEnv() {
   env.reset(); openUp(env);
   env.run([
     grabFn(APP, '_eqId'), grabFn(APP, '_byId'), grabFn(APP, 'numOr'), grabFn(APP, '_nowIso'), grabFn(APP, 'zeroRateItems'), grabFn(APP, 'bomsForTotals'), grabFn(APP, 'totalsOpts'),
-    grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'rowEmpty'), grabFn(APP, 'dropEmptyRows'), grabFn(APP, 'unfinishedRow'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
+    grabFn(APP, '_afterQuoteSaved'), grabFn(APP, 'rowEmpty'), grabFn(APP, 'dropEmptyRows'), grabFn(APP, 'unfinishedRow'), grabFn(APP, 'saveQuote'), grabFn(APP, '_saveQuoteCustomer'), grabFn(APP, '_savedToast'), grabFn(APP, '_revLink'), grabFn(APP, '_saveQuoteStep2'), grabFn(APP, '_saveQuoteFinish'), grabFn(APP, 'editQ'), grabFn(APP, '_openQuoteInBuilder'), grabFn(APP, 'cloneQuote'), grabFn(APP, '_cloneInto'), grabFn(APP, '_canEditQuote'),
     "var _canSalesAdmin = function () { return true; }; function autoQno() { return 'Q-NEXT'; } function autoSaveClear() {} function _bldMarkClean() {} function _updateCounts() {}",
     "function _confirmDiscardBld(w, y) { if (y) y(); return true; } function undoReset() {} function coMarkupDefault() { return 20; } function fmtm(n) { return String(n); } function _quotePrefix() { return 'Q'; }",
     "function newBomEntry(n) { return { name: n, items: [] }; } ",

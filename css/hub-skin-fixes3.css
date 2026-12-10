@@ -356,3 +356,30 @@ input.form-check-input:focus-visible, input[type=checkbox]:focus-visible, input[
 @media screen and (min-width: 1200px) and (max-width: 1279.98px) {
   #cnt table.q-table :is(th.cr-mk, td.cr-mk) { display: none; }
 }
+/* R3-PO A-B03 / A-B04: Vendor and Note boxes under the item name; Receive all next to the Received box; hit areas as the Received box */
+#cnt table.pur-items .pur-vn { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+#cnt table.pur-items input.pur-vn-in { flex: 1 1 130px; min-width: 0; height: 36px; min-height: 36px; font-size: 14px; }
+#cnt table.pur-items .pur-vn-txt { margin-top: 4px; font-size: 14px; }
+#cnt table.pur-items button.rcvd-all { min-height: 36px; height: 36px; padding-inline: 10px; margin: 0; }
+#cnt table.pur-items .rcvd-wrap { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 767.98px) {
+  #cnt table.pur-items input.pur-vn-in, #cnt table.pur-items button.rcvd-all { min-height: 40px; height: 40px; }
+  #cnt table.pur-items .rcvd-wrap { justify-content: flex-start; }
+}
+/* R3-PL A-B06: the cheapest brand of a product (Pivot, Matrix) has a green box; the List says "Cheapest: brand" under the average */
+#cnt :is(td.pl-pc, td.pm-cell).pl-cheapest input { background: #e9f8ee; border-color: var(--hs-green); box-shadow: 0 0 0 1px var(--hs-green); font-weight: 600; }
+#cnt .pl-cheap { margin-top: 2px; color: var(--odoo-success, #1d8a3f); white-space: normal; }
+
+/* toast with buttons: the text never touches Share / Print / Undo; on a phone the buttons go below */
+#toast-container .o-notif-btns { margin-left: 12px; gap: 8px; }
+#toast-container .o-notif-btns:empty { margin: 0; }
+@media (max-width: 480px) {
+  #toast-container .o_notification_body { flex-wrap: wrap; }
+  #toast-container .o-notif-btns:not(:empty) { margin: 6px 0 0; width: 100%; }
+}
+
+/* info icons switched Off: Off everywhere (the price list header rule was winning over the switch) */
+body.no-info .o_info_btn { display: none !important; }
+
+/* "Tick rows to change many…" line: not shown (owner: no text, no icon; the tick boxes explain themselves) */
+#cnt .bulk-hint { display: none; }

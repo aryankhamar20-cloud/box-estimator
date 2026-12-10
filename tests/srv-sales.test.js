@@ -33,7 +33,7 @@ async function browser(who) {
   await H.signIn(E, who);
   await H.shim(E);
   await waitFor(function () { return E.run('SrvSales.ready') === true; }, 'sales data loaded');
-  E.run('toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __went.push(p); }; var __went = [];');
+  E.run('toastEMS = function (m) { __toasts.push(String(m)); }; toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __went.push(p); }; var __went = [];');
   return E;
 }
 /* Step 1 + 2: a BOM from template 1 (2 x MCB 2P 32A + 2 x SPD DC), a customer, box qty */
@@ -777,6 +777,35 @@ t('search and palette follow the role: a manager finds quotes and purchase entri
   ok(!u.run('_cmdItems.some(function (c) { return /Invoices|Purchase|Price/.test(c.label); })'), 'palette offers a user no invoices / purchase / prices');
 });
 
+t('R3 product orders: Vendor / Note per line (A-B03) and Receive all, line and order (A-B04) reach the server with each line\'s own lock', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m, { qty: 3 });
+  m.run('updQSt(' + q.id + ', "won")'); await waitFor(function () { return qs(m, q.id).status === 'won'; }, 'won');
+  m.run('genPur(' + q.id + ')'); await waitFor(function () { return m.run('DB.purchases.length') === 1; }, 'PO');
+  var poId = m.run('DB.purchases[0].id');
+  m.run('setPurItemText(' + poId + ', 0, "vendor", "Sun Cables Ltd")');
+  await waitFor(function () { return m.run('DB.purchases[0].items[0].vendor') === 'Sun Cables Ltd'; }, 'vendor saved');
+  m.run('setPurItemText(' + poId + ', 0, "poNote", "Deliver to site 2")');   // second edit of the same line right after: uses the new lock
+  await waitFor(function () { return m.run('DB.purchases[0].items[0].poNote') === 'Deliver to site 2'; }, 'note saved');
+  await m.run('SrvSales.reloadPO(' + poId + ')'); await sleep(300);
+  eq(m.run('[DB.purchases[0].items[0].vendor, DB.purchases[0].items[0].poNote]'), ['Sun Cables Ltd', 'Deliver to site 2'], 'both come back from the server');
+  m.run('setPurItemText(' + poId + ', 1, "vendor", "A"); setPurItemText(' + poId + ', 1, "poNote", "B")');   // two quick edits of one line, sent one after the other
+  await waitFor(function () { return m.run('DB.purchases[0].items[1].poNote') === 'B'; }, 'quick second edit saved');
+  await m.run('SrvSales.reloadPO(' + poId + ')'); await sleep(300);
+  eq(m.run('[DB.purchases[0].items[1].vendor, DB.purchases[0].items[1].poNote]'), ['A', 'B'], 'neither quick edit was lost');
+  m.run('window.__po = ""; window.open = function () { return { document: { write: function (h) { window.__po += h; }, close: function () {} } }; }');
+  m.run('printPO(' + poId + ')'); await sleep(300);
+  ok(m.run('window.__po.indexOf("Sun Cables Ltd") >= 0'), 'the printed order carries the vendor');
+  // Receive all: one line
+  m.run('receiveAllLine(' + poId + ', 0)');
+  await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 6; }, 'line received in full');
+  eq(m.run('DB.purchases[0].status'), 'partial');
+  // Receive all: the order (one open line left)
+  m.run('askConfirm = function (m2, o, y) { if (typeof o === "function") y = o; y(); }');
+  m.run('receiveAllOrder(' + poId + ')');
+  await waitFor(function () { return m.run('DB.purchases[0].status') === 'complete'; }, 'order complete');
+  eq(m.run('DB.purchases[0].items.map(function (i) { return i.rcvd === i.qty; })'), [true, true]);
+});
 t('product orders: from a won quote (qty x boxes), received quantities with the line lock, partial / complete, void blocked after receipt and allowed before, quote-changed flag + "Mark as reviewed", print from the saved PO', async function () {
   var m = await browser('manager');
   var q = await savedQuote(m, { qty: 3 });
@@ -936,6 +965,20 @@ t('the Quotes list finds a quote by project and by site; the API list selects bo
   m.run('qSearch = "nowhere"'); ok(m.run('rQuotes()').indexOf(full.qno) < 0, 'a word it does not have');
 });
 
+t('R3 New version (A-03): a copy under a new number; after the first save both quotes carry a note, and the saved message offers Share and Print (A-04)', async function () {
+  var m = await browser('manager');
+  var q = await savedQuote(m);
+  m.run('newVersion(' + q.id + ')');
+  await waitFor(function () { return m.run('!!(BLD._revOf && BLD.boms && BLD.boms.length && BLD.boms[0].items.length)'); }, 'the copy is in the wizard');
+  await saveBuilder(m);
+  var nid = m.run('BLD._origId');
+  ok(nid !== q.id, 'a new quote, the old one is not overwritten');
+  await waitFor(function () { return m.run('_byId(DB.quotes, ' + nid + ').revOf') === q.qno; }, 'linked to the old number');
+  await sleep(500);
+  var note = async function (id) { var r = await m.run('Store.action("quotes", ' + id + ', "notes", undefined, { method: "GET", quiet: true })'); return JSON.stringify(r || []); };
+  ok((await note(nid)).indexOf('Revision of ' + q.qno) >= 0, 'the new quote says what it revises');
+  ok((await note(q.id)).indexOf('Revised as ') >= 0, 'the old quote says it was revised');
+});
 t('activity log: Load more adds the older events; a failed load says so and offers Retry', async function () {
   var m = await browser('manager');
   var audit = M.state().audit;

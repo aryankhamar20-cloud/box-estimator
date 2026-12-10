@@ -217,6 +217,47 @@
   /* ------------------------------------------------------------------ */
   U.priceKey = function (bid, pid) { return String(bid) + '_' + String(pid); };
 
+  /* ------------------------------------------------------------------ */
+  /* Price change rules: ONE place for the 25% check, the rupee rounding */
+  /* and the percent shown beside an old and a new price.               */
+  /* Used by every price box, Set price, Change prices by %, the CSV     */
+  /* import preview and Set back to old price.                           */
+  /* ------------------------------------------------------------------ */
+  U.PRICE_BIG = 0.25;
+  /* money is always 2 decimals (1.005 gives 1.01, not 1) */
+  U.r2 = function (x) { x = Number(x); if (!isFinite(x)) return NaN; return Math.round(x * 100 + (x >= 0 ? 1e-7 : -1e-7)) / 100; };
+  /* true when a price that exists moves by more than 25% (a new price or a removal is not a "big change" here) */
+  U.isBigChange = function (old, nv) {
+    return old > 0 && nv !== null && nv !== undefined && isFinite(nv) && Math.abs(nv - old) / old > U.PRICE_BIG + 1e-12;
+  };
+  /* the change in percent, 2 decimals, or null when there is no old price to compare with */
+  U.pctChange = function (old, nv) {
+    if (!(old > 0) || nv === null || nv === undefined || !isFinite(nv)) return null;
+    return U.r2((nv - old) / old * 100);
+  };
+  /* the new price for one old price: mode 'up' / 'down' = percent, 'add' / 'sub' = rupees; step 1 = whole rupees, 0.01 = paise */
+  U.adjustPrice = function (old, mode, amount, step) {
+    var a = Number(amount), raw;
+    if (mode === 'up') raw = old * (1 + a / 100);
+    else if (mode === 'down') raw = old * (1 - a / 100);
+    else if (mode === 'add') raw = old + a;
+    else if (mode === 'sub') raw = old - a;
+    else return NaN;
+    var s = step === 1 ? 1 : 0.01;
+    return s === 1 ? Math.round(raw + (raw >= 0 ? 1e-7 : -1e-7)) : U.r2(raw);
+  };
+  /* the cheapest brand(s) of one product: ids = the brand ids on screen. null unless at least two brands have a price (one price is not "cheapest").
+     Returns { min, bids: {id: true}, next, nextGap, name: [ids in order] } where next is the second lowest price (null when all are equal) */
+  U.cheapestBrands = function (prices, ids, pid) {
+    var vals = [];
+    ids.forEach(function (b) { var v = prices[U.priceKey(b, pid)]; if (v > 0) vals.push({ b: String(b), v: Number(v) }); });
+    if (vals.length < 2) return null;
+    if (vals.every(function (x) { return x.v === vals[0].v; })) return null;                 /* all brands the same: nobody is cheaper */
+    var min = Math.min.apply(null, vals.map(function (x) { return x.v; })), bids = D(), order = [], next = null;
+    vals.forEach(function (x) { if (x.v === min) { bids[x.b] = true; order.push(x.b); } else if (next === null || x.v < next) next = x.v; });
+    return { min: min, bids: bids, order: order, next: next, gap: next === null ? null : U.r2(next - min) };
+  };
+
   function toSet(list) {
     var s = D();
     if (!list) return s;
@@ -673,7 +714,7 @@
   };
 
   U.importPricesCSV = function (text, state) {
-    var rep = { kind: 'prices', errors: [], warnings: [], set: 0, cleared: 0, big: [], removed: [] }, st = cloneState(state);
+    var rep = { kind: 'prices', errors: [], warnings: [], set: 0, cleared: 0, big: [], removed: [], rows: [], same: 0 }, st = cloneState(state);
     var rows = U.parseCSV(text), hdrIdx = -1, i;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
@@ -720,7 +761,12 @@
         if (v === 0) { _gone(); return; }
         if (v > 1e9) { rep.errors.push({ row: rowNo, msg: prod.n + ' - ' + bc.name + ': the price is too large' }); return; }
         var old = st.prices[key];
-        if (old > 0 && Math.abs(v - old) / old > 0.25) rep.big.push({ row: rowNo, product: prod.n, brand: bc.name, old: old, nv: v });          /* the same 25% rule as typing a price */
+        v = U.r2(v);
+        if (v === 0) { rep.errors.push({ row: rowNo, msg: prod.n + ' - ' + bc.name + ': ' + U.qt(cell) + ' is below 0.01. Use 0 or - to remove the price.' }); return; }
+        var big = U.isBigChange(old, v);
+        if (big) rep.big.push({ row: rowNo, product: prod.n, brand: bc.name, old: old, nv: v });          /* the same 25% rule as typing a price */
+        if (old === v) rep.same++;
+        else rep.rows.push({ row: rowNo, product: prod.n, brand: bc.name, old: old, nv: v, pct: U.pctChange(old, v), big: big });
         st.prices[key] = v; rep.set++;
       });
     }

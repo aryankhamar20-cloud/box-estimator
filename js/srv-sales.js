@@ -441,6 +441,7 @@
     var reprice = !!(BLD._reprice && canCost() && !wasNew);
     return Store.guard('save-quote', function () {
       var so = { expectedUpdatedAt: expected }; if (reprice) so.reprice = true;
+      var rev = wasNew ? BLD._revOf : null;                       // New version: remembered before the saved record replaces the wizard
       return Store.save('quotes', rec, so).then(function (raw) {
         var warnings = raw._warnings || [];
         var q = SS.putQuote(raw);
@@ -450,7 +451,9 @@
         if (typeof _bldMarkClean === 'function') _bldMarkClean();
         autoSaveClear();
         _updateCounts();
-        toast(q.qno + ' saved — ₹' + fmtm(q.totals.payable), 'success');
+        if (rev && typeof _revLink === 'function') _revLink(q, rev);
+        var saved = q.qno + ' saved — ₹' + fmtm(q.totals.payable);
+        if (typeof _savedToast === 'function') _savedToast(q, saved); else toast(saved, 'success');
         if (shown !== null && Math.abs(shown - q.totals.payable) > 0.004 && !canCost()) toast('Total recalculated by the server: ₹' + fmtm(q.totals.payable), 5000, 'info');
         var wl = warnings.filter(function (w) { return w && (w.code === 'no_price' || w.code === 'zero_price') && w.text; });
         if (wl.length) toast(wl[0].text + (wl.length > 1 ? ' (' + (wl.length - 1) + ' more row' + (wl.length === 2 ? '' : 's') + ')' : ''), 6000, 'warning');        /* the database's own wording */
@@ -692,11 +695,47 @@
       });
     }).catch(function (e) { SS.fail(e, { what: q.qno }); });
   };
-  SS.reloadPO = function (id) { return Store.get('purchaseOrders', id).then(function (raw) { SS.putPO(raw); _updateCounts(); if (PAGE === 'purchase') go('purchase'); }, function (e) { SS.fail(e); }); };
+  SS.reloadPO = function (id) { return Store.get('purchaseOrders', id).then(function (raw) { SS.putPO(raw); _updateCounts(); if (PAGE !== 'purchase') return;
+    var box = typeof document !== 'undefined' ? document.activeElement : null;
+    if (box && box.dataset && box.dataset.f && box.addEventListener) {      /* a Vendor / Note is being typed: draw again after the box is left and its save is done */
+      box.addEventListener('blur', function () { setTimeout(function () { Promise.all(Object.keys(itemQ).map(function (k) { return itemQ[k]; })).then(function () { SS.reloadPO(id); }); }, 0); }, { once: true });
+      return;
+    }
+    go('purchase'); }, function (e) { SS.fail(e); }); };
+  var itemQ = {};                                 /* one queue per line: a save starts after the earlier one of that line, with the new lock */
+  function lineQ(k, run) { var p = (itemQ[k] || Promise.resolve()).then(run, run); itemQ[k] = p.catch(function () {}); return p; }
   SS.setReceived = function (po, ii, n) {
     var it = po.items[ii]; if (!it) return Promise.resolve();
     return Store.guard('rc:' + po.id + ':' + it.id, function () {
-      return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function () { toast('Saved: ' + (typeof _purItemName === 'function' ? _purItemName(it) + ', ' : '') + n + ' of ' + (+it.qty || 0) + ' received', 2200); return SS.reloadPO(po.id); });
+      return lineQ(po.id + ':' + it.id, function () { return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: n }, { method: 'PATCH' }).then(function (raw) { if (raw && raw.updated_at) it._v = raw.updated_at; return raw; }); }).then(function () { toast('Saved: ' + (typeof _purItemName === 'function' ? _purItemName(it) + ', ' : '') + n + ' of ' + (+it.qty || 0) + ' received', 2200); return SS.reloadPO(po.id); });
+    }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
+  };
+  /* Vendor / Note of one line (A-B03): PATCH with the LINE's own lock; no redraw (the cursor stays), edits of one line are sent one after the other so the second uses the new lock */
+  SS.setItemText = function (po, ii, f, v) {
+    var it = po.items[ii]; if (!it) return Promise.resolve();
+    var k = po.id + ':' + it.id;
+    var run = function () {
+      var body = { expected_updated_at: it._v };
+      if (f === 'vendor') body.vendor = v; else { body.po_note = v; if (it.note) body.note = ''; }
+      return Store.action('purchaseOrders', po.id, 'items/' + it.id, body, { method: 'PATCH' }).then(function (raw) {
+        if (raw && raw.updated_at) it._v = raw.updated_at;
+        it[f] = v; if (f === 'poNote') it.note = '';
+        toast('Saved: ' + (f === 'vendor' ? 'Vendor' : 'Note') + ' of ' + (typeof _purItemName === 'function' ? _purItemName(it) : 'the line'), 2200);
+      });
+    };
+    return lineQ(k, run).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
+  };
+  /* A-B04: every open line of one order set to its ordered quantity, line by line (each line has its own lock), then the order is read again */
+  SS.receiveAll = function (po, idxs) {
+    return Store.guard('rca:' + po.id, function () {
+      var chain = Promise.resolve(), n = 0;
+      idxs.forEach(function (ii) {
+        var it = po.items[ii]; if (!it) return;
+        chain = chain.then(function () {
+          return lineQ(po.id + ':' + it.id, function () { return Store.action('purchaseOrders', po.id, 'items/' + it.id, { expected_updated_at: it._v, received_qty: +it.qty || 0 }, { method: 'PATCH' }).then(function (raw) { n++; if (raw && raw.updated_at) it._v = raw.updated_at; }); });
+        });
+      });
+      return chain.then(function () { toast('Saved: ' + po.qno + ', ' + n + (n === 1 ? ' line' : ' lines') + ' fully received', 2500); return SS.reloadPO(po.id); });
     }).catch(function (e) { SS.fail(e, { what: 'this product order', reload: function () { SS.reloadPO(po.id); } }); SS.reloadPO(po.id); });
   };
   SS.voidPO = function (po, reason) {
