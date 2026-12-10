@@ -595,3 +595,9 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
   #cnt table.cards td.pl-fq input { margin: 0; }
   #tbar-wrap .btn[onclick="printPricelist()"] { font-size: 0; gap: 0; padding-inline: 10px; }
 }
+/* Categories and Units: same table as Brands */
+#cnt table.m-names th:nth-child(2) { width: 220px; }
+#cnt table.m-names th:nth-child(3) { width: 90px; }
+#cnt table.m-names td.mc-nm input { width: 100%; max-width: 480px; }
+#cnt table.m-names { width: 100%; }
+@media (max-width: 767.98px) { #cnt table.m-names th:nth-child(2) { width: 120px; } #cnt table.m-names th:nth-child(3) { width: 56px; } #cnt table.m-names td { padding: 6px 8px; } #cnt table.m-names td.mc-nm input { min-width: 0; } }

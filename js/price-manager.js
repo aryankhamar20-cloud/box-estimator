@@ -233,7 +233,7 @@ function _prmRow(r, i, info, fixed, canEdit) {
       '<div class="prm-sub">' + Safe.esc(r.cat) + '</div></td>' +
     '<td class="prm-spec" data-l="Technical">' + Safe.esc([p.spec, p.size].filter(Boolean).join(' · ') || '—') + '</td>' +
     '<td class="prm-brand" data-l="Brand">' + (b ? Safe.esc(b.n) : '—') + '</td>' +
-    (!b ? '<td class="prm-pc" data-l="Price ₹">' + (canEdit ? '<button type="button" class="btn btn-secondary btn-sm" data-p="' + Safe.esc(p.id) + '" aria-label="' + Safe.esc('Add a price for ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">+ Add price</button>' : '—') + '</td>' :
+    (!b ? '<td class="prm-pc" data-l="Price ₹">' + (canEdit ? '<button type="button" class="btn btn-secondary btn-sm" data-p="' + Safe.esc(p.id) + '" aria-label="' + Safe.esc('Add a price for ' + p.n) + '" onclick="prmEditProduct(this.dataset.p)">' + (typeof svgIcon === 'function' ? svgIcon('plus', 14) : '') + 'Add price</button>' : '—') + '</td>' :
     '<td class="prm-pc" data-l="Price ₹"><span class="prm-pw"><input type="text" inputmode="decimal" class="prm-price" value="' + (v === undefined ? '' : Safe.esc(_priceBox(v))) + '"' + ids + (canEdit ? '' : ' disabled') +
       ' aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + unit) + '" onchange="prmPriceChange(this)"><span class="prm-unit">/ ' + Safe.esc(unit) + '</span>' +
       (why ? '<button type="button" class="badge badge-info prm-fixed"' + ids + ' title="' + Safe.esc('A fixed price overrides this one in: ' + why.join('; ')) + '" aria-label="' + Safe.esc('Where ' + b.n + ' ' + p.n + ' has a fixed price') + '" onclick="prmFixedOpen(this.dataset.b, this.dataset.p)">fixed</button>' : '') + '</span></td>') +

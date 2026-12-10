@@ -1186,7 +1186,7 @@ function openTmplPicker(){
     var fl=(q?DB.boms.filter(function(b){return (b.n+' '+b.cat+' '+(b.specs||'')).toLowerCase().indexOf(q.toLowerCase())>=0;}):DB.boms).filter(function(b){return b._active!==false;});   // a hidden template (bulk Hide) is not offered
     return _mk(fl);
   };
-  openMo('Select Template — New Quote',
+  openMo('Select BOM — New quote',
     '<div class="mb3">'+
       '<input id="tp-q" type="search" placeholder="Search BOMs..." aria-label="Search templates" '+
         'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" autocomplete="off">'+
@@ -4398,8 +4398,8 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     return '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
       (DB.boms.some(function(t){return t._active!==false;})
-        ? '<div class="o_nocontent_help">Add a BOM template in Step 1, or add an empty BOM.</div>'
-        : '<div class="o_nocontent_help">There are no BOM templates yet. Add an empty BOM.</div>')+
+        ? '<div class="o_nocontent_help">Add a BOM in Step 1, or add an empty BOM.</div>'
+        : '<div class="o_nocontent_help">There are no BOMs yet. Add an empty BOM.</div>')+
       '<div class="flex g2 jc mt3">'+
         (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Select templates</button>':'')+
         '<button type="button" onclick="addBOM()" class="btn btn-secondary">'+svgIcon('plus',15)+' Add empty BOM</button>'+
@@ -5156,7 +5156,7 @@ function unfinishedRow(boms){
 }
 function addRow(){
   var _p0=DB.products[0], _b0=aB()[0];
-  if(!_p0){toastEMS('There are no products yet. Add products in Master Table first.','warning',6000,_userCan('edit_masters')?[{label:'Open Master Table',fn:function(){openMasterTable();}}]:undefined);return;}
+  if(!_p0){toastEMS('There are no products yet. Add products in Product Manager first.','warning',6000,_userCan('edit_masters')?[{label:'Open Product Manager',fn:function(){go('pricelist');}}]:undefined);return;}
   if(!_b0){toastEMS('There is no active brand yet. Add a brand in Master Table first.','warning',6000,_userCan('edit_masters')?[{label:'Open Master Table',fn:function(){openMasterTable();}}]:undefined);return;}
   bldSnap('Add row');var _b=activeBOM();if(!_b.items)_b.items=[];var _nr={id:uid(),pid:'',bid:'',qty:'',cr:null,rate:0,mr:null,note:''};_b.items.push(_nr);go('build');
   var _ps=document.querySelector('#btr'+_nr.id+' select.bom-sel-prod'); if(_ps&&_ps.focus) _ps.focus();}      // the cursor goes to the new row's Product box
@@ -5445,7 +5445,7 @@ function _openQuoteInBuilder(q){
     _origId:q.id, _cid:CURRENT_COMPANY_ID, _v:q._v};
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   _bldMarkClean();
-  rBuild.lastStep=null;      // show the step the quote opens on
+  if(typeof rBuild==='function') rBuild.lastStep=null;      // show the step the quote opens on
   go('build');
 }
 
@@ -6549,7 +6549,7 @@ function showHowTo() {
   ) +
   (!_userCan('edit_masters') ? '' : htSection(nx(),'','Build Custom BOM Manager',
     'Open <b>BOM Manager</b> in the left menu to create reusable box templates with custom rates.',
-    [['Create','+ Build New Template button'],['Edit','Edit button on any template'],
+    [['Create','New BOM button'],['Edit','Edit button on any template'],
      ['Clone','Duplicate to start a variation'],['Use','Use in a new quote']]
   )) +
   (!_pageAllowed('customers') ? '' : htSection(nx(),'','Keep Customers',

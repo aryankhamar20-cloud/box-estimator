@@ -282,7 +282,7 @@ function _pmCell(b, p, used, cheap) {
   return '<td class="pm-cell ' + (has ? 'has' : 'miss') + (low ? ' pl-cheapest' : '') + '"' + (isUsed ? ' data-used="1"' : '') + '>' +
     '<input type="text" inputmode="decimal" class="pm-i" value="' + (has ? Safe.esc(_priceBox(v)) : '') + '" placeholder="&mdash;" data-b="' + Safe.esc(b.id) + '" data-p="' + Safe.esc(p.id) + '" ' +
     'aria-label="' + Safe.esc(b.n + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + '" ' +
-    'title="' + Safe.esc(b.n + ' x ' + p.n + ' (₹ per ' + (p.unit || 'Nos') + ')' + (miss ? ' - used in a BOM template, no price' : '') + (low ? ' - cheapest brand' : '')) + '" ' +
+    'title="' + Safe.esc(b.n + ' x ' + p.n + ' (₹ per ' + (p.unit || 'Nos') + ')' + (miss ? ' - used in a BOM, no price' : '') + (low ? ' - cheapest brand' : '')) + '" ' +
     'onfocus="pmFocus(this)" onblur="pmBlur(this)" onchange="pmCellChange(this)" onpaste="pmPaste(event,this)"></td>';
 }
 /* with many brands a row is wide: show fewer rows at a time so the page stays quick (about 3000 boxes) */
@@ -774,7 +774,7 @@ function _cardSearch(label) {
 }
 function mCardFilter(val) {
   var q = String(val || '').trim().toLowerCase(), shown = 0;
-  document.querySelectorAll('#cnt .cat-card').forEach(function (c) {
+  document.querySelectorAll('#cnt .cat-row').forEach(function (c) {
     var inp = c.querySelector('.cat-name'), ok = !q || String(inp ? inp.value : '').toLowerCase().indexOf(q) >= 0;
     c.style.display = ok ? '' : 'none'; if (ok) shown++;
   });
@@ -782,17 +782,26 @@ function mCardFilter(val) {
 }
 function mCardClear() { var s = document.getElementById('card-search'); if (s) { s.value = ''; s.focus(); } mCardFilter(''); }
 /* ── Categories ─────────────────────────────────────────────────── */
+/* Categories and Units: the same rows-and-columns table as Brands */
+function _mNameTable(head, kind, list, countOf, boxAttrs, drill, del, total) {
+  if (!list.length) return '';
+  var canDel = !(typeof _userCan === 'function' && !_userCan('delete_masters'));
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table iet m-names"><thead><tr><th scope="col">' + head + '</th><th scope="col" class="td-c">Products</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+    list.map(function (x) {
+      var n = countOf(x);
+      return '<tr class="cat-row">' +
+        '<td class="mc-nm"><input class="cat-name" aria-label="' + kind + ' name: ' + Safe.attr(x) + '" value="' + Safe.esc(x) + '" data-old="' + Safe.esc(x) + '" ' + boxAttrs(x) + '></td>' +
+        '<td class="td-c mc-pc"><span class="badge badge-secondary cat-cnt" title="Products with this ' + kind.toLowerCase() + '"' + (n ? _opens(drill, x) : '') + '>' + _nn(n, 'product') + '</span></td>' +
+        '<td class="td-actions mc-ac">' + (canDel ? Safe.raw(_rowActs(x, [{ i: 'trash', l: 'Delete ' + kind.toLowerCase() + ' ' + x, f: del, c: 'text-danger' }], 'Actions for ' + x)) : '') + '</td></tr>';
+    }).join('') +
+    '</tbody></table></div><div class="lh-count"><span>' + total + '</span></div></div>';
+}
 function rMCats() {
   var cats = _catsAll();
-  return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Categories</h2><span class="tx-xs tx-m">' + _nn(cats.length, 'category', 'categories') + '</span></div></div>' +
-    (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div>' + _emptyMore(0, 'Add category') + '</div>') +
+  return (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div>' + _emptyMore(0, 'Add category') + '</div>') +
     _cardSearch('Search categories') +
-    '<div class="cat-grid">' + cats.map(function (c) {
-      var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
-      return '<div class="cat-card">' +
-        '<input class="cat-name" aria-label="Category name: ' + Safe.attr(c) + '" maxlength="120" value="' + Safe.esc(c) + '" data-old="' + Safe.esc(c) + '" onchange="catRename(this)"><span class="badge badge-secondary cat-cnt" title="' + _nn(n, 'product') + ' in this category"' + (n ? _opens('drillCatProducts', c) : '') + '>' + _nn(n, 'product') + '</span>' +
-        (typeof _userCan === 'function' && !_userCan('delete_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(c) + '" onclick="delCat(this.dataset.old)" title="Delete category ' + Safe.attr(c) + '" aria-label="Delete category ' + Safe.attr(c) + '">' + _ico('trash') + '</button>') + '</div>';
-    }).join('') + '</div>';
+    _mNameTable('Category Name', 'Category', cats, function (c) { return DB.products.filter(function (p) { return _same(p.cat, c); }).length; },
+      function () { return 'maxlength="120" onchange="catRename(this)"'; }, 'drillCatProducts', 'delCat', _nn(cats.length, 'category', 'categories'));
 }
 function addCat() { if (!_need('edit_masters')) return;
   openDlg('Add category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" maxlength="120" placeholder="Category name"></div>', function okCat() {
@@ -862,15 +871,10 @@ function delCat(name) { if (!_need('delete_masters')) return;
 
 /* ── Units ──────────────────────────────────────────────────────── */
 function rMUnits() {
-  return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Units of measure</h2><span class="tx-xs tx-m">' + _nn(DB.units.length, 'unit') + '</span></div></div>' +
-    (DB.units.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No units yet</div>' + _emptyMore(0, 'Add unit') + '</div>') +
+  return (DB.units.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No units yet</div>' + _emptyMore(0, 'Add unit') + '</div>') +
     _cardSearch('Search units') +
-    '<div class="cat-grid">' + DB.units.map(function (u) {
-      var n = SU.unitUsage(DB, u).products.length;
-      return '<div class="cat-card">' +
-        '<input class="cat-name" aria-label="Unit name: ' + Safe.attr(u) + '" maxlength="12" value="' + Safe.esc(u) + '" data-old="' + Safe.esc(u) + '" onchange="unitRename(this)"><span class="badge badge-secondary cat-cnt" title="' + (n === 1 ? '1 product uses' : n + ' products use') + ' this unit"' + (n ? _opens('drillUnitProducts', u) : '') + '>' + _nn(n, 'product') + '</span>' +
-        (typeof _userCan === 'function' && !_userCan('delete_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm text-danger" data-old="' + Safe.esc(u) + '" onclick="delUnit(this.dataset.old)" title="Delete unit ' + Safe.attr(u) + '" aria-label="Delete unit ' + Safe.attr(u) + '">' + _ico('trash') + '</button>') + '</div>';
-    }).join('') + '</div>';
+    _mNameTable('Unit Name', 'Unit', DB.units, function (u) { return SU.unitUsage(DB, u).products.length; },
+      function (u) { return 'maxlength="12" onchange="unitRename(this)"'; }, 'drillUnitProducts', 'delUnit', _nn(DB.units.length, 'unit'));
 }
 function addUnit() { if (!_need('edit_masters')) return;
   openDlg('Add unit', '<div><label class="form-label" for="nu-name">Unit name *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function okUnit() {
