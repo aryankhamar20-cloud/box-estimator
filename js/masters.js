@@ -540,6 +540,7 @@ function rMasters() {
   var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
   /* BOM Manager have their own menu entry: that view carries no Master Table tabs */
   if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
+  if (k === 'kits') return '<div id="mpanel">' + (_kitsOn() ? '<div id="kit-list">' + _kitsListHtml() + '</div>' : '<div class="tx-m p3">Kits are not available.</div>') + '</div>' + lhTools('<input id="kit-search" class="lh-search" aria-label="Search kits" placeholder="Search kits…" value="' + Safe.esc(kitSearch) + '" oninput="kitFilter(this.value)" autocomplete="off">');
   var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
   var th = tabs.map(function (t) {
     var on = k === t[0];
@@ -552,7 +553,7 @@ function rMasters() {
 }
 function switchMTab(t) { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = t; go('masters'); }          // ticked brands / products belong to the tab they were ticked on
 function openBomTemplates() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
-function openMasterTable() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab === 'boms') mTab = 'brands'; go('masters'); }
+function openMasterTable() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab === 'boms' || mTab === 'kits') mTab = 'brands'; go('masters'); }
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;
@@ -1042,7 +1043,7 @@ function _bomListHtml() {
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
-        '<td class="bm-ac" onclick="event.stopPropagation()">' + Safe.raw(_rowActs(t.id, [
+        '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '">New quote</button>') + Safe.raw(_rowActs(t.id, [
           { i: 'edit', l: 'Edit template ' + t.n, f: 'openBomBuilder', t: 'Edit' },
           { i: 'template', l: 'Use ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Use' },
           { i: 'clone', l: 'Clone template ' + t.n, f: 'cloneBom', t: 'Clone' },
@@ -1382,17 +1383,26 @@ function kitsButtonHtml() {
   if (!_kitsOn() || !_userCan('edit_masters')) return '';
   return '<button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOM templates that go into a quote together">Kits</button>';
 }
+var kitSearch = '';
+/* BOM Manager / Kit Manager: start a new quote with this box or kit already in it */
+function quoteFromTemplate(tid) { var t = gBom(String(tid)); if (!t) return; newQuote(false, function () { _s1AddBomDo(t, t.id); }); }
+function quoteFromKit(id) { if (!_kitFind(id)) return; closeMo(); newQuote(false, function () { go('build'); kitAdd(id); }); }
+function kitFilter(v) { kitSearch = String(v || ''); var box = document.getElementById('kit-list'); if (box) box.innerHTML = Safe.raw(_kitsListHtml()); }
 function _kitsListHtml() {
-  var list = _kitList(true);
+  var list = _kitList(true), q = (typeof PAGE !== 'undefined' && PAGE === 'masters' && mTab === 'kits') ? kitSearch.toLowerCase() : '';
+  if (q) { list = list.filter(function (k) { return (k.name + ' ' + _kitNames(k)).toLowerCase().indexOf(q) >= 0; }); if (!list.length) return '<div class="tx-c tx-m p4">No matching kits.</div>'; }
   if (!list.length) return '<div class="tx-c tx-m p4">No kits yet. A kit is a set of BOM templates (with a quantity each) that you add to a quote with one click.</div>';
   return '<div class="flex col g2">' + list.map(function (k) {
     var off = k.is_active === false;
     return '<div class="o_card p3' + (off ? ' kit-off' : '') + '"><div class="flex ic g2 wrap"><b>' + Safe.esc(k.name) + '</b><span class="tx-xs tx-m">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + (off ? ' · hidden' : '') + '</span>' +
-      '<span class="flex g1" style="margin-left:auto"><button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitEdit(this.dataset.id)">Edit</button>' +
+      '<span class="flex g1" style="margin-left:auto">' + (off ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="quoteFromKit(this.dataset.id)">New quote</button>') + '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitEdit(this.dataset.id)">Edit</button>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitToggle(this.dataset.id)">' + (off ? 'Show' : 'Hide') + '</button></span></div>' +
       '<div class="tx-xs tx-m mt1">' + Safe.esc(_kitNames(k)) + '</div></div>';
   }).join('') + '</div>';
 }
+function openKitManager() { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = 'kits'; go('masters'); }
+/* after a kit is saved, hidden or shown: draw the Kit Manager page again, or the dialog it was opened from */
+function _kitsAfter() { if (typeof PAGE !== 'undefined' && PAGE === 'masters' && mTab === 'kits') go('masters'); else kitsOpen(); }
 function kitsOpen() {
   if (!_need('edit_masters') || !_kitsOn()) return;
   openDlg('Kits', '<div class="mo-section"><div class="flex ic g2 mb3 wrap"><span class="tx-xs tx-m">Add all BOMs of a kit to a quote with one click (New Quote, step 1).</span>' +
@@ -1450,24 +1460,27 @@ function kitSave() {
   if (!_need('edit_masters')) return;
   var v = _kitRead(); if (!v) return;
   var cur = _kitEditId ? _kitFind(_kitEditId) : null;
-  _kitPut(cur, v.name, v.items, cur ? cur.is_active !== false : true, function () { closeMo(); toast('Kit saved: ' + v.name); kitsOpen(); });
+  _kitPut(cur, v.name, v.items, cur ? cur.is_active !== false : true, function () { closeMo(); toast('Kit saved: ' + v.name); _kitsAfter(); });
 }
 function kitToggle(id) {
   if (!_need('edit_masters')) return;
   var k = _kitFind(id); if (!k) return;
   var show = k.is_active === false, nm = k.name;
-  _kitPut(k, k.name, k.items || [], show, function () { kitsOpen(); toast((show ? 'Kit shown: ' : 'Kit hidden: ') + nm); });
+  _kitPut(k, k.name, k.items || [], show, function () { _kitsAfter(); toast((show ? 'Kit shown: ' : 'Kit hidden: ') + nm); });
 }
 /* New Quote, step 1: the kits as cards; one click adds every BOM of the kit */
 function kitsStep1Html() {
   var on = _kitsOn(), can = _userCan('edit_masters'), list = on ? _kitList(false) : [];
-  if (!on || (!list.length && !can)) return '';
-  return '<div class="mb3"><div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Kits</h3><span class="tx-xs tx-m">All BOMs of a kit in one click</span>' +
-    (can ? '<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="kitEdit(\'\')">+ New kit</button>' : '') + '</div>' + (list.length ? '' : '<div class="tx-xs tx-m">No kits yet. Make one from BOM templates and add it to any quote in one click.</div>') + '<div class="tc-grid">' +
-    list.map(function (k) {
+  var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).toLowerCase() : '';
+  if (q) list = list.filter(function (k) { return (k.name + ' ' + _kitNames(k)).toLowerCase().indexOf(q) >= 0; });
+  if (!on || (!list.length && (!can || q))) return '';
+  var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
+  return '<div class="mb3"><div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Kits</h3>' +
+    (can ? '<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="kitEdit(\'\')">+ New kit</button>' : '') + '</div>' + '<div class="tc-grid' + (typeof s1View === 'function' && s1View() === 'list' ? ' tc-list' : '') + '">' +
+    shown.map(function (k) {
       return '<div class="o_card p3"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m mt1">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
         '<div class="mt2"><button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">+ Add kit</button></div></div>';
-    }).join('') + '</div></div>';
+    }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div>';
 }
 function kitAdd(id) {
   var k = _kitFind(id); if (!k || !BLD) return;

@@ -418,3 +418,73 @@ body.no-info .o_info_btn { display: none !important; }
 #cnt div:has(> .pm-cat-ttl) { flex-wrap: wrap; row-gap: 8px; }
 #cnt div:has(> .pm-cat-ttl) > .btn { flex: none; }
 #cnt .pur-card-hdr .act-btns .btn.text-danger::after { content: none; }
+
+/* New Quote step 1: search with an icon, Cards / List, View more */
+#cnt .s1-search { position: relative; display: inline-flex; align-items: center; }
+#cnt .s1-search svg { position: absolute; left: 10px; opacity: .55; pointer-events: none; }
+#cnt .s1-search input#tmpl-search { padding-left: 32px; }
+#cnt .s1-views { display: inline-flex; gap: 0; }
+#cnt .s1-views .btn { border-radius: 0; }
+#cnt .s1-views .btn:first-child { border-radius: 8px 0 0 8px; }
+#cnt .s1-views .btn:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+#cnt .s1-views .btn[aria-pressed="true"] { background: #e8f1fd; border-color: #0a6ee1; color: #0a5bbd; }
+#cnt .s1-more { margin: 0 0 12px; }
+#cnt .s1-grid > div:not(.s1-side) > div:has(> .tc-grid.tc-list), #cnt .s1-grid > div:not(.s1-side) > .s1-more { flex: 0 0 100%; }
+#cnt .s1-grid > div:not(.s1-side) > .s1-more { flex: 0 0 auto; }
+#cnt .tc-grid.tc-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#cnt .tc-list > .tc, #cnt .tc-list > .o_card { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; margin: 0; }
+#cnt .tc-list .tc-cat { flex: 0 0 88px; }
+#cnt .tc-list .tc-name { flex: 0 1 230px; }
+#cnt .tc-list .tc-spec { flex: 1 1 120px; }
+#cnt .tc-list .tc-cost { margin: 0; white-space: nowrap; }
+#cnt .tc-list .tc-actions { margin: 0 0 0 auto; flex-wrap: nowrap; }
+#cnt .tc-list .tc-actions .btn { flex: none; }
+#cnt .tc-list > .o_card > .mt1 { flex: 1 1 160px; margin: 0; }
+#cnt .tc-list > .o_card > .mt2 { margin: 0 0 0 auto; }
+
+/* New Quote step 1: less empty space (smaller cards, buttons in one line) */
+#cnt .s1-grid .tc { padding: 8px 10px; gap: 2px; }
+#cnt .s1-grid .tc-grid { gap: 10px; }
+#cnt .s1-grid .tc-actions { flex-wrap: nowrap; gap: 6px; margin-top: 6px; }
+#cnt .s1-grid .tc-actions .tc-btn-add { flex: 1 1 auto; white-space: nowrap; }
+#cnt .s1-grid .tc-actions .tc-btn-prev, #cnt .s1-grid .tc-actions .tc-btn-cost { flex: 0 0 auto; padding-inline: 8px; }
+#cnt .s1-grid .mb3 { margin-bottom: 8px; }
+#cnt .s1-search input#tmpl-search { width: 220px; }
+
+/* List view: one line per box */
+@media (min-width: 992px) {
+  #cnt .tc-list > .tc { flex-wrap: nowrap; }
+  #cnt .tc-list .tc-cat { flex: 0 0 62px; }
+  #cnt .tc-list .tc-name { flex: 0 0 196px; font-size: 14px; }
+  #cnt .tc-list .tc-spec { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cnt .tc-list .tc-cost { flex: none; }
+  #cnt .tc-list .tc-actions { flex: none; }
+}
+#cnt .s1-grid .tc-list .tc-actions .tc-btn-add { flex: none; }
+#cnt .s1-search input#tmpl-search { width: 180px; }
+
+/* List view: spec under the name, so both read in full */
+@media (min-width: 768px) {
+  #cnt .s1-grid .tc-list > .tc { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; grid-template-areas: "cat name cost act" "cat spec cost act"; align-items: center; gap: 0 12px; }
+  #cnt .s1-grid .tc-list .tc-cat { grid-area: cat; }
+  #cnt .s1-grid .tc-list .tc-name { grid-area: name; }
+  #cnt .s1-grid .tc-list .tc-spec { grid-area: spec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cnt .s1-grid .tc-list .tc-cost { grid-area: cost; }
+  #cnt .s1-grid .tc-list .tc-actions { grid-area: act; margin: 0; }
+}
+
+/* whole app (owner 2026-12-10): smaller buttons, even gaps, nothing touching, less empty space */
+@media (min-width: 768px) {
+  body .btn, body #cnt .btn { min-height: 32px; padding: 4px 10px; font-size: 13px; line-height: 18px; }
+  body .btn-sm, body #cnt .btn.btn-sm { min-height: 28px; padding: 3px 8px; }
+}
+/* a long page name never runs under the header buttons */
+#tbt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tbar > .tbar-info > #tbt { max-width: 100%; flex: 0 1 auto; }
+
+#cnt .bom-row td.bm-ac { white-space: nowrap; }
+#cnt .bom-row td.bm-ac .bm-nq { margin-right: 6px; vertical-align: middle; }
+#cnt .bom-row td.bm-ac > :not(.bm-nq) { display: inline-block; vertical-align: middle; }
+
+#cnt .bom-row td.bm-ac .btn.bm-nq { border: 1px solid #c7c9cf; background: #fff; }

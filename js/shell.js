@@ -34,6 +34,7 @@
   };
   window.O_SOLAR_MARK = svg(SOLAR);
 
+  ICONS.kits = ICONS.boms;
   var APPS = [
     { id: 'dash',      name: 'Dashboard',       run: function () { go('dash'); } },
     { id: 'build',     name: 'New Quote',       run: function () { newQuote(); } },
@@ -41,8 +42,9 @@
     { id: 'customers', name: 'Customers',       run: function () { go('customers'); } },
     { id: 'purchase',  name: 'Product Orders',        run: function () { go('purchase'); } },
     { id: 'masters',   name: 'Master Table', run: function () { openMasterTable(); } },
-    { id: 'boms',      name: 'BOM Manager',   run: function () { openBomTemplates(); } },
     { id: 'pricelist', name: 'Product Manager',      run: function () { go('pricelist'); } },
+    { id: 'boms',      name: 'BOM Manager',   run: function () { openBomTemplates(); } },
+    { id: 'kits',      name: 'Kit Manager',   run: function () { openKitManager(); } },
     { id: 'activity',  name: 'Activity Log',    run: function () { if (typeof showActivityLog === 'function') showActivityLog(); } },
     { id: 'profile',   name: 'Company Profile', run: function () { go('profile'); } },
     { id: 'companies', name: 'Companies',       run: function () { go('companies'); } },
@@ -95,7 +97,7 @@
   var homeQ = '', homeIdx = 0, homeList = APPS, homeReturn = null;
   /* home cards (owner 2026-12-03): one line saying what the screen is for, and a real count where there is one */
   var APP_DESC = { dash: 'Numbers and recent activity', build: 'Build a new quotation', quotes: 'All quotations and their status', customers: 'Customers and contacts',
-    purchase: 'Product orders from won quotes', price: 'Buying prices by brand', masters: 'Brands, products, categories and units', boms: 'Ready box templates', pricelist: 'Standard price list to share',
+    purchase: 'Product orders from won quotes', price: 'Buying prices by brand', masters: 'Brands, products, categories and units', boms: 'Ready box templates', kits: 'Sets of BOMs', pricelist: 'Standard price list to share',
     activity: 'Who did what and when', users: 'People and what they may do', companies: 'Switch and manage companies', profile: 'Details printed on documents',
     settings: 'Defaults, GST, import and backup', help: 'How to use the app' };
   function appCount(id) {

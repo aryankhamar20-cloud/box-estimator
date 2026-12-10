@@ -557,8 +557,8 @@ function _applyRoleMenus() {
   var actOk = _activityVisible();
   document.querySelectorAll('.hd-btn[onclick="showActivityLog()"]').forEach(function(el){ el.style.display = actOk ? '' : 'none'; });
   // every entry that opens a restricted page (menu item, sidebar button, home tile) follows the role matrix
-  ['users','companies','settings','purchase','price','masters','boms','pricelist','profile'].forEach(function(pg){
-    var ok = _pageAllowed(pg === 'boms' ? 'masters' : pg);
+  ['users','companies','settings','purchase','price','masters','boms','kits','pricelist','profile'].forEach(function(pg){
+    var ok = _pageAllowed(pg === 'boms' || pg === 'kits' ? 'masters' : pg);
     document.querySelectorAll('#o-menu .dropdown-item[data-page="'+pg+'"], #sni-'+pg+', .o-home-tile[data-page="'+pg+'"], .o_app[data-app="'+pg+'"], .dropdown[data-pages="'+pg+'"]').forEach(function(el){ el.style.display = ok ? '' : 'none'; });
   });
   // a whole menu (e.g. "Products") disappears when none of its pages is allowed
@@ -1558,8 +1558,9 @@ function _headerActs(pg) {
   if (pg === 'masters') {
     /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Manager tab: groups and templates); each kind stays reachable from its own tab */
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
-    return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
-      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : []));
+    var kit = mTab === 'kits';
+    return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
+      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));
   }
   if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;(document.getElementById('set-backup-h')||a).scrollIntoView();}",'Backup, export and import']], 0, '', 'Backup, export and import');
   if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export report (CSV)']] : [], 0, '', 'More actions (export)');
@@ -1629,15 +1630,16 @@ function go(pg) {
   _hashWrite(pg, _prevPage);
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
   var _isBoms = pg === 'masters' && mTab === 'boms';
-  var _bcLabel = _isBoms ? 'BOM Manager' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
+  var _isKits = pg === 'masters' && mTab === 'kits';
+  var _bcLabel = _isBoms ? 'BOM Manager' : _isKits ? 'Kit Manager' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
   /* a saved quote is listed by its number and customer ("Q-0006 · Sun Fields"); a new one is just "New Quote" (its number is only a suggestion until it is saved) */
   if(typeof _trackRecent==='function') _trackRecent(pg, (pg==='build' && typeof BLD!=='undefined' && BLD && BLD._origId && BLD.qno) ? String(BLD.qno) + (BLD.customer ? ' \u00b7 ' + String(BLD.customer).slice(0, 40) : '') : _bcLabel);
   document.querySelectorAll('.sni,.ni').forEach(n => { n.classList.remove('on'); n.removeAttribute('aria-current'); });
-  const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
+  const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : _isKits ? 'kits' : pg === 'price' ? 'pricelist' : pg));
   if (ni) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
 
-  const [t, s] = _isBoms ? ['BOM Manager', 'Ready box templates'] : pg === 'price' ? ['Product Manager', META.price[1]] : META[pg] || [pg, ''];
+  const [t, s] = _isBoms ? ['BOM Manager', 'Ready box templates'] : _isKits ? ['Kit Manager', 'Sets of BOMs'] : pg === 'price' ? ['Product Manager', META.price[1]] : META[pg] || [pg, ''];
   var _tw=document.getElementById('tbar-wrap');
   var _tbt=document.getElementById('tbt'); if(_tbt) _tbt.textContent = t;
   var _tbs=document.getElementById('tbs'); if(_tbs) _tbs.textContent = s;
@@ -4206,6 +4208,14 @@ function custNewFromWizard() {
   openAddCustomer();
 }
 
+/* New Quote, step 1: card or list view (remembered on this device); two rows are shown until "View more" */
+var S1_FEW={card:6,list:5};
+var _s1More={}, _s1ViewNow='';
+function s1View(){ if(!_s1ViewNow){ try{_s1ViewNow=localStorage.getItem('be_s1_view')||'card';}catch(e){_s1ViewNow='card';} } return _s1ViewNow==='list'?'list':'card'; }
+function s1SetView(v){ _s1ViewNow=v==='list'?'list':'card'; try{localStorage.setItem('be_s1_view',_s1ViewNow);}catch(e){} go('build'); }
+function s1More(k){ _s1More[k]=!_s1More[k]; go('build'); }
+function _s1MoreBtn(k,total){ var few=S1_FEW[s1View()]; if(total<=few)return ''; return '<button type="button" class="btn btn-secondary btn-sm s1-more" data-k="'+k+'" onclick="s1More(this.dataset.k)">'+(_s1More[k]?'View less':'View more ('+(total-few)+')')+'</button>'; }
+function _s1ViewBtns(){ var v=s1View(); return '<span class="s1-views" role="group" aria-label="View">'+[['card','Cards'],['list','List']].map(function(o){ return '<button type="button" class="btn btn-secondary btn-sm" data-v="'+o[0]+'" aria-pressed="'+(v===o[0])+'" onclick="s1SetView(this.dataset.v)">'+o[1]+'</button>'; }).join('')+'</span>'; }
 function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
@@ -4219,12 +4229,34 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var tmplSBar='<div class="flex ic g2 mb3 wrap"><h3 class="sh-title">Select Templates</h3>'+
-    '<input placeholder="Search templates…" aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
+    '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOM or kit" aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
-    'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}">'+
+    'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
+    _s1ViewBtns()+
     '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span>'+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="openBomBuilder(null)">+ New BOM</button>':'')+'</div>';
 
+  var _vc=s1View()==='list'?' tc-list':'';
+  var _few=!_s1More.boms&&!_tQ&&!_btag2&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
+  var _card=function(t){
+    var cost=tmplCost(t);
+    var _mp=_ratesHidden()?0:t.items.filter(function(i){return !tmplRate(i);}).length;
+    var already=addedIds.indexOf(t.id)>=0;
+    var bg=already?'var(--Tlt)':'var(--s1)';
+    var bdr=already?'var(--T)':'var(--bdr)';
+    var col=already?'var(--T)':'var(--Adk)';
+    return '<div class="tc'+(already?' tc-added':'')+'">'+
+      '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
+      '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
+      '<div class="tc-spec">'+esc(t.specs)+'</div>'+
+      (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' cost</div>':'')+
+      '<div class="tc-actions">'+
+        '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to Quote')+'</button>'+
+        '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
+        (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+t.n)+'">Cost</button>':'')+
+      '</div>'+
+    '</div>';
+  };
   var noMatch=_tQ&&!_boms.length;
   var allHidden=!_tQ&&!_btag2&&!_boms.length&&DB.boms.length>0&&DB.boms.every(function(t){return t._active===false;});
   var noneYet=!DB.boms.length;                          // a new company: nothing to pick from yet, so say what to do
@@ -4238,32 +4270,15 @@ function rStep1(){
     noMatch?
     '<div class="o_card"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
+    _few?
+    '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.slice(0,S1_FEW[s1View()]).map(_card).join('')+'</div></div>':
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
     return '<div class="mb3">'+
       '<div class="flex ic g2 mb2">'+catTag(cat)+(cats.length>1?'<span class="tx-xs tx-m">'+cb.length+' template'+(cb.length===1?'':'s')+'</span>':'')+'</div>'+
-      '<div class="tc-grid">'+
-      cb.map(function(t){
-        var cost=tmplCost(t);
-        var _mp=_ratesHidden()?0:t.items.filter(function(i){return !tmplRate(i);}).length;
-        var already=addedIds.indexOf(t.id)>=0;
-        var bg=already?'var(--Tlt)':'var(--s1)';
-        var bdr=already?'var(--T)':'var(--bdr)';
-        var col=already?'var(--T)':'var(--Adk)';
-        return '<div class="tc'+(already?' tc-added':'')+'">'+
-          '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
-          '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
-          '<div class="tc-spec">'+esc(t.specs)+'</div>'+
-          (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' cost</div>':'')+
-          '<div class="tc-actions">'+
-            '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to Quote')+'</button>'+
-            '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
-            (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+t.n)+'">Cost</button>':'')+
-          '</div>'+
-        '</div>';
-      }).join('')+
-      '</div></div>';
+      '<div class="tc-grid'+_vc+'">'+cb.map(_card).join('')+'</div></div>';
   }).join('');
+  if(!noneYet&&!allHidden&&!noMatch&&!_tQ&&!_btag2) cardsHtml+=_s1MoreBtn('boms',_boms.length);
 
   var addedListHtml='<div class="o_card mb3">'+
     '<div class="flex ic jb mb2">'+
@@ -7095,6 +7110,7 @@ var CMD_ACTIONS = [
   {ico:'', label:'Product Manager',             sub:'Rates by brand and product',      key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
   {ico:'',  label:'Master Table',      sub:'Products, brands, categories, units', key:'',   page:'masters',   run:function(){ openMasterTable(); }},
   {ico:'',  label:'BOM Manager',     sub:'Ready-made box templates',        key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
+  {ico:'',  label:'Kit Manager',     sub:'Sets of BOMs',                    key:'',   page:'masters',   run:function(){ openKitManager(); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
   {ico:'', label:'Cost breakdown',         sub:'Cost of the BOM you are editing', key:'',   when:'build', perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
   {ico:'', label:'Save quote',             sub:'Save the open quote',             key:'Ctrl+S', when:'build', perm:'quote', run:function(){ saveQuote(); }},
@@ -7133,7 +7149,7 @@ function closeCmdPal() {
   _cmdIdx  = -1;
 }
 /* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
-var _CMD_ICON = {'New Quote':'plus','Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Product Manager':'rupee','Master Table':'box','BOM Manager':'box',
+var _CMD_ICON = {'New Quote':'plus','Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Product Manager':'rupee','Master Table':'box','BOM Manager':'box','Kit Manager':'box',
   'Company Profile':'home','Cost breakdown':'box','Save quote':'save','Print / PDF':'print','Export quotes (CSV)':'download','Export prices (CSV)':'download',
   'Search':'search','Activity Log':'activity','Help guide':'book','Keyboard shortcuts':'keyboard'};
 function renderCmdResults(q) {
