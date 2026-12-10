@@ -1355,7 +1355,7 @@ function _saveBomTemplateGo(t, name) {
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
   if (_srv()) {
     MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items }).then(function (ok) {
-      if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); go('masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
+      if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
     });
     return;
   }
@@ -1364,7 +1364,7 @@ function _saveBomTemplateGo(t, name) {
   if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); },
               function () { if (t) _restoreFields(t, sv); else DB.boms = DB.boms.filter(function (x) { return x !== fresh; }); }, 'the template')) return;   // dialog stays open
   log((t ? 'Updated' : 'Created') + ' BOM: ' + name);
-  closeMo(); go('masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
+  closeMo(); go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
 }
 
 /* "Save this estimate's BOM as a template" (wizard) */
@@ -1436,7 +1436,7 @@ function _kitsListHtml() {
 function kitSearchClear() { var i = document.getElementById('kit-search'); if (i) { i.value = ''; i.focus(); } kitFilter(''); }
 function openKitManager() { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = 'kits'; go('masters'); }
 /* after a kit is saved, hidden or shown: draw the Kit Manager page again, or the dialog it was opened from */
-function _kitsAfter() { if (typeof PAGE !== 'undefined' && PAGE === 'masters' && mTab === 'kits') go('masters'); else kitsOpen(); }
+function _kitsAfter() { var pg = typeof PAGE !== 'undefined' ? PAGE : ''; if (pg === 'build') go('build'); else if (pg === 'masters' && mTab === 'kits') go('masters'); else kitsOpen(); }
 function kitsOpen() {
   if (!_need('edit_masters') || !_kitsOn()) return;
   openDlg('Kits', '<div class="mo-section">' + (_kitList(true).length ? '<div class="flex mb3" style="justify-content:flex-end"><button type="button" class="btn btn-secondary" onclick="kitEdit(\'\')">' + _ico('plus') + 'New kit</button></div>' : '') + _kitsListHtml() + '</div>', null, { width: '820px' });
