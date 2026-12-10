@@ -2733,7 +2733,7 @@ function rPurchase() {
     return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(purSort===o[0]?' selected':'')+'>'+esc(o[2])+'</option>';
   }).join('') + '</select></label>';
   var toolbar = lhTools(
-    '<input id="pur-osb" class="lh-search" type="search" placeholder="Search quote, customer, item…" aria-label="Search product orders" value="'+esc(_ps)+'" '+
+    '<input id="pur-osb" class="lh-search" type="search" placeholder="Search product orders…" aria-label="Search product orders" value="'+esc(_ps)+'" '+
       'oninput="purSearch=this.value;_osbDefer(this,function(){go(\'purchase\')})" onkeydown="if(event.key===\'Escape\'){purSearch=\'\';this.value=\'\';go(\'purchase\');}" autocomplete="off" spellcheck="false">'+
     lhFilter(purShowVoid?1:0, '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(purShowVoid?' checked':'')+' onchange="purShowVoid=this.checked;go(\'purchase\')"> Show void ('+voidCount+')</label>' + sortSel, "purShowVoid=false;purFilter='all';go('purchase')") +
     stageSel);
@@ -5370,7 +5370,7 @@ function _quoteViewHtml(q) {
 }
 function viewQuotePurchase(qid) {
   var q = _byId(DB.quotes, qid); if (!q || !_needPage('purchase')) return;
-  purSearch = q.qno; purFilter = 'all'; purShowVoid = true; purFromQuote = q.qno;
+  purSearch = q.qno; purFilter = 'all'; purShowVoid = (DB.purchases || []).some(function (p) { return p.void && _eqId(p.qid, q.id); }); purFromQuote = q.qno;
   closeMo(); go('purchase');
 }
 function openQuoteView(id) {
