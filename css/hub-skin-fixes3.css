@@ -696,14 +696,14 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
 /* Configure BOM toolbar: everything on one line when there is room */
 #cnt #wz-2 .bld-grid-2col > :first-child { container: bomside / inline-size; }
 @container bomside (min-width: 980px) {
-  #cnt #wz-2 .bom-toolbar { flex-wrap: nowrap; column-gap: 8px; }
-  #cnt #wz-2 .bom-toolbar::after { display: none; }
-  #cnt #wz-2 .bom-toolbar input.bom-name-in { flex: 1 1 170px; width: 170px; min-width: 170px; max-width: 300px; }
-  #cnt #wz-2 .bom-toolbar .bom-toolbar-left > span { white-space: nowrap; flex: none; }
-  #cnt #wz-2 .bom-toolbar .bom-toolbar-right > :not(.bom-icos) { order: 3; flex: none; }
-  #cnt #wz-2 .bom-toolbar .bom-icos { order: 9; margin-left: auto; flex: none; flex-wrap: nowrap; gap: 4px; }
-  #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
-  #cnt #wz-2 .bom-toolbar :is(.bom-mg, .bom-batch) { margin-left: 4px; }
-  #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
-  #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
+  body #cnt #wz-2 .bom-toolbar { flex-wrap: nowrap; column-gap: 8px; }
+  body #cnt #wz-2 .bom-toolbar::after { display: none; }
+  body #cnt #wz-2 .bom-toolbar input.bom-name-in { flex: 1 1 170px; width: 170px; min-width: 170px; max-width: 300px; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-left > span { white-space: nowrap; flex: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-right > :not(.bom-icos) { order: 3; flex: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos { order: 9; margin-left: auto; flex: none; flex-wrap: nowrap; gap: 4px; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
+  body #cnt #wz-2 .bom-toolbar :is(.bom-mg, .bom-batch) { margin-left: 4px; }
+  body #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
+  body #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
 }
