@@ -10,3 +10,18 @@
 /* dashboard: customer, project and category names are never cut; the two lower cards end on the same line */
 #cnt .recent-tbl td.ell, #cnt .recent-tbl .ell, #cnt .drillable .ell { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
 #cnt .gr2.dash-row { align-items: stretch; }
+/* New quote, step 1: card buttons never squeezed (narrow card: main action on its own line), names and specs never cut */
+#cnt .s1-grid .tc-grid:not(.tc-list) > .tc { container-type: inline-size; }
+@container (max-width: 279.98px) {
+  #cnt .s1-grid .tc-actions { flex-wrap: wrap; }
+  #cnt .s1-grid .tc-actions .tc-btn-add { flex: 1 0 100%; }
+  #cnt .s1-grid .tc-actions .tc-btn-prev, #cnt .s1-grid .tc-actions .tc-btn-cost { flex: 1 1 0; }
+}
+#cnt .s1-kit > .s1-kit-of { white-space: normal; overflow: visible; text-overflow: clip; }
+#cnt .s1-grid .tc-list .tc-spec { white-space: normal; overflow: visible; text-overflow: clip; }
+/* added list: a long BOM name wraps instead of being cut */
+#cnt .ad-list .ad-row textarea.ad-name { field-sizing: content; resize: none; height: auto; min-height: 36px; padding: 7px 12px; line-height: 20px; overflow: hidden; overflow-wrap: break-word; }
+/* template window: readable category */
+.tp-card .tp-card-cat { font-size: 13px; }
+/* New quote header from 1200 px: the status stays on the same line (less space beside the step names) */
+@media (min-width: 1200px) and (max-width: 1399.98px) { #tbar-steps .o_arrow_button { padding-inline: 12px 10px; } }

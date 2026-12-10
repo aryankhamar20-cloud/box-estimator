@@ -1146,7 +1146,7 @@ let BLD = {};
 function openTmplPicker(){
   function _mk(fl){
     var cats=[];fl.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
-    if(!fl.length)return '<div class="tx-m p3">No templates match.</div>';
+    if(!fl.length)return '<div class="tx-m p3">No BOMs match.</div>';
     return cats.map(function(cat){
       var cb=fl.filter(function(b){return b.cat===cat;});
       return '<div class="mb4">'+
@@ -1185,7 +1185,7 @@ function openTmplPicker(){
   };
   openMo('Select Template — New Quote',
     '<div class="mb3">'+
-      '<input id="tp-q" type="search" placeholder="Search templates…" aria-label="Search templates" '+
+      '<input id="tp-q" type="search" placeholder="Search BOMs..." aria-label="Search templates" '+
         'oninput="document.getElementById(\'tp-bd\').innerHTML=_tpRender(this.value)" autocomplete="off">'+
     '</div>'+
     '<div id="tp-bd" class="tp-scroll">'+_mk(DB.boms.filter(function(b){return b._active!==false;}))+'</div>',
@@ -1548,7 +1548,7 @@ function _headerActs(pg) {
   };
   const canEdit = function () { return _userCan('edit_masters'); };
   if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New quote') + (_activityVisible() ? _qa([['showActivityLog()','Activity']], 0, 'tb-phone') : '');
-  if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
+  if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New quote') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export report (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
   if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export report (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
@@ -1869,14 +1869,13 @@ function rDash() {
   var _gsBtn = function (ok, code, label) { return ok ? '<button type="button" class="btn btn-secondary btn-sm" onclick="' + code + '">' + esc(label) + '</button>' : ''; };
   var getStarted = (!(DB.quotes || []).length && !(DB.products || []).length && !_loadFailed()) ? (
     '<div class="o_card mb4 get-started"><h2 class="card-hdr-title mb2">Get started</h2>' +
-    '<div class="tx-sm tx-m mb3">Set up these in this order, then make your first quote.</div>' +
     [
-      ['1', 'Company Profile', 'Your name, address and GSTIN for the printouts.', _gsBtn(_userCan('edit_profile') && _pageAllowed('profile'), "go('profile')", 'Open Company Profile')],
-      ['2', 'Master Table', 'Units, categories, brands and products.', _gsBtn(_pageAllowed('masters'), 'openMasterTable()', 'Open Master Table')],
-      ['3', 'Product Manager', 'A price for each brand and product.', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Product Manager')],
-      ['4', 'BOM Manager', 'A ready list of parts for each type of box.', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Manager')],
-      ['5', 'New Quote', 'Pick a template, a brand and a margin.', _gsBtn(_userCan('quote'), 'newQuote()', 'New quote')]
-    ].map(function (s) { return '<div class="flex ic g2 jb mb2"><div><span class="fw6">' + s[0] + '. ' + esc(s[1]) + '</span> <span class="tx-sm tx-m">' + esc(s[2]) + '</span></div>' + s[3] + '</div>'; }).join('') +
+      ['1', 'Company Profile', _gsBtn(_userCan('edit_profile') && _pageAllowed('profile'), "go('profile')", 'Open Company Profile')],
+      ['2', 'Master Table', _gsBtn(_pageAllowed('masters'), 'openMasterTable()', 'Open Master Table')],
+      ['3', 'Product Manager', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Product Manager')],
+      ['4', 'BOM Manager', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Manager')],
+      ['5', 'New Quote', _gsBtn(_userCan('quote'), 'newQuote()', 'New quote')]
+    ].map(function (s) { return '<div class="flex ic g2 jb mb2"><span class="fw6">' + s[0] + '. ' + esc(s[1]) + '</span>' + s[2] + '</div>'; }).join('') +
     (_pageAllowed('masters') ? '' : '<div class="tx-sm tx-m mt2">Ask an administrator or a manager to set up steps 1 to 4.</div>') +
     '</div>') : '';
   var _decided = Safe.num(D.wonCount, 0) + Safe.num(D.lostCount, 0);      // a win rate needs at least one quote that was won or lost
@@ -1978,7 +1977,7 @@ function rDash() {
         <h2 class="sh-title">Price Coverage</h2>
         ${_userCan('edit_masters') && _pageAllowed('pricelist') ? `<button class="btn btn-secondary mh-auto" onclick="go('pricelist')">Open Product Manager</button>` : ''}
       </div>
-      ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build a quote.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
+      ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
         var act=Safe.num(priceCoverage()[cat],0);      // computed once per render in masters.js (O(prices)), not once per category x price x product
         var tot=pr.length*ab.length;
@@ -4061,7 +4060,7 @@ function custPickerHTML() {
     + '<div class="flex ic g2">'
       + '<input id="s1-cust" list="s1-cust-dl" autocomplete="off" maxlength="200" placeholder="Type or choose a customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)" style="flex:1">'
       + '<datalist id="s1-cust-dl">' + opts + '</datalist>'
-      + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">+ New customer</button>'
+      + '<button type="button" class="btn btn-secondary" onclick="custNewFromWizard()">'+svgIcon('plus',15)+'<span>New customer</span></button>'
     + '</div>'
     + '<div class="tx-xs tx-m mt2 s1-cust-link" id="s1-cust-link" aria-live="polite">' + esc(_custLinkText()) + '</div>'
     + '</div>'
@@ -4216,6 +4215,8 @@ function custNewFromWizard() {
     return _r;
   };
   openAddCustomer();
+  var typed = String(BLD.customer || '').trim(), nm = document.getElementById('c-name');
+  if (nm && typed && !nm.value && !_custActive().some(function(c){ return String(c.name || '').toLowerCase() === typed.toLowerCase(); })) nm.value = typed;   // a name typed in the estimate is not typed twice
 }
 
 /* New Quote, step 1: card or list view (remembered on this device); two rows are shown until "View more" */
@@ -4240,13 +4241,13 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var tmplSBar='<div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Select Templates</h3>'+
-    '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOM or kit" aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
+    '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
     '</div>';
   var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head"><h3 class="sh-title">BOMs</h3>'+
-    (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">+ New BOM</button>':'')+
+    (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
     '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
 
   var _vc=s1View()==='list'?' tc-list':'';
@@ -4264,7 +4265,7 @@ function rStep1(){
       '<div class="tc-spec">'+esc(t.specs)+'</div>'+
       (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' cost</div>':'')+
       '<div class="tc-actions">'+
-        '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to Quote')+'</button>'+
+        '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to quote')+'</button>'+
         '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
         (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+t.n)+'">Cost</button>':'')+
       '</div>'+
@@ -4274,21 +4275,20 @@ function rStep1(){
   var allHidden=!_tQ&&!_btag2&&!_boms.length&&DB.boms.length>0&&DB.boms.every(function(t){return t._active===false;});
   var noneYet=!DB.boms.length;                          // a new company: nothing to pick from yet, so say what to do
   var cardsHtml=noneYet?
-    '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No BOM templates yet</div>'+
-    '<div class="o_nocontent_help">A BOM template is a ready list of components that you add to a quote in one click. Add products and brands in Master Table first, then save a template. You can also add an empty BOM to this quote and fill it row by row.</div>'+
-    (_userCan('edit_masters')?'<div class="flex g2 jc mt3"><button type="button" class="btn btn-secondary" onclick="openMasterTable()">Open Master Table</button><button type="button" class="btn btn-secondary" onclick="openBomTemplates()">Open BOM Manager</button></div>':'<div class="o_nocontent_help mt2">Ask an administrator or a manager to add them.</div>')+'</div>':
+    '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No BOMs yet</div>'+
+    (_userCan('edit_masters')?'<div class="o_nocontent_help">Add a BOM in BOM Manager.</div><div class="flex g2 jc mt3"><button type="button" class="btn btn-secondary" onclick="openBomTemplates()">Open BOM Manager</button></div>':'<div class="o_nocontent_help">Ask an administrator or a manager to add them.</div>')+'</div>':
     allHidden?
-    '<div class="o_card"><div class="fw6">All templates are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Manager.</div>'+
+    '<div class="o_card"><div class="fw6">All BOMs are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Manager.</div>'+
     (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Manager</button>':'')+'</div>':
     noMatch?
-    '<div class="o_card"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
+    '<div class="o_card"><div class="fw6">No BOMs match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
     _few?
     '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.slice(0,S1_FEW[s1View()]).map(_card).join('')+'</div></div>':
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
     return '<div class="mb3">'+
-      '<div class="flex ic g2 mb2">'+catTag(cat)+(cats.length>1?'<span class="tx-xs tx-m">'+cb.length+' template'+(cb.length===1?'':'s')+'</span>':'')+'</div>'+
+      '<div class="flex ic g2 mb2">'+catTag(cat)+(cats.length>1?'<span class="tx-xs tx-m">'+cb.length+' BOM'+(cb.length===1?'':'s')+'</span>':'')+'</div>'+
       '<div class="tc-grid'+_vc+'">'+cb.map(_card).join('')+'</div></div>';
   }).join('');
   if(!noneYet&&!allHidden&&!noMatch&&!_tQ&&!_btag2) cardsHtml+=_s1MoreBtn('boms',_boms.length);
@@ -4302,7 +4302,7 @@ function rStep1(){
     BLD.boms.map(function(b,i){
       return '<div class="ad-row">'+
         '<span class="ad-num">'+(i+1)+'</span>'+
-        '<input class="ad-name" value="'+esc(b.name)+'" title="'+esc(b.name)+'" oninput="renameBOM('+i+',this.value);this.title=this.value">'+
+        '<textarea class="ad-name" rows="1" aria-label="BOM name" title="'+esc(b.name)+'" onkeydown="if(event.key===\'Enter\')event.preventDefault()" oninput="renameBOM('+i+',this.value);this.title=this.value">'+esc(b.name)+'</textarea>'+
         '<span class="ad-meta">'+(b.items||[]).length+((b.items||[]).length===1?' item':' items')+'</span>'+
         '<span class="ad-sep">Qty</span>'+
         '<input type="number" class="ad-in ad-qty" value="'+(Safe.num(b.qty,1)||1)+'" min="1" title="Qty of boxes" onchange="setBomQty('+i+',+this.value)">'+
@@ -4312,7 +4312,7 @@ function rStep1(){
     '</div>'+
     '<div class="ad-actions">'+
       '<button type="button" onclick="'+(BLD.boms.length?'':'addBOM();')+'BLD.step=2;go(\'build\')" class="btn '+(BLD.step>=4?'btn-secondary':'btn-primary')+' grow">'+(BLD.boms.length>0?'Configure BOM':'Add empty BOM')+'</button>'+
-      (BLD.boms.length?'<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">+ Empty BOM</button>':'')+
+      (BLD.boms.length?'<button type="button" onclick="addEmptyBOM()" class="btn btn-secondary">'+svgIcon('plus',15)+'<span>Add empty BOM</span></button>':'')+
     '</div>'+
   '</div>';
 

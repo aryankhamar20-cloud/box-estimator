@@ -40,7 +40,7 @@ D('dlg-help-howto', "showHowTo()");
 D('dlg-help-keys', "showKeyboardShortcuts()");
 D('dlg-help-quickref', "showQuickRef()");
 D('dlg-activity', "showActivityLog()");
-D('dlg-margin-opt', "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to Quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ showMarginOptimizer(); }, 500); }, 500)", { roles: ['admin', 'manager'], wait: 2000 });
+D('dlg-margin-opt', "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ showMarginOptimizer(); }, 500); }, 500)", { roles: ['admin', 'manager'], wait: 2000 });
 D('dlg-tmpl-picker', "go('quotes'); openTmplPicker()");
 D('ovl-cmd-palette', "openCmdPal()", { overlay: '.cmd-pal' });
 D('ovl-search', "openOdooSearch()", { overlay: '#osearchPanel' });
@@ -52,9 +52,9 @@ D('ovl-home', "oOpenHome()", { overlay: '#o-home' });
 D('ovl-nav-drawer', "document.getElementById('nav-toggle').click()", { overlay: '#side', only: 'phone' });
 /* wizard steps */
 STATES.push({ name: 'wiz-1', js: "newQuote(true)", want: 'build' });
-STATES.push({ name: 'wiz-2', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to Quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Configure BOMs/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
-STATES.push({ name: 'wiz-3', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to Quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Pricing . Terms/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
-STATES.push({ name: 'wiz-4', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to Quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /^\\s*Review/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
+STATES.push({ name: 'wiz-2', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Configure BOMs/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
+STATES.push({ name: 'wiz-3', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Pricing . Terms/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
+STATES.push({ name: 'wiz-4', js: "newQuote(true); setTimeout(function(){ var b=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /Add to quote/.test(x.innerText);})[0]; if(b) b.click(); setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('#cnt button')).filter(function(x){return /^\\s*Review/.test(x.innerText);})[0]; if(c) c.click(); }, 500); }, 500)", want: 'build', wait: 2200 });
 
 async function closeAll(p) {
   await p.evaluate(function () {
