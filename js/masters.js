@@ -646,7 +646,7 @@ function _brandFiltered(pc) {
   var q = _q(brandSearch); if (brandNoPrice) pc = pc || _priceCounts();
   return DB.brands.filter(function (b) {
     if (q && _q(b.n).indexOf(q) < 0 && _q(b.note).indexOf(q) < 0) return false;
-    if (brandCatFilter && b.cat !== brandCatFilter) return false;
+    if (brandCatFilter && !_fhas(brandCatFilter, b.cat)) return false;
     if (brandNoPrice && pc.b[b.id]) return false;
     return true;
   });
@@ -679,7 +679,7 @@ function rMBrands() {
   var r = _brandRows();
   var pc = _priceCounts(), none = DB.brands.filter(function (x) { return !pc.b[x.id]; }).length;
   return lhTools('<input id="br-search" class="lh-search" aria-label="Search brands" placeholder="Search brands…" value="' + Safe.esc(brandSearch) + '" oninput="mFilterInput(\'brand\',this.value)" autocomplete="off">' +
-      lhFilter((brandCatFilter ? 1 : 0) + (brandNoPrice ? 1 : 0), '<label class="lh-f">Brand type<select aria-label="Filter by brand type" onchange="mFilterSet(\'brandCat\',this.value)"><option value="">All types</option>' + SU.BRAND_CATS.map(function (c) { return '<option' + (brandCatFilter === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('brand')") +
+      lhFilter((brandCatFilter ? 1 : 0) + (brandNoPrice ? 1 : 0), '<label class="lh-f">Brand type<select data-multi data-sel="' + Safe.attr(brandCatFilter) + '" aria-label="Brand type" onchange="mFilterSet(\'brandCat\',this.value)"><option value="">All types</option>' + SU.BRAND_CATS.map(function (c) { return '<option' + (_fhas(brandCatFilter, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>', "mClearFilters('brand')") +
       lhWarn([{ label: 'Brands with no price', n: none, on: brandNoPrice, code: "mToggleNoPrice('brand')" }])) +
     (typeof bulkHost === 'function' ? bulkHost('mbrands') : '') +
     '<div class="o_card o_card_flush" style="overflow:hidden">' +
@@ -1011,22 +1011,22 @@ function _bomFiltered() {
   return DB.boms.filter(function (t) {
     if (q && _q(t.n + ' ' + t.cat + ' ' + (t.specs || '')).indexOf(q) < 0) return false;
     if (bomNoPrice && !_tmplUnpriced(t)) return false;
-    if (tg && !(t.tags && t.tags.some(function (x) { return _q(x).indexOf(tg) >= 0; }))) return false;
+    if (tg && !(t.tags && t.tags.some(function (x) { return _fl(_bomTagFilter).some(function (g) { return _q(x).indexOf(_q(g)) >= 0; }); }))) return false;
     return true;
   });
 }
 function _bomTagsHtml() {
   var all = []; DB.boms.forEach(function (t) { (t.tags || []).forEach(function (tg) { if (all.indexOf(tg) < 0) all.push(tg); }); });
   if (!all.length) return '';
-  var cur = _q(_bomTagFilter);
+  var cur = _fl(_bomTagFilter).length;
   return '<span class="tx-xs tx-m fw6" style="white-space:nowrap">Tags:</span>' + all.map(function (tg) {
-    var on = cur === _q(tg);
+    var on = _fhas(_bomTagFilter, tg);
     return '<button type="button" class="btn btn-secondary btn-sm bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
   }).join('') + (cur ? '<button type="button" class="btn btn-secondary btn-sm" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
 }
 function bomClearAll() { bomSearch = ''; _bomTagFilter = ''; bomNoPrice = false; go('masters'); }
 function bomTagSet(tg) {
-  _bomTagFilter = (_q(_bomTagFilter) === _q(tg)) ? '' : tg;
+  _bomTagFilter = tg ? _ftog(_bomTagFilter, tg, '') : '';
   go('masters');                    // the list, the tags and the Filter count in the title line
 }
 /* "From past quotes" and "Kits": one line, on the same row as the template count (they used to take two rows of their own) */
@@ -1483,10 +1483,10 @@ function kitsStep1Html() {
   if (!on || (!list.length && (!can || q))) return '';
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
   return '<div class="mb3"><div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Kits</h3>' +
-    (can ? '<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="kitEdit(\'\')">+ New kit</button>' : '') + '</div>' + '<div class="tc-grid' + (typeof s1View === 'function' && s1View() === 'list' ? ' tc-list' : '') + '">' +
+    (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">+ New kit</button>' : '') + '</div>' + '<div class="s1-kits">' +
     shown.map(function (k) {
-      return '<div class="o_card p3"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m mt1">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
-        '<div class="mt2"><button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">+ Add kit</button></div></div>';
+      return '<div class="o_card s1-kit"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">+ Add kit</button></div>';
     }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div>';
 }
 function kitAdd(id) {

@@ -1248,6 +1248,10 @@ function lhDrop(key, label, body, cls, name, icon) {
     '<button type="button" class="btn btn-secondary lh-btn" aria-haspopup="true" aria-expanded="' + (on ? 'true' : 'false') + '" aria-label="' + Safe.attr(name || label) + '" data-lh-toggle="' + Safe.attr(key) + '">' + (icon && typeof svgIcon === 'function' ? svgIcon(icon, 14) + ' ' : '') + Safe.esc(label) + '</button>' +
     '<div class="lh-pop" role="group" aria-label="' + Safe.attr(name || label) + '">' + body + '</div></div>';
 }
+/* a filter can hold several values at once, kept as one string 'a|b' (an empty one is '' or 'all') */
+function _fl(v) { return v && v !== 'all' ? String(v).split('|') : []; }
+function _fhas(sel, v) { var k = String(v == null ? '' : v).toLowerCase(); return _fl(sel).some(function (x) { return x.toLowerCase() === k; }); }
+function _ftog(sel, v, empty) { var k = String(v).toLowerCase(), l = _fl(sel), n = l.filter(function (x) { return x.toLowerCase() !== k; }); if (n.length === l.length) n.push(String(v)); return n.join('|') || empty; }
 function lhFilterLabel(n) { return 'Filter' + (n ? ' (' + n + ')' : ''); }   // the small arrow is drawn by CSS
 function lhFilter(n, body, clearCode) {
   return lhDrop('filter', lhFilterLabel(n), body + '<button type="button" class="lh-link lh-clear" data-lh-close onclick="' + clearCode + '">Clear filters</button>', 'lh-flt' + (n ? ' on' : ''), n ? 'Filter, ' + n + ' applied' : 'Filter');
@@ -1293,20 +1297,27 @@ function _lhCompose(slot) {
   while (pop.firstChild) col.appendChild(pop.firstChild);
   pop.appendChild(col);
   var clear = col.querySelector('.lh-clear');
-  Array.prototype.forEach.call(slot.querySelectorAll('select.lh-stage'), function (s) {
+  Array.prototype.forEach.call(slot.querySelectorAll('select.lh-stage, select[data-multi]'), function (s) {
+    var from = s.closest ? s.closest('label.lh-f') : null;
     if (!s.options || !s.options.length || typeof document.createElement !== 'function') { var l = _lhNode('<label class="lh-f">Status</label>'); l.appendChild(s); col.insertBefore(l, col.children[1] || null); return; }
     var sl = Safe.esc(s.getAttribute('aria-label') || 'Status');      // the heading is the select's own word (Status)
     var box = _lhNode('<div class="lh-opts" role="group" aria-label="' + sl + '"><div class="lh-gl">' + sl + '</div></div>'), all = s.options[0].value;
     Array.prototype.forEach.call(s.options, function (o, i) {
       if (!i) return;   // the first option is "all"; pressing the active row again goes back to it
-      var m = /^(?:(?:Stage|Status):\s*)?(.*?)\s*\((\d+)\)\s*$/.exec(o.text) || [0, o.text, ''], on = s.value === o.value;
+      var multi = s.hasAttribute('data-multi');
+      var m = /^(?:(?:Stage|Status):\s*)?(.*?)\s*\((\d+)\)\s*$/.exec(o.text) || [0, o.text, ''], on = multi ? _fhas(s.getAttribute('data-sel'), o.value) : s.value === o.value;
       var b = document.createElement('button'); b.type = 'button'; b.className = 'lh-row lh-opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('data-v', o.value);
       var t = document.createElement('span'); t.className = 'lh-rl'; var k = document.createElement('span'); k.className = 'lh-rk'; if (on) k.innerHTML = Safe.raw(svgIcon('check', 16)); t.appendChild(k); var d = document.createElement('i'); d.className = 'lh-dot'; t.appendChild(d); t.appendChild(document.createTextNode(m[1])); b.appendChild(t);
       var c = document.createElement('span'); c.className = 'lh-rc'; c.textContent = m[2]; b.appendChild(c);
-      b.onclick = function () { s.value = s.value === o.value ? all : o.value; s.dispatchEvent(new Event('change', { bubbles: true })); };
+      b.onclick = function () {
+        if (!multi) { s.value = s.value === o.value ? all : o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return; }
+        var next = _ftog(s.getAttribute('data-sel'), o.value, all), now = _fhas(next, o.value), opt = document.createElement('option');
+        s.setAttribute('data-sel', next); b.classList.toggle('on', now); b.setAttribute('aria-pressed', now ? 'true' : 'false'); k.innerHTML = Safe.raw(now ? svgIcon('check', 16) : '');
+        opt.value = next; s.appendChild(opt); s.value = next; s.dispatchEvent(new Event('change', { bubbles: true }));
+      };
       box.appendChild(b);
     });
-    s.hidden = true; box.appendChild(s); col.insertBefore(box, col.children[1] || null);
+    s.hidden = true; box.appendChild(s); col.insertBefore(box, col.children[1] || null); if (from && from.remove) from.remove();
   });
   Array.prototype.forEach.call(col.querySelectorAll('label.lh-f'), function (l) {   // "Category: all", "Brand: all" inside the box instead of a label above it
     var sel = l.querySelector('select'), t = l.firstChild; if (!sel || !sel.options || !t || t.nodeType !== 3) return;
@@ -1417,7 +1428,7 @@ function lhGroupSet(k) { var v = _lhView(); _lhGroup[v] = _lhGroup[v] === k ? ''
 function _lhChipsHtml() {
   var chip = function (text, code) { return '<span class="lh-chip"><span class="lh-chip-t" title="' + Safe.attr(text) + '">' + Safe.esc(text) + '</span><button type="button" class="lh-chip-x" data-lh-close aria-label="' + Safe.attr('Remove filter ' + text) + '" onclick="' + code + '">&#215;</button></span>'; };
   var out = _lhFields(_lhView()).map(function (f, i) {
-    var v = f[0](); return f[3] && v !== f[2] && v !== '' ? chip(f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
+    var v = f[0](); return f[3] && v !== f[2] && v !== '' ? chip(typeof v === 'string' ? v.split('|').map(function (x, j) { var s = String(f[3](x)); return j ? s.replace(/^[^:]+: /, '') : s; }).join(', ') : f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
   }).join('');
   var k = _lhGroupKey();
   if (k) out += chip('Group By: ' + _LH_GROUPS[_lhView()].filter(function (g) { return g[0] === k; })[0][1], 'lhGroupSet(_lhGroupKey())');
@@ -2126,12 +2137,13 @@ function _userName() { return (CURRENT_USER && CURRENT_USER.name) || 'You'; }
 var _Q_PSZ = 25;                                                   // quotes per page
 function _qDue(q) { if (_quoteIsClosed(q)) return ''; var d = quoteExpireDays(q); return d === null ? '' : d < 0 ? 'expired' : SalesUtils.isExpiringSoon(d, 7) ? 'soon' : ''; }
 /* the quotes the list shows for the current stage, search, due filter and sort (all pages): the list and the bulk bar (js/bulk.js) use the same function, so nothing acts on a row the filters hide */
+function _qStatus() { return _fl(qFilter).filter(function (s) { return STATUSES.indexOf(s) >= 0; }).join('|') || 'all'; }
 function _qList() {
-  var f = (qFilter === 'all' || STATUSES.indexOf(qFilter) >= 0) ? qFilter : 'all';
+  var f = _qStatus();
   var _qs = String(qSearch || '').toLowerCase().trim();
   var visible = DB.quotes.filter(function(q){ return qShowVoid || q.status !== 'void'; });
   var due = _qDue;
-  var list = visible.filter(function(q){ return f==='all' || q.status===f; })
+  var list = visible.filter(function(q){ return f==='all' || _fhas(f, q.status); })
     .filter(function(q){ return !qDue || due(q)===qDue; })
     .filter(function(q){
       if (!_qs) return true;
@@ -2154,7 +2166,7 @@ function _qList() {
 }
 function rQuotes() {
   var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
-  var f = (qFilter === 'all' || STATUSES.indexOf(qFilter) >= 0) ? qFilter : 'all';
+  var f = _qStatus();
   var _qs = String(qSearch || '').toLowerCase().trim();
   var _qPSz = _Q_PSZ;
   var voidCount = DB.quotes.filter(function(q){return q.status==='void';}).length;
@@ -2178,9 +2190,9 @@ function rQuotes() {
     [['savedAt',-1,'Newest first'],['savedAt',1,'Oldest first'],['qno',-1,'Quote # (high to low)'],['qno',1,'Quote # (low to high)'],['customer',1,'Customer A to Z'],['final',-1,'Amount (high to low)'],['final',1,'Amount (low to high)']].map(function(o){
       return '<option value="'+Safe.attr(o[0]+':'+o[1])+'"'+(qSortCol===o[0]&&qSortDir===o[1]?' selected':'')+'>'+esc(o[2])+'</option>'; }).join('')+'</select></label>';
 
-  var stageSel = '<select class="lh-stage" aria-label="Status" onchange="qFilter=this.value;qPage=0;go(\'quotes\')">' + ['all'].concat(STATUSES).map(function(s){
+  var stageSel = '<select class="lh-stage" data-multi data-sel="'+Safe.attr(f)+'" aria-label="Status" onchange="qFilter=this.value;qPage=0;go(\'quotes\')">' + ['all'].concat(STATUSES).map(function(s){
     var cnt = s==='all' ? visible.length : visible.filter(function(q){return q.status===s;}).length;
-    return '<option value="'+Safe.attr(s)+'"'+(f===s?' selected':'')+'>Status: '+esc(stLabel(s))+' ('+cnt+')</option>';
+    return '<option value="'+Safe.attr(s)+'"'+(f===s||(s!=='all'&&_fhas(f,s))?' selected':'')+'>Status: '+esc(stLabel(s))+' ('+cnt+')</option>';
   }).join('') + '</select>';
   var filterBody = '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(qShowVoid?' checked':'')+' onchange="qShowVoid=this.checked;qPage=0;go(\'quotes\')"> Show void ('+voidCount+')</label>' + sortSel;
   var warn = lhWarn([
@@ -4217,22 +4229,25 @@ function _s1ViewBtns(){ var v=s1View(); return '<span class="s1-views" role="gro
 function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
+  var _btags=_fl(_btag2);
   var _boms=DB.boms.filter(function(t){
     if(t._active===false)return false;                  // hidden in the BOM Manager list (bulk Hide): not offered here
     if(_tQ&&(t.n+' '+t.cat+' '+(t.specs||'')).toLowerCase().indexOf(_tQ)<0)return false;
-    if(_btag2&&!(t.tags&&t.tags.some(function(tg){return tg.indexOf(_btag2)>=0;})))return false;
+    if(_btags.length&&!(t.tags&&t.tags.some(function(tg){return _btags.some(function(g){return tg.indexOf(g)>=0;});})))return false;
     return true;
   });
   var cats=[]; _boms.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
-  var tmplSBar='<div class="flex ic g2 mb3 wrap"><h3 class="sh-title">Select Templates</h3>'+
+  var tmplSBar='<div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Select Templates</h3>'+
     '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOM or kit" aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
-    '<span class="tx-xs tx-m">'+_boms.length+' template'+(_boms.length!==1?'s':'')+'</span>'+
-    (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="openBomBuilder(null)">+ New BOM</button>':'')+'</div>';
+    '</div>';
+  var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head"><h3 class="sh-title">BOMs</h3>'+
+    (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">+ New BOM</button>':'')+
+    '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
 
   var _vc=s1View()==='list'?' tc-list':'';
   var _few=!_s1More.boms&&!_tQ&&!_btag2&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
@@ -4306,6 +4321,7 @@ function rStep1(){
       custPickerHTML()+
       tmplSBar+
       (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
+      bomHead+
       cardsHtml+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+

@@ -213,7 +213,7 @@ function makeEnv() {
   run([
     grabLine(app, 'const _DEV_HOST'), grabFn(app, '_devHook'), grabFn(app, '_numOk'), grabLine(app, 'const esc '), grabLine(app, 'const fmt '), 'var fmtm = function (n) { return Number(n).toFixed(2); };', grabLine(app, 'const fd '),
     grabLine(app, 'const gP '), grabLine(app, 'const gB '), grabLine(app, 'const gPr '), grabLine(app, 'const gBom '), grabLine(app, 'const aB '),
-    grabLine(app, 'var _lhOpen'), grabFn(app, 'lhTools'), grabFn(app, 'lhDrop'), grabFn(app, 'lhFilterLabel'), grabFn(app, 'lhFilter'), grabFn(app, 'lhWarn'), grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
+    grabLine(app, 'var _lhOpen'), grabFn(app, '_fl'), grabFn(app, '_fhas'), grabFn(app, '_ftog'), grabFn(app, 'lhTools'), grabFn(app, 'lhDrop'), grabFn(app, 'lhFilterLabel'), grabFn(app, 'lhFilter'), grabFn(app, 'lhWarn'), grabFn(app, 'catTag'), grabFn(app, 'tmplRate'), grabFn(app, 'tmplSource'), grabFn(app, 'tmplCost'), grabFn(app, 'tmplItemFromQuoteItem'), grabFn(app, 'coGstRate'), grabBlock(app, 'var ML = {', '\n};'),
     grabFn(app, '_ensureCounters'), grabLine(app, 'function _quotePrefix'), grabFn(app, '_normaliseSalesData'),
     grabFn(app, '_ckey'), grabLine(app, 'var DEFAULT_PRODUCT_CATS'),
     grabLine(app, 'let PAGE = ').replace(/^let /, 'var '),

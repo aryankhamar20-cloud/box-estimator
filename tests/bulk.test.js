@@ -14,7 +14,7 @@ function t(name, fn) { cases.push({ name: name, fn: fn }); }
 
 /* ── local mode ─────────────────────────────────────────────────────── */
 var env = E.makeEnv({
-  app: ['_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', '_qStCell1', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qStToast', '_qLostAsk', '_qShareSent', '_shareDialogNote', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
+  app: ['_qStatus', '_qList', '_qDue', '_qStRefuse', '_qStApply', 'exportQuotesCSV', 'stLabel', '_canSalesAdmin', '_canViewCost', 'quoteExpireDays', '_quoteIsClosed', '_nowIso', '_eqId', '_byId', '_qStWhen', '_qStTitle', '_qStCell', '_qStCell1', 'qStMenu', 'qStMenuClose', 'qStMenuKey', 'qStBtnKey', 'qStPick', 'qStRefocus', '_qRedraw', '_toastUndo', '_qStToast', '_qLostAsk', '_qShareSent', '_shareDialogNote', 'updQSt', 'recStage', 'shareQuote', 'shareViaWhatsApp', 'shareViaEmail', 'copyShareMsg', '_needSalesAdmin', '_needPage', '_canEditQuote', 'stBadge', '_qStOutside', '_qStScroll'],
   lines: ['const STATUSES', 'const EDITABLE_STATUSES', 'var _Q_PSZ', 'var qShowVoid', 'var _Q_ST_FIELDS', 'var _shareQid', 'var _qStBtn', 'var QUOTE_ST_CLASS', 'var QUOTE_BADGE_CLASS', 'const ST_COL'],
   stubs: [
     "var mTab = 'brands';",

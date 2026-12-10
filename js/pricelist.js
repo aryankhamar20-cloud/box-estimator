@@ -51,7 +51,7 @@ function visibleProducts() {
   if (pmax !== null && isNaN(pmax)) pmax = null;
   var list = DB.products.filter(function (p) {
     if (q && _q(p.n + ' ' + p.spec + ' ' + p.size + ' ' + p.cat + ' ' + productNo(p) + ' ' + _partCodes(p)).indexOf(q) < 0) return false;
-    if (_plCat && !_same(_catOf(p), _plCat)) return false;
+    if (_plCat && !_fhas(_plCat, _catOf(p))) return false;
     if (_plStatus === 'on' && p.on === 0) return false;
     if (_plStatus === 'off' && p.on !== 0) return false;
     if (_plWarn === 'unpriced' && _plStats(p.id, brand)) return false;
@@ -100,7 +100,7 @@ function rPricelist() {
     '<div id="pl-tpls"></div>' +
     lhTools('<input id="pl-search" class="lh-search" aria-label="Search products" placeholder="Search products…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" autocomplete="off">' +
       lhFilter(_plFilterCount(),
-        '<label class="lh-f">Category<select aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_same(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="lh-f">Category<select data-multi data-sel="' + Safe.attr(_plCat) + '" aria-label="Category" onchange="plFilterSet(\'cat\',this.value)"><option value="">All categories</option>' + cats.map(function (c) { return '<option' + (_fhas(_plCat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></label>' +
         '<label class="lh-f">Status<select aria-label="Status" onchange="plFilterSet(\'status\',this.value)"><option value="">All</option><option value="on"' + (_plStatus === 'on' ? ' selected' : '') + '>Active</option><option value="off"' + (_plStatus === 'off' ? ' selected' : '') + '>Hidden</option></select></label>' +
         '<label class="lh-f">Brand<select aria-label="Brand" onchange="plFilterSet(\'brand\',this.value)" title="Pick a brand to edit its prices inline"><option value="">All brands</option>' + brandList.map(function (b) { return '<option value="' + Safe.esc(b.id) + '"' + (_same(brand, b.id) ? ' selected' : '') + '>' + Safe.esc(b.n) + '</option>'; }).join('') + '</select></label>' +
         '<div class="lh-f">₹ price range<div class="lh-range"><input id="pl-min" aria-label="Minimum price" placeholder="Min" value="' + Safe.esc(_plPriceMin) + '" inputmode="decimal" oninput="plFilterInput(\'min\',this.value)" autocomplete="off">' +
@@ -156,7 +156,7 @@ function plRefresh() {
     '</div>';
   _plHeadRefresh(DB.products.length - priced);
   body.innerHTML = (_plView === 'list' && typeof bulkHost === 'function' ? bulkHost('pl') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="pl-head">' +
-    '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_plCat) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
+    '<span class="pl-title">' + Safe.esc(CO.name || 'Price list') + ' - Standard Price List' + (brand ? ' · ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' · ' + Safe.esc(_fl(_plCat).join(', ')) : '') + ' <span class="badge badge-primary">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</span></span>' +
     (_plView === 'pivot' ? '<label class="pl-fed"><input type="checkbox"' + (_plFed ? ' checked' : '') + ' onchange="plFed(this.checked)"> Only filled prices</label>' : '') +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span></div>' +
     '<div class="rt-wrap">' + (_plView === 'list' ? _plListHtml(list, brand) : _plPivotHtml(list, brand)) +
@@ -872,7 +872,7 @@ function printPricelist() { if (!_need('edit_masters')) return;
     'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:24px;color:#1d1d1f}h1{font-size:20px;margin:0 0 2px}.sub{font-size:12px;color:#666;margin-bottom:16px}' +
     'table{width:100%;border-collapse:collapse}th{background:#f2f2f2;padding:7px 8px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:2px solid #ddd}td{padding:6px 8px;border-bottom:1px solid #e5e5e5}.r{text-align:right}.c{text-align:center}#pl-print-btn{background:#714b67;color:#fff;border:0;border-radius:4px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer}#pl-print-btn:hover{background:#5d3d55}#pl-print-btn:focus-visible{outline:2px solid #1d1d1f;outline-offset:2px}' +
     'tr{break-inside:avoid;page-break-inside:avoid}td:nth-child(2),td:nth-child(3),td:nth-child(4){overflow-wrap:anywhere}.unp{color:#c42424}.foot{margin-top:14px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:8px}@media print{@page{margin:15mm;size:A4 landscape}.no-print{display:none}}</style></head><body>' +
-    '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + Safe.esc(_plCat) : '') + '</h1><div class="sub">' + Safe.esc([CO.name, CO.address, CO.phone, CO.email, fmtDate(today())].filter(function (x) { return x && String(x).trim(); }).join(' · ')) + (String(_plFilter || '').trim() ? ' · filtered: ' + Safe.esc(String(_plFilter).trim()) : '') + '</div></div>' +
+    '<div style="display:flex;justify-content:space-between"><div><h1>Standard Price List' + (brand ? ' - ' + Safe.esc((gB(brand) || {}).n || '') : '') + (_plCat ? ' - ' + Safe.esc(_fl(_plCat).join(', ')) : '') + '</h1><div class="sub">' + Safe.esc([CO.name, CO.address, CO.phone, CO.email, fmtDate(today())].filter(function (x) { return x && String(x).trim(); }).join(' · ')) + (String(_plFilter || '').trim() ? ' · filtered: ' + Safe.esc(String(_plFilter).trim()) : '') + '</div></div>' +
     '<button class="no-print" id="pl-print-btn">Print / Save PDF</button></div>' +
     '<table><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Technical Specification</th><th>Unit</th><th class="r">Avg price</th><th class="r">Min</th><th class="r">Max</th><th class="c">Brands</th></tr></thead><tbody>' + tr + '</tbody></table>' +
     '<div class="foot">' + Safe.num(list.length) + ' products · ' + Safe.num(ab.length) + ' active brands · all prices in ₹ (INR) per unit, ex-GST · internal use only' + (CO.phone || CO.email ? '<br>' + Safe.esc([CO.name, CO.phone, CO.email].filter(Boolean).join(' · ')) : '') + '</div></body></html>';

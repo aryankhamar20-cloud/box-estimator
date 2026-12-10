@@ -97,7 +97,7 @@ function makeEnv(opts) {
   run(read('js/validate.js'), 'validate.js');
   run(read('js/totals.js'), 'totals.js');
   run(read('js/sales-utils.js'), 'sales-utils.js');
-  var fns = APP_FNS_BASE.concat(['lhTools', 'lhDrop', 'lhFilterLabel', 'lhFilter', 'lhWarn'], opts.app || []);
+  var fns = APP_FNS_BASE.concat(['lhTools', '_fl', '_fhas', '_ftog', 'lhDrop', 'lhFilterLabel', 'lhFilter', 'lhWarn'], opts.app || []);
   if (app.indexOf('function tmplSource(') >= 0) fns.push('tmplSource');
   var lines = APP_LINES.concat(['var _lhOpen'], opts.lines || []).map(function (l) { return grabLine(app, l); });
   run(lines.concat(fns.map(function (f) { return grabFn(app, f); }),

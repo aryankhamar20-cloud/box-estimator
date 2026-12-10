@@ -549,3 +549,17 @@ body.no-info .o_info_btn { display: none !important; }
   #cnt table.bom-t tbody tr > td, #cnt table.bom-t tbody tr > td.bom-row-no { padding: 0 !important; min-height: 0; }
   #cnt table.bom-t tbody tr > td.bom-sell, #cnt table.bom-t tbody tr > td .sell-box { min-height: 28px !important; height: 28px; }
 }
+
+/* New Quote: a kit is one short line; the BOM list has its own heading under it */
+#cnt .s1-kits { display: flex; flex-direction: column; gap: 6px; }
+#cnt .s1-kit { display: flex; align-items: center; gap: 10px; padding: 5px 10px; margin: 0; }
+#cnt .s1-kit > .fw6 { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cnt .s1-kit > .s1-kit-of { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cnt .s1-kit > .btn { flex: none; }
+#cnt .s1-bom-head { border-top: 1px solid var(--o-border, #d8dadd); padding-top: 10px; }
+
+/* box QTY stepper: only as wide as it needs */
+#cnt .bom-toolbar .stepper { width: auto; flex: none; display: inline-flex; }
+#cnt .bom-toolbar .stepper button { width: 26px; min-width: 26px; padding: 0; flex: none; }
+#cnt .bom-toolbar .stepper input { width: 40px !important; min-width: 0; flex: none; text-align: center; padding-inline: 2px; }
+#cnt .bom-toolbar .stepper input[type=number] { width: 36px !important; min-width: 36px !important; max-width: 36px; flex: 0 0 36px; }

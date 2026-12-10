@@ -116,10 +116,12 @@ function _custList() {
   var list = DB.customers.filter(function (c) {
     if (c.archived && !custShowArchived) return false;
     if (q && _q([c.name, c.firm, c.phone, c.city, c.state, c.gstin, c.type].join(' ')).indexOf(q) < 0) return false;
-    if (custTypeFilter === '_docs') return _docN(c) > 0;
-    if (custTypeFilter === '_nophone') return _custNoPhone(c);
-    if (custTypeFilter === '_pl') return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); });
-    if (custTypeFilter) return c.type === custTypeFilter;
+    if (custTypeFilter && !_fl(custTypeFilter).some(function (t) {                       /* any of the ticked ones */
+      if (t === '_docs') return _docN(c) > 0;
+      if (t === '_nophone') return _custNoPhone(c);
+      if (t === '_pl') return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); });
+      return c.type === t;
+    })) return false;
     return true;
   });
   var key = custSort;
@@ -206,15 +208,15 @@ function rCustomers() {
   var kpi = '<div class="o_kpi_strip" id="cust-kpi">' + _custKpiHtml() + '</div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var noPhone = DB.customers.filter(function (c) { return !c.archived && _custNoPhone(c); }).length;
-  var typeSel = '<label class="lh-f" data-info="Customer Type">Type<select aria-label="Filter by type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
-    _custTypes().map(function (t) { return '<option' + (custTypeFilter === t ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
-    '<option value="_docs"' + (custTypeFilter === '_docs' ? ' selected' : '') + '>With documents</option><option value="_pl"' + (custTypeFilter === '_pl' ? ' selected' : '') + '>With pricelist</option>' +
-    (custTypeFilter === '_nophone' ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
+  var typeSel = '<label class="lh-f" data-info="Customer Type">Type<select data-multi data-sel="' + Safe.attr(custTypeFilter) + '" aria-label="Type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
+    _custTypes().map(function (t) { return '<option' + (_fhas(custTypeFilter, t) ? ' selected' : '') + '>' + Safe.esc(t) + '</option>'; }).join('') +
+    '<option value="_docs"' + (_fhas(custTypeFilter, '_docs') ? ' selected' : '') + '>With documents</option><option value="_pl"' + (_fhas(custTypeFilter, '_pl') ? ' selected' : '') + '>With pricelist</option>' +
+    (_fhas(custTypeFilter, '_nophone') ? '<option value="_nophone" selected>No phone number</option>' : '') + '</select></label>';
   var sortBox = '<label class="lh-f only-phone">Sort by<select aria-label="Sort by" onchange="custSetSort(this.value)" title="Sort"><option value="name|1"' + (custSort === 'name' && custSortDir === 1 ? ' selected' : '') + '>Name A-Z</option><option value="name|-1"' + (custSort === 'name' && custSortDir === -1 ? ' selected' : '') + '>Name Z-A</option><option value="city|1"' + (custSort === 'city' ? ' selected' : '') + '>City</option><option value="rating|-1"' + (custSort === 'rating' ? ' selected' : '') + '>Rating</option><option value="id|-1"' + (custSort === 'id' ? ' selected' : '') + '>Recent first</option></select></label>';
   var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Include archived</label>';
   var toolbar = lhTools('<input id="cust-search" type="search" class="lh-search" aria-label="Search customers" placeholder="Search name, firm, phone, city, state, GSTIN, type…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" onkeydown="custSearchKey(event,this)" style="width:100%" autocomplete="off" spellcheck="false">' +
     lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
-    lhWarn([{ label: 'No phone number', n: noPhone, on: custTypeFilter === '_nophone', code: "custToggleNoPhone()" }]));
+    lhWarn([{ label: 'No phone number', n: noPhone, on: _fhas(custTypeFilter, '_nophone'), code: "custToggleNoPhone()" }]));
   var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
   return '<div class="mod-wrap">' + kpi + toolbar + (typeof bulkHost === 'function' ? bulkHost('cust') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('cust') : '') + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
 }
@@ -247,7 +249,7 @@ function custFilterInput(v) {
 function custReload() { if (!_srvCust()) return; Store.guard('cust-reload', function () { return SrvCustomers.load(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
 function custLoadMore(btn) { if (!_srvCust()) return; Store.guard(btn || 'cust-more', function () { return SrvCustomers.loadMore(); }).then(function () { go('customers'); }, function () { go('customers'); }); }
 function custClearFilters() { custTypeFilter = ''; custShowArchived = false; go('customers'); }
-function custToggleNoPhone() { custTypeFilter = custTypeFilter === '_nophone' ? '' : '_nophone'; go('customers'); }
+function custToggleNoPhone() { custTypeFilter = _ftog(custTypeFilter, '_nophone', ''); go('customers'); }
 function custSetSort(v) { var p = v.split('|'); custSort = p[0]; custSortDir = +p[1]; go('customers'); }
 
 /* ── editor ─────────────────────────────────────────────────────── */
