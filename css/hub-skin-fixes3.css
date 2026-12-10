@@ -815,3 +815,54 @@ table.pl-used-t { width: 100%; } table.pl-used-t :is(th, td) { padding: 8px 10px
   #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 58px; }
   #cnt #wz-2 table.bom-t thead th.mw100 { width: 184px; }
 }
+/* Pricing step: Site & Terms and Charges & Tax each on one line when there is room */
+#cnt .o_card:has(#s3-site) { container: s3site / inline-size; }
+@container s3site (min-width: 720px) {
+  #cnt .card-body:has(#s3-site) { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px; }
+  #cnt .card-body:has(#s3-site) > .mb3 { flex: 1 1 150px; min-width: 0; margin: 0; }
+  #cnt .card-body:has(#s3-site) > .gr3 { display: contents; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(1) { flex: 0 1 300px; min-width: 0; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(2) { flex: 0 1 190px; min-width: 0; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(3) { flex: 0 0 112px; min-width: 0; }
+  #cnt .card-body:has(#s3-site) :is(input, select) { width: 100%%; max-width: none; min-width: 0; }
+}
+#cnt .o_card:has(.chg-row) { container: s3chg / inline-size; }
+@container s3chg (min-width: 720px) {
+  #cnt .card-body:has(> .chg-row) { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px; }
+  #cnt .card-body > .chg-row { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 12px; flex: none; margin: 0; }
+  #cnt .card-body > .chg-row > * { flex: none; margin: 0; }
+  #cnt .card-body > .chg-row :is(#s3-fr, #s3-oth) { width: 100px; min-width: 0; }
+  #cnt .card-body > .chg-row #s3-discount { width: 72px; min-width: 0; }
+  #cnt .card-body > .chg-row #s3-disc-type { width: 170px; min-width: 0; }
+  #cnt .card-body > .chg-row .chg-disc { flex-wrap: nowrap; }
+  #cnt .card-body:has(> .chg-row) > .gst-box { flex: 1 1 200px; min-width: 0; margin: 0; padding-block: 6px; }
+}
+/* nothing on those two lines is clipped or broken */
+@container s3site (min-width: 720px) {
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(1) { flex: 0 0 312px; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(2) { flex: 0 0 168px; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(3) { flex: 0 0 104px; }
+  #cnt .card-body:has(#s3-site) > .mb3 { flex: 1 1 110px; }
+  #cnt .card-body #s3-terms { padding-left: 8px; padding-right: 20px; }
+}
+@container s3chg (min-width: 720px) {
+  #cnt .card-body > .chg-row :is(#s3-fr, #s3-oth) { width: 84px; }
+  #cnt .card-body > .chg-row #s3-discount { width: 60px; }
+  #cnt .card-body > .chg-row #s3-disc-type { width: 156px; padding-left: 8px; padding-right: 20px; }
+  #cnt .card-body:has(> .chg-row) > .gst-box { flex: 1 0 210px; white-space: nowrap; padding-inline: 10px; }
+  #cnt .card-body:has(> .chg-row) > .gst-box > .flex { flex-wrap: nowrap; gap: 8px; }
+  #cnt .card-body:has(> .chg-row) > .gst-box label { margin: 0; white-space: nowrap; }
+}
+#cnt .s1-kit-add { display: flex; justify-content: flex-end; padding: 8px 0 0; border-top: 1px solid var(--o-border); }
+#cnt .s1-box .s1-kits > .s1-kit { min-height: 44px; }
+@container s3site (min-width: 720px) {
+  #cnt .card-body:has(#s3-site) { gap: 8px; padding-inline: 12px; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(1) { flex-basis: 304px; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(2) { flex-basis: 164px; }
+  #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(3) { flex-basis: 100px; }
+  #cnt .card-body:has(#s3-site) .form-label { white-space: nowrap; }
+}
+@container s3chg (min-width: 720px) {
+  #cnt .card-body:has(> .chg-row) { gap: 8px; padding-inline: 12px; }
+  #cnt .card-body > .chg-row { gap: 8px; }
+}
