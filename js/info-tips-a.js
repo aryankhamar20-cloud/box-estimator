@@ -198,7 +198,7 @@
   forPages(QDLG, {
     'print quotation options': 'Choose which boxes and how much detail go on the customer\'s printout. Cost and margin are never printed.',
     'step 1 — select boms to include': 'Tick the boxes to print. If you leave some out, the printout is marked as a partial quotation and adds up only the chosen boxes.',
-    'step 2 — print content': 'Summary Only prints box names, quantities and amounts. The detail version also lists every part with its brand, quantity and selling rate.'
+    'step 2 — print content': 'Summary only prints BOM names, quantities and amounts. The detail version also lists every item with its brand and quantity.'
   });
 
   /* ======================= QUOTE VIEW (read-only dialog; keeps the PAGE it was opened from) ======================= */
