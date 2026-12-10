@@ -1549,7 +1549,7 @@ function _headerActs(pg) {
   const canEdit = function () { return _userCan('edit_masters'); };
   if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + (_activityVisible() ? _qa([['showActivityLog()','Activity']], 0, 'tb-phone') : '');
   if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
-  if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
+  if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export report (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
   if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export report (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
   if (pg === 'pricelist') {
@@ -2244,8 +2244,8 @@ function rQuotes() {
     '<div class="o_view_nocontent o_view_nocontent_card">'+
       '<div class="o_view_nocontent_title">'+(onlyVoid?'No active quotes':f!=='all'||_qs||qDue?'No matching quotes':'No quotes yet')+'</div>'+
       (onlyVoid?'<div class="o_nocontent_help">'+Safe.num(voidCount,0)+' void quote'+(voidCount!==1?'s are':' is')+' hidden.</div>':_qs?'<div class="o_nocontent_help">No results for <b>'+esc(_qs)+'</b></div>':(f!=='all'||qDue)?'<div class="o_nocontent_help">No quote has this stage or date.</div>':'<div class="o_nocontent_help">Quotes you save will show up here.</div>')+
-      '<div class="flex g2 jc mt3">'+(onlyVoid?'<button type="button" class="btn btn-secondary" onclick="qShowVoid=true;qPage=0;go(\'quotes\')">Show void quotes</button>':(f!=='all'||_qs||qDue)?'<button type="button" class="btn btn-secondary" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';qPage=0;go(\'quotes\')">Clear filters</button>':'')+
-      '<button type="button" class="btn btn-primary" onclick="newQuote()">New Quote</button></div>'+
+      '<div class="flex g2 jc mt3">'+(onlyVoid?'<button type="button" class="btn btn-secondary" onclick="qShowVoid=true;qPage=0;go(\'quotes\')">Show void quotes</button>':(f!=='all'||_qs||qDue)?'<button type="button" class="btn btn-secondary" onclick="qFilter=\'all\';qSearch=\'\';qDue=\'\';qPage=0;go(\'quotes\')">Clear filters</button>':
+      '<button type="button" class="btn btn-secondary" onclick="newQuote()">'+svgIcon('plus',14)+'New quote</button>')+'</div>'+
     '</div>' :
   '<a class="skip-link" href="#pm-tbody" onclick="return qSkipToList(event)">Skip to the quotes list</a>'+
   (typeof bulkHost === 'function' ? bulkHost('quotes') : '')+
@@ -2266,9 +2266,9 @@ function rQuotes() {
   '</table></div>'+
   '<div class="lh-count">'+list.length+' quote'+(list.length!==1?'s':'')+' · total ₹'+fmtm(totV)+'</div>'+
   (totalPages>1 ? '<div class="pager">'+
-    '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);_goTop=true;go(\'quotes\')" '+(qPage===0?'disabled':'')+'>&#x2039; Prev</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.max(0,qPage-1);_goTop=true;go(\'quotes\')" '+(qPage===0?'disabled':'')+'>'+svgIcon('chevleft',14)+'Prev</button>'+
     '<span class="pager-info">'+(qPage+1)+' of '+totalPages+'</span>'+
-    '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);_goTop=true;go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next &#x203A;</button>'+
+    '<button class="btn btn-secondary" onclick="qPage=Math.min('+(totalPages-1)+',qPage+1);_goTop=true;go(\'quotes\')" '+(qPage>=totalPages-1?'disabled':'')+'>Next'+svgIcon('chevright',14)+'</button>'+
   '</div>' : ''));
 }
 
@@ -6921,7 +6921,7 @@ function shareQuote(qid) {
     (CO.email ? 'Email: ' + CO.email : '');
 
   var to = _shareTo(q);
-  openMo('Share Quote ' + q.qno,
+  openMo('Share quote ' + q.qno,
     '<div class="flex col g3">' + _profileGapLine() +
     (to.phone || to.email ? '<div class="tx-sm tx-m">To: ' + esc([q.customer, to.phone, to.email].filter(Boolean).join(' · ')) + '</div>' : '') +
     (expiring ? '<div>' + expiring + '</div>' : '') +

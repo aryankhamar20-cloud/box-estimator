@@ -1,1 +1,5 @@
 /* page fixes, group 3 (loads after the skin files) */
+/* Quotes list: a customer name is never cut or clamped */
+@media screen and (min-width: 768px) { #cnt table.q-table td.cr-cu .ell { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; } }
+/* the "Open Company Profile" link in the share window stays on one line */
+#mo .alert .link-btn { white-space: nowrap; flex: none; }
