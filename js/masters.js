@@ -89,7 +89,9 @@ function _nn(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's
 /* under the title of an empty list: what to do next. total = how many records exist (the filters hide them all); clearCall = a function CALL written in code */
 function _emptyMore(total, addLabel, clearCall) {
   if (total) return '<div class="empty-sub">Try a different search, or clear the filters.</div><button type="button" class="btn btn-secondary mt2" onclick="' + clearCall + '">Clear filters</button>';
-  return typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Press ' + Safe.esc(addLabel) + ' to add the first one.</div>' : '';
+  if (typeof _userCan === 'function' && !_userCan('edit_masters')) return '';
+  var fn = { 'Add brand': 'addBrand()', 'Add category': 'addCat()', 'Add unit': 'addUnit()', 'Add product': 'addProduct()' }[addLabel];
+  return '<div class="empty-sub">Add the first one.</div>' + (fn ? '<button type="button" class="btn btn-secondary mt2" onclick="' + fn + '">' + _ico('plus') + Safe.esc(addLabel) + '</button>' : '');
 }
 /* I-B01: changing a price is ONE action with ONE behaviour in every box and window (Product Manager, Pivot, Matrix, Price Manager, Dashboard card, Edit prices, Set price):
    a change of more than 25% asks first, removing a price asks first, and a removal says what the price was so it can be typed again. */
@@ -288,7 +290,7 @@ function _pmStep(ncols) { return Math.max(25, Math.min(PM_PAGE, Math.floor(3000 
 function _pmBodyHtml() {
   var cols = _pmCols(), used = _usedPairs();
   if (!DB.products.length || !aB().length) {
-    return '<div class="empty o_card"><div class="empty-title">' + (!DB.products.length ? 'No products yet' : 'No active brands') + '</div><div class="empty-sub">Add brands and products in Masters first, or import them from CSV (Masters &gt; Quick actions).</div><button class="btn btn-secondary mt2" onclick="go(\'masters\')">Open Masters</button></div>';
+    return '<div class="empty o_card"><div class="empty-title">' + (!DB.products.length ? 'No products yet' : 'No active brands') + '</div><div class="empty-sub">Add brands and products in the Master Table first, or import them from CSV (Master Table &gt; Quick actions).</div><button class="btn btn-secondary mt2" onclick="go(\'masters\')">Open Masters</button></div>';
   }
   var groups = _pmGroups(cols, used), eff = _pmEffectiveCat();
   var chips = '';   // the category is chosen in Filter, in the title line (rule 23)
@@ -478,7 +480,7 @@ function _pmPasteNote(set, bad, empty, outside) {
 function addPriceMo() { if (!_need('edit_masters')) return;
   var ab = aB(), prods = activeProducts();
   if (!ab.length || !prods.length) { toast('Add at least one brand and one product first.', 'warning'); return; }
-  openDlg('Add / Update Price',
+  openDlg('Add price',
     '<div style="display:flex;flex-direction:column;gap:10px">' +
       '<div><label class="form-label" for="ap-p">Product</label><select id="ap-p" onchange="apHint()"><option value="">Select product…</option>' + _catsAll().map(function (c) {
         var ps = prods.filter(function (p) { return _same(_catOf(p), c); });
@@ -523,7 +525,7 @@ var PROD_PAGE = 200, prodLimit = PROD_PAGE;      // product rows shown at once (
 function refreshMAdd() {
   var btn = document.getElementById('m-addbtn'); if (!btn) return;
   var key = mTab || 'brands';
-  var lbl = { brands: 'Add Brand', cats: 'Add Category', units: 'Add Unit', products: 'Add Product', boms: 'New Template' }[key] || 'Add';
+  var lbl = { brands: 'Add brand', cats: 'Add category', units: 'Add unit', products: 'Add product', boms: 'New Template' }[key] || 'Add';
   var fn = { brands: 'addBrand()', cats: 'addCat()', units: 'addUnit()', products: 'addProduct()', boms: 'openBomBuilder(null)' }[key] || '';
   var ico = btn.querySelector ? btn.querySelector('svg') : null;
   btn.textContent = '';
@@ -598,7 +600,7 @@ function _priceCounts() {
 /* where it is used: the box templates that have this product / brand */
 function _usedIn(key, id) {
   var names = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return String(i[key]) === String(id); }); }).map(function (t) { return t.n; });
-  return names.length ? '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(names.join(', ')) + '"' + _opens('drillUsedIn', id, key) + '>in ' + names.length + ' template' + (names.length === 1 ? '' : 's') + '</span>' : '';
+  return names.length ? '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(names.join(', ')) + '"' + _opens('drillUsedIn', id, key) + '>in ' + names.length + ' BOM' + (names.length === 1 ? '' : 's') + '</span>' : '';
 }
 /* a count that opens the records behind it (rule 17). fn is a function NAME written here; the values travel as escaped data- attributes.
    The element keeps its look; shell.js turns Enter / Space on it into a click. */
@@ -672,7 +674,7 @@ function _brandRows() {
       '<td class="td-c mc-pc"><span class="badge ' + (n > 0 ? 'badge-success' : 'badge-secondary') + '" title="Prices entered for this brand"' + (n > 0 ? _opens('drillBrandPrices', b.id) : '') + '>' + Safe.num(n) + '<span class="only-phone-i">&nbsp;' + (n === 1 ? 'price' : 'prices') + '</span></span></td>' +
       '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(b.id, [{ i: 'trash', l: 'Delete brand ' + b.n, f: 'delBrand', c: 'text-danger' }], 'Actions for ' + b.n)) + '</td></tr>';
   }).join('');
-  return { html: Safe.raw(html), empty: html ? '' : Safe.raw('<div class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div>' + _emptyMore(DB.brands.length, 'Add Brand', "mClearAll('brand')") + '</div>'), count: list.length };
+  return { html: Safe.raw(html), empty: html ? '' : Safe.raw('<div class="empty" style="padding:28px"><div class="empty-title">' + (DB.brands.length ? 'No matching brands' : 'No brands yet') + '</div>' + _emptyMore(DB.brands.length, 'Add brand', "mClearAll('brand')") + '</div>'), count: list.length };
 }
 function rMBrands() {
   var r = _brandRows();
@@ -684,12 +686,13 @@ function rMBrands() {
     '<div class="o_card o_card_flush" style="overflow:hidden">' +
     '<div class="o_list_renderer" id="mb-wrap"' + (r.count ? '' : ' style="display:none"') + '><table class="o_list_table iet cards m-brands"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('mbrands') : '') + _mTh('brands', 'n', 'Brand Name', '', 'min-width:130px') + _mTh('brands', 'cat', 'Brand type', '', 'width:110px') + '<th scope="col" style="min-width:160px">Note / Description</th><th scope="col" style="width:60px" class="td-c">Active</th>' + _mTh('brands', 'prices', 'Prices', 'td-c', 'width:70px') + '<th scope="col" style="width:42px"><span class="sr-only">Actions</span></th></tr></thead>' +
     '<tbody id="mb-body">' + Safe.esc(r.html) + '</tbody></table></div><div id="mb-empty">' + Safe.esc(r.empty) + '</div>' +
-    '<div class="lh-count"><span id="br-count">' + r.count + ' shown</span> of ' + DB.brands.length + ' · ' + DB.brands.filter(function (b) { return b.on; }).length + ' active</div>' +
+    '<div class="lh-count"><span><span id="br-count">' + r.count + ' shown</span> of ' + DB.brands.length + ' · ' + DB.brands.filter(function (b) { return b.on; }).length + ' active</span></div>' +
     '</div>';
 }
 /* Esc in the Master Table search boxes clears the search (the first Esc empties it; with nothing typed Esc keeps its usual meaning) */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', function (e) {
   var t = e && e.target; if (!t || e.key !== 'Escape' || e.defaultPrevented || !t.id || !String(t.value || '')) return;
+  if (t.id === 'card-search') { e.preventDefault(); mCardClear(); return; }
   var which = { 'br-search': 'brand', 'pr-search': 'prod', 'bom-search': 'bom' }[t.id]; if (!which) return;
   e.preventDefault(); t.value = ''; mFilterInput(which, '');
 });
@@ -723,7 +726,7 @@ function brandEdit(id, field, val, el, quiet) { if (!_need('edit_masters')) retu
   return true;
 }
 function addBrand() { if (!_need('edit_masters')) return;
-  openDlg('Add Brand',
+  openDlg('Add brand',
     '<div style="display:flex;flex-direction:column;gap:10px"><div><label class="form-label" for="nb-name">Brand name *</label><input id="nb-name" maxlength="120" placeholder="Brand name"></div>' +
     '<div><label class="form-label" for="nb-cat">Brand type</label><select id="nb-cat">' + SU.BRAND_CATS.map(function (c) { return '<option>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="form-label" for="nb-note">Note (optional)</label><input id="nb-note" maxlength="120" placeholder="Note"></div></div>',
@@ -763,11 +766,26 @@ function delBrand(id) { if (!_need('delete_masters')) return;
   }, 'Delete brand');
 }
 
+/* Categories and Units: the header search hides the cards whose name does not match */
+function _cardSearch(label) {
+  return lhTools('<input id="card-search" class="lh-search" aria-label="' + label + '" placeholder="' + label + '…" oninput="mCardFilter(this.value)" autocomplete="off">') +
+    '<div id="card-none" class="empty" style="display:none;padding:28px"><div class="empty-title">No matches</div><div class="empty-sub">Try a different search.</div><button type="button" class="btn btn-secondary mt2" onclick="mCardClear()">Clear search</button></div>';
+}
+function mCardFilter(val) {
+  var q = String(val || '').trim().toLowerCase(), shown = 0;
+  document.querySelectorAll('#cnt .cat-card').forEach(function (c) {
+    var inp = c.querySelector('.cat-name'), ok = !q || String(inp ? inp.value : '').toLowerCase().indexOf(q) >= 0;
+    c.style.display = ok ? '' : 'none'; if (ok) shown++;
+  });
+  var none = document.getElementById('card-none'); if (none) none.style.display = q && !shown ? '' : 'none';
+}
+function mCardClear() { var s = document.getElementById('card-search'); if (s) { s.value = ''; s.focus(); } mCardFilter(''); }
 /* ── Categories ─────────────────────────────────────────────────── */
 function rMCats() {
   var cats = _catsAll();
   return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Categories</h2><span class="tx-xs tx-m">' + _nn(cats.length, 'category', 'categories') + '</span></div></div>' +
-    (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div><div class="empty-sub">Press Add Category to add the first one.</div></div>') +
+    (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div>' + _emptyMore(0, 'Add category') + '</div>') +
+    _cardSearch('Search categories') +
     '<div class="cat-grid">' + cats.map(function (c) {
       var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
       return '<div class="cat-card">' +
@@ -776,7 +794,7 @@ function rMCats() {
     }).join('') + '</div>';
 }
 function addCat() { if (!_need('edit_masters')) return;
-  openDlg('Add Category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" maxlength="120" placeholder="Category name"></div>', function okCat() {
+  openDlg('Add category', '<div><label class="form-label" for="nc-name">Category name *</label><input id="nc-name" maxlength="120" placeholder="Category name"></div>', function okCat() {
     var n = document.getElementById('nc-name').value.trim();
     var ncf = document.getElementById('nc-name');
     if (!n) { _fieldBad(ncf, 'Type the category name.'); return; }
@@ -844,7 +862,8 @@ function delCat(name) { if (!_need('delete_masters')) return;
 /* ── Units ──────────────────────────────────────────────────────── */
 function rMUnits() {
   return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Units of measure</h2><span class="tx-xs tx-m">' + _nn(DB.units.length, 'unit') + '</span></div></div>' +
-    (DB.units.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No units yet</div><div class="empty-sub">Press Add Unit to add the first one.</div></div>') +
+    (DB.units.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No units yet</div>' + _emptyMore(0, 'Add unit') + '</div>') +
+    _cardSearch('Search units') +
     '<div class="cat-grid">' + DB.units.map(function (u) {
       var n = SU.unitUsage(DB, u).products.length;
       return '<div class="cat-card">' +
@@ -853,7 +872,7 @@ function rMUnits() {
     }).join('') + '</div>';
 }
 function addUnit() { if (!_need('edit_masters')) return;
-  openDlg('Add Unit', '<div><label class="form-label" for="nu-name">Unit name *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function okUnit() {
+  openDlg('Add unit', '<div><label class="form-label" for="nu-name">Unit name *</label><input id="nu-name" maxlength="12" placeholder="Unit"></div>', function okUnit() {
     var n = document.getElementById('nu-name').value.trim();
     var nuf = document.getElementById('nu-name');
     if (!n) { _fieldBad(nuf, 'Type the unit name.'); return; }
@@ -926,7 +945,7 @@ function _prodRows() {
     html += '<tr class="empty-row"><td colspan="8" style="padding:12px;text-align:center"><span class="tx-sm tx-m">Showing ' + shown.length + ' of ' + list.length + ' products. </span>' +
       '<button class="btn btn-secondary" onclick="prodMore()">Show ' + Math.min(PROD_PAGE, list.length - shown.length) + ' more</button> <button class="btn btn-secondary" onclick="prodMore(true)">Show all</button></td></tr>';
   }
-  return { html: Safe.raw(html), empty: html ? '' : Safe.raw('<div class="empty" style="padding:28px"><div class="empty-title">' + (DB.products.length ? 'No matching products' : 'No products yet') + '</div>' + _emptyMore(DB.products.length, 'Add Product', "mClearAll('prod')") + '</div>'), count: list.length };
+  return { html: Safe.raw(html), empty: html ? '' : Safe.raw('<div class="empty" style="padding:28px"><div class="empty-title">' + (DB.products.length ? 'No matching products' : 'No products yet') + '</div>' + _emptyMore(DB.products.length, 'Add product', "mClearAll('prod')") + '</div>'), count: list.length };
 }
 function rMProds() {
   var r = _prodRows();

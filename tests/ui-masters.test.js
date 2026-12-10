@@ -162,7 +162,7 @@ t('no emoji, arrow, dingbat or multiplication-sign glyph icons in the generated 
 
 t('dialog titles have no leading blank or plus sign, placeholders are neutral', function () {
   seed();
-  [['addBrand()', 'Add Brand'], ['addCat()', 'Add Category'], ['addUnit()', 'Add Unit'], ['addProduct()', 'Add products and prices'], ['openAddProductMo(null)', 'Add Product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM Template']].forEach(function (p) {
+  [['addBrand()', 'Add brand'], ['addCat()', 'Add category'], ['addUnit()', 'Add unit'], ['addProduct()', 'Add products and prices'], ['openAddProductMo(null)', 'Add product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM Template']].forEach(function (p) {
     run(p[0]); var d = run('__dlg'); assert.strictEqual(d.title, p[1]); run('closeMo()');
   });
   run("openDlg('   + padded', '<p>x</p>', null)"); assert.strictEqual(run('__dlg').title, '+ padded'.replace('+ ', '+ '), 'leading blanks are trimmed'); run('closeMo()');

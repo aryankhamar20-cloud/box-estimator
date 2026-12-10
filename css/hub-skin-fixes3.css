@@ -150,8 +150,8 @@ input.form-check-input:focus-visible, input[type=checkbox]:focus-visible, input[
   .mo-bx table.pln-tbl :is(th, td) { padding-inline: 4px; overflow: visible; }
   .mo-bx table.pln-tbl th:nth-child(1) { width: 36px; }
   .mo-bx table.pln-tbl th:nth-child(2) { width: 12%; }
-  .mo-bx table.pln-tbl th:nth-child(3) { width: 18%; }
-  .mo-bx table.pln-tbl th:nth-child(4) { width: 14%; }
+  .mo-bx table.pln-tbl th:nth-child(3) { width: 16%; }
+  .mo-bx table.pln-tbl th:nth-child(4) { width: 17%; }
   .mo-bx table.pln-tbl th:nth-child(5) { width: 76px; }
   .mo-bx table.pln-tbl th:nth-child(6) { width: 12%; }
   .mo-bx table.pln-tbl th:nth-child(8) { width: 108px; }

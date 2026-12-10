@@ -966,6 +966,7 @@ var _SVG_PATHS = {
   edit:     '<path d="M14.5 2.5l3 3L6 17H3v-3z"/>',
   print:    '<rect x="4" y="7" width="12" height="8" rx="1"/><path d="M14 7V4H6v3M6 11h8M6 14h4"/>',
   share:    '<circle cx="4.5" cy="10" r="2.2"/><circle cx="15.5" cy="4.5" r="2.2"/><circle cx="15.5" cy="15.5" r="2.2"/><path d="M6.4 9l7.2-3.6M6.4 11l7.2 3.6"/>',
+  eye:      '<path d="M1.5 10s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6z"/><circle cx="10" cy="10" r="2.5"/>',
   clone:    '<rect x="7" y="7" width="10" height="11" rx="1"/><path d="M3 13V3h10"/>',
   note:     '<path d="M3 3h14v10l-4 4H3z"/><path d="M7 8h6M7 11h4"/>',
   cart:     '<path d="M1.5 2h2l2.3 8.5h8.7l2-6H5.2"/><circle cx="8" cy="15.5" r="1.4"/><circle cx="14.5" cy="15.5" r="1.4"/>',
@@ -1551,11 +1552,11 @@ function _headerActs(pg) {
   if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export report (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
-  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add Price') + _qa([['exportPriceCSV()','Export report (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
+  if (pg === 'price') return _tb('btn btn-primary','addPriceMo()','plus','Add price') + _qa([['exportPriceCSV()','Export report (CSV)']].concat(canEdit() ? [["importMastersCSV('prices')",'Import prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []));
   if (pg === 'pricelist') {
-    var addProd = _tb('btn btn-primary','openPriceLines()','product','Add Product');
+    var addProd = _tb('btn btn-primary','openPriceLines()','plus','Add product');
     if (typeof _plPrmOn === 'function' && _plPrmOn()) return addProd;
-    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('products')",'Export products (CSV)'], ["importMastersCSV('products')",'Import Products (CSV)'], ["downloadMastersTemplate('products')",'Sample file: Products (CSV)'], ["exportMastersCSV('prices')",'Export prices for import (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
+    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('products')",'Export products (CSV)'], ["importMastersCSV('products')",'Import products (CSV)'], ["downloadMastersTemplate('products')",'Sample file: Products (CSV)'], ["exportMastersCSV('prices')",'Export prices for import (CSV)'], ["importMastersCSV('prices')",'Import prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
     /* the selection actions (Set price, Clear prices, Frequent, Category, Hide / Show, Export) are the bulk bar above the table (js/bulk.js) */
     return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export report (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
@@ -1564,7 +1565,7 @@ function _headerActs(pg) {
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
     var kit = mTab === 'kits';
     return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
-      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));
+      ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1].toLowerCase() + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1].toLowerCase() + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));
   }
   if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;(document.getElementById('set-backup-h')||a).scrollIntoView();}",'Backup, export and import']], 0, '', 'Backup, export and import');
   if (pg === 'customers') return _tb('btn btn-primary','openAddCustomer()','plus','Add customer') + _qa(canEdit() ? [['exportCustomersCSV()','Export report (CSV)']] : [], 0, '', 'More actions (export)');
