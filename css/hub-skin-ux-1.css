@@ -1,1 +1,9 @@
 /* page fixes, group 1 (loads after the skin files) */
+/* side menu button and company list: SVG icons instead of text glyphs */
+#side .o-side-toggle svg { width: 16px; height: 16px; }
+.o_switch_company_item svg { width: 16px; height: 16px; flex: 0 0 16px; }
+.o_switch_company_item.co-dd-add { display: flex; align-items: center; gap: 8px; }
+/* global search: every filter button is visible (they wrap), readable counts, no keyboard hint line */
+.osearch-panel .osearch-filters { flex-wrap: wrap; overflow: visible; }
+.osearch-panel .gs-cnt { font-size: 13px; }
+.osearch-panel .osearch-hint, .cmd-pal .osearch-hint { display: none; }

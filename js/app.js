@@ -130,7 +130,7 @@ function _loadUsers() {
   // production: USERS stays empty and the login screen shows the first-run setup (only when the list is absent)
 }
 function _restoreSidebarState(){
-  try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");}}catch(e){}
+  try{var c=localStorage.getItem("ms_sidebar_collapsed");if(c==="1"){var s=document.getElementById("side");if(s)s.classList.add("collapsed");_syncSideToggle();}}catch(e){}
 }
 /* Companies the user may open: every active company for an admin, otherwise the active ones listed in user.companyIds. */
 function _allowedCompanyIds(user) {
@@ -538,7 +538,7 @@ function _syncSideToggle() {
   var s = document.getElementById('side'), b = document.getElementById('side-collapse');
   if (!s || !b) return;
   var c = s.classList.contains('collapsed'), label = c ? 'Expand menu' : 'Collapse menu';
-  b.textContent = c ? '»' : '«';
+  b.innerHTML = Safe.html`${Safe.raw(icon(c ? 'chevright' : 'chevleft'))}`;
   b.title = label; b.setAttribute('aria-label', label); b.setAttribute('aria-expanded', String(!c));
 }
 function toggleSidebar() {
@@ -588,11 +588,11 @@ function _companyDropdownHTML() {
     var ia=c.id===CURRENT_COMPANY_ID;
     var rb=(_serverMode() && CURRENT_USER && CURRENT_USER.role)?'<span class="co-role">'+esc(SafeUI.role(CURRENT_USER.role))+'</span>':'';      // server mode: the role the person has here
     html+='<button type="button" role="menuitemradio" aria-checked="'+(ia?'true':'false')+'" class="o_switch_company_item'+(ia?' is-current':'')+'" data-cid="'+esc(c.id)+'" onclick="switchCompany(this.dataset.cid)">'
-        +'<span class="o_switch_company_name">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">&#10003;</span>':'')+'</button>';
+        +'<span class="o_switch_company_name">'+esc(c.name)+'</span>'+rb+(ia?'<span class="co-ck" aria-hidden="true">'+icon('check')+'</span>':'')+'</button>';
   });
   if(_userCan('delete_company')){
     html+='<div class="dropdown-divider" role="separator"></div>'
-        +'<button type="button" role="menuitem" class="o_switch_company_item co-dd-add" onclick="openAddCompany()">&#x2B; Add Company</button>';
+        +'<button type="button" role="menuitem" class="o_switch_company_item co-dd-add" onclick="openAddCompany()">'+icon('plus')+'<span>Add company</span></button>';
   }
   return html;
 }
@@ -1547,7 +1547,7 @@ function _headerActs(pg) {
       }).join('') + '</div></details>';
   };
   const canEdit = function () { return _userCan('edit_masters'); };
-  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New Quote') + (_activityVisible() ? _qa([['showActivityLog()','Activity']], 0, 'tb-phone') : '');
+  if (pg === 'dash') return _tb('btn btn-primary','newQuote()','plus','New quote') + (_activityVisible() ? _qa([['showActivityLog()','Activity']], 0, 'tb-phone') : '');
   if (pg === 'build') return _tb('btn btn-secondary no-print tb-new','newQuote()','plus','New') + _tb('btn btn-secondary no-print','saveQuote()','save','Save') + _tb('btn btn-secondary no-print','printWithBOMSelector()','print','Print / PDF');
   if (pg === 'quotes') return _tb('btn btn-primary','newQuote()','plus','New Quote') + _qa([['openTmplPicker()','Start from a template'], ['exportQuotesList()', _qFiltered() && !_serverMode() ? 'Export the ' + _qList().length + ' quotes shown (CSV)' : 'Export all quotes (CSV)']]);
   if (pg === 'purchase') return _qa([['exportPurchaseCSV()','Export report (CSV)']].concat(_serverMode() && window.ExportSrv && window.ExportSrv.canExport() ? [["window.ExportSrv.run('purchase-orders-lines')",'Export item lines (CSV)']] : []));
@@ -1875,7 +1875,7 @@ function rDash() {
       ['2', 'Master Table', 'Units, categories, brands and products.', _gsBtn(_pageAllowed('masters'), 'openMasterTable()', 'Open Master Table')],
       ['3', 'Product Manager', 'A price for each brand and product.', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Product Manager')],
       ['4', 'BOM Manager', 'A ready list of parts for each type of box.', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Manager')],
-      ['5', 'New Quote', 'Pick a template, a brand and a margin.', _gsBtn(_userCan('quote'), 'newQuote()', 'New Quote')]
+      ['5', 'New Quote', 'Pick a template, a brand and a margin.', _gsBtn(_userCan('quote'), 'newQuote()', 'New quote')]
     ].map(function (s) { return '<div class="flex ic g2 jb mb2"><div><span class="fw6">' + s[0] + '. ' + esc(s[1]) + '</span> <span class="tx-sm tx-m">' + esc(s[2]) + '</span></div>' + s[3] + '</div>'; }).join('') +
     (_pageAllowed('masters') ? '' : '<div class="tx-sm tx-m mt2">Ask an administrator or a manager to set up steps 1 to 4.</div>') +
     '</div>') : '';
@@ -1966,7 +1966,7 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New Quote</button></div>`}
+      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button></div>`}
     </div>
   </div>
 
@@ -6321,7 +6321,7 @@ function gSearchRender() {
     panel.innerHTML =
       '<div class="gs-empty">'+svgIcon('search',24)+'<div>No results for <b>"'+esc(_gsQ)+'"</b>'+(_gsFilter !== 'all' ? ' in ' + esc(((_vis.filter(function(f){ return f.k === _gsFilter; })[0]) || {}).label || 'this list') : '')+'</div>' +
       (_inAll ? '<div class="tx-sm tx-m"><button type="button" class="link-btn" onclick="gSearchSetFilter(\'all\')">Show the ' + _inAll + (_inAll === 1 ? ' result' : ' results') + ' in All</button></div>'
-              : '<div class="tx-sm tx-m">Try a different word. You can also search by quote number, customer, city, phone or product order number' + (_gsAllowed('products') ? ', product or brand' : '') + '.</div>') +
+              : '<div class="tx-sm tx-m">Try a different word.</div>') +
       _gsNotesHtml() + '</div>';
     return;
   }
