@@ -645,3 +645,65 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
   #cnt .s1-grid .s1-box .tc-list > .tc { grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-areas: "cat name cost" "cat spec cost" "cat act act"; row-gap: 4px; column-gap: 12px; }
   #cnt .s1-grid .s1-box .tc-list > .tc > .tc-actions { justify-self: start; margin: 0; }
 }
+#cnt .s1-box > .s1-bom-head, #cnt .s1-box > .s1-kit-head { cursor: pointer; }
+/* the floating black "Next" pill covered fields; the step bar at the top does that job */
+#cnt .wz-more-w { display: none; }
+/* Configure BOM: one table, the column names once at the top, one item in one row */
+#cnt #wz-2 .tbl-x { container-type: inline-size; }
+@container (min-width: 820px) {
+  #cnt #wz-2 table.bom-t { display: table; table-layout: fixed; width: 100%; min-width: 0; }
+  #cnt #wz-2 table.bom-t thead { display: table-header-group; }
+  #cnt #wz-2 table.bom-t tbody { display: table-row-group; }
+  #cnt #wz-2 table.bom-t thead tr, #cnt #wz-2 table.bom-t tbody tr { display: table-row; padding: 0; }
+  #cnt #wz-2 table.bom-t thead tr > th, #cnt #wz-2 table.bom-t tbody tr > td { display: table-cell; width: auto; min-width: 0; max-width: none; height: auto; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--o-border); vertical-align: top; position: static; background: transparent; box-shadow: none; text-align: left; }
+  #cnt #wz-2 table.bom-t thead tr > th { font-size: 13px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+  #cnt #wz-2 table.bom-t tbody tr > td::before { content: none !important; }
+  #cnt #wz-2 table.bom-t thead th.w22 { width: 32px; }
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 196px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 68px; text-align: center; }
+  #cnt #wz-2 table.bom-t thead th.w90 { width: 92px; text-align: right; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 76px; text-align: right; }
+  #cnt #wz-2 table.bom-t thead th.w85 { width: 112px; text-align: right; }
+  #cnt #wz-2 table.bom-t thead th.mw80 { width: 104px; }
+  #cnt #wz-2 table.bom-t thead th.w28 { width: 44px; }
+  #cnt #wz-2 table.bom-t tbody td.bom-row-no { padding-top: 6px; line-height: 36px; font-weight: 500; }
+  #cnt #wz-2 table.bom-t tbody td :is(input, select):not([type=checkbox]) { width: 100%; min-width: 0; height: 36px; min-height: 36px; margin: 0; padding-inline: 8px; font-size: 14px; }
+  #cnt #wz-2 table.bom-t tbody td select { padding-right: 22px; background-position: right 6px center; }
+  #cnt #wz-2 table.bom-t tbody td input:is(.bom-qty-in, .bom-rate-in, .bom-mg-in) { text-align: right; padding-inline: 6px; }
+  #cnt #wz-2 table.bom-t tbody td.bom-sell { text-align: right; white-space: nowrap; line-height: 36px; }
+  #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; }
+  #cnt #wz-2 table.bom-t tbody td .bom-spec { width: auto; white-space: normal; font-size: 12px; line-height: 16px; margin-top: 3px; }
+}
+/* below a wide desktop the Step 2 summary sits under the lines, so the table gets the full width */
+@media (max-width: 1599.98px) { #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr); } }
+/* column widths: product gets the free room; Sell and its pencil stay on one line */
+@container (min-width: 820px) {
+  #cnt #wz-2 table.bom-t thead th.w22 { width: 30px; }
+  #cnt #wz-2 table.bom-t thead th.mw100 { width: 188px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 56px; }
+  #cnt #wz-2 table.bom-t thead th.w90 { width: 76px; }
+  #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 62px; }
+  #cnt #wz-2 table.bom-t thead th.w85 { width: 118px; }
+  #cnt #wz-2 table.bom-t thead th.mw80 { width: 88px; }
+  #cnt #wz-2 table.bom-t thead th.w28 { width: 40px; }
+  #cnt #wz-2 table.bom-t tbody tr > td:last-child { padding-inline: 2px; }
+  #cnt #wz-2 table.bom-t thead tr > th { white-space: normal; line-height: 16px; }
+  #cnt #wz-2 table.bom-t tbody td input:is(.bom-qty-in, .bom-rate-in, .bom-mg-in) { padding-inline: 4px; text-align: center; }
+  #cnt #wz-2 table.bom-t thead th.w90, #cnt #wz-2 table.bom-t thead th.w55.tx-r { text-align: center; }
+  #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { flex-wrap: nowrap; }
+  #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box .sell-btn { min-width: 28px; width: 28px; min-height: 36px; padding: 0; }
+}
+/* Configure BOM toolbar: everything on one line when there is room */
+#cnt #wz-2 .bld-grid-2col > :first-child { container: bomside / inline-size; }
+@container bomside (min-width: 980px) {
+  #cnt #wz-2 .bom-toolbar { flex-wrap: nowrap; column-gap: 8px; }
+  #cnt #wz-2 .bom-toolbar::after { display: none; }
+  #cnt #wz-2 .bom-toolbar input.bom-name-in { flex: 1 1 170px; width: 170px; min-width: 170px; max-width: 300px; }
+  #cnt #wz-2 .bom-toolbar .bom-toolbar-left > span { white-space: nowrap; flex: none; }
+  #cnt #wz-2 .bom-toolbar .bom-toolbar-right > :not(.bom-icos) { order: 3; flex: none; }
+  #cnt #wz-2 .bom-toolbar .bom-icos { order: 9; margin-left: auto; flex: none; flex-wrap: nowrap; gap: 4px; }
+  #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
+  #cnt #wz-2 .bom-toolbar :is(.bom-mg, .bom-batch) { margin-left: 4px; }
+  #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
+  #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
+}

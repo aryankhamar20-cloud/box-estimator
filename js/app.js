@@ -4223,6 +4223,12 @@ function s1Toggle(k){
   var b=document.querySelector('.s1-tog[data-k="'+k+'"]'), sec=document.querySelector('.s1-sec[data-sec="'+k+'"]'); if(!b||!sec) return;
   var open=sec.hidden; _s1Open[k]=open; sec.hidden=!open; b.setAttribute('aria-expanded',String(open));
 }
+/* the whole header line opens and closes its section, not only the title */
+if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('click',function(e){
+  var t=e.target; if(!t||!t.closest) return;
+  var h=t.closest('.s1-bom-head, .s1-kit-head'); if(!h||t.closest('button, a, input, select, label')) return;
+  var b=h.querySelector('.s1-tog'); if(b) s1Toggle(b.getAttribute('data-k'));
+});
 function _s1TogHtml(k,title,open){ return '<h3 class="sh-title"><button type="button" class="s1-tog" data-k="'+k+'" aria-expanded="'+(open?'true':'false')+'" onclick="s1Toggle(this.dataset.k)">'+svgIcon('chevron',14)+'<span>'+title+'</span></button></h3>'; }
 function _s1MoreBtn(k,total){ var few=S1_FEW[s1View()]; if(total<=few)return ''; return '<button type="button" class="btn btn-secondary btn-sm s1-more" data-k="'+k+'" onclick="s1More(this.dataset.k)">'+(_s1More[k]?'View less':'View more ('+(total-few)+')')+'</button>'; }
 function _s1ViewBtns(){ var v=s1View(); return '<span class="s1-views" role="group" aria-label="View">'+[['card','Cards'],['list','List']].map(function(o){ return '<button type="button" class="btn btn-secondary btn-sm" data-v="'+o[0]+'" aria-pressed="'+(v===o[0])+'" onclick="s1SetView(this.dataset.v)">'+o[1]+'</button>'; }).join('')+'</span>'; }
