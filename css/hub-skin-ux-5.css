@@ -4,6 +4,11 @@
 #cnt table.m-boms td.bm-ac .bm-nq, #cnt table.m-boms td.bm-ac .bm-ed, #cnt table.m-boms td.bm-ac summary.row-more { height: 40px; min-height: 40px; }
 #cnt table.m-boms td.bm-ac .bm-ed { width: 40px; min-width: 40px; padding: 0; vertical-align: middle; justify-content: center; }
 #cnt table.m-boms .bm-nm { min-width: 280px; }
+/* Kit list */
+#cnt table.m-kits .km-ac, .mo-bx table.m-kits .km-ac { white-space: nowrap; text-align: right; width: 1%; }
+table.m-kits .km-ac .btn { height: 40px; min-height: 40px; margin-left: 6px; vertical-align: middle; }
+table.m-kits .km-ac .km-ico { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+table.m-kits .km-nm { min-width: 220px; }
 /* BOM window: unit beside the quantity, price source under the rate */
 .mo-bx .bb-table .bb-qc input.bb-qty { display: inline-block; width: 64px; min-width: 0; }
 .mo-bx .bb-table .bb-rate-box { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; height: auto; }
@@ -18,3 +23,4 @@
   #cnt .o_card:has(> table.m-boms) { overflow: visible !important; }
   #cnt table.m-boms .row-menu-pop { position: absolute; left: auto; right: 0; top: calc(100% + 4px); bottom: auto; max-height: none; z-index: 60; }
 }
+#cnt table.m-kits .km-ac .btn.km-nq, .mo-bx table.m-kits .km-ac .btn.km-nq { border: 1px solid #c7c9cf; background: #fff; }
