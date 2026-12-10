@@ -1050,7 +1050,7 @@ function _bomListHtml() {
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
         '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '">New quote</button>') +
           (typeof _userCan === 'function' && !_userCan('edit_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-ed" data-id="' + Safe.esc(t.id) + '" onclick="openBomBuilder(this.dataset.id)" title="Edit BOM ' + Safe.attr(t.n) + '" aria-label="Edit BOM ' + Safe.attr(t.n) + '">' + _ico('edit') + '</button>') + Safe.raw(_rowActs(t.id, [
-          { i: 'template', l: 'Configure ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Configure' },
+          { i: 'template', l: 'Use ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Use' },
           { i: 'clone', l: 'Clone BOM ' + t.n, f: 'cloneBom', t: 'Clone' },
           { i: hidden ? 'restore' : 'void', l: (hidden ? 'Show BOM ' : 'Hide BOM ') + t.n, f: 'bomToggleActive', t: hidden ? 'Show' : 'Hide' },
           { i: 'trash', l: 'Delete BOM ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
