@@ -172,7 +172,7 @@ t('quotes list: when every quote is void the empty page says so and offers Show 
   var h = page('rQuotes()');
   ok(/No active quotes/.test(h) && !/No quotes yet/.test(h), 'wrong title: ' + h.slice(0, 200));
   ok(/void quotes? (is|are) hidden/.test(h) && /Show void quotes<\/button>/.test(h), 'void hint and button');
-  ok((h.match(/btn-primary/g) || []).length === 1 && /btn btn-primary" onclick="newQuote\(\)">New Quote</.test(h), 'one primary button: New Quote');
+  ok(!/btn-primary/.test(h) && !/onclick="newQuote/.test(h), 'the empty list adds no second primary button: New quote is in the header');
   run('qShowVoid = false; DB.quotes.length = 0');
   h = page('rQuotes()'); ok(/No quotes yet/.test(h) && !/Show void quotes/.test(h), 'a really empty list says No quotes yet');
 });

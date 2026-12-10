@@ -1,1 +1,16 @@
 /* page fixes, group 3 (loads after the skin files) */
+/* Quotes list: a customer name is never cut or clamped */
+@media screen and (min-width: 768px) { #cnt table.q-table td.cr-cu .ell { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; } }
+/* the "Open Company Profile" link in the share window stays on one line */
+#mo .alert .link-btn { white-space: nowrap; flex: none; }
+/* Product Orders: the customer name and project are never cut in the order header */
+@media (min-width: 1200px) {
+  #cnt .pur-card-hdr { column-gap: 16px; }
+  #cnt .pur-card-hdr .pur-c-cust { white-space: normal; overflow: visible; flex: 1 1 220px; min-width: 200px; }
+  #cnt .pur-card-hdr .pur-c-cust > .pur-l + .fw6 { display: block; overflow: visible; }
+}
+/* Product Orders: at 1280 the item rows fit the card, so Receive all is not cut at the right edge */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  #cnt table.pur-items .pur-name { width: 164px; }
+  #cnt table.pur-items input.pur-vn-in { width: 94px; }
+}
