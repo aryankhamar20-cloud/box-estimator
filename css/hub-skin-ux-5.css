@@ -4,6 +4,8 @@
 #cnt table.m-boms td.bm-ac .bm-nq, #cnt table.m-boms td.bm-ac .bm-ed, #cnt table.m-boms td.bm-ac summary.row-more { height: 40px; min-height: 40px; }
 #cnt table.m-boms td.bm-ac .bm-ed { width: 40px; min-width: 40px; padding: 0; vertical-align: middle; justify-content: center; }
 #cnt table.m-boms .bm-nm { min-width: 280px; }
+/* Settings: the date format is shown in full */
+#cnt select#co-date-fmt { min-width: 210px; }
 /* Kit list */
 #cnt table.m-kits .km-ac, .mo-bx table.m-kits .km-ac { white-space: nowrap; text-align: right; width: 1%; }
 table.m-kits .km-ac .btn { height: 40px; min-height: 40px; margin-left: 6px; vertical-align: middle; }

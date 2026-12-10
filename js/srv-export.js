@@ -55,7 +55,7 @@
       { label: 'Quotes', buttons: [{ key: 'quotes', label: 'Export CSV' }, { key: 'quotes-lines', label: 'Lines CSV' }] },
       { label: 'Product orders', buttons: [{ key: 'purchase-orders', label: 'Export CSV' }, { key: 'purchase-orders-lines', label: 'Lines CSV' }] },
       { label: 'Masters', buttons: [{ key: 'brands', label: 'Brands' }, { key: 'products', label: 'Products' }, { key: 'prices', label: 'Prices' },
-        { key: 'pricelists', label: 'Pricelists' }, { key: 'pricelists-lines', label: 'Pricelist prices' }, { key: 'bom-templates', label: 'BOM templates' }, { key: 'bom-templates-lines', label: 'BOM lines' }] },
+        { key: 'pricelists', label: 'Pricelists' }, { key: 'pricelists-lines', label: 'Pricelist prices' }, { key: 'bom-templates', label: 'BOMs' }, { key: 'bom-templates-lines', label: 'BOM lines' }] },
       { label: 'Activity log', buttons: [{ key: 'activity', label: 'Export CSV' }] }
     ];
     if (canBackup()) out.push({ label: 'People', buttons: [{ key: 'users', label: 'Export CSV' }] });

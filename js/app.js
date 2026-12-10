@@ -3230,9 +3230,8 @@ function _rAppSettings() {
         ], 'How long messages stay'))) +
     lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
     '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:20px 0 4px">Backup, export and import</h2>' +
-    '<div class="tx-sm tx-m mb3">Download a copy of your data, export lists to CSV, and load products from CSV.</div>' +
     '<details class="adv" id="set-backup" open><summary class="btn btn-secondary">Backup, export and import</summary>' +
-    settingsCard('Export', 'CSV and report export preferences',
+    settingsCard('Export', '',
       _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format. Kept in this browser only.',
         _ssel('co-csv-sep', CO.csvSep||',', [
           [',','Comma ( , )'],[';','Semicolon ( ; )'],['tab','Tab']

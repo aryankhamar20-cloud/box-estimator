@@ -812,12 +812,12 @@ function _exportCards() {
       r.buttons.map(function (b) { return '<button class="btn btn-secondary btn-sm" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
   }).join('');
   var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
-  var out = settingsCard('Export lists (CSV)', 'Straight from the database for the company you are in, with cost columns. Opens in Excel; text that looks like a formula is marked with a leading apostrophe.', lists + status);
+  var out = settingsCard('Export lists (CSV)', '', lists + status);
   if (ExportSrv.canBackup()) {
-    out += settingsCard('Company backup', 'One file with everything of this company: settings, masters, customers, quotes with their lines, product orders, notes, activity and people. Keep it somewhere safe: it holds cost prices and customer details.',
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Full company backup (JSON)</div><div class="appl-row-d">A copy of the data for checking; restoring it is done by the developer. Files (logo, customer documents) are listed in it, not included: download the logo and the documents from the app and keep them yourself until a nightly copy is set up.</div></div>' +
+    out += settingsCard('Company backup', '',
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" title="A copy of the data for checking; restoring it is done by the developer. Files (logo, customer documents) are listed in it, not included: download the logo and the documents from the app and keep them yourself until a nightly copy is set up.">Full company backup (JSON)</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-company" onclick="' + Safe.call('exportServerDownload', 'company') + '">Download full company backup (JSON)</button></div></div>' +
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Files list</div><div class="appl-row-d">Which logo and customer documents exist, with their size and checksum. No file contents.</div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" title="Which logo and customer documents exist, with their size and checksum. No file contents.">Files list</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" id="exp-files" onclick="' + Safe.call('exportServerDownload', 'files') + '">Files manifest (JSON)</button></div></div>');
   }
   return out;
@@ -826,41 +826,40 @@ function rDataSettings() {
   if (typeof _userCan === 'function' && !_userCan('manage_users')) {
     return (typeof MastersSrv !== 'undefined' && MastersSrv.on()) ? _exportCards() : '';      // a manager (server mode) gets the export lists only
   }
-  var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
+  var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']];
   var used = storageUsage();
   var side = listStoredSideCopies();
   var quota = 5 * 1048576, pct = Math.min(100, Math.round(used / quota * 100)), warn = pct >= 70;
-  var usage = '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Browser storage used</div>' +
-      '<div class="appl-row-d">About 5 MB is available in this browser. Large customer documents use most of it. Export a backup before it gets full.</div>' +
+  var usage = '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" title="About 5 MB is available in this browser. Large customer documents use most of it. Export a backup before it gets full.">Browser storage used</div>' +
       '<div class="prog mt1" role="progressbar" aria-label="Browser storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="prog-fill ' + (pct >= 90 ? 'pf-low' : warn ? 'pf-a' : 'pf-ok') + '" style="width:' + pct + '%"></div></div>' +
       (warn ? '<div class="alert alert-warning mt2" id="storage-warn">Browser storage is ' + pct + '% full. Export a backup and remove large customer documents.</div>' : '') + '</div>' +
     '<div class="appl-row-r"><span class="badge ' + (warn ? 'badge-danger' : 'badge-primary') + '" id="storage-used">' + (used / 1048576).toFixed(2) + ' MB of about 5 MB (' + pct + '%)</span></div></div>';
   if (typeof MastersSrv !== 'undefined' && MastersSrv.on()) {      // server mode: the data lives on the server; the browser backup/restore below would only touch the local copy
-    var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices (matrix)'], ['boms', 'BOM templates']];
+    var skinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']];
     return settingsCard('Data and backup', 'Your data is kept on the server. Download your own backup copy regularly', '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Backup</div><div class="appl-row-d">Do not rely on an automatic copy: download the company backup below regularly (at least every week) and keep it somewhere safe. CSV lists are there too.</div></div></div>') +
       _exportCards() +
-      settingsCard('Masters CSV', 'Load product data from Excel / CSV. A file is checked completely first and then saved on the server; errors list the row number.',
+      settingsCard('Masters CSV', '',
         skinds.map(function (k) {
           return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
-            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Sample file</button>' +
+            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export CSV</button>' +
             '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
         }).join(''));
   }
-  return settingsCard('Data and backup', 'Complete backup of this company (masters, customers incl. documents, quotes, product orders, counters, company profile)',
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Export all data (JSON)</div><div class="appl-row-d">Download a full backup file. Keep it somewhere safe.</div></div>' +
+  return settingsCard('Data and backup', '',
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" title="Download a full backup file. Keep it somewhere safe.">Export all data (JSON)</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" onclick="exportAllDataJSON()">Export all data</button></div></div>' +
-      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">Import backup (JSON)</div><div class="appl-row-d">Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.</div></div>' +
+      '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t" title="Replaces ALL data of the current company after a full check. Nothing changes if the file has any problem.">Import backup (JSON)</div></div>' +
         '<div class="appl-row-r"><button class="btn btn-secondary" onclick="importDataJSON()">Import backup</button></div></div>' +
       usage) +
-    settingsCard('Masters CSV', 'Load the real product data from Excel / CSV. A file is applied completely or not at all; errors list the row number.',
+    settingsCard('Masters CSV', '',
       kinds.map(function (k) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Template</button>' +
-          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Sample file</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export CSV</button>' +
           '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
       }).join('')) +
-    (side.length ? settingsCard('Safety copies in this browser', 'Kept automatically before an import; delete them when you no longer need them.',
+    (side.length ? settingsCard('Safety copies in this browser', '',
       side.map(function (s) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t tx-xs" style="word-break:break-all">' + Safe.esc(s.key) + '</div><div class="appl-row-d">' + Math.round(s.size / 1024) + ' KB</div></div>' +
           '<div class="appl-row-r"><button class="btn btn-secondary btn-sm" data-k="' + Safe.esc(s.key) + '" onclick="downloadSideCopy(this.dataset.k)">Download</button> <button class="btn btn-secondary btn-sm text-danger" data-k="' + Safe.esc(s.key) + '" onclick="deleteSideCopy(this.dataset.k)">Delete</button></div></div>';
