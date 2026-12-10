@@ -793,7 +793,9 @@ t('R3 product orders: Vendor / Note per line (A-B03) and Receive all, line and o
   await waitFor(function () { return m.run('DB.purchases[0].items[1].poNote') === 'B'; }, 'quick second edit saved');
   await m.run('SrvSales.reloadPO(' + poId + ')'); await sleep(300);
   eq(m.run('[DB.purchases[0].items[1].vendor, DB.purchases[0].items[1].poNote]'), ['A', 'B'], 'neither quick edit was lost');
+  m.run('window.__po = ""; window.open = function () { return { document: { write: function (h) { window.__po += h; }, close: function () {} } }; }');
   m.run('printPO(' + poId + ')'); await sleep(300);
+  ok(m.run('window.__po.indexOf("Sun Cables Ltd") >= 0'), 'the printed order carries the vendor');
   // Receive all: one line
   m.run('receiveAllLine(' + poId + ', 0)');
   await waitFor(function () { return m.run('DB.purchases[0].items[0].rcvd') === 6; }, 'line received in full');
