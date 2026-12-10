@@ -7,3 +7,6 @@
 .osearch-panel .osearch-filters { flex-wrap: wrap; overflow: visible; }
 .osearch-panel .gs-cnt { font-size: 13px; }
 .osearch-panel .osearch-hint, .cmd-pal .osearch-hint { display: none; }
+/* dashboard: customer, project and category names are never cut; the two lower cards end on the same line */
+#cnt .recent-tbl td.ell, #cnt .recent-tbl .ell, #cnt .drillable .ell { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+#cnt .gr2.dash-row { align-items: stretch; }
