@@ -1,5 +1,7 @@
 # Round 3 status (paused by the owner on 2026-12-10, continue next day)
 
+**2026-12-10 update: part 1 is LIVE** (release 20261210-152938-825852f): A-B06, Q2, A-B03, A-B04, A-03, A-04. A-07 needs no work. NOT live / not built: A-B01 (patch in round3-scripts, not applied), A-B02 preview (report helper only, unused), and every item in the 'Not started' column below. Open owner questions: site-down alert channel; Hide instead of delete for unused brands/products/templates/price lists; OK for small DB changes after a backup. The table below is the state before this release.
+
 Branch `round3` (worktree `Box Estimator-wt/round3`), from main a903f97. Brief: side-session-notes/.../audit/ROUND3-brief.md. Owner approved LIST A of ADDON-REVIEW.md (advice = Yes) and the recommended answers of Q1-Q17. LIST B, A-C06, full restore are NOT approved.
 Rule: UPDATE existing code with small exact edits; never rebuild or regenerate.
 
