@@ -91,14 +91,14 @@ t('one purple primary per area: the page header (app.js) carries it, the cards c
 t('Masters tabs: role=tablist / tab / tabpanel, one aria-selected, roving tabindex', function () {
   seed();
   run("mTab = 'boms'"); assert.strictEqual(count(/role="tab"/g, run('rMasters()')), 0, 'BOM Templates have their own menu entry, no tabs');
-  ['brands', 'cats', 'products', 'units'].forEach(function (k, idx) {
+  ['brands', 'cats', 'units'].forEach(function (k, idx) {
     run("mTab = '" + k + "'");
     var h = run('rMasters()');
     assert.ok(/role="tablist"/.test(h), 'tablist');
-    assert.strictEqual(count(/role="tab"/g, h), 4);              // Brands, Categories, Products, Units
+    assert.strictEqual(count(/role="tab"/g, h), 3);              // Brands, Categories, Units (products are managed in Product Manager)
     assert.strictEqual(count(/aria-selected="true"/g, h), 1);
     assert.strictEqual(count(/role="tab"[^>]*tabindex="0"/g, h), 1, 'only the selected tab is in the Tab order');
-    assert.strictEqual(count(/role="tab"[^>]*tabindex="-1"/g, h), 3);
+    assert.strictEqual(count(/role="tab"[^>]*tabindex="-1"/g, h), 2);
     assert.ok(/role="tabpanel"/.test(h));
     assert.ok(new RegExp('id="mtab-' + k + '"[^>]*aria-selected="true"').test(h), k + ' selected');
   });

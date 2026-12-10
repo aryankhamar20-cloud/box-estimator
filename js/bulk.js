@@ -397,7 +397,7 @@ bulkRegister('pl', {
     return [
       { id: 'price', label: 'Set price', can: _bulkCanEdit, direct: function () { plBulkSetPrice(); } },
       { id: 'clear', label: 'Clear prices', can: _bulkCanEdit, direct: function () { plBulkClearPrices(); } },
-      _bulkProdFreq(), _bulkProdCat(), _bulkProdActive(),
+      _bulkProdFreq(), _bulkProdCat(), _bulkProdUnit(), _bulkProdActive(),
       { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function () { plBulkExport(); } }
     ];
   }

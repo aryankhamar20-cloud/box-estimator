@@ -488,3 +488,9 @@ body.no-info .o_info_btn { display: none !important; }
 #cnt .bom-row td.bm-ac > :not(.bm-nq) { display: inline-block; vertical-align: middle; }
 
 #cnt .bom-row td.bm-ac .btn.bm-nq { border: 1px solid #c7c9cf; background: #fff; }
+
+/* Product Manager on a phone: the row menu (Edit, Hide / Show, Delete) replaces the single Edit button */
+@media screen and (max-width: 767.98px) {
+  #cnt table.pl-list td.pl-ac > .row-menu { display: inline-block; }
+  #cnt table.pl-list td.pl-ac > .pl-edit-ph { display: none; }
+}

@@ -152,9 +152,9 @@ t('Price List: the browser refuses the save: every row is put back and stays tic
 t('Price List: Set price, Clear prices and Export selection are still there, and Frequent needs the cost role', function () {
   seed();
   var all = J("bulkActions('pl').map(function (a) { return a.id; })");
-  assert.deepStrictEqual(all, ['price', 'clear', 'freq', 'cat', 'active', 'export']);
+  assert.deepStrictEqual(all, ['price', 'clear', 'freq', 'cat', 'unit', 'active', 'export']);
   run("window.__can = ['edit_masters']");
-  assert.deepStrictEqual(J("bulkActions('pl').map(function (a) { return a.id; })"), ['price', 'clear', 'cat', 'active', 'export'], 'no Frequent without the cost role (its column is not shown either)');
+  assert.deepStrictEqual(J("bulkActions('pl').map(function (a) { return a.id; })"), ['price', 'clear', 'cat', 'unit', 'active', 'export'], 'no Frequent without the cost role (its column is not shown either)');
   run("window.__can = ['edit_masters','view_cost']; bulkToggle('pl', 'p1', true); bulkAct('pl', 'export')");
   assert.ok(env.downloads.length === 1 && /PricelistSelection_/.test(env.downloads[0].name), 'Export selection is the existing export');
 });

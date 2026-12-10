@@ -67,7 +67,7 @@ function rowsOf(h) { return (h.match(/<input type="text" inputmode="decimal" cla
 t('Price Manager is a section of the Price List, not a Products & Boxes tab; not for a role without cost', function () {
   seed(); local();
   var order = (run('rMasters()').match(/id="mtab-\w+"/g) || []).join(' ');
-  assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units"');
+  assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-units"');
   var h = run('rPricelist()');
   assert.ok(h.indexOf('Back to Product Manager') >= 0 && h.indexOf('pl-tab-manage') < 0 && h.indexOf('data-v="log"') >= 0 && h.indexOf('data-v="freq"') < 0, 'only log and analytics, with a way back');
   run('_plPrm = false');

@@ -159,7 +159,7 @@ function _same(a, b) { return String(a) === String(b); }
 function _srv() { return typeof MastersSrv !== 'undefined' && MastersSrv.on(); }
 /* the answer of a server delete: done -> redraw; "in use" (409) -> the server's own sentence (with the counts) and, where it exists, "deactivate instead" */
 function _srvDelDone(r, what, name, deactivateFn) {
-  if (r && r.ok) { go('masters'); return; }
+  if (r && r.ok) { _prodRedraw(); return; }
   if (r && r.inUse) _blockedDialog(what, name, {}, deactivateFn, r.message);
 }
 function _saveState(text) { var s = document.getElementById('px-save'); if (s) s.textContent = text; }   // cells and fields that save by themselves (rule 5)
@@ -541,7 +541,7 @@ function rMasters() {
   /* BOM Manager have their own menu entry: that view carries no Master Table tabs */
   if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
   if (k === 'kits') return '<div id="mpanel">' + (_kitsOn() ? '<div id="kit-list">' + _kitsListHtml() + '</div>' : '<div class="tx-m p3">Kits are not available.</div>') + '</div>' + lhTools('<input id="kit-search" class="lh-search" aria-label="Search kits" placeholder="Search kits…" value="' + Safe.esc(kitSearch) + '" oninput="kitFilter(this.value)" autocomplete="off">');
-  var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
+  var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['units', 'Units']];
   var th = tabs.map(function (t) {
     var on = k === t[0];
     var btn = '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
@@ -553,7 +553,7 @@ function rMasters() {
 }
 function switchMTab(t) { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = t; go('masters'); }          // ticked brands / products belong to the tab they were ticked on
 function openBomTemplates() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab !== 'boms') bomSearch = ''; mTab = 'boms'; go('masters'); }
-function openMasterTable() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab === 'boms' || mTab === 'kits') mTab = 'brands'; go('masters'); }
+function openMasterTable() { if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close(); if (typeof bulkLeave === 'function') bulkLeave('masters'); if (mTab === 'boms' || mTab === 'kits' || mTab === 'products') mTab = 'brands'; go('masters'); }
 
 function _revertInput(el, field, rec) {
   if (!el || !rec) return;
@@ -969,13 +969,20 @@ function prodEdit(id, field, val, el, quiet) { if (!_need('edit_masters')) retur
 }
 /* one Add Product dialog for the whole app (rule 2): the one of the price list, which also takes a new category and the brand prices */
 function addProduct() { openPriceLines(); }           /* new products are made by lines (js/pricelist.js); the form window is only for changing one product */
+/* products are managed in Product Manager: after a change, redraw the page the person is on */
+function _prodRedraw() { go(typeof PAGE !== 'undefined' && PAGE === 'pricelist' ? 'pricelist' : 'masters'); }
+function plToggleProd(id) {
+  var p = DB.products.find(function (x) { return _same(x.id, id); }); if (!p) return;
+  var r = prodEdit(id, 'on', p.on === 0 ? 1 : 0, { value: p.n });
+  if (r && typeof r.then === 'function') r.then(function () { _prodRedraw(); }); else if (r) _prodRedraw();
+}
 function delProd(id) { if (!_need('delete_masters')) return;
   var p = DB.products.find(function (x) { return _same(x.id, id); }); if (!p) return;
   var u = SU.productUsage(_usageDb(), id);
   var deact = p.on !== 0 ? function () {
     var r = prodEdit(id, 'on', 0, { value: p.n }, true);
-    if (r && typeof r.then === 'function') r.then(function (ok) { if (ok) { go('masters'); toast('Product deactivated'); } });
-    else if (r) { go('masters'); toast('Product deactivated'); }
+    if (r && typeof r.then === 'function') r.then(function (ok) { if (ok) { _prodRedraw(); toast('Product deactivated'); } });
+    else if (r) { _prodRedraw(); toast('Product deactivated'); }
   } : null;
   if (u.blocking) {
     _blockedDialog('Product', p.n, u, deact);
@@ -988,7 +995,7 @@ function delProd(id) { if (!_need('delete_masters')) return;
       SU.removePricesForProduct(DB.prices, id, DB.brands.map(function (x) { return x.id; }), DB.products.map(function (x) { return x.id; }));
       DB.products = DB.products.filter(function (x) { return !_same(x.id, id); });
     }, function () { DB.prices = savedPrices; DB.products = savedProducts; }, 'the deletion')) return;
-    go('masters');
+    _prodRedraw();
   }, 'Delete product');
 }
 

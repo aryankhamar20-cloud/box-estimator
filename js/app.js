@@ -1551,7 +1551,7 @@ function _headerActs(pg) {
   if (pg === 'pricelist') {
     var addProd = _tb('btn btn-primary','openPriceLines()','product','Add Product');
     if (typeof _plPrmOn === 'function' && _plPrmOn()) return addProd;
-    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('prices')",'Export prices for import (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
+    var more = (typeof _plCanPrm === 'function' && _plCanPrm() ? [["plSetTab('manage')",'Price changes: log and analytics']] : []).concat(canEdit() ? [['addBrand()','Add brand'], ["exportMastersCSV('products')",'Export products (CSV)'], ["importMastersCSV('products')",'Import Products (CSV)'], ["downloadMastersTemplate('products')",'Sample file: Products (CSV)'], ["exportMastersCSV('prices')",'Export prices for import (CSV)'], ["importMastersCSV('prices')",'Import Prices (CSV)'], ["downloadMastersTemplate('prices')",'Sample file: Prices (CSV)']] : []);
     /* the selection actions (Set price, Clear prices, Frequent, Category, Hide / Show, Export) are the bulk bar above the table (js/bulk.js) */
     return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export report (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
@@ -6199,7 +6199,7 @@ function gSearch(q, filter) {
           sub: p.cat + (p.spec?' \u00b7 '+p.spec:''),
           tag: p.cat, tagClass: '',
           icon: 'cart',
-          action: function(){ mTab='products'; go('masters'); }
+          action: function(){ _plFilter = p.n; go('pricelist'); }
         });
       }
     });
