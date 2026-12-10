@@ -522,7 +522,7 @@ bulkRegister('mprods', {
    Change group is the group of the single edit. A template has no margin of its own (the margin lives on the quote's BOM and on each line),
    no export and no company-wide delete here: those are not bulk actions. */
 bulkRegister('boms', {
-  page: 'masters', noun: ['template', 'templates'],
+  page: 'masters', noun: ['BOM', 'BOMs'],
   id: function (t) { return t.id; }, name: function (t) { return t.n; },
   recs: function () { return _bomFiltered(); },
   repaint: function () { go('masters'); },
@@ -531,7 +531,7 @@ bulkRegister('boms', {
     return [
       { id: 'active', label: 'Hide / Show', can: _bulkCanEdit, field: _bulkShowHide(),
         plan: function (recs, v) { return _bulkPlan(recs, function (t) { return (t._active !== false) === (v === '1') ? 'same' : 'change'; }); },
-        confirm: function (v, plan) { return v === '0' ? _bulkHideAsk('templates', plan.change.length, 'They no longer appear when you start a quote from a template; they stay in this list and in the saved quotes.') : null; },
+        confirm: function (v, plan) { return v === '0' ? _bulkHideAsk('BOMs', plan.change.length, 'They no longer appear when you start a quote from a BOM; they stay in this list and in the saved quotes.') : null; },
         apply: function (plan, v) {
           var want = v === '1';
           if (_srv()) return _bulkSeq(plan.change, function (t) { return MastersSrv.templateEditQuiet(t.id, { _active: want }); });

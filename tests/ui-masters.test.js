@@ -162,7 +162,7 @@ t('no emoji, arrow, dingbat or multiplication-sign glyph icons in the generated 
 
 t('dialog titles have no leading blank or plus sign, placeholders are neutral', function () {
   seed();
-  [['addBrand()', 'Add Brand'], ['addCat()', 'Add Category'], ['addUnit()', 'Add Unit'], ['addProduct()', 'Add products and prices'], ['openAddProductMo(null)', 'Add Product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM Template']].forEach(function (p) {
+  [['addBrand()', 'Add Brand'], ['addCat()', 'Add Category'], ['addUnit()', 'Add Unit'], ['addProduct()', 'Add products and prices'], ['openAddProductMo(null)', 'Add Product'], ['openAddCustomer()', 'New customer'], ['openBomBuilder(null)', 'New BOM']].forEach(function (p) {
     run(p[0]); var d = run('__dlg'); assert.strictEqual(d.title, p[1]); run('closeMo()');
   });
   run("openDlg('   + padded', '<p>x</p>', null)"); assert.strictEqual(run('__dlg').title, '+ padded'.replace('+ ', '+ '), 'leading blanks are trimmed'); run('closeMo()');
@@ -181,7 +181,7 @@ t('delete flows ask with the Odoo dialog (danger + clear label) and only then ch
   assert.strictEqual(run("DB.brands.some(function (b) { return b.id === 'b9'; })"), false, 'confirmed: gone');
   /* every other delete */
   run("DB.products.push({id:'p9',n:'FreeP',cat:'AC',unit:'Nos',on:1}); DB.units.push('Roll'); DB.product_cats.push('Empty'); DB.bomGroups.push('Spare'); DB.customers.push({id:'c9',name:'Gone',documents:[],tags:[]}); DB.pricelists.push({id:'pl9',name:'PL9',prices:{},created:'2026-01-01'}); DB.boms.push({id:'t9',n:'T9',cat:'DCDB',items:[]})");
-  var cases = [["delProd('p9')", 'Delete product'], ["delUnit('Roll')", 'Delete unit'], ["delCat('Empty')", 'Delete category'], ["bomGroupDelete(DB.bomGroups.indexOf('Spare'))", 'Delete group'], ["deleteCustomer('c9')", 'Delete customer'], ["deletePricelistTpl('pl9')", 'Delete price list'], ["delBomTmpl('t9')", 'Delete template']];
+  var cases = [["delProd('p9')", 'Delete product'], ["delUnit('Roll')", 'Delete unit'], ["delCat('Empty')", 'Delete category'], ["bomGroupDelete(DB.bomGroups.indexOf('Spare'))", 'Delete group'], ["deleteCustomer('c9')", 'Delete customer'], ["deletePricelistTpl('pl9')", 'Delete price list'], ["delBomTmpl('t9')", 'Delete BOM']];
   cases.forEach(function (c) {
     run('window.__asks.length = 0; window.__yes = false'); run(c[0]);
     var x = run('window.__asks'); assert.strictEqual(x.length, 1, c[0] + ': one question'); assert.strictEqual(x[0].o.danger, true, c[0] + ': danger'); assert.strictEqual(x[0].o.okLabel, c[1], c[0] + ': label');

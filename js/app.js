@@ -1561,7 +1561,7 @@ function _headerActs(pg) {
   }
   if (pg === 'masters') {
     /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Manager tab: groups and templates); each kind stays reachable from its own tab */
-    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
+    var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']].filter(function (k) { return k[0] === mTab; });
     var kit = mTab === 'kits';
     return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));

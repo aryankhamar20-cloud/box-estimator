@@ -523,7 +523,7 @@ var PROD_PAGE = 200, prodLimit = PROD_PAGE;      // product rows shown at once (
 function refreshMAdd() {
   var btn = document.getElementById('m-addbtn'); if (!btn) return;
   var key = mTab || 'brands';
-  var lbl = { brands: 'Add Brand', cats: 'Add Category', units: 'Add Unit', products: 'Add Product', boms: 'New Template' }[key] || 'Add';
+  var lbl = { brands: 'Add Brand', cats: 'Add Category', units: 'Add Unit', products: 'Add Product', boms: 'New BOM' }[key] || 'Add';
   var fn = { brands: 'addBrand()', cats: 'addCat()', units: 'addUnit()', products: 'addProduct()', boms: 'openBomBuilder(null)' }[key] || '';
   var ico = btn.querySelector ? btn.querySelector('svg') : null;
   btn.textContent = '';
@@ -1033,9 +1033,9 @@ function _bomEntryRow() {
 }
 function _bomListHtml() {
   var list = _bomFiltered();
-  if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Press New Template to build the first one.</div>' : '')) + '</div>';
-  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' template' : ' templates') + '</div>' + _bomEntryRow() + '</div>' +
-    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+  if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
+  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' BOM' : ' BOMs') + '</div>' + _bomEntryRow() + '</div>' +
+    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = _tmplUnpriced(t);
       items.forEach(function (i) { cost += round2((+i.qty || 0) * (tmplRate(i) || 0)); });
@@ -1043,16 +1043,16 @@ function _bomListHtml() {
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
       var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></td>' +
-        '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a template">Hidden</span>' : '') +
+        '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
-        '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '">New quote</button>') + Safe.raw(_rowActs(t.id, [
-          { i: 'edit', l: 'Edit template ' + t.n, f: 'openBomBuilder', t: 'Edit' },
-          { i: 'template', l: 'Use ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Use' },
-          { i: 'clone', l: 'Clone template ' + t.n, f: 'cloneBom', t: 'Clone' },
-          { i: hidden ? 'restore' : 'void', l: (hidden ? 'Show template ' : 'Hide template ') + t.n, f: 'bomToggleActive', t: hidden ? 'Show' : 'Hide' },
-          { i: 'trash', l: 'Delete template ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
+        '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '">New quote</button>') +
+          (typeof _userCan === 'function' && !_userCan('edit_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-ed" data-id="' + Safe.esc(t.id) + '" onclick="openBomBuilder(this.dataset.id)" title="Edit BOM ' + Safe.attr(t.n) + '" aria-label="Edit BOM ' + Safe.attr(t.n) + '">' + _ico('edit') + '</button>') + Safe.raw(_rowActs(t.id, [
+          { i: 'template', l: 'Configure ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Configure' },
+          { i: 'clone', l: 'Clone BOM ' + t.n, f: 'cloneBom', t: 'Clone' },
+          { i: hidden ? 'restore' : 'void', l: (hidden ? 'Show BOM ' : 'Hide BOM ') + t.n, f: 'bomToggleActive', t: hidden ? 'Show' : 'Hide' },
+          { i: 'trash', l: 'Delete BOM ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
       var sub = items.map(function (it, ii) {
         var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
         return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
@@ -1076,9 +1076,9 @@ function _bomTotalLabel(items) {
 function rMBoms() {
   if (typeof BomLib !== 'undefined' && BomLib.isOpen()) return BomLib.page();           /* "From past quotes" (js/bom-library.js) */
   var tags = _bomTagsHtml();
-  return lhTools('<input id="bom-search" class="lh-search" aria-label="Search templates" placeholder="Search templates…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
+  return lhTools('<input id="bom-search" class="lh-search" aria-label="Search BOMs" placeholder="Search BOMs…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
       (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '') +
-      lhWarn([{ label: 'Templates with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
+      lhWarn([{ label: 'BOMs with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
     (typeof bulkHost === 'function' ? bulkHost('boms') : '') +
     '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
@@ -1103,14 +1103,14 @@ function cloneBom(id) { if (!_need('edit_masters')) return;
 function bomToggleActive(id) { if (!_need('edit_masters')) return;
   var t = gBom(id); if (!t) return;
   var want = t._active === false, sv = _saveFields(t, ['_active']);
-  var done = function () { go('masters'); toast((want ? 'Template shown: ' : 'Template hidden: ') + t.n); };
+  var done = function () { go('masters'); toast((want ? 'BOM shown: ' : 'BOM hidden: ') + t.n); };
   if (_srv()) { MastersSrv.templateEditQuiet(t.id, { _active: want }).then(done, function (e) { toast(Store.messageFor(e), 6000, 'error'); }); return; }
   if (commit(function () { t._active = want; }, function () { _restoreFields(t, sv); }, 'the Hide / Show change')) done();
 }
 function delBomTmpl(id) { if (!_need('delete_masters')) return;
   var t = gBom(id); if (!t) return;
   var u = SU.bomUsage(DB, id), inWiz = BLD && BLD.boms && BLD.boms.some(function (b) { return _same(b.tmplId, id); });
-  var msg = 'Delete BOM template ' + SU.qt(t.n) + '?' + (u.blocking ? '\n\nIt was used for ' + _nn(u.blocking, 'saved quote') + ' (' + u.quotes.slice(0, 4).join(', ') + '). Those quotes keep their own copy of the items and are not changed.' : '') + (inWiz ? '\n\nIt is loaded in your current estimate.' : '');
+  var msg = 'Delete BOM ' + SU.qt(t.n) + '?' + (u.blocking ? '\n\nIt was used for ' + _nn(u.blocking, 'saved quote') + ' (' + u.quotes.slice(0, 4).join(', ') + '). Those quotes keep their own copy of the items and are not changed.' : '') + (inWiz ? '\n\nIt is loaded in your current estimate.' : '');
   function doDelete() {
     if (_srv()) { MastersSrv.delTemplate(id).then(function (ok) { if (ok) go('masters'); }); return; }
     var before = DB.boms;
@@ -1118,8 +1118,8 @@ function delBomTmpl(id) { if (!_need('delete_masters')) return;
     go('masters');
   }
   /* a template that was used or is open in the estimate is always asked about; the "confirm before delete" setting only skips the plain case */
-  if (u.blocking || inWiz) askConfirm(msg, { title: 'Delete BOM template', okLabel: 'Delete template', danger: true }, doDelete);
-  else _askDel(msg, 'Delete template', doDelete, 'Delete BOM template');
+  if (u.blocking || inWiz) askConfirm(msg, { title: 'Delete BOM', okLabel: 'Delete BOM', danger: true }, doDelete);
+  else _askDel(msg, 'Delete BOM', doDelete, 'Delete BOM');
 }
 
 /* ── BOM groups ─────────────────────────────────────────────────── */
@@ -1132,9 +1132,9 @@ function openBomGroupManager() { if (!_need('edit_masters')) return;
       '<span class="tx-xs tx-m"' + (cnt ? _opens('drillGroupTmpls', grp).replace('style="cursor:pointer"', 'style="width:70px;cursor:pointer"') : ' style="width:70px"') + '>' + Safe.num(cnt) + ' BOM' + (cnt === 1 ? '' : 's') + '</span>' +
       (typeof _userCan === 'function' && !_userCan('delete_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm text-danger" data-i="' + i + '" onclick="bomGroupDelete(+this.dataset.i)" title="Delete group ' + Safe.attr(grp) + '" aria-label="Delete group ' + Safe.attr(grp) + '">' + _ico('trash') + '</button>') + '</div>';
   }).join('');
-  openDlg('Manage BOM Groups',
+  openDlg('Manage BOM groups',
     '<div class="bg-list">' + (rows || '<div class="p4 tx-m">No groups</div>') + '</div><div id="bg-save" role="status" class="tx-xs tx-m"></div>' +
-    '<div style="display:flex;gap:8px"><input id="gg-new" aria-label="New group name" maxlength="80" oninput="bomGroupCount(this)" placeholder="New group name…" style="flex:1" onkeydown="if(event.key===\'Enter\')bomGroupAdd()"><button class="btn btn-secondary" onclick="bomGroupAdd()">' + _ico('plus') + 'Add</button></div><div class="tx-xs tx-m" id="gg-count" style="margin-top:4px">0 / 80 characters</div>',
+    '<div style="display:flex;gap:8px"><input id="gg-new" aria-label="New group name" maxlength="80" oninput="bomGroupCount(this)" placeholder="New group name…" style="flex:1" onkeydown="if(event.key===\'Enter\')bomGroupAdd()"><button class="btn btn-secondary" onclick="bomGroupAdd()">' + _ico('plus') + 'Add group</button></div><div class="tx-xs tx-m" id="gg-count" style="margin-top:4px">0 / 80 characters</div>',
     null, { cancel: 'Close', width: '520px', tall: false });
 }
 function _groupName(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, 80); }          /* 80 = the server's limit; the boxes stop typing at 80, nothing is cut silently */
@@ -1164,7 +1164,7 @@ function bomGroupRename(el) { if (!_need('edit_masters')) return;
 function bomGroupDelete(i) { if (!_need('delete_masters')) return;
   var grp = DB.bomGroups[i]; if (grp === undefined) return;
   var cnt = SU.groupUsage(DB, grp).blocking;
-  if (DB.bomGroups.length <= 1 && cnt) { toast('Cannot delete the only group while it has templates.', 'warning'); return; }
+  if (DB.bomGroups.length <= 1 && cnt) { toast('Cannot delete the only group while it has BOMs.', 'warning'); return; }
   var target = null, moved = [];
   if (cnt) {
     target = DB.bomGroups.filter(function (x, j) { return j !== i && x === 'Custom'; })[0] || DB.bomGroups.filter(function (x, j) { return j !== i; })[0];
@@ -1183,9 +1183,9 @@ function bomGroupDelete(i) { if (!_need('delete_masters')) return;
     openBomGroupManager(); if (PAGE === 'masters') go('masters');
   }
   if (cnt) openDlg('Delete group ' + SU.qt(grp),                                  /* the templates of the group go where the person says, not silently to the first other group */
-    '<div class="alert alert-info">' + _nn(cnt, 'template') + (cnt === 1 ? ' is' : ' are') + ' in this group. Choose where to move ' + (cnt === 1 ? 'it' : 'them') + '.</div>' +
-    '<div style="margin-top:10px"><label class="form-label" for="dg-target">Move templates to</label><select id="dg-target" onchange="moNeedValue(this)"><option value="">Choose a group…</option>' + others.map(function (x) { return '<option>' + Safe.esc(x) + '</option>'; }).join('') + '</select></div>',
-    function () { target = document.getElementById('dg-target').value; if (!target) { toast('Choose the group to move the templates to.', 'warning'); return; } closeMo(); doDelete(); }, { width: '440px', tall: false, ok: 'Move templates and delete group' });
+    '<div class="alert alert-info">' + _nn(cnt, 'BOM') + (cnt === 1 ? ' is' : ' are') + ' in this group. Choose where to move ' + (cnt === 1 ? 'it' : 'them') + '.</div>' +
+    '<div style="margin-top:10px"><label class="form-label" for="dg-target">Move BOMs to</label><select id="dg-target" onchange="moNeedValue(this)"><option value="">Choose a group…</option>' + others.map(function (x) { return '<option>' + Safe.esc(x) + '</option>'; }).join('') + '</select></div>',
+    function () { target = document.getElementById('dg-target').value; if (!target) { toast('Choose the group to move the BOMs to.', 'warning'); return; } closeMo(); doDelete(); }, { width: '440px', tall: false, ok: 'Move BOMs and delete group' });
   if (cnt) moNeedValue(document.getElementById('dg-target'));
   else _askDel('Delete group ' + SU.qt(grp) + '?', 'Delete group', doDelete, 'Delete group');
 }
@@ -1247,7 +1247,7 @@ function _tmplTotals() {
 function renderBomBuilder() {
   var tbody = document.getElementById('bb-tbody'); if (!tbody) return;
   if (!_tmplItems.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="bb-empty">No components yet. Click <b>Add Row</b> to add items.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="bb-empty">No items yet.</td></tr>';
     _tmplTotals(); return;
   }
   var ab = aB(), prods = activeProducts();
@@ -1281,24 +1281,24 @@ function renderBomBuilder() {
 }
 function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   var t = tmplId ? gBom(tmplId) : null;
-  if (tmplId && !t) { toast('That template is not in the list any more. Reload the page.', 'warning'); return; }
-  if (!t && (!activeProducts().length || !aB().length)) { toast('Add at least one active brand and one product before building a template.', 4000, 'warning'); return; }
+  if (tmplId && !t) { toast('That BOM is not in the list any more. Reload the page.', 'warning'); return; }
+  if (!t && (!activeProducts().length || !aB().length)) { toast('Add at least one active brand and one product before building a BOM.', 4000, 'warning'); return; }
   var groups = DB.bomGroups.slice(); if (t && t.cat && groups.indexOf(t.cat) < 0) groups.push(t.cat);
   _tmplItems = t ? (t.items || []).map(function (it) {
     var tr = (it.rate !== undefined && it.rate !== null && +it.rate > 0) ? +it.rate : 0, fixed = !!(tr && it.fixedRate === true);
     return { pid: it.pid, bid: it.bid, qty: it.qty, customRate: fixed ? tr : null, legacyRate: (!fixed && tr) ? tr : null, mr: it.mr, note: it.note };
   }) : [_blankTmplRow()];
   window._tmplEditId = t ? t.id : null;
-  openDlg(t ? 'Edit: ' + t.n : 'New BOM Template',
+  openDlg(t ? 'Edit BOM: ' + t.n : 'New BOM',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group">' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Template Name</span><div class="mo-field-val"><input id="bb-name" maxlength="120" value="' + (t ? Safe.esc(t.n) : '') + '" placeholder="Template name"></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl req">BOM name</span><div class="mo-field-val"><input id="bb-name" maxlength="120" value="' + (t ? Safe.esc(t.n) : '') + '" placeholder="BOM name"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">Group</span><div class="mo-field-val"><select id="bb-cat">' + groups.map(function (c) { return '<option' + (t && t.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span><div class="mo-field-val"><input id="bb-specs" maxlength="300" value="' + (t ? Safe.esc(t.specs || '') : '') + '" placeholder="Specs"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div></div>' +
       '<div id="bb-table-wrap" class="bb-wrap"><table class="bb-table">' +
-        '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:120px">Brand</th><th scope="col" class="tx-c" style="width:96px">Qty</th><th scope="col" class="tx-r" style="width:110px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
+        '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:210px">Brand</th><th scope="col" class="tx-c" style="width:112px">Qty</th><th scope="col" class="tx-r" style="width:136px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
         '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
-    saveBomTemplate, { ok: 'Save Template', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add Row</button>', width: '1000px' });
+    saveBomTemplate, { ok: 'Save BOM', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add row</button>', width: '1180px' });
   renderBomBuilder();
 }
 function _parseTags(s) { return (s || '').split(/[,;]/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
@@ -1306,8 +1306,8 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   var t = window._tmplEditId ? gBom(window._tmplEditId) : null;
   var name = document.getElementById('bb-name').value.trim();
   var bbf = document.getElementById('bb-name');
-  if (!name) { _fieldBad(bbf, 'Type the template name.'); return; }
-  if (SU.nameExists(DB.boms, name, t ? t.id : null)) { _fieldBad(bbf, 'A template named ' + SU.qt(name) + ' already exists.'); return; }
+  if (!name) { _fieldBad(bbf, 'Type the BOM name.'); return; }
+  if (SU.nameExists(DB.boms, name, t ? t.id : null)) { _fieldBad(bbf, 'A BOM named ' + SU.qt(name) + ' already exists.'); return; }
   if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, { orig: t }, saveBomTemplate)) return;
   if (_tmplItems.some(_tmplRowEmpty)) { _tmplItems = _tmplItems.filter(function (it) { return !_tmplRowEmpty(it); }); renderBomBuilder(); }
   if (!_tmplItems.length) { toast('Add at least one component.', 'warning'); return; }
@@ -1331,7 +1331,7 @@ function _saveBomTemplateGo(t, name) {
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
   if (_srv()) {
     MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items }).then(function (ok) {
-      if (ok) { log((t ? 'Updated' : 'Created') + ' template: ' + name); closeMo(); go('masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
+      if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); go('masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
     });
     return;
   }
@@ -1339,7 +1339,7 @@ function _saveBomTemplateGo(t, name) {
   if (!t) { var taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; }); fresh = { id: SU.genId('t', taken), n: name, cat: cat, specs: specs, items: items, tags: tags, custom: true }; }
   if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); },
               function () { if (t) _restoreFields(t, sv); else DB.boms = DB.boms.filter(function (x) { return x !== fresh; }); }, 'the template')) return;   // dialog stays open
-  log((t ? 'Updated' : 'Created') + ' template: ' + name);
+  log((t ? 'Updated' : 'Created') + ' BOM: ' + name);
   closeMo(); go('masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
 }
 
@@ -1349,16 +1349,16 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
   if (!(bom.items || []).length) { toast('Add components first', 'warning'); return; }
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
-  openDlg('Save BOM as Template',
-    '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="form-label" for="st-n">Template Name</label><input id="st-n" maxlength="120" value="' + Safe.esc(bom.name) + '" placeholder="Template name"></div>' +
+  openDlg('Save BOM',
+    '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="form-label" for="st-n">BOM name</label><input id="st-n" maxlength="120" value="' + Safe.esc(bom.name) + '" placeholder="BOM name"></div>' +
     '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Group</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="form-label" for="st-sp">Specs</label><input id="st-sp" maxlength="300" value="' + Safe.esc(bom.specs || '') + '" placeholder="Specs"></div></div>' +
     '<div class="m-sum">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
     function okTmpl() {
       var name = document.getElementById('st-n').value.trim();
       var stf = document.getElementById('st-n');
-      if (!name) { _fieldBad(stf, 'Type the template name.'); return; }
-      if (SU.nameExists(DB.boms, name)) { _fieldBad(stf, 'A template named ' + SU.qt(name) + ' already exists. Choose another name.'); return; }
+      if (!name) { _fieldBad(stf, 'Type the BOM name.'); return; }
+      if (SU.nameExists(DB.boms, name)) { _fieldBad(stf, 'A BOM named ' + SU.qt(name) + ' already exists. Choose another name.'); return; }
       if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, {}, okTmpl)) return;
       var cat = document.getElementById('st-cat').value;
       var groupsBefore = DB.bomGroups.slice(), taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; });
@@ -1366,10 +1366,10 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
         id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: [],
         items: bom.items.filter(function (i) { return i.pid && i.bid; }).map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
       };
-      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); if (done) done(); } }); return; }
+      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(); } }); return; }
       if (!commit(function () { if (DB.bomGroups.indexOf(cat) < 0) DB.bomGroups.push(cat); DB.boms.push(rec); },
                   function () { DB.bomGroups = groupsBefore; DB.boms = DB.boms.filter(function (x) { return x !== rec; }); }, 'the template')) return;
-      closeMo(); toast('Template saved: ' + name); log('Template saved: ' + name); if (done) done();
+      closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done();
     }, { width: '480px', tall: false });
 }
 
