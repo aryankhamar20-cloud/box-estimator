@@ -989,6 +989,7 @@ var _SVG_PATHS = {
   mail:     '<rect x="2" y="4" width="16" height="12" rx="1"/><path d="M2 5l8 6 8-6"/>',
   gear:     '<path d="M8.6 2.4h2.8l.4 2.1 1.4.8 2-.7 1.4 2.4-1.6 1.4v1.7l1.6 1.4-1.4 2.4-2-.7-1.4.8-.4 2.1H8.6l-.4-2.1-1.4-.8-2 .7-1.4-2.4 1.6-1.4V8.4L3.4 7l1.4-2.4 2 .7 1.4-.8z"/><circle cx="10" cy="9.25" r="2.3"/>',
   bolt:     '<path d="M11 2L4 11h6l-1 7 7-9h-6z"/>',
+  chevron:'<path d="M7.5 4.5l5.5 5.5-5.5 5.5"/>',
   arrowl:   '<path d="M16 10H4M9 5l-5 5 5 5"/>',
   clock:    '<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2.5"/>',
   help:     '<circle cx="10" cy="10" r="7.5"/><path d="M7.7 7.7a2.4 2.4 0 014.6 1c0 1.6-2.3 1.9-2.3 3.3M10 14.8v.4"/>',
@@ -4216,6 +4217,13 @@ var _s1More={}, _s1ViewNow='';
 function s1View(){ if(!_s1ViewNow){ try{_s1ViewNow=localStorage.getItem('be_s1_view')||'card';}catch(e){_s1ViewNow='card';} } return _s1ViewNow==='list'?'list':'card'; }
 function s1SetView(v){ _s1ViewNow=v==='list'?'list':'card'; try{localStorage.setItem('be_s1_view',_s1ViewNow);}catch(e){} go('build'); }
 function s1More(k){ _s1More[k]=!_s1More[k]; go('build'); }
+/* Kits and BOMs on step 1 open and close; both start closed. Searching opens them. The state stays through redraws. */
+var _s1Open={kits:false,boms:false};
+function s1Toggle(k){
+  var b=document.querySelector('.s1-tog[data-k="'+k+'"]'), sec=document.querySelector('.s1-sec[data-sec="'+k+'"]'); if(!b||!sec) return;
+  var open=sec.hidden; _s1Open[k]=open; sec.hidden=!open; b.setAttribute('aria-expanded',String(open));
+}
+function _s1TogHtml(k,title,open){ return '<h3 class="sh-title"><button type="button" class="s1-tog" data-k="'+k+'" aria-expanded="'+(open?'true':'false')+'" onclick="s1Toggle(this.dataset.k)">'+svgIcon('chevron',14)+'<span>'+title+'</span></button></h3>'; }
 function _s1MoreBtn(k,total){ var few=S1_FEW[s1View()]; if(total<=few)return ''; return '<button type="button" class="btn btn-secondary btn-sm s1-more" data-k="'+k+'" onclick="s1More(this.dataset.k)">'+(_s1More[k]?'View less':'View more ('+(total-few)+')')+'</button>'; }
 function _s1ViewBtns(){ var v=s1View(); return '<span class="s1-views" role="group" aria-label="View">'+[['card','Cards'],['list','List']].map(function(o){ return '<button type="button" class="btn btn-secondary btn-sm" data-v="'+o[0]+'" aria-pressed="'+(v===o[0])+'" onclick="s1SetView(this.dataset.v)">'+o[1]+'</button>'; }).join('')+'</span>'; }
 function rStep1(){
@@ -4237,7 +4245,8 @@ function rStep1(){
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
     '</div>';
-  var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head"><h3 class="sh-title">BOMs</h3>'+
+  var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||!DB.boms.length);
+  var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head">'+_s1TogHtml('boms','BOMs',_bomOpen)+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
     '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
 
@@ -4312,8 +4321,8 @@ function rStep1(){
       custPickerHTML()+
       tmplSBar+
       (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
-      bomHead+
-      cardsHtml+
+      '<div class="o_card s1-box mb3">'+bomHead+
+      '<div class="s1-sec" data-sec="boms"'+(_bomOpen?'':' hidden')+'>'+cardsHtml+'</div></div>'+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
     '</div>'+

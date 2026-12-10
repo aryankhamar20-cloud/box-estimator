@@ -1355,7 +1355,7 @@ function _saveBomTemplateGo(t, name) {
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
   if (_srv()) {
     MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items }).then(function (ok) {
-      if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
+      if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
     });
     return;
   }
@@ -1364,7 +1364,7 @@ function _saveBomTemplateGo(t, name) {
   if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); },
               function () { if (t) _restoreFields(t, sv); else DB.boms = DB.boms.filter(function (x) { return x !== fresh; }); }, 'the template')) return;   // dialog stays open
   log((t ? 'Updated' : 'Created') + ' BOM: ' + name);
-  closeMo(); go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
+  closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
 }
 
 /* "Save this estimate's BOM as a template" (wizard) */
@@ -1436,7 +1436,7 @@ function _kitsListHtml() {
 function kitSearchClear() { var i = document.getElementById('kit-search'); if (i) { i.value = ''; i.focus(); } kitFilter(''); }
 function openKitManager() { if (typeof bulkLeave === 'function') bulkLeave('masters'); mTab = 'kits'; go('masters'); }
 /* after a kit is saved, hidden or shown: draw the Kit Manager page again, or the dialog it was opened from */
-function _kitsAfter() { var pg = typeof PAGE !== 'undefined' ? PAGE : ''; if (pg === 'build') go('build'); else if (pg === 'masters' && mTab === 'kits') go('masters'); else kitsOpen(); }
+function _kitsAfter() { var pg = typeof PAGE !== 'undefined' ? PAGE : ''; if (pg === 'build') { if (typeof _s1Open !== 'undefined') _s1Open.kits = true; go('build'); } else if (pg === 'masters' && mTab === 'kits') go('masters'); else kitsOpen(); }
 function kitsOpen() {
   if (!_need('edit_masters') || !_kitsOn()) return;
   openDlg('Kits', '<div class="mo-section">' + (_kitList(true).length ? '<div class="flex mb3" style="justify-content:flex-end"><button type="button" class="btn btn-secondary" onclick="kitEdit(\'\')">' + _ico('plus') + 'New kit</button></div>' : '') + _kitsListHtml() + '</div>', null, { width: '820px' });
@@ -1508,12 +1508,14 @@ function kitsStep1Html() {
   if (q) list = list.filter(function (k) { return (k.name + ' ' + _kitNames(k)).toLowerCase().indexOf(q) >= 0; });
   if (!on || (!list.length && (!can || q))) return '';
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
-  return '<div class="mb3"><div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Kits</h3>' +
-    (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">' + svgIcon('plus', 15) + '<span>New kit</span></button>' : '') + '</div>' + '<div class="s1-kits">' +
+  var open = !!(q || (typeof _s1Open !== 'undefined' && _s1Open.kits));
+  return '<div class="o_card s1-box mb3"><div class="flex ic g2 mb2 wrap s1-kit-head">' + (typeof _s1TogHtml === 'function' ? _s1TogHtml('kits', 'Kits', open) : '<h3 class="sh-title">Kits</h3>') +
+    '<span class="tx-xs tx-m">' + list.length + ' kit' + (list.length === 1 ? '' : 's') + '</span>' +
+    (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">' + svgIcon('plus', 15) + '<span>New kit</span></button>' : '') + '</div>' + '<div class="s1-sec" data-sec="kits"' + (typeof _s1TogHtml === 'function' && !open ? ' hidden' : '') + '><div class="s1-kits">' +
     shown.map(function (k) {
       return '<div class="o_card s1-kit"><div class="fw6">' + Safe.esc(k.name) + '</div><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)">' + svgIcon('plus', 15) + '<span>Add kit</span></button></div>';
-    }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div>';
+    }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div></div>';
 }
 function kitAdd(id) {
   var k = _kitFind(id); if (!k || !BLD) return;
