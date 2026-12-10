@@ -82,6 +82,7 @@
   T['min ₹'] = 'The lowest price among the brands that have a price for this product.';
   T['max ₹'] = 'The highest price among the brands that have a price for this product.';
   T['coverage'] = 'How many active brands have a price for this product. "No price" means none yet.';
+  T['frequent'] = 'Tick a product whose price changes often (for example copper cable). It then shows on the Dashboard in Frequent prices and is flagged when its price was not updated today. With several brands you choose which brands.';
   T['pricelist|name'] = NAME;
   T['brand prices (₹ per unit) - optional'] = 'The cost price for each brand, per unit. Fill in the ones you know now and leave the rest empty; you can add them later.';
   T['save pricelist'] = 'Saves a dated copy of ALL current prices under a name. Nothing changes in the Price List.';

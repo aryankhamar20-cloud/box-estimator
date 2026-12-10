@@ -754,7 +754,7 @@ function _prmFreqWrite(p, el, want, ids, done) {
   });
 }
 function _prmFreqRepaint(pid) {
-  if (typeof prmPaint === 'function') prmPaint(); if (typeof prmDashPaint === 'function') prmDashPaint(); if (typeof PAGE === 'string' && (PAGE === 'pricelist' || PAGE === 'dash') && typeof go === 'function') go(PAGE);
+  if (typeof prmPaint === 'function') prmPaint(); if (typeof prmDashPaint === 'function') prmDashPaint(); if (typeof PAGE === 'string' && PAGE === 'pricelist' && typeof plRefresh === 'function') plRefresh();   /* only the list is drawn again: no full page redraw, the page does not jump */
   /* the page was drawn again and the tick box that was used is gone: the keyboard goes back to the new one of the same product */
   if (pid != null) setTimeout(function () {
     try {
