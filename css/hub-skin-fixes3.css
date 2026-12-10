@@ -369,3 +369,11 @@ input.form-check-input:focus-visible, input[type=checkbox]:focus-visible, input[
 /* R3-PL A-B06: the cheapest brand of a product (Pivot, Matrix) has a green box; the List says "Cheapest: brand" under the average */
 #cnt :is(td.pl-pc, td.pm-cell).pl-cheapest input { background: #e9f8ee; border-color: var(--hs-green); box-shadow: 0 0 0 1px var(--hs-green); font-weight: 600; }
 #cnt .pl-cheap { margin-top: 2px; color: var(--odoo-success, #1d8a3f); white-space: normal; }
+
+/* toast with buttons: the text never touches Share / Print / Undo; on a phone the buttons go below */
+#toast-container .o-notif-btns { margin-left: 12px; gap: 8px; }
+#toast-container .o-notif-btns:empty { margin: 0; }
+@media (max-width: 480px) {
+  #toast-container .o_notification_body { flex-wrap: wrap; }
+  #toast-container .o-notif-btns:not(:empty) { margin: 6px 0 0; width: 100%; }
+}
