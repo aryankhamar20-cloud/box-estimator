@@ -676,6 +676,8 @@ function _openUserModal(u) {
     }
   );
 
+  if(!u){ var _ok=document.getElementById('mo-ok'); if(_ok) _ok.textContent='Add user'; }
+
   setTimeout(function(){document.querySelectorAll('.co-btn').forEach(function(el){el.addEventListener('click',function(){document.getElementById('u-color').value=el.dataset.col;el.parentNode.querySelectorAll('.co-btn').forEach(function(b){b.classList.remove('on');});el.classList.add('on');});});},50);}
 function deleteUser(uid) {
   if(!_needAdmin('Only an admin can delete users.')) return;
