@@ -688,7 +688,7 @@
         <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">Edit</button></td></tr>`;
     });
     el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's') + ' · manage access and roles';
+    var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's');
   }
   function activeAdminCount() { return usersCache.filter(function (u) { return u.role === 'admin' && u.is_active; }).length; }
 

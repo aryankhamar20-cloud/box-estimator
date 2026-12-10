@@ -331,7 +331,6 @@ function rPrice() {
       'pmClearFilters()') +
     '<span id="pmx-warn">' + _pmWarnHtml() + '</span>' +
     '<span id="px-save" role="status" class="tx-xs tx-m"></span>' + (typeof _plViewSeg === 'function' ? _plViewSeg('matrix') : '')) +
-    '<div class="tx-sm tx-m mb2" title="₹ and commas are fine. Clear a box to remove the price. A block copied from Excel can be pasted to fill several boxes.">Price (₹ per unit) of each product, brand wise. Type in a box to add or change it. Yellow box = used in a box template but no price yet.</div>' +
     '<div id="pmx-body">' + _pmBodyHtml() + '</div>' +
     '<div class="lh-count" id="pmx-stats">' + _pmStatsHtml() + '</div>';
 }
@@ -768,7 +767,6 @@ function delBrand(id) { if (!_need('delete_masters')) return;
 function rMCats() {
   var cats = _catsAll();
   return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Categories</h2><span class="tx-xs tx-m">' + _nn(cats.length, 'category', 'categories') + '</span></div></div>' +
-    '<div class="m-note">Product categories used in Products, Product Manager and the BOM builder. Renaming a category renames it on all its products. A category with products can only be deleted by moving them to another category.</div>' +
     (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div><div class="empty-sub">Press Add Category to add the first one.</div></div>') +
     '<div class="cat-grid">' + cats.map(function (c) {
       var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
@@ -846,7 +844,6 @@ function delCat(name) { if (!_need('delete_masters')) return;
 /* ── Units ──────────────────────────────────────────────────────── */
 function rMUnits() {
   return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Units of measure</h2><span class="tx-xs tx-m">' + _nn(DB.units.length, 'unit') + '</span></div></div>' +
-    '<div class="m-note">Every product has a unit (Nos, Mtr, Set, Kg ...). Prices are per unit. A unit that products use cannot be deleted.</div>' +
     (DB.units.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No units yet</div><div class="empty-sub">Press Add Unit to add the first one.</div></div>') +
     '<div class="cat-grid">' + DB.units.map(function (u) {
       var n = SU.unitUsage(DB, u).products.length;
@@ -1037,7 +1034,7 @@ function _bomEntryRow() {
 function _bomListHtml() {
   var list = _bomFiltered();
   if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching templates' : 'No BOM templates yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Press New Template to build the first one.</div>' : '')) + '</div>';
-  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' template' : ' templates') + ' · select a row to expand</div>' + _bomEntryRow() + '</div>' +
+  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' template' : ' templates') + '</div>' + _bomEntryRow() + '</div>' +
     '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">Template Name</th><th scope="col" style="width:100px">Category</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     list.map(function (t, ti) {
       var items = t.items || [], cost = 0, unpriced = _tmplUnpriced(t);
@@ -1300,8 +1297,8 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
       '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div></div>' +
       '<div id="bb-table-wrap" class="bb-wrap"><table class="bb-table">' +
         '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:120px">Brand</th><th scope="col" class="tx-c" style="width:96px">Qty</th><th scope="col" class="tx-r" style="width:110px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
-        '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total at Product Manager rates (typed rates used as entered)</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
-    saveBomTemplate, { ok: 'Save Template', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add Row</button>', width: '820px' });
+        '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
+    saveBomTemplate, { ok: 'Save Template', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add Row</button>', width: '1000px' });
   renderBomBuilder();
 }
 function _parseTags(s) { return (s || '').split(/[,;]/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
@@ -1431,7 +1428,7 @@ function kitEdit(id) {
   var rows = k ? (k.items || []).map(function (it) { return _kitRowHtml(it.template_id, it.qty); }).join('') : _kitRowHtml('', 1);
   openDlg(k ? 'Edit kit: ' + k.name : 'New kit',
     '<div class="mo-section"><label class="form-label" for="kit-name">Kit name *</label><input id="kit-name" maxlength="80" placeholder="For example: 5 kW inverter set" required aria-required="true" value="' + Safe.esc(k ? k.name : '') + '" autocomplete="off">' +
-    '<div class="form-label mt3">BOM templates in this kit. Quantity in each BOM is set on the right.</div><div id="kit-rows" class="flex col g2">' + rows + '</div>' +
+    '<div class="form-label mt3">BOMs and quantity</div><div id="kit-rows" class="flex col g2">' + rows + '</div>' +
     '<div class="mt2"><button type="button" class="btn btn-secondary btn-sm" onclick="kitRowAdd()">+ Add template</button></div></div>',
     function okKit() { kitSave(); }, { width: '640px', okLabel: 'Save kit' });
 }

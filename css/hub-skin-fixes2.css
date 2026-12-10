@@ -198,8 +198,8 @@
   #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) .lh-stage-ro { font-size: 13px; white-space: nowrap; }
 }
 
-/* ===== Round 2 (area-2 audit #11): Configure BOM grid: Sell and the pencil are always in view. Narrow pane (768-1365): the phone card layout; 1366-1499: compact columns that fit; only Remove stays pinned ===== */
-@media screen and (min-width: 768px) and (max-width: 1365.98px) {
+/* ===== Round 2 (area-2 audit #11): Configure BOM grid: Sell and the pencil are always in view. Below 1500 px: the card layout, so product and brand names are never clipped ===== */
+@media screen and (min-width: 768px) and (max-width: 1499.98px) {
   #cnt table.bom-t, #cnt table.bom-t tbody { display: block; width: 100%; min-width: 0; }
   #cnt table.bom-t thead { display: none; }
   #cnt table.bom-t tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 12px; border-bottom: 1px solid var(--hs-sep); }
@@ -236,22 +236,6 @@
   #cnt table.bom-t td.bom-sell { grid-column: span 4; padding-bottom: 8px; }
   #cnt table.bom-t td:has(.bom-note-in) { grid-column: 1 / -1; }
   #cnt table.bom-t input.bom-rate-in { width: 100%; max-width: none; margin: 0; }
-}
-@media screen and (min-width: 1366px) and (max-width: 1499.98px) {
-  #cnt table.bom-t { table-layout: auto; }
-  #cnt table.bom-t :is(th, td):nth-last-child(-n+3) { position: static; background: none; box-shadow: none; max-width: none; }
-  #cnt table.bom-t :is(th, td):last-child { position: sticky; right: 0; z-index: 2; background: var(--hs-bg, #fff); width: 40px; min-width: 40px; }
-  #cnt table.bom-t th:nth-child(2) { width: 150px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(3) { width: 125px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(4) { width: 56px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(5) { width: 84px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(6) { width: 72px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(7) { width: 100px; min-width: 0; }
-  #cnt table.bom-t th:nth-child(8) { width: 90px; min-width: 0; }
-  #cnt table.bom-t td :is(input, select):not([type=checkbox]) { min-width: 0; width: 100%; }
-  #cnt table.bom-t td.bom-sell { vertical-align: top; padding-top: 18px; white-space: nowrap; }
-  #cnt table.bom-t select:not(.bom-sel-prod) { padding-right: 20px; }
-  #cnt table.bom-t th .o_info_btn { display: none; }
 }
 @media screen and (min-width: 1500px) {
   #cnt table.bom-t select:not(.bom-sel-prod) { min-width: 150px; }

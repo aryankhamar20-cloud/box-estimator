@@ -33,7 +33,7 @@ function rManageCompanies() {
   }).join('');
   return '<div class="fin">'
     +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+'</div>'
-    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">+ Add Company</button>'))
+    +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add Company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'</div>';
 }
@@ -621,7 +621,7 @@ function rManageUsers() {
     '</tr>';
   }).join('');
   return '<div class="mod-wrap">'+
-    '<div class="pgt-sub mb3">'+USERS.length+' user'+(USERS.length!==1?'s':'')+' · manage access & roles</div>'+
+    '<div class="pgt-sub mb3">'+USERS.length+' user'+(USERS.length!==1?'s':'')+'</div>'+
     lhTools('<button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3v14M3 10h14"/></svg> Add User</button>')+
     '<div class="o_card o_card_flush" style="overflow:hidden"><div class="tbl-scroll">'+
       '<table class="mod-table compact o_list_table"><thead><tr>'+
@@ -1718,6 +1718,13 @@ function _decorateBars() {
     if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Progress');
   });
 }
+/* many BOMs: the page is drawn again with the tab strip at its start, so bring the open BOM's tab into view */
+function _bomTabInView() {
+  var on = document.querySelector('#cnt .bom-tab.on'), box = on && on.parentNode;
+  if (!box || !box.getBoundingClientRect) return;
+  var t = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (t.left < b.left || t.right > b.right) box.scrollLeft += t.left - b.left - 8;
+}
 function _afterRender(pg) {
   try {
     _decorateBars();
@@ -1725,6 +1732,7 @@ function _afterRender(pg) {
     var slot = document.getElementById('tbar-steps');       // the step bar sits in the title line, not on an empty strip of its own
     if (slot) { slot.innerHTML = ''; var st = pg === 'build' && document.querySelector('#cnt .o_form_statusbar.wiz'); if (st && slot.appendChild) slot.appendChild(st); }
     if (pg === 'build') _gstRateNote();
+    if (pg === 'build') _bomTabInView();
     if (pg === 'settings') { var full = document.querySelector('#cnt details.adv #storage-warn'); if (full && full.closest) full.closest('details').open = true; }   // a "storage is full" warning is never folded away
     if (pg === 'purchase') {       // received-quantity boxes accept decimals only for measured units (QA 1, Q1-10)
       var boxes = document.querySelectorAll('input[data-ii]');
@@ -3191,25 +3199,25 @@ function _rAppSettings() {
   // label and desc are plain text (escaped); ctrl is markup built right here from constants and numbers (Safe.raw)
   function _srow(label, desc, ctrl) {
     return '<div class="appl-section-row">' +
-      '<div class="appl-row-l"><div class="appl-row-t">'+esc(label)+'</div><div class="appl-row-d">'+esc(desc)+'</div></div>' +
+      '<div class="appl-row-l"><div class="appl-row-t" title="'+esc(desc)+'">'+esc(label)+'</div></div>' +
       '<div class="appl-row-r">'+Safe.raw(ctrl)+'</div>' +
     '</div>';
   }
   // one card per group: header (title + hint), rows below. Settings are saved as you change them, so this page has no Save button.
   return '<div class="settings-wrap">' +
-    settingsCard('App behaviour', 'Controls and workflow preferences',
+    settingsCard('App behaviour', '',
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...). Kept in this browser only.',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
       _srow('Auto-save interval', 'How often to auto-save your draft quote (seconds). Kept in this browser only.',
         '<input type="number" id="co-autosave" min="30" max="600" value="'+(Safe.num(CO.autoSaveInt,90)||90)+'" style="width:80px" aria-label="Auto-save interval in seconds" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> s')) +
-    settingsCard('Tax and discount defaults', 'Applied to every new quote',
+    settingsCard('Tax and discount defaults', '',
       _srow('GST rate %', 'GST percentage used on quotes when "Add GST" is ticked (0 is allowed). A saved quote keeps the rate it was saved with.',
         '<input type="number" id="co-gst-rate" min="0" max="100" step="0.01" value="'+Safe.num(coGstRate(),18)+'" style="width:80px" aria-label="GST rate in percent" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> %') +
       _srow('Default discount %', 'Pre-fill discount percentage on all new quotes',
         '<input type="number" id="co-default-disc" min="0" max="100" value="'+Safe.num(CO.defaultDisc,0)+'" style="width:70px" aria-label="Default discount in percent" onchange="syncCOFromForm();coNumDone(this)" oninput="syncCOFromForm()"> %') +
       _srow('More quote defaults', 'Margin, quote number prefix, payment terms, delivery, validity, the default note and "GST is ticked by default" are set in Company Profile (Quote defaults).',
         '<button type="button" class="btn btn-secondary btn-sm" onclick="go(\'profile\')">Open Company Profile</button>')) +
-    settingsCard('Display and formatting', 'How data is displayed throughout the app',
+    settingsCard('Display and formatting', '',
       _srow('Date format', 'The date is shown this way on screens, quotes and prints. Exports always use YYYY-MM-DD. Kept in this browser only.',
         _ssel('co-date-fmt', CO.dateFormat||'DD/MM/YYYY', [
           ['DD/MM/YYYY','DD/MM/YYYY (Indian)'],
@@ -3275,7 +3283,6 @@ function rProfile() {
       '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save Profile</button>'+
     '</div>'+
     '<div class="mb4">'+                              /* what the page is for and how complete it is sit under the sticky Save strip, not in it */
-      '<div class="tx-sm tx-m">Used on all quotations and print headers</div>'+
         '<div class="flex ic g2 mt1">'+
           Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
             var miss=[['company name',CO.name],['address',CO.address],['phone',CO.phone],['GSTIN',CO.gstin],['bank details',CO.bank||CO.bankName],['logo',CO.logoData],['email',CO.email],['UPI ID',CO.upi]]
@@ -4318,9 +4325,6 @@ function rStep1(){
       cardsHtml+
     '</div>'+
     '<div class="s1-side">'+addedListHtml+
-      '<div class="s1-tip">'+
-        '<b>Tip:</b> Add multiple box types'+(_userCan('view_cost')?' and change the margin in the quote summary,':'')+' then check each in Step 2.'+
-      '</div>'+
     '</div>'+
   '</div>';
 }
