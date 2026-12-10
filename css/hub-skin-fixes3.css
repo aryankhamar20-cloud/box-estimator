@@ -575,3 +575,6 @@ body.no-info .o_info_btn { display: none !important; }
 #tbar-wrap.tbar:has(> .tbar-steps:not(:empty)) > .tbar-info { flex-shrink: 0; margin-right: 6px; }
 #tbar-wrap > .tbar-steps { min-width: 0; }
 #cnt .s1-grid .tc-actions .btn { font-size: 12px; padding-inline: 8px !important; }
+
+/* the page name is not a control: no blue box around it when the app moves focus there */
+#tbt:focus, #tbt:focus-visible { outline: none; box-shadow: none; }
