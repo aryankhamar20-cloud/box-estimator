@@ -413,3 +413,8 @@ body.no-info .o_info_btn { display: none !important; }
   #cnt .pur-card-hdr .act-btns { flex-wrap: nowrap; gap: 6px; margin-left: auto; align-self: center; }
   #cnt .pur-card-hdr .act-btns .btn { white-space: nowrap; padding-inline: 10px; }
 }
+
+/* phone: Matrix category header buttons wrap instead of overlapping; the Void button shows its word once */
+#cnt div:has(> .pm-cat-ttl) { flex-wrap: wrap; row-gap: 8px; }
+#cnt div:has(> .pm-cat-ttl) > .btn { flex: none; }
+#cnt .pur-card-hdr .act-btns .btn.text-danger::after { content: none; }
