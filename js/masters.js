@@ -1314,7 +1314,7 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   }) : [_blankTmplRow()];
   window._tmplEditId = t ? t.id : null;
   openDlg(t ? 'Edit BOM: ' + t.n : 'New BOM',
-    '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group">' +
+    '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">BOM name</span><div class="mo-field-val"><input id="bb-name" maxlength="120" value="' + (t ? Safe.esc(t.n) : '') + '" placeholder="BOM name"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">Group</span><div class="mo-field-val"><select id="bb-cat">' + groups.map(function (c) { return '<option' + (t && t.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span><div class="mo-field-val"><input id="bb-specs" maxlength="300" value="' + (t ? Safe.esc(t.specs || '') : '') + '" placeholder="Specs"></div></div>' +

@@ -595,9 +595,30 @@ body .pln-sg button:hover, body .pln-sg button.on { background: #e8eaee; }
   #cnt table.cards td.pl-fq input { margin: 0; }
   #tbar-wrap .btn[onclick="printPricelist()"] { font-size: 0; gap: 0; padding-inline: 10px; }
 }
-/* Categories and Units: same table as Brands */
-#cnt table.m-names th:nth-child(2) { width: 220px; }
-#cnt table.m-names th:nth-child(3) { width: 90px; }
-#cnt table.m-names td.mc-nm input { width: 100%; max-width: 480px; }
+/* Categories and Units: same table as Brands, only as wide as it needs to be */
+#cnt .o_card:has(> .o_list_renderer > table.m-names) { max-width: 640px; }
 #cnt table.m-names { width: 100%; }
-@media (max-width: 767.98px) { #cnt table.m-names th:nth-child(2) { width: 120px; } #cnt table.m-names th:nth-child(3) { width: 56px; } #cnt table.m-names td { padding: 6px 8px; } #cnt table.m-names td.mc-nm input { min-width: 0; } }
+#cnt table.m-names th:nth-child(2) { width: 150px; }
+#cnt table.m-names th:nth-child(3) { width: 64px; }
+#cnt table.m-names td { padding: 4px 12px; height: 44px; }
+#cnt table.m-names td.mc-nm input { width: 100%; max-width: 320px; height: 36px; min-height: 36px; }
+@media (max-width: 767.98px) { #cnt table.m-names th:nth-child(2) { width: 110px; } #cnt table.m-names th:nth-child(3) { width: 52px; } #cnt table.m-names td { padding: 4px 8px; } #cnt table.m-names td.mc-nm input { min-width: 0; } }
+/* Add / edit product: one row of fields with the column names over them, like Add products */
+.mo-field-group.pf-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.mo-field-group.pf-grid > .mo-field-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 0; min-height: 0; border: 0; min-width: 0; }
+.mo-field-group.pf-grid > .mo-field-row:nth-child(1) { order: 0; flex: 1 1 100%; flex-direction: row; align-items: center; gap: 12px; }
+.mo-field-group.pf-grid > .mo-field-row:nth-child(3) { order: 1; flex: 1 1 180px; }
+.mo-field-group.pf-grid > .mo-field-row:nth-child(2) { order: 2; flex: 2 1 240px; }
+.mo-field-group.pf-grid > .mo-field-row:nth-child(4) { order: 3; flex: 3 1 300px; }
+.mo-field-group.pf-grid > .mo-field-row:nth-child(5) { order: 4; flex: 0 1 120px; }
+.mo-field-group.pf-grid > .mo-field-row > .mo-field-lbl { width: auto; min-width: 0; padding: 0; }
+.mo-field-group.pf-grid > .mo-field-row > .mo-field-val { width: 100%; min-width: 0; }
+.mo-field-group.pf-grid .mo-field-val :is(input, select) { width: 100%; max-width: none; }
+/* New / edit BOM: the same one row of named columns */
+.mo-field-group.bb-head { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.mo-field-group.bb-head > .mo-field-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 0; min-height: 0; border: 0; min-width: 0; flex: 2 1 240px; }
+.mo-field-group.bb-head > .mo-field-row:nth-child(2) { flex: 0 1 180px; }
+.mo-field-group.bb-head > .mo-field-row:nth-child(3) { flex: 3 1 300px; }
+.mo-field-group.bb-head > .mo-field-row > .mo-field-lbl { width: auto; min-width: 0; padding: 0; }
+.mo-field-group.bb-head > .mo-field-row > .mo-field-val { width: 100%; min-width: 0; }
+.mo-field-group.bb-head .mo-field-val :is(input, select) { width: 100%; max-width: none; }

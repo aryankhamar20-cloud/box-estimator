@@ -529,7 +529,7 @@ function openEditProductPrice(pid) { if (!_need('edit_masters')) return;
 /* the fields of one product: used by the dialog ("np") and by the floating copy window ("cp") */
 function _prodFormHtml(pre, d, no, rows) {
   var cats = _catsAll(), nc = pre + '-newcat';
-  return '<div class="mo-field-group">' +
+  return '<div class="mo-field-group pf-grid">' +
     '<div class="mo-field-row"><span class="mo-field-lbl">Product No.</span><div class="mo-field-val"><span class="pno">' + Safe.esc(no || 'New number on Save') + '</span></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl req">Name</span><div class="mo-field-val"><input id="' + pre + '-name" maxlength="120" aria-label="Name" value="' + Safe.esc(d.n || '') + '" placeholder="Product name"></div></div>' +
     '<div class="mo-field-row"><span class="mo-field-lbl req">Category</span><div class="mo-field-val"><select id="' + pre + '-cat" aria-label="Category" data-new="' + nc + '" onchange="prodCatPick(this)"><option value="">Select…</option>' + cats.map(function (c) { return '<option' + (d.cat && _same(d.cat, c) ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '<option value="__new__">New category…</option></select> <input id="' + nc + '" maxlength="120" aria-label="New category" placeholder="New category name" style="margin-top:4px;display:none"></div></div>' +
@@ -596,7 +596,7 @@ function openAddProductMo(existingId) { if (!_need('edit_masters')) return;
     '</div>',
     function okProduct() {
       _prodSubmit(p, 'np', p ? (p.size || '') : '', okProduct, function () { closeMo(); go(PAGE); });
-    }, { width: '680px', extra: '<button type="button" class="btn btn-secondary pcopy-left" style="order:-2;margin-left:auto" data-id="' + Safe.esc(p ? p.id : '') + '" onclick="prodCopyOpen(this.dataset.id)">Copy as new product</button>' });          /* footer: set apart from Save (the footer packs its buttons in reverse order) */
+    }, { width: '1100px', extra: '<button type="button" class="btn btn-secondary pcopy-left" style="order:-2;margin-left:auto" data-id="' + Safe.esc(p ? p.id : '') + '" onclick="prodCopyOpen(this.dataset.id)">Copy as new product</button>' });          /* footer: set apart from Save (the footer packs its buttons in reverse order) */
 }
 /* ── copy as a new product: a small window over the one that is open; everything is copied, change what differs ── */
 var _pcopySize = '';
