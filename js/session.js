@@ -892,7 +892,7 @@
       + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddCompanyForm()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add Company</button></div>'
       + '<div id="srv-companies" style="margin-bottom:16px"><div class="p4 tx-m">Loading...</div></div>'
       + '<div class="o_card o_card_flush srv-note"><div class="srv-note-t">Complete Data Isolation</div>'
-      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price List &bull; BOM Templates &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
+      + '<div class="srv-note-d">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Product Manager &bull; BOM Manager &bull; Company Profile. A company is archived, never deleted: its people keep their access and get it back when you restore it.</div></div></div>';
   }
   function loadCompanies() {
     var users = Store.list('users').then(function (r) { usersCache = r.rows.slice(); }, function () { /* counts are optional */ });

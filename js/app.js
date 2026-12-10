@@ -37,7 +37,7 @@ function rManageCompanies() {
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'<div class="o_card o_card_flush card-iso">'
       +'<div class="iso-ttl">&#x1F512; Complete Data Isolation</div>'
-      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Price List &bull; BOM Templates &bull; Company Profile &bull; Draft saves</div>'
+      +'<div class="iso-txt">Each company has separate: Quotations &bull; Customers &bull; Product Orders &bull; Product Manager &bull; BOM Manager &bull; Company Profile &bull; Draft saves</div>'
     +'</div>'
     +'</div>';
 }
@@ -946,7 +946,7 @@ function _needSalesAdmin() {
   return false;
 }
 // Role matrix lives in js/sales-utils.js (tested). Role "user" has no Purchase; managers have no admin pages.
-// Price Matrix, Masters (brands, products, BOM templates) and Price List show cost: admin + manager only (CEO decision 1, 2026-10-14)
+// Price Matrix, Masters (brands, products, BOM templates) and Product Manager show cost: admin + manager only (CEO decision 1, 2026-10-14)
 var MASTERS_PAGES = { price: 1, masters: 1, pricelist: 1 };
 function _pageAllowed(pg) {
   if (CURRENT_USER && CURRENT_USER.server===true && Array.isArray(CURRENT_USER.permissions)) {     // server mode: pages follow the server's permission list
@@ -1225,12 +1225,12 @@ const META = {
   build:    ['New Quote', 'Step-by-step BOM builder'],
   quotes:   ['Quotes', 'Manage quotations · Track status'],
   purchase: ['Product Orders', 'Component procurement lists'],
-  price:    ['Price List', 'Brand × Product pricing — edit inline'],
+  price:    ['Product Manager', 'Brand × Product pricing — edit inline'],
   masters:  ['Master Table', 'Brands · Products · Categories · Units'],
   customers:['Customers', 'Customer database · Quote history'],
   settings: ['Settings', 'Theme · Preferences · Data'],
   profile:  ['Company Profile', 'Logo · Address · GSTIN · Bank details'],
-  pricelist:['Price List', 'All products with standard prices · Download · Print'],
+  pricelist:['Product Manager', 'All products with standard prices · Download · Print'],
   users:    ['Users', 'Access rights · PIN · Companies'],
   companies:['Companies', 'Multi-company management'],
 };
@@ -1556,7 +1556,7 @@ function _headerActs(pg) {
     return addProd + _qa([["plSetView('pivot')",'Quick edit prices'], ['openCustomerPricelist()','Customer price list'], ['savePricelistTpl()','Save current prices'], ['exportPricelistCSV()','Export report (CSV)']].concat(more)) + _tb('btn btn-secondary','printPricelist()','print','Print / PDF');
   }
   if (pg === 'masters') {
-    /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Templates tab: groups and templates); each kind stays reachable from its own tab */
+    /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Manager tab: groups and templates); each kind stays reachable from its own tab */
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'Box templates']].filter(function (k) { return k[0] === mTab; });
     return _tb('btn btn-primary','','plus','Add','m-addbtn') + _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1] + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1] + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : []));
@@ -1629,7 +1629,7 @@ function go(pg) {
   _hashWrite(pg, _prevPage);
   if (_prevPage === 'profile' && pg !== 'profile') _warnUnsavedProfile();
   var _isBoms = pg === 'masters' && mTab === 'boms';
-  var _bcLabel = _isBoms ? 'BOM Templates' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
+  var _bcLabel = _isBoms ? 'BOM Manager' : (typeof META!=='undefined'&&META[pg]&&META[pg][0])?META[pg][0]:pg.charAt(0).toUpperCase()+pg.slice(1);
   _bcPush(pg, _bcLabel);
   /* a saved quote is listed by its number and customer ("Q-0006 · Sun Fields"); a new one is just "New Quote" (its number is only a suggestion until it is saved) */
   if(typeof _trackRecent==='function') _trackRecent(pg, (pg==='build' && typeof BLD!=='undefined' && BLD && BLD._origId && BLD.qno) ? String(BLD.qno) + (BLD.customer ? ' \u00b7 ' + String(BLD.customer).slice(0, 40) : '') : _bcLabel);
@@ -1637,7 +1637,7 @@ function go(pg) {
   const ni = document.getElementById('sni-' + (_isBoms ? 'boms' : pg === 'price' ? 'pricelist' : pg));
   if (ni) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
 
-  const [t, s] = _isBoms ? ['BOM Templates', 'Ready box templates'] : pg === 'price' ? ['Price List', META.price[1]] : META[pg] || [pg, ''];
+  const [t, s] = _isBoms ? ['BOM Manager', 'Ready box templates'] : pg === 'price' ? ['Product Manager', META.price[1]] : META[pg] || [pg, ''];
   var _tw=document.getElementById('tbar-wrap');
   var _tbt=document.getElementById('tbt'); if(_tbt) _tbt.textContent = t;
   var _tbs=document.getElementById('tbs'); if(_tbs) _tbs.textContent = s;
@@ -1859,8 +1859,8 @@ function rDash() {
     [
       ['1', 'Company Profile', 'Your name, address and GSTIN for the printouts.', _gsBtn(_userCan('edit_profile') && _pageAllowed('profile'), "go('profile')", 'Open Company Profile')],
       ['2', 'Master Table', 'Units, categories, brands and products.', _gsBtn(_pageAllowed('masters'), 'openMasterTable()', 'Open Master Table')],
-      ['3', 'Price List', 'A price for each brand and product.', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Price List')],
-      ['4', 'BOM Templates', 'A ready list of parts for each type of box.', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Templates')],
+      ['3', 'Product Manager', 'A price for each brand and product.', _gsBtn(_pageAllowed('pricelist'), "go('pricelist')", 'Open Product Manager')],
+      ['4', 'BOM Manager', 'A ready list of parts for each type of box.', _gsBtn(_pageAllowed('masters'), 'openBomTemplates()', 'Open BOM Manager')],
       ['5', 'New Quote', 'Pick a template, a brand and a margin.', _gsBtn(_userCan('quote'), 'newQuote()', 'New Quote')]
     ].map(function (s) { return '<div class="flex ic g2 jb mb2"><div><span class="fw6">' + s[0] + '. ' + esc(s[1]) + '</span> <span class="tx-sm tx-m">' + esc(s[2]) + '</span></div>' + s[3] + '</div>'; }).join('') +
     (_pageAllowed('masters') ? '' : '<div class="tx-sm tx-m mt2">Ask an administrator or a manager to set up steps 1 to 4.</div>') +
@@ -1962,7 +1962,7 @@ function rDash() {
     <div class="o_card">
       <div class="sh mb3">
         <h2 class="sh-title">Price Coverage</h2>
-        ${_userCan('edit_masters') && _pageAllowed('pricelist') ? `<button class="btn btn-secondary mh-auto" onclick="go('pricelist')">Open Price List</button>` : ''}
+        ${_userCan('edit_masters') && _pageAllowed('pricelist') ? `<button class="btn btn-secondary mh-auto" onclick="go('pricelist')">Open Product Manager</button>` : ''}
       </div>
       ${!_userCan('edit_masters') ? '<div class="tx-sm tx-m">Prices are kept by your manager. You see the selling prices when you build a quote.</div>' : [...new Set(DB.products.map(function(pp){return pp.cat;}))].map(function(cat){
         var pr=DB.products.filter(function(pp){return pp.cat===cat;});
@@ -2769,7 +2769,7 @@ function rPurchase() {
             '<td class="td-c mono fw6 cr-qt">'+esc(it.qty)+(unit?' <span class="tx-xs tx-m fw4">'+esc(unit)+'</span>':'')+'</td>'+
             (viewCost?(rate?'<td class="td-num tx-sm cr-rt">₹'+fmtm(rate)+'</td>'+
             '<td class="td-num fw6 cr-tt">₹'+fmtm(round2((+(it.qty)||0)*rate))+'</td>'
-              :'<td class="td-num tx-sm cr-rt"><span class="badge badge-warning" title="This item has no price, so its total is ₹0.00. Set its price in the Price List.">No price</span></td>'+
+              :'<td class="td-num tx-sm cr-rt"><span class="badge badge-warning" title="This item has no price, so its total is ₹0.00. Set its price in Product Manager.">No price</span></td>'+
             '<td class="td-num fw6 cr-tt tx-m">—</td>'):'')+
             '<td class="td-c cr-up">'+
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="badge '+(done?'badge-success':'badge-secondary')+'" title="Only admin and manager can update received quantities">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span>':
@@ -3878,7 +3878,7 @@ function refreshPrices(){
   if(!BLD||!BLD.boms||!BLD.boms.length) return;
   var ov=0; BLD.boms.forEach(function(b){(b.items||[]).forEach(function(it){if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr))ov++;});});
   openDlg('Refresh prices',
-    '<div class="alert alert-info">Re-read every rate from the current Price List. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
+    '<div class="alert alert-info">Re-read every rate from the current prices. This can change the quote total; you can undo it with Ctrl+Z.</div>'+
     (ov?'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" class="form-check-input" id="rp-clear" style="margin-top:3px"><span><b>Also clear the '+Safe.num(ov)+' hand-typed or fixed rate'+(ov===1?'':'s')+'</b> and use the matrix price for those rows too.<br><span class="tx-xs tx-m">Left unticked, those rows keep their rate.</span></span></label>'
        :'<div class="tx-sm tx-m" style="margin-top:10px">No row has a hand-typed rate.</div>'),
     function(){ var c=document.getElementById('rp-clear'); var clr=!!(c&&c.checked); closeMo(); applyRefreshPrices(clr); },
@@ -3888,7 +3888,7 @@ function applyRefreshPrices(clearOverrides){
   if(!BLD||!BLD.boms||!BLD.boms.length) return;
   var plan=_refreshPlan(!!clearOverrides);
   if(!plan.changes.length){
-    toast('Nothing changed: all '+plan.rows+' row'+(plan.rows===1?'':'s')+' already match the Price List'+(plan.kept?' ('+plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept)':'')+'.',5000,'info');
+    toast('Nothing changed: all '+plan.rows+' row'+(plan.rows===1?'':'s')+' already match Product Manager'+(plan.kept?' ('+plan.kept+' hand-typed rate'+(plan.kept===1?'':'s')+' kept)':'')+'.',5000,'info');
     return;
   }
   var costBefore=calcQuoteTotals(BLD).cost;
@@ -4210,7 +4210,7 @@ function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
   var _boms=DB.boms.filter(function(t){
-    if(t._active===false)return false;                  // hidden in the BOM Templates list (bulk Hide): not offered here
+    if(t._active===false)return false;                  // hidden in the BOM Manager list (bulk Hide): not offered here
     if(_tQ&&(t.n+' '+t.cat+' '+(t.specs||'')).toLowerCase().indexOf(_tQ)<0)return false;
     if(_btag2&&!(t.tags&&t.tags.some(function(tg){return tg.indexOf(_btag2)>=0;})))return false;
     return true;
@@ -4231,10 +4231,10 @@ function rStep1(){
   var cardsHtml=noneYet?
     '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No BOM templates yet</div>'+
     '<div class="o_nocontent_help">A BOM template is a ready list of components that you add to a quote in one click. Add products and brands in Master Table first, then save a template. You can also add an empty BOM to this quote and fill it row by row.</div>'+
-    (_userCan('edit_masters')?'<div class="flex g2 jc mt3"><button type="button" class="btn btn-secondary" onclick="openMasterTable()">Open Master Table</button><button type="button" class="btn btn-secondary" onclick="openBomTemplates()">Open BOM Templates</button></div>':'<div class="o_nocontent_help mt2">Ask an administrator or a manager to add them.</div>')+'</div>':
+    (_userCan('edit_masters')?'<div class="flex g2 jc mt3"><button type="button" class="btn btn-secondary" onclick="openMasterTable()">Open Master Table</button><button type="button" class="btn btn-secondary" onclick="openBomTemplates()">Open BOM Manager</button></div>':'<div class="o_nocontent_help mt2">Ask an administrator or a manager to add them.</div>')+'</div>':
     allHidden?
-    '<div class="o_card"><div class="fw6">All templates are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Templates.</div>'+
-    (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Templates</button>':'')+'</div>':
+    '<div class="o_card"><div class="fw6">All templates are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Manager.</div>'+
+    (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Manager</button>':'')+'</div>':
     noMatch?
     '<div class="o_card"><div class="fw6">No templates match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
@@ -4425,7 +4425,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<td><input type="number" class="bom-qty-in" aria-label="Quantity, row '+(i+1)+'" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
         '<input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(r.rate,0):'')+'" id="brt'+Safe.num(r.id,0)+'" class="bom-rate-in tx-r'+(isC?' cr':'')+'" aria-label="Cost rate, row '+(i+1)+'" onchange="onRate('+Safe.num(r.id,0)+',+this.value)">'+
-        (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to the Price List rate" aria-label="Reset the rate to the Price List rate">'+svgIcon('refresh',13)+'</button>':'')+
+        (isC?'<button type="button" class="rate-reset link-btn" onclick="resetRate('+Safe.num(r.id,0)+')" title="Reset to Product Manager rate" aria-label="Reset the rate to Product Manager rate">'+svgIcon('refresh',13)+'</button>':'')+
       '</div></td>'+
       '<td class="tx-r"><input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(iMgn,0):'')+'" id="bmg'+Safe.num(r.id,0)+'" class="bom-mg-in tx-r'+(r.mr!==null&&r.mr!==undefined?' cr':'')+'" aria-label="Margin % of this row" title="Margin % on cost for this product. Empty = the quote margin." onchange="onRowMargin('+Safe.num(r.id,0)+',this.value)"></td>':'')+
       '<td class="mono tx-r text-success bom-sell"'+(_userCan('view_cost')?'>'+sellCellHtml(r):' id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(r.sell))+'</td>'+
@@ -4484,7 +4484,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           bomTabsHtml()+
         '</div>'+
         '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">QTY</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch Brand&hellip;</option>'+
-          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from the Price List (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
+          ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from Product Manager (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
               '<th scope="col" class="w22">#</th><th scope="col" class="mw155">Product</th>'+
@@ -4714,7 +4714,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
           '<span>NET PAYABLE</span>'+
           '<span class="mono net-pay-v" id="s3-sf">\u20b9'+fmtm(T.payable)+'</span>'+
         '</div>'+
-        (_hasCostUI()?'<div class="mt3"><button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from the Price List">'+svgIcon('refresh')+'Refresh prices</button></div>':'')+
+        (_hasCostUI()?'<div class="mt3"><button type="button" class="btn btn-secondary" onclick="refreshPrices()" title="Re-read rates from Product Manager">'+svgIcon('refresh')+'Refresh prices</button></div>':'')+
         '<div class="step-foot">'+
           '<button type="button" class="btn btn-secondary" onclick="BLD.step=2;go(\'build\')">\u2190 Configure BOM</button>'+
           '<span class="step-foot-grp">'+
@@ -5123,7 +5123,7 @@ function onBrand(id,bid){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   bldSnap('Set brand');
   it.bid=bid;it.cr=null;it.rate=gP(bid,it.pid);
-  if(!it.rate&&it.pid&&bid){var _bo=gB(bid),_po=gPr(it.pid);toast('No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid)+' (BOM "'+_bom.name+'", row '+(_bom.items.indexOf(it)+1)+'). Pick another brand'+(_userCan('view_cost')?', type a rate':'')+' or add the price in the Price List.','warning');}
+  if(!it.rate&&it.pid&&bid){var _bo=gB(bid),_po=gPr(it.pid);toast('No price: '+(_bo?_bo.n:bid)+' x '+(_po?_po.n:it.pid)+' (BOM "'+_bom.name+'", row '+(_bom.items.indexOf(it)+1)+'). Pick another brand'+(_userCan('view_cost')?', type a rate':'')+' or add the price in Product Manager.','warning');}
   var re=document.getElementById('brt'+id);if(re){re.value=it.rate;re.classList.remove('cr');}
   updSum();
   autoSaveSchedule();
@@ -5159,7 +5159,7 @@ function onRate(id,val){
   var raw=re?String(re.value).trim():((val===''||val===null||val===undefined)?'':String(val));
   if(raw===''||!isFinite(+raw)){
     resetRate(id);
-    toast(effRate(it)>0?'Rate cleared: back to the Price List price':'No Price List price for this brand: the rate is 0',effRate(it)>0?'info':'warning');
+    toast(effRate(it)>0?'Rate cleared: back to Product Manager price':'No Product Manager price for this brand: the rate is 0',effRate(it)>0?'info':'warning');
     autoSaveSchedule();
     return;
   }
@@ -6025,7 +6025,7 @@ var _gsFilters = [
   {k:'all',     label:'All',       icon:'search'},
   {k:'quotes',  label:'Quotes',    icon:'doc'},
   {k:'orders',  label:'Product Orders', icon:'cart'},
-  {k:'boms',    label:'BOM Templates', icon:'box'},
+  {k:'boms',    label:'BOM Manager', icon:'box'},
   {k:'products',label:'Products',  icon:'cart',     masters:true},
   {k:'brands',  label:'Brands',    icon:'tag',      masters:true},
   {k:'price',     label:'Prices',    icon:'rupee',  masters:true},
@@ -6302,7 +6302,7 @@ function gSearchRender() {
 
   // Group by type
   var groups = {};
-  var typeLabels = {quote:'Quotes', po:'Product Orders', customer:'Customers', bom:'BOM Templates', product:'Products', brand:'Brands', price:'Prices'};
+  var typeLabels = {quote:'Quotes', po:'Product Orders', customer:'Customers', bom:'BOM Manager', product:'Products', brand:'Brands', price:'Prices'};
   var typeFilter = {quote:'quotes', po:'orders', customer:'customers', bom:'boms', product:'products', brand:'brands', price:'price'};
   _gsResults.forEach(function(r){ if (!groups[r.type]) groups[r.type] = []; groups[r.type].push(r); });
 
@@ -6520,8 +6520,8 @@ function showHowTo() {
     [['Company Name','Appears on all print headers'],['GSTIN','Printed on the quotation'],
      ['Logo','Resized automatically'],['Quote Prefix','e.g. Q, MS — prefix for quote numbers']]
   )) +
-  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Set Up the Price List',
-    'Go to <b>Price List</b>. For each Product × Brand combination, enter your landing cost. These rates auto-fill when you build BOMs.',
+  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Set Up Product Manager',
+    'Go to <b>Product Manager</b>. For each Product × Brand combination, enter your landing cost. These rates auto-fill when you build BOMs.',
     [['Fill rates','Click any cell and type your rate'],['Empty cell','Product won\u2019t be auto-priced in BOM'],
      ['Search filter','Type to filter products instantly'],['Brand filter','Narrow by one brand']]
   )) +
@@ -6530,8 +6530,8 @@ function showHowTo() {
     [['Select Template','Pick BOM templates (DCDB, ACDB, etc.)'],['Configure BOM','Choose brands, adjust qty per component'],
      ['Pricing & Terms','Set box qty, freight, discount, GST'],['Review','Check, save, print the quotation']]
   ) +
-  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Build Custom BOM Templates',
-    'Open <b>BOM Templates</b> in the left menu to create reusable box templates with custom rates.',
+  (!_userCan('edit_masters') ? '' : htSection(nx(),'','Build Custom BOM Manager',
+    'Open <b>BOM Manager</b> in the left menu to create reusable box templates with custom rates.',
     [['Create','+ Build New Template button'],['Edit','Edit button on any template'],
      ['Clone','Duplicate to start a variation'],['Use','Use in a new quote']]
   )) +
@@ -6589,7 +6589,7 @@ function showKeyboardShortcuts() {
     ['Ctrl + Z / Ctrl + Y', 'Undo / redo in the quote wizard'],
     ['Ctrl + Enter', 'Add the note (in the Notes box)'],
     ['N', 'New Quote (when you are not typing)'],
-    ['P', 'Open the Price List (when you are not typing)'],
+    ['P', 'Open Product Manager (when you are not typing)'],
     ['D', 'Go to dashboard (when you are not typing)'],
     ['Q', 'Go to quotes (when you are not typing)'],
   ];
@@ -6615,14 +6615,14 @@ function showQuickRef() {
     [
       ['Dashboard',    ['Pipeline by status','Win rate'].concat(_activityVisible() ? ['Recent quotes and activity'] : ['Recent quotes']).concat(_userCan('view_cost') ? ['Frequent prices'] : [])],
       ['New Quote',    ['Quote with several boxes','Choose a brand for each box','Qty \u00d7 Rate' + (_userCan('view_cost') ? ' (+ margin)' : '') + ' = total','Print the quotation']],
-      ['Price List',   ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
+      ['Product Manager',   ['Product \u00d7 Brand rates','Live filter','Saves when you leave a cell','Priced brands are marked']],
       ['Quotes',       ['Draft \u2192 Sent \u2192 Won or Lost','Search and stage filter','Print the quotation','Make a product order from a Won quote']],
       ['Customers',    ['Add and edit customers','Quotes and documents of each customer','Start a new quote for a customer']],
       ['Product Orders', ['One list of items per Won quote','Type the quantity received','Print the product order']],
-      ['Master Table', ['Brands and products','BOM Templates builder','Categories and units','Clone and edit templates']],
+      ['Master Table', ['Brands and products','BOM Manager builder','Categories and units','Clone and edit templates']],
       ['Company Profile', ['Logo upload','GSTIN and bank details','Default quote terms','Click Save to keep changes']],
     ].filter(function(s){      /* a person only reads about screens the role can open */
-      return s[0] === 'Price List' ? _userCan('view_cost') : s[0] === 'Master Table' ? _userCan('edit_masters') : s[0] === 'Company Profile' ? _userCan('edit_profile') : s[0] === 'Product Orders' ? _pageAllowed('purchase') : s[0] === 'Customers' ? _pageAllowed('customers') : true;
+      return s[0] === 'Product Manager' ? _userCan('view_cost') : s[0] === 'Master Table' ? _userCan('edit_masters') : s[0] === 'Company Profile' ? _userCan('edit_profile') : s[0] === 'Product Orders' ? _pageAllowed('purchase') : s[0] === 'Customers' ? _pageAllowed('customers') : true;
     }).map(function(s){
       return '<div class="o_card p3">' +
         '<div class="fw6 mb2">' + esc(s[0]) + '</div>' +
@@ -7092,15 +7092,15 @@ var CMD_ACTIONS = [
   {ico:'', label:'Dashboard',              sub:'Totals, pipeline and charts',     key:'D',  page:'dash',      run:function(){ go('dash'); }},
   {ico:'', label:'Customers',              sub:'Customer database',               key:'',   page:'customers', run:function(){ go('customers'); }},
   {ico:'', label:'Product Orders',         sub:'Components to buy for won quotes', key:'',   page:'purchase',  run:function(){ go('purchase'); }},
-  {ico:'', label:'Price List',             sub:'Rates by brand and product',      key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
+  {ico:'', label:'Product Manager',             sub:'Rates by brand and product',      key:'P',  page:'price', perm:'view_cost', run:function(){ go('price'); }},
   {ico:'',  label:'Master Table',      sub:'Products, brands, categories, units', key:'',   page:'masters',   run:function(){ openMasterTable(); }},
-  {ico:'',  label:'BOM Templates',     sub:'Ready-made box templates',        key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
+  {ico:'',  label:'BOM Manager',     sub:'Ready-made box templates',        key:'',   page:'masters',   run:function(){ openBomTemplates(); }},
   {ico:'', label:'Company Profile',        sub:'Logo, address, defaults',         key:'',   page:'profile', perm:'edit_profile', run:function(){ go('profile'); }},
   {ico:'', label:'Cost breakdown',         sub:'Cost of the BOM you are editing', key:'',   when:'build', perm:'view_cost', run:function(){ showBomBreakdownForQuote(BLD.activeBom); }},
   {ico:'', label:'Save quote',             sub:'Save the open quote',             key:'Ctrl+S', when:'build', perm:'quote', run:function(){ saveQuote(); }},
   {ico:'',  label:'Print / PDF',           sub:'Print or save the open quote',    key:'',   when:'build', perm:'quote', run:function(){ printWithBOMSelector(); }},
   {ico:'',  label:'Export quotes (CSV)',    sub:'Download all quotes',             key:'',   page:'quotes',    run:function(){ exportQuotesCSV(); }},
-  {ico:'',  label:'Export prices (CSV)',    sub:'Download the Price List',         key:'',   page:'price', perm:'view_cost', run:function(){ exportPriceCSV(); }},
+  {ico:'',  label:'Export prices (CSV)',    sub:'Download Product Manager',         key:'',   page:'price', perm:'view_cost', run:function(){ exportPriceCSV(); }},
   {ico:'', label:'Activity Log',           sub:'See recent actions',              key:'',   ok:function(){ return _activityVisible(); }, run:function(){ showActivityLog(); }},
   {ico:'', label:'Search',                 sub:'Quotes, orders, customers, products', key:'/', run:function(){ openOdooSearch(); }},
   {ico:'', label:'Help guide',             sub:'How to use the app',              key:'',   run:function(){ showHowTo(); }},
@@ -7133,7 +7133,7 @@ function closeCmdPal() {
   _cmdIdx  = -1;
 }
 /* palette entries show an icon (Q4-23), looked up by label so the entries table stays untouched */
-var _CMD_ICON = {'New Quote':'plus','Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Price List':'rupee','Master Table':'box','BOM Templates':'box',
+var _CMD_ICON = {'New Quote':'plus','Quotes':'doc','Dashboard':'chart','Customers':'customer','Product Orders':'cart','Product Manager':'rupee','Master Table':'box','BOM Manager':'box',
   'Company Profile':'home','Cost breakdown':'box','Save quote':'save','Print / PDF':'print','Export quotes (CSV)':'download','Export prices (CSV)':'download',
   'Search':'search','Activity Log':'activity','Help guide':'book','Keyboard shortcuts':'keyboard'};
 function renderCmdResults(q) {
@@ -7552,7 +7552,7 @@ function _cloneInto(q) {
   undoReset();
   go('build');
   log('Cloned '+q.qno+' → '+BLD.qno);
-  toast('Cloned '+q.qno+' as '+(BLD.qno||'a new quote')+'. Not saved yet. Rates are copied: use Refresh prices for today\'s Price List.', 5000);
+  toast('Cloned '+q.qno+' as '+(BLD.qno||'a new quote')+'. Not saved yet. Rates are copied: use Refresh prices for today\'s prices.', 5000);
 }
 
 /* ── DYNAMIC UI ENHANCER ─────────────────────────────────────── */

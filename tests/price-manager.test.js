@@ -69,7 +69,7 @@ t('Price Manager is a section of the Price List, not a Products & Boxes tab; not
   var order = (run('rMasters()').match(/id="mtab-\w+"/g) || []).join(' ');
   assert.strictEqual(order, 'id="mtab-brands" id="mtab-cats" id="mtab-products" id="mtab-units"');
   var h = run('rPricelist()');
-  assert.ok(h.indexOf('Back to Price List') >= 0 && h.indexOf('pl-tab-manage') < 0 && h.indexOf('data-v="log"') >= 0 && h.indexOf('data-v="freq"') < 0, 'only log and analytics, with a way back');
+  assert.ok(h.indexOf('Back to Product Manager') >= 0 && h.indexOf('pl-tab-manage') < 0 && h.indexOf('data-v="log"') >= 0 && h.indexOf('data-v="freq"') < 0, 'only log and analytics, with a way back');
   run('_plPrm = false');
   var list = run('rPricelist() + _plListHtml(DB.products, "")');
   assert.ok(list.indexOf('pl-tab-') < 0 && list.indexOf('class="form-check-input prm-freq"') >= 0 && list.indexOf('pl-hist') >= 0, 'the list has the Frequent tick');

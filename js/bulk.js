@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   bulk.js - ONE bulk bar for the lists, and the bulk actions of the Price List, Quotes, Customers and the Master Table
+   bulk.js - ONE bulk bar for the lists, and the bulk actions of Product Manager, Quotes, Customers and the Master Table
    (brands, products). Owner request: "wherever a bulk action is needed there must be an option".
 
    How a list uses it
@@ -9,7 +9,7 @@
        of each row. When the role has no action for the list these three return '' (no tick boxes that lead nowhere);
      - the bar appears when at least one row is ticked: "N selected", the actions, "Clear selection".
 
-   Rules (the same as the Price List always had)
+   Rules (the same as Product Manager always had)
      - an action only ever touches ticked rows that the current search and filters still show; the bar says how many ticked rows the
        filters hide ("N hidden by the filters are not changed");
      - the selection is cleared after a successful action, when the page is left, when another page of the list opens and when the
@@ -337,7 +337,7 @@ function _bulkCatField() {
   return { label: 'Category', placeholder: 'Choose a category...', options: function () { return _catsAll().filter(function (x) { return x !== SU.UNCAT; }).map(function (x) { return [x, x]; }); } };
 }
 
-/* products: Price List and Master Table share these three */
+/* products: Product Manager and Master Table share these three */
 function _bulkProdFreq() {
   return { id: 'freq', label: 'Frequent price', can: function () { return _bulkCanEdit() && typeof _plCanPrm === 'function' && _plCanPrm(); },
     field: { label: 'Frequent price', placeholder: 'Choose...', options: function () { return [['1', 'Mark as Frequent price'], ['0', 'Not a Frequent price']]; } },
@@ -385,7 +385,7 @@ function _bulkProdUnit() {
 }
 
 /* ── the lists ──────────────────────────────────────────────────────── */
-/* Price List: the selection set is _plSel (js/pricelist.js); Set price, Clear prices and Export selection are the functions that were always there */
+/* Product Manager: the selection set is _plSel (js/pricelist.js); Set price, Clear prices and Export selection are the functions that were always there */
 bulkRegister('pl', {
   page: 'pricelist', noun: ['product', 'products'], rowCls: 'hl',
   getSel: function () { return _plSel; }, setSel: function (s) { _plSel = s; },
@@ -518,7 +518,7 @@ bulkRegister('mprods', {
   actions: function () { return [_bulkProdActive(), _bulkProdCat(), _bulkProdUnit(), { id: 'export', label: 'Export selection', can: _bulkCanEdit, direct: function (recs) { exportMastersCSV('products', recs); } }]; }
 });
 
-/* BOM Templates (the Master Table menu entry of the same name): Hide / Show is the template's active flag (_active, the server's is_active),
+/* BOM Manager (the Master Table menu entry of the same name): Hide / Show is the template's active flag (_active, the server's is_active),
    Change group is the group of the single edit. A template has no margin of its own (the margin lives on the quote's BOM and on each line),
    no export and no company-wide delete here: those are not bulk actions. */
 bulkRegister('boms', {

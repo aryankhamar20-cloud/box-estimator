@@ -77,13 +77,13 @@ function visibleProducts() {
 }
 function _plSelectedVisible() { return visibleProducts().filter(function (p) { return _plSel.has(p.id); }); }
 
-/* Price List holds the Price Manager as its second section (admin and manager only: it shows cost) */
+/* Product Manager holds the Price Manager as its second section (admin and manager only: it shows cost) */
 var _plPrm = false;
 function _plCanPrm() { return typeof rPriceManager === 'function' && (typeof _userCan !== 'function' || _userCan('view_cost')); }
 function _plPrmOn() { return _plPrm && _plCanPrm(); }
 function _plTabsHtml() {
   if (!_plPrmOn()) return '';
-  return '<button type="button" id="pl-tab-list" class="btn btn-secondary" data-t="list" onclick="plSetTab(this.dataset.t)">Back to Price List</button>';
+  return '<button type="button" id="pl-tab-list" class="btn btn-secondary" data-t="list" onclick="plSetTab(this.dataset.t)">Back to Product Manager</button>';
 }
 function plSetTab(t) {
   _plPrm = t === 'manage';
@@ -113,7 +113,7 @@ function rPricelist() {
       (_plView === 'pivot' ? '<button type="button" class="btn btn-secondary lh-done" onclick="plSetView(\'list\')">Done editing</button>' : '') + _plTabsHtml()) +
     '<div id="pl-body"></div></div>';
 }
-/* List | Pivot | Matrix: the Price Matrix is a view of the Price List, it has no menu entry of its own */
+/* List | Pivot | Matrix: the Price Matrix is a view of Product Manager, it has no menu entry of its own */
 function _plViewSeg(on) {
   var views = [['list', 'List'], ['pivot', 'Pivot']];
   if (typeof _pageAllowed !== 'function' || _pageAllowed('price')) views.push(['matrix', 'Matrix']);
@@ -665,7 +665,7 @@ function savePricelistTpl() { if (!_need('edit_masters')) return;
       var name = document.getElementById('spl-name').value.trim();
       if (!name) { toast('Type a name for the price list, then press Save.', 'warning'); return; }
       if (SU.nameExists(DB.pricelists, name, null, 'name')) { toast('A price list named ' + SU.qt(name) + ' already exists.', 'warning'); return; }
-      if (!Object.keys(DB.prices).length) { toast('There are no prices to save. Add prices on the Price List first.', 5000, 'warning'); return; }
+      if (!Object.keys(DB.prices).length) { toast('There are no prices to save. Add prices on Product Manager first.', 5000, 'warning'); return; }
       var dateErr = _plDateError(document.getElementById('spl-from').value, document.getElementById('spl-to').value);
       if (dateErr) { toast(dateErr, 5000, 'warning'); return; }
       if (_srv()) {                                   // the SERVER copies its own price matrix into the new list
@@ -695,7 +695,7 @@ function openPricelistTpl(plId) { if (!_need('edit_masters')) return;
     (pl.validTo ? '<div class="mo-field-row"><span class="mo-field-lbl">Valid to</span><span>' + Safe.esc(fmtDate(pl.validTo)) + '</span></div>' : '') +
     (pl.notes ? '<div class="mo-field-row"><span class="mo-field-lbl">Notes</span><span>' + Safe.esc(pl.notes) + '</span></div>' : '') + '</div>' +
     '<div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">' +
-      '<button class="btn btn-primary" data-id="' + id + '" onclick="loadPricelistTpl(this.dataset.id)">Apply to Price List…</button>' +
+      '<button class="btn btn-primary" data-id="' + id + '" onclick="loadPricelistTpl(this.dataset.id)">Apply to Product Manager…</button>' +
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="closeMo();openCustomerPricelist(this.dataset.id)">Customer price list</button>' +
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="exportTplCSV(this.dataset.id);closeMo()">Export CSV</button>' +
       '<button class="btn btn-secondary" data-id="' + id + '" onclick="editPricelistTpl(this.dataset.id)">Edit details</button>' +
@@ -762,7 +762,7 @@ function loadPricelistTpl(plId) { if (!_need('edit_masters')) return;
     if (DB.prices[k] === undefined) add++; else if (DB.prices[k] !== pl.prices[k]) over++;
   });
   window._plApply = { id: pl.id, apply: apply };
-  openDlg('Apply ' + SU.qt(pl.name) + ' to the Price List',
+  openDlg('Apply ' + SU.qt(pl.name) + ' to Product Manager',
     '<div class="alert alert-info"><b>' + over + '</b> existing price' + (over === 1 ? ' will' : 's will') + ' be overwritten, <b>' + add + '</b> new price' + (add === 1 ? '' : 's') + ' added' + (skipped ? ', ' + skipped + ' skipped (brand or product no longer exists)' : '') + '. Prices that are not in this price list stay as they are.</div>' +
     '<p style="margin-top:10px">A safety copy of the CURRENT prices is saved first as an archived price list, so you can apply it back.</p>',
     function () {

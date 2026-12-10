@@ -328,7 +328,7 @@ function _custBody(tab) {
     }).join('') : '<div class="m-empty">No pricelists assigned.</div>') +
     '<div class="o_horizontal_separator" style="margin-top:14px">Assign an existing pricelist</div>' +
     (free.length ? '<div class="mo-field-group">' + _fld('Pricelist', '<select id="c-pl-assign"><option value="">Select...</option>' + free.map(function (pl) { return '<option value="' + Safe.esc(pl.id) + '">' + Safe.esc(pl.name) + '</option>'; }).join('') + '</select>') + '<div class="mo-field-row" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="custAssignPl()">Assign</button></div></div>'
-      : '<div class="m-empty">No unassigned pricelists. Create one on the Price List page.</div>') + '</div>';
+      : '<div class="m-empty">No unassigned pricelists. Create one on Product Manager.</div>') + '</div>';
 }
 function _custTabs(active) {
   return '<div class="nav-tabs" role="tablist" aria-label="Customer sections">' + ['General', 'Business', 'Documents', 'Pricelist'].map(function (t, i) {

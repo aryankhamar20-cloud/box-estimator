@@ -91,7 +91,7 @@ function _emptyMore(total, addLabel, clearCall) {
   if (total) return '<div class="empty-sub">Try a different search, or clear the filters.</div><button type="button" class="btn btn-secondary mt2" onclick="' + clearCall + '">Clear filters</button>';
   return typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Press ' + Safe.esc(addLabel) + ' to add the first one.</div>' : '';
 }
-/* I-B01: changing a price is ONE action with ONE behaviour in every box and window (Price List, Pivot, Matrix, Price Manager, Dashboard card, Edit prices, Set price):
+/* I-B01: changing a price is ONE action with ONE behaviour in every box and window (Product Manager, Pivot, Matrix, Price Manager, Dashboard card, Edit prices, Set price):
    a change of more than 25% asks first, removing a price asks first, and a removal says what the price was so it can be typed again. */
 /* the 25% rule lives in ONE function: SU.isBigChange (js/store-utils.js) */
 /* ONE wording for a refused price, and an inline message under the field (not only a toast): aria-invalid + is-invalid, aria-describedby, role=alert, the field gets the focus; typing in it clears the message.
@@ -536,9 +536,9 @@ function refreshMAdd() {
 
 function rMasters() {
   var k = mTab || 'brands';
-  if (k === 'price') k = 'brands';                          // Price Manager moved to the Price List page
+  if (k === 'price') k = 'brands';                          // Price Manager moved to Product Manager
   var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
-  /* BOM Templates have their own menu entry: that view carries no Master Table tabs */
+  /* BOM Manager have their own menu entry: that view carries no Master Table tabs */
   if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
   var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['products', 'Products'], ['units', 'Units']];
   var th = tabs.map(function (t) {
@@ -767,7 +767,7 @@ function delBrand(id) { if (!_need('delete_masters')) return;
 function rMCats() {
   var cats = _catsAll();
   return '<div class="flex ic jb" style="margin-bottom:12px"><div class="flex ic g2"><h2 class="fw7 tx-sm m-h">Categories</h2><span class="tx-xs tx-m">' + _nn(cats.length, 'category', 'categories') + '</span></div></div>' +
-    '<div class="m-note">Product categories used in Products, the Price List and the BOM builder. Renaming a category renames it on all its products. A category with products can only be deleted by moving them to another category.</div>' +
+    '<div class="m-note">Product categories used in Products, Product Manager and the BOM builder. Renaming a category renames it on all its products. A category with products can only be deleted by moving them to another category.</div>' +
     (cats.length ? '' : '<div class="empty" style="padding:28px"><div class="empty-title">No categories yet</div><div class="empty-sub">Press Add Category to add the first one.</div></div>') +
     '<div class="cat-grid">' + cats.map(function (c) {
       var n = DB.products.filter(function (p) { return _same(p.cat, c); }).length;
@@ -1054,7 +1054,7 @@ function _bomListHtml() {
           (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
           '<td class="bs-br">' + (b ? Safe.esc(b.n) : '<span class="tx-R">missing brand</span>') + '</td>' +
           '<td class="bs-qt">' + Safe.esc(it.qty) + ' <span class="tx-xs tx-m">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</span></td>' +
-          '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores the Price List">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="The Price List has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
+          '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores Product Manager">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="Product Manager has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
           '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
       }).join('');
       return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="' + (typeof bulkOn === 'function' && bulkOn('boms') ? 8 : 7) + '" style="padding:0"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + sub +
@@ -1066,7 +1066,7 @@ function _bomTotalLabel(items) {
   var fx = 0, tp = 0;
   items.forEach(function (it) { var s = tmplSource(it); if (s === 'fixed') fx++; else if (s === 'template') tp++; });
   var extra = []; if (fx) extra.push(fx + ' fixed price' + (fx > 1 ? 's' : '')); if (tp) extra.push(tp + ' template price' + (tp > 1 ? 's' : ''));
-  return 'Total at Price List rates' + (extra.length ? ' (with ' + extra.join(' and ') + ')' : '');
+  return 'Total at Product Manager rates' + (extra.length ? ' (with ' + extra.join(' and ') + ')' : '');
 }
 function rMBoms() {
   if (typeof BomLib !== 'undefined' && BomLib.isOpen()) return BomLib.page();           /* "From past quotes" (js/bom-library.js) */
@@ -1267,8 +1267,8 @@ function renderBomBuilder() {
         (!it.pid || !it.bid || auto > 0 || isCustom || legacy ? '' : '<span class="bb-note bb-miss">No price for this brand</span>') + '</td>' +
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
-      '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="Price List" title="' + (isCustom ? 'Fixed rate: it ignores the Price List. Clear the field (or type 0) to use the Price List price.' : legacy ? 'Older template price: used only because the Price List has no price for this brand yet. Type a rate to fix it, or add the price to the Price List.' : 'From the Price List. Type a rate only to fix a price that must not follow the Price List.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
-        (isCustom ? '<button type="button" class="btn btn-secondary btn-sm" title="Use the Price List price" aria-label="Use the Price List price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'Price List') + '</span>') + '</div></td>' +
+      '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="Product Manager" title="' + (isCustom ? 'Fixed rate: it ignores Product Manager. Clear the field (or type 0) to use Product Manager price.' : legacy ? 'Older template price: used only because Product Manager has no price for this brand yet. Type a rate to fix it, or add the price to Product Manager.' : 'From Product Manager. Type a rate only to fix a price that must not follow Product Manager.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
+        (isCustom ? '<button type="button" class="btn btn-secondary btn-sm" title="Use Product Manager price" aria-label="Use Product Manager price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'Product Manager') + '</span>') + '</div></td>' +
       '<td id="bbt-tot-' + i + '" class="bb-tot"></td>' +
       '<td class="bb-x"><button type="button" class="btn btn-secondary btn-sm text-danger" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';
   }).join('');
@@ -1291,8 +1291,8 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
       '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span><div class="mo-field-val"><input id="bb-specs" maxlength="300" value="' + (t ? Safe.esc(t.specs || '') : '') + '" placeholder="Specs"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div></div>' +
       '<div id="bb-table-wrap" class="bb-wrap"><table class="bb-table">' +
-        '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:120px">Brand</th><th scope="col" class="tx-c" style="width:96px">Qty</th><th scope="col" class="tx-r" style="width:110px" title="Blank = the Price List. A rate typed here is FIXED: it ignores later Price List changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
-        '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total at Price List rates (typed rates used as entered)</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
+        '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:120px">Brand</th><th scope="col" class="tx-c" style="width:96px">Qty</th><th scope="col" class="tx-r" style="width:110px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
+        '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total at Product Manager rates (typed rates used as entered)</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
     saveBomTemplate, { ok: 'Save Template', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add Row</button>', width: '820px' });
   renderBomBuilder();
 }

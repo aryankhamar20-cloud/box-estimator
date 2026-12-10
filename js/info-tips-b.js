@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Price List, Customers, Product orders. See js/info.js.
+  /* Info tips, part B: Masters (brands, products, BOM templates, categories, units), Price Matrix, Product Manager, Customers, Product orders. See js/info.js.
    * Keys are the visible text; "<page>|text" is used where the same word means something else on another page (page = the app's PAGE: masters, price, pricelist, customers, purchase).
    * Facts come from js/masters.js, pricelist.js, customers.js, srv-customers.js, sales-utils.js and the purchase code of js/app.js. */
   if (!root.Info) return;
@@ -14,20 +14,20 @@
   var REASON = 'A reason is required so the record shows why. The document stays on record, marked void; nothing is deleted.';
 
   /* ───────────── MASTERS: Brands ───────────── */
-  T['brand name'] = 'The make or supplier of a product, for example Havells. Each brand is a column in the Price List. Names must be unique.';
+  T['brand name'] = 'The make or supplier of a product, for example Havells. Each brand is a column in Product Manager. Names must be unique.';
   T['masters|brand type'] = 'The kind of goods the brand sells: Primary, Import, Indian, Own, Generic or Other. It is not the product category.';
   T['masters|category'] = 'Groups similar things. For a brand: the kind of goods (Primary, Import, Indian, Own ...). For a product: its product category. For a template: its BOM group.';
   T['note / description'] = 'A free note about the brand for your own reference, for example the supplier or a contact. It is searchable.';
   T['note (optional)'] = 'A free note about the brand for your own reference. You can leave it empty.';
   T['masters|active'] = ACTIVE;
-  T['masters|prices'] = 'How many prices are entered for this brand in the Price List. Zero means no product has a price from this brand yet.';
-  T['add brand'] = 'A brand is a make such as Havells or Polycab. After adding it, enter its prices in the Price List.';
+  T['masters|prices'] = 'How many prices are entered for this brand in Product Manager. Zero means no product has a price from this brand yet.';
+  T['add brand'] = 'A brand is a make such as Havells or Polycab. After adding it, enter its prices in Product Manager.';
   T['cannot delete'] = 'Something that old quotes, templates, pricelists or product orders still use cannot be deleted. Deactivate it instead: it leaves the new dropdowns and stays in old documents.';
 
   /* ───────────── MASTERS: Categories and units ───────────── */
-  T['categories'] = 'Product groups such as Enclosure or AC Protection. They are the section headings of the Price List. Renaming one renames it on all its products.';
+  T['categories'] = 'Product groups such as Enclosure or AC Protection. They are the section headings of Product Manager. Renaming one renames it on all its products.';
   T['category name'] = 'The name of a new product group. Capital letters do not matter: "ac protection" is the same as "AC Protection".';
-  T['add category'] = 'A category groups products in the Products list, the Price List and the BOM builder.';
+  T['add category'] = 'A category groups products in the Products list, Product Manager and the BOM builder.';
   T['units of measure'] = 'The units products are counted in: Nos (pieces), Mtr (metres), Set, Kg and so on. Prices are per unit. A unit that products use cannot be deleted.';
   T['unit'] = 'How the product is counted and priced, for example Nos (pieces), Mtr (metres), Set or Kg. Every price is for ONE of this unit.';
   T['add unit'] = 'A unit is how a product is counted, for example Nos or Mtr. Up to 12 characters.';
@@ -40,21 +40,21 @@
   T['specification'] = 'The technical description shown next to the product, for example 2 pole, 10 kA. It also appears on product orders.';
   T['size'] = 'The size or rating that the price is for, for example 32A or 200x150x100 mm.';
   T['masters|brands'] = 'How many brands have a price for this product. Zero means the product has no price yet.';
-  T['add product'] = 'A product is an item you buy and use in boxes. After adding it, enter a price for each brand in the Price List.';
+  T['add product'] = 'A product is an item you buy and use in boxes. After adding it, enter a price for each brand in Product Manager.';
   T['product name *'] = T['product name'];
 
   /* ───────────── MASTERS: BOM templates ───────────── */
   T['template name'] = 'The name staff pick when making an estimate, for example ACDB 5 kW. It must be unique.';
   T['specs'] = 'A short description of the box, for example 5 kW 3 phase. It helps staff choose the right template and is searchable.';
   T['masters|items'] = 'How many component lines (product, brand and quantity) one box of this template has.';
-  T['est. cost ₹'] = 'The cost of ONE box: each line quantity times its rate, added up. Rates come from the Price List or are fixed in the template. Cost, not selling price.';
+  T['est. cost ₹'] = 'The cost of ONE box: each line quantity times its rate, added up. Rates come from Product Manager or are fixed in the template. Cost, not selling price.';
   T['masters|tags'] = 'Optional keywords separated by commas, for example 3 phase. They become filter buttons above the template list.';
   T['component'] = 'The product used on this template line.';
-  T['brand'] = 'The make of the product. The price comes from the Price List for this brand and product.';
+  T['brand'] = 'The make of the product. The price comes from Product Manager for this brand and product.';
   T['masters|quantity'] = 'How many units of this product ONE box needs. Estimates multiply it by the number of boxes.';
   T['masters|qty'] = 'How many units of this product ONE box needs, in the product unit. Estimates multiply it by the number of boxes.';
-  T['masters|rate'] = 'The cost price per unit used on this line: from the Price List, or the fixed rate typed in this template (marked fixed).';
-  T['rate ₹'] = 'Leave empty to use the Price List price. A rate typed here is FIXED: it ignores later price changes in the matrix.';
+  T['masters|rate'] = 'The cost price per unit used on this line: from Product Manager, or the fixed rate typed in this template (marked fixed).';
+  T['rate ₹'] = 'Leave empty to use Product Manager price. A rate typed here is FIXED: it ignores later price changes in the matrix.';
   T['masters|amount'] = 'Quantity times rate for this line.';
   T['masters|total'] = 'Quantity times rate for this line.';
   T['new bom template'] = 'A template is a ready-made list of parts for one type of box. Staff load it into an estimate and then change the quantity.';
@@ -70,7 +70,7 @@
   /* ───────────── STANDARD PRICE LIST AND PRICELISTS ───────────── */
   T['total products'] = 'All products in the Masters list, including inactive ones.';
   T['priced'] = 'Products that have a price from at least one active brand (or from the brand you picked above).';
-  T['unpriced'] = 'Products with no price yet. Red means some are missing; add prices in the Price List.';
+  T['unpriced'] = 'Products with no price yet. Red means some are missing; add prices in Product Manager.';
   T['active brands'] = 'Brands that are ticked Active. Only active brands count in the averages and appear in the pivot.';
   T['saved pricelists'] = 'Dated copies of the whole price matrix. Open one to apply it back, export it or give it to a customer. Save one before a big price change.';
   T['₹ range'] = 'Shows only products whose average price is between Min and Max. Leave both empty to see all.';
@@ -85,7 +85,7 @@
   T['frequent'] = 'Tick a product whose price changes often (for example copper cable). It then shows on the Dashboard in Frequent prices and is flagged when its price was not updated today. With several brands you choose which brands.';
   T['pricelist|name'] = NAME;
   T['brand prices (₹ per unit) - optional'] = 'The cost price for each brand, per unit. Fill in the ones you know now and leave the rest empty; you can add them later.';
-  T['save pricelist'] = 'Saves a dated copy of ALL current prices under a name. Nothing changes in the Price List.';
+  T['save pricelist'] = 'Saves a dated copy of ALL current prices under a name. Nothing changes in Product Manager.';
   T['pricelist|type'] = 'A label that sorts pricelists, for example Standard or Wholesale. It does not change any price.';
   T['valid from'] = 'The first day this pricelist is meant to be used. Leave empty if there is no start date.';
   T['valid to'] = 'The last day this pricelist is meant to be used. After this date its status becomes expired.';
@@ -95,7 +95,7 @@
   T['pricelist|prices'] = 'How many prices this saved pricelist holds.';
   T['create customer pricelist'] = 'Makes a CSV file of prices for one customer: list price per brand, the average and your discount. It is only a download; nothing is saved.';
   T['pricelist|customer'] = 'The customer this is for. For a pricelist file the name goes into the file name and the sheet. Pick Enter manually for someone not in the list.';
-  T['base pricelist'] = 'Which prices to start from: the current Price List, or one of your saved pricelists.';
+  T['base pricelist'] = 'Which prices to start from: the current prices, or one of your saved pricelists.';
   T['discount %'] = 'Taken off the average list price in the file, from 0 to 80. Net price = average list price less this discount.';
 
   /* ───────────── CUSTOMERS: list ───────────── */

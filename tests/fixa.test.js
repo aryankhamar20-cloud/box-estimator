@@ -186,7 +186,7 @@ t('clearing the rate where the matrix has no price says so', function () {
   E.field('brt11', ''); clearToasts(E);
   E.run('onRate(11, 0)');
   eq(E.run('effRate(BLD.boms[0].items[0])'), 0);
-  ok(/No Price List price/.test(lastToast(E)), lastToast(E));
+  ok(/No Product Manager price/.test(lastToast(E)), lastToast(E));
 });
 t('qty 0 asks to remove the row (No keeps it), blank keeps the old value, above 1,000,000 is clamped with a toast and shown back', function () {
   var E = fresh(); giveBld(E);

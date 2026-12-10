@@ -1,8 +1,8 @@
-/* Price List > Price Manager: today's prices (editable), the change log and simple analytics.
+/* Product Manager > Price Manager: today's prices (editable), the change log and simple analytics.
  * The current price stays in DB.prices and is saved by setPrice (js/masters.js), the same save as the Price Matrix.
  * History is read from GET price-history (server mode only). It is optional: when it is missing the prices still work.
  * Admin and manager only (view_cost); nothing is asked from the server for another role. */
-var PRM_PAGE = 100, PRM_MAX = 2000, PRM_FRESH_MS = 30000, PRM_BIG = 0.25, PRM_PRICE_MAX = 999999999.99;      /* the same cap as the Price List boxes and the server: 99,99,99,999.99 */
+var PRM_PAGE = 100, PRM_MAX = 2000, PRM_FRESH_MS = 30000, PRM_BIG = 0.25, PRM_PRICE_MAX = 999999999.99;      /* the same cap as Product Manager boxes and the server: 99,99,99,999.99 */
 var prmView = 'prices', prmSearch = '', prmCat = '', prmBrandF = '', prmFreqOnly = false, prmOldOnly = false, prmPageNo = 0;
 var prmLogFrom = '', prmLogTo = '', prmLogLimit = 500, prmLogPage = 0;
 var prmPeriod = 'day', prmAnAt = '', prmAnProd = '', prmAnBrand = '';
@@ -569,16 +569,16 @@ function _prmDashBody() {
     }).join('');
   }).join('') + '</tbody></table></div>' +
     (total > PRM_DASH ? '<button type="button" class="link-btn dfq-more" onclick="prmDashToggle()">' + (prmDashAll ? 'Show fewer' : 'Show all ' + total + ' products') + '</button>' : '') +
-    '<div class="dfq-foot"><button type="button" class="link-btn" onclick="prmDashOpen()">Open the Price List page</button></div>';
+    '<div class="dfq-foot"><button type="button" class="link-btn" onclick="prmDashOpen()">Open Product Manager</button></div>';
 }
 function prmDashHtml() {
   if (!_prmAllowed() || !(DB.products || []).length) return '';
   _prmCheckWho();
   var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), rows = _prmDashRows(true);
-  var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Price List</button>';
+  var open = '<button type="button" class="btn btn-secondary mh-auto" onclick="prmDashOpen()">Product Manager</button>';
   if (!rows.length) {
     if (!canEdit || !_srv()) return '';
-    return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in the Price List to see it here.</span>' + open + '</div></div>';
+    return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr"><h2 class="card-hdr-title">Frequent prices</h2><span class="tx-xs tx-m">Tick "Frequent" on a product in Product Manager to see it here.</span>' + open + '</div></div>';
   }
   return '<div class="o_card o_card_flush mb4" id="dash-freq"><div class="card-hdr">' +
     '<h2 class="card-hdr-title"><button type="button" class="dfq-fold" id="dfq-fold" aria-expanded="' + (prmDashShown ? 'true' : 'false') + '" aria-controls="dfq-body" onclick="prmDashFold()">' + _prmChev() + 'Frequent prices</button></h2>' +
@@ -620,7 +620,7 @@ function prmDashPaint() {
   });
 }
 function prmDashOpen() { if (typeof plSetTab === 'function') plSetTab('list'); }
-/* ── one product: prices of every brand, price line and log (opened from the Price List) ── */
+/* ── one product: prices of every brand, price line and log (opened from Product Manager) ── */
 var prmProdId = '', prmProdBrand = '';
 function prmProductOpen(pid) {
   var p = gPr(pid); if (!p || !_prmAllowed()) return;
@@ -668,7 +668,7 @@ function _prmProdHtml() {
     return '<tr><td class="td-c prm-when" data-l="Date">' + Safe.esc(_prmWhen(h.changed_at)) + '</td><td data-l="Brand">' + Safe.esc(h.brand_name) + '</td>' +
       '<td class="td-c" data-l="From">' + Safe.esc(_prmMoney(h.old_cost)) + '</td><td class="td-c" data-l="To">' + Safe.esc(_prmMoney(h.new_cost)) + '</td>' +
       '<td class="td-c" data-l="Change">' + _prmPct(h.old_cost, h.new_cost) + '</td><td class="td-c" data-l="User">' + _prmByCell(h) + '</td></tr>';
-  }).join('')) + (hist.length > PRM_PAGE ? '<div class="tx-xs tx-m">The newest ' + PRM_PAGE + ' changes are listed. Price List &gt; Price changes has the older ones.</div>' : '');
+  }).join('')) + (hist.length > PRM_PAGE ? '<div class="tx-xs tx-m">The newest ' + PRM_PAGE + ' changes are listed. Product Manager &gt; Price changes has the older ones.</div>' : '');
 }
 function prmProductDraw() {
   var cv = document.getElementById('cv-pd'), s = _prm.slots.prod;
@@ -715,7 +715,7 @@ function prmFixedOpen(bid, pid) {
 function prmUnfix(tid, bid, pid) { if (!_need('edit_masters')) return;
   var t = (DB.boms || []).filter(function (x) { return _same(x.id, tid); })[0]; if (!t) return;
   var items = (t.items || []).map(function (i) { return _same(i.bid, bid) && _same(i.pid, pid) && i.fixedRate === true ? Object.assign({}, i, { fixedRate: false }) : i; });
-  function done() { closeMo(); toast(t.n + ' now uses the price from the Price List'); go('pricelist'); }
+  function done() { closeMo(); toast(t.n + ' now uses the price from Product Manager'); go('pricelist'); }
   if (_srv()) return MastersSrv.saveTemplate(t, { n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: items }).then(function (ok) { if (ok) done(); return ok; });
   var old = t.items;
   if (commit(function () { t.items = items; }, function () { t.items = old; }, 'the template')) done();
