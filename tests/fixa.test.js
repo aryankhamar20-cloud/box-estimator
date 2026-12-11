@@ -436,7 +436,7 @@ t('Q2: a quote without a customer asks before it is saved; Add customer keeps it
   eq(E.run('DB.quotes.length'), 0, 'nothing is saved while the question is open');
   E.run('__no()');
   eq(E.run('DB.quotes.length'), 0, 'Add customer does not save');
-  eq(E.run('BLD.step'), 2, 'goes to the builder step that has the Customer box');
+  eq(E.run('BLD.step'), 1, 'goes to the builder step that has the Customer box');
   E.run('saveQuote(); __yes();');
   eq(E.run('DB.quotes.length'), 1, 'Save anyway saves');
   E.run('__msg=""; BLD.title="again"; saveQuote();');

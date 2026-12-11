@@ -270,7 +270,8 @@ t('wizard: step 1 grid classes, tablist for the BOM tabs, labelled fields, date 
   eq(tabs.length, 2);
   eq(tabs.filter(function (b) { return attr(b, 'aria-selected') === 'true'; }).length, 1, 'exactly one selected tab');
   tabs.forEach(function (b) { ok(attr(b, 'tabindex') === '0' || attr(b, 'tabindex') === '-1'); });
-  ['b-qno', 'b-dt', 'b-ttl', 'b-cust', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="form-label" for="' + id + '">') >= 0, 'label for ' + id); });
+  ok(s2.indexOf('id="b-cust"') < 0, 'the customer box is asked once, in step 1');
+  ['b-qno', 'b-dt', 'b-ttl', 'b-proj'].forEach(function (id) { ok(s2.indexOf('<label class="form-label" for="' + id + '">') >= 0, 'label for ' + id); });
   ok(/<input type="date" id="b-dt"[^>]*value="2026-10-14"/.test(s2), 'date input keeps ISO');
   ok(/id="b-dt-fmt"[^>]*>14 Oct 2026</.test(s2), 'date label spells the month (14 Oct 2026), so it cannot be read as day/month or month/day');
 });

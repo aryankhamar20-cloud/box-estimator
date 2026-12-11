@@ -835,7 +835,7 @@ function _emsInit() {
 /* Every wizard text box that sets a BLD field in its own handler (customer, project, site, quote no., date, title, terms, delivery,
    validity) also schedules the draft autosave. One delegated listener: the inline handlers run first (target phase), this runs after
    them at the document, so no template needs an extra call. The unsaved-changes flag comes from the BLD signature (_bldSig). */
-var WIZ_AUTOSAVE_IDS = { 'b-qno':1, 'b-dt':1, 'b-ttl':1, 'b-cust':1, 'b-proj':1, 's3-cust':1, 's3-proj':1, 's3-site':1, 's3-terms':1, 's3-del':1, 's3-val':1 };
+var WIZ_AUTOSAVE_IDS = { 'b-qno':1, 'b-dt':1, 'b-ttl':1, 'b-cust':1, 's1-cust':1, 'b-proj':1, 's3-cust':1, 's3-proj':1, 's3-site':1, 's3-terms':1, 's3-del':1, 's3-val':1 };
 function _wizInputHook(t) {
   if (!t || !t.id || !Object.prototype.hasOwnProperty.call(WIZ_AUTOSAVE_IDS, t.id) || PAGE !== 'build') return false;
   autoSaveSchedule();
@@ -4199,15 +4199,6 @@ function sellCellHtml(r) {
     + '</span>';
 }
 /* Step 2 customer: a search box straight away (pick a name, or New for a new customer) */
-function _custBoxHtml() {
-  var opts = _custActive().slice(0, 500).map(function (c) {
-    var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
-    return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
-  }).join('');
-  return '<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="200" placeholder="Search customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)">' +
-    '<datalist id="b-cust-dl">' + opts + '</datalist>' +
-    '<button type="button" class="btn btn-secondary" aria-label="New customer" onclick="custNewFromWizard()">' + svgIcon('plus', 15) + '<span>New</span></button>';
-}
 /* the margin as shown beside the totals: read only until "Change" is pressed */
 function marginLine(sfx) {      /* sfx: the second copy on the same page (Pricing section) needs its own ids */
   sfx = sfx || '';
@@ -4541,7 +4532,6 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           '<div><div class="bld-lbl"><label class="form-label" for="b-dt">Date</label>'+
             '<span class="field-hint" id="b-dt-fmt" title="The date as it is printed on the quote">'+esc(_fmtDateLong(BLD.date))+'</span></div><input type="date" id="b-dt" value="'+esc(BLD.date)+'" aria-describedby="b-dt-fmt" oninput="BLD.date=this.value;document.getElementById(\'b-dt-fmt\').textContent=_fmtDateLong(this.value)">'+
           '</div>'+
-          '<div class="bld-f-cust"><label class="form-label" for="b-cust">Customer</label><div class="flex ic g2" id="cust-box">'+_custBoxHtml()+'</div></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-ttl">Title</label><input id="b-ttl" maxlength="200" placeholder="Short name for this quote" value="'+esc(BLD.title)+'" oninput="BLD.title=this.value"></div>'+
           '<div class="bld-f-wide"><label class="form-label" for="b-proj">Project</label><input id="b-proj" maxlength="200" placeholder="Project or site name" value="'+esc(BLD.project)+'" oninput="BLD.project=this.value"></div>'+
         '</div>'+
@@ -5545,8 +5535,8 @@ function _saveQuoteCustomer(){
 }
 /* "Add customer": the builder at the step that has the Customer box, the box open for typing, the cursor in it */
 function _bldAddCustomer(){
-  BLD.step = 2; go('build');
-  setTimeout(function(){ try { custEdit(); var i = document.getElementById('b-cust'); if (i && i.focus) i.focus(); } catch (e) {} }, 40);
+  BLD.step = 1; go('build');
+  setTimeout(function(){ try { var i = document.getElementById('s1-cust'); if (i && i.focus) i.focus(); } catch (e) {} }, 40);
 }
 /* A-04: after a save the toast carries Share and Print for the quote that was just saved (Save, then Share is the most common job) */
 function _savedToast(q, msg) {

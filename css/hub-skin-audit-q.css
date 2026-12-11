@@ -30,7 +30,7 @@ body #cnt .sum .sum-row[hidden] { display: none; }
 /* Q6: Title and Project are readable; they take a second line where one line cannot hold them */
 @container bomhdr (min-width: 700px) and (max-width: 859.98px) {
   body #cnt #wz-2 .bld-hdr-grid { flex-wrap: wrap; }
-  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex: 1 1 300px; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex: 1 1 170px; }
 }
 @container bomhdr (min-width: 860px) {
   body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex-basis: 170px; }
@@ -150,6 +150,5 @@ body #cnt table.s3-tbl tbody tr.bom-pick > td:first-child > .flex.wrap { flex-wr
 /* header fields: the room is kept on the field, not the input, so a box never slides over its neighbour; a field that does not fit goes to the next line */
 @container bomhdr (min-width: 700px) {
   body #cnt #wz-2 .bld-hdr-grid { flex-wrap: wrap; }
-  body #cnt #wz-2 .bld-hdr-grid > .bld-f-cust { min-width: 250px; }
   body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide:has(#b-ttl) { min-width: 216px; }
 }
