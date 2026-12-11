@@ -362,8 +362,15 @@
   /* persistCO() in server mode: the browser-only preferences are written at once; on the Settings page the GST rate goes to the server (debounced by the caller) */
   MS.persistCO = function () {
     var ok = writeUi();
+    MS.settingsAnswer = null;                       // resolves true / false when the server has answered (Settings status text)
     if (typeof PAGE === 'string' && PAGE === 'settings' && _adminCan() && ST.settings) {
-      MS.saveSettings().then(function (r) { if (!r.ok) { markFields(r.error); fail(r.error); } });
+      MS.settingsAnswer = MS.saveSettings().then(function (r) {
+        if (r.ok) return true;
+        markFields(r.error);
+        if (r.error && r.error.kind === 'network') tell('Not saved: the server cannot be reached. Check the internet, then change the setting again.', 'error');      /* this page has no Save button */
+        else fail(r.error);
+        return false;
+      });
     }
     return ok;
   };

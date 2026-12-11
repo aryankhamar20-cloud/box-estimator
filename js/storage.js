@@ -747,7 +747,7 @@ function _previewMastersCsv(kind, text, fname) {
       list.slice(0, 200).map(function (x) { return '<tr><td>' + Safe.esc(x.row) + '</td><td>' + Safe.esc(x.msg) + '</td></tr>'; }).join('') +
       (list.length > 200 ? '<tr><td></td><td>... and ' + (list.length - 200) + ' more</td></tr>' : '') + '</tbody></table>';
   }
-  var body = '<div class="alert alert-info">' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup file of the current data is saved first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div>' +
+  var body = '<div class="alert alert-info"><div>' + Safe.esc(fname) + ' - ' + (next ? '<b>' + Safe.esc(summary) + '</b>. Nothing is saved until you press Apply; a backup file of the current data is saved first.' : '<b>Nothing was imported.</b> Fix the problems below and import again - the file is applied completely or not at all.') + '</div></div>' +
     '<div style="max-height:360px;overflow:auto">' + priceNotes() + rowsTable(rep.errors, 'err') + rowsTable(rep.warnings, 'warn') + '</div>';
   openDlg('Import ' + ({ brands: 'Brands', products: 'Products', prices: 'Prices', boms: 'Box templates' })[kind] + ' (CSV)', body, next ? function () { _applyMastersCsvAsk(); } : null, { ok: 'Apply', cancel: next ? 'Cancel' : 'Close', width: '640px' });
 }

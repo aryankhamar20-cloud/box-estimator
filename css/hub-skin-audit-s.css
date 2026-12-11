@@ -1,1 +1,11 @@
 /* UI audit fixes (s) */
+
+/* 1 + 2: the narrow-header rules (hub-skin.css, hub-skin-fixes2.css) size the header BUTTONS only, not the rows of their dropdowns */
+@media screen and (min-width: 768px) {
+  .o_menu_systray > div.o-hide-m .dropdown-menu button { width: 100%; min-width: 0; max-width: none; }
+  .o_menu_systray > div.o-hide-m #help-menu button.dropdown-item { padding-inline: 20px; }     /* same text start as the manual link between them */
+  .o_menu_systray > div:nth-last-child(2) .dropdown-menu button { max-width: none; }
+}
+
+/* 5: the red (destructive) button takes the same place as a primary one: Cancel first, action second */
+.ask-ov .modal-footer .btn.text-danger { order: -1; }

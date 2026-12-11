@@ -171,6 +171,7 @@ function switchCompany(cid) {
   if (!target) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }      // unknown here = not one of this user's companies
   if (target.archived) { toast('That company is archived.', 'warning'); return; }
   if (!_canOpenCompany(cid)) { closeCompanyDropdown(); toast('You do not have access to that company.', 'warning'); return; }
+  if (coAskUnsaved(function(){ switchCompany(cid); })) { closeCompanyDropdown(); return; }
   if (persistDB()===false || persistCO()===false) {
     askConfirm('The current company could not be saved (storage problem). Switch anyway and lose unsaved changes?', {title:'Switch company', okLabel:'Switch anyway', danger:true}, function(){ _switchNow(cid); });
     return;
@@ -260,8 +261,8 @@ function removeCompany(cid) {
   var affected = USERS.filter(function(u){ return (u.companyIds||[]).indexOf(cid)>=0; }).length;
   window._rcId = cid;
   openDlg('Archive company "'+c.name+'"',
-    '<div class="alert alert-info">The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div>'+
-    '<div style="margin-top:12px"><span class="form-label">Type the company name to confirm</span><input id="rc-confirm" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
+    '<div class="alert alert-info"><div>The company is <b>archived, not deleted</b>: its quotes, customers, prices and settings stay stored in this browser and it can be restored. It disappears from the company switcher and is removed from '+affected+' user'+(affected===1?'':'s')+'.</div></div>'+
+    '<div style="margin-top:12px"><span class="form-label">Type the company name to confirm</span><input id="rc-confirm" aria-label="Type the company name to confirm" placeholder="'+esc(c.name)+'" autocomplete="off"></div>',
     function(){
       var cc = COMPANIES.find(function(x){return x.id===window._rcId;}); if (!cc) return;
       if ((document.getElementById('rc-confirm').value||'').trim()!==cc.name.trim()) { toast('The name does not match.','warning'); return; }
@@ -332,6 +333,8 @@ function _wipeSessionMemory() {
   try { ['tbar-flt', 'tbar-acts'].forEach(function (id) { var el = document.getElementById(id); if (el) el.innerHTML = ''; }); _lhOpen = ''; } catch (e) { /* ignore */ }
 }
 function userLogout() {
+  if (coAskUnsaved(function(){ userLogout(); })) return;
+  _coUnsaved = false;                      // signed out: typed Company Profile text is gone with the session
   _stashBuilder();                         // an unsaved estimate stays as a draft; the next user starts clean
   _resetBuilder();
   _draftChecked = false;
@@ -3307,10 +3310,10 @@ function rProfile() {
             pFld('GSTIN','co-gst',CO.gstin,"CO.gstin=this.value",'e.g. 24AAAAA0000A1Z5'))+
 
         _card('Contact details',
-            pFld('Full address *','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
+            pFld('Full address','co-addr',CO.address,"CO.address=this.value",'Street, area',400)+
             pFld('City / location','co-city',CO.city||'','CO.city=this.value','e.g. Ahmedabad')+
             '<div class="gr2 g2">'+
-              pFld('Phone / mobile *','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
+              pFld('Phone / mobile','co-ph',CO.phone,"CO.phone=this.value",'+91 XXXXXXXXXX')+
               pFld('Email','co-em',CO.email,"CO.email=this.value",'info@example.com')+
             '</div>'+
             pFld('Website','co-web',CO.website,"CO.website=this.value",'www.example.com'))+
@@ -3388,6 +3391,12 @@ function _showCoUnsaved() {
   if (el.classList) { el.classList.add('text-primary'); el.classList.remove('text-success'); el.classList.remove('tx-m'); }
 }
 function _coTouched() { _coUnsaved = true; _showCoUnsaved(); }
+/* switching company or signing out with typed, unsaved Company Profile changes: the same Stay / Leave question as a menu move */
+function coAskUnsaved(run) {
+  if (!_coUnsaved || !CURRENT_USER || window._coLeaveOk || typeof askConfirm !== 'function') return false;
+  askConfirm('Your Company Profile changes are not saved yet. Leave this page and lose them?', { title: 'Unsaved Company Profile', okLabel: 'Leave', cancelLabel: 'Stay', focus: 'cancel' }, function () { window._coLeaveOk = true; try { run(); } finally { window._coLeaveOk = false; } });
+  return true;
+}
 function _warnUnsavedProfile() {
   if (_coUnsaved) toast('Company Profile changes are not saved yet. Open Company Profile and click Save profile, or they will be lost.', 7000, 'warning');
   return _coUnsaved;
@@ -3453,7 +3462,7 @@ function syncCOFromForm() {
   Object.keys(m).forEach(function(id){var el=document.getElementById(id);if(el)CO[m[id]]=el.value;});
   if(intervalChanged) applyAutoSaveInterval();
   if(PAGE==='profile') _coTouched();
-  if(PAGE==='settings'){ _setSaveState('Saving…'); clearTimeout(window._setSaveT); window._setSaveT=setTimeout(function(){ _setSaveState(persistCO()===false ? 'Not saved' : 'Saved'); },400); }   // the Settings page has no Save button: settings are saved as you change them
+  if(PAGE==='settings'){ _setSaveState('Saving…'); clearTimeout(window._setSaveT); window._setSaveT=setTimeout(function(){ var ok=persistCO()!==false, sent=_serverMode() && typeof MastersSrv!=='undefined' && MastersSrv.settingsAnswer; if(ok && sent) sent.then(function(s){ _setSaveState(s ? 'Saved' : 'Not saved'); }); else _setSaveState(ok ? 'Saved' : 'Not saved'); },400); }   // the Settings page has no Save button: settings are saved as you change them
 }
 
 function _setSaveState(text) { var s = document.getElementById('set-save'); if (s) s.textContent = text; }
@@ -3567,7 +3576,13 @@ function coHeaderPreview() {
   var pos = CO.logoPos;
   var nameBlock = '<div class="hp-name">'+esc(CO.name)+'</div>' +
     (String(CO.tagline||'').trim() ? '<div class="hp-sub">'+esc(CO.tagline)+'</div>' : '') +
-    (function(){ var parts=[CO.phone,CO.website].filter(function(x){return String(x||'').trim();}).map(function(x){return esc(x);}); return parts.length ? '<div class="hp-sub">'+parts.join(' &nbsp;&middot;&nbsp; ')+'</div>' : ''; })();      /* no lone dot when a part is empty */
+    (function(){                                                       // the same lines as printLetterhead(); no lone dot when a part is empty
+      function line(parts, sep){ parts=parts.filter(function(x){return String(x||'').trim();}); return parts.length ? '<div class="hp-sub">'+parts.join(sep)+'</div>' : ''; }
+      var dot=' &nbsp;&middot;&nbsp; ';
+      return line([CO.address, CO.city && CO.city !== CO.address ? CO.city : '', [CO.state, CO.pin].filter(Boolean).join(' ')].filter(Boolean).map(esc), ', ') +
+        line([CO.phone ? 'Phone: '+esc(CO.phone) : '', CO.email ? esc(CO.email) : '', CO.website ? esc(CO.website) : ''], dot) +
+        line([CO.gstin ? 'GSTIN: '+esc(CO.gstin) : '', CO.pan ? 'PAN: '+esc(CO.pan) : ''], dot);
+    })();
   if (pos === 'right') {
     return '<div class="hp-row hp-between">'+nameBlock+logoHtml+'</div>';
   } else if (pos === 'center') {
