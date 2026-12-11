@@ -152,3 +152,36 @@ body #cnt table.s3-tbl tbody tr.bom-pick > td:first-child > .flex.wrap { flex-wr
   body #cnt #wz-2 .bld-hdr-grid { flex-wrap: wrap; }
   body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide:has(#b-ttl) { min-width: 216px; }
 }
+/* the reset button of a changed cost rate sits inside its box, so no column changes and nothing slides over the next box */
+/* Configure BOM on real rows (changed rate, changed sell price, big amounts): price and buttons stay on one line, nothing slides over the next box */
+body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; column-gap: 2px; white-space: nowrap; max-width: none; }
+body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > span { flex: 0 0 auto; }
+body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > .sell-btn { flex: 0 0 22px; width: 22px; min-width: 22px; padding-inline: 0; }
+body #cnt #wz-2 table.bom-t:has(.sell-btn) thead th.w85 { padding-right: 26px; }
+@container (min-width: 720px) and (max-width: 959.98px) {
+  body #cnt #wz-2 table.bom-t thead th.w22 { width: 20px; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 172px !important; }
+  body:not(.no-info) #cnt #wz-2 table.bom-t thead tr th.w55.tx-r { width: 82px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 42px; }
+  body #cnt #wz-2 table.bom-t thead th.w90 { width: 92px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 68px; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 124px; }
+  body #cnt #wz-2 table.bom-t thead th.mw80 { width: 50px; }
+  body #cnt #wz-2 table.bom-t thead th.w28 { width: 32px; }
+  body #cnt #wz-2 table.bom-t:has([onclick^="resetRowSell"]) thead th.w85 { width: 146px; }
+}
+@container (min-width: 960px) {
+  body #cnt #wz-2 table.bom-t:has([onclick^="resetRowSell"]) thead th.w85 { width: 160px; }
+}
+@container (min-width: 1140px) {
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: 264px !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 236px !important; }
+}
+/* quote titles and product specifications are read in full */
+body #cnt table td:is(.ell, .pl-sp), body #cnt table td.ell > * { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; max-width: none; }
+@container (min-width: 960px) and (max-width: 1139.98px) {
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: 232px !important; }
+}
+body #cnt #wz-2 table.bom-t tbody td .flex:has(> .rate-reset) { position: relative; }
+body #cnt #wz-2 table.bom-t tbody td .flex > .rate-reset { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 20px; min-width: 0; height: 28px; min-height: 0; margin: 0; padding: 0; }
+body #cnt #wz-2 table.bom-t tbody td .flex:has(> .rate-reset) > input.bom-rate-in { flex: 1 1 0; width: 100%; min-width: 0; padding-left: 22px !important; }
