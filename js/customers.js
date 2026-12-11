@@ -362,6 +362,7 @@ function _custErrHtml() {
 }
 /* after every redraw: mark the fields the server (or the checks) refused; a read-only editor disables its inputs */
 function _custAfterRender() {
+  if (typeof _moNameFields === 'function') _moNameFields();
   if (_cwErr && _cwErr.fields) {
     Object.keys(_cwErr.fields).forEach(function (k) {
       var f = _custFieldEl(k), el = f && document.getElementById(f.id);

@@ -387,7 +387,7 @@ function showLoginScreen() {
     +'<div id="login-pin-section" style="display:none">'
     +'<div class="o_auth_field"><label class="form-label" for="login-pin">PIN for <b id="login-pin-name"></b></label>'
     +'<input type="password" id="login-pin" maxlength="8" placeholder="&#8226;&#8226;&#8226;&#8226;" class="form-control" autocomplete="current-password" onkeydown="if(event.keyCode===13)doLogin()">'
-    +'<div id="login-err" class="alert alert-danger" style="display:none">Incorrect PIN.</div></div>'
+    +'<div id="login-err" class="alert alert-danger" role="alert" style="display:none">Incorrect PIN.</div></div>'
     +'<button class="btn btn-primary" onclick="doLogin()">Log in</button>'
     +'</div>'
     +'</div>';
@@ -493,14 +493,14 @@ function selectLoginUser(uid) {
   var ps=document.getElementById('login-pin-section'); var pn=document.getElementById('login-pin-name');
   var pi=document.getElementById('login-pin'); var er=document.getElementById('login-err');
   if(ps) ps.style.display='block'; if(pn) pn.textContent=_loginSelectedUser.name;
-  if(pi){pi.value='';pi.focus();} if(er) er.style.display='none';
+  if(pi){pi.value='';pi.removeAttribute('aria-invalid');pi.focus();} if(er) er.style.display='none';
 }
 function doLogin() {
   if (_serverMode()) return;
   if(!_loginSelectedUser){toast('Select a user first.','warning');return;}
   var pin=(document.getElementById('login-pin')||{}).value||'';
   if(_loginSelectedUser.pin&&pin!==_loginSelectedUser.pin){
-    var er=document.getElementById('login-err'); if(er){er.style.display='block';er.textContent='Incorrect PIN. Try again.';} return;
+    var er=document.getElementById('login-err'); if(er){er.style.display='block';er.textContent='Incorrect PIN. Try again.';} var bad=document.getElementById('login-pin'); if(bad&&bad.setAttribute) bad.setAttribute('aria-invalid','true'); return;
   }
   _completeLogin(_loginSelectedUser);
 }
@@ -1715,6 +1715,19 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', function (e) {
   var t = e.target, own = t && t.closest ? t.closest('details.row-menu') : null, pick = t && t.closest ? t.closest('.menu-item') : null;
   Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open]') || [], function (d) { if (d !== own || pick) d.open = false; });
+  var sm = pick && own && own.closest('table.q-table') ? own.querySelector('summary') : null; if (sm && sm.focus) sm.focus();      // the picked item is gone: the keyboard stays on this row's "..."
+}, true);
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('toggle', function (e) {
+  var d = e.target, p = d && d.open && window.innerWidth >= 768 && d.closest && d.closest('table.q-table') ? d.querySelector('.row-menu-pop') : null; if (!p) return;
+  p.style.cssText = 'position:fixed;overflow-y:auto;';
+  var b = d.firstElementChild.getBoundingClientRect(), h = window.innerHeight, up = h - b.bottom < p.offsetHeight + 12 && b.top > h - b.bottom;
+  p.style.right = Math.max(8, document.documentElement.clientWidth - b.right) + 'px';
+  p.style.top = up ? 'auto' : (b.bottom + 4) + 'px'; p.style.bottom = up ? (h - b.top + 4) + 'px' : 'auto';
+  p.style.maxHeight = ((up ? b.top : h - b.bottom) - 12) + 'px';
+}, true);
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('scroll', function (e) {      // that menu does not move with its row: a scroll closes it
+  if (e.target && e.target.closest && e.target.closest('.row-menu-pop')) return;
+  Array.prototype.forEach.call(document.querySelectorAll('table.q-table details.row-menu[open]') || [], function (d) { d.open = false; });
 }, true);
 /* progress bars are drawn as plain divs: name them for a screen reader (role, 0-100, current value from the bar width) */
 function _decorateBars() {
@@ -3034,6 +3047,17 @@ function initResize() {
 ══════════════════════════════════════════════════════ */
 let _moOk = null;
 let _moTrigger = null;
+/* a visible label that is not a <label for> still names its field (run again by a form that redraws its own body) */
+function _moNameFields() {
+  var mb = document.getElementById('mo-b'), rows = mb && mb.querySelectorAll ? mb.querySelectorAll('.mo-field-row') : [];
+  Array.prototype.forEach.call(rows, function (row) {
+    var lbl = row.querySelector('.mo-field-lbl'); if (!lbl) return;
+    Array.prototype.forEach.call(row.querySelectorAll('input,select,textarea'), function (f) {
+      if (!f.getAttribute('aria-label') && !(f.labels && f.labels.length)) f.setAttribute('aria-label', lbl.textContent.trim());
+    });
+  });
+}
+
 function openMo(a, b, c, d) {
   // Detect 3-arg vs 4-arg call: if d is defined, first arg is id (ignored)
   var title = (d !== undefined) ? b : a;
@@ -3052,13 +3076,7 @@ function openMo(a, b, c, d) {
   if(_moov){_moov.setAttribute('aria-label', title);_moov.removeAttribute('aria-hidden');}
   // body is dialog MARKUP built by the caller (every data value in it already went through esc / Safe.*); title is text (textContent above)
   document.getElementById('mo-b').innerHTML = Safe.raw(body);
-  var rows = document.getElementById('mo-b').querySelectorAll ? document.getElementById('mo-b').querySelectorAll('.mo-field-row') : [];
-  Array.prototype.forEach.call(rows, function (row) {                 // a visible label that is not a <label for> still names its field
-    var lbl = row.querySelector('.mo-field-lbl'); if (!lbl) return;
-    Array.prototype.forEach.call(row.querySelectorAll('input,select,textarea'), function (f) {
-      if (!f.getAttribute('aria-label') && !(f.labels && f.labels.length)) f.setAttribute('aria-label', lbl.textContent.trim());
-    });
-  });
+  _moNameFields();
   document.getElementById('mo').classList.add('on');
   _moOk = ok || null; _moDirty = false; _moWatch();
   var _noBtn = document.querySelector('#mo-f .btn-secondary');
@@ -6191,8 +6209,8 @@ function gSearch(q, filter) {
         results.push({
           type: 'quote', id: q.id,
           title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
-          sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + q.status : '') + ' \u00b7 \u20b9' + fmt(SalesUtils.quotePayable(q)),
-          tag: q.status, tagClass: {draft:'',sent:'text-info',won:'text-success',lost:'text-danger',void:''}[q.status]||'',
+          sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + stLabel(q.status) : '') + ' \u00b7 \u20b9' + fmtm(SalesUtils.quotePayable(q)),
+          tag: q.status ? stLabel(q.status) : '', tagClass: {draft:'',sent:'text-info',won:'text-success',lost:'text-danger',void:''}[q.status]||'',
           icon: 'doc',
           action: function(id){ return function(){ openQuote(id); }; }(q.id)
         });
