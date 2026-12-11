@@ -883,3 +883,8 @@ table.pl-used-t { width: 100%; } table.pl-used-t :is(th, td) { padding: 8px 10px
   body .o-nav > #tbar-wrap.tbar { flex-wrap: nowrap; }
   body #tbar-wrap.tbar > .tbar-flt:has(> .lh-dd.lh-flt):has(> .pl-seg) { flex-wrap: nowrap; }
 }
+/* a small window: Print / PDF keeps its icon only, so the search box stays usable on Product Manager */
+@media (min-width: 768px) and (max-width: 1119.98px) {
+  body #tbar-wrap:has(> .tbar-flt > .pl-seg) > .tbar-acts .btn:has(svg) { font-size: 0; gap: 0; min-width: 40px; padding-inline: 10px; }
+  body #tbar-wrap:has(> .tbar-flt > .pl-seg) > .tbar-acts .btn svg { margin: 0; }
+}
