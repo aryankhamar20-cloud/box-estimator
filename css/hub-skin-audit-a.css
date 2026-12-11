@@ -1,1 +1,62 @@
 /* UI audit fixes (a) */
+
+/* 1. Quotes list: below 1700 px the row buttons are the existing "..." menu (all of them are in it), so nothing starts off screen */
+@media screen and (min-width: 768px) and (max-width: 1699.98px) {
+  #cnt table.q-table .row-acts { display: none; }
+  #cnt table.q-table .row-menu { display: block; }
+  table.q-table th.w270 { width: 76px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.q-table :is(th, td) { padding-inline: 4px; }
+  #cnt table.q-table :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.q-table td.cr-no .badge { display: table; margin: 4px 0 0; }
+  #cnt table.q-table th.w190 { width: 130px !important; }
+  #cnt table.q-table td.cr-cu { min-width: 0; }
+  #cnt table.q-table th.w270 { width: 52px; }
+}
+
+/* 2. Help and Recently viewed: the 36/30 px header-button width is for the icon only, not the items of its popup */
+@media screen and (min-width: 768px) {
+  #app .o_menu_systray > div.o-hide-m .dropdown-menu button.dropdown-item { width: 100%; min-width: 0; padding-inline: 20px; }
+}
+
+/* 3, 4. Product order items: the line number stays whole, Vendor and Note do not overlap, Spec does not break numbers */
+#cnt table.pur-items td.cr-n { white-space: nowrap; overflow-wrap: normal; padding-inline: 8px 4px; }
+#cnt table.pur-items input.pur-vn-in { margin-block: 0; }
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+  #cnt table.pur-items :is(th, td) { padding-inline: 6px; }
+  #cnt table.pur-items input.pur-vn-in { min-width: 96px; }
+  #cnt table.pur-items td.cr-sp { overflow-wrap: break-word; }
+}
+
+/* 5. Quote numbers on one line */
+@media screen and (min-width: 768px) {
+  #cnt table.recent-tbl th.w100 { width: 180px; }
+  #cnt table.recent-tbl td:first-child .mono { white-space: nowrap; }
+  #cnt .pur-card-hdr .pur-c .link-btn { white-space: nowrap; }
+}
+@container (min-width: 740px) and (max-width: 999.98px) {
+  #cnt .pur-card .pur-card-hdr { grid-template-columns: minmax(160px, .8fr) minmax(100px, 1.6fr) 84px minmax(104px, 124px) 88px 96px; }
+}
+
+/* 6. Customers on a small desktop: tighter cell padding, so the pinned Actions column covers no data column */
+@media screen and (min-width: 768px) and (max-width: 1279.98px) {
+  #cnt .o_list_renderer table.cust-table :is(th, td) { padding-inline: 3px; }
+  #cnt .o_list_renderer table.cust-table :is(th, td):first-child { padding-left: 12px; }
+  #cnt .o_list_renderer table.cust-table td.cc-nm { min-width: 122px; }
+}
+
+/* 8. "Won" pill text: 4.8:1 */
+#cnt .st-btn.st-won { color: #1d7a35; }
+
+/* 9. Sign-in subtitle: 4.8:1 */
+#auth-screen .o_auth_sub { color: rgba(73, 80, 87, .8); }
+
+/* 10. Home menu open: the title and search of the page behind it are not shown */
+body.o-home-open #tbar-wrap { visibility: hidden; }
+
+/* 11. Search chips: a gap before the count */
+.gs-chip .gs-cnt { margin-left: 4px; }
+
+/* 12. Delete permanently reads as destructive */
+.btn.btn-secondary.btn-text-danger:not(:disabled) { color: var(--err-text, #c4001a); }
