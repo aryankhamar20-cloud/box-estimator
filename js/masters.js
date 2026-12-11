@@ -1457,7 +1457,7 @@ function kitEdit(id) {
   var k = id ? _kitFind(id) : null; _kitEditId = k ? String(k.id) : '';
   var rows = k ? (k.items || []).map(function (it) { return _kitRowHtml(it.template_id, it.qty); }).join('') : _kitRowHtml('', 1);
   openDlg(k ? 'Edit kit: ' + k.name : 'New kit',
-    '<div class="mo-section"><label class="form-label" for="kit-name">Kit name *</label><input id="kit-name" maxlength="80" placeholder="Kit name" required aria-required="true" value="' + Safe.esc(k ? k.name : '') + '" autocomplete="off">' +
+    '<div class="mo-section"><label class="form-label req" for="kit-name">Kit name</label><input id="kit-name" maxlength="80" placeholder="Kit name" required aria-required="true" value="' + Safe.esc(k ? k.name : '') + '" autocomplete="off">' +
     '<div class="form-label mt3">BOMs and quantity</div><div id="kit-rows" class="flex col g2">' + rows + '</div>' +
     '<div class="mt2"><button type="button" class="btn btn-secondary btn-sm" onclick="kitRowAdd()">' + _ico('plus') + 'Add BOM</button></div></div>',
     function okKit() { kitSave(); }, { width: '640px', ok: 'Save kit' });

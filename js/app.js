@@ -2121,7 +2121,7 @@ var _cbOpen = true;      // the cost breakdown stays closed once the user closes
 function rBreak(rows) {
   if (!rows || !rows.length || !_userCan('view_cost')) return '';
   const cats = {};
-  rows.forEach(r => { const p=gPr(r.pid); const c=p?p.cat:'Other'; cats[c]=(cats[c]||0)+r.tot; });
+  rows.forEach(r => { const p=gPr(r.pid); const c=p?p.cat:'Other'; cats[c]=(cats[c]||0)+r.tot*(r.boxes||1); });
   const tot = Object.values(cats).reduce((a,b)=>a+b,0);
   if (!tot) return '';
   // series colours come from the theme palette (classes chbg-0..5 -> --ch*), so they follow the shared Odoo palette
@@ -3712,7 +3712,7 @@ function calcAllBoms() {
     var L = T.lines[i];
     var rows = (bom.items || []).map(function (it, j) {
       var li = L.items[j];
-      return Object.assign({}, it, { rate: li.unitCost, tot: li.cost, itemMgn: li.markup, unitSell: li.unitSell, sell: li.amount });
+      return Object.assign({}, it, { rate: li.unitCost, tot: li.cost, itemMgn: li.markup, unitSell: li.unitSell, sell: li.amount, boxes: L.qty });
     });
     return { bom: bom, rows: rows, cost: L.cost, unitCost: L.unitCost, unitSell: L.unitSell, sell: L.amount,
              bomQty: L.qty, miss: rows.filter(function (r) { return r.pid && r.rate === 0; }).length };
@@ -4438,6 +4438,9 @@ function focusZeroRate() {
 function _bomStateBadge(miss, n) {
   return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">' + svgIcon('alert', 13) + ' ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">' + svgIcon('check', 13) + ' Ready</span>' : '');
 }
+function s2Row(id,label,cls,on,val){
+  return '<div class="sum-row tx-sm'+(cls?' '+cls:'')+'" id="'+id+'"'+(on?'':' hidden')+'><span class="tx-m">'+label+'</span><span class="sum-v" id="'+id+'-v">'+val+'</span></div>';
+}
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   // If no BOMs yet, show quick-add UI
   if(!BLD.boms||!BLD.boms.length){
@@ -4460,6 +4463,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
   rows = _actSum ? _actSum.rows : [];
   miss = rows.filter(function(r){return r.pid&&r.rate===0;}).length;
   var bomMgn=(bom.margin!==null&&bom.margin!==undefined)?bom.margin:BLD.margin;
+  var ro=(all.totals&&all.totals.roundOff)||0;
   var _bm=_bomMgnInfo(_actSum,bom);
 
   var prodOptsStr='';
@@ -4492,7 +4496,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '</div></td>'+
       '<td class="tx-r"><input type="number" min="0" step="0.01" value="'+(r.pid?Safe.num(iMgn,0):'')+'" id="bmg'+Safe.num(r.id,0)+'" class="bom-mg-in tx-r'+(r.mr!==null&&r.mr!==undefined?' cr':'')+'" aria-label="Margin % of this row" title="Margin % on cost for this product. Empty = the quote margin." onchange="onRowMargin('+Safe.num(r.id,0)+',this.value)"></td>':'')+
       '<td class="mono tx-r text-success bom-sell"'+(_userCan('view_cost')?'>'+sellCellHtml(r):' id="bsell'+Safe.num(r.id,0)+'">\u20b9'+fmtm(r.sell))+'</td>'+
-      '<td><input class="bom-note-in" aria-label="Note, row '+(i+1)+'" value="'+esc(r.note||'')+'" placeholder="Note" onchange="onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
+      '<td><input class="bom-note-in" aria-label="Note, row '+(i+1)+'" value="'+esc(r.note||'')+'" title="'+esc(r.note||'')+'" placeholder="Note" onchange="this.title=this.value;onNote('+Safe.num(r.id,0)+',this.value)"></td>'+
       '<td><button type="button" class="btn btn-secondary btn-sm text-danger" aria-label="Remove row" onclick="delRow('+Safe.num(r.id,0)+')" title="Remove row">'+svgIcon('trash',15)+'</button></td>'+
     '</tr>';
   }).join('');
@@ -4573,7 +4577,11 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
       '<div class="fw6 mb1">Quote Summary'+(BLD.boms.length>1?' ('+BLD.boms.length+' BOMs)':'')+'</div>'+
       (_userCan('view_cost')?'<div class="sum-row"><span class="tx-m tx-sm">Total cost</span><span class="sum-v" id="sc">\u20b9'+fmtm(all.totalCost)+'</span></div>':'')+
       '<div class="sum-row tx-sm"><span class="tx-m">Total Selling (BOMs, before freight and GST)</span><span class="sum-v text-success fw6" id="ss">\u20b9'+fmtm(all.totalSell)+'</span></div>'+
+      s2Row('s2p-fr','+ Freight','',all.fr>0,'\u20b9'+fmtm(all.fr))+
+      s2Row('s2p-oth','+ Other charges','',all.oth>0,'\u20b9'+fmtm(all.oth))+
+      s2Row('s2p-disc','\u2212 Discount','text-danger',all.discAmt>0,'\u2212\u20b9'+fmtm(all.discAmt))+
       '<div class="sum-row tx-sm"><span class="tx-m" id="gst-c-lbl">GST @ '+Safe.num(bldGstRate(),0)+'%</span><span class="sum-v tx-xs" id="sg">'+(BLD.gst?'\u20b9'+fmtm(all.gstAmt):'not added')+'</span></div>'+
+      s2Row('s2p-ro','Round off','',!!ro,(ro>0?'+':'\u2212')+'\u20b9'+fmtm(Math.abs(ro)))+
       '<div class="sum-total"><span>NET PAYABLE</span><span class="sum-v" id="sf">\u20b9'+fmtm(all.final)+'</span></div>'+
             (_userCan('view_cost')?marginLine():'')+
       '<div id="rbreak">'+rBreak(_allRows)+'</div>'+
@@ -5121,6 +5129,10 @@ function updSum() {
   setT('s3-sell', R(T.taxable));
   setT('sg2-l', T.gstEnabled ? '+ GST @ ' + T.gstRate + '%' : 'GST: not added');
   setT('sg2', T.gstEnabled ? R(T.gst) : '—');
+  show('s2p-fr', T.freight > 0); setT('s2p-fr-v', R(T.freight));
+  show('s2p-oth', T.other > 0); setT('s2p-oth-v', R(T.other));
+  show('s2p-disc', T.discount > 0); setT('s2p-disc-v', '−' + R(T.discount));
+  show('s2p-ro', !!T.roundOff); setT('s2p-ro-v', (T.roundOff > 0 ? '+' : '−') + R(Math.abs(T.roundOff || 0)));
   show('s3p-ro', T.roundOff !== 0);
   setT('s3p-ro-v', (T.roundOff > 0 ? '+' : '−') + R(Math.abs(T.roundOff)));
 

@@ -1,1 +1,102 @@
 /* UI audit fixes (q) */
+
+/* Q1: the GST amount is never cut; the box drops to a second line only when it does not fit */
+@container s3chg (min-width: 720px) {
+  body #cnt .card-body:has(> .chg-row) { flex-wrap: wrap; gap: 6px; padding-inline: 10px; }
+  body #cnt .card-body > .chg-row { gap: 6px; }
+  body #cnt .card-body:has(> .chg-row) > .gst-box { min-width: max-content; }
+}
+
+/* Q2: the note box opens leftwards while typing; the columns do not move */
+@media (min-width: 768px) and (max-width: 1599.98px) {
+  body #cnt #wz-2 table.bom-t input.bom-note-in:focus { position: relative; z-index: 5; width: 260px; min-width: 260px; max-width: none; margin-left: calc(100% - 260px); }
+}
+
+/* Q3: a summary row with no amount stays hidden */
+body #cnt .sum .sum-row[hidden] { display: none; }
+
+/* Q4: category names keep clear of the bars */
+@media (min-width: 1200px) {
+  body #cnt .sum .br-r { grid-template-columns: 8px minmax(64px, 1fr) minmax(24px, 70px) auto; }
+}
+
+/* Q5: where the address cannot get a readable box on the same line, it takes its own line */
+@container s3site (min-width: 720px) and (max-width: 819.98px) {
+  body #cnt .card-body:has(#s3-site) { flex-wrap: wrap; }
+  body #cnt .card-body:has(#s3-site) > .mb3 { flex: 1 0 100%; }
+  body #cnt .card-body:has(#s3-site) > .gr3 > :nth-child(1) { flex: 1 1 304px; }
+}
+
+/* Q6: Title and Project are readable; they take a second line where one line cannot hold them */
+@container bomhdr (min-width: 700px) and (max-width: 859.98px) {
+  body #cnt #wz-2 .bld-hdr-grid { flex-wrap: wrap; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex: 1 1 300px; }
+}
+@container bomhdr (min-width: 860px) {
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide { flex-basis: 170px; }
+}
+
+/* Q7: stacked Pricing rows grow with their content */
+@media (max-width: 1199.98px) {
+  body #cnt table.s3-tbl tbody td { height: auto; }
+}
+
+/* Q8: the whole search placeholder */
+body #cnt .s1-search input#tmpl-search { width: 196px; }
+
+/* Q9, Q10: New BOM dialog */
+body #bb-tbody .bb-rate { min-width: 140px; }
+body .bb-table tfoot td.bb-foot-v { color: #0040dd; }
+
+/* Q11: space above "View more" */
+body #cnt .s1-more { margin-top: 8px; }
+
+/* Q14: line table headings on one line; "Sell ₹" ends where the prices end */
+@media (min-width: 768px) and (max-width: 1499.98px) {
+  body #cnt #wz-2 table.bom-t thead tr > th { white-space: nowrap; }
+  body #cnt #wz-2 table.bom-t thead th .o_info_btn { margin-left: 1px; }
+}
+/* the pencil keeps its own track, so every price ends at the same line */
+@container (min-width: 720px) {
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > span { text-align: right; }
+}
+@container (min-width: 880px) {
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-grid; grid-template-columns: auto 28px; column-gap: 2px; justify-items: end; align-items: center; vertical-align: top; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > span { grid-column: 1; grid-row: 1; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > .sell-btn { grid-column: 2; }
+  body #cnt #wz-2 table.bom-t:has(.sell-btn) thead th.w85 { padding-right: 34px; }
+}
+@media (max-width: 1499.98px) {
+  @container (min-width: 960px) {
+    body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 56px; }
+    body #cnt #wz-2 table.bom-t thead th.w90 { width: 106px; }
+    body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 96px; }
+    body #cnt #wz-2 table.bom-t thead th.w85 { width: 130px; }
+  }
+}
+@container (min-width: 880px) and (max-width: 959.98px) {
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 200px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 46px; }
+  body #cnt #wz-2 table.bom-t thead th.w90 { width: 90px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 82px; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 118px; }
+}
+/* a narrow table has no room for the pencil beside the price: it goes under it */
+@container (min-width: 720px) and (max-width: 879.98px) {
+  body #cnt #wz-2 table.bom-t thead th.w22 { width: 20px; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 192px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 42px; }
+  body #cnt #wz-2 table.bom-t thead th.w90 { width: 84px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 77px; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 83px; }
+  body #cnt #wz-2 table.bom-t thead th.mw80 { width: 52px; }
+  body #cnt #wz-2 table.bom-t thead th.w28 { width: 38px; }
+  body #cnt #wz-2 table.bom-t tbody tr > td { padding-inline: 2px; }
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { padding-left: 5px; padding-right: 15px; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > span { flex: 1 0 100%; }
+}
+/* the long product and brand names stay clear of the arrow */
+@container (min-width: 880px) {
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { padding-left: 6px; padding-right: 18px; }
+}

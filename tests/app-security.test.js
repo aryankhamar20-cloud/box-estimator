@@ -921,6 +921,15 @@ t('BOM margin: typing it sets every product of that BOM; a product changed alone
   run('setBomMarginAll(0, 150)'); eq(run('BLD.boms[0].margin'), 30, 'more than 100% is refused');
   run('setBomMarginAll(0, "")'); eq(run('BLD.boms[0].margin'), null, 'empty = the quote margin again');
 });
+t('Cost breakdown: the category rows add up to Total cost with BOM qty 1, 2 and mixed', function () {
+  setUser('admin'); seedCatalogue('X'); seedBld('X', 1);
+  [[1, 1], [2, 2], [1, 3]].forEach(function (q) {
+    run('BLD.boms[0].qty = ' + q[0] + '; BLD.boms[1].qty = ' + q[1]);
+    var html = String(run('rBreak(calcAllBoms().bomSummaries.flatMap(function (b) { return b.rows; }))'));
+    var paise = (html.match(/br-amt">[^<]+/g) || []).reduce(function (s, m) { return s + Math.round(+m.replace(/^[^>]*>/, '').replace(/[^0-9.]/g, '') * 100); }, 0);
+    eq(paise, Math.round(run('calcAllBoms().totalCost') * 100), 'BOM qty ' + q.join(' + '));
+  });
+});
 /* ====================================================================== */
 /* Kits (owner 2026-12-09)                                                 */
 /* ====================================================================== */
