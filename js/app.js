@@ -4054,7 +4054,7 @@ function _custKey(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
 function _custActive() { return (typeof DB !== 'undefined' && Array.isArray(DB.customers) ? DB.customers : []).filter(function(c){ return c && !c.archived && c.name; }); }
 function _custMatches(name) { var k = _custKey(name); return k ? _custActive().filter(function(c){ return _custKey(c.name) === k; }) : []; }
 function _custLinkText() {
-  if (BLD.customerId != null && BLD.customerId !== '') return 'Linked to the customer record.';
+  if (BLD.customerId != null && BLD.customerId !== '') return '';
   if (_custKey(BLD.customer)) return _custMatches(BLD.customer).length > 1 ? 'Several customers have this name: choose one with "+ Quote" on the Customers page.' : 'Not linked to a customer record (name only).';
   return '';
 }

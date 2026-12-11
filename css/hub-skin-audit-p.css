@@ -66,7 +66,7 @@
 .mo-bx .bb-table tfoot td.bb-foot-v { color: var(--odoo-primary-hover); }
 @media screen and (min-width: 768px) {
   /* brand price lines: the brand column is only as wide as a brand needs, the part code gets the room */
-  body #mo .bpr-row .np-bl, body #mo .bpr-head .h-b { flex: 0 0 220px; width: 220px; }
+  body #mo .bpr-row .np-bl, body #mo .bpr-head .h-b { flex: 0 0 min(220px, 26%); width: min(220px, 26%); }
   body #mo .bpr-row input.bpr-code, body #mo .bpr-head .h-c { flex: 1 1 0; }
   /* Master Table: "in N BOMs" sits beside the name box, not tight under it */
   body #cnt table:is(.m-brands, .m-prods) td.mc-nm { white-space: nowrap; }

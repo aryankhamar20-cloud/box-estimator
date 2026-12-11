@@ -124,3 +124,26 @@ body #cnt .s1-more { margin-top: 8px; }
 }
 /* the customer search placeholder is never cut */
 body #cnt #wz-2 .bld-hdr-grid input#b-cust { min-width: 160px; }
+/* money and quantities in Pricing by BOM never break in the middle of a number */
+body #cnt table.s3-tbl tbody td:nth-last-child(-n+3) { white-space: nowrap; }
+/* the BOM name and the quote title are read in full */
+body #cnt #wz-2 .bom-toolbar input.bom-name-in { min-width: 216px; }
+body #cnt #wz-2 .bld-hdr-grid input#b-ttl { min-width: 216px; }
+/* Pricing by BOM: the name column takes what is left, so the money columns are never pushed out */
+body #cnt table.s3-tbl :is(thead th:first-child, tbody td:first-child) { width: auto; min-width: 0; max-width: none; }
+body #cnt table.s3-tbl tbody tr.bom-pick > td:first-child > .flex.wrap { flex-wrap: wrap; white-space: normal; row-gap: 4px; }
+/* beside the summary the whole toolbar, Apply included, stays on one line: the four icons sit on the BOM tab line */
+@container bomside (min-width: 860px) and (max-width: 1139.98px) {
+  body #cnt #wz-2 .bom-tabs { padding-right: 176px; }
+  body #cnt #wz-2 .bom-toolbar { position: relative; flex-wrap: wrap; column-gap: 6px; }
+  body #cnt #wz-2 .bom-toolbar::after { display: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-left { flex: 0 0 auto; column-gap: 6px; }
+  body #cnt #wz-2 .bom-toolbar input.bom-name-in { flex: 0 0 216px; width: 216px; min-width: 216px; max-width: 216px; padding-inline: 7px; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-left > span { white-space: nowrap; flex: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-right { column-gap: 6px; }
+  body #cnt #wz-2 .bom-toolbar .bom-toolbar-right > :not(.bom-icos) { order: 3; flex: none; }
+  body #cnt #wz-2 .bom-toolbar .bom-mg input { width: 64px; min-width: 64px; }
+  body #cnt #wz-2 .bom-toolbar .bom-batch select { width: 132px; min-width: 0; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos { position: absolute; right: 8px; bottom: calc(100% + 4px); margin: 0; flex-wrap: nowrap; gap: 4px; }
+  body #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
+}
