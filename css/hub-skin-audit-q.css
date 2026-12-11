@@ -147,3 +147,9 @@ body #cnt table.s3-tbl tbody tr.bom-pick > td:first-child > .flex.wrap { flex-wr
   body #cnt #wz-2 .bom-toolbar .bom-icos { position: absolute; right: 8px; bottom: calc(100% + 4px); margin: 0; flex-wrap: nowrap; gap: 4px; }
   body #cnt #wz-2 .bom-toolbar .bom-icos .btn { min-width: 36px; width: 36px; padding-inline: 0; }
 }
+/* header fields: the room is kept on the field, not the input, so a box never slides over its neighbour; a field that does not fit goes to the next line */
+@container bomhdr (min-width: 700px) {
+  body #cnt #wz-2 .bld-hdr-grid { flex-wrap: wrap; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-cust { min-width: 250px; }
+  body #cnt #wz-2 .bld-hdr-grid > .bld-f-wide:has(#b-ttl) { min-width: 216px; }
+}
