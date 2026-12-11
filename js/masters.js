@@ -259,7 +259,7 @@ function pmToggleBrands() { pmAllBrands = !pmAllBrands; pmRefresh(); }
 function _pmStatsHtml() {
   var used = _usedPairs(), missing = 0;
   Object.keys(used).forEach(function (k) { if (DB.prices[k] === undefined) missing++; });
-  return missing ? '' : '<span class="badge badge-success">all template items priced</span>';
+  return missing ? '' : '<span class="badge badge-success">All BOM items priced</span>';
 }
 /* the groups [{cat, ps}] that have at least one product after the search / brand / "used but unpriced" filters */
 function _pmGroups(cols, used) {
@@ -779,6 +779,7 @@ function mCardFilter(val) {
     c.style.display = ok ? '' : 'none'; if (ok) shown++;
   });
   var none = document.getElementById('card-none'); if (none) none.style.display = q && !shown ? '' : 'none';
+  var tbl = document.querySelector && document.querySelector('#cnt .m-names'), card = tbl && tbl.closest('.o_card'); if (card) card.style.display = q && !shown ? 'none' : '';   // no empty table under "No matches"
 }
 function mCardClear() { var s = document.getElementById('card-search'); if (s) { s.value = ''; s.focus(); } mCardFilter(''); }
 /* ── Categories ─────────────────────────────────────────────────── */
@@ -1066,7 +1067,7 @@ function _bomListHtml() {
       cost = round2(cost);
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
-      var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></td>' +
+      var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><button type="button" class="bom-chev-btn" id="btr-tg-' + n + '" aria-expanded="false" aria-controls="btr-sub-' + n + '" aria-label="' + Safe.attr('Show lines of ' + t.n) + '"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></button></td>' +   /* the button's click reaches the row's onclick */
         '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
@@ -1107,11 +1108,11 @@ function rMBoms() {
     '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
 function toggleBomRow(idx) {
-  var sub = document.getElementById('btr-sub-' + idx), main = document.getElementById('btr-main-' + idx);
+  var sub = document.getElementById('btr-sub-' + idx), tg = document.getElementById('btr-tg-' + idx);
   if (!sub) return;
   var open = !(sub.className || '').split(' ').some(function (c) { return c === 'open'; });
   sub.className = open ? 'bom-subrow open' : 'bom-subrow';
-  if (main) main.setAttribute('aria-expanded', open ? 'true' : 'false');          // the chevron is drawn by CSS from aria-expanded
+  if (tg) tg.setAttribute('aria-expanded', open ? 'true' : 'false');          // the chevron is drawn by CSS from aria-expanded
 }
 function loadAndBuild(id) { if (!_need('edit_masters')) return; newQuote(false, function () { if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }); }   /* newQuote asks first when the estimate has unsaved changes; the rest runs after it agrees */
 function cloneBom(id) { if (!_need('edit_masters')) return;
@@ -1296,7 +1297,7 @@ function renderBomBuilder() {
         (!it.pid || !it.bid || auto > 0 || isCustom || legacy ? '' : '<span class="bb-note bb-miss">No price for this brand</span>') + '</td>' +
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
-      '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" placeholder="Product Manager" title="' + (isCustom ? 'Fixed rate: it ignores Product Manager. Clear the field (or type 0) to use Product Manager price.' : legacy ? 'Older template price: used only because Product Manager has no price for this brand yet. Type a rate to fix it, or add the price to Product Manager.' : 'From Product Manager. Type a rate only to fix a price that must not follow Product Manager.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
+      '<td><div class="bb-rate-box"><input type="text" inputmode="decimal" aria-label="Rate in rupees" class="bb-rate' + (isCustom ? ' bb-rate-fixed' : '') + '" value="' + Safe.esc(disp || '') + '" title="' + (isCustom ? 'Fixed rate: it ignores Product Manager. Clear the field (or type 0) to use Product Manager price.' : legacy ? 'Older template price: used only because Product Manager has no price for this brand yet. Type a rate to fix it, or add the price to Product Manager.' : 'From Product Manager. Type a rate only to fix a price that must not follow Product Manager.') + '" onchange="tmplSetRate(' + i + ',this.value,this)">' +
         (isCustom ? '<button type="button" class="btn btn-secondary btn-sm" title="Use Product Manager price" aria-label="Use Product Manager price" onclick="tmplResetRate(' + i + ')">' + _ico('refresh') + '</button><span class="bb-note bb-fixed">fixed</span>' : '<span class="bb-note">' + (legacy ? 'template price' : 'Product Manager') + '</span>') + '</div></td>' +
       '<td id="bbt-tot-' + i + '" class="bb-tot"></td>' +
       '<td class="bb-x"><button type="button" class="btn btn-secondary btn-sm text-danger" title="Remove row ' + (i + 1) + '" aria-label="Remove row ' + (i + 1) + '" onclick="tmplRemoveRow(' + i + ')">' + _ico('trash') + '</button></td></tr>';

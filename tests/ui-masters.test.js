@@ -265,7 +265,8 @@ t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM r
   assert.strictEqual(count(/class="o_kpi[^"]*" tabindex="0" role="link"/g, c), 4);
   assert.ok(!/<tr[^>]*onclick[^>]*>/.test(run('rMasters()').replace(/<tr class="bom-row"[^>]*>/g, '')) , 'no other clickable rows without keyboard support');
   run("mTab = 'boms'"); var b = run('rMasters()');
-  assert.ok(/<tr class="bom-row" id="btr-main-0" tabindex="0" role="button" aria-expanded="false" aria-controls="btr-sub-0"/.test(b));
+  assert.ok(/<button type="button" class="bom-chev-btn" id="btr-tg-0" aria-expanded="false" aria-controls="btr-sub-0"/.test(b), 'the open/close control is a real button');
+  assert.ok(!/<tr class="bom-row"[^>]*role="button"/.test(b), 'the row is not a button: it holds a checkbox and buttons');
   var sh = read('js/shell.js'); assert.ok(/getAttribute\('tabindex'\) !== '0' \|\| !t\.hasAttribute\('onclick'\)/.test(sh), 'shell.js has the delegated Enter / Space handler');
 });
 
