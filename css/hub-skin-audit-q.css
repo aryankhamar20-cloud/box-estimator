@@ -82,7 +82,7 @@ body #cnt .s1-more { margin-top: 8px; }
   body #cnt #wz-2 table.bom-t thead th.w85 { width: 118px; }
 }
 /* a narrow table has no room for the pencil beside the price: it goes under it */
-@container (min-width: 720px) and (max-width: 879.98px) {
+@container (min-width: 720px) and (max-width: 819.98px) {
   body #cnt #wz-2 table.bom-t thead th.w22 { width: 20px; }
   body #cnt #wz-2 table.bom-t thead th.mw100 { width: 192px; }
   body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 42px; }
@@ -100,3 +100,27 @@ body #cnt .s1-more { margin-top: 8px; }
 @container (min-width: 880px) {
   body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { padding-left: 6px; padding-right: 18px; }
 }
+/* 820-879px table (summary at the side on a smaller window): price and pencil stay on one line */
+@container (min-width: 820px) and (max-width: 879.98px) {
+  body #cnt #wz-2 table.bom-t thead th.w22 { width: 20px; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 192px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 42px; }
+  body #cnt #wz-2 table.bom-t thead th.w90 { width: 84px; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 74px; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 114px; }
+  body #cnt #wz-2 table.bom-t thead th.mw80 { width: 52px; }
+  body #cnt #wz-2 table.bom-t thead th.w28 { width: 38px; }
+  body #cnt #wz-2 table.bom-t tbody tr > td { padding-inline: 2px; }
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { padding-left: 5px; padding-right: 15px; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box { display: inline-grid; grid-template-columns: auto 28px; column-gap: 2px; justify-items: end; align-items: center; vertical-align: top; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > span { grid-column: 1; grid-row: 1; }
+  body #cnt #wz-2 table.bom-t tbody td.bom-sell .sell-box > .sell-btn { grid-column: 2; }
+  body #cnt #wz-2 table.bom-t:has(.sell-btn) thead th.w85 { padding-right: 32px; }
+}
+/* the Quote Summary stays at the side whenever the page has room for it and the lines */
+#cnt #wz-2 { container: wz2 / inline-size; }
+@media (max-width: 1239.98px) {
+  @container wz2 (min-width: 1030px) { body #cnt #wz-2 .bld-grid-2col { grid-template-columns: minmax(0, 1fr) 240px; column-gap: 12px; } }
+}
+/* the customer search placeholder is never cut */
+body #cnt #wz-2 .bld-hdr-grid input#b-cust { min-width: 160px; }

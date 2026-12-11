@@ -208,7 +208,9 @@ t('role user: builds, previews, saves and views a quote; no cost value is in the
   // the brand dropdown of the builder shows names only, but still groups priced and unpriced brands
   u.run('BLD.step = 2');
   var s2 = u.run('rBuild()');
-  ok(/Has price/.test(s2) && !/₹\d/.test(s2.replace(/NET PAYABLE[\s\S]*$/, '').replace(/<td[^>]*>₹[\d,.]+<\/td>/g, '').replace(/id="s[a-z]*">₹[\d,.]+/g, '')), 'brand options carry no price');
+  // the summary's selling rows (freight, discount, round off) are allowed to show an amount
+  ok(/Has price/.test(s2) && !/₹\d/.test(s2.replace(/NET PAYABLE[\s\S]*$/, '').replace(/<td[^>]*>₹[\d,.]+<\/td>/g, '').replace(/id="s[a-z]*">₹[\d,.]+/g, '').replace(/<span class="sum-v" id="s2p-[a-z]+-v">[+−]?₹[\d,.]+<\/span>/g, '')), 'brand options carry no price');
+  ok(!(s2.match(/<option[\s\S]*?<\/option>/g) || []).some(function (o) { return /₹\s*\d/.test(o); }), 'no option shows an amount to a user');
 });
 function E_payable(E, id) { return E.run("SalesUtils.quotePayable(_byId(DB.quotes, " + JSON.stringify(id) + "))"); }
 function E_keys(o) { return Object.keys(o || {}); }
