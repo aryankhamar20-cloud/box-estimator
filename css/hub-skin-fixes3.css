@@ -866,3 +866,20 @@ table.pl-used-t { width: 100%; } table.pl-used-t :is(th, td) { padding: 8px 10px
   #cnt .card-body:has(> .chg-row) { gap: 8px; padding-inline: 12px; }
   #cnt .card-body > .chg-row { gap: 8px; }
 }
+/* closed kit: the BOM names stop with ... ; opening the kit shows them in full */
+#cnt .s1-box .s1-kits > .s1-kit > .s1-kit-of { flex: 1 1 0; min-width: 0; max-width: 46ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cnt .s1-box .s1-kits > .s1-kit:has(> .s1-kit-tog[aria-expanded="true"]) > .s1-kit-of { max-width: none; white-space: normal; overflow: visible; }
+/* Added to quote: the name box has all four sides, like every other box */
+#cnt .ad-list .ad-row textarea.ad-name:not(:focus) { border-bottom-color: var(--o-border-btn); }
+/* the top bar is one line on every page: the search box gives up width instead of pushing a second row */
+@media (min-width: 768px) {
+  body :is(#tbar-wrap, #tbar-flt) { flex-wrap: nowrap; }
+  body #tbar-flt .lh-flt { flex: 1 1 0; min-width: 96px; }
+  body #tbar-flt .lh-flt input { min-width: 0; text-overflow: ellipsis; }
+  body #tbar-flt .appl-seg { flex: 0 0 auto; }
+  body .o_main_navbar #tbt { white-space: nowrap; }
+}
+@media (min-width: 768px) {
+  body .o-nav > #tbar-wrap.tbar { flex-wrap: nowrap; }
+  body #tbar-wrap.tbar > .tbar-flt:has(> .lh-dd.lh-flt):has(> .pl-seg) { flex-wrap: nowrap; }
+}

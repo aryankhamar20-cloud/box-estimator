@@ -1536,6 +1536,7 @@ function kitsStep1Html() {
     shown.map(function (k) {
       var kopen = !!_s1KitOpen[k.id];
       return '<div class="o_card s1-kit" data-kit="' + Safe.esc(k.id) + '"><button type="button" class="s1-tog s1-kit-tog fw6" data-id="' + Safe.esc(k.id) + '" aria-expanded="' + kopen + '" onclick="s1KitToggle(this.dataset.id)">' + svgIcon('chevron', 14) + '<span>' + Safe.esc(k.name) + '</span></button><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)"><span>Add to quote</span></button>' +
         '<div class="s1-kit-boms"' + (kopen ? '' : ' hidden') + '>' + _s1KitBomsHtml(k) +
         '<div class="s1-kit-add"><button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)"><span>Add to quote</span></button></div></div></div>';
     }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div></div>';

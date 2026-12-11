@@ -1664,7 +1664,7 @@ function go(pg) {
     var _bq = BLD._origId ? _byId(DB.quotes, BLD._origId) : null;
     if (_bq && _tbt) _tbt.textContent = _bq.qno;
     var _slot = document.getElementById('tbar-flt');
-    if (_slot) _slot.innerHTML = Safe.raw('<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: ' + esc(_bq ? stLabel(_bq.status) : 'New') + '</span>');
+    if (_slot) _slot.innerHTML = !_bq ? '' : Safe.raw('<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: ' + esc(stLabel(_bq.status)) + '</span>');
   }
   _osbRestoreFocus();
   if (_lhOpen) _lhSync();
@@ -4171,7 +4171,7 @@ function _custBoxHtml() {
     var lbl = [c.firm, c.city].filter(Boolean).join(' - ');
     return '<option value="' + esc(c.name) + '"' + (lbl ? ' label="' + esc(lbl) + '"' : '') + '></option>';
   }).join('');
-  return '<input id="b-cust" list="b-cust-dl" type="search" autocomplete="off" maxlength="200" placeholder="Search customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)">' +
+  return '<input id="b-cust" list="b-cust-dl" autocomplete="off" maxlength="200" placeholder="Search customer" value="' + esc(BLD.customer) + '" oninput="custTyped(this)">' +
     '<datalist id="b-cust-dl">' + opts + '</datalist>' +
     '<button type="button" class="btn btn-secondary" aria-label="New customer" onclick="custNewFromWizard()">' + svgIcon('plus', 15) + '<span>New</span></button>';
 }
