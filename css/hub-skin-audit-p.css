@@ -1,1 +1,67 @@
 /* UI audit fixes (p) */
+
+@media screen and (min-width: 768px) {
+  /* search box with a filter chip: its parts stay inside the box and never cover the view buttons (the chip and the warning shorten with an ellipsis) */
+  body #tbar-wrap .lh-dd.lh-flt .lh-chips:not(:empty) { flex: 0 1 auto; flex-wrap: nowrap; min-width: 44px; overflow: hidden; }
+  body #tbar-wrap .lh-flt .lh-chips .lh-chip { min-width: 0; }
+  body #tbar-wrap .lh-flt .lh-chips .lh-chip-t { min-width: 0; }
+  body #tbar-wrap .lh-flt:has(.lh-chip) > input.lh-search { flex: 1 1 56px; min-width: 56px; }
+  body #tbar-wrap .lh-flt:has(.lh-chip) > .lh-warnbadge:not([hidden]) { display: block; flex: 0 8 auto; min-width: 48px; }
+  /* Pivot "Done editing" keeps its own width and padding */
+  body #tbar-wrap .btn.lh-done { flex: 0 0 auto; white-space: nowrap; }
+
+  /* Price List: Actions scrolls with the table, it never covers a column */
+  #cnt table.pl-list :is(th:last-child, td.pl-ac) { position: relative; }   /* not static: the hidden "Actions" heading text must stay inside the scrolling card */
+  /* category pills break between words only */
+  #cnt table.pl-list td.pl-ct > * { word-break: keep-all; overflow-wrap: normal; }
+  /* price and unit stay together; the brand count and the cheapest brand's name may wrap */
+  #cnt table.pl-list:not(.pl-brand) td.pl-pr { white-space: normal; }
+  #cnt table.pl-list td.pl-pr .pl-pu, #cnt table.pl-list td.pl-pr .pl-pu * { white-space: nowrap; }
+  #cnt table.pl-list td.pl-pr .pl-cheap, #cnt table.pl-list td.pl-pr .pl-cheap * { white-space: normal; }
+  #cnt table.pl-list td.pl-pr > span[role=img] { display: inline-block; }   /* "(5)" can drop under the price */
+
+  /* filter panel: the (i) sits inside its dropdown row, left of the arrow */
+  body #tbar-wrap .lh-pop .lh-f:has(> .o_info_btn):has(> select) { position: relative; }
+  body #tbar-wrap .lh-pop .lh-f:has(> select) > .o_info_btn { position: absolute; right: 34px; bottom: 10px; margin: 0; }
+  body #tbar-wrap .lh-pop .lh-f:has(> .o_info_btn) > select { padding-right: 60px; }
+
+  /* BOM Manager rows: the open/close button */
+  #cnt table.m-boms .bom-chev-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+  #cnt table.m-boms .bom-chev-btn[aria-expanded="true"] .bom-chev { transform: rotate(90deg); }
+}
+
+/* a window with a filter chip is short of room: Print / PDF keeps its icon only (the same as below 1120px) */
+@media screen and (min-width: 1120px) and (max-width: 1439.98px) {
+  body #tbar-wrap:has(> .tbar-flt > .pl-seg):has(.lh-chip) > .tbar-acts .btn:has(svg) { font-size: 0; gap: 0; min-width: 40px; padding-inline: 10px; }
+  body #tbar-wrap:has(> .tbar-flt > .pl-seg):has(.lh-chip) > .tbar-acts .btn svg { margin: 0; }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1119.98px) {
+  /* small window: "Done editing" takes two lines inside the same button height */
+  body #tbar-wrap .btn.lh-done { white-space: normal; width: 76px; line-height: 16px; padding-block: 0; text-align: center; }
+  body #tbar-wrap:has(.lh-done) .lh-dd.lh-flt { min-width: 72px; }
+  /* small window with a filter chip: tighter spacing, so the warning keeps its count */
+  body #tbar-wrap .lh-flt:has(.lh-chip) { gap: 2px; }
+  body #tbar-wrap .lh-flt:has(.lh-chip) > input.lh-search { flex-basis: 48px; min-width: 48px; }
+  body #tbar-wrap .lh-flt:has(.lh-chip) > .lh-warnbadge:not([hidden]) { min-width: 54px; padding-inline: 4px; }
+  /* BOM Manager: the table fits its card, the action buttons wrap onto a second line and long names wrap */
+  #cnt table.m-boms .bm-nm { min-width: 200px; }
+  #cnt table.m-boms .bom-row td.bm-ac { white-space: normal; width: 1%; min-width: 108px; }
+  #cnt table.m-boms .bom-row td.bm-ac .bm-nq { margin: 0 0 6px; }
+}
+
+/* Price List: price and unit now stay on one line, so the product name wraps a little earlier and the table still fits its card */
+@media screen and (min-width: 1120px) and (max-width: 1359.98px) {
+  #cnt table.pl-list td.pl-nm, #cnt table.pl-list th:nth-child(2) { min-width: 108px; }
+}
+@media screen and (min-width: 1500px) {
+  #cnt table.pl-list :is(th, td):not(:first-child, :last-child) { padding-inline: 6px; }
+}
+
+/* footer counts inside a card keep a gap from its edge */
+#cnt .o_card > .lh-count, #cnt .o_card .lh-count { padding-inline: 12px; }
+
+/* BOM editor: the specification sits under the Product box and shows in full */
+.mo-bx .bb-table .bb-spec { margin-top: 8px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* BOM editor total: the darker blue of its "Total" label */
+.mo-bx .bb-table tfoot td.bb-foot-v { color: var(--odoo-primary-hover); }

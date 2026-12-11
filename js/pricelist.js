@@ -265,8 +265,8 @@ function _plListHtml(list, brand) {
   var fq = _plCanPrm(), mayMark = typeof _userCan !== 'function' || _userCan('edit_masters');
   var rows = shownList.map(function (p, pi) {
     var st = _plStats(p.id, brand), sel = _plSel.has(p.id), id = Safe.esc(p.id), u = Safe.esc(p.unit || 'Nos');
-    var priceCell = brand ? _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span>'
-      : (st ? '₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px" role="img" aria-label="average of ' + Safe.num(st.cnt) + ' brands" title="Average of ' + Safe.num(st.cnt) + ' brands">(' + Safe.num(st.cnt) + ')</span>' : '') + _plCheapLine(p.id) : '<span class="tx-m">—</span>');
+    var priceCell = brand ? '<span class="pl-pu">' + _plInput(brand, p.id, DB.prices[SU.priceKey(brand, p.id)], brandName + ', ' + p.n + ', price per ' + (p.unit || 'Nos')) + ' <span class="tx-xs tx-m">/ ' + u + '</span></span>'
+      : (st ? '<span class="pl-pu">₹' + fmtm(st.avg) + ' <span class="tx-xs tx-m">/ ' + u + '</span></span>' + (st.cnt > 1 ? '<span class="tx-xs tx-m" style="margin-left:4px" role="img" aria-label="average of ' + Safe.num(st.cnt) + ' brands" title="Average of ' + Safe.num(st.cnt) + ' brands">(' + Safe.num(st.cnt) + ')</span>' : '') + _plCheapLine(p.id) : '<span class="tx-m">—</span>');
     var spec = [p.spec, p.size].filter(Boolean).join(' · ');
     return (typeof lhGroupHead === 'function' ? lhGroupHead(p, shownList[pi - 1], (brand ? 9 : 11) + (fq ? 1 : 0), list) : '') + '<tr class="hov' + (sel ? ' hl' : '') + '">' +
       (typeof bulkRowCk === 'function' ? bulkRowCk('pl', p.id, p.n, 'pl-ck') : '') +
