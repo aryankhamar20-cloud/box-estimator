@@ -597,10 +597,19 @@ function _priceCounts() {
   return { b: cb, p: cp };
 }
 
-/* where it is used: the box templates that have this product / brand */
+/* the active kits that hold at least one of these box templates */
+function _kitsWith(boms) {
+  var ids = boms.map(function (t) { return String(t.id); });
+  return _kitList().filter(function (k) { return (k.items || []).some(function (i) { return ids.indexOf(String(i.template_id)) >= 0; }); });
+}
+/* where it is used: the box templates that have this product / brand, and the kits that hold one of them */
 function _usedIn(key, id) {
-  var names = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return String(i[key]) === String(id); }); }).map(function (t) { return t.n; });
-  return names.length ? '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(names.join(', ')) + '"' + _opens('drillUsedIn', id, key) + '>in ' + names.length + ' BOM' + (names.length === 1 ? '' : 's') + '</span>' : '';
+  var boms = (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return String(i[key]) === String(id); }); });
+  if (!boms.length) return '';
+  var kits = _kitsOn() ? _kitsWith(boms) : null, n = boms.length;
+  var tip = boms.map(function (t) { return t.n; }).join(', ') + (kits && kits.length ? ' | Kits: ' + kits.map(function (k) { return k.name; }).join(', ') : '');
+  return '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(tip) + '"' + _opens('drillUsedIn', id, key) + '>in ' + n + ' BOM' + (n === 1 ? '' : 's') +
+    (kits ? ', ' + kits.length + ' kit' + (kits.length === 1 ? '' : 's') : '') + '</span>';
 }
 /* a count that opens the records behind it (rule 17). fn is a function NAME written here; the values travel as escaped data- attributes.
    The element keeps its look; shell.js turns Enter / Space on it into a click. */
@@ -629,15 +638,19 @@ function drillUnitProducts(name) {
   drillList('Products in ' + name, [['Product'], ['Category'], ['Technical Specification']],
     _drillProdRows(DB.products.filter(function (p) { return _same(p.unit, name); }), function (p) { return Safe.esc(p.spec || '—'); }), 'No products use this unit.');
 }
-function _drillTmpls(title, list) {
-  var can = typeof _userCan !== 'function' || _userCan('edit_masters');
-  drillList(title, [['Template'], ['Group'], ['Items', 1]],
-    list.map(function (t) { return { id: t.id, open: can ? 'openBomBuilder' : '', cells: [Safe.esc(t.n), Safe.esc(t.cat || '—'), String((t.items || []).length)] }; }), 'No templates here.');
+function _drillTmpls(title, list, withKits) {
+  var can = typeof _userCan !== 'function' || _userCan('edit_masters'), kit = !!withKits && _kitsOn();
+  drillList(title, [['Template'], ['Group'], ['Items', 1]].concat(kit ? [['Kit']] : []),
+    list.map(function (t) {
+      var cells = [Safe.esc(t.n), Safe.esc(t.cat || '—'), String((t.items || []).length)];
+      if (kit) cells.push(Safe.esc(_kitsWith([t]).map(function (k) { return k.name; }).join(', ') || '—'));
+      return { id: t.id, open: can ? 'openBomBuilder' : '', cells: cells };
+    }), 'No templates here.');
 }
 /* key: 'bid' (brand) or 'pid' (product), as in the template items */
 function drillUsedIn(id, key) {
   var rec = key === 'bid' ? gB(id) : gPr(id);
-  _drillTmpls('Templates using ' + (rec ? rec.n : id), (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return _same(i[key], id); }); }));
+  _drillTmpls('Templates using ' + (rec ? rec.n : id), (DB.boms || []).filter(function (t) { return (t.items || []).some(function (i) { return _same(i[key], id); }); }), true);
 }
 function drillGroupTmpls(name) { _drillTmpls('Templates in ' + name, (DB.boms || []).filter(function (t) { return _same(t.cat, name); })); }
 
