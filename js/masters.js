@@ -1068,7 +1068,7 @@ function _bomListHtml() {
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
       var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><button type="button" class="bom-chev-btn" id="btr-tg-' + n + '" aria-expanded="false" aria-controls="btr-sub-' + n + '" aria-label="' + Safe.attr('Show lines of ' + t.n) + '"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></button></td>' +   /* the button's click reaches the row's onclick */
-        '<td class="bm-nm fw7 tx-sm">' + Safe.esc(t.n) + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
+        '<td class="bm-nm fw7 tx-sm"><span class="bm-n">' + Safe.esc(t.n) + '</span>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +

@@ -82,6 +82,78 @@
 }
 /* "/ Nos (5)" is one piece: the count never breaks inside its brackets */
 body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: inline-block; white-space: nowrap; min-width: max-content; }
-@media screen and (min-width: 1240px) and (max-width: 1359.98px) {
-  body #cnt table.pl-list:not(.pl-brand) thead th:nth-child(4), body #cnt table.pl-list:not(.pl-brand) td.pl-sp { width: 134px; min-width: 134px; max-width: 134px; }
+
+/* one line per row (owner 2026-12-14). The tiers follow the width of the table's own card, so the side menu open or closed counts. */
+@media screen and (min-width: 768px) {
+  #cnt .rt-wrap:has(> table.pl-list) { container: pllist / inline-size; }
+  /* the unit is already beside the price ("/ Nos"): no second Unit column */
+  body #cnt table.pl-list:has(td.pl-ck) :is(thead th:nth-child(5), td.pl-un), body #cnt table.pl-list:not(:has(td.pl-ck)) :is(thead th:nth-child(4), td.pl-un) { display: none; }
+  #cnt .o_card:has(> table.m-boms) { container: bomlist / inline-size; }
+  #cnt .o_card:has(> table.m-kits) { container: kitlist / inline-size; }
+}
+/* the brand count is the Coverage column: it is not repeated beside the price */
+@media screen and (min-width: 768px) {
+  body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: none; }
+}
+/* up to a full-HD window with the menu open: headings may take two lines and cells sit closer, so that the row cells get the width */
+@container pllist (max-width: 1799.98px) {
+  body #cnt table.pl-list :is(th, td):not(:first-child, :last-child) { padding-inline: 4px; }
+  body #cnt table.pl-list thead th, body #cnt table.pl-list thead th .th-sort { white-space: normal; }
+  body #cnt table.pl-list :is(td.pl-ac, td.pl-ac *) { gap: 0; margin-inline: 0; }
+  body #cnt table.pl-list td.pl-ac .btn { padding-inline: 0; min-width: 34px; width: 34px; }
+}
+/* narrow card: the specification may be a little narrower, so the table fits without a sideways scroll */
+@container pllist (max-width: 1199.98px) {
+  body #cnt table.pl-list td.pl-sp { min-width: 134px; }
+}
+@container pllist (max-width: 1099.98px) {
+  body #cnt table.pl-list :is(th, td):not(:first-child, :last-child) { padding-inline: 3px; }
+}
+@container pllist (min-width: 1000px) {
+  body #cnt table.pl-list td.pl-ct, body #cnt table.pl-list td.pl-ct * { white-space: nowrap; max-width: none; }
+}
+/* laptop with room: name, category, Used in and Frequent on one line; the specification takes the rest and wraps only when it must */
+@container pllist (min-width: 1200px) {
+  body #cnt table.pl-list :is(td.pl-fq, td.pl-cv, td.pl-ac) { white-space: nowrap; }
+  body #cnt table.pl-list td.pl-nm { min-width: 214px; }
+  body #cnt table.pl-list button.pl-used { flex-direction: row; align-items: center; column-gap: 8px; }
+  body #cnt table.pl-list td.pl-fq .prm-fqb { white-space: nowrap; }
+  body #cnt table.pl-list td.pl-sp { min-width: 150px; }
+}
+/* up to full HD the other columns take only what their cells need */
+@container pllist (min-width: 1200px) and (max-width: 1599.98px) {
+  body #cnt table.pl-list thead th { width: 1px; }
+  body #cnt table.pl-list thead th:has(.th-sort[data-col="cat"]) + th { width: auto; }
+  body #cnt table.pl-list td.pl-pr { min-width: 126px; }
+}
+/* full-HD card: name and number, price and its cheapest brand sit side by side, so the whole row is one line */
+@container pllist (min-width: 1600px) {
+  body #cnt table.pl-list td.pl-nm { white-space: nowrap; }
+  body #cnt table.pl-list td.pl-nm .pl-no { display: inline; margin-left: 8px; }
+  body #cnt table.pl-list td.pl-pr { min-width: 256px; }
+  body #cnt table.pl-list td.pl-pr .pl-cheap { display: inline; margin: 0 0 0 8px; }
+}
+
+/* BOM Manager: the name stays whole (tags wrap after it) and the specs get a line's width */
+@container bomlist (min-width: 1200px) {
+  body #cnt table.m-boms .bm-n { white-space: nowrap; }
+}
+@container bomlist (min-width: 1270px) {
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 380px; }
+}
+@container bomlist (min-width: 1420px) {
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 440px; }
+}
+/* full-HD: name and tags on one line */
+@container bomlist (min-width: 1600px) {
+  body #cnt table.m-boms .bom-row td.bm-nm { min-width: 540px; }
+}
+/* Kit Manager: the kit name stays on one line, the list of BOMs takes the rest */
+@container kitlist (min-width: 1000px) {
+  body #cnt table.m-kits td.km-nm { min-width: 320px; }
+}
+/* Pivot and Matrix: a wider product column on a laptop, so name and unit stay on one line */
+@media screen and (min-width: 1440px) {
+  body #cnt table.pl-pivot th.pl-pvn { width: 340px; min-width: 340px; max-width: 340px; }
+  body #cnt table.pm-table :is(.pm-prodh, .pm-prodc) { width: 340px; min-width: 340px; }
 }
