@@ -185,3 +185,96 @@ body #cnt table td:is(.ell, .pl-sp), body #cnt table td.ell > * { white-space: n
 body #cnt #wz-2 table.bom-t tbody td .flex:has(> .rate-reset) { position: relative; }
 body #cnt #wz-2 table.bom-t tbody td .flex > .rate-reset { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 20px; min-width: 0; height: 28px; min-height: 0; margin: 0; padding: 0; }
 body #cnt #wz-2 table.bom-t tbody td .flex:has(> .rate-reset) > input.bom-rate-in { flex: 1 1 0; width: 100%; min-width: 0; padding-left: 22px !important; }
+
+/* ---- one line per row: the spare width goes to the text that was wrapping or cut ---- */
+/* a product or brand name longer than its box takes a second line inside the box; it is never cut (the drop-down list is unchanged) */
+@supports (appearance: base-select) {
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { appearance: base-select; display: flex; align-items: center; height: auto !important; min-height: 36px !important; max-height: none; padding-block: 2px; line-height: 1.3; white-space: normal; overflow-wrap: break-word; text-align: left; }
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox])::picker-icon { display: none; }
+}
+/* a changed cost rate or sell price gets the room for its buttons */
+body #cnt #wz-2 table.bom-t tbody td .flex:has(> .rate-reset) > input.bom-rate-in { padding-right: 2px !important; }
+/* the specification uses the empty space under Brand and Qty */
+@container (min-width: 720px) and (max-width: 1299.98px) {
+  body #cnt #wz-2 table.bom-t tbody td .bom-spec { width: calc(100% + 168px) !important; position: relative; z-index: 1; }
+}
+@container (min-width: 720px) and (max-width: 859.98px) {
+  /* a long brand may take two lines here: the specification starts below it */
+  body #cnt #wz-2 table.bom-t tbody tr:has(option[data-long]:checked) .bom-spec { margin-top: 22px; }
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: auto !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 172px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 124px !important; }
+  body #cnt #wz-2 table.bom-t:has([onclick^="resetRowSell"]) thead th.w85 { width: 152px !important; }
+  body #cnt #wz-2 table.bom-t:has(.rate-reset) thead th.w90 { width: 106px !important; }
+}
+@container (min-width: 860px) and (max-width: 959.98px) {
+  body #cnt #wz-2 table.bom-t thead th.w22 { width: 20px !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: auto !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 198px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 42px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w90 { width: 92px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 124px !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw80 { width: 50px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w28 { width: 32px !important; }
+  body #cnt #wz-2 table.bom-t tbody tr > td { padding-inline: 2px; }
+  body #cnt #wz-2 table.bom-t tbody td select:not([type=checkbox]) { padding-left: 5px !important; padding-right: 15px !important; }
+  body #cnt #wz-2 table.bom-t:has([onclick^="resetRowSell"]) thead th.w85 { width: 152px !important; }
+  body #cnt #wz-2 table.bom-t:has(.rate-reset) thead th.w90 { width: 106px !important; }
+}
+@container (min-width: 720px) and (max-width: 959.98px) {
+  /* "Margin %" takes two heading lines, so the column gives its room to Product */
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-r { width: 68px !important; white-space: normal !important; }
+  body #cnt #wz-2 table.bom-t tbody td input.bom-note-in { padding-inline: 4px !important; }
+}
+@container (min-width: 960px) {
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: 252px !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw100 { width: 204px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w55.tx-c { width: 60px !important; }
+  body #cnt #wz-2 table.bom-t thead th.w85 { width: 130px !important; }
+  body #cnt #wz-2 table.bom-t thead th.mw80 { width: auto !important; }
+  body #cnt #wz-2 table.bom-t thead th.w28 { width: 44px !important; }
+  body #cnt #wz-2 table.bom-t:has([onclick^="resetRowSell"]) thead th.w85 { width: 160px !important; }
+  body #cnt #wz-2 table.bom-t:has(.rate-reset) thead th.w90 { width: 112px !important; }
+}
+@container (min-width: 960px) and (max-width: 1299.98px) {
+  body #cnt #wz-2 table.bom-t tbody td .bom-spec { width: calc(100% + 196px) !important; }
+}
+/* wide: product and specification side by side, the whole row on one line */
+@container (min-width: 1300px) {
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: 540px !important; }
+  body #cnt #wz-2 table.bom-t tbody tr > td { height: auto; }
+  body #cnt #wz-2 table.bom-t tbody td select.bom-sel-prod { display: inline-flex; width: 260px !important; vertical-align: middle; }
+  body #cnt #wz-2 table.bom-t tbody td .bom-spec { display: inline-block; width: calc(100% - 268px) !important; margin: 0 0 0 8px; padding: 0; vertical-align: middle; }
+}
+
+@container (min-width: 1480px) {
+  body #cnt #wz-2 table.bom-t thead th.mw155 { width: 640px !important; }
+}
+
+/* Step 1, BOM list: the specification runs on under the cost, so it stays on one line; wide: name and specification side by side */
+@media (min-width: 768px) {
+  @container (min-width: 661px) and (max-width: 1079.98px) {
+    body #cnt .s1-grid .s1-box .tc-list > .tc { grid-template-areas: "cat name cost act" "cat spec spec act"; }
+  }
+  @container (min-width: 1080px) {
+    body #cnt .s1-grid .s1-box .tc-list > .tc { grid-template-columns: 56px 270px minmax(0, 1fr) auto auto; grid-template-areas: "cat name spec cost act"; }
+  }
+}
+
+/* Pricing by BOM: the name on one line, the badge and Cost breakdown beside or below it */
+@media (min-width: 1200px) and (max-width: 1599.98px) {
+  body #cnt #wz-3 table.s3-tbl :is(th, td):not(:first-child) { padding-inline: 5px; }
+}
+@media (min-width: 1200px) {
+  body #cnt #wz-3 table.s3-tbl thead th:first-child { width: 100%; }
+  body #cnt #wz-3 table.s3-tbl thead th { white-space: nowrap; }
+}
+body #cnt #wz-3 table.s3-tbl :is(th, td):last-child { padding-right: 10px; }
+
+/* Review and saved quote: name and details share a line where both fit */
+body #cnt table.s4-tbl td > div.fw6:has(+ div.tx-m), body #cnt table.s4-tbl td > div.fw6 + div.tx-m { display: inline-block; vertical-align: baseline; margin-right: 12px; }
+body table.qv-boms td > div { display: inline-block; vertical-align: baseline; margin-right: 12px; }
+/* a three-figure average margin is read in full */
+body #cnt #wz-2 .bom-toolbar input#s2-bom-mk { padding-inline: 4px; }
+/* Step 1, kit rows: the kit name and its BOMs are never cut; they wrap only when one line cannot hold them */
+body #cnt .s1-kit > :is(.fw6, .s1-kit-of) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }

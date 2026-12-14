@@ -4472,7 +4472,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     // Build brand opts with price-awareness
     var pricedB=ab.filter(function(b){return _hasPrice(b.id,r.pid);});
     var otherB=ab.filter(function(b){return !_hasPrice(b.id,r.pid);});
-    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(r.bid?'':'<option value="" selected>Select brand</option>')+(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+'>'+esc(b.n)+_brandPriceTxt(b.id,r.pid)+'</option>';}).join('')+'</optgroup>':'')+
+    var _dBid=(r.bid&&!ab.some(function(b){return b.id===r.bid;}))?r.bid:null;var _dBOpt='';if(_dBid){var _dBObj=gB(_dBid);_dBOpt='<optgroup label="Disabled"><option value="'+esc(_dBid)+'" selected class="opt-dim">'+((_dBObj)?esc(_dBObj.n):esc(_dBid))+'</option></optgroup>';}var brandOpts=(r.bid?'':'<option value="" selected>Select brand</option>')+(pricedB.length?'<optgroup label="\Has price">'+pricedB.map(function(b){var pt=_brandPriceTxt(b.id,r.pid);return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+(String(b.n+pt).length>19?' data-long':'')+'>'+esc(b.n)+pt+'</option>';}).join('')+'</optgroup>':'')+
       (otherB.length?'<optgroup label="No price">'+otherB.map(function(b){return '<option value="'+esc(b.id)+'"'+(r.bid===b.id?' selected':'')+' class="opt-dim">'+esc(b.n)+'</option>';}).join('')+'</optgroup>':'');
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
@@ -5374,7 +5374,7 @@ function _quoteViewHtml(q) {
       '<td class="td-num fw6">₹'+fmtm(L.amount)+'</td>'+
       (viewCost?'<td class="td-num text-primary">'+Safe.num(Math.round(L.markup*100)/100,0)+'%</td>':'')+'</tr>';
   }).join('');
-  h += '<div class="fw6 mb2">BOMs in this quote</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
+  h += '<div class="fw6 mb2">BOMs in this quote</div><div class="tbl-scroll mb4"><table class="mod-table o_list_table qv-boms"><thead><tr><th scope="col" class="td-c">#</th><th scope="col">BOM</th><th scope="col" class="td-c">Qty</th>'+
     '<th scope="col" class="td-num">Unit price ₹</th><th scope="col" class="td-num">Amount ₹</th>'+(viewCost?'<th scope="col" class="td-num">Margin</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   // totals chain from the snapshot
   var tr = function(label, val, cls) { return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(label)+'</td><td class="td-num">'+esc(val)+'</td></tr>'; };
