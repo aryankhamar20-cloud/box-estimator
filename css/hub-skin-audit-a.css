@@ -1,7 +1,7 @@
 /* UI audit fixes (a) */
 
-/* 1. Quotes list: below 1700 px the row buttons are the existing "..." menu (all of them are in it), so nothing starts off screen */
-@media screen and (min-width: 768px) and (max-width: 1699.98px) {
+/* 1. Quotes list: below 2100 px the row buttons are the existing "..." menu (all of them are in it), so nothing starts off screen */
+@media screen and (min-width: 768px) and (max-width: 2099.98px) {
   #cnt table.q-table .row-acts { display: none; }
   #cnt table.q-table .row-menu { display: block; }
   table.q-table th.w270 { width: 76px; }
@@ -60,3 +60,74 @@ body.o-home-open #tbar-wrap { visibility: hidden; }
 
 /* 12. Delete permanently reads as destructive */
 .btn.btn-secondary.btn-text-danger:not(:disabled) { color: var(--err-text, #c4001a); }
+
+/* 13. One line per row. Each part (name, firm, type) is its own inline box: side by side where the column has room, stacked where it has not; never cut. */
+@media screen and (min-width: 768px) {
+  /* Quotes: the customer column takes the width its text needs; a long title wraps instead of ending in "..." */
+  #cnt table.q-table th.w190, #cnt table.q-table th.cr-ti { width: auto !important; }
+  #cnt table.q-table td.cr-cu > .ell { display: block; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+  #cnt table.q-table td.cr-cu > .ell:empty { display: none; }
+  #cnt table.q-table td.cr-ti { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+  /* Dashboard: recent quotes */
+  #cnt table.recent-tbl td:nth-child(2) > div { display: inline-block; vertical-align: baseline; margin-right: 12px; }
+  #cnt table.recent-tbl td:nth-child(3) { white-space: nowrap; }
+  #cnt table.recent-tbl thead th:nth-child(3) { width: 160px; }
+  /* Customers */
+  #cnt table.cust-table td.cc-nm > div { display: inline-block; vertical-align: middle; margin: 0 10px 0 0 !important; }
+  #cnt table.cust-table td.cc-nm > div:empty { display: none; }
+  /* Companies: name and tagline */
+  #cnt .company-card > div:not([class]) > div { display: inline-block; vertical-align: baseline; margin-right: 12px; }
+  /* Product order card: customer and firm side by side where they fit */
+  #cnt .pur-card-hdr .pur-c-cust { flex-flow: row wrap; align-content: flex-start; align-items: center; column-gap: 12px; }
+  #cnt .pur-card-hdr .pur-c-cust > .pur-l { flex: 0 0 100%; }
+}
+@media screen and (min-width: 1280px) {
+  #cnt table.q-table td.cr-cu { min-width: 240px; }
+  #cnt table.cust-table td.cc-nm { min-width: 348px; }
+  #cnt table.cust-table td.cc-ct { min-width: 130px; }
+}
+@media screen and (min-width: 1340px) { #cnt table.q-table td.cr-cu { min-width: 274px; } }
+@media screen and (min-width: 1700px) {
+  #cnt table.q-table td.cr-cu > .ell { display: inline-block; vertical-align: baseline; margin-right: 12px; }
+  #cnt table.cust-table td.cc-ct { white-space: nowrap; }
+}
+/* below that, name over firm and tighter cells: the title gets the room. Below 1500 px the PO chip goes under the number */
+@media screen and (min-width: 768px) and (max-width: 1699.98px) {
+  #cnt table.q-table :is(th, td) { padding-inline: 4px; }
+  #cnt table.q-table :is(th, td):first-child { padding-left: 12px; }
+}
+@media screen and (min-width: 1200px) and (max-width: 1499.98px) { #cnt table.q-table td.cr-no .badge { display: table; margin: 2px 0 0; } }
+/* Customers below 1500 px: the row buttons are the existing "..." menu, so the text columns get their width */
+@media screen and (min-width: 768px) and (max-width: 1499.98px) {
+  #cnt table.cust-table .row-acts { display: none; }
+  #cnt table.cust-table .row-menu { display: block; }
+  #cnt table.cust-table .row-menu-pop { position: fixed; left: auto; right: 16px; top: auto; bottom: 16px; max-height: 70vh; overflow-y: auto; z-index: 2000; }
+}
+@media screen and (min-width: 768px) and (max-width: 1699.98px) {
+  #cnt .o_list_renderer table.cust-table :is(th, td) { padding-inline: 6px; }
+  #cnt .o_list_renderer table.cust-table :is(th, td):first-child { padding-left: 12px; }
+  #cnt table.cust-table td.cc-nm > div { margin-right: 8px !important; }
+}
+@media screen and (min-width: 768px) and (max-width: 1339.98px) { #cnt .o_list_renderer table.cust-table :is(th, td):not(:first-child) { padding-inline: 4px; } }
+@media screen and (min-width: 1500px) and (max-width: 1699.98px) {
+  #cnt table.cust-table td.cc-nm { min-width: 354px; }
+  #cnt table.cust-table td.cc-ct { min-width: 154px; }
+  #cnt .o_list_renderer table.cust-table :is(th, td):not(:first-child) { padding-inline: 5px; }
+}
+@media screen and (min-width: 768px) {
+  @container (min-width: 1250px) {
+    #cnt .pur-card table.pur-items .pur-name { width: 300px; }
+  }
+  @container (min-width: 1600px) {
+    #cnt .pur-card .pur-card-hdr .pur-c:first-child { flex-flow: row wrap; align-content: flex-start; align-items: center; column-gap: 10px; }
+    #cnt .pur-card .pur-card-hdr .pur-c:first-child > .pur-l { flex: 0 0 100%; }
+    #cnt .pur-card table.pur-items .pur-name { width: 400px; }
+  }
+  @container (min-width: 1100px) and (max-width: 1249.98px) {
+    #cnt .pur-card table.pur-items .pur-name { width: 230px; }
+  }
+  @container (max-width: 1249.98px) {
+    #cnt .pur-card table.pur-items :is(th, td) { padding-inline: 4px; }
+    #cnt .pur-card table.pur-items :is(th, td):first-child { padding-left: 12px; }
+  }
+}
