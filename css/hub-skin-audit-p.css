@@ -135,20 +135,22 @@ body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: inli
 @container bomlist (min-width: 1200px) {
   body #cnt table.m-boms .bm-n { white-space: nowrap; }
 }
+/* each step adds up to less than the card, so the table never scrolls sideways */
 @container bomlist (min-width: 1270px) {
-  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 380px; }
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 260px; }
 }
-@container bomlist (min-width: 1420px) {
-  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 440px; }
-}
-@container bomlist (min-width: 1380px) {
-  body #cnt table.m-boms .bom-row td.bm-nm { min-width: 478px; }
+@container bomlist (min-width: 1430px) {
+  body #cnt table.m-boms .bom-row td.bm-nm { min-width: 390px; }
   body #cnt table.m-boms .bom-row td:is(.bm-nm, .bm-sp) { padding-inline: 8px; }
-  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 320px; }
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 300px; }
 }
-/* full-HD: name and tags on one line */
 @container bomlist (min-width: 1600px) {
+  body #cnt table.m-boms .bom-row td.bm-nm { min-width: 440px; }
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 340px; }
+}
+@container bomlist (min-width: 1720px) {
   body #cnt table.m-boms .bom-row td.bm-nm { min-width: 540px; }
+  body #cnt table.m-boms .bom-row td.bm-sp { min-width: 440px; }
 }
 /* Kit Manager: the kit name stays on one line, the list of BOMs takes the rest */
 @container kitlist (min-width: 1000px) {
