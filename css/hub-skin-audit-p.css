@@ -86,14 +86,8 @@ body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: inli
 /* one line per row (owner 2026-12-14). The tiers follow the width of the table's own card, so the side menu open or closed counts. */
 @media screen and (min-width: 768px) {
   #cnt .rt-wrap:has(> table.pl-list) { container: pllist / inline-size; }
-  /* the unit is already beside the price ("/ Nos"): no second Unit column */
-  body #cnt table.pl-list:has(td.pl-ck) :is(thead th:nth-child(5), td.pl-un), body #cnt table.pl-list:not(:has(td.pl-ck)) :is(thead th:nth-child(4), td.pl-un) { display: none; }
   #cnt .o_card:has(> table.m-boms) { container: bomlist / inline-size; }
   #cnt .o_card:has(> table.m-kits) { container: kitlist / inline-size; }
-}
-/* the brand count is the Coverage column: it is not repeated beside the price */
-@media screen and (min-width: 768px) {
-  body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: none; }
 }
 /* up to a full-HD window with the menu open: headings may take two lines and cells sit closer, so that the row cells get the width */
 @container pllist (max-width: 1799.98px) {
@@ -127,10 +121,13 @@ body #cnt table.pl-list:not(.pl-brand) td.pl-pr > span[role=img] { display: inli
   body #cnt table.pl-list td.pl-pr { min-width: 126px; }
 }
 /* full-HD card: name and number, price and its cheapest brand sit side by side, so the whole row is one line */
-@container pllist (min-width: 1600px) {
+@container pllist (min-width: 1380px) {
   body #cnt table.pl-list td.pl-nm { white-space: nowrap; }
   body #cnt table.pl-list td.pl-nm .pl-no { display: inline; margin-left: 8px; }
-  body #cnt table.pl-list td.pl-pr { min-width: 256px; }
+  body #cnt table.pl-list td.pl-pr { min-width: 172px; }
+  body #cnt table.pl-list tbody tr > td.pl-pr, body #cnt table.pl-list tbody tr > td.pl-pr * { white-space: nowrap; }
+  /* "/ Nos" is the Unit column and "(6)" is the Coverage column: not repeated here, so the price and its cheapest brand share the line */
+  body #cnt table.pl-list:not(.pl-brand) td.pl-pr :is(.pl-pu > .tx-xs, span[role=img]) { display: none; }
   body #cnt table.pl-list td.pl-pr .pl-cheap { display: inline; margin: 0 0 0 8px; }
 }
 
