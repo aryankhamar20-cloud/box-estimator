@@ -131,3 +131,7 @@ body.o-home-open #tbar-wrap { visibility: hidden; }
     #cnt .pur-card table.pur-items :is(th, td):first-child { padding-left: 12px; }
   }
 }
+/* the company name in the top bar is read in full (live names are long) */
+@media (min-width: 1200px) {
+  body .hd-company-chip #hd-company-name { max-width: 260px; }
+}
