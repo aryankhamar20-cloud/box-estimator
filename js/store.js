@@ -358,7 +358,7 @@
       setBusy(-1);
       if (e instanceof SupersededError) throw e;
       if (mine && epoch0 !== epoch) throw new SupersededError();       /* also its error: our own switch makes the old company's request "stale" (409) - not a stale tab */
-      if (e.status === 401 && !o.noAuthEvent) { S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
+      if (e.status === 401 && !o.noAuthEvent) { noteHub(e.body); S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
       else if (e.kind === 'mustchange') {
         e.toasted = true;                                  /* no red toast: the blocking dialog says it */
         if (S.session) S.session.mustChange = true;
@@ -723,7 +723,7 @@
   S.logout = function () {
     var mine = S.session;
     var done = function () { if (S.session === mine) { S.session = null; S.boot = null; epoch++; } };      /* a new sign-in that already happened is not wiped */
-    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) { noteHub(r && r.data); done(); }, done);
+    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) { noteHub(r && r.data); done(); }, function (e) { noteHub(e && e.body); done(); });
   };
   S.me = function () {
     return request('GET', 'auth/me', { noAuthEvent: true, noCompany: true, quiet: true, noShare: true }).then(function (r) {

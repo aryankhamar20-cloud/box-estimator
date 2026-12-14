@@ -407,6 +407,31 @@ t('company switch: the server accepts first, then the screen follows; the last u
     });
   });
 });
+/* The live server names the Hub mode only in its 401 and sign-out answers, so a page opened while signed in has not heard it yet. */
+function hubAnswers(E) {
+  E.run('(function (wrap) { __fetch = wrap(__fetch); })')(function (real) {
+    return function (u, o) {
+      return real(u, o).then(function (r) {
+        if (r.status !== 401 && !/auth\/logout/.test(String(u))) return r;
+        return r.text().then(function (x) { var b = JSON.parse(x || '{}'); b.hub = { mode: 'both', legacy_form: true }; return new Response(JSON.stringify(b), { status: r.status, headers: { 'Content-Type': 'application/json' } }); });
+      });
+    };
+  });
+  E.server(); E.run('wireServerSession()');
+}
+['session expiry', 'sign out'].forEach(function (how) {
+  t('Hub mode, ' + how + ' on a page that was opened signed in: the Ops 360 screen, never the old e-mail form', function () {
+    var E = makeEnv(); hubAnswers(E);
+    return signIn(E, 'manager').then(function () {
+      eq(E.run('Store.hub'), null, 'the page has not been told yet');
+      if (how === 'sign out') { E.run('serverSignOut(); showLoginScreen()'); return null; }
+      return mockPost('expire').then(function () { E.run('Store.list("companies").catch(function () {})'); });
+    }).then(function () {
+      return waitFor(function () { return /sso-only/.test(E.html('auth-screen')); }, 'the one-button screen');
+    }).then(function () { ok(!/sl-email|sl-pass/.test(E.html('auth-screen')), 'no old fields'); });
+  });
+});
+
 t('session expiry (401 mid-work): back to the login screen with the reason, the unsaved estimate is kept as a draft and offered again after signing in', function () {
   var E = serverEnv();
   var uid;

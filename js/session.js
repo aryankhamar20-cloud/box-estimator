@@ -497,7 +497,8 @@
   }
 
   function serverSignOut() {
-    try { Store.logout().then(hubLogoutRedirect, function () { /* the session is cleared locally either way */ }); } catch (e) { /* the session is cleared locally either way */ }
+    var shown = function () { if (ssoOnly() && $('sl-pass')) showServerLogin(''); };   /* the screen may have been drawn before the server said "Ops 360 only" */
+    try { Store.logout().then(function () { shown(); hubLogoutRedirect(); }, shown); } catch (e) { /* the session is cleared locally either way */ }
   }
 
   /* ── change password (user menu) ────────────────────────────────── */
