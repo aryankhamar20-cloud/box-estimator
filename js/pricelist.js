@@ -96,7 +96,7 @@ function rPricelist() {
   setTimeout(plRefresh, 0);
   var ab = aB(), brand = _plBrandOk(), cats = _catsAll();
   var brandList = ab.slice(); var cur = brand ? gB(brand) : null; if (cur && brandList.indexOf(cur) < 0) brandList.push(cur);
-  return '<div class="fin pl-page" style="max-width:1200px"><a class="skip-link" href="#pl-body" onclick="plSkipToTable(event)">Skip to table</a><div id="pl-kpis"></div>' +
+  return '<div class="fin pl-page"><a class="skip-link" href="#pl-body" onclick="plSkipToTable(event)">Skip to table</a><div id="pl-kpis"></div>' +
     '<div id="pl-tpls"></div>' +
     lhTools('<input id="pl-search" class="lh-search" aria-label="Search products" placeholder="Search products…" value="' + Safe.esc(_plFilter) + '" oninput="plFilterInput(\'q\',this.value)" autocomplete="off">' +
       lhFilter(_plFilterCount(),
