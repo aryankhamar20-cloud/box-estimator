@@ -46,17 +46,25 @@ only the screen hides it). `quote.void` is `user` because the database lets a us
 
 `price.edit` also needs `cost.view` (the price screens are cost screens). **Suggested Hub label for `price.edit`: "Edit prices (also tick: See cost prices)"**; `quote.reprice` also needs `quote.edit`; `pricelist.edit` on prices needs `cost.view`.
 
-## 3. How fast a change reaches a person (propagation)
+## 3. How fast a change reaches a person (propagation, live)
 
-Before this change the role was read at sign-in and refreshed only by `bootstrap` / `auth/me` (a page load). Now `api/index.php` calls
-`Session::refreshIfStale()` before routing on every request that carries a session:
+Owner requirement 2026-12-15: after the Hub admin ticks or unticks a box and presses Save, it shows in the Estimator in about 1 to 3 seconds, without sign-out.
 
-* it re-reads the person's `estimator.profiles` row (role, `hub_perms`, `is_active`, must-change-password) **at most every 30 seconds** (`PROFILE_REFRESH_SECONDS`, 0 to 300, default 30; 0 = on every request, used by the tests);
-* **delay = up to 30 seconds after the Hub wrote the row**, in an already open session, with no sign-out. The Hub's own sync lag comes on top of that;
-* a person whose profile is gone or `is_active = false` (access set to None) gets **401** on the next call after that window and the session is destroyed;
-* when the re-read finds a changed role or box list the answer carries `X-Access-Changed: 1`; the page then re-reads `auth/me`, the menu follows, and a page that is no longer allowed is left for the dashboard with a message. A 403 from any call triggers the same re-read (at most once every 5 seconds);
-* if the database cannot be reached the last known values are kept (nobody gets MORE than the database last said);
-* cost: one small read per active person per 30 seconds.
+| Piece | Behaviour |
+|---|---|
+| Server window | `api/index.php` calls `Session::refreshIfStale()` before routing on every request that carries a session. It re-reads the person's `estimator.profiles` row (role, `hub_perms`, `is_active`, must-change-password) **at most every 2 seconds** (`PROFILE_REFRESH_SECONDS`, 0 to 300, default 2; 0 = every request). One small read of one row |
+| Page poll | While the tab is visible the page asks `GET auth/access?v=<access_v>` **every 3 seconds**. That call always re-reads the profile (it ignores the 2 s window) and answers `{v, changed:false}` (about 50 bytes) or, when something changed, `{v, changed:true, profile}` with the new profile, which the page applies at once. `access_v` is a 16-character fingerprint of role, cost right, box list and the nine UI codes |
+| Extra checks | at once when the tab becomes visible or gets focus, after any 403, and after an `X-Access-Changed` header |
+| Hidden tab | no polling and no timer |
+| Idle | after 5 minutes without a click or key the poll slows to every 15 s; a click speeds it up again with an immediate check |
+| Idle clock | the poll is *passive*: it does not count as activity, so a tab left open still reaches the normal idle sign-out (`SESSION_IDLE_MINUTES`) |
+| What the page does | the menu, pages, the price column and the buttons follow the new boxes; a page that is no longer allowed is left for the dashboard with a short sentence. A quote with unsaved edits is **never** thrown away: it is saved as a draft, the person stays on the page and gets a toast. A dialog that is open is not redrawn over |
+| Access removed | a deactivated person or a removed profile gets **401** on the next call or poll and is returned to the sign-in screen (an unsaved quote is kept as a draft) |
+| Database unreachable | the last known values are kept (nobody gets MORE than the database last said) |
+
+**Measured locally** (`node tools/e2e-access-latency.js`, fake database + the real PHP API + the real `js/store.js` and poller, default settings): 6 changes of `hub_perms` took 0.6 to 2.9 s until the page state changed (average 2.1 s); a deactivation signed the person out after 3.2 s. The worst case is one poll interval (3 s) plus the Hub's own save-to-database time.
+
+Cost: one small read per open visible tab every 3 seconds (5 to 6 staff: about 2 reads per second at most).
 
 ## 4. Live order (each step has its undo)
 
@@ -88,9 +96,9 @@ alter table estimator.profiles drop column if exists hub_perms;
 | Privilege creep | the boxes only narrow (role AND tick); malformed values close, never open; an unknown code gives nothing; tests prove each route is refused without its box and passes with only its box |
 | Breaking today's people | `null` = old behaviour: tests run every gated route as admin / manager / user with `null` and check the old sentences |
 | Role lowered but box list stays | the role gate still applies (AND) |
-| Stale session | at most 30 seconds, see section 3 |
+| Stale session | about 3 seconds while a tab is visible (2 seconds for other calls), see section 3 |
 | Finer buttons not hidden | the screen hides pages, the price column, the nine coarse codes and, in the quote record bar, Void / Restore / Send / Product order and the status options the boxes forbid. Buttons elsewhere (for example the quotes list) may still show and then answer the 403 sentence |
 
 ## 6. Tests
 
-`tests/php/cases/perbox_test.php` (matrix of every gated route: box missing is 403 with nothing written, only that box passes, `null` equals today with the old sentences, always-on pair, status moves, activity, cost scrub, profile output, malformed values, propagation both ways, deactivation, delay window) and `tests/per-box-ui.test.js` (Store box list, header and 403 signals, pages and price column follow the list, nothing changes without a list).
+`tests/php/cases/perbox_test.php` (matrix of every gated route: box missing is 403 with nothing written, only that box passes, `null` equals today with the old sentences, always-on pair, status moves, activity, cost scrub, profile output, malformed values, propagation both ways, deactivation, delay window) and `tests/per-box-ui.test.js` (Store box list, header and 403 signals, pages and price column follow the list, nothing changes without a list, the poller: 3 s rhythm, changed answer applied once, hidden tab asks nothing, 15 s when idle, immediate ask on click / focus / 403) and `tools/e2e-access-latency.js` (the measured end-to-end time).
