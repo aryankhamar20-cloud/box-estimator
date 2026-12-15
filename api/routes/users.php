@@ -26,6 +26,10 @@ return function (Router $r): void {
     // service_role ignores RLS, so the caller is re-read with THEIR token first
     // (the session's role copy can be stale: a lowered role must not reach the Auth admin API).
     $stillAdmin = static function (): void {
+        // Access is managed only in MySolar Hub unless ESTIMATOR_ACCESS_LOCAL=1 (break-glass). Checked first: nothing is read or written.
+        if (!Config::accessLocal()) {
+            throw new PermissionDenied('Access is managed in MySolar Hub');
+        }
         Guard::requireAdmin();
         $me = Supabase::select('profiles', [
             'user_id' => 'eq.' . (string) (Session::requireUser()['user_id'] ?? ''),

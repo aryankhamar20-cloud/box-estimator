@@ -470,6 +470,22 @@ t('screen: users table - role, companies, status (Active / Invited / Deactivated
     ok(E.text('srv-users-sub').indexOf('4 users') === 0, E.text('srv-users-sub'));
   });
 });
+t('screen: access managed in MySolar Hub (server field access_managed_in_hub) - the list stays, Add / edit / deactivate / reset are gone, one line says "Managed in MySolar Hub"; without the field nothing changes', function () {
+  var E = serverEnv();
+  return signIn(E, 'admin').then(function () {
+    eq(E.run('Store.session.accessHubOnly'), false, 'the mock server does not send the field: as before');
+    eq(E.run('serverUsersPage()').indexOf('openAddUser') >= 0, true, 'Add user offered as before');
+    E.run('Store.session.accessHubOnly = true');
+    var page = E.run('serverUsersPage()');
+    ok(page.indexOf('Managed in MySolar Hub') >= 0, 'the line is shown'); ok(page.indexOf('openAddUser') < 0 && page.indexOf('Add user') < 0, 'no Add user');
+    return openUsers(E);
+  }).then(function () {
+    var h = E.html('srv-users');
+    ok(/manager@mock\.test/.test(h), 'search/list rows stay'); ok(h.indexOf('openEditUser') < 0 && h.indexOf('Edit ') < 0 && h.indexOf('role="link"') < 0, 'no edit entry on any row');
+    E.run('openEditUser(' + JSON.stringify(userRow('user@mock.test').id) + ')'); E.run('openAddUser()'); E.run('srvResetPassword(' + JSON.stringify(userRow('user@mock.test').id) + ')');
+    eq(E.html('user-add-mo') + E.html('user-edit-mo'), '', 'no dialog opens even when the functions are called');
+  });
+});
 t('screen: users table - when the server sends last_sign_in_at the column and the Invited state appear', function () {
   MOCK.state().exposeLastSignIn = true;
   var E = serverEnv();

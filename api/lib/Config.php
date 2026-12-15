@@ -51,6 +51,7 @@ final class Config
         'HUB_ROLE_MAP',          // JSON {"<Hub app_role>":"<estimator role>"}; default is one to one
         'HUB_BREAK_GLASS',       // 1 = the password form works even in "hub" mode (documented emergency switch)
         'HUB_FALLBACK_LOGIN_ALLOWED', // 1 = in "hub" mode the password form works while the Hub is down
+        'ESTIMATOR_ACCESS_LOCAL', // 1 = people/roles/companies/passwords can be changed in THIS app (break-glass); unset/0 = access is managed only in MySolar Hub (Users writes answer 403)
         'HUB_LOGOUT_URL',        // optional https URL on the Hub's host the browser visits after Sign out
         'HUB_STATE_DIR',         // writable folder for the one-time-token and health memory (default: system temp)
         'HUB_TEST_INSECURE_HTTP', // tests only: honoured only when APP_ENV is not production
@@ -176,6 +177,15 @@ final class Config
             return $v;
         }
         return 'https://' . (self::allowedOrigins()[0] ?? 'estimator.mysolarhome.net') . '/';
+    }
+
+    /**
+     * Is access (who exists, role, companies, password) managed in THIS app? Default OFF: it is managed only in MySolar Hub.
+     * ESTIMATOR_ACCESS_LOCAL=1 (or true/yes/on) is the break-glass that gives the Users writes back. Separate from HUB_BREAK_GLASS (sign-in).
+     */
+    public static function accessLocal(): bool
+    {
+        return in_array(strtolower((string) self::get('ESTIMATOR_ACCESS_LOCAL', '')), ['1', 'true', 'yes', 'on'], true);
     }
 
     public static function isProduction(): bool

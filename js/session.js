@@ -649,10 +649,12 @@
   if (typeof origCloseMo === 'function') window.closeMo = function () { var r = origCloseMo.apply(this, arguments); scrubSecret(); return r; };
 
   /* ── Users page ──────────────────────────────────────────────────── */
+  /* access is managed only in MySolar Hub (server flag): the list stays, every write action is hidden */
+  function hubOnly() { return !!(Store.session && Store.session.accessHubOnly); }
   function serverUsersPage() {
     loadUsers();
     return '<div class="mod-wrap"><div class="pgt-sub mb3" id="srv-users-sub">People who can sign in to Box Estimator</div>'
-      + '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add user</button></div>'
+      + (hubOnly() ? '<div class="notice" id="srv-users-hub" role="note">Managed in MySolar Hub</div>' : '<div class="lh-tools"><button class="btn btn-primary" onclick="openAddUser()"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg> Add user</button></div>')
       + '<div class="o_card o_card_flush" id="srv-users" style="overflow:hidden"><div class="p4 tx-m">Loading...</div></div>'
       + '</div>';
   }
@@ -678,13 +680,14 @@
       var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary" data-info="">Deactivated</span>')
         : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success" data-info="">Active</span>') : Safe.raw('<span class="badge badge-info" data-info="" title="Has not signed in yet">Invited</span>'));
       var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap" data-info="">${n}</span> `; });
-      return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
+      var ro = hubOnly();
+      return Safe.html`<tr${ro ? Safe.raw(' data-uid="' + String(u.id).replace(/[^0-9a-zA-Z-]/g, '') + '"') : Safe.html` tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer"`}>
         <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap" data-info="">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only tx-cap">${SafeUI.role(u.role)}</span></td>
         <td class="ph-hide"><span class="badge tx-cap" data-info="">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
-        <td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit ${u.full_name || u.email}" aria-label="Edit ${u.full_name || u.email}" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">${Safe.raw(svgIcon('edit'))}</button></td></tr>`;
+        <td class="td-actions" onclick="event.stopPropagation()">${ro ? '' : Safe.html`<button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit ${u.full_name || u.email}" aria-label="Edit ${u.full_name || u.email}" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">${Safe.raw(svgIcon('edit'))}</button>`}</td></tr>`;
     });
     el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's');
@@ -713,7 +716,7 @@
 
   /* ── Add user ────────────────────────────────────────────────────── */
   function serverAddUser() {
-    if (!serverMode() || !_userCan('manage_users')) return;
+    if (!serverMode() || !_userCan('manage_users') || hubOnly()) return;
     scrubSecret();
     var pw = genPassword();
     var body = Safe.html`<div class="mo-field-group">
@@ -729,6 +732,7 @@
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Add user';
   }
   function srvAddUserSave(link) {
+    if (hubOnly()) return;
     var email = (($('ua-email') || {}).value || '').trim().toLowerCase();
     var name = (($('ua-name') || {}).value || '').trim();
     var role = ($('ua-role') || {}).value;
@@ -763,7 +767,7 @@
 
   /* ── Edit user (role, companies, reset password, deactivate/reactivate) ── */
   function serverEditUser(uid) {
-    if (!serverMode() || !_userCan('manage_users')) return;
+    if (!serverMode() || !_userCan('manage_users') || hubOnly()) return;
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0];
     if (!u) { toast('That user is not in the list any more. Reload the page.', 'warning'); return; }
     scrubSecret();
@@ -790,6 +794,7 @@
     openMo('user-edit-mo', 'Edit user', body, function () { srvEditUserSave(); });
   }
   function srvEditUserSave() {
+    if (hubOnly()) return;
     var u = usersCache.filter(function (x) { return String(x.id) === window._srvEditId; })[0];
     if (!u) return inlineErr('ue-err', 'That user is not in the list any more. Reload the page.');
     inlineErr('ue-err', '');
@@ -816,6 +821,7 @@
     });
   }
   function srvSetActive(uid, active) {
+    if (hubOnly()) return;
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     function go1() {
       Store.guard('active-' + u.id, function () {
@@ -828,7 +834,7 @@
 
   /* ── Reset password (admin) ──────────────────────────────────────── */
   function srvResetPassword(uid) {
-    if (!serverMode() || !_userCan('manage_users')) return;
+    if (!serverMode() || !_userCan('manage_users') || hubOnly()) return;
     var u = usersCache.filter(function (x) { return String(x.id) === String(uid); })[0]; if (!u) return;
     scrubSecret();
     window._srvEditId = String(u.id);
@@ -840,6 +846,7 @@
     var mo = $('mo-ok'); if (mo) mo.textContent = 'Reset password';
   }
   function srvResetSave() {
+    if (hubOnly()) return;
     var u = usersCache.filter(function (x) { return String(x.id) === window._srvEditId; })[0]; if (!u) return;
     var pw = ($('rp-pw') || {}).value || '';
     inlineErr('rp-err', '');
@@ -863,7 +870,7 @@
     if (!serverMode() || !_userCan('manage_users')) { toast('Only an administrator can see the users of a company.', 'warning'); return; }
     var c = COMPANIES.filter(function (x) { return x.id === String(cid); })[0]; if (!c) return;
     var rows = membersList(c.id).map(function (u) {
-      return Safe.html`<tr tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer">
+      return Safe.html`<tr${hubOnly() ? '' : Safe.raw(' tabindex="0" role="link" data-uid="' + String(u.id).replace(/[^0-9a-zA-Z-]/g, '') + '" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key===\'Enter\')openEditUser(this.dataset.uid)" style="cursor:pointer"')}>
         <td><div class="fw7">${u.full_name || u.email}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div></td><td><span class="badge">${SafeUI.role(u.role)}</span></td></tr>`;
     });
     openMo('Users of ' + c.name, Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" style="width:100px">Role</th></tr></thead><tbody>${rows}</tbody></table></div>`, null);
@@ -924,7 +931,7 @@
     window._srvCoId = c ? String(c.id) : '';
     var body = Safe.html`<div class="mo-field-group"><div class="mo-field-row"><label class="mo-field-lbl req" for="cof-name">Company name</label><div class="mo-field-val"><input id="cof-name" maxlength="80" autocomplete="off" value="${c ? c.name : ''}"></div></div></div>
       <div id="co-err" class="field-err" role="alert" hidden></div>
-      <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access on the Users page.'}</div>`;
+      <div class="notice" style="margin-top:10px">${c ? 'Letterhead, GSTIN, bank and quote prefix are set under Company Profile (switch to the company first).' : 'A new company starts empty: its own customers, prices and settings. Switch to it afterwards to fill in its profile, then give people access ' + (hubOnly() ? 'in MySolar Hub' : 'on the Users page') + '.'}</div>`;
     openMo('co-mo', c ? 'Rename company' : 'Add company', body, function () { serverCompanySave(); });
   }
   function serverCompanySave() {

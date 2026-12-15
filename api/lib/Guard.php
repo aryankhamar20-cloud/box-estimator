@@ -155,6 +155,7 @@ final class Guard
             'can_see_cost'      => $role !== self::USER,
             'must_change_password' => ($user['must_change_password'] ?? false) === true,      // set by an admin who gave a temporary password; the password routes (P3C) clear it
             'permissions'       => self::permissions(),
+            'access_managed_in_hub' => !Config::accessLocal(),      // true (default): the Users screen is read-only, people are managed in MySolar Hub
             'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
             'csrf_token'        => Session::csrfToken(),
         ];
