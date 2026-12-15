@@ -706,6 +706,7 @@
     return {
       profile: { id: profile.id, email: profile.email || '', full_name: profile.full_name || profile.email || '', role: role },
       mustChange: !!(profile && profile.must_change_password === true),
+      accessHubOnly: !!(profile && profile.access_managed_in_hub === true),      /* the server says people are managed only in MySolar Hub: the Users screen is read-only (a server without the field = as before) */
       role: role, canSeeCost: canSee, permissions: perms,
       companies: nc.list, activeCompanyId: activeId, canManageCompanies: nc.canManage, csrf: csrf
     };

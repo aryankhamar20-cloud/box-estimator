@@ -38,4 +38,7 @@ return [
     'SESSION_MAX_HOURS'    => '',                              // a session ends this many hours after sign-in however busy the person is (1..72). Empty = 12.
                                                                // Both clocks are checked on every request (api/lib/Session.php); PHP's own session lifetime
                                                                // (session.gc_maxlifetime, deploy/aapanel/estimator.user.ini) must be at least as long.
+    'ESTIMATOR_ACCESS_LOCAL' => '',                            // '1' = people, roles, companies and passwords can still be changed on the Users page (break-glass / old way).
+                                                               // Empty or '0' (default) = access is managed only in MySolar Hub: Users writes answer 403 "Access is managed in MySolar Hub".
+                                                               // Separate from HUB_BREAK_GLASS (sign-in). Closing it for good also needs the database migration 20261215100000 (owner runs it by hand).
 ];
