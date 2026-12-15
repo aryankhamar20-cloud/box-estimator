@@ -94,7 +94,7 @@ return function (Router $r): void {
     $r->get('auth/me', function (array $params): void {
         $user = Guard::signedIn();
         $rows = Supabase::selectMany([
-            'profile'   => ['profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => 'user_id,email,full_name,role,is_active,must_change_password']],
+            'profile'   => ['profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => Session::PROFILE_SELECT]],
             'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
         ], Session::token());
         $profile = $rows['profile'][0] ?? null;
@@ -105,6 +105,16 @@ return function (Router $r): void {
         Session::refreshProfile($profile);          // keeps the session's role copy in step
         Session::setCompanies($rows['companies']);
         Http::json(Guard::profileOut());
+    });
+
+    // ── GET auth/access?v=<access_v> ─ the page's poll (every ~3 s while the tab is visible). index.php has just re-read the profile
+    //    (Config::profileRefreshSeconds, default 2 s). Unchanged: {v, changed:false} (a few bytes). Changed: {v, changed:true, profile}.
+    //    A deactivated person or a removed profile never gets here: index.php answers 401 first. Does not count as activity (idle clock). ──
+    $r->get('auth/access', function (array $params): void {
+        Guard::signedIn();
+        $me = Guard::profileOut();
+        $known = Http::query('v');
+        Http::json($known === $me['access_v'] ? ['v' => $me['access_v'], 'changed' => false] : ['v' => $me['access_v'], 'changed' => true, 'profile' => $me]);
     });
 
     // ── POST auth/change-password ─ audit: api. The password is SHARED with MySolar 360 (open question Q3). ──

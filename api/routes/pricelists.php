@@ -95,7 +95,7 @@ return function (Router $r): void {
 
     // ── POST pricelists ─ manager. Optional "copy_from_matrix": true snapshots today's matrix into it. audit: db + api ──
     $r->post('pricelists', function (array $params) use ($cols, $header, $allowed, $headerById): void {
-        Guard::requireManage();
+        Guard::need('pricelist.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, array_merge($allowed, ['copy_from_matrix']));
@@ -123,7 +123,7 @@ return function (Router $r): void {
 
     // ── PATCH pricelists/{id} ─ manager, optimistic lock. audit: db + api ────
     $r->patch('pricelists/{id}', function (array $params) use ($header, $allowed, $cols, $headerById): void {
-        Guard::requireManage();
+        Guard::need('pricelist.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Pricelist');
         $body = Http::body();
@@ -140,7 +140,7 @@ return function (Router $r): void {
     // ── PUT pricelists/{id}/prices {cells:[{brand_id, product_id, unit_cost|null}]} ─ admin/manager ──
     $r->put('pricelists/{id}/prices', function (array $params): void {
         Guard::requireCost();
-        Guard::requireManage();
+        Guard::need('pricelist.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Pricelist');
         $body = Http::body();
@@ -154,7 +154,7 @@ return function (Router $r): void {
 
     // ── PUT pricelists/{id}/assignments {customer_ids:[...]} ─ manager. Replaces the list. A customer already on another list moves. ──
     $r->put('pricelists/{id}/assignments', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('pricelist.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Pricelist');
         $body = Http::body();
@@ -170,7 +170,7 @@ return function (Router $r): void {
 
     // ── DELETE pricelists/{id} ─ manager. A quote that used it keeps its frozen rates (its pricelist link is informational). ──
     $r->delete('pricelists/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('pricelist.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Pricelist');
         $inUse = Supabase::select('quotes', ['company_id' => 'eq.' . $company, 'pricelist_id' => 'eq.' . $id, 'select' => 'id', 'limit' => '1'], Session::token());

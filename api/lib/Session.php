@@ -31,12 +31,18 @@ final class Session
     private const KEY_IMPORT    = 'estimator_import';
     private const KEY_CSRF      = 'estimator_csrf';
     private const KEY_HUB       = 'estimator_hub';          // Admin Hub sign-in: ['sid' => Hub SSO session id, 'checked' => last Hub check, 'ok' => last good one]; only on a session the Hub opened
+    private const KEY_PROFILE_AT = 'estimator_profile_at';  // when role / hub_perms / is_active were last read from estimator.profiles (see refreshIfStale)
     private const KEY_CREATED   = 'estimator_created_at';   // when this login began: the absolute lifetime counts from here and use never extends it
+
+    /** The profile columns read at sign-in and on every refresh: `*`, so a database that does not have hub_perms yet still answers. */
+    public const PROFILE_SELECT = '*';
 
     /** The one sentence for a session that ended by the clock (idle or absolute) or by Supabase refusing its token. */
     public const ENDED = 'Your session has ended. Please sign in again.';
 
     private static bool $started = false;
+    /** True while the request is the page's background access poll (GET auth/access): it must not count as activity for the idle clock. */
+    public static bool $passive = false;
     /** 'idle' or 'absolute' when THIS request found its session over; null otherwise. */
     private static ?string $endedBecause = null;
 
@@ -122,8 +128,8 @@ final class Session
      */
     private static function keepAlive(): void
     {
-        if (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS])) {
-            return;   // nothing worth keeping, and no file to create for a visitor
+        if (self::$passive || (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS]))) {
+            return;   // nothing worth keeping (or a background poll that must not keep the session alive), and no file to create for a visitor
         }
         $idle    = Config::idleMinutes();
         $every   = min(300, max(1, intdiv((int) ini_get('session.gc_maxlifetime'), 4)), $idle > 0 ? max(1, intdiv($idle * 60, 4)) : 300);      // the idle check reads this stamp
@@ -156,8 +162,8 @@ final class Session
             throw new RuntimeException('The session could not be saved.');
         }
         try {
-            if ($_SESSION !== []) {
-                $_SESSION[self::KEY_TOUCHED] = time();
+            if ($_SESSION !== [] && !self::$passive) {
+                $_SESSION[self::KEY_TOUCHED] = time();       // a background poll is not use: the idle limit keeps counting
             }
             return $change();
         } finally {
@@ -261,20 +267,79 @@ final class Session
     {
         self::start();
         $current = $_SESSION[self::KEY_USER] ?? null;
-        $next = [
+        $next = self::userFrom($profile);
+        $changed = $current !== $next;
+        self::write(static function () use ($next, $changed): void {
+            if ($changed) {
+                $_SESSION[self::KEY_USER] = $next;
+            }
+            $_SESSION[self::KEY_PROFILE_AT] = time();
+        });
+        if ($changed && is_array($current) && (($current['role'] ?? null) !== $next['role'] || ($current['hub_perms'] ?? null) !== $next['hub_perms'])
+            && !headers_sent()) {
+            header('X-Access-Changed: 1');       // the page re-reads its permissions (js/store.js 'accesschanged')
+        }
+    }
+
+    /**
+     * What the session keeps of a profile row. `hub_perms` is the Hub's per-box list (null = none set, behave by
+     * role); a database without that column simply does not send the key, which is the same as null.
+     *
+     * @param array<string,mixed> $profile
+     * @return array<string,mixed>
+     */
+    private static function userFrom(array $profile): array
+    {
+        $perms = $profile['hub_perms'] ?? null;
+        if ($perms !== null && (!is_array($perms) || !array_is_list($perms))) {
+            $perms = [];                                  // set but not a list: closed, never "unset"
+        }
+        return [
             'user_id'   => (string) ($profile['user_id'] ?? ''),
             'email'     => (string) ($profile['email'] ?? ''),
             'full_name' => (string) ($profile['full_name'] ?? ''),
             'role'      => (string) ($profile['role'] ?? 'user'),
             'is_active' => ($profile['is_active'] ?? false) === true,
             'must_change_password' => ($profile['must_change_password'] ?? false) === true,
+            'hub_perms' => $perms === null ? null : array_values(array_unique(array_filter($perms, 'is_string'))),
         ];
-        if ($current === $next) {
+    }
+
+    /**
+     * Keeps role, hub_perms and is_active of a signed-in person current WITHOUT a new sign-in: at most every
+     * Config::profileRefreshSeconds() (30 s) it re-reads the person's estimator.profiles row, with their own token
+     * (index.php calls this before routing, for every request that carries a session). A person who was
+     * deactivated or lost their profile is signed out at once (the caller then answers 401). A database that
+     * cannot be reached keeps the last known values: the very next data call would fail anyway, and nobody gets
+     * MORE access from an outage (the values only ever came from the database).
+     */
+    public static function refreshIfStale(bool $force = false): void
+    {
+        self::start();
+        $user = $_SESSION[self::KEY_USER] ?? null;
+        if (!is_array($user) || !isset($_SESSION[self::KEY_ACCESS])) {
             return;
         }
-        self::write(static function () use ($next): void {
-            $_SESSION[self::KEY_USER] = $next;
-        });
+        $at = $_SESSION[self::KEY_PROFILE_AT] ?? 0;
+        if (!$force && is_int($at) && time() - $at < Config::profileRefreshSeconds()) {
+            return;
+        }
+        $token = self::token();
+        if ($token === null) {
+            return;                                     // the token refresh failed: token() already ended the session
+        }
+        try {
+            $rows = Supabase::select('profiles', ['user_id' => 'eq.' . (string) ($user['user_id'] ?? ''), 'select' => self::PROFILE_SELECT], $token);
+        } catch (Throwable $e) {
+            error_log('[estimator] profile refresh failed: ' . $e::class);
+            return;
+        }
+        $profile = $rows[0] ?? null;
+        if ($profile === null || ($profile['is_active'] ?? false) !== true) {
+            self::end('access');                        // no profile / deactivated / access set to None in the Hub
+            return;
+        }
+        self::refreshProfile($profile);
     }
 
     /**
@@ -431,7 +496,7 @@ final class Session
         $read = Supabase::selectMany([
             'profile'   => ['profiles', [
                 'user_id' => 'eq.' . $tokens['user']['id'],
-                'select'  => 'user_id,email,full_name,role,is_active,must_change_password',
+                'select'  => self::PROFILE_SELECT,
             ]],
             'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
         ], $tokens['access_token']);
@@ -444,14 +509,8 @@ final class Session
 
         $profile['email'] = (string) ($profile['email'] ?? '') !== '' ? $profile['email'] : ($tokens['user']['email'] ?? $email);
         self::write(static function () use ($profile): void {
-            $_SESSION[self::KEY_USER] = [
-                'user_id'   => (string) $profile['user_id'],
-                'email'     => (string) $profile['email'],
-                'full_name' => (string) ($profile['full_name'] ?? ''),
-                'role'      => (string) ($profile['role'] ?? 'user'),
-                'is_active' => true,
-                'must_change_password' => ($profile['must_change_password'] ?? false) === true,
-            ];
+            $_SESSION[self::KEY_USER] = self::userFrom($profile);
+            $_SESSION[self::KEY_PROFILE_AT] = time();
             // A new sign-in starts from its own companies, never a previous login's.
             unset($_SESSION[self::KEY_COMPANIES], $_SESSION[self::KEY_COMPANY], $_SESSION[self::KEY_IMPORT], $_SESSION[self::KEY_HUB]);
         });
@@ -486,7 +545,7 @@ final class Session
             $read = Supabase::selectMany([
                 'profile'   => ['profiles', [
                     'user_id' => 'eq.' . $userId,
-                    'select'  => 'user_id,email,full_name,role,is_active,must_change_password',
+                    'select'  => self::PROFILE_SELECT,
                 ]],
                 'companies' => ['companies', ['select' => 'id,name,is_active', 'order' => 'id.asc']],
             ], (string) $tokens['access_token']);
@@ -511,14 +570,8 @@ final class Session
         $profile['email'] = (string) ($profile['email'] ?? '') !== '' ? $profile['email'] : $email;
         $now = time();
         self::write(static function () use ($profile, $sid, $now): void {
-            $_SESSION[self::KEY_USER] = [
-                'user_id'   => (string) $profile['user_id'],
-                'email'     => (string) $profile['email'],
-                'full_name' => (string) ($profile['full_name'] ?? ''),
-                'role'      => (string) ($profile['role'] ?? 'user'),
-                'is_active' => true,
-                'must_change_password' => ($profile['must_change_password'] ?? false) === true,
-            ];
+            $_SESSION[self::KEY_USER] = self::userFrom($profile);
+            $_SESSION[self::KEY_PROFILE_AT] = time();
             $_SESSION[self::KEY_HUB] = ['sid' => $sid, 'checked' => $now, 'ok' => $now];
         });
         self::setCompanies($read['companies']);

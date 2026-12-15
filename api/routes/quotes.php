@@ -51,7 +51,7 @@ return function (Router $r): void {
                      'default_markup_pct', 'qno', 'boms']);
         $out = [];
         if (array_key_exists('qno', $q) && $q['qno'] !== null && $q['qno'] !== '') {
-            Guard::requireManage();      // a number typed by hand is for managers and admins; the database allows it on create only
+            Guard::need('quote.reprice');      // a number typed by hand is for managers and admins; the database allows it on create only
             $out['qno'] = V::in('qno', fn () => V::name($q['qno'], 'Quote number', 40));
         }
         foreach (['title' => 200, 'customer_name' => 200, 'project' => 200, 'site' => 200] as $k => $max) {
@@ -108,6 +108,7 @@ return function (Router $r): void {
     // ── GET quotes?status=&q=&customer_id=&from=&to=&sort=&dir=&limit=&offset= ─ any member. {rows,total}. ──
     $r->get('quotes', function (array $params) use ($statuses): void {
         Guard::signedIn();
+        Guard::need('quote.view');
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . $company, 'limit' => (string) $limit, 'offset' => (string) $offset,
@@ -131,6 +132,7 @@ return function (Router $r): void {
     // ── GET quotes/{id} ─ the saved quote with BOMs and lines. Cost parts only for admin/manager (database). ──
     $r->get('quotes/{id}', function (array $params): void {
         Guard::signedIn();
+        Guard::need('quote.view');
         $q = Supabase::rpcJson('get_quote', ['p_company' => Guard::companyId(), 'p_id' => V::pathId($params, 'id', 'Quote')], Session::token());
         $q === [] ? Http::fail(404, 'No such quote') : Http::json($q);
     });
@@ -139,12 +141,13 @@ return function (Router $r): void {
     // Body: {quote:{...}, quote_id?: n, reprice?: bool}. Same numbers save_quote will store. audit: none (read-only).
     $r->post('quotes/preview', function (array $params) use ($shape): void {
         Guard::signedIn();
+        Guard::need('quote.edit');
         $company = Guard::companyId();
         $body = Http::body();
         V::only($body, ['quote', 'quote_id', 'reprice']);
         if (!is_array($body['quote'] ?? null)) { throw new InvalidArgumentException('The quote is missing'); }
         $reprice = array_key_exists('reprice', $body) ? V::bool($body['reprice'], 'reprice') : false;
-        if ($reprice) { Guard::requireManage(); }
+        if ($reprice) { Guard::need('quote.reprice'); }
         $calc = Supabase::rpcJson('compute_quote', [
             'p_company' => $company, 'p_quote_id' => V::idOrNull($body['quote_id'] ?? null, 'Quote'),
             'p_input' => $shape($body['quote']), 'p_reprice' => $reprice,
@@ -155,6 +158,7 @@ return function (Router $r): void {
     // ── POST quotes ─ create (first save allocates the number). audit: fn (create_quote) + db ──
     $r->post('quotes', function (array $params) use ($shape): void {
         Guard::signedIn();
+        Guard::need('quote.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['quote']);
@@ -169,12 +173,13 @@ return function (Router $r): void {
     // 409 if someone saved first, or the quote is won/lost/void. A user edits only their own quotes (database). audit: fn
     $r->put('quotes/{id}', function (array $params) use ($shape): void {
         Guard::signedIn();
+        Guard::need('quote.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Quote');
         $body = Http::body();
         V::only($body, ['expected_updated_at', 'quote', 'reprice']);
         $reprice = array_key_exists('reprice', $body) ? V::bool($body['reprice'], 'reprice') : false;
-        if ($reprice) { Guard::requireManage(); }
+        if ($reprice) { Guard::need('quote.reprice'); }
         if (!is_array($body['quote'] ?? null)) { throw new InvalidArgumentException('The quote is missing'); }
         Http::json(Supabase::rpcJson('save_quote', [
             'p_company' => $company, 'p_quote_id' => $id, 'p_expected' => V::stamp($body['expected_updated_at'] ?? null),
@@ -190,6 +195,12 @@ return function (Router $r): void {
         $body = Http::body();
         V::only($body, ['expected_updated_at', 'status', 'reason']);
         $status = V::enum($body['status'] ?? null, ['draft', 'sent', 'won', 'lost', 'void'], 'Status');
+        // Per-box access: the BOX for this move must be ticked (draft->sent = send, void = void, won / lost / back to draft = decide).
+        // Only the tick is checked here; WHO may make the move (a user: own draft only) stays with the database function.
+        $box = match ($status) { 'sent' => 'quote.send', 'void' => 'quote.void', default => 'quote.decide' };
+        if (!Guard::ticked($box)) {
+            throw new PermissionDenied('Your access does not include this. Ask an administrator.');
+        }
         $reason = array_key_exists('reason', $body) ? V::text($body['reason'], 'Reason', 300) : null;
         $reason = $reason === '' ? null : $reason;          // a missing reason for a void is refused by the function with its own sentence
         Http::json(Supabase::rpcJson('set_quote_status', [
@@ -200,7 +211,7 @@ return function (Router $r): void {
 
     // ── POST quotes/{id}/restore {expected_updated_at} ─ admin: a void quote (with the POs that went void with it) comes back. audit: fn ──
     $r->post('quotes/{id}/restore', function (array $params): void {
-        Guard::requireAdmin();
+        Guard::need('quote.restore');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Quote');
         $body = Http::body();
@@ -212,6 +223,7 @@ return function (Router $r): void {
     $noteCols = 'id,note,author_name,created_at,created_by';
     $r->get('quotes/{id}/notes', function (array $params) use ($noteCols): void {
         Guard::signedIn();
+        Guard::need('quote.view');
         Http::json(Supabase::select('quote_notes', [
             'company_id' => 'eq.' . Guard::companyId(), 'quote_id' => 'eq.' . V::pathId($params, 'id', 'Quote'), 'void_at' => 'is.null',
             'select' => $noteCols, 'order' => 'created_at.desc,id.desc', 'limit' => '200',
@@ -219,6 +231,7 @@ return function (Router $r): void {
     });
     $r->post('quotes/{id}/notes', function (array $params) use ($noteCols): void {
         Guard::signedIn();
+        Guard::need('quote.note');
         $company = Guard::requireWritableCompany();
         $quoteId = V::pathId($params, 'id', 'Quote');
         $body = Http::body();
@@ -232,6 +245,7 @@ return function (Router $r): void {
     });
     $r->delete('quotes/{id}/notes/{noteId}', function (array $params): void {              // void; manager or the writer (RLS)
         Guard::signedIn();
+        Guard::need('quote.note');
         $company = Guard::requireWritableCompany();
         $quoteId = V::pathId($params, 'id', 'Quote');
         $noteId = V::pathId($params, 'noteId', 'Note');
@@ -259,6 +273,7 @@ return function (Router $r): void {
     });
     $r->put('drafts/{key}', function (array $params) use ($draftKey): void {                   // audit: none (auto-save every few seconds)
         Guard::signedIn();
+        Guard::need('quote.edit');
         $company = Guard::requireWritableCompany();
         $key = $draftKey($params);
         $body = Http::body();

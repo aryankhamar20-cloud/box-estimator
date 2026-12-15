@@ -309,6 +309,10 @@ function _loadSession() {
 }
 function _userCan(action) {
   if(!CURRENT_USER) return false;
+  if(action.indexOf('.')>0) {         /* a per-box code ('price.edit', 'quote.restore' ...): the server's box list decides; a server that sent none = no extra restriction (the nine codes still apply) */
+    var _bx=(typeof Store!=='undefined' && Store && Store.session) ? Store.session.perms : null;
+    return !CURRENT_USER.server || !Array.isArray(_bx) || _bx.indexOf(action)>=0;
+  }
   if(CURRENT_USER.server===true && Array.isArray(CURRENT_USER.permissions)) return CURRENT_USER.permissions.indexOf(action)>=0;   // server mode: the server's own list decides (fails closed)
   var role=CURRENT_USER.role||'user';
   if(action==='view_cost') return role==='admin'||role==='manager';
@@ -946,8 +950,18 @@ function _needSalesAdmin() {
 // Role matrix lives in js/sales-utils.js (tested). Role "user" has no Purchase; managers have no admin pages.
 // Price Matrix, Masters (brands, products, BOM templates) and Product Manager show cost: admin + manager only (CEO decision 1, 2026-10-14)
 var MASTERS_PAGES = { price: 1, masters: 1, pricelist: 1 };
+/* The per-box code(s) a page needs (any one of the list). Pages not listed need none. */
+var PAGE_BOXES = { dash: ['dash.view'], quotes: ['quote.view'], customers: ['customer.view'], purchase: ['po.view'], masters: ['master.edit'], boms: ['bom.edit'], kits: ['kit.edit'],
+  pricelist: ['price.edit', 'pricelist.edit'], price: ['cost.view'], activity: ['activity.view'], profile: ['company.profile'], companies: ['company.manage'],
+  settings: ['company.profile', 'data.transfer'] };
+function _pageBox(pg) {
+  var need = PAGE_BOXES.hasOwnProperty(pg) ? PAGE_BOXES[pg] : null;
+  if (!need) return true;
+  return need.some(function (c) { return _userCan(c); });
+}
 function _pageAllowed(pg) {
   if (CURRENT_USER && CURRENT_USER.server===true && Array.isArray(CURRENT_USER.permissions)) {     // server mode: pages follow the server's permission list
+    if (!_pageBox(pg)) return false;                              // per-box access: the page's own box must be ticked (no box list from the server = no restriction)
     if (SalesUtils.ADMIN_PAGES.hasOwnProperty(pg)) return _userCan('manage_users');
     if (SalesUtils.STAFF_PAGES.hasOwnProperty(pg)) return _userCan('sales_admin');
     if (MASTERS_PAGES.hasOwnProperty(pg)) return _userCan('edit_masters');
@@ -5431,12 +5445,14 @@ function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
   var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') + act('closeMo();newVersion(this.dataset.id)', 'New version') +
-    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
-    ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
-    ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
-    ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
-  var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
-    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Status: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
+    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid && _userCan('po.manage')) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
+    ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q) && _userCan('quote.send')) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
+    ((isVoid && _isAdmin() && _userCan('quote.restore')) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
+    ((canAdmin && !isVoid && _userCan('quote.void')) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
+  /* per-box access: a status move the person's boxes forbid is shown greyed out (sent = quote.send, won / lost / draft = quote.decide); the server refuses it anyway */
+  var stBox = function (s) { return _userCan(s === 'sent' ? 'quote.send' : (s === 'void' ? 'quote.void' : 'quote.decide')); };
+  var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0 && (_userCan('quote.send') || _userCan('quote.decide')))
+    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':(stBox(s)?'':' disabled'))+'>Status: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
     : '<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: '+esc(stLabel(q.status))+'</span>';
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
@@ -6144,7 +6160,7 @@ function gSearchClear() {
 /* Which search chips / result kinds a role gets: no Prices (they are cost) without view_cost + edit_masters,
    no Products / Brands without Masters (their results open Masters). QA 2, Q2-H2 / Q2-L5 */
 function _gsAllowed(k) {
-  if (k === 'price') return _userCan('view_cost') && _userCan('edit_masters');
+  if (k === 'price') return _userCan('view_cost') && _userCan('edit_masters') && _userCan('price.edit');
   if (k === 'products' || k === 'brands') return _pageAllowed('masters');
   if (k === 'orders') return _pageAllowed('purchase');           // the page rule of the menu: a role that cannot open Product Orders does not find them
   return true;

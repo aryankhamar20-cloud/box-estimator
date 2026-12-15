@@ -22,9 +22,10 @@ return function (Router $r): void {
     // ── GET dashboard ─ any member ───────────────────────────────────────────
     $r->get('dashboard', function (array $params): void {
         Guard::signedIn();
+        Guard::need('dash.view');
         $d = Supabase::rpcJson('dashboard', ['p_company' => Guard::companyId()], Session::token());
         unset($d['invoices']);                                 // invoicing removed 2026-10-22: the database may still compute it, the app never shows it
-        if (!Guard::canManage()) {
+        if (!Guard::canSeeCost()) {
             unset($d['avg_markup_pct']);       // quote figures only for a user, whatever the database returned
         }
         Http::json($d);
@@ -35,7 +36,7 @@ return function (Router $r): void {
         Guard::signedIn();
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
-        if (!Guard::canManage()) {
+        if (!Guard::can('activity.view')) {
             Http::json(['rows' => [], 'total' => 0]);
         }
         $f = ['company_id' => 'eq.' . $company, 'select' => 'id,at,actor,username,source,action,entity,entity_id,detail',

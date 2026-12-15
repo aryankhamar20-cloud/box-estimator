@@ -1,0 +1,11 @@
+-- ============================================================================
+-- Box Estimator: per-box access (owner 2026-12-15). ONE nullable column, nothing else.
+--   estimator.profiles.hub_perms jsonb   a JSON array of permission codes ("quote.view", "cost.view" ...) the Hub ticked for this
+--                                        person. NULL = no per-box setting: the app behaves by role exactly as before.
+-- Who writes it: the Hub only (its sync function runs as its owner). `authenticated` can read its own row (select is table level)
+-- but cannot write it: the UPDATE grant on estimator.profiles lists only (email, full_name, role, is_active).
+-- Safe to run twice. Safe BEFORE the API code is deployed (nothing reads the column yet) and AFTER it (the code treats a missing column
+-- and a null value the same). Run by the owner in the Supabase SQL editor; NOT applied by any script of the repo.
+-- UNDO: db/rollback/20261215120000_estimator_hub_perms_rollback.sql   (alter table estimator.profiles drop column hub_perms;)
+-- ============================================================================
+alter table estimator.profiles add column if not exists hub_perms jsonb;

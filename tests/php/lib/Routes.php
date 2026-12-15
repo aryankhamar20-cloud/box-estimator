@@ -22,7 +22,7 @@ final class Routes
             ['POST', 'users/{uuid}/reset-password', 'adm', false, true, true],
             ['GET', 'companies', 'any', false, false, false], ['POST', 'companies/switch', 'any', false, true, false], ['POST', 'companies', 'adm', false, true, true],
             ['PATCH', 'companies/{id}', 'adm', false, true, true],
-            ['GET', 'bootstrap', 'any', false, false, false],
+            ['GET', 'bootstrap', 'any', false, false, false], ['GET', 'auth/access', 'any', false, false, false],
             ['GET', 'settings', 'any', true, false, false], ['PATCH', 'settings', 'adm', true, true, true], ['GET', 'settings/logo', 'any', true, false, false],
             ['POST', 'settings/logo', 'adm', true, false, true], ['DELETE', 'settings/logo', 'adm', true, true, true],
         ];

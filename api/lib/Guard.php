@@ -35,6 +35,32 @@ final class Guard
         'cost_expected_updated_at', 'margin', 'margin_pct', 'prices', 'fixed_rate', 'old_cost', 'new_cost',
     ];
 
+    /**
+     * The 26 permission boxes the Hub can tick per person (docs/PER_BOX_ACCESS.md) and the lowest role whose
+     * SERVER-SIDE gate lets that role do it TODAY. This is the "role default": with no per-box setting
+     * (hub_perms is null) a code is allowed exactly when the role is at least this one, which is what the
+     * route gates did before boxes existed. Two entries are looser than the Hub's catalogue on purpose, so that
+     * nothing changes for a person without boxes: dash.view (the route answers every member, a user just gets
+     * no markup figure) and master.delete (the server allows a manager; only the screen is admin-only).
+     * quote.void is `user` because the database lets a user void an own draft; the database still decides who.
+     */
+    public const BOXES = [
+        'quote.view' => self::USER, 'quote.edit' => self::USER, 'quote.send' => self::USER, 'quote.decide' => self::MANAGER,
+        'quote.void' => self::USER, 'quote.restore' => self::ADMIN, 'quote.reprice' => self::MANAGER, 'quote.note' => self::USER,
+        'customer.view' => self::USER, 'customer.edit' => self::USER, 'customer.remove' => self::MANAGER,
+        'cost.view' => self::MANAGER,
+        'price.edit' => self::MANAGER, 'master.edit' => self::MANAGER, 'master.delete' => self::MANAGER, 'bom.edit' => self::MANAGER,
+        'kit.edit' => self::MANAGER, 'pricelist.edit' => self::MANAGER,
+        'po.view' => self::MANAGER, 'po.manage' => self::MANAGER,
+        'dash.view' => self::USER, 'activity.view' => self::MANAGER, 'export.list' => self::MANAGER,
+        'company.profile' => self::ADMIN, 'company.manage' => self::ADMIN, 'data.transfer' => self::ADMIN,
+    ];
+
+    /** Never taken away by a per-box setting, so a person can always open the app and see quotes and customers. */
+    private const ALWAYS_ON = ['quote.view', 'customer.view'];
+
+    private const RANK = [self::USER => 0, self::MANAGER => 1, self::ADMIN => 2];
+
     public static function role(): string
     {
         $user = Session::requireUser();
@@ -52,22 +78,111 @@ final class Guard
         return self::role() === self::ADMIN;
     }
 
-    /** May change shared masters, prices, pricelists and see POs (admin, manager). */
+    /**
+     * The codes ticked for this person in the Hub, or null when nothing is set per box (behave by role). A value
+     * that is set but is not a list of strings counts as an EMPTY list (closed), never as "no setting".
+     *
+     * @return array<int,string>|null
+     */
+    public static function hubPerms(): ?array
+    {
+        $user = Session::requireUser();
+        if (!array_key_exists('hub_perms', $user) || $user['hub_perms'] === null) {
+            return null;
+        }
+        $list = $user['hub_perms'];
+        if (!is_array($list) || !array_is_list($list)) {
+            return [];
+        }
+        return array_values(array_unique(array_filter($list, 'is_string')));
+    }
+
+    /** True when this person has boxes set in the Hub (per-box mode). */
+    public static function perBox(): bool
+    {
+        return self::hubPerms() !== null;
+    }
+
+    /** The role part: is the role high enough for this box? (An unknown code is refused.) */
+    public static function roleAllows(string $code): bool
+    {
+        $min = self::BOXES[$code] ?? null;
+        return $min !== null && self::RANK[self::role()] >= self::RANK[$min];
+    }
+
+    /** The tick part: not set per box = ticked; else the code must be in the list (quote.view and customer.view always are). */
+    public static function ticked(string $code): bool
+    {
+        if (!isset(self::BOXES[$code])) {
+            return false;
+        }
+        $list = self::hubPerms();
+        return $list === null || in_array($code, self::ALWAYS_ON, true) || in_array($code, $list, true);
+    }
+
+    /** May this person do $code? Role AND tick: the boxes can only narrow what the role (and the database) allow. */
+    public static function can(string $code): bool
+    {
+        return self::roleAllows($code) && self::ticked($code);
+    }
+
+    /** Refuses with the usual 403 when the person may not do $code. */
+    public static function need(string $code): void
+    {
+        if (self::can($code)) {
+            return;
+        }
+        if (self::roleAllows($code)) {
+            throw new PermissionDenied('Your access does not include this. Ask an administrator.');
+        }
+        $min = self::BOXES[$code] ?? self::ADMIN;
+        throw new PermissionDenied(match (true) {
+            $code === 'cost.view'  => 'You do not have access to cost prices.',
+            $min === self::ADMIN   => 'Only an administrator can do that.',
+            $min === self::MANAGER => 'You do not have permission to change this.',
+            default                => 'You do not have permission to do that.',
+        });
+    }
+
+    /**
+     * A short fingerprint of everything the page shows by role and boxes. The page sends it back with every poll (GET auth/access?v=);
+     * an equal value answers a few bytes, a different one carries the new profile. Same inputs = same value in every request.
+     */
+    public static function accessVersion(): string
+    {
+        return substr(sha1((string) json_encode([self::role(), self::canSeeCost(), self::hubPerms(), self::boxes(), self::permissions()])), 0, 16);
+    }
+
+    /** Every box this person has, in catalogue order: what the browser receives as `perms`. @return array<int,string> */
+    public static function boxes(): array
+    {
+        return array_values(array_filter(array_keys(self::BOXES), static fn (string $c): bool => self::can($c)));
+    }
+
+    /** May manage = may do the manager-level things (kept for the callers that mean the role itself). */
     public static function canManage(): bool
     {
         return in_array(self::role(), [self::ADMIN, self::MANAGER], true);
     }
 
-    /** May see cost price, markup and margin (admin, manager): E7. */
+    /** May see cost price, markup and margin: the cost.view box (E7). */
     public static function canSeeCost(): bool
     {
-        return in_array(self::role(), [self::ADMIN, self::MANAGER], true);
+        return self::can('cost.view');
     }
 
+    /**
+     * Admin-only routes that are not one of the 26 boxes (the people list, the Hub-closed Users writes, the users export).
+     * With boxes set (hub_perms not null) the company.manage box is needed on top of the admin role, so an admin made by
+     * ONE tick elsewhere cannot read the people list. With no boxes nothing changes.
+     */
     public static function requireAdmin(): void
     {
         if (!self::isAdmin()) {
             throw new PermissionDenied('Only an administrator can do that.');
+        }
+        if (self::perBox() && !self::ticked('company.manage')) {
+            throw new PermissionDenied('Your access does not include this. Ask an administrator.');
         }
     }
 
@@ -80,9 +195,7 @@ final class Guard
 
     public static function requireCost(): void
     {
-        if (!self::canSeeCost()) {
-            throw new PermissionDenied('You do not have access to cost prices.');
-        }
+        self::need('cost.view');
     }
 
     /**
@@ -91,8 +204,7 @@ final class Guard
      */
     public static function scrub(mixed $data): mixed
     {
-        $user = Session::user();
-        if ($user === null || in_array((string) ($user['role'] ?? ''), [self::ADMIN, self::MANAGER], true)) {
+        if (Session::user() === null || self::canSeeCost()) {
             return $data;
         }
         return self::stripCost($data, 0);
@@ -123,11 +235,28 @@ final class Guard
     public static function permissions(): array
     {
         $role = self::role();
-        $list = match ($role) {
-            self::ADMIN   => ['view', 'quote', 'view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company', 'edit_profile', 'sales_admin'],
-            self::MANAGER => ['view', 'quote', 'view_cost', 'edit_masters', 'sales_admin'],
-            default       => ['view', 'quote'],
-        };
+        if (!self::perBox()) {
+            $list = match ($role) {      // exactly what it was before boxes existed
+                self::ADMIN   => ['view', 'quote', 'view_cost', 'edit_masters', 'delete_masters', 'manage_users', 'delete_company', 'edit_profile', 'sales_admin'],
+                self::MANAGER => ['view', 'quote', 'view_cost', 'edit_masters', 'sales_admin'],
+                default       => ['view', 'quote'],
+            };
+        } else {
+            $isAdmin = $role === self::ADMIN;
+            $list = ['view'];
+            foreach ([
+                'quote'          => self::can('quote.edit'),
+                'view_cost'      => self::can('cost.view'),
+                'edit_masters'   => self::can('master.edit') || self::can('bom.edit') || self::can('kit.edit') || self::can('price.edit') || self::can('pricelist.edit'),
+                'delete_masters' => $isAdmin && self::can('master.delete'),
+                'manage_users'   => $isAdmin && self::can('company.manage'),
+                'delete_company' => self::can('company.manage'),
+                'edit_profile'   => self::can('company.profile'),
+                'sales_admin'    => self::can('quote.decide') || self::can('po.view'),
+            ] as $name => $on) {
+                if ($on) { $list[] = $name; }
+            }
+        }
         $user = Session::requireUser();
         $active = is_int($user['company_id'] ?? null) ? self::membership((int) $user['company_id']) : null;
         if ($active !== null && ($active['is_active'] ?? false) !== true) {
@@ -152,9 +281,12 @@ final class Guard
             'full_name'         => (string) ($user['full_name'] ?? ''),
             'name'              => (string) (($user['full_name'] ?? '') !== '' ? $user['full_name'] : ($user['email'] ?? '')),
             'role'              => $role,
-            'can_see_cost'      => $role !== self::USER,
+            'can_see_cost'      => self::canSeeCost(),
             'must_change_password' => ($user['must_change_password'] ?? false) === true,      // set by an admin who gave a temporary password; the password routes (P3C) clear it
             'permissions'       => self::permissions(),
+            'perms'             => self::boxes(),               // the per-box codes this person has (docs/PER_BOX_ACCESS.md); the server is the authority, the browser only hides
+            'per_box'           => self::perBox(),
+            'access_v'          => self::accessVersion(),         // the page's poll (GET auth/access) compares against it
             'access_managed_in_hub' => !Config::accessLocal(),      // true (default): the Users screen is read-only, people are managed in MySolar Hub
             'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
             'csrf_token'        => Session::csrfToken(),

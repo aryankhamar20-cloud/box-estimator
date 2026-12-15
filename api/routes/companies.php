@@ -47,7 +47,7 @@ return function (Router $r): void {
 
     // ── POST companies {name} ─ admin. A new, EMPTY company (settings row + cost settings, nothing else). audit: db + api ──
     $r->post('companies', function (array $params) use ($refresh): void {
-        Guard::requireAdmin();
+        Guard::need('company.manage');
         $body = Http::body();
         V::only($body, ['name']);
         $name = V::in('name', fn () => V::name($body['name'] ?? null, 'Company name', 120));
@@ -64,7 +64,7 @@ return function (Router $r): void {
 
     // ── PATCH companies/{id} ─ admin. rename / archive / restore. audit: db + api ──
     $r->patch('companies/{id}', function (array $params) use ($refresh): void {
-        Guard::requireAdmin();
+        Guard::need('company.manage');
         $id = V::pathId($params, 'id', 'Company');
         $body = Http::body();
         V::only($body, ['name', 'is_active']);

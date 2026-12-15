@@ -49,7 +49,7 @@ return function (Router $r): void {
 
     // ── GET export/company ─ admin. One JSON document: the whole company. ──────
     $r->get('export/company', function (array $params) use ($companyRow, $who, $noOptions): void {
-        Guard::requireAdmin();
+        Guard::need('data.transfer');
         $company = Guard::companyId();
         $noOptions([]);
         [$uid, $by] = $who();
@@ -66,7 +66,7 @@ return function (Router $r): void {
 
     // ── GET export/files ─ admin. The stored files, listed (no bytes). ─────────
     $r->get('export/files', function (array $params) use ($companyRow, $who, $noOptions, $stamp, $encode): void {
-        Guard::requireAdmin();
+        Guard::need('data.transfer');
         $company = Guard::companyId();
         $noOptions([]);
         [$uid] = $who();
@@ -87,7 +87,7 @@ return function (Router $r): void {
 
     // ── GET export/{entity}?format=csv|json&part=header|lines ─ admin / manager ─
     $r->get('export/{entity}', function (array $params) use ($companyRow, $who, $noOptions, $stamp, $encode): void {
-        Guard::requireManage();
+        Guard::need('export.list');
         $entity = V::enum($params['entity'] ?? null, Export::ENTITIES, 'List');
         if ($entity === 'users') { Guard::requireAdmin(); }
         $company = Guard::companyId();
@@ -153,7 +153,7 @@ return function (Router $r): void {
 
     // ── POST import/preview {entity, format, content} ─ admin. Writes nothing. ──
     $r->post('import/preview', function (array $params) use ($importEntities): void {
-        Guard::requireAdmin();
+        Guard::need('data.transfer');
         Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['entity', 'format', 'content']);
@@ -169,7 +169,7 @@ return function (Router $r): void {
 
     // ── POST import/commit {entity, format, content, token} ─ admin. One transaction. audit: api ──
     $r->post('import/commit', function (array $params): void {
-        Guard::requireAdmin();
+        Guard::need('data.transfer');
         Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['entity', 'format', 'content', 'token']);
