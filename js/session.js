@@ -61,9 +61,23 @@
     Store.on('unauth', function () { onSessionExpired(); });
     Store.on('hub', function () { redrawLogin(); });                                      /* the server named its sign-in mode: swap the neutral card for the final one */
     Store.on('mustchange', function () { showMustChange(null); });                    /* any call answered 403 must_change_password */
+    Store.on('forbidden', function () { permissionsChanged(); });                      /* a call was refused: the Hub may have taken a box away: re-read, hide what is gone */
+    Store.on('accesschanged', function () { permissionsChanged(); });                  /* the server noticed a change (header X-Access-Changed): re-read the permissions */
     Store.on('error', function (e) { if (e && e.kind === 'company') staleCompanyTab(e); });      /* 409: the company was switched in another tab */
   }
 
+  /* Per-box access: after the Hub changed this person's boxes, re-read the permission list WITHOUT a new sign-in; the menu follows, and a page that is no
+     longer allowed is left for the dashboard with the usual sentence. At most once every 5 seconds (a screen that fires several calls gets one re-read). */
+  var permAt = 0;
+  function permissionsChanged() {
+    if (!CURRENT_USER || !Store.session) return;
+    var now = Date.now(); if (now - permAt < 5000) return; permAt = now;
+    refreshPermissions().then(function () {
+      try {
+        if (typeof _pageAllowed === 'function' && typeof PAGE === 'string' && PAGE && !_pageAllowed(PAGE) && typeof go === 'function') { toast('Your access was changed. This page is no longer available to you.', 'warning'); go('dash'); }
+      } catch (e) { /* the next call shows the real state */ }
+    });
+  }
   var staleAsked = false;
   function staleCompanyTab(e) {
     if (staleAsked || !CURRENT_USER) return;

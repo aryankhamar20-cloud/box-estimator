@@ -11,7 +11,7 @@
  *   Store.upload(entity, id, name, formData, {method, expectStale})   multipart POST (logo, documents): Store.upload('settings', null, 'logo', fd)
  *   Store.preview(quote, {quoteId, reprice})                      server totals (role without cost); latest call wins
  *   Store.useServer(['customers'])  flip entities from the local blob to the server (default: none)
- *   Store.on('busy' | 'error' | 'unauth' | 'mustchange' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company', fn)  ->  returns an off() function
+ *   Store.on('busy' | 'error' | 'unauth' | 'mustchange' | 'conflict' | 'offline' | 'saved' | 'removed' | 'company' | 'forbidden' | 'accesschanged', fn)  ->  returns an off() function
  *   Store.guard(buttonOrKey, fn)    disables the button while fn runs; a second click while it runs is ignored
  *   Store.installUI({toast})        global progress bar + error toast (DOM + the app's toast helper)
  *
@@ -354,7 +354,11 @@
         });
       }
       return go().then(function (r) { release(); return r; }, function (e) { release(); throw e; });
-    }).then(function (r) { setBusy(-1); if (mine && epoch0 !== epoch) throw new SupersededError(); return r; }, function (e) {
+    }).then(function (r) {
+      setBusy(-1); if (mine && epoch0 !== epoch) throw new SupersededError();
+      if (r && r.headers && typeof r.headers.get === 'function' && r.headers.get('x-access-changed') === '1') emit('accesschanged', { path: path });      /* the Hub changed this person's access: the page re-reads its permissions */
+      return r;
+    }, function (e) {
       setBusy(-1);
       if (e instanceof SupersededError) throw e;
       if (mine && epoch0 !== epoch) throw new SupersededError();       /* also its error: our own switch makes the old company's request "stale" (409) - not a stale tab */
@@ -370,6 +374,7 @@
         if (e instanceof NetworkError) emit('offline', { error: e, path: path });
         emit('error', e);
       }
+      if (e.kind === 'forbidden' && e.status === 403) emit('forbidden', { error: e, path: path });      /* a section the person may have lost: the page re-reads its permissions (js/session.js) */
       throw e;
     });
     return p;
@@ -708,6 +713,7 @@
       mustChange: !!(profile && profile.must_change_password === true),
       accessHubOnly: !!(profile && profile.access_managed_in_hub === true),      /* the server says people are managed only in MySolar Hub: the Users screen is read-only (a server without the field = as before) */
       role: role, canSeeCost: canSee, permissions: perms,
+      perms: profile && Array.isArray(profile.perms) ? profile.perms.filter(function (p) { return typeof p === 'string'; }) : null,      /* per-box codes (docs/PER_BOX_ACCESS.md); null = the server did not say (older server / mock): the screens then follow the nine codes only */
       companies: nc.list, activeCompanyId: activeId, canManageCompanies: nc.canManage, csrf: csrf
     };
   }
@@ -807,6 +813,8 @@
   S.invalidate = function () { epoch++; gets = {}; };        /* the page is being wiped (sign-out): answers of reads still on the way must not refill it */
   S.clearSession = function () { S.session = null; S.boot = null; epoch++; };
   S.can = function (perm) { return !!(S.session && S.session.permissions.indexOf(perm) >= 0); };
+  /* a per-box code such as 'price.edit': true unless the server sent a box list that lacks it (the server stays the authority; this only hides) */
+  S.has = function (code) { var p = S.session && S.session.perms; return !Array.isArray(p) || p.indexOf(code) >= 0; };
 
   /* ------------------------------------------------------------------ */
   /* double-submit protection and the page furniture                      */
