@@ -218,7 +218,11 @@ t('per box: the Hub contract case (role admin because of one tick, mask down to 
     T::ok(!str_contains($c->post('quotes/1/restore', ['expected_updated_at' => PB_STAMP])->raw, PB_MSG), 'the ticked admin action passes');
     T::status($c->post('companies', ['name' => 'Delta']), 403, 'another admin action is refused');
     T::status($c->get('export/company'), 403, 'the full export too');
-    T::status($c->get('users'), 200, 'the people list stays role-gated (admin): documented in docs/PER_BOX_ACCESS.md');
+    T::status($c->get('users'), 403, 'an admin made by one tick cannot read the people list (needs company.manage)');
+    T::contains($c->get('users')->error(), PB_MSG, 'with the box sentence');
+    T::status($c->get('export/users'), 403, 'nor export the users list');
+    T::status(pbAs('admin', ['company.manage'])->get('users'), 200, 'with company.manage the list opens');
+    T::status(pbAs('admin', null)->get('users'), 200, 'null: admin reads the list, as before');
 });
 
 t('per box: status moves need their own box (send / decide / void) before the database is asked', function () {

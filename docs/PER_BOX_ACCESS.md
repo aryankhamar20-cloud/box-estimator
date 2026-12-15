@@ -42,9 +42,9 @@ only the screen hides it). `quote.void` is `user` because the database lets a us
 | cost scrub | `Guard::scrub()` removes every cost key when `cost.view` is not allowed (a manager without the box gets the user's view); `can_see_cost` and the dashboard markup follow it |
 | UI | the profile (`bootstrap`, `auth/me`, sign-in) carries `perms` (every box the person has, catalogue order) and `per_box`. The nine old UI codes (`permissions`) are derived from the same rule; with no per-box setting they are the old role lists, unchanged |
 | deny | the usual `403 {error}`; text "Your access does not include this. Ask an administrator." when the role would allow it, the old role sentences otherwise |
-| not part of the 26 | the Users list and its (Hub-closed) writes stay role-gated (admin). A person made admin by the Hub because of one tick can still read the people list. Decide later whether to hide it behind `company.manage` |
+| role-only admin routes (not one of the 26) | the Users list and its Hub-closed writes, the users export: `Guard::requireAdmin()` now also needs the `company.manage` box when `hub_perms` is set, so an admin made by ONE tick elsewhere cannot read the people list. With `hub_perms` null nothing changes |
 
-`price.edit` also needs `cost.view` (the price screens are cost screens); `quote.reprice` also needs `quote.edit`; `pricelist.edit` on prices needs `cost.view`.
+`price.edit` also needs `cost.view` (the price screens are cost screens). **Suggested Hub label for `price.edit`: "Edit prices (also tick: See cost prices)"**; `quote.reprice` also needs `quote.edit`; `pricelist.edit` on prices needs `cost.view`.
 
 ## 3. How fast a change reaches a person (propagation)
 
@@ -89,7 +89,7 @@ alter table estimator.profiles drop column if exists hub_perms;
 | Breaking today's people | `null` = old behaviour: tests run every gated route as admin / manager / user with `null` and check the old sentences |
 | Role lowered but box list stays | the role gate still applies (AND) |
 | Stale session | at most 30 seconds, see section 3 |
-| Finer buttons not hidden | the screen hides pages, the price column and the nine coarse codes; a finer button (for example one status move) may still show and then answers the 403 sentence. Hide more later per screen |
+| Finer buttons not hidden | the screen hides pages, the price column, the nine coarse codes and, in the quote record bar, Void / Restore / Send / Product order and the status options the boxes forbid. Buttons elsewhere (for example the quotes list) may still show and then answer the 403 sentence |
 
 ## 6. Tests
 

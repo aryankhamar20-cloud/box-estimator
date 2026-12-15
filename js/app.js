@@ -5445,12 +5445,14 @@ function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
   var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') + act('closeMo();newVersion(this.dataset.id)', 'New version') +
-    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
-    ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q)) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
-    ((isVoid && _isAdmin()) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
-    ((canAdmin && !isVoid) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
-  var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0)
-    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':'')+'>Status: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
+    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid && _userCan('po.manage')) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
+    ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q) && _userCan('quote.send')) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
+    ((isVoid && _isAdmin() && _userCan('quote.restore')) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
+    ((canAdmin && !isVoid && _userCan('quote.void')) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
+  /* per-box access: a status move the person's boxes forbid is shown greyed out (sent = quote.send, won / lost / draft = quote.decide); the server refuses it anyway */
+  var stBox = function (s) { return _userCan(s === 'sent' ? 'quote.send' : (s === 'void' ? 'quote.void' : 'quote.decide')); };
+  var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0 && (_userCan('quote.send') || _userCan('quote.decide')))
+    ? '<select class="lh-stage" aria-label="Status" data-id="'+qid+'" onchange="recStage(this.dataset.id,this.value)">' + EDITABLE_STATUSES.map(function (s) { return '<option value="'+Safe.attr(s)+'"'+(q.status===s?' selected':(stBox(s)?'':' disabled'))+'>Status: '+esc(stLabel(s))+'</option>'; }).join('') + '</select>'
     : '<span class="lh-stage-ro" title="Status of this quote. Change it from the Quotes list.">Status: '+esc(stLabel(q.status))+'</span>';
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);

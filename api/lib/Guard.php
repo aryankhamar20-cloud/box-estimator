@@ -162,10 +162,18 @@ final class Guard
         return self::can('cost.view');
     }
 
+    /**
+     * Admin-only routes that are not one of the 26 boxes (the people list, the Hub-closed Users writes, the users export).
+     * With boxes set (hub_perms not null) the company.manage box is needed on top of the admin role, so an admin made by
+     * ONE tick elsewhere cannot read the people list. With no boxes nothing changes.
+     */
     public static function requireAdmin(): void
     {
         if (!self::isAdmin()) {
             throw new PermissionDenied('Only an administrator can do that.');
+        }
+        if (self::perBox() && !self::ticked('company.manage')) {
+            throw new PermissionDenied('Your access does not include this. Ask an administrator.');
         }
     }
 

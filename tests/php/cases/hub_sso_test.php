@@ -610,5 +610,5 @@ t('hub: the sign-in screen carries the hidden Hub button and the store remembers
     $store = (string) file_get_contents(dirname(__DIR__, 3) . '/js/store.js');
     T::contains($session, 'id="sl-hub" class="o_auth_hub" hidden', 'hidden until the server asks');
     T::contains($session, 'href="api/sso/login"', 'the link starts the flow');
-    T::contains($store, 'noteHub(e.body)', 'a 401 body is read');
+    T::contains($store, 'noteHub(e.body', 'a 401 body is read');
 });

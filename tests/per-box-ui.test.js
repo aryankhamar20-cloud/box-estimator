@@ -64,6 +64,14 @@ jobs.push(t('price editing needs the price.edit box on top of view_cost + edit_m
   ok(!ctx(server('manager', nine), ['cost.view', 'master.edit'])._userCan('price.edit'), 'not ticked');
 }));
 
+jobs.push(t('status moves the boxes forbid are hidden / greyed out in the quote record bar', function () {
+  ok(/_userCan\('quote\.void'\)\) \? act\('voidQuote/.test(appSrc), 'Void button needs quote.void');
+  ok(/_userCan\('quote\.restore'\)\) \? act\('restoreQuote/.test(appSrc), 'Restore needs quote.restore');
+  ok(/_userCan\('quote\.send'\)\) \? act\('closeMo\(\);sendMyDraft/.test(appSrc), 'Send my draft needs quote.send');
+  ok(/_userCan\('po\.manage'\)\) \? act\('closeMo\(\);genPur/.test(appSrc), 'Product order needs po.manage');
+  ok(/stBox\(s\)\?'':' disabled'/.test(appSrc), 'a status option the boxes forbid is disabled');
+}));
+
 jobs.push(t('local mode (no server) ignores box codes', function () {
   var c = ctx({ id: 'u', role: 'user' }, ['quote.view']);
   ok(c._userCan('price.edit') === true, 'a box code is not a role matter in local mode');
