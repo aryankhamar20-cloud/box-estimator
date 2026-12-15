@@ -144,6 +144,15 @@ final class Guard
         });
     }
 
+    /**
+     * A short fingerprint of everything the page shows by role and boxes. The page sends it back with every poll (GET auth/access?v=);
+     * an equal value answers a few bytes, a different one carries the new profile. Same inputs = same value in every request.
+     */
+    public static function accessVersion(): string
+    {
+        return substr(sha1((string) json_encode([self::role(), self::canSeeCost(), self::hubPerms(), self::boxes(), self::permissions()])), 0, 16);
+    }
+
     /** Every box this person has, in catalogue order: what the browser receives as `perms`. @return array<int,string> */
     public static function boxes(): array
     {
@@ -277,6 +286,7 @@ final class Guard
             'permissions'       => self::permissions(),
             'perms'             => self::boxes(),               // the per-box codes this person has (docs/PER_BOX_ACCESS.md); the server is the authority, the browser only hides
             'per_box'           => self::perBox(),
+            'access_v'          => self::accessVersion(),         // the page's poll (GET auth/access) compares against it
             'access_managed_in_hub' => !Config::accessLocal(),      // true (default): the Users screen is read-only, people are managed in MySolar Hub
             'active_company_id' => is_int($user['company_id'] ?? null) ? $user['company_id'] : null,
             'csrf_token'        => Session::csrfToken(),

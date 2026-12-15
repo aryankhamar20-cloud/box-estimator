@@ -107,6 +107,16 @@ return function (Router $r): void {
         Http::json(Guard::profileOut());
     });
 
+    // ── GET auth/access?v=<access_v> ─ the page's poll (every ~3 s while the tab is visible). index.php has just re-read the profile
+    //    (Config::profileRefreshSeconds, default 2 s). Unchanged: {v, changed:false} (a few bytes). Changed: {v, changed:true, profile}.
+    //    A deactivated person or a removed profile never gets here: index.php answers 401 first. Does not count as activity (idle clock). ──
+    $r->get('auth/access', function (array $params): void {
+        Guard::signedIn();
+        $me = Guard::profileOut();
+        $known = Http::query('v');
+        Http::json($known === $me['access_v'] ? ['v' => $me['access_v'], 'changed' => false] : ['v' => $me['access_v'], 'changed' => true, 'profile' => $me]);
+    });
+
     // ── POST auth/change-password ─ audit: api. The password is SHARED with MySolar 360 (open question Q3). ──
     $r->post('auth/change-password', function (array $params) use ($throttle, $clientIp): void {
         $user = Guard::signedIn();

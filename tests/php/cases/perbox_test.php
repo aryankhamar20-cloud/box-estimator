@@ -282,15 +282,52 @@ t('propagation: access set to None (deactivated or no profile) -> the next call 
     T::status($c->get('customers'), 200, 'a fresh sign-in works again');
 });
 
-t('propagation: the default server re-reads at most every 30 seconds (and says so); auth/me and bootstrap re-read at once', function () {
-    $base = Env::apiWith('perbox-default', []);                       // no PROFILE_REFRESH_SECONDS: the production default, 30 s
+t('propagation: the default window is 2 seconds; auth/me re-reads at once', function () {
+    T::eq(Config::profileRefreshSeconds(), 2, 'the default is 2 seconds (PROFILE_REFRESH_SECONDS)');
+    $base = Env::apiWith('perbox-default', []);                       // no PROFILE_REFRESH_SECONDS: the production default
     $c = pbLogin('manager', null, $base);
     T::status($c->get('prices'), 200, 'allowed');
-    Env::clearLog();
     Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['hub_perms' => ['customer.view']]);
-    T::status($c->get('prices'), 200, 'inside the 30 s window the session copy is used (this is the documented delay)');
-    T::eq(array_values(array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/profiles')), [], 'and no profile read was made for it');
-    $me = $c->get('auth/me');
-    T::eq($me->json()['per_box'], true, 'auth/me re-reads the row at once');
-    T::status($c->get('prices'), 403, 'and so the next call is denied');
+    $t0 = microtime(true);
+    $r = null;
+    while (microtime(true) - $t0 < 6) {                               // the person's next calls: denied as soon as the 2 s window has passed
+        usleep(250000);
+        $r = $c->get('prices');
+        if ($r->status === 403) { break; }
+    }
+    $took = microtime(true) - $t0;
+    T::status($r, 403, 'denied by the default server without a new sign-in');
+    T::ok($took < 4.5, sprintf('after %.1f s (window 2 s)', $took));
+    Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['hub_perms' => null]);
+    T::eq($c->get('auth/me')->json()['per_box'], false, 'auth/me re-reads at once');
+});
+
+t('auth/access: the page poll answers a few bytes when nothing changed, the new profile when something did, 401 when access is gone', function () {
+    $base = Env::apiWith('perbox-live', ['PROFILE_REFRESH_SECONDS' => '0', 'ESTIMATOR_ACCESS_LOCAL' => '1']);
+    $c = pbLogin('manager', ['cost.view'], $base);
+    $me = $c->get('auth/me')->json();
+    T::ok(is_string($me['access_v']) && strlen($me['access_v']) === 16, 'the profile carries access_v');
+    $r = $c->get('auth/access?v=' . $me['access_v']);
+    T::status($r, 200, 'poll');
+    T::eq($r->json(), ['v' => $me['access_v'], 'changed' => false], 'unchanged: v and changed:false only');
+    T::ok(strlen($r->raw) < 80, 'a few bytes: ' . strlen($r->raw));
+    Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['hub_perms' => ['customer.view']]);
+    $r = $c->get('auth/access?v=' . $me['access_v']);
+    $j = $r->json();
+    T::eq($j['changed'], true, 'a Hub change: changed:true');
+    T::ok($j['v'] !== $me['access_v'] && $j['profile']['perms'] === ['quote.view', 'customer.view'] && $j['profile']['access_v'] === $j['v'], 'with the new profile and a new version');
+    T::eq($c->get('auth/access?v=' . $j['v'])->json()['changed'], false, 'the new version is quiet again');
+    T::eq($c->get('auth/access')->json()['changed'], true, 'no v = full answer');
+    T::status(Env::anon()->get('auth/access'), 401, 'signed out: 401');
+    Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['is_active' => false]);
+    T::status($c->get('auth/access?v=' . $j['v']), 401, 'access removed: 401 on the poll');
+    Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['is_active' => true, 'hub_perms' => null]);
+});
+
+t('auth/access: the poll does not keep an idle session alive (passive), a normal call does', function () {
+    $src = (string) file_get_contents(Env::$apiDir . '/index.php');
+    T::contains($src, "Session::\$passive = Http::method() === 'GET' && Http::path() === 'auth/access'", 'index.php marks the poll passive before the session is read');
+    $sess = (string) file_get_contents(Env::$apiDir . '/lib/Session.php');
+    T::contains($sess, '!self::$passive', 'write() does not stamp the activity clock for it');
+    T::contains($sess, 'self::$passive ||', 'and keepAlive() skips it');
 });

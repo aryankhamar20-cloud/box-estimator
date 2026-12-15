@@ -43,6 +43,9 @@ if (!Config::isConfigured()) {
     Http::fail(503, 'This server is not connected to its database yet. An administrator must complete setup.');
 }
 
+// The page's background access poll (GET auth/access, every few seconds) must not keep an idle session alive.
+Session::$passive = Http::method() === 'GET' && Http::path() === 'auth/access';
+
 // The session is read, and its two clocks (idle, absolute) are checked, on EVERY request that carries a cookie,
 // before any route runs: a route cannot forget it. A session found over is destroyed here and the caller gets
 // Session::ENDED as a 401 (see PermissionDenied below).
@@ -55,7 +58,7 @@ HubSso::enforce();
 // so a change made in the Hub reaches an open session on its next API call. A person whose access was removed is signed out here (401).
 // auth/me and bootstrap re-read the profile themselves.
 if (!in_array(Http::path(), ['auth/me', 'bootstrap', 'auth/login', 'auth/logout', 'auth/forgot', 'auth/reset'], true)) {
-    Session::refreshIfStale();
+    Session::refreshIfStale(Session::$passive);      // the page's own poll (GET auth/access) always reads: a Hub change shows within one poll (about 3 s)
 }
 
 $router = new Router();

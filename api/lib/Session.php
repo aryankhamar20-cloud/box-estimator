@@ -41,6 +41,8 @@ final class Session
     public const ENDED = 'Your session has ended. Please sign in again.';
 
     private static bool $started = false;
+    /** True while the request is the page's background access poll (GET auth/access): it must not count as activity for the idle clock. */
+    public static bool $passive = false;
     /** 'idle' or 'absolute' when THIS request found its session over; null otherwise. */
     private static ?string $endedBecause = null;
 
@@ -126,8 +128,8 @@ final class Session
      */
     private static function keepAlive(): void
     {
-        if (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS])) {
-            return;   // nothing worth keeping, and no file to create for a visitor
+        if (self::$passive || (!isset($_SESSION[self::KEY_USER]) && !isset($_SESSION[self::KEY_ACCESS]))) {
+            return;   // nothing worth keeping (or a background poll that must not keep the session alive), and no file to create for a visitor
         }
         $idle    = Config::idleMinutes();
         $every   = min(300, max(1, intdiv((int) ini_get('session.gc_maxlifetime'), 4)), $idle > 0 ? max(1, intdiv($idle * 60, 4)) : 300);      // the idle check reads this stamp
@@ -160,8 +162,8 @@ final class Session
             throw new RuntimeException('The session could not be saved.');
         }
         try {
-            if ($_SESSION !== []) {
-                $_SESSION[self::KEY_TOUCHED] = time();
+            if ($_SESSION !== [] && !self::$passive) {
+                $_SESSION[self::KEY_TOUCHED] = time();       // a background poll is not use: the idle limit keeps counting
             }
             return $change();
         } finally {
@@ -311,7 +313,7 @@ final class Session
      * cannot be reached keeps the last known values: the very next data call would fail anyway, and nobody gets
      * MORE access from an outage (the values only ever came from the database).
      */
-    public static function refreshIfStale(): void
+    public static function refreshIfStale(bool $force = false): void
     {
         self::start();
         $user = $_SESSION[self::KEY_USER] ?? null;
@@ -319,7 +321,7 @@ final class Session
             return;
         }
         $at = $_SESSION[self::KEY_PROFILE_AT] ?? 0;
-        if (is_int($at) && time() - $at < Config::profileRefreshSeconds()) {
+        if (!$force && is_int($at) && time() - $at < Config::profileRefreshSeconds()) {
             return;
         }
         $token = self::token();
