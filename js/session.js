@@ -64,20 +64,73 @@
     Store.on('forbidden', function () { permissionsChanged(); });                      /* a call was refused: the Hub may have taken a box away: re-read, hide what is gone */
     Store.on('accesschanged', function () { permissionsChanged(); });                  /* the server noticed a change (header X-Access-Changed): re-read the permissions */
     Store.on('error', function (e) { if (e && e.kind === 'company') staleCompanyTab(e); });      /* 409: the company was switched in another tab */
+    startAccessPoll();                                                                    /* per-box access, live (sleeps while nobody is signed in) */
   }
 
-  /* Per-box access: after the Hub changed this person's boxes, re-read the permission list WITHOUT a new sign-in; the menu follows, and a page that is no
-     longer allowed is left for the dashboard with the usual sentence. At most once every 5 seconds (a screen that fires several calls gets one re-read). */
-  var permAt = 0;
-  function permissionsChanged() {
-    if (!CURRENT_USER || !Store.session) return;
-    var now = Date.now(); if (now - permAt < 5000) return; permAt = now;
-    refreshPermissions().then(function () {
-      try {
-        if (typeof _pageAllowed === 'function' && typeof PAGE === 'string' && PAGE && !_pageAllowed(PAGE) && typeof go === 'function') { toast('Your access was changed. This page is no longer available to you.', 'warning'); go('dash'); }
-      } catch (e) { /* the next call shows the real state */ }
-    });
+  /* Per-box access, live. While the tab is visible the page asks the server every 3 s whether this person's access changed (Store.accessCheck, a few
+     bytes when nothing changed); also at once when the tab becomes visible or gets focus, and after any refused call (403) or X-Access-Changed. Hidden tab:
+     no polling. After 5 minutes without a click or key it slows to every 15 s and speeds up again on the next click. A change is applied at once: the menu and
+     the buttons follow, a page that is no longer allowed is left for the dashboard with a short sentence; an unsaved quote is never thrown away (it is kept
+     as a draft, and the person stays where they are). */
+  /*ACCESS-POLLER-BEGIN*/
+  function makeAccessPoller(d) {
+    var timer = null, stopped = true, inflight = false, lastActive = d.now();
+    function idle() { return d.now() - lastActive > d.idleAfterMs; }
+    function clear() { if (timer !== null) { d.clearTimer(timer); timer = null; } }
+    function schedule() { clear(); if (stopped || !d.visible()) return; timer = d.setTimer(tick, idle() ? d.slowMs : d.baseMs); }
+    function tick() {
+      timer = null;
+      if (stopped || !d.visible()) return;
+      if (inflight) { schedule(); return; }
+      inflight = true;
+      var p; try { p = Promise.resolve(d.check()); } catch (e) { p = Promise.reject(e); }
+      p.then(function (r) { inflight = false; if (r && r.changed) d.onChanged(); schedule(); }, function () { inflight = false; schedule(); });
+    }
+    return {
+      start: function () { stopped = false; lastActive = d.now(); schedule(); },
+      stop: function () { stopped = true; clear(); },
+      checkNow: function () { if (stopped || !d.visible()) return; clear(); tick(); },
+      visibility: function () { if (stopped) return; if (d.visible()) { clear(); tick(); } else clear(); },
+      activity: function () { var was = idle(); lastActive = d.now(); if (was && !stopped) { clear(); tick(); } },
+      pending: function () { return timer !== null; }
+    };
   }
+  /*ACCESS-POLLER-END*/
+
+  /* What to do once Store.session carries the new access. */
+  function applyAccess() {
+    if (!CURRENT_USER || !Store.session) return;
+    CURRENT_USER.permissions = Store.session.permissions.slice();
+    try {
+      if (typeof _pageAllowed === 'function' && typeof PAGE === 'string' && PAGE && !_pageAllowed(PAGE)) {
+        if (typeof _bldDirty === 'function' && _bldDirty()) {                     /* an unsaved quote: keep it as a draft and stay */
+          try { _stashBuilder(); } catch (e) { /* the local draft is the fallback */ }
+          toast('Your access was changed. Your quote was kept as a draft.', 'warning');
+        } else if (typeof go === 'function') { toast('Your access was changed. This page is no longer available to you.', 'warning'); go('dash'); }
+      } else if (typeof go === 'function' && typeof PAGE === 'string' && PAGE && !(typeof _bldDirty === 'function' && _bldDirty()) && !_modalOpen()) {
+        toast('Your access was updated.', 'info'); go(PAGE);                         /* redraw the page, menu and buttons with the new access (never over unsaved work or an open dialog) */
+      } else { toast('Your access was updated.', 'info'); }
+    } catch (e) { /* the next call shows the real state */ }
+  }
+  function _modalOpen() { try { var m = document.getElementById('mo'); return !!(m && m.classList.contains('on')); } catch (e) { return false; } }
+  var accessPoller = null;
+  function startAccessPoll() {
+    if (accessPoller || typeof document === 'undefined') return;
+    accessPoller = makeAccessPoller({
+      baseMs: 3000, slowMs: 15000, idleAfterMs: 300000,
+      now: function () { return Date.now(); }, visible: function () { return document.visibilityState !== 'hidden'; },
+      setTimer: function (f, ms) { var id = setTimeout(f, ms); if (id && typeof id.unref === 'function') id.unref(); return id; }, clearTimer: function (id) { clearTimeout(id); },
+      check: function () { return (CURRENT_USER && Store.session && !Store.session.mustChange) ? Store.accessCheck() : Promise.resolve({ changed: false }); },
+      onChanged: applyAccess
+    });
+    try {
+      document.addEventListener('visibilitychange', function () { accessPoller.visibility(); });
+      window.addEventListener('focus', function () { accessPoller.checkNow(); });
+      ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { accessPoller.activity(); }, true); });
+    } catch (e) { /* no DOM events: the timer alone */ }
+    accessPoller.start();
+  }
+  function permissionsChanged() { if (accessPoller) accessPoller.checkNow(); }       /* a refused call or the X-Access-Changed header: ask now */
   var staleAsked = false;
   function staleCompanyTab(e) {
     if (staleAsked || !CURRENT_USER) return;

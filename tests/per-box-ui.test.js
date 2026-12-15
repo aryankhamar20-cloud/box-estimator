@@ -109,10 +109,78 @@ jobs.push(t("a header X-Access-Changed fires 'accesschanged'; a 403 fires 'forbi
   }).then(function () { eq(seen, ['changed', 'forbidden:Your access does not include this. Ask an administrator.'], 'forbidden fired with the sentence'); });
 }));
 
-jobs.push(t('js/session.js re-reads permissions on both events, at most every 5 s, and leaves a page that is no longer allowed', function () {
+jobs.push(t('js/session.js: both events and every poll go through the poller; a change is applied without losing an unsaved quote', function () {
   var s = fs.readFileSync(path.join(ROOT, 'js', 'session.js'), 'utf8');
   ok(/Store\.on\('forbidden', function \(\) \{ permissionsChanged\(\); \}\)/.test(s) && /Store\.on\('accesschanged', function \(\) \{ permissionsChanged\(\); \}\)/.test(s), 'both events wired');
-  ok(/now - permAt < 5000/.test(s) && /refreshPermissions\(\)\.then/.test(s) && /!_pageAllowed\(PAGE\)[\s\S]{0,200}go\('dash'\)/.test(s), 'throttle, re-read, leave the page');
+  ok(/function permissionsChanged\(\) \{ if \(accessPoller\) accessPoller\.checkNow\(\); \}/.test(s), 'they ask now');
+  ok(/baseMs: 3000, slowMs: 15000, idleAfterMs: 300000/.test(s), '3 s, 15 s after 5 minutes');
+  ok(/_bldDirty\(\)\) \{\s+\/\* an unsaved quote[\s\S]{0,200}_stashBuilder\(\)/.test(s), 'an unsaved quote is stashed, not left');
+  ok(/!_pageAllowed\(PAGE\)/.test(s) && /go\('dash'\)/.test(s) && /!_modalOpen\(\)/.test(s), 'page left only when not allowed; redraw not over a dialog');
+}));
+
+/* ── the poller itself, cut out of js/session.js and run against fake timers and a fake tab ── */
+var sessSrc = fs.readFileSync(path.join(ROOT, 'js', 'session.js'), 'utf8');
+var pollerCode = sessSrc.slice(sessSrc.indexOf('/*ACCESS-POLLER-BEGIN*/'), sessSrc.indexOf('/*ACCESS-POLLER-END*/'));
+function rig(answers) {
+  var c = { Promise: Promise }; vm.createContext(c); vm.runInContext(pollerCode, c);
+  var r = { now: 1000000, visible: true, calls: 0, changed: 0, timers: [], seq: answers || [] };
+  r.p = c.makeAccessPoller({
+    baseMs: 3000, slowMs: 15000, idleAfterMs: 300000,
+    now: function () { return r.now; }, visible: function () { return r.visible; },
+    setTimer: function (f, ms) { var t = { f: f, ms: ms, due: r.now + ms, live: true }; r.timers.push(t); return t; }, clearTimer: function (t) { t.live = false; },
+    check: function () { r.calls++; var a = r.seq.length ? r.seq.shift() : { changed: false }; return Promise.resolve(a); },
+    onChanged: function () { r.changed++; }
+  });
+  /* run due timers up to `ms` later, letting promises settle between steps */
+  r.advance = function (ms) {
+    var end = r.now + ms;
+    function step() {
+      var due = r.timers.filter(function (t) { return t.live && t.due <= end; }).sort(function (a, b) { return a.due - b.due; })[0];
+      if (!due) { r.now = end; return Promise.resolve(); }
+      due.live = false; r.now = due.due; due.f();
+      return new Promise(function (res) { setImmediate(res); }).then(step);
+    }
+    return step();
+  };
+  r.live = function () { return r.timers.filter(function (t) { return t.live; }); };
+  return r;
+}
+jobs.push(t('poller: asks every 3 s while visible; unchanged answers re-apply nothing', function () {
+  var r = rig(); r.p.start();
+  return r.advance(10000).then(function () { eq(r.calls, 3, 'three asks in 10 s'); eq(r.changed, 0, 'nothing re-applied'); });
+}));
+jobs.push(t('poller: a changed answer is applied once, then it carries on', function () {
+  var r = rig([{ changed: false }, { changed: true }]); r.p.start();
+  return r.advance(10000).then(function () { eq(r.changed, 1, 'applied once'); eq(r.calls, 3, 'and kept asking'); });
+}));
+jobs.push(t('poller: a hidden tab asks nothing and sets no timer; coming back asks at once', function () {
+  var r = rig(); r.p.start();
+  return r.advance(3500).then(function () {
+    r.visible = false; r.p.visibility(); eq(r.live().length, 0, 'no timer while hidden');
+    var before = r.calls; return r.advance(60000).then(function () {
+      eq(r.calls, before, 'no asks while hidden');
+      r.visible = true; r.p.visibility();
+      return new Promise(function (res) { setImmediate(res); }).then(function () { eq(r.calls, before + 1, 'asked at once on return'); ok(r.live().length === 1 && r.live()[0].ms === 3000, 'and the 3 s rhythm is back'); });
+    });
+  });
+}));
+jobs.push(t('poller: after 5 minutes without a click it slows to 15 s; a click speeds it up with an immediate ask', function () {
+  var r = rig(); r.p.start();
+  return r.advance(316000).then(function () {
+    var n = r.calls; ok(r.live()[0].ms === 15000, 'slow rhythm'); 
+    return r.advance(30000).then(function () {
+      ok(r.calls - n <= 2 && r.calls - n >= 1, 'about one ask per 15 s: ' + (r.calls - n));
+      var k = r.calls; r.p.activity();
+      return new Promise(function (res) { setImmediate(res); }).then(function () { eq(r.calls, k + 1, 'a click asks at once'); ok(r.live()[0].ms === 3000, 'and the 3 s rhythm is back'); });
+    });
+  });
+}));
+jobs.push(t('poller: checkNow (a refused call, focus) asks at once, never two at the same time, and stop() stops', function () {
+  var r = rig(); r.p.start(); r.p.checkNow(); r.p.checkNow();
+  return new Promise(function (res) { setImmediate(res); }).then(function () {
+    ok(r.calls >= 1 && r.calls <= 2, 'asked now'); r.p.stop(); var n = r.calls;
+    return r.advance(20000).then(function () { eq(r.calls, n, 'stopped'); eq(r.live().length, 0, 'no timer left'); });
+  });
 }));
 
 chain.then(function () {

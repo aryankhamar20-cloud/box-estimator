@@ -713,6 +713,7 @@
       mustChange: !!(profile && profile.must_change_password === true),
       accessHubOnly: !!(profile && profile.access_managed_in_hub === true),      /* the server says people are managed only in MySolar Hub: the Users screen is read-only (a server without the field = as before) */
       role: role, canSeeCost: canSee, permissions: perms,
+      accessV: profile && typeof profile.access_v === 'string' ? profile.access_v : '',      /* fingerprint of what the server shows this person by role and boxes: the poll (S.accessCheck) sends it back */
       perms: profile && Array.isArray(profile.perms) ? profile.perms.filter(function (p) { return typeof p === 'string'; }) : null,      /* per-box codes (docs/PER_BOX_ACCESS.md); null = the server did not say (older server / mock): the screens then follow the nine codes only */
       companies: nc.list, activeCompanyId: activeId, canManageCompanies: nc.canManage, csrf: csrf
     };
@@ -763,6 +764,20 @@
     }, function (e) {
       if (e.status === 401) { S.session = null; noteHub(e.body, true); return null; }
       throw e;
+    });
+  };
+  /* The page's access poll: GET auth/access?v=<what this page shows>. Unchanged = a few bytes. Changed = the new profile, applied here at once (companies kept).
+     Resolves {changed}. A 401 (access removed / session over) emits 'unauth' like any call; other errors are quiet (the next poll tries again). */
+  S.accessCheck = function () {
+    if (!S.session) return Promise.resolve({ changed: false });
+    return request('GET', 'auth/access', { query: { v: S.session.accessV || '' }, noCompany: true, quiet: true, noShare: true }).then(function (r) {
+      var d = r.data || {};
+      if (d.changed === true && isObj(d.profile) && S.session) {
+        var keep = S.session; S.session = sessionFrom(d.profile, null, null);
+        if (keep.companies && keep.companies.length) { S.session.companies = keep.companies; S.session.activeCompanyId = keep.activeCompanyId; }
+        return { changed: true };
+      }
+      return { changed: false };
     });
   };
   S.bootstrap = function (opts) {
