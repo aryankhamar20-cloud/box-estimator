@@ -376,7 +376,8 @@ return [
     {
         file_put_contents(self::$tmp . '/estimator-config.php', "<?php\nreturn [\n 'SUPABASE_URL' => '" . self::$fakeBase . "',\n 'SUPABASE_ANON_KEY' => 'test-anon-key',\n"
             . " 'SUPABASE_SERVICE_KEY' => 'test-service-key',\n 'APP_ENV' => '$mode',\n"
-            . " 'ESTIMATOR_ACCESS_LOCAL' => '1',\n];\n");     // the main test server = break-glass ON = Users writes as before; tests/php/cases/hub_only_access_test.php starts servers with the flag OFF
+            . " 'ESTIMATOR_ACCESS_LOCAL' => '1',\n"
+            . " 'PROFILE_REFRESH_SECONDS' => '300',\n];\n");     // production re-reads a profile every 30 s; the long loops of this suite must not see those extra reads (tests/php/cases/perbox_test.php uses servers with 0 and with the default)     // the main test server = break-glass ON = Users writes as before; tests/php/cases/hub_only_access_test.php starts servers with the flag OFF
     }
 
     public static function stop(): void

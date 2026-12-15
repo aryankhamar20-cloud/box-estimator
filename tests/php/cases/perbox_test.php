@@ -279,7 +279,8 @@ t('propagation: access set to None (deactivated or no profile) -> the next call 
 });
 
 t('propagation: the default server re-reads at most every 30 seconds (and says so); auth/me and bootstrap re-read at once', function () {
-    $c = pbLogin('manager', null);
+    $base = Env::apiWith('perbox-default', []);                       // no PROFILE_REFRESH_SECONDS: the production default, 30 s
+    $c = pbLogin('manager', null, $base);
     T::status($c->get('prices'), 200, 'allowed');
     Env::clearLog();
     Env::setRow('profiles', ['user_id' => Env::UID['manager']], ['hub_perms' => ['customer.view']]);
