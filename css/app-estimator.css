@@ -106,4 +106,5 @@ td:has(> .badge + .o_info_btn), td:has(> .o_tag + .o_info_btn) { white-space: no
 .o_auth_links .btn-link { padding: 0; }
 /* login with the Admin Hub (only shown when the server says so): a full-width button under the form */
 .o_auth_hub { margin: 16px 0 0; }
+.o_auth_card.is-pending .o_auth_hub { visibility: hidden; }     /* mode not known yet: the card keeps the button's room, so nothing moves when it appears */
 .o_auth_hub .btn { display: block; width: 100%; text-align: center; }

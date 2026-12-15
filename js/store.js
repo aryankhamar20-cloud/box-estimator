@@ -180,7 +180,7 @@
     listeners = {}; serverEntities = {}; busyCount = 0; running = 0; waiters = []; chains = {}; inflight = {}; gets = {};
     previewCtl = null; S.session = null; S.boot = null; env = {}; loaders = {};
     cfg = { maxInflight: 6, getTimeout: 20000, writeTimeout: 30000, retries: 2, retryDelay: 250 };
-    S.mode = 'local'; S.apiBase = '/api';
+    S.mode = 'local'; S.apiBase = '/api'; S.hub = null; hubKnown = false; hubProbing = null;
   };
   S.useServer = function (list) {
     if (list === undefined) return Object.keys(serverEntities);
@@ -358,7 +358,7 @@
       setBusy(-1);
       if (e instanceof SupersededError) throw e;
       if (mine && epoch0 !== epoch) throw new SupersededError();       /* also its error: our own switch makes the old company's request "stale" (409) - not a stale tab */
-      if (e.status === 401 && !o.noAuthEvent) { noteHub(e.body); S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
+      if (e.status === 401 && !o.noAuthEvent) { noteHub(e.body, true); S.session = null; e.sessionEnded = true; e.message = SESSION_ENDED; emit('unauth', { reason: 'expired', error: e, path: path }); e.toasted = true; }
       else if (e.kind === 'mustchange') {
         e.toasted = true;                                  /* no red toast: the blocking dialog says it */
         if (S.session) S.session.mustChange = true;
@@ -713,7 +713,30 @@
   }
   /* Admin Hub sign-in: what the server last said about the sign-in screen ({mode, legacy_form, logout_url?}). It sends nothing while HUB_AUTH_MODE is "legacy". */
   S.hub = null;
-  function noteHub(d) { if (d && typeof d === 'object' && d.hub && typeof d.hub === 'object') S.hub = d.hub; }
+  /* Sign-in mode state (owner 2026-12-15: the sign-in screen never flashes the wrong form). The mode is KNOWN only after the server has answered an
+     auth call (a 401, a sign-out answer, the probe below) or when a past visit stored a Hub hint. Until then S.hubMode() says 'unknown' and the
+     login screen draws a neutral card with no form. hint = 'hub' | 'both' only (never 'legacy'), kept in localStorage 'ms_hub_mode'. */
+  var hubKnown = false, hubProbing = null;
+  function hubStore(v) { try { var ls = root.localStorage; if (!ls) return null; if (v === undefined) return ls.getItem('ms_hub_mode'); if (v) ls.setItem('ms_hub_mode', v); else ls.removeItem('ms_hub_mode'); } catch (e) { /* ignore */ } return null; }
+  function noteHub(d, answered) {
+    if (d && typeof d === 'object' && d.hub && typeof d.hub === 'object') { S.hub = d.hub; hubKnown = true; if (d.hub.mode === 'hub' || d.hub.mode === 'both') hubStore(d.hub.mode); return; }
+    if (answered) { S.hub = null; hubKnown = true; hubStore(''); }              /* the server answered and named no Hub = legacy mode */
+  }
+  S.hubMode = function () {
+    if (S.hub && (S.hub.mode === 'hub' || S.hub.mode === 'both')) return S.hub.mode;
+    if (hubKnown) return 'legacy';
+    var h = hubStore(); return (h === 'hub' || h === 'both') ? h : 'unknown';
+  };
+  /* tests (the mock API runs in legacy mode and never names a Hub): declare the mode known = legacy, as a real 401 answer without a Hub would */
+  S.hubSettle = function () { if (S.hubMode() === 'unknown') hubKnown = true; };
+  /* ask the server once which sign-in mode it runs (a 401 names it); never leaves the mode unknown: any other outcome counts as legacy */
+  S.hubProbe = function () {
+    if (S.hubMode() !== 'unknown') return Promise.resolve(S.hubMode());
+    if (hubProbing) return hubProbing;
+    hubProbing = request('GET', 'auth/me', { noAuthEvent: true, noCompany: true, quiet: true, noShare: true }).then(function () { return null; }, function (e) { if (e && e.status === 401) noteHub(e.body, true); return null; })
+      .then(function () { if (S.hubMode() === 'unknown') { hubKnown = true; } hubProbing = null; emit('hub', { mode: S.hubMode() }); return S.hubMode(); });
+    return hubProbing;
+  };
   S.login = function (email, password) {
     return request('POST', 'auth/login', { body: { email: email, password: password }, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) {
       S.session = sessionFrom(r.data || {}, null, null);
@@ -724,7 +747,7 @@
   S.logout = function () {
     var mine = S.session;
     var done = function () { if (S.session === mine) { S.session = null; S.boot = null; epoch++; } };      /* a new sign-in that already happened is not wiped */
-    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) { noteHub(r && r.data); done(); }, function (e) { noteHub(e && e.body); done(); });
+    return request('POST', 'auth/logout', { body: {}, noAuthEvent: true, noCompany: true, quiet: true }).then(function (r) { noteHub(r && r.data, true); done(); emit('hub', { mode: S.hubMode() }); }, function (e) { noteHub(e && e.body, !!(e && e.status)); done(); emit('hub', { mode: S.hubMode() }); });
   };
   S.me = function () {
     return request('GET', 'auth/me', { noAuthEvent: true, noCompany: true, quiet: true, noShare: true }).then(function (r) {
@@ -732,7 +755,7 @@
       if (keep && keep.companies && keep.companies.length) { S.session.companies = keep.companies; S.session.activeCompanyId = keep.activeCompanyId; }
       return r.data;
     }, function (e) {
-      if (e.status === 401) { S.session = null; noteHub(e.body); return null; }
+      if (e.status === 401) { S.session = null; noteHub(e.body, true); return null; }
       throw e;
     });
   };

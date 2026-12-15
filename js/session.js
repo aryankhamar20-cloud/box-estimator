@@ -59,6 +59,7 @@
     if (wired) return; wired = true;
     if (typeof Store.installUI === 'function') Store.installUI({ toast: toast });        /* progress bar + error toasts for every server call */
     Store.on('unauth', function () { onSessionExpired(); });
+    Store.on('hub', function () { redrawLogin(); });                                      /* the server named its sign-in mode: swap the neutral card for the final one */
     Store.on('mustchange', function () { showMustChange(null); });                    /* any call answered 403 must_change_password */
     Store.on('error', function (e) { if (e && e.kind === 'company') staleCompanyTab(e); });      /* 409: the company was switched in another tab */
   }
@@ -137,25 +138,39 @@
      The old e-mail + password form is not shown. Break-glass for an administrator if the Hub is down: open the page with ?legacy=1 (the server still
      decides who may use a password). In "legacy" mode (no Hub) the old form is shown as before. */
   var HUB_ICON = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8"/><path d="M3 10h9"/><path d="M9 6.5L12.5 10 9 13.5"/></svg>';
-  function ssoOnly() {
-    var h = Store.hub;
-    if (!h || (h.mode !== 'hub' && h.mode !== 'both')) return false;
-    try { if (typeof location !== 'undefined' && /[?&]legacy=1(&|$)/.test(String(location.search || ''))) return false; } catch (e) { /* ignore */ }
-    return true;
+  /* Which sign-in card is right? ONE rule for every path that draws the screen (boot, 401, expiry, sign out, recovery link, app.js):
+       'pending' = the server has not told us its sign-in mode yet: a neutral card (title only, nothing to type or click), never a form
+       'sso'     = "hub" or "both": the title and ONE "Login with OPS 360" button
+       'form'    = "legacy" (no Hub) or ?legacy=1 (break-glass): the e-mail + password form
+     The password form is drawn only when the mode is KNOWN to be legacy (or ?legacy=1 asks for it). */
+  function legacyAsked() {
+    try { return typeof location !== 'undefined' && /[?&]legacy=1(&|$)/.test(String(location.search || '')); } catch (e) { return false; }
   }
+  function loginKind() {
+    if (legacyAsked()) return 'form';
+    var m = typeof Store.hubMode === 'function' ? Store.hubMode() : (Store.hub ? Store.hub.mode : 'legacy');
+    if (m === 'unknown') return 'pending';
+    return (m === 'hub' || m === 'both') ? 'sso' : 'form';
+  }
+  function ssoOnly() { return loginKind() === 'sso'; }
+  var loginDrawn = { kind: '', msg: '', tone: '' };                  /* what the sign-in screen shows now, so a late answer can swap the card without losing the message */
   function showServerLogin(msg, kind) {
     try { document.title = 'Sign in — Box Estimator'; } catch (e) { /* ignore */ }      /* signed out or expired: the tab title no longer names the page that was open */
     var ls = authShell();
     var mark = Safe.raw(window.O_SOLAR_MARK || '');         /* constant SVG built in js/shell.js, no stored data */
-    if (ssoOnly()) {
-      ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card sso-only" onsubmit="return false" novalidate>
+    var which = loginKind();
+    loginDrawn = { kind: which, msg: msg || '', tone: kind || '' };
+    if (which === 'pending' || which === 'sso') {
+      /* the same card in both states: when the mode arrives only the button appears (visibility), so nothing moves */
+      ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card sso-only${which === 'pending' ? Safe.raw(' is-pending') : ''}" onsubmit="return false" novalidate${which === 'pending' ? Safe.raw(' aria-busy="true"') : ''}>
         <h1 class="o_auth_app">Box Estimator</h1>
         <div id="sl-msg" class="alert ${kind === 'ok' ? 'alert-success' : 'alert-warning'}" role="status"${msg ? '' : Safe.raw(' hidden')}>${msg || ''}</div>
         <div id="sl-err" class="alert alert-danger" role="alert" hidden></div>
-        <p id="sl-hub" class="o_auth_hub"><a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Login with OPS 360</a></p>
+        <p id="sl-hub" class="o_auth_hub">${which === 'sso' ? Safe.html`<a id="sl-hub-btn" class="btn btn-primary" href="api/sso/login">${Safe.raw(HUB_ICON)}Login with OPS 360</a>` : Safe.raw('<span class="btn btn-primary" aria-hidden="true">&nbsp;</span>')}</p>
       </form>`;
       try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
-      setTimeout(function () { var h = $('sl-hub-btn'); if (h && h.focus) h.focus(); }, 30);
+      if (which === 'sso') setTimeout(function () { var h = $('sl-hub-btn'); if (h && h.focus) h.focus(); }, 30);
+      else if (typeof Store.hubProbe === 'function') Store.hubProbe();       /* nobody has asked the server yet (e.g. a reset link): ask, then the 'hub' event redraws */
       return;
     }
     ls.innerHTML = Safe.html`<form id="sl-form" class="o_auth_card" autocomplete="on" onsubmit="return doServerLogin(event)" novalidate>
@@ -179,6 +194,12 @@
     slHub();
     try { document.body.classList.add('o-login-open'); } catch (e) { /* ignore */ }
     setTimeout(function () { var e = $('sl-email'); if (e && e.focus) e.focus(); }, 30);
+  }
+  function redrawLogin() {
+    if (!serverMode() || CURRENT_USER) return;
+    var ls = $('auth-screen'); if (!ls || ls.style.display === 'none' || !$('sl-form')) return;      /* the sign-in screen is not on show (loading, reset or must-change dialog) */
+    if (!loginDrawn.kind || loginKind() === loginDrawn.kind) return;
+    showServerLogin(loginDrawn.msg, loginDrawn.tone);
   }
   /* Admin Hub sign-in: the server names the mode in its 401 / sign-out answers (Store.hub). Shows "Login with OPS 360" and, in "hub" mode,
      hides the password form. Says nothing and changes nothing in "legacy" mode (Store.hub stays null). */

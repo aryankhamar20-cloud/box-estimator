@@ -147,7 +147,7 @@ function makeEnv() {
     writes: function (method, re) { return seen.filter(function (s) { return s.method === method && re.test(s.url); }); },
     server: function (apiBase) {
       sandbox.__base = apiBase || (base + '/api');
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); SrvCustomers.install(); MastersSrv.register();');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); Store.hubSettle(); SrvCustomers.install(); MastersSrv.register();');
     }
   };
   E.run('var __toasts = [], __go = []; toast = function (m) { __toasts.push(String(m)); }; go = function (p) { __go.push(p); };');

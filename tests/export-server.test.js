@@ -118,7 +118,7 @@ function makeEnv() {
       sandbox.__base = base + '/api';
       sandbox.__fetch = function (u, i) { seen.push({ url: String(u), method: i && i.method, headers: i && i.headers }); if (E.hook) i = E.hook(u, i) || i; return jf(u, i); };
       sandbox.__st = realSetTimeout; sandbox.__ct = realClearTimeout; sandbox.__AC = AbortController;
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); MastersSrv.register();');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); Store.hubSettle(); MastersSrv.register();');
       sandbox.fetch = sandbox.__fetch;
     },
     exportCalls: function () { return seen.filter(function (s) { return /\/api\/export\//.test(s.url); }); }

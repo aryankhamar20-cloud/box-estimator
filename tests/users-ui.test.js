@@ -147,7 +147,7 @@ function makeEnv() {
     everything: function () { return Object.keys(reg).map(function (k) { return k + '|' + reg[k].value + '|' + reg[k].textContent + '|' + reg[k].innerHTML; }).join('\n') + '\n' + Object.keys(store).map(function (k) { return k + '=' + store[k]; }).join('\n') + '\n' + logs.join('\n'); },
     server: function (apiBase) {
       sandbox.__base = apiBase || (base + '/api');
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 });');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); Store.hubSettle();');
     }
   };
   /* pages re-render in the stub the way go() does in the browser; every dialog and toast is recorded */

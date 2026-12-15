@@ -117,7 +117,7 @@ function makeEnv() {
     toasts: function () { return E.run('__toasts.slice()'); },
     server: function () {
       sandbox.__base = base + '/api';
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); MastersSrv.register();');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); Store.hubSettle(); MastersSrv.register();');
       sandbox.fetch = sandbox.__fetch;
     }
   };

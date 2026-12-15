@@ -122,7 +122,7 @@ function makeEnv() {
     toasts: function () { return E.run('__toasts.slice()'); },
     server: function (apiBase) {
       sandbox.__base = apiBase || (base + '/api');
-      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 });');
+      E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); Store.hubSettle();');
     }
   };
   E.run('var __toasts = []; toast = function (m) { __toasts.push(String(m)); }; go = function () {}; checkDraftRestore = checkDraftRestore;');
@@ -149,6 +149,90 @@ t('Hub sign-in only (owner 2026-12-02): with the Hub mode "both" the sign-in scr
   ok(/Your session ended\./.test(E.html('auth-screen')), 'a message (session ended) still shows above the button');
   E.run('Store.hub = null; showServerLogin("")');
   ok(/id="sl-email"/.test(E.html('auth-screen')) && !/sso-only/.test(E.html('auth-screen')), 'without a Hub (legacy mode) the old form is shown as before');
+});
+/* ── sign-in mode UNKNOWN (owner 2026-12-15: no flash of the password form on refresh / sign out) ──
+   The mock API runs in legacy mode and the harness normally declares that known (Store.hubSettle). These cases start with the mode NOT known. */
+function unknownEnv(hubBody) {
+  var E = makeEnv();
+  if (hubBody) E.run('(function (wrap) { __fetch = wrap(__fetch); })')(function (real) {
+    return function (u, o) {
+      return real(u, o).then(function (r) {
+        if (r.status !== 401 && !/auth\/logout/.test(String(u))) return r;
+        return r.text().then(function (x) { var b = JSON.parse(x || '{}'); b.hub = hubBody; return new Response(JSON.stringify(b), { status: r.status, headers: { 'Content-Type': 'application/json' } }); });
+      });
+    };
+  });
+  E.run('globalThis.__base = "' + base + '/api"');
+  E.run('Store.reset(); Store.init({ mode: "server", apiBase: __base, fetch: __fetch, setTimeout: __st, clearTimeout: __ct, AbortController: __AC, retryDelay: 0 }); wireServerSession();');
+  return E;
+}
+var NO_FORM = /sl-email|sl-pass|type="password"|<input|Forgot password|Sign in<|<button|<a /;
+t('mode unknown: the card is drawn with the app name and NOTHING to type or click; no password field, no buttons', function () {
+  var E = unknownEnv(null);
+  eq(E.run('Store.hubMode()'), 'unknown');
+  E.run('showServerLogin("")');
+  var h = E.html('auth-screen');
+  ok(/class="o_auth_card sso-only is-pending"/.test(h) && /aria-busy="true"/.test(h) && /<h1 class="o_auth_app">Box Estimator<\/h1>/.test(h), 'neutral card with the title: ' + h.slice(0, 200));
+  ok(!NO_FORM.test(h) && !/sl-hub-btn|Login with OPS 360/.test(h), 'no form field, link or button while the mode is unknown: ' + h);
+  ok(/class="btn btn-primary" aria-hidden="true"/.test(h), 'an invisible placeholder keeps the button\'s room (the card does not jump)');
+  E.run('showLoginScreen()');
+  ok(!NO_FORM.test(E.html('auth-screen')), 'showLoginScreen (sign out, app.js) goes through the same rule');
+  E.run('showServerLogin("Your session has ended.", "warn")');
+  ok(/Your session has ended\./.test(E.html('auth-screen')) && !NO_FORM.test(E.html('auth-screen')), 'a message still shows on the neutral card');
+});
+t('mode unknown, then the server answers "no Hub" (legacy): the e-mail + password form replaces the neutral card', function () {
+  var E = unknownEnv(null);
+  E.run('showServerLogin("")');
+  ok(!/sl-pass/.test(E.html('auth-screen')), 'neutral first');
+  return waitFor(function () { return /id="sl-pass"/.test(E.html('auth-screen')); }, 'the form after the answer').then(function () {
+    var h = E.html('auth-screen');
+    ok(/id="sl-email"/.test(h) && />Sign in</.test(h) && !/sso-only/.test(h), 'legacy form as before');
+    eq(E.run('Store.hubMode()'), 'legacy');
+  });
+});
+['hub', 'both'].forEach(function (mode) {
+  t('mode unknown, then the server names "' + mode + '": the card shows the title and ONE "Login with OPS 360" button, never the form', function () {
+    var E = unknownEnv({ mode: mode, legacy_form: mode === 'both' });
+    E.run('showServerLogin("")');
+    var first = E.html('auth-screen');
+    ok(!NO_FORM.test(first), 'neutral first');
+    return waitFor(function () { return /sl-hub-btn/.test(E.html('auth-screen')); }, 'the Hub button').then(function () {
+      var h = E.html('auth-screen');
+      ok(/class="o_auth_card sso-only"/.test(h) && !/is-pending/.test(h) && /<h1 class="o_auth_app">Box Estimator<\/h1>/.test(h), 'final card');
+      ok((h.match(/<a /g) || []).length === 1 && /href="api\/sso\/login"/.test(h) && /Login with OPS 360/.test(h), 'exactly one button');
+      ok(!/sl-email|sl-pass|type="password"|<input|Forgot password|<button|o_auth_sub/.test(h), 'nothing else');
+      eq(E.run('Store.hubMode()'), mode);
+    });
+  });
+});
+t('a stored Hub hint draws the one-button card at once (sign out / refresh with no wait); a hint "legacy" or junk is ignored', function () {
+  var E = unknownEnv(null);
+  E.store.ms_hub_mode = 'hub';
+  E.run('showServerLogin("")');
+  ok(/sl-hub-btn/.test(E.html('auth-screen')) && !/is-pending|sl-pass/.test(E.html('auth-screen')), 'one-button card straight away');
+  var E2 = unknownEnv(null); E2.store.ms_hub_mode = 'legacy';
+  E2.run('showServerLogin("")'); ok(/is-pending/.test(E2.html('auth-screen')) && !NO_FORM.test(E2.html('auth-screen')), 'a "legacy" hint is not trusted');
+});
+t('a Hub hint that turned out wrong (server is legacy now): the form appears after the answer and the hint is dropped', function () {
+  var E = unknownEnv(null);
+  E.store.ms_hub_mode = 'hub';
+  E.run('showServerLogin("")'); ok(/sl-hub-btn/.test(E.html('auth-screen')));
+  E.run('Store.logout()');            // the sign-out answer names no Hub
+  return waitFor(function () { return /id="sl-pass"/.test(E.html('auth-screen')); }, 'the form after the answer').then(function () {
+    eq(E.run('Store.hubMode()'), 'legacy'); ok(E.store.ms_hub_mode === undefined, 'the wrong hint was dropped');
+  });
+});
+t('?legacy=1 (break-glass) draws the form at once even while the mode is unknown', function () {
+  var E = unknownEnv(null);
+  E.run('location.search = "?legacy=1"');
+  E.run('showServerLogin("")');
+  ok(/id="sl-pass"/.test(E.html('auth-screen')) && !/is-pending|sso-only/.test(E.html('auth-screen')), 'form, no waiting');
+});
+t('mode known = hub: the sign-in card is the title and ONE button (Store.hub set by a 401 / sign-out answer)', function () {
+  var E = serverEnv();
+  E.run('Store.hub = { mode: "hub", legacy_form: false }; showServerLogin("")');
+  var h = E.html('auth-screen');
+  ok(/sso-only/.test(h) && /sl-hub-btn/.test(h) && !NO_FORM.test(h.replace(/<a [^>]*sl-hub-btn[^>]*>/, '')), 'one button only');
 });
 t('loading screen: the app name, one line and a thin progress bar (same look as the sign-in); errors keep the card with Retry', function () {
   var E = serverEnv();
