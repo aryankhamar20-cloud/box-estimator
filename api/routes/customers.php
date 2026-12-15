@@ -76,6 +76,7 @@ return function (Router $r): void {
     // ── GET customers?q=&active=&limit=&offset= ─ any member. Paged: {rows,total} ──
     $r->get('customers', function (array $params) use ($readFrom, $readCols): void {
         Guard::signedIn();
+        Guard::need('customer.view');
         $company = Guard::companyId();
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . $company, 'select' => $readCols, 'order' => 'name.asc,id.asc', 'limit' => (string) $limit, 'offset' => (string) $offset];
@@ -91,6 +92,7 @@ return function (Router $r): void {
     // ── GET customers/{id} ───────────────────────────────────────────────────
     $r->get('customers/{id}', function (array $params) use ($readFrom, $readCols): void {
         Guard::signedIn();
+        Guard::need('customer.view');
         $row = Supabase::select($readFrom, ['id' => 'eq.' . V::pathId($params, 'id', 'Customer'), 'company_id' => 'eq.' . Guard::companyId(), 'select' => $readCols], Session::token())[0] ?? null;
         $row === null ? Http::fail(404, 'No such customer') : Http::json($row);
     });
@@ -98,6 +100,7 @@ return function (Router $r): void {
     // ── POST customers ─ any member of a writable company. audit: db + api ───
     $r->post('customers', function (array $params) use ($cols, $shape, $allowed, $useView, $readFrom, $readCols): void {
         Guard::signedIn();
+        Guard::need('customer.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, $allowed);
@@ -117,6 +120,7 @@ return function (Router $r): void {
     // ── PATCH customers/{id} ─ manager/admin, or the creator. Optimistic lock. audit: db + api ──
     $r->patch('customers/{id}', function (array $params) use ($shape, $allowed, $cols, $useView, $readFrom, $readCols): void {
         Guard::signedIn();
+        Guard::need('customer.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Customer');
         $body = Http::body();
@@ -125,7 +129,7 @@ return function (Router $r): void {
         V::only($body, $allowed);
         $set = $shape($body, false);
         if ($set === []) { throw new InvalidArgumentException('Nothing to update'); }
-        if (!Guard::canManage() && array_key_exists('is_active', $set)) {
+        if (!Guard::can('customer.remove') && array_key_exists('is_active', $set)) {
             throw new PermissionDenied('Only a manager can deactivate a customer.');
         }
         // RLS (customers_update) refuses a user who did not create the row: updateLocked turns that into 403.
@@ -141,15 +145,17 @@ return function (Router $r): void {
     // ── GET customers/{id}/documents ─ any member (void ones only for managers: ?include_void=1) ──
     $r->get('customers/{id}/documents', function (array $params) use ($docCols): void {
         Guard::signedIn();
+        Guard::need('customer.view');
         $f = ['company_id' => 'eq.' . Guard::companyId(), 'customer_id' => 'eq.' . V::pathId($params, 'id', 'Customer'),
               'select' => $docCols, 'order' => 'created_at.desc,id.desc', 'limit' => '500'];
-        if (!(Guard::canManage() && Http::query('include_void') === '1')) { $f['void_at'] = 'is.null'; }
+        if (!(Guard::can('customer.remove') && Http::query('include_void') === '1')) { $f['void_at'] = 'is.null'; }
         Http::json(Supabase::select('customer_documents', $f, Session::token()));
     });
 
     // ── POST customers/{id}/documents ─ multipart: file, doc_type, title?, note?. audit: api ──
     $r->post('customers/{id}/documents', function (array $params) use ($docCols): void {
         Guard::signedIn();
+        Guard::need('customer.edit');
         $company = Guard::requireWritableCompany();
         $customerId = V::pathId($params, 'id', 'Customer');
         $token = Session::token();
@@ -188,6 +194,7 @@ return function (Router $r): void {
     // ── GET customers/{id}/documents/{docId}/file ─ streams. audit: api (who downloaded a customer's paper) ──
     $r->get('customers/{id}/documents/{docId}/file', function (array $params): void {
         Guard::signedIn();
+        Guard::need('customer.view');
         $company = Guard::companyId();
         $token = Session::token();
         $doc = Supabase::select('customer_documents', [
@@ -201,7 +208,7 @@ return function (Router $r): void {
 
     // ── DELETE customers/{id}/documents/{docId} ─ manager. VOIDS (reason in the body); the file stays. audit: db + api ──
     $r->delete('customers/{id}/documents/{docId}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('customer.remove');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['reason']);

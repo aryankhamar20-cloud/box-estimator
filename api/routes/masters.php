@@ -39,7 +39,7 @@ return function (Router $r): void {
             ], Session::token()));
         });
         $r->post($path, function (array $params) use ($def, $listCols): void {
-            Guard::requireManage();
+            Guard::need('master.edit');
             $company = Guard::requireWritableCompany();
             $body = Http::body();
             V::only($body, ['name', 'sort_order']);
@@ -50,7 +50,7 @@ return function (Router $r): void {
             Http::json($saved, 201);
         });
         $r->patch($path . '/{id}', function (array $params) use ($def, $listCols): void {
-            Guard::requireManage();
+            Guard::need('master.edit');
             $company = Guard::requireWritableCompany();
             $id = V::pathId($params, 'id', $def['label']);
             $body = Http::body();
@@ -66,7 +66,7 @@ return function (Router $r): void {
             Http::json($saved);
         });
         $r->delete($path . '/{id}', function (array $params) use ($def): void {
-            Guard::requireManage();
+            Guard::need('master.delete');
             $company = Guard::requireWritableCompany();
             $id = V::pathId($params, 'id', $def['label']);
             Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => $def['kind'], 'p_id' => $id], Session::token());
@@ -93,7 +93,7 @@ return function (Router $r): void {
         Http::json(Supabase::selectAll('brands', ['company_id' => 'eq.' . Guard::companyId(), 'select' => $brandCols, 'order' => 'sort_order.asc,name.asc,id.asc'], Session::token()));
     });
     $r->post('brands', function (array $params) use ($brandCols, $brandBody, $brandAllowed): void {
-        Guard::requireManage();
+        Guard::need('master.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, $brandAllowed);
@@ -103,7 +103,7 @@ return function (Router $r): void {
         Http::json($saved, 201);
     });
     $r->patch('brands/{id}', function (array $params) use ($brandBody, $brandAllowed, $brandCols): void {
-        Guard::requireManage();
+        Guard::need('master.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Brand');
         $body = Http::body();
@@ -117,7 +117,7 @@ return function (Router $r): void {
         Http::json($saved);
     });
     $r->delete('brands/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('master.delete');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Brand');
         Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => 'brand', 'p_id' => $id], Session::token());
@@ -168,7 +168,7 @@ return function (Router $r): void {
         }
     });
     $r->post('products', function (array $params) use ($productCols, $productBody, $productAllowed, $saveProduct): void {
-        Guard::requireManage();
+        Guard::need('master.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, $productAllowed);
@@ -178,7 +178,7 @@ return function (Router $r): void {
         Http::json($saved, 201);
     });
     $r->patch('products/{id}', function (array $params) use ($productBody, $productAllowed, $productCols, $saveProduct): void {
-        Guard::requireManage();
+        Guard::need('master.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Product');
         $body = Http::body();
@@ -193,7 +193,7 @@ return function (Router $r): void {
         Http::json($saved);
     });
     $r->delete('products/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('master.delete');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Product');
         Supabase::rpc('delete_master', ['p_company' => $company, 'p_kind' => 'product', 'p_id' => $id], Session::token());
@@ -233,7 +233,7 @@ return function (Router $r): void {
     // price, the rest are models; the rules are in rpc save_product_rows (one transaction). audit: db (prices, price_models triggers) + api
     $r->put('products/{id}/price-rows', function (array $params): void {
         Guard::requireCost();
-        Guard::requireManage();
+        Guard::need('price.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Product');
         $body = Http::body();
@@ -263,7 +263,7 @@ return function (Router $r): void {
     // PUT prices {cells:[{brand_id, product_id, unit_cost|null}]}  null clears the price. audit: db (prices trigger) + api
     $r->put('prices', function (array $params): void {
         Guard::requireCost();
-        Guard::requireManage();
+        Guard::need('price.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['cells']);
@@ -388,7 +388,7 @@ return function (Router $r): void {
 
     // POST bom-templates / PUT bom-templates/{id} {expected_updated_at, name, ..., items:[...]}. audit: db (header) + api
     $r->post('bom-templates', function (array $params) use ($shape): void {
-        Guard::requireManage();
+        Guard::need('bom.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         if (array_key_exists('expected_updated_at', $body)) { throw new InvalidArgumentException('Not allowed here: expected_updated_at'); }
@@ -399,7 +399,7 @@ return function (Router $r): void {
         Http::json($saved, 201);
     });
     $r->put('bom-templates/{id}', function (array $params) use ($shape): void {
-        Guard::requireManage();
+        Guard::need('bom.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Template');
         $body = Http::body();
@@ -412,7 +412,7 @@ return function (Router $r): void {
     });
     // A template is only a starting point (quotes keep their own copy), so it may be deleted; deactivate is the softer way.
     $r->delete('bom-templates/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('bom.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Template');
         $gone = Supabase::delete('bom_templates', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], Session::token());
@@ -470,7 +470,7 @@ return function (Router $r): void {
 
     // POST kits {name, items:[{template_id, qty}]} -> 201 the kit. audit: db (kits trigger) + api
     $r->post('kits', function (array $params) use ($kitShape, $kitAnswer, $kitsMissing): void {
-        Guard::requireManage();
+        Guard::need('kit.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         if (array_key_exists('expected_updated_at', $body)) { throw new InvalidArgumentException('Not allowed here: expected_updated_at'); }
@@ -484,7 +484,7 @@ return function (Router $r): void {
     });
     // PUT kits/{id} {expected_updated_at, name, items, is_active} -> the kit; 409 when someone saved first
     $r->put('kits/{id}', function (array $params) use ($kitShape, $kitAnswer, $kitsMissing): void {
-        Guard::requireManage();
+        Guard::need('kit.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Kit');
         $body = Http::body();

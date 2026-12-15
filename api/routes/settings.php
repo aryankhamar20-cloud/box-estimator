@@ -49,7 +49,7 @@ return function (Router $r): void {
 
     // ── PATCH settings ─ admin. Optimistic lock: expected_updated_at is the row's updated_at. audit: db ──
     $r->patch('settings', function (array $params) use ($load, $columns): void {
-        Guard::requireAdmin();
+        Guard::need('company.profile');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         $expected = V::stamp($body['expected_updated_at'] ?? null);
@@ -121,7 +121,7 @@ return function (Router $r): void {
 
     // ── POST settings/logo ─ admin, multipart field "file". audit: db (settings row) + api 'upload_logo' ──
     $r->post('settings/logo', function (array $params): void {
-        Guard::requireAdmin();
+        Guard::need('company.profile');
         $company = Guard::requireWritableCompany();
         $expected = V::stamp($_POST['expected_updated_at'] ?? null);
         $file = Files::checkUpload($_FILES['file'] ?? null, ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'], 1048576, true);
@@ -149,7 +149,7 @@ return function (Router $r): void {
 
     // ── DELETE settings/logo ─ admin ────────────────────────────────────────
     $r->delete('settings/logo', function (array $params): void {
-        Guard::requireAdmin();
+        Guard::need('company.profile');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['expected_updated_at']);

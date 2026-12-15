@@ -128,7 +128,7 @@ t('the profile reads carry must_change_password (the password routes of P3C use 
     T::eq([$gated->status, $gated->json()['code'] ?? null], [403, 'must_change_password'], 'bootstrap is gated for a locked login');
     T::eq(Env::as('manager')->get('bootstrap')->json()['profile']['must_change_password'], false, 'bootstrap profile of an unlocked login carries the field');
     $reads = array_filter(Env::dataLog(), static fn ($e) => $e['p'] === '/rest/v1/profiles' && $e['m'] === 'GET');
-    foreach ($reads as $e) { T::contains((string) ($e['q']['select'] ?? ''), 'must_change_password', 'the profiles read asks for the column'); }
+    foreach ($reads as $e) { $sel = (string) ($e['q']['select'] ?? ''); T::ok($sel === '*' || str_contains($sel, 'must_change_password'), 'the profiles read asks for the column (all columns: it also carries hub_perms)'); }
     T::ok(count($reads) >= 3, 'three reads checked');
     T::eq(Env::as('manager')->get('auth/me')->json()['must_change_password'], false, 'false for everybody else');
     Env::setRow('profiles', ['user_id' => Env::UID['user']], ['must_change_password' => false]);

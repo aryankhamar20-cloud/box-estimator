@@ -152,6 +152,16 @@ final class Config
         return $v !== null && preg_match('/^[1-9]\d{0,3}\z/', $v) === 1 && (int) $v <= 1440 ? (int) $v : 120;
     }
 
+    /**
+     * How stale the session's copy of role / per-box permissions / active flag may get, in seconds: 0..300, default 30.
+     * Within this time a change made in the Hub reaches an already open session on its next API call (Session::refreshIfStale).
+     */
+    public static function profileRefreshSeconds(): int
+    {
+        $v = self::get('PROFILE_REFRESH_SECONDS');
+        return $v !== null && preg_match('/^\d{1,3}\z/', $v) === 1 && (int) $v <= 300 ? (int) $v : 30;
+    }
+
     /** Absolute session lifetime in hours: 1..72, default 12. Counted from sign-in (or the last password change), never extended by use. */
     public static function absoluteHours(): int
     {

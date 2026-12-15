@@ -19,7 +19,7 @@ return function (Router $r): void {
 
     // ── GET purchase-orders?status=&q=&limit=&offset= ─ {rows,total} ─────────
     $r->get('purchase-orders', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.view');
         [$limit, $offset] = V::page(50, 200);
         $f = ['company_id' => 'eq.' . Guard::companyId(), 'limit' => (string) $limit, 'offset' => (string) $offset,
               'select' => 'id,quote_id,qno,po_no,fy,po_date,status,customer_name,title,note,quote_changed,quote_changed_at,void_at,void_reason,voided_with_quote,updated_at', 'order' => 'po_date.desc,id.desc'];
@@ -52,21 +52,21 @@ return function (Router $r): void {
     });
 
     $r->get('purchase-orders/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.view');
         $po = Supabase::rpcJson('get_purchase_order', ['p_company' => Guard::companyId(), 'p_id' => V::pathId($params, 'id', 'Product order')], Session::token());
         $po === [] ? Http::fail(404, 'No such product order') : Http::json($po);
     });
 
     // ── POST quotes/{id}/purchase-order ─ from a won quote. audit: fn ──
     $r->post('quotes/{id}/purchase-order', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.manage');
         $company = Guard::requireWritableCompany();
         Http::json(Supabase::rpcJson('create_po_from_quote', ['p_company' => $company, 'p_quote_id' => V::pathId($params, 'id', 'Quote')], Session::token()), 201);
     });
 
     // ── PATCH purchase-orders/{id} {expected_updated_at, status?, note?} ─ audit: db ──
     $r->patch('purchase-orders/{id}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.manage');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Product order');
         $body = Http::body();
@@ -85,7 +85,7 @@ return function (Router $r): void {
 
     // ── PATCH purchase-orders/{id}/items/{itemId} {expected_updated_at (of the LINE), received_qty?, vendor?, note?} ──
     $r->patch('purchase-orders/{id}/items/{itemId}', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.manage');
         $company = Guard::requireWritableCompany();
         $poId = V::pathId($params, 'id', 'Product order');
         $itemId = V::pathId($params, 'itemId', 'Line');
@@ -108,7 +108,7 @@ return function (Router $r): void {
 
     // ── POST purchase-orders/{id}/reviewed {expected_updated_at} ─ the "quote changed" flag is cleared. audit: fn ──
     $r->post('purchase-orders/{id}/reviewed', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.manage');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['expected_updated_at']);
@@ -119,7 +119,7 @@ return function (Router $r): void {
 
     // ── POST purchase-orders/{id}/void {expected_updated_at, reason} ─ audit: fn ──
     $r->post('purchase-orders/{id}/void', function (array $params): void {
-        Guard::requireManage();
+        Guard::need('po.manage');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         V::only($body, ['expected_updated_at', 'reason']);

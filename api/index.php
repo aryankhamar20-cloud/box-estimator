@@ -51,6 +51,13 @@ Session::start();
 // Admin Hub sign-in: ends a session the Hub no longer stands behind (checked at most once a minute). A no-op in "legacy" mode.
 HubSso::enforce();
 
+// Role, per-box permissions and the active flag are re-read from estimator.profiles at most every 30 seconds (Config::profileRefreshSeconds),
+// so a change made in the Hub reaches an open session on its next API call. A person whose access was removed is signed out here (401).
+// auth/me and bootstrap re-read the profile themselves.
+if (!in_array(Http::path(), ['auth/me', 'bootstrap', 'auth/login', 'auth/logout', 'auth/forgot', 'auth/reset'], true)) {
+    Session::refreshIfStale();
+}
+
 $router = new Router();
 
 // Route files are listed by name (not globbed): a stray file dropped into routes/ is never executed.
