@@ -764,6 +764,15 @@
     pop.addEventListener('click', function (e) { if (e.target.closest('.ni')) closeNavMore(); });
     box.addEventListener('focusout', function (e) { if (e.relatedTarget && !box.contains(e.relatedTarget)) closeNavMore(); });
     document.addEventListener('click', function (e) { if (!box.contains(e.target)) closeNavMore(); });
+    /* on computers the row is the topmost line, above the page header; on narrow screens it goes back and is the drawer again */
+    var dock = function () {
+      var head = document.querySelector('header.o-nav'), lay = document.querySelector('.lay');
+      if (!head || !lay || !head.parentNode || !head.parentNode.insertBefore) return;
+      if (navRow.mq.matches) { if (side.nextElementSibling !== head) head.parentNode.insertBefore(side, head); }
+      else if (side.parentNode !== lay) lay.insertBefore(side, lay.firstChild);
+    };
+    dock();
+    if (navRow.mq.addEventListener) navRow.mq.addEventListener('change', dock);
     navRow.obs = new MutationObserver(fitNav);
     navRow.obs.observe(side, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
     new ResizeObserver(fitNav).observe(side);        // also the first layout after sign-in
