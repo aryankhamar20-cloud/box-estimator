@@ -1,45 +1,25 @@
-/* Menu row (owner 2026-12-16): from 992px the menu lies in ONE row under the top bar and every page has the full width.
-   The row is the same #side the phone drawer uses; entries that do not fit move into "More" (js/shell.js). Below 992px: the drawer as before. */
-#side .nav-more { display: none; }
+/* Top line (owner 2026-12-16, like Odoo CRM): apps button, app name, the often used pages; the rest inside "Products" and "Configuration".
+   From 992px only; below that the drawer and the header stay as before. */
+.o-topline { display: none; }
 
 @media screen and (min-width: 992px) {
-  .lay { flex-direction: column; }
-  .ct-outer { min-height: 0; }
-  #side { box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; flex: 0 0 auto; width: 100%; min-width: 0; min-height: 53px; padding: 4px 8px; overflow: visible; position: relative; z-index: 460; background: var(--o-surface); border-bottom: 1px solid var(--hs-sep); }
-  #side .o-side-hd { display: none; }
-  #side .ns { display: contents; }
-  #side .nst, #side .ns.ns-conf { display: none; }   /* Configuration lives in the user menu */
-  #side .ni, #side .nav-more-btn { box-sizing: border-box; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; width: auto; height: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--o-text); text-align: left; white-space: nowrap; cursor: pointer; }
-  #side .ni:hover, #side .nav-more-btn:hover, #side .nav-more-btn[aria-expanded="true"] { background: var(--o-hover); }
-  /* current page: tint and a bar under it (the text width does not change, so the row never re-wraps on a page change) */
-  #side .ni.on, #side .nav-more-btn.on { background: var(--o-action-lt); color: var(--o-heading); box-shadow: inset 0 -3px 0 var(--o-action); }
-  #side .ni-badge { margin-left: 0; }
-  #side .nav-more:not([hidden]) { display: block; flex: 0 0 auto; position: relative; }
-  #side .nav-more-btn { padding: 0 12px; }
-  #side .nav-more-btn svg { flex: none; }
-  #side .nav-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
-  #side .nav-more-pop:not([hidden]) { display: flex; flex-direction: column; gap: 2px; position: absolute; top: calc(100% + 6px); right: 0; min-width: 240px; max-height: calc(100vh - 140px); overflow-y: auto; padding: 6px; background: var(--o-surface); border: 1px solid var(--hs-sep); border-radius: 12px; box-shadow: var(--hs-shadow); }
-  #side .nav-more-pop .ni { width: 100%; }
-  #side .nav-more-pop .ni-badge { margin-left: auto; }
-  /* the price grids scroll inside the window: the menu row takes its 53px off their height */
-  #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 223px)); }
-  #pmx-body .pm-wrap { max-height: calc(100vh - 273px); }
-  /* plain text menu (owner 2026-12-16, website style): no icon tiles, no tint; the current page is dark, the others grey */
-  #side .ni .nic, #side .ni.on .nic { display: none; }
-  #side { gap: 6px; padding: 4px 12px; }
-  #side .ni, #side .nav-more-btn { padding: 0 12px; font-size: 16px; font-weight: 500; color: var(--hs-label2, #55575C); }
-  #side .ni:hover, #side .nav-more-btn:hover, #side .nav-more-btn[aria-expanded="true"] { background: none; color: var(--hs-label, #1C1C1E); }
-  /* heavier without getting wider, so the row never re-wraps on a page change */
-  #side .ni.on, #side .nav-more-btn.on { background: none; box-shadow: none; color: var(--hs-label, #1C1C1E); text-shadow: 0 0 .6px currentColor; }
-  #side .ni .ni-badge { font-size: 13px; font-weight: 500; background: none; border: 0; padding: 0; min-width: 0; color: var(--hs-label2, #55575C); text-shadow: none; }
-}
-#side .nav-brand { display: none; }
-@media screen and (min-width: 992px) {
-  /* Odoo-like top line (owner 2026-12-16): grid button with the other pages, app name, main pages */
-  #side .nav-brand { display: block; flex: 0 0 auto; height: 44px; padding: 0 16px 0 6px; border: 0; background: none; font: inherit; font-size: 18px; font-weight: 700; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
-  #side .nav-more-btn { justify-content: center; width: 44px; padding: 0; }
-  #side .nav-more-btn[aria-expanded="true"] svg { transform: none; }
-  #side .nav-more-pop:not([hidden]) { left: 0; right: auto; }
-  #side .nav-more-pop .ni { justify-content: flex-start; }
-  header #o-home-toggle { display: none !important; }
+  #app > .o-topline { box-sizing: border-box; display: flex; align-items: center; gap: 4px; flex: 0 0 auto; min-height: 46px; padding: 0 12px; position: relative; z-index: 460; background: var(--o-surface); border-bottom: 1px solid var(--hs-sep); }
+  .lay > #side { display: none; }
+  #o-topline #o-home-toggle { display: inline-flex; color: var(--hs-label, #1C1C1E); }
+  #o-topline .o-brand { display: block; padding: 0 14px 0 8px; height: 36px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 600; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
+  #o-topline #o-menu { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: visible; }
+  #o-topline #o-menu .dropdown { height: 36px; }
+  #o-topline #o-menu .o_nav_entry { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 15px; font-weight: 400; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
+  #o-topline #o-menu .o_nav_entry:hover, #o-topline #o-menu .dropdown.open > .o_nav_entry { background: var(--o-hover); }
+  /* the current page: heavier without getting wider */
+  #o-topline #o-menu .o_nav_entry[aria-current="page"], #o-topline #o-menu .dropdown.active > .o_nav_entry, #o-topline #o-menu .dropdown.on > .o_nav_entry { text-shadow: 0 0 .7px currentColor; }
+  #o-topline #o-menu .o_nav_entry .caret { width: 12px; height: 12px; }
+  #o-topline #o-menu .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; right: auto; min-width: 220px; }
+  #o-topline #o-menu .dropdown-item { min-height: 36px; font-size: 15px; }
+  /* the price grids scroll inside the window: the top line takes its height off them */
+  #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 216px)); }
+  #pmx-body .pm-wrap { max-height: calc(100vh - 266px); }
+  /* home screen open: one line again, the apps button lies over the left end of the header */
+  body.o-home-open #app > .o-topline { align-self: flex-start; min-height: 53px; margin-bottom: -53px; border-bottom: 0; background: none; }
+  body.o-home-open #o-topline #o-menu, body.o-home-open #o-topline .o-brand { display: none; }
 }
