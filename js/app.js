@@ -154,6 +154,7 @@ function resetPageState() {
   if (typeof _bomTagFilter!=='undefined') _bomTagFilter='';
   if (typeof bomSearch!=='undefined') bomSearch='';
   if (typeof tmplSearch!=='undefined') tmplSearch='';
+  if (typeof BomFilters!=='undefined') BomFilters.clear();
   if (typeof _plFilter!=='undefined') { _plFilter=''; _plCat=''; _plBrand=''; _plPriceMin=''; _plPriceMax=''; _plSel=new Set(); _plLimit=PL_PAGE; }
   if (typeof custSearch!=='undefined') { custSearch=''; custTypeFilter=''; custShowArchived=false; }
   if (typeof qFilter!=='undefined') { qFilter='all'; qSearch=''; qPage=0; qDue=''; }
@@ -4295,7 +4296,10 @@ function rStep1(){
     return true;
   });
   var _found=_tQ?SearchMatch.boms(_tQ,_pool,DB):{exact:_pool,related:[]};     // searching: best match first, then "Related"
-  var _boms=_found.exact;
+  var _bf=(typeof BomFilters!=='undefined'&&DB.boms.length)?BomFilters.view(_pool,_found.exact.concat(_found.related),DB,_userCan('view_cost')?tmplCost:null):null;   // side filters (js/bom-filters.js)
+  var _bfOn=!!(_bf&&_bf.active);
+  var _boms=_bfOn?_found.exact.filter(_bf.match):_found.exact;
+  var _related=_bfOn?_found.related.filter(_bf.match):_found.related;
   var cats=[]; _boms.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
@@ -4304,14 +4308,15 @@ function rStep1(){
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
+    (_bf?BomFilters.buttonHtml():'')+
     '</div>';
-  var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||!DB.boms.length);
+  var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||_bfOn||!DB.boms.length);
   var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head">'+_s1TogHtml('boms','BOMs',_bomOpen)+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
     '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
 
   var _vc=s1View()==='list'?' tc-list':'';
-  var _few=!_s1More.boms&&!_tQ&&!_btag2&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
+  var _few=!_s1More.boms&&!_tQ&&!_btag2&&!_bfOn&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
   var _card=function(t){
     var cost=tmplCost(t);
     var _mp=_ratesHidden()?0:t.items.filter(function(i){return !tmplRate(i);}).length;
@@ -4321,6 +4326,7 @@ function rStep1(){
     var col=already?'var(--T)':'var(--Adk)';
     var addTxt=already?'Add another copy of '+t.n:'Add '+t.n+' to quote';
     return '<div class="tc'+(already?' tc-added':'')+'">'+
+      '<div class="tc-img">'+(t.img?'<img src="'+esc(t.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'+   // cover image; without one the box stays empty, same size
       '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
       '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
       '<div class="tc-spec">'+esc(t.specs)+'</div>'+
@@ -4334,7 +4340,7 @@ function rStep1(){
       '</div>'+
     '</div>';
   };
-  var noMatch=_tQ&&!_boms.length;
+  var noMatch=(_tQ||_bfOn)&&!_boms.length;
   var allHidden=!_tQ&&!_btag2&&!_boms.length&&DB.boms.length>0&&DB.boms.every(function(t){return t._active===false;});
   var noneYet=!DB.boms.length;                          // a new company: nothing to pick from yet, so say what to do
   var cardsHtml=noneYet?
@@ -4344,20 +4350,23 @@ function rStep1(){
     '<div class="o_card"><div class="fw6">All BOMs are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Manager.</div>'+
     (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Manager</button>':'')+'</div>':
     noMatch?
-    '<div class="o_card mb3"><div class="fw6">No BOMs match “'+esc(_tQ)+'”</div>'+
-    '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
+    '<div class="o_card mb3"><div class="fw6">No BOMs match '+(_tQ?'“'+esc(_tQ)+'”':'these filters')+'</div>'+
+    '<button class="btn btn-secondary mt3" onclick="'+(_tQ?'tmplSearch=\'\';go(\'build\')':'BomFilters.clearAll()')+'">Clear</button></div>':
     _tQ?
     '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.map(_card).join('')+'</div></div>':
     _few?
     '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.slice(0,S1_FEW[s1View()]).map(_card).join('')+'</div></div>':
+    !_vc?   // cards: one grid, the types still together, so every card has the same size and lines up
+    '<div class="mb3"><div class="tc-grid">'+cats.map(function(cat){return _boms.filter(function(b){return b.cat===cat;}).map(_card).join('');}).join('')+'</div></div>':
     cats.map(function(cat){
     var cb=_boms.filter(function(b){return b.cat===cat;});
     return '<div class="mb3">'+
       '<div class="flex ic g2 mb2">'+catTag(cat)+(cats.length>1?'<span class="tx-xs tx-m">'+cb.length+' BOM'+(cb.length===1?'':'s')+'</span>':'')+'</div>'+
       '<div class="tc-grid'+_vc+'">'+cb.map(_card).join('')+'</div></div>';
   }).join('');
-  if(!noneYet&&!allHidden&&!noMatch&&!_tQ&&!_btag2) cardsHtml+=_s1MoreBtn('boms',_boms.length);
-  if(_found.related.length) cardsHtml+='<div class="mb3 s1-related"><h4 class="srch-rel-h">Related</h4><div class="tc-grid'+_vc+'">'+_found.related.map(_card).join('')+'</div></div>';
+  if(!noneYet&&!allHidden&&!noMatch&&!_tQ&&!_btag2&&!_bfOn) cardsHtml+=_s1MoreBtn('boms',_boms.length);
+  if(_related.length) cardsHtml+='<div class="mb3 s1-related"><h4 class="srch-rel-h">Related</h4><div class="tc-grid'+_vc+'">'+_related.map(_card).join('')+'</div></div>';
+  if(_bf&&!allHidden) cardsHtml='<div class="bf-wrap">'+_bf.html+'<div class="bf-results">'+cardsHtml+'</div></div>';
 
   var addedListHtml='<div class="o_card mb3">'+
     '<div class="flex ic jb mb2">'+
