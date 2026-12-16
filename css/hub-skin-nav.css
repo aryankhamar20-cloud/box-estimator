@@ -5,7 +5,7 @@
 @media screen and (min-width: 992px) {
   .lay { flex-direction: column; }
   .ct-outer { min-height: 0; }
-  #side { box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; flex: 0 0 auto; width: 100%; min-width: 0; min-height: 53px; padding: 4px 8px; overflow: visible; position: relative; z-index: 110; background: var(--o-surface); border-bottom: 1px solid var(--hs-sep); }
+  #side { box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; flex: 0 0 auto; width: 100%; min-width: 0; min-height: 53px; padding: 4px 8px; overflow: visible; position: relative; z-index: 460; background: var(--o-surface); border-bottom: 1px solid var(--hs-sep); }
   #side .o-side-hd { display: none; }
   #side .ns { display: contents; }
   #side .nst, #side .ns.ns-conf { display: none; }   /* Configuration lives in the user menu */
@@ -32,4 +32,14 @@
   /* heavier without getting wider, so the row never re-wraps on a page change */
   #side .ni.on, #side .nav-more-btn.on { background: none; box-shadow: none; color: var(--hs-label, #1C1C1E); text-shadow: 0 0 .6px currentColor; }
   #side .ni .ni-badge { font-size: 13px; font-weight: 500; background: none; border: 0; padding: 0; min-width: 0; color: var(--hs-label2, #55575C); text-shadow: none; }
+}
+#side .nav-brand { display: none; }
+@media screen and (min-width: 992px) {
+  /* Odoo-like top line (owner 2026-12-16): grid button with the other pages, app name, main pages */
+  #side .nav-brand { display: block; flex: 0 0 auto; height: 44px; padding: 0 16px 0 6px; border: 0; background: none; font: inherit; font-size: 18px; font-weight: 700; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
+  #side .nav-more-btn { justify-content: center; width: 44px; padding: 0; }
+  #side .nav-more-btn[aria-expanded="true"] svg { transform: none; }
+  #side .nav-more-pop:not([hidden]) { left: 0; right: auto; }
+  #side .nav-more-pop .ni { justify-content: flex-start; }
+  header #o-home-toggle { display: none !important; }
 }

@@ -712,6 +712,7 @@
   /* ── MENU ROW (computers, from 992px): the drawer's own entries lie in one row under the top bar (css/hub-skin-nav.css). The ones that do not fit
      move into "More": the same elements, so role hiding, counts and the current-page mark keep working. Nothing is shrunk. ── */
   var navRow = null;
+  var NAV_TOP = ['sni-dash', 'sni-build', 'sni-quotes', 'sni-customers', 'sni-purchase', 'sni-pricelist', 'sni-boms'];   // owner 2026-12-16
   function closeNavMore(focusBtn) {
     if (!navRow || navRow.pop.hidden) return;
     var held = navRow.pop.contains(document.activeElement);        // a hidden list must not take the keyboard focus with it
@@ -734,10 +735,14 @@
       closeNavMore();
       n.items.forEach(function (it) { it.home.appendChild(it.el); });        // back to their groups, in the written order
       n.box.hidden = true;
+      if (n.mq.matches) {                       // the less used pages sit under the grid button, in the written order
+        n.items.forEach(function (it) { if (NAV_TOP.indexOf(it.el.id) < 0) n.pop.appendChild(it.el); });
+        n.box.hidden = !arr(n.pop.querySelectorAll('.ni')).some(function (el) { return el.style.display !== 'none'; });
+      }
       var over = function () { return n.side.scrollWidth > n.side.clientWidth; };
       if (n.mq.matches && n.side.clientWidth && over()) {
         n.box.hidden = false;
-        var shown = n.items.filter(function (it) { return it.el.style.display !== 'none'; });
+        var shown = n.items.filter(function (it) { return it.el.style.display !== 'none' && it.el.parentNode !== n.pop; });
         while (shown.length && over()) n.pop.insertBefore(shown.pop().el, n.pop.firstChild);
       }
       if (inRow) { if (open && n.pop.contains(had)) { openNavMore(false); focusEl(had); } else focusEl(visible(had) ? had : n.btn); }
@@ -749,7 +754,7 @@
     var side = $('side'), box = $('nav-more'), btn = $('nav-more-btn'), pop = $('nav-more-pop');
     if (!side || !box || !btn || !pop || !window.matchMedia || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
     navRow = { side: side, box: box, btn: btn, pop: pop, sig: '', mq: window.matchMedia('(min-width: 992px)'),
-      items: arr(side.querySelectorAll('.ns:not(.ns-conf) .ni')).map(function (el) { return { el: el, home: el.parentNode }; }) };
+      items: arr(side.querySelectorAll('.ns .ni')).map(function (el) { return { el: el, home: el.parentNode }; }) };
     btn.addEventListener('click', function (e) { if (pop.hidden) openNavMore(e.detail === 0 || kbd); else closeNavMore(); });
     box.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); closeNavMore(true); return; }
