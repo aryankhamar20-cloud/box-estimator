@@ -1604,6 +1604,8 @@ function _bomCreateFrom(c, done) {
     done();
   });
 }
+/* A row that is new to the BOM: a rate or margin typed for this quote stays with the quote, the BOM keeps following Product Manager (owner 2026-12-16). */
+function _bomNewRow(it) { var o = tmplItemFromQuoteItem(it); delete o.rate; delete o.fixedRate; delete o.mr; return o; }
 /* Modify current BOM: the rows of the box become the rows of the BOM. A row the BOM already had keeps its own rate, margin and note. */
 function _bomModify(c, done) {
   var t = c.t, left = (t.items || []).slice();
@@ -1614,7 +1616,7 @@ function _bomModify(c, done) {
   };
   rows.forEach(function (it, n) { kept[n] = take(it, true); });
   rows.forEach(function (it, n) { if (!kept[n]) kept[n] = take(it, false); });
-  var items = rows.map(function (it, n) { return kept[n] ? Object.assign({}, kept[n], { qty: +it.qty }) : tmplItemFromQuoteItem(it); });
+  var items = rows.map(function (it, n) { return kept[n] ? Object.assign({}, kept[n], { qty: +it.qty }) : _bomNewRow(it); });
   var ok = function () {
     ((BLD && BLD.boms) || []).forEach(function (b) { if (b.tmplId !== null && b.tmplId !== undefined && _same(b.tmplId, t.id)) bomMarkSeen(b); });     // other boxes of this BOM in the quote are not asked about
     log('Updated BOM: ' + t.n); toast('Updated: ' + t.n); done();

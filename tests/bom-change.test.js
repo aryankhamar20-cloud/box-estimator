@@ -78,9 +78,9 @@ async function local() {
   check('then the save happens', J('DB.quotes.length'), 2);
 
   h.start('t1');
-  E.run('var r = BLD.boms[0].items; r[0].qty = 4; r[0].cr = 55; r.push({ id: "n2", pid: "p3", bid: "b1", qty: 1, cr: null, rate: 300, mr: null, note: "" }); stepNext(2)');
+  E.run('var r = BLD.boms[0].items; r[0].qty = 4; r[0].cr = 55; r.push({ id: "n2", pid: "p3", bid: "b1", qty: 1, cr: 333, rate: 300, mr: 12, note: "" }); stepNext(2)');
   h.pick(['modify']);
-  check('Modify: rows and quantities updated, the fixed rate and note of the kept row stay', tmpl().items,
+  check('Modify: rows and quantities updated, the kept row keeps its own rate and note, a typed rate or margin of a new row is not saved', tmpl().items,
     [{ pid: 'p1', bid: 'b1', qty: 4, rate: 90, fixedRate: true, note: 'keep' }, { pid: 'p2', bid: 'b1', qty: 1 }, { pid: 'p3', bid: 'b1', qty: 1 }]);
   check('name, group, specs and tags stay', [tmpl().n, tmpl().cat, tmpl().specs, tmpl().tags], ['DCDB 2 in 2 out', 'DCDB', '600 V', ['solar']]);
   check('goes on after Modify', J('BLD.step'), 3);
