@@ -958,7 +958,7 @@ function _prodRows() {
       '<td class="mc-un"><select aria-label="Unit" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'unit\',this.value,this)">' + unitOpts.concat(unitOpts.indexOf(p.unit) < 0 && p.unit ? [p.unit] : []).map(function (u) { return '<option' + (p.unit === u ? ' selected' : '') + '>' + Safe.esc(u) + '</option>'; }).join('') + '</select></td>' +
       '<td class="td-c mc-on"><label class="mc-chk" data-info=""><input type="checkbox" class="form-check-input" ' + (p.on === 0 ? '' : 'checked') + ' aria-label="Active" data-id="' + id + '" onchange="prodEdit(this.dataset.id,\'on\',this.checked?1:0,this)" title="Active products appear in dropdowns"><span class="only-phone-i">Active</span></label></td>' +
       '<td class="td-c mc-pc"><span class="badge ' + (np > 0 ? 'badge-success' : 'badge-secondary') + '" title="Brands with a price for this product"' + (np > 0 ? _opens('drillProductPrices', p.id) : '') + '>' + Safe.num(np) + '<span class="only-phone-i">&nbsp;' + (np === 1 ? 'brand' : 'brands') + '</span></span></td>' +
-      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices and details of ' + p.n, f: 'openAddProductMo', t: 'Edit' }, { i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'text-danger' }], 'Actions for ' + p.n)) + '</td></tr>';
+      '<td class="td-actions mc-ac">' + Safe.raw(_rowActs(p.id, [{ i: 'edit', l: 'Edit prices and details of ' + p.n, f: 'openAddProductMo' }, { i: 'trash', l: 'Delete product ' + p.n, f: 'delProd', c: 'text-danger' }], 'Actions for ' + p.n)) + '</td></tr>';
   }).join('');
   if (list.length > shown.length) {
     html += '<tr class="empty-row"><td colspan="8" style="padding:12px;text-align:center"><span class="tx-sm tx-m">Showing ' + shown.length + ' of ' + list.length + ' products. </span>' +
@@ -1085,7 +1085,7 @@ function _bomListHtml() {
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
-        '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '">New quote</button>') +
+        '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '" aria-label="New quote with ' + Safe.attr(t.n) + '">' + _ico('docplus') + '</button>') +
           (typeof _userCan === 'function' && !_userCan('edit_masters') ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-ed" data-id="' + Safe.esc(t.id) + '" onclick="openBomBuilder(this.dataset.id)" title="Edit BOM ' + Safe.attr(t.n) + '" aria-label="Edit BOM ' + Safe.attr(t.n) + '">' + _ico('edit') + '</button>') + Safe.raw(_rowActs(t.id, [
           { i: 'template', l: 'Use ' + t.n + ' in a new quote', f: 'loadAndBuild', t: 'Use' },
           { i: 'clone', l: 'Clone BOM ' + t.n, f: 'cloneBom', t: 'Clone' },
@@ -1389,8 +1389,9 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
   openDlg('Save BOM',
     '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="form-label" for="st-n">BOM name</label><input id="st-n" maxlength="120" value="' + Safe.esc(bom.name) + '" placeholder="BOM name"></div>' +
-    '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Group</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === 'Custom' ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="form-label" for="st-sp">Specs</label><input id="st-sp" maxlength="300" value="' + Safe.esc(bom.specs || '') + '" placeholder="Specs"></div></div>' +
+    '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Group</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === (cats.indexOf(bom.cat) >= 0 ? bom.cat : 'Custom') ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="form-label" for="st-sp">Technical specification</label><input id="st-sp" maxlength="300" value="' + Safe.esc(bom.specs || '') + '" placeholder="Technical specification"></div></div>' +
+    '<div><label class="form-label" for="st-tags">Tags</label><input id="st-tags" maxlength="300" value="' + Safe.esc((bom.tags || []).join(', ')) + '" placeholder="Comma separated"></div>' +
     '<div class="m-sum">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
     function okTmpl() {
       var name = document.getElementById('st-n').value.trim();
@@ -1401,14 +1402,119 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
       var cat = document.getElementById('st-cat').value;
       var groupsBefore = DB.bomGroups.slice(), taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; });
       var rec = {
-        id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: [],
+        id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: _parseTags((document.getElementById('st-tags') || {}).value),
         items: bom.items.filter(function (i) { return i.pid && i.bid; }).map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
       };
-      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: [], items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(); } }); return; }
+      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: rec.tags, items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(DB.boms.filter(function (x) { return x.n === name; })[0]); } }); return; }
       if (!commit(function () { if (DB.bomGroups.indexOf(cat) < 0) DB.bomGroups.push(cat); DB.boms.push(rec); },
                   function () { DB.bomGroups = groupsBefore; DB.boms = DB.boms.filter(function (x) { return x !== rec; }); }, 'the template')) return;
-      closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done();
+      closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(rec);
     }, { width: '480px', tall: false });
+}
+
+/* ── Changed BOM (owner 2026-12-16): a box that came from a BOM template and now differs in rows, product, brand or row quantity.
+   Rate, margin, note and box quantity never count. Asked only of people who may edit BOMs; saved quotes never change.
+   BLD._bomSeen holds the compositions that need no question: as loaded (template or saved quote) and already answered. ── */
+function _bomRows(items) {
+  return (items || []).filter(function (i) { return i.pid && i.bid; }).map(function (i) { return i.pid + '|' + i.bid + '|' + (+i.qty || 0); }).sort().join(';');
+}
+function _bomKey(b) { return b.tmplId + '#' + _bomRows(b.items); }
+function bomMarkSeen(b) {
+  if (!BLD || !b || b.tmplId === null || b.tmplId === undefined) return;
+  if (!BLD._bomSeen) BLD._bomSeen = {};
+  BLD._bomSeen[_bomKey(b)] = 1;
+}
+/* [{ t: template, bom: first box, boms: every box with this same change }] */
+function bomChanges() {
+  var out = [], got = {};
+  ((BLD && BLD.boms) || []).forEach(function (b) {
+    if (b.tmplId === null || b.tmplId === undefined) return;
+    var t = gBom(String(b.tmplId)); if (!t) return;
+    if ((b.items || []).some(function (i) { return !rowEmpty(i) && (!i.pid || !i.bid); })) return;     // a row is still being filled in
+    var rows = _bomRows(b.items), key = _bomKey(b);
+    if (!rows || rows === _bomRows(t.items) || (BLD._bomSeen || {})[key]) return;
+    if (got[key]) { got[key].boms.push(b); return; }
+    out.push(got[key] = { t: t, bom: b, boms: [b] });
+  });
+  return out;
+}
+/* what differs, one short line per row */
+function _bomDiff(t, bom) {
+  var was = (t.items || []).filter(function (i) { return i.pid && i.bid; }), now = bom.items.filter(function (i) { return i.pid && i.bid; }), out = [];
+  var pName = function (i) { var p = gPr(i.pid); return p ? p.n : 'removed product'; };
+  var bName = function (i) { var b = gB(i.bid); return b ? b.n : 'removed brand'; };
+  var pair = function (same, line) {
+    now = now.filter(function (n) {
+      for (var i = 0; i < was.length; i++) if (same(was[i], n)) { var w = was.splice(i, 1)[0]; if (line) out.push(line(w, n)); return false; }
+      return true;
+    });
+  };
+  var sameItem = function (w, n) { return _same(w.pid, n.pid) && _same(w.bid, n.bid); };
+  pair(function (w, n) { return sameItem(w, n) && +w.qty === +n.qty; });
+  pair(sameItem, function (w, n) { return 'Qty: ' + pName(n) + ' (' + bName(n) + '), ' + (+w.qty || 0) + ' to ' + (+n.qty || 0); });
+  pair(function (w, n) { return _same(w.pid, n.pid); }, function (w, n) { return 'Brand: ' + pName(n) + ', ' + bName(w) + ' to ' + bName(n) + (+w.qty === +n.qty ? '' : ', Qty ' + (+w.qty || 0) + ' to ' + (+n.qty || 0)); });
+  now.forEach(function (n) { out.push('Added: ' + pName(n) + ' (' + bName(n) + '), Qty ' + (+n.qty || 0)); });
+  was.forEach(function (w) { out.push('Removed: ' + pName(w) + ' (' + bName(w) + '), Qty ' + (+w.qty || 0)); });
+  return out;
+}
+/* next() runs at once when there is nothing to ask, else after the choices are carried out. Closing the dialog leaves everything as it is. */
+function bomChangeGate(next) {
+  var list = _userCan('edit_masters') && _userCan('bom.edit') ? bomChanges() : [];
+  if (!list.length) { next(); return; }
+  var html = list.map(function (c, n) {
+    var opt = function (v, label) { return '<label><input type="radio" name="bc-' + n + '" value="' + v + '"' + (v === 'skip' ? ' checked' : '') + '><span>' + label + '</span></label>'; };
+    return '<fieldset class="bc-bom"><legend>' + Safe.esc(c.bom.name) + '</legend>' +
+      (c.t.n !== c.bom.name ? '<div class="bc-from">BOM: ' + Safe.esc(c.t.n) + '</div>' : '') +
+      '<ul class="bc-lines">' + _bomDiff(c.t, c.bom).map(function (l) { return '<li>' + Safe.esc(l) + '</li>'; }).join('') + '</ul>' +
+      '<div class="bc-opts">' + (c.t._active === false ? '' : opt('modify', 'Modify current BOM')) + opt('create', 'Create new BOM') + opt('skip', 'Skip') + '</div></fieldset>';
+  }).join('');
+  openDlg('BOM changed', '<div class="bc-list" data-nodirty>' + html + '</div>', function () {
+    _bomChangeApply(list, list.map(function (c, n) { var el = document.querySelector('input[name="bc-' + n + '"]:checked'); return el ? el.value : 'skip'; }), next);
+  }, { ok: 'Continue', width: '640px', tall: false });
+}
+/* picks[n] = 'modify' | 'create' | 'skip' for list[n]. New BOMs first: cancelling a Save BOM window then leaves the masters unchanged. */
+function _bomChangeApply(list, picks, next) {
+  var seenT = {}, clash = null;
+  list.forEach(function (c, n) { if (picks[n] !== 'modify') return; if (seenT[c.t.id]) clash = c.t; seenT[c.t.id] = 1; });
+  if (clash) { toast('Only one of these can modify ' + SU.qt(clash.n) + '. Choose Create new BOM or Skip for the other.', 6000, 'warning'); return; }
+  closeMo();
+  var todo = [];
+  list.forEach(function (c, n) { if (picks[n] === 'create') todo.push([_bomCreateFrom, c]); });
+  list.forEach(function (c, n) { if (picks[n] === 'modify') todo.push([_bomModify, c]); });
+  (function run(i) {
+    if (i < todo.length) { todo[i][0](todo[i][1], function () { run(i + 1); }); return; }
+    list.forEach(function (c, n) { if (picks[n] === 'skip') c.boms.forEach(bomMarkSeen); });
+    next();
+  })(0);
+}
+/* Create new BOM: the Save BOM window; the box in this quote then belongs to the new BOM */
+function _bomCreateFrom(c, done) {
+  var name = c.bom.name, k = 2;
+  while (SU.nameExists(DB.boms, name)) name = c.bom.name + ' ' + (k++);
+  saveBomAsTemplate({ name: name, cat: c.t.cat, specs: c.bom.specs || c.t.specs || '', tags: c.t.tags, items: c.bom.items }, function (rec) {
+    if (rec) c.boms.forEach(function (b) { b.tmplId = rec.id; b.name = rec.n; b.specs = rec.specs || ''; bomMarkSeen(b); });
+    done();
+  });
+}
+/* Modify current BOM: the rows of the box become the rows of the BOM. A row the BOM already had keeps its own rate, margin and note. */
+function _bomModify(c, done) {
+  var t = c.t, left = (t.items || []).slice();
+  var rows = c.bom.items.filter(function (i) { return i.pid && i.bid; }), kept = [];
+  var take = function (it, sameQty) {
+    for (var i = 0; i < left.length; i++) if (_same(left[i].pid, it.pid) && _same(left[i].bid, it.bid) && (!sameQty || +left[i].qty === +it.qty)) return left.splice(i, 1)[0];
+    return null;
+  };
+  rows.forEach(function (it, n) { kept[n] = take(it, true); });
+  rows.forEach(function (it, n) { if (!kept[n]) kept[n] = take(it, false); });
+  var items = rows.map(function (it, n) { return kept[n] ? Object.assign({}, kept[n], { qty: +it.qty }) : tmplItemFromQuoteItem(it); });
+  var ok = function () {
+    ((BLD && BLD.boms) || []).forEach(function (b) { if (b.tmplId !== null && b.tmplId !== undefined && _same(b.tmplId, t.id)) bomMarkSeen(b); });     // other boxes of this BOM in the quote are not asked about
+    log('Updated BOM: ' + t.n); toast('Updated: ' + t.n); done();
+  };
+  if (_srv()) { MastersSrv.saveTemplate(t, { n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: items }).then(function (saved) { if (saved) ok(); }); return; }
+  var sv = _saveFields(t, ['items']);
+  if (!commit(function () { t.items = items; }, function () { _restoreFields(t, sv); }, 'the template')) return;
+  ok();
 }
 
 /* ── Kits (owner 2026-12-09): a named set of BOM templates with a quantity each. One click on New Quote adds all its BOMs to the estimate.
@@ -1443,7 +1549,7 @@ function _kitsListHtml() {
       var off = k.is_active === false;
       return '<tr' + (off ? ' class="m-off"' : '') + '><td class="km-nm fw7 tx-sm">' + Safe.esc(k.name) + (off ? '<span class="bm-pill">Hidden</span>' : '') + '</td>' +
         '<td class="km-of tx-sm">' + Safe.esc(_kitNames(k)) + '</td>' +
-        '<td class="km-ac">' + (off ? '' : '<button type="button" class="btn btn-secondary btn-sm km-nq" data-id="' + Safe.esc(k.id) + '" onclick="quoteFromKit(this.dataset.id)" title="New quote with ' + Safe.attr(k.name) + '">New quote</button>') +
+        '<td class="km-ac">' + (off ? '' : '<button type="button" class="btn btn-secondary btn-sm km-nq" data-id="' + Safe.esc(k.id) + '" onclick="quoteFromKit(this.dataset.id)" title="New quote with ' + Safe.attr(k.name) + '" aria-label="New quote with ' + Safe.attr(k.name) + '">' + _ico('docplus') + '</button>') +
         btn(k, 'km-ico', 'kitEdit', 'edit', 'Edit kit ' + k.name) + btn(k, 'km-ico', 'kitToggle', off ? 'restore' : 'void', (off ? 'Show kit ' : 'Hide kit ') + k.name) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -1561,7 +1667,7 @@ function kitAdd(id) {
   (k.items || []).forEach(function (it) {
     var t = gBom(String(it.template_id));
     if (!t || t._active === false) { missing++; return; }
-    var e = newBomEntry(t.n); e.tmplId = t.id; e.specs = t.specs || ''; e.items = t.items.map(itemFromTmpl); e.qty = Math.max(1, Math.round(+it.qty) || 1);
+    var e = newBomEntry(t.n); e.tmplId = t.id; e.specs = t.specs || ''; e.items = t.items.map(itemFromTmpl); e.qty = Math.max(1, Math.round(+it.qty) || 1); if (typeof bomMarkSeen === 'function') bomMarkSeen(e);
     made.push(e);
   });
   if (!made.length) { toast('This kit has no usable BOM left (they were removed or turned off).', 'warning'); return; }

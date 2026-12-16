@@ -65,7 +65,7 @@ jobs.push(t('price editing needs the price.edit box on top of view_cost + edit_m
 }));
 
 jobs.push(t('status moves the boxes forbid are hidden / greyed out in the quote record bar', function () {
-  ok(/_userCan\('quote\.void'\)\) \? act\('voidQuote/.test(appSrc), 'Void button needs quote.void');
+  ok(/_userCan\('quote\.void'\)\) \? ic\('void', 'Void quote', 'voidQuote/.test(appSrc), 'Void button needs quote.void');
   ok(/_userCan\('quote\.restore'\)\) \? act\('restoreQuote/.test(appSrc), 'Restore needs quote.restore');
   ok(/_userCan\('quote\.send'\)\) \? act\('closeMo\(\);sendMyDraft/.test(appSrc), 'Send my draft needs quote.send');
   ok(/_userCan\('po\.manage'\)\) \? act\('closeMo\(\);genPur/.test(appSrc), 'Product order needs po.manage');

@@ -37,6 +37,11 @@ async function browser(who) {
   return E;
 }
 /* Step 1 + 2: a BOM from template 1 (2 x MCB 2P 32A + 2 x SPD DC), a customer, box qty */
+/* a row quantity of a template box was changed: saving asks first (tests/bom-change.test.js); answered Skip here */
+function answerBomQuestion(E) {
+  ok(E.run('document.getElementById("mo-h").textContent') === 'BOM changed', 'the changed-BOM question opens');
+  E.run('moOk()');
+}
 function startEstimate(E, o) {
   o = o || {};
   E.run('newQuote(true)');
@@ -105,6 +110,7 @@ t('manager flow part 2: edit -> second save updates the same quote (revision 2, 
   var v1 = q._v;
   E.run('BLD.boms[0].items[0].qty = 3');
   E.run('saveQuote()');
+  answerBomQuestion(E);
   await waitFor(function () { return E.run('BLD._v') !== v1; }, 'second save');
   var q2 = qs(E, q.id);
   eq(q2.revision, 2); ok(q2._v !== v1); eq(E.run('DB.quotes.length'), 1, 'same quote, no copy');
@@ -829,6 +835,7 @@ t('product orders: from a won quote (qty x boxes), received quantities with the 
   await openForEdit(m, q.id, 'editing a won quote (manager), latest version loaded');
   var v0 = m.run('BLD._v');
   m.run('BLD.boms[0].items[0].qty = 5'); m.run('saveQuote()');
+  answerBomQuestion(m);
   await waitFor(function () { return m.run('BLD._v') !== v0; }, 'saved');
   await m.run('SrvSales.loadPurchases()');
   eq(m.run('DB.purchases[0].quoteChanged'), true);

@@ -1031,7 +1031,11 @@ var _SVG_PATHS = {
   filter:   '<path d="M3 4.5h14l-5.5 6.5v5l-3-1.5V11z"/>',
   layers:   '<path d="M10 3l7.5 4L10 11 2.5 7z"/><path d="M2.5 10.5L10 14.5l7.5-4M2.5 13.5l7.5 4 7.5-4"/>',
   star:     '<path d="M10 2.6l2.3 4.7 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L2.5 8l5.2-.7z"/>',
-  x:        '<path d="M5 5l10 10M15 5L5 15"/>'
+  x:        '<path d="M5 5l10 10M15 5L5 15"/>',
+  cartplus: '<path d="M1.5 3h2l2.2 8.5h8.7l1.4-4.2"/><path d="M14.5 1.5v6M11.5 4.5h6"/><circle cx="8" cy="15.5" r="1.4"/><circle cx="14" cy="15.5" r="1.4"/>',
+  docplus:  '<path d="M4 2h7l4 4v12H4z"/><path d="M11 2v4h4M9.5 9v6M6.5 12h6"/>',
+  version:  '<path d="M4 2h7l4 4v12H4z"/><path d="M11 2v4h4M9.5 15V9.5M7 12l2.5-2.5L12 12"/>',
+  file:     '<path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/>'
 };
 function svgIcon(name, size) {
   var s = Safe.num(size, 16);
@@ -1044,6 +1048,12 @@ function iconBtn(name, label, fn, id, cls, txt) {
   if (!/^[A-Za-z_$][\w$]*$/.test(String(fn))) fn = 'void';
   // REVIEW-accepted: fn is a function NAME written in our own code and checked above; the record id travels in data-id
   return '<button type="button" class="btn btn-secondary btn-sm'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(fn)+'(this.dataset.id)" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(name)+(txt?'<span class="ib-txt">'+esc(txt)+'</span>':'')+'</button>';
+}
+
+/* An inner action shown as an icon (36 px): the same words as hover name and label. code is a handler written in our own code, never data;
+   the record id travels in data-id. txt = a count shown beside the icon. */
+function actIcon(icon, label, code, id, cls, txt) {
+  return '<button type="button" class="btn btn-secondary icn-btn'+(cls?' '+esc(cls):'')+'" data-id="'+esc(id)+'" onclick="'+Safe.raw(code)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+svgIcon(icon)+(txt===undefined||txt===''?'':'<span class="ib-txt">'+esc(txt)+'</span>')+'</button>';
 }
 
 /* Row actions, two renderings of the same list (Q4-4): icon buttons for wide screens, a text menu (details) on phones.
@@ -1193,7 +1203,7 @@ function openTmplPicker(){
       e.tmplId=tid;
       e.specs=t.specs||'';
       e.items=t.items.map(itemFromTmpl);
-      BLD.boms.push(e);
+      BLD.boms.push(e); if(typeof bomMarkSeen==='function') bomMarkSeen(e);
       BLD.activeBom=BLD.boms.length-1;
       BLD.step=1;
       go('build');
@@ -2077,7 +2087,8 @@ function rDash() {
 /* "Show data" under each chart: the same numbers as a table (Q4-18). rows = array of arrays of display strings (escaped here). */
 function _chartDataBlock(key, title, head, rows) {
   var k = Safe.attr(key);
-  return '<button type="button" class="link-btn chart-toggle" aria-expanded="false" aria-controls="cd-'+k+'" onclick="toggleChartData(\''+Safe.js(key)+'\')">'+svgIcon('table',14)+'<span>Show data</span></button>'+
+  var show = Safe.attr('Show data: '+title);
+  return '<button type="button" class="btn btn-secondary icn-btn chart-toggle" aria-expanded="false" aria-controls="cd-'+k+'" data-t="'+Safe.attr(title)+'" title="'+show+'" aria-label="'+show+'" onclick="toggleChartData(\''+Safe.js(key)+'\')">'+svgIcon('table')+'</button>'+
     '<div class="chart-data" id="cd-'+k+'" hidden><table class="mini-tbl"><caption class="sr-only">'+esc(title)+'</caption>'+
     '<thead><tr>'+head.map(function(h,i){return '<th scope="col"'+(i?' class="tx-r"':'')+'>'+esc(h)+'</th>';}).join('')+'</tr></thead>'+
     '<tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(i?' class="tx-r"':'')+'>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';
@@ -2087,7 +2098,10 @@ function toggleChartData(key) {
   var btn = document.querySelector('[aria-controls="cd-'+key+'"]');
   var show = box.hasAttribute('hidden');
   if (show) box.removeAttribute('hidden'); else box.setAttribute('hidden','');
-  if (btn) { btn.setAttribute('aria-expanded', show ? 'true' : 'false'); var sp = btn.querySelector('span'); if (sp) sp.textContent = show ? 'Hide data' : 'Show data'; }
+  if (btn) {
+    var words = (show ? 'Hide data: ' : 'Show data: ') + (btn.getAttribute('data-t') || '');
+    btn.setAttribute('aria-expanded', show ? 'true' : 'false'); btn.setAttribute('title', words); btn.setAttribute('aria-label', words);
+  }
 }
 
 
@@ -2117,6 +2131,10 @@ function _warnUnpriced(bom, bid) {
   return n;
 }
 
+/* Leaving Configure BOM, or saving: first ask about BOMs that no longer match their template (bomChangeGate, js/masters.js).
+   next runs at once when there is nothing to ask. Every place that fills a box from a template
+   or a saved quote calls bomMarkSeen, so only the user's own changes are asked about. */
+function _bomGate(next) { if (typeof bomChangeGate === 'function') bomChangeGate(next); else next(); }
 function stepNav(n) {
   if (n > 1 && !BLD.boms.some(function(b){return (b.items||[]).length>0;})) { toast('No BOM has any item yet. Add a template in step 1 or add a row, then open the next step.', 'warning'); return; }
   if (n > 2) {
@@ -2124,9 +2142,8 @@ function stepNav(n) {
     var half = unfinishedRow(BLD.boms);
     if (half) { toast(half, 'warning'); n = 2; }
   }
-  BLD.step = n;
-  rBuild.lastStep = 0;
-  go('build');
+  var move = function () { BLD.step = n; rBuild.lastStep = 0; go('build'); };
+  if (n === 2) move(); else _bomGate(move);
 }
 
 // STEP 1 — Template Selection
@@ -2794,11 +2811,11 @@ function rPurchase() {
           '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>')+
         col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>'+(noPrice?'<span class="pur-card-meta">'+noPrice+(noPrice===1?' item has':' items have')+' no price</span>':''):'', 'pur-c-amt')+
         '<div class="act-btns shrink">'+
-          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" aria-label="'+esc('Items ('+items.length+') of '+pur.qno)+'" onclick="purToggle(this.dataset.id)">'+svgIcon('down',14)+'Items ('+items.length+')</button>'+
+          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" title="'+esc('Items ('+items.length+') of '+pur.qno)+'" aria-label="'+esc('Items ('+items.length+') of '+pur.qno)+'" onclick="purToggle(this.dataset.id)">'+svgIcon('list')+'<span class="ib-txt">'+items.length+'</span></button>'+
           (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed" aria-label="'+esc('Mark as reviewed, '+pur.qno)+'">Mark as reviewed</button>':'')+
-          (canAdmin&&!pur.void&&items.some(function(it){ return !((+it.rcvd||0)>=(+it.qty||0)); })?'<button type="button" class="btn btn-secondary" data-id="'+pid+'" onclick="receiveAllOrder(this.dataset.id)" title="Mark every line of this order as fully received" aria-label="'+esc('Receive all lines of '+pur.qno)+'">Receive all</button>':'')+
-          (viewCost?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="printPO(this.dataset.id)" aria-label="'+esc('Print PO for '+pur.qno)+'">'+svgIcon('print')+'Print PO</button>':'')+
-          (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'text-danger','Void'):'')+
+          (canAdmin&&!pur.void&&items.some(function(it){ return !((+it.rcvd||0)>=(+it.qty||0)); })?'<button type="button" class="btn btn-secondary" data-id="'+pid+'" onclick="receiveAllOrder(this.dataset.id)" title="'+esc('Receive all lines of '+pur.qno)+'" aria-label="'+esc('Receive all lines of '+pur.qno)+'">'+svgIcon('check')+'</button>':'')+
+          (viewCost?actIcon('print','Print PO for '+pur.qno,'printPO(this.dataset.id)',pur.id):'')+
+          (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'icn-btn text-danger'):'')+
         '</div>'+
       '</div>'+
       '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
@@ -2823,7 +2840,7 @@ function rPurchase() {
               (pur.void?'<span class="tx-xs tx-m">—</span>':!canAdmin?'<span class="badge '+(done?'badge-success':'badge-secondary')+'" title="Only admin and manager can update received quantities">'+esc(String(it.rcvd||0))+'/'+esc(it.qty)+'</span>':
               '<span class="rcvd-wrap"><input type="number" class="rcvd-in" min="0" max="'+esc(it.qty)+'" value="'+esc(it.rcvd||0)+'" aria-label="'+esc('Received quantity, item '+(ii+1)+': '+_purItemName(it)+(_purItemBrand(it)&&_purItemBrand(it)!=='—'?', '+_purItemBrand(it):''))+'" data-id="'+pid+'" data-ii="'+ii+'" '+
               'onchange="setPurRcvd(this.dataset.id,+this.dataset.ii,this.value)"> <span class="tx-xs tx-m">of '+esc(it.qty)+(unit?' '+esc(unit):'')+'</span>'+
-                (done?'':' <button type="button" class="btn btn-secondary rcvd-all" data-id="'+pid+'" data-ii="'+ii+'" onclick="receiveAllLine(this.dataset.id,+this.dataset.ii)" title="Set Received to the full ordered quantity" aria-label="'+esc('Receive all '+it.qty+', item '+(ii+1)+': '+_purItemName(it))+'">Receive all</button>')+'</span>')+
+                (done?'':' <button type="button" class="btn btn-secondary rcvd-all" data-id="'+pid+'" data-ii="'+ii+'" onclick="receiveAllLine(this.dataset.id,+this.dataset.ii)" title="'+esc('Receive all '+it.qty+', item '+(ii+1)+': '+_purItemName(it))+'" aria-label="'+esc('Receive all '+it.qty+', item '+(ii+1)+': '+_purItemName(it))+'">'+svgIcon('check')+'</button>')+'</span>')+
             '</td>'+
           '</tr>';
         }).join('')+
@@ -4301,15 +4318,18 @@ function rStep1(){
     var bg=already?'var(--Tlt)':'var(--s1)';
     var bdr=already?'var(--T)':'var(--bdr)';
     var col=already?'var(--T)':'var(--Adk)';
+    var addTxt=already?'Add another copy of '+t.n:'Add '+t.n+' to quote';
     return '<div class="tc'+(already?' tc-added':'')+'">'+
       '<div class="tc-cat">'+esc(t.cat)+(_mp?' <span class="badge badge-danger badge-sm">'+_mp+' unpriced</span>':'')+'</div>'+
       '<div class="tc-name" title="'+esc(t.n)+'">'+esc(t.n)+'</div>'+
       '<div class="tc-spec">'+esc(t.specs)+'</div>'+
-      (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' cost</div>':'')+
+      '<div class="tc-foot">'+
+      (_userCan('view_cost')?'<div class="tc-cost">\u20b9'+fmtm(cost)+' <span class="tc-cost-l">cost</span></div>':'')+
       '<div class="tc-actions">'+
-        '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc((already?'Add another copy of ':'Add ')+t.n)+'">'+(already?'Add another':'Add to quote')+'</button>'+
-        '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'">Preview</button>'+
-        (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+t.n)+'">Cost</button>':'')+
+        '<button type="button" class="tc-btn-add'+(already?' tc-btn-added':'')+' btn btn-secondary" onclick="s1AddBom(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc(addTxt)+'" aria-label="'+esc(addTxt)+'">'+svgIcon('cartplus')+'</button>'+
+        '<button type="button" class="tc-btn-prev btn btn-secondary" onclick="s1Preview(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc('Preview '+t.n)+'" aria-label="'+esc('Preview '+t.n)+'">'+svgIcon('eye')+'</button>'+
+        (_userCan('view_cost')?'<button type="button" class="tc-btn-cost btn btn-secondary" onclick="showBomBreakdown(this.dataset.id)" data-id="'+esc(t.id)+'" title="'+esc('Cost breakdown of '+t.n)+'" aria-label="'+esc('Cost breakdown of '+t.n)+'">'+svgIcon('rupee')+'</button>':'')+
+      '</div>'+
       '</div>'+
     '</div>';
   };
@@ -4386,7 +4406,7 @@ function _s1AddBomDo(t, tmplId){
   entry.tmplId=tmplId;
   entry.specs=t.specs||'';
   entry.items=t.items.map(itemFromTmpl);
-  BLD.boms.push(entry);
+  BLD.boms.push(entry); if(typeof bomMarkSeen==='function') bomMarkSeen(entry);
   BLD.activeBom=BLD.boms.length-1;
   BLD.step=1; // Stay on select template to allow adding more
   go('build');
@@ -4520,7 +4540,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
           var isAct=i===BLD.activeBom;
           return '<tr class="mini-row'+(isAct?' on':'')+'" tabindex="0" role="link" onclick="switchBOM('+i+')">'+
             '<td class="'+(isAct?'fw6':'')+'">'+
-            esc(bs.bom.name)+' <button type="button" class="link-btn" aria-label="'+esc('Cost breakdown of '+bs.bom.name)+'" title="Cost breakdown" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()">'+svgIcon('chart',14)+'</button>'+
+            esc(bs.bom.name)+' <button type="button" class="link-btn icn-btn" aria-label="'+esc('Cost breakdown of '+bs.bom.name)+'" title="'+esc('Cost breakdown of '+bs.bom.name)+'" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()">'+svgIcon('chart')+'</button>'+
             '</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bom.items.length,0)+'</td>'+
             '<td class="tx-r tx-m">'+Safe.num(bs.bomQty,1)+'</td>'+
@@ -4590,7 +4610,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
             (_userCan('view_cost')?marginLine():'')+
       '<div id="rbreak">'+rBreak(_allRows)+'</div>'+
     '<div class="step-foot">'+
-      '<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Back</button>'+
+      '<button type="button" class="btn btn-secondary" onclick="stepNav(1)">'+svgIcon('arrowl',15)+' Back</button>'+
       '<span class="step-foot-grp">'+
         '<button type="button" class="btn btn-secondary" onclick="stepNext(2)">Pricing &amp; Terms</button>'+
       '</span>'+
@@ -4652,7 +4672,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
       '<td>'+
         '<div class="flex ic g2 wrap">'+
         '<span class="fw6">'+esc(bom.name)+'</span>'+(isActive?'<span class="badge badge-primary">Active</span>':'')+
-        (vc?'<button type="button" class="btn btn-secondary btn-sm" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="Cost breakdown" aria-label="'+esc('Cost breakdown of '+bom.name)+'">'+svgIcon('chart')+'Cost breakdown</button>':'')+
+        (vc?'<button type="button" class="btn btn-secondary btn-sm icn-btn" onclick="showBomBreakdownForQuote('+i+');event.stopPropagation()" title="'+esc('Cost breakdown of '+bom.name)+'" aria-label="'+esc('Cost breakdown of '+bom.name)+'">'+svgIcon('chart')+'</button>':'')+
         '</div>'+
       '</td>'+
       '<td class="tx-c tx-m">'+Safe.num(bom.items.length,0)+'</td>'+
@@ -5068,18 +5088,20 @@ function _wzWatch(){
    stepNext FIX
 ═══════════════════════════════════════════════════════════ */
 function stepNext(s) {
+  var to;
   if(s===1){
     // Allow proceeding with empty BOMs — user can add custom in Step 2
-    BLD.step=2;
+    to=2;
   } else if (s===2) {
     if (!BLD.boms.some(function(b){return (b.items||[]).length>0;})) {
       toast('No box has any item yet. Add a row in Configure BOM to continue.','warning'); return;
     }
-    BLD.step=3;
+    to=3;
   } else {
-    BLD.step=s+1;
+    to=s+1;
   }
-  go('build');
+  var move=function(){ BLD.step=to; go('build'); };
+  if(to===2) move(); else _bomGate(move);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -5229,7 +5251,7 @@ function clearBom(){
   askConfirm('Clear all ' + _b.items.length + ' row' + (_b.items.length === 1 ? '' : 's') + (_b.name ? ' of "' + _b.name + '"' : '') + '?', {title:'Clear BOM', okLabel:'Clear all rows', danger:true}, function(){ bldSnap('Clear BOM'); var b2=activeBOM(); b2.items=[]; go('build'); });
 }
 function batchBrand(){var sel=document.getElementById('bb-b');if(!sel||!sel.value){toast('Select a brand','warning');return;}bldSnap('Batch brand');var _bb=activeBOM(),_bid=sel.value;_applyBrand(_bb,_bid);go('build');}
-function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);log('Loaded: '+t.n);}
+function loadTmpl(id){var t=gBom(id);if(!t)return;bldSnap('Load template');var _b=activeBOM();_b.tmplId=id;_b.name=t.n;_b.specs=t.specs||'';_b.items=t.items.map(itemFromTmpl);if(typeof bomMarkSeen==='function')bomMarkSeen(_b);log('Loaded: '+t.n);}
 function onRate(id,val){
   var _bom=activeBOM(),it=(_bom.items||[]).find(function(i){return i.id===id;});if(!it)return;
   var re=document.getElementById('brt'+id);
@@ -5432,11 +5454,8 @@ function openQuoteView(id) {
 }
 function _showQuoteView(q) {
   var id = q.id;
-  var isVoid = q.status === 'void', canAdmin = _canSalesAdmin();
-  var qid = esc(q.id);
   openMo('Quote ' + q.qno, _quoteRecordBar(q) + _quoteViewHtml(q), null);
-  _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>'+
-    ((!isVoid && _canEditQuote(q)) ? '<button class="btn btn-secondary" data-id="'+qid+'" onclick="closeMo();editQ(this.dataset.id)">'+svgIcon('edit',13)+' Edit</button>' : ''));
+  _moFooter('<button class="btn btn-secondary" onclick="closeMo()">Close</button>');
   setTimeout(function(){ setMoSize('record'); }, 30);
   setTimeout(function(){ var c = document.querySelector('#mo-f button'); if (c && c.focus) c.focus(); }, 90);      // Close, not New, has the keyboard
 }
@@ -5444,11 +5463,18 @@ function _showQuoteView(q) {
 function _quoteRecordBar(q) {
   var isVoid = q.status === 'void', canAdmin = _canSalesAdmin(), qid = esc(q.id);
   var act = function (code, label, cls) { return '<button type="button" class="btn btn-secondary'+(cls?' '+cls:'')+'" data-id="'+qid+'" onclick="'+Safe.raw(code)+'">'+esc(label)+'</button>'; };
-  var menu = (isVoid ? '' : act('closeMo();shareQuote(this.dataset.id)', 'Share')) + act('closeMo();cloneQuote(this.dataset.id)', 'Clone') + act('closeMo();newVersion(this.dataset.id)', 'New version') +
-    act('closeMo();openNotes(this.dataset.id)', 'Notes') + ((canAdmin && !isVoid && _userCan('po.manage')) ? act('closeMo();genPur(this.dataset.id)', 'Product order') : '') +
+  /* icons for the quote's own actions; Make / Open product order, Send and Restore stay text */
+  var ic = function (icon, label, code, cls) { return actIcon(icon, label, code, q.id, cls); };
+  var hasPO = (DB.purchases || []).some(function (p) { return p && !p.void && _eqId(p.qid, q.id); });
+  var tools = ic('print', 'Print / PDF', 'printQ(this.dataset.id)') +
+    ((!isVoid && _canEditQuote(q)) ? ic('edit', 'Edit', 'closeMo();editQ(this.dataset.id)') : '') +
+    (isVoid ? '' : ic('share', 'Share', 'closeMo();shareQuote(this.dataset.id)')) +
+    ic('clone', 'Clone', 'closeMo();cloneQuote(this.dataset.id)') + ic('version', 'New version', 'closeMo();newVersion(this.dataset.id)') +
+    ic('note', 'Notes', 'closeMo();openNotes(this.dataset.id)') +
+    ((canAdmin && !isVoid && _userCan('quote.void')) ? ic('void', 'Void quote', 'voidQuote(this.dataset.id)', 'text-danger') : '') +
+    ((canAdmin && !isVoid && _userCan('po.manage')) ? act('closeMo();genPur(this.dataset.id)', hasPO ? 'Open product order' : 'Make product order') : '') +
     ((!canAdmin && _serverMode() && q.status === 'draft' && _canEditQuote(q) && _userCan('quote.send')) ? act('closeMo();sendMyDraft(this.dataset.id)', 'Send quote (mark as sent)') : '') +
-    ((isVoid && _isAdmin() && _userCan('quote.restore')) ? act('restoreQuote(this.dataset.id)', 'Restore') : '') +
-    ((canAdmin && !isVoid && _userCan('quote.void')) ? act('voidQuote(this.dataset.id)', 'Void quote', 'btn-text-danger') : '');
+    ((isVoid && _isAdmin() && _userCan('quote.restore')) ? act('restoreQuote(this.dataset.id)', 'Restore') : '');
   /* per-box access: a status move the person's boxes forbid is shown greyed out (sent = quote.send, won / lost / draft = quote.decide); the server refuses it anyway */
   var stBox = function (s) { return _userCan(s === 'sent' ? 'quote.send' : (s === 'void' ? 'quote.void' : 'quote.decide')); };
   var stage = (canAdmin && EDITABLE_STATUSES.indexOf(q.status) >= 0 && (_userCan('quote.send') || _userCan('quote.decide')))
@@ -5457,8 +5483,7 @@ function _quoteRecordBar(q) {
   var boms = q.boms && q.boms.length ? q.boms : [{ items: q.items || [] }];
   var parts = boms.reduce(function (s, b) { return s + (b.items || []).length; }, 0);
   return '<div class="rec-bar"><button type="button" class="btn btn-secondary" onclick="closeMo();newQuote()">New</button>' +
-    '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) + act('printQ(this.dataset.id)', 'Print / PDF') +
-    '<details class="tb-exp tb-qa"><summary class="btn btn-secondary">Quick actions</summary><div class="tb-exp-pop">' + menu + '</div></details>' + stage + '</div>' +
+    '<span class="rec-name mono">'+esc(q.qno)+'</span><span class="rec-saved">Saved</span>' + (isVoid ? '' : expiryBadge(q)) + tools + stage + '</div>' +
     '<div class="rec-counts"><span>BOMs <b>'+Safe.num(boms.length,0)+'</b></span><span>Items <b>'+Safe.num(parts,0)+'</b></span><span>Amount <b>₹'+fmtm(quoteView(q, {useStored:true}).totals.payable)+'</b></span></div>';
 }
 function recStage(id, value) {
@@ -5507,6 +5532,7 @@ function _openQuoteInBuilder(q){
     discount:Math.max(0,numOr(q.discount,0)),discType:q.discType==='amount'?'amount':'percent',
     terms:q.terms||CO.termsDefault,delivery:q.delivery||CO.deliveryDefault,validity:q.validity||CO.validityDefault,
     _origId:q.id, _cid:CURRENT_COMPANY_ID, _v:q._v};
+  if (typeof bomMarkSeen === 'function') BLD.boms.forEach(function (x) { bomMarkSeen(x); });
   if (typeof SrvSales !== 'undefined') SrvSales.resetPreview();
   _bldMarkClean();
   if(typeof rBuild==='function') rBuild.lastStep=null;      // show the step the quote opens on
@@ -5534,12 +5560,15 @@ function saveQuote(){
   var half=unfinishedRow(BLD.boms);
   if(half){toast(half,'warning');return;}
   if(!BLD.boms.some(function(b){return (b.items||[]).length>0;})){toast('The quote has no items. Add a row in Configure BOM, then save.', 'warning');return;}
-  var zr=zeroRateItems(BLD.boms);
-  if(zr.length){
-    askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteCustomer);
-    return;
-  }
-  _saveQuoteCustomer();
+  var priced=function(){
+    var zr=zeroRateItems(BLD.boms);
+    if(zr.length){
+      askConfirm('These items have a rate of ₹0 and will be quoted at ₹0:\n\n'+zr.slice(0,12).join('\n')+(zr.length>12?'\n… and '+(zr.length-12)+' more':'')+'\n\nSave anyway?', {title:'Items without a price', okLabel:'Save anyway', danger:true}, _saveQuoteCustomer);
+      return;
+    }
+    _saveQuoteCustomer();
+  };
+  if(typeof bomChangeGate==='function') bomChangeGate(priced); else priced();
 }
 /* Q2: a quote without a customer cannot be matched to a WhatsApp number or to the Customers page. Ask once, with "Save anyway"; "Add customer" goes to the box. */
 function _saveQuoteCustomer(){
@@ -7628,6 +7657,7 @@ function _cloneInto(q) {
   BLD.validity  = q.validity || BLD.validity;
   BLD.boms       = cp((q.boms && q.boms.length) ? q.boms : [Object.assign(newBomEntry(q.title), {items: cp(q.items||[]), margin: q.margin})]);
   BLD.boms.forEach(function(b){ b.id = uid(); b.specs = b.specs||''; b.qty = (+b.qty>=1)?Math.round(+b.qty):1; b.items = (b.items||[]).map(function(it){ return Object.assign({}, it, {id: uid()}); }); });
+  if (typeof bomMarkSeen === 'function') BLD.boms.forEach(function (x) { bomMarkSeen(x); });
   BLD.activeBom  = 0;
   BLD.step       = (BLD.boms.length > 0) ? 2 : 1;
   if (_serverMode()) BLD.boms.forEach(function(b){ delete b.sid; (b.items||[]).forEach(function(i){ delete i.sid; delete i._o; }); });   // a clone is a NEW quote: no line of the old one is carried
