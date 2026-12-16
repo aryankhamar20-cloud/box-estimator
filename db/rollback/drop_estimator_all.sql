@@ -17,6 +17,8 @@ begin
     drop policy if exists est_files_select on storage.objects;
     drop policy if exists est_files_insert on storage.objects;
     drop policy if exists est_files_delete on storage.objects;
+    drop policy if exists est_files_bom_insert on storage.objects;
+    drop policy if exists est_files_bom_delete on storage.objects;
   end if;
 end $$;
 

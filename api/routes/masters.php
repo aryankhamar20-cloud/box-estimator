@@ -419,8 +419,99 @@ return function (Router $r): void {
         if ($gone === []) {
             Http::fail(404, 'No such template');
         }
+        $cover = $gone[0]['image_path'] ?? null;      // no such key while the image SQL is not applied
+        if (is_string($cover) && $cover !== '') {
+            try { Files::remove($cover, Session::token(), $company); } catch (Throwable) { /* an orphan object is harmless */ }
+        }
         Audit::record('delete', 'bom_templates', $id);
         Http::noContent();
+    });
+
+    // ── BOM cover image (migration 20261216100000): exactly ONE picture per template ────────────────────
+    // A private object <company>/bom/<uuid>.webp|jpg, streamed by this API like the logo. Every signed-in member of the company
+    // sees it; who edits templates sets and removes it. The browser gets only an id and a version, never the path.
+    // While the SQL is not applied the routes answer an ERROR, so the screens hide the field.
+    $coverMissing = static function (DatabaseError $e): never {
+        if (!Supabase::isMissing($e, 'image_path')) { throw $e; }
+        throw new InvalidArgumentException('Cover images are not available yet: the database update for them has not been applied. Ask an administrator.');
+    };
+    $coverVersion = static fn (string $path): string => substr(pathinfo($path, PATHINFO_FILENAME), -12);
+    $coverPath = static function (int $company, int $id) use ($coverMissing): ?string {
+        try {
+            $row = Supabase::select('bom_templates', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company, 'select' => 'id,image_path'], Session::token())[0] ?? null;
+        } catch (DatabaseError $e) {
+            $coverMissing($e);
+        }
+        if ($row === null) {
+            Http::fail(404, 'No such template');
+        }
+        $path = $row['image_path'] ?? null;
+        return is_string($path) && $path !== '' ? $path : null;
+    };
+    $coverRemove = static function (?string $path, int $company): void {
+        if ($path === null) { return; }
+        try { Files::remove($path, Session::token(), $company); } catch (Throwable) { /* an orphan object is harmless */ }
+    };
+
+    $r->get('bom-images', function (array $params) use ($coverMissing, $coverVersion): void {
+        Guard::signedIn();
+        try {
+            $rows = Supabase::selectAll('bom_templates', ['company_id' => 'eq.' . Guard::companyId(), 'image_path' => 'not.is.null', 'select' => 'id,image_path', 'order' => 'id.asc'], Session::token());
+        } catch (DatabaseError $e) {
+            $coverMissing($e);
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (is_string($row['image_path'] ?? null)) { $out[] = ['id' => (int) $row['id'], 'v' => $coverVersion($row['image_path'])]; }
+        }
+        Http::json($out);
+    });
+
+    $r->get('bom-templates/{id}/image', function (array $params) use ($coverPath): void {
+        Guard::signedIn();
+        $company = Guard::imageCompanyId();
+        $path = $coverPath($company, V::pathId($params, 'id', 'Template'));
+        if ($path === null) {
+            Http::fail(404, 'No image');
+        }
+        Files::stream($path, Session::token(), 'private, max-age=86400', 'cover', $company);      // the URL carries the version
+    });
+
+    // POST multipart: file, expected_updated_at (the template's). audit: db (template row) + api 'upload_bom_image'
+    $r->post('bom-templates/{id}/image', function (array $params) use ($coverPath, $coverRemove, $coverVersion): void {
+        Guard::need('bom.edit');
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Template');
+        $expected = V::stamp($_POST['expected_updated_at'] ?? null);
+        $file = Files::checkUpload($_FILES['file'] ?? null, ['image/webp' => 'webp', 'image/jpeg' => 'jpg'], Files::COVER_MAX_BYTES, true);
+        Files::checkCoverSide($file['bytes']);
+        $token = Session::token();
+        $old = $coverPath($company, $id);
+        $path = $company . '/bom/' . Files::uuid() . '.' . $file['ext'];
+        Files::put($path, $file['bytes'], $file['mime'], $token, $company);
+        try {
+            $saved = Supabase::updateLocked('bom_templates', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, ['image_path' => $path], $token, 'id,updated_at');
+        } catch (Throwable $e) {
+            $coverRemove($path, $company);      // do not leave an orphan
+            throw $e;
+        }
+        $coverRemove($old, $company);
+        Audit::record('upload_bom_image', 'bom_templates', $id, ['bytes' => $file['size'], 'mime' => $file['mime']]);
+        Http::json(['id' => $id, 'v' => $coverVersion($path), 'updated_at' => $saved['updated_at'] ?? null], 201);
+    });
+
+    $r->delete('bom-templates/{id}/image', function (array $params) use ($coverPath, $coverRemove): void {
+        Guard::need('bom.edit');
+        $company = Guard::requireWritableCompany();
+        $id = V::pathId($params, 'id', 'Template');
+        $body = Http::body();
+        V::only($body, ['expected_updated_at']);
+        $expected = V::stamp($body['expected_updated_at'] ?? null);
+        $old = $coverPath($company, $id);
+        $saved = Supabase::updateLocked('bom_templates', ['id' => 'eq.' . $id, 'company_id' => 'eq.' . $company], $expected, ['image_path' => null], Session::token(), 'id,updated_at');
+        $coverRemove($old, $company);
+        Audit::record('remove_bom_image', 'bom_templates', $id);
+        Http::json(['id' => $id, 'updated_at' => $saved['updated_at'] ?? null]);
     });
 
     // ── Kits (migration 20261209100000): a named list of BOM templates with a quantity each ──────────────

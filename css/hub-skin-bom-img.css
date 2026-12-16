@@ -1,0 +1,6 @@
+/* BOM dialog: the "Cover image" field (owner 2026-12-16). Its own line under name, group, specs and tags. */
+.mo-field-group.bb-head > .mo-field-row.bb-img-row { flex: 1 1 100%; }
+.bb-img { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bb-img-box { flex: 0 0 96px; width: 96px; height: 96px; box-sizing: border-box; overflow: hidden; background: #fff; border: 1px solid var(--odoo-border-color); border-radius: var(--odoo-radius); }
+.bb-img-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mo-bx .bb-img [hidden] { display: none; }

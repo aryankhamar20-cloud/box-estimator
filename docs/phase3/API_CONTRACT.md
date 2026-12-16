@@ -151,6 +151,10 @@ Simple lists `units`, `product-categories`, `bom-groups` each have the four rout
 | POST | `bom-templates` | mgr | `{name,group_id?,specs?,tags?,is_active?,items:[{product_id,brand_id,qty,rate_override?}]}` | 201 `{id,updated_at}` | 400; 409 name | db |
 | PUT | `bom-templates/{id}` | mgr | same + `expected_updated_at` (replaces the lines, one transaction) | `{id,updated_at}` | 409 stale | db |
 | DELETE | `bom-templates/{id}` | mgr | - | 204 (saved quotes keep their own copy) | 404 | api + db |
+| GET | `bom-images` | any | - | `[{id,v}]`: the templates that have a cover image (400 while migration 20261216100000 is not applied: the screens hide the field) | 400 | - |
+| GET | `bom-templates/{id}/image` | any | `?v=` | the picture (private, 1 day cache); `X-Estimator-Company` may be left out (an `<img>` sends none), if sent it must match | 404, 409 | - |
+| POST | `bom-templates/{id}/image` | mgr | multipart `file` (webp/jpg, <= 200 KB, <= 1000 px) + `expected_updated_at` (the template's) | 201 `{id,v,updated_at}`; the old file is removed | 400 type/size; 404; 409 | api (`upload_bom_image`) + db |
+| DELETE | `bom-templates/{id}/image` | mgr | `{expected_updated_at}` | `{id,updated_at}` | 404; 409 | api (`remove_bom_image`) + db |
 
 ### 3.7 pricelists (`estimator_pricelists.php`)
 | Method | Path | Role | Request | Response | Errors | Audit |

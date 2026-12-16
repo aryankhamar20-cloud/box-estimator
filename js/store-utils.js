@@ -916,7 +916,7 @@
   var SCHEMAS = {
     brands: { label: 'brand', fields: { id: ['id', 1], n: ['str', 1, { max: 120 }], cat: ['str', 0, { max: 40 }], on: ['flag'], note: ['str', 0, { max: 300 }], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     products: { label: 'product', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], spec: ['str', 0, { max: 300 }], size: ['str', 0, { max: 100 }], unit: ['str', 0, { max: 20 }], on: ['flag'], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
-    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
+    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], img: ['any'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
@@ -1095,6 +1095,11 @@
     db.brands.forEach(function (b) { bIds[String(b.id)] = 1; });
     db.products.forEach(function (p) { pIds[String(p.id)] = 1; });
     db.boms.forEach(function (t) {
+      /* cover image: only a small embedded picture is kept, never a link (a server's image address means nothing elsewhere) */
+      if (t.img !== undefined && !(typeof t.img === 'string' && t.img.length <= 280000 && U.checkDataUrl(t.img, U.LOGO_MIMES, 280000).ok)) {
+        if (t.img) warnings.push('BOM ' + U.qt(t.n) + ': cover image dropped (only a small embedded PNG, JPEG or WebP picture is kept)');
+        delete t.img;
+      }
       t.items.forEach(function (it, ii) {
         if (!bIds[String(it.bid)]) warnings.push('BOM ' + U.qt(t.n) + ' line ' + (ii + 1) + ': brand ' + U.qt(it.bid) + ' not in the brand list');
         if (!pIds[String(it.pid)]) warnings.push('BOM ' + U.qt(t.n) + ' line ' + (ii + 1) + ': product ' + U.qt(it.pid) + ' not in the product list');

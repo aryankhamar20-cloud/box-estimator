@@ -78,6 +78,7 @@
     categories:     { path: 'product-categories', serverOnly: true },
     bomGroups:      { path: 'bom-groups', serverOnly: true },
     bomTemplates:   { path: 'bom-templates', update: 'PUT', local: 'boms', prefix: 't' },
+    bomImages:      { path: 'bom-images', serverOnly: true },                            /* which templates have a cover image; POST / DELETE go to bom-templates/{id}/image */
     pricelists:     { path: 'pricelists', local: 'pricelists', prefix: 'pl' },
     prices:         { path: 'prices', update: 'PUT', singleton: true },                 /* the price matrix: GET prices, PUT prices {cells:[...]} (js/srv-masters.js) */
     kits:           { path: 'kits', update: 'PUT', local: 'kits', prefix: 'k' },            /* named sets of BOM templates added to a quote in one click (js/masters.js) */
