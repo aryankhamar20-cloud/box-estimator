@@ -1,0 +1,32 @@
+/* New Quote, step 1: side filters (js/bom-filters.js) on the left of the BOM cards, and the card's cover image. */
+
+.bf-wrap { display: flex; align-items: flex-start; gap: 16px; }
+.bf-results { flex: 1 1 0; min-width: 0; container-type: inline-size; }   /* the list and card rules measure the space beside the panel */
+.bf-panel { flex: 0 0 208px; min-width: 0; box-sizing: border-box; padding-right: 12px; border-right: 1px solid var(--o-border); }
+.bf-panel[hidden] { display: none; }
+.bf-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.bf-title { font-size: 15px; font-weight: 600; color: var(--o-heading); }
+.bf-group { padding: 8px 0; border-top: 1px solid var(--o-border); }
+.bf-gt { padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--o-heading); }
+body #cnt .bf-panel label.bf-opt { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; font-size: 14px; font-weight: 400; color: var(--o-text); cursor: pointer; border-radius: 8px; }
+body #cnt .bf-panel label.bf-opt:hover { background: var(--o-hover); }
+body #cnt .bf-panel label.bf-opt input { flex: none; width: 18px; height: 18px; margin: 0; }
+.bf-lbl { flex: 1 1 auto; min-width: 0; line-height: 20px; overflow-wrap: break-word; }
+.bf-n { flex: none; font-size: 13px; color: var(--o-text3); font-variant-numeric: tabular-nums; padding-right: 4px; }
+#cnt .s1-grid .bf-tog { min-height: 36px; }
+#cnt .s1-grid .bf-tog[aria-pressed="true"] { background: #e8f1fd; border-color: #0a6ee1; color: #0a5bbd; }
+
+/* cover image on top of a card: one fixed box, with a photo or empty; a photo of any shape fits whole */
+.tc-img { flex: none; box-sizing: border-box; width: 100%; height: 148px; margin-bottom: 6px; overflow: hidden; border: 1px solid var(--o-border); border-radius: 8px; background: var(--odoo-gray-100); }
+.tc-img:has(> img) { background: #fff; }
+.tc-img > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#cnt .tc-list .tc-img { display: none; }   /* the list view stays a list of rows */
+
+/* cards: every row of the grid as tall as the tallest card, so all cards are the same size; nothing is cut */
+#cnt .s1-grid .s1-box .tc-grid:not(.tc-list) { grid-auto-rows: 1fr; }
+
+@media (max-width: 767.98px) {
+  .bf-wrap { flex-direction: column; align-items: stretch; }
+  .bf-results, .bf-panel { flex: 0 0 auto; }
+  .bf-panel { padding-right: 0; border-right: 0; }
+}
