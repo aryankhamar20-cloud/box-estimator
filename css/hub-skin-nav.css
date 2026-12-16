@@ -24,4 +24,12 @@
   /* the price grids scroll inside the window: the menu row takes its 53px off their height */
   #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 223px)); }
   #pmx-body .pm-wrap { max-height: calc(100vh - 273px); }
+  /* plain text menu (owner 2026-12-16, website style): no icon tiles, no tint; the current page is dark, the others grey */
+  #side .ni .nic, #side .ni.on .nic { display: none; }
+  #side { gap: 6px; padding: 4px 12px; }
+  #side .ni, #side .nav-more-btn { padding: 0 12px; font-size: 16px; font-weight: 500; color: var(--hs-label2, #55575C); }
+  #side .ni:hover, #side .nav-more-btn:hover, #side .nav-more-btn[aria-expanded="true"] { background: none; color: var(--hs-label, #1C1C1E); }
+  /* heavier without getting wider, so the row never re-wraps on a page change */
+  #side .ni.on, #side .nav-more-btn.on { background: none; box-shadow: none; color: var(--hs-label, #1C1C1E); text-shadow: 0 0 .6px currentColor; }
+  #side .ni .ni-badge { font-size: 13px; font-weight: 500; background: none; border: 0; padding: 0; min-width: 0; color: var(--hs-label2, #55575C); text-shadow: none; }
 }
