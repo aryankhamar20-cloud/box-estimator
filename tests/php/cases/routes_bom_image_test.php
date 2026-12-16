@@ -98,6 +98,8 @@ t('bom image: another company can neither read nor change it', function () {
     T::status($m->post('companies/switch', ['company_id' => 2]), 200, 'switch');
     $m->company = 2;
     T::status($m->get('bom-templates/3/image'), 200, 'control: from company 2 it is served');
+    $m->company = null;
+    T::status($m->get('bom-templates/3/image'), 200, 'an <img> tag sends no header: the company of the session counts');
 });
 
 t('bom image: the server checks type and size, and a stale page leaves no file behind', function () {
