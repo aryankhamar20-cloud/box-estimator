@@ -353,6 +353,19 @@ final class Guard
     }
 
     /**
+     * The active company for a picture the page shows with <img>: a browser sends no X-Estimator-Company there.
+     * A header that IS sent must still name the session's company.
+     */
+    public static function imageCompanyId(): int
+    {
+        $id = self::sessionCompanyId();
+        if ((string) Http::header('X-Estimator-Company') !== '') {
+            self::checkShown($id, 'Reload this page.');
+        }
+        return $id;
+    }
+
+    /**
      * Every call that works inside a company must name the company the page is showing. Missing = 400 (a client
      * bug), different from the session's = 409 (another tab switched). It never chooses the company.
      */

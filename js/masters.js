@@ -1323,6 +1323,46 @@ function renderBomBuilder() {
   }).join('');
   _tmplTotals();
 }
+/* ── Cover image (owner 2026-12-16): exactly one per BOM, made small by js/bom-image.js before it is kept or sent. Kept in DB.boms[].img
+   (a same-origin URL from the server, a data URL in demo mode, '' or missing when none). Hidden while the server has no place for it. ── */
+var _tmplImg = null;      // the open dialog's picture: {url, orig, blob, changed, busy, job}
+function _bomImagesOn() { return typeof BomImage !== 'undefined' && (!_srv() || (typeof MastersSrv !== 'undefined' && typeof MastersSrv.hasImages === 'function' && MastersSrv.hasImages())); }
+function _bomImgField() {
+  if (!_bomImagesOn()) return '';
+  return '<div class="mo-field-row bb-img-row"><span class="mo-field-lbl">Cover image</span><div class="mo-field-val"><div class="bb-img">' +
+    '<div class="bb-img-box"><img id="bb-img-prev" alt="Cover image preview" hidden></div>' +
+    '<button type="button" class="btn btn-secondary" id="bb-img-pick" onclick="bomImgPick()">Choose image</button>' +
+    '<button type="button" class="btn btn-secondary" id="bb-img-del" onclick="bomImgRemove()" hidden>Remove</button>' +
+    '<input type="file" id="bb-img-file" data-nodirty accept="image/png,image/jpeg,image/webp" hidden onchange="bomImgChosen(this)">' +
+    '</div></div></div>';
+}
+function _bomImgShow() {
+  var st = _tmplImg, img = document.getElementById('bb-img-prev'); if (!st || !img) return;
+  if (st.url) { img.src = st.url; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+  var pick = document.getElementById('bb-img-pick'), del = document.getElementById('bb-img-del');
+  if (pick) { pick.textContent = st.busy ? 'Preparing image' : st.url ? 'Replace image' : 'Choose image'; pick.disabled = !!st.busy; }
+  if (del) del.hidden = !st.url;
+}
+function bomImgPick() { var f = document.getElementById('bb-img-file'); if (f) f.click(); }
+function bomImgChosen(input) {
+  var st = _tmplImg, file = input.files && input.files[0]; input.value = '';
+  if (!st || !file) return;
+  var job = ++st.job;
+  st.busy = true; _bomImgShow();
+  BomImage.compress(file).then(function (out) {
+    return BomImage.toDataUrl(out.blob).then(function (url) {
+      if (_tmplImg !== st || st.job !== job) return;      // another picture was chosen, or the dialog was opened again
+      st.blob = out.blob; st.url = url; st.changed = true; st.busy = false; _moDirty = true; _bomImgShow();
+    });
+  }).catch(function (e) {
+    if (_tmplImg !== st || st.job !== job) return;
+    st.busy = false; _bomImgShow(); toast((e && e.message) || 'That picture could not be used.', 6000, 'warning');
+  });
+}
+function bomImgRemove() {
+  var st = _tmplImg; if (!st) return;
+  st.job++; st.busy = false; st.blob = null; st.url = ''; st.changed = true; _moDirty = true; _bomImgShow();
+}
 function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   var t = tmplId ? gBom(tmplId) : null;
   if (tmplId && !t) { toast('That BOM is not in the list any more. Reload the page.', 'warning'); return; }
@@ -1333,17 +1373,19 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
     return { pid: it.pid, bid: it.bid, qty: it.qty, customRate: fixed ? tr : null, legacyRate: (!fixed && tr) ? tr : null, mr: it.mr, note: it.note };
   }) : [_blankTmplRow()];
   window._tmplEditId = t ? t.id : null;
+  _tmplImg = { url: (t && t.img) || '', orig: (t && t.img) || '', blob: null, changed: false, busy: false, job: 0 };
   openDlg(t ? 'Edit BOM: ' + t.n : 'New BOM',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">BOM name</span><div class="mo-field-val"><input id="bb-name" maxlength="120" value="' + (t ? Safe.esc(t.n) : '') + '" placeholder="BOM name"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">Group</span><div class="mo-field-val"><select id="bb-cat">' + groups.map(function (c) { return '<option' + (t && t.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span><div class="mo-field-val"><input id="bb-specs" maxlength="300" value="' + (t ? Safe.esc(t.specs || '') : '') + '" placeholder="Specs"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div>' + _bomImgField() + '</div>' +
       '<div id="bb-table-wrap" class="bb-wrap"><table class="bb-table">' +
         '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:210px">Brand</th><th scope="col" class="tx-c" style="width:112px">Qty</th><th scope="col" class="tx-r" style="width:136px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
         '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
     saveBomTemplate, { ok: 'Save BOM', extra: '<button type="button" class="btn btn-secondary" onclick="tmplAddRow()">' + _ico('plus') + 'Add row</button>', width: '1180px' });
   renderBomBuilder();
+  _bomImgShow();
 }
 function _parseTags(s) { return (s || '').split(/[,;]/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
 function saveBomTemplate() { if (!_need('edit_masters')) return;
@@ -1353,6 +1395,7 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   if (!name) { _fieldBad(bbf, 'Type the BOM name.'); return; }
   if (SU.nameExists(DB.boms, name, t ? t.id : null)) { _fieldBad(bbf, 'A BOM named ' + SU.qt(name) + ' already exists.'); return; }
   if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, { orig: t }, saveBomTemplate)) return;
+  if (_tmplImg && _tmplImg.busy) { toast('The image is still being prepared. Save again in a moment.', 'warning'); return; }
   if (_tmplItems.some(_tmplRowEmpty)) { _tmplItems = _tmplItems.filter(function (it) { return !_tmplRowEmpty(it); }); renderBomBuilder(); }
   if (!_tmplItems.length) { toast('Add at least one component.', 'warning'); return; }
   var bad = [], unpriced = 0;
@@ -1373,15 +1416,16 @@ function _saveBomTemplateGo(t, name) {
     if (it.mr !== null && it.mr !== undefined) o.mr = it.mr; if (it.note) o.note = it.note; return o;
   });
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
+  var img = _bomImagesOn() && _tmplImg && _tmplImg.changed && (_tmplImg.url || _tmplImg.orig) ? _tmplImg : null;      // null: the picture stays as it is
   if (_srv()) {
-    MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items }).then(function (ok) {
+    MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items, image: img ? (img.url ? { blob: img.blob } : { remove: true }) : null }).then(function (ok) {
       if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
     });
     return;
   }
-  var sv = t ? _saveFields(t, ['n', 'cat', 'specs', 'items', 'tags']) : null, fresh = null;
+  var sv = t ? _saveFields(t, ['n', 'cat', 'specs', 'items', 'tags', 'img']) : null, fresh = null;
   if (!t) { var taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; }); fresh = { id: SU.genId('t', taken), n: name, cat: cat, specs: specs, items: items, tags: tags, custom: true }; }
-  if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); },
+  if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); if (img) (t || fresh).img = img.url; },
               function () { if (t) _restoreFields(t, sv); else DB.boms = DB.boms.filter(function (x) { return x !== fresh; }); }, 'the template')) return;   // dialog stays open
   log((t ? 'Updated' : 'Created') + ' BOM: ' + name);
   closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name);

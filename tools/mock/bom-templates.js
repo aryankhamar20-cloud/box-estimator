@@ -1,5 +1,7 @@
 'use strict';
 /* bom-templates plugin: GET bom-templates . GET bom-templates/{id} . POST bom-templates . PUT bom-templates/{id} (lock, replaces the lines) . DELETE bom-templates/{id}.
+ * Cover image (one per template, migration 20261216100000): GET bom-images . GET/POST/DELETE bom-templates/{id}/image. Per company: bucket.bomImages[id] = {mime, data: Buffer, v}.
+ * A server without that SQL is simulated with POST /api/_mock/fail {"path":"bom-images","status":400}.
  * Per company: bucket['bom-templates'] = [{id, code, name, group_id, specs, tags:[...], is_active, updated_at, items:[{id, line_no, product_id, brand_id, qty, note, rate_override, fixed_rate, markup_pct}]}].
  * Cost side of a line (rate_override, fixed_rate, markup_pct) is sent to and accepted from admin / manager only (save_bom_template() and bom_template_item_costs in db/migrations/20261016110000):
  *   fixed_rate=true  rate_override is a price typed on purpose, a quote uses it instead of the matrix (the prototype's item.fixedRate)
@@ -48,6 +50,7 @@ module.exports.register = function register(api) {
     return r;
   }
   api.seedCompany(function (bucket, company, state, isNew) {
+    bucket.bomImages = {};
     bucket['bom-templates'] = isNew ? [] : [{ id: 1, code: 'dcdb-2in2out', name: 'DCDB 2in2out', group_id: 1, specs: '', tags: [], is_active: true, updated_at: api.T0,
       items: [{ id: 1, line_no: 1, product_id: 1, brand_id: 1, qty: 2, note: '', rate_override: null, fixed_rate: false, markup_pct: null },
               { id: 2, line_no: 2, product_id: 2, brand_id: 1, qty: 2, note: '', rate_override: 900, fixed_rate: false, markup_pct: null }] }];
@@ -115,7 +118,51 @@ module.exports.register = function register(api) {
     needMgr(c);
     var list = data(c)['bom-templates'], t = byId(list, p.id); if (!t) throw notFound('No such template.');
     if (api.list(c, 'kits').some(function (k) { return k.is_active && k.items.some(function (i) { return String(i.template_id) === String(t.id); }); })) throw conflict('This template is part of a kit. Take it out of the kit first, or deactivate the template instead.', 'in_use');
-    list.splice(list.indexOf(t), 1); api.audit(c, 'delete', 'bom_templates', t.id);
+    list.splice(list.indexOf(t), 1); delete data(c).bomImages[t.id]; api.audit(c, 'delete', 'bom_templates', t.id);
     return { _status: 204 };
+  });
+
+  /* ---- cover image: same rules as api/routes/masters.php ---- */
+  var IMAGE_MAX = 204800, imageSeq = 0;
+  function imageType(buf) {
+    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+    if (buf.length >= 12 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+    return '';
+  }
+  function template(c, p) {
+    var t = byId(data(c)['bom-templates'], p.id); if (!t) throw notFound('No such template'); return t;
+  }
+  route('GET', 'bom-images', function (c) {
+    needUser(c);
+    var m = data(c).bomImages;
+    return Object.keys(m).map(function (id) { return { id: Number(id), v: m[id].v }; });
+  });
+  route('GET', 'bom-templates/{id}/image', function (c, p) {
+    needUser(c);
+    var img = data(c).bomImages[template(c, p).id]; if (!img) throw notFound('No image');
+    return { _raw: img.data, type: img.mime };
+  });
+  route('POST', 'bom-templates/{id}/image', function (c, p) {
+    needMgr(c);
+    if (!c.multi) throw bad('Send the image as a file (multipart form).');
+    var t = template(c, p), f = c.multi.files.file;
+    checkLock(t, { expected_updated_at: c.multi.fields.expected_updated_at });
+    if (!f) throw bad('Choose a file to upload');
+    if (f.size < 1 || f.size > IMAGE_MAX) throw bad('The file must be between 1 byte and 200 KB');
+    var mime = imageType(f.data);
+    if (!mime) throw bad('Only webp, jpg files are accepted');
+    var v = ('000000000000' + (++imageSeq).toString(16)).slice(-12);
+    data(c).bomImages[t.id] = { mime: mime, data: Buffer.from(f.data), v: v };
+    t.updated_at = stampNow();
+    api.audit(c, 'upload_bom_image', 'bom_templates', t.id, { bytes: f.size, mime: mime });
+    return { _status: 201, body: { id: t.id, v: v, updated_at: t.updated_at } };
+  });
+  route('DELETE', 'bom-templates/{id}/image', function (c, p) {
+    needMgr(c);
+    var t = template(c, p); checkKeys(c.body, ['expected_updated_at']); checkLock(t, c.body);
+    delete data(c).bomImages[t.id];
+    t.updated_at = stampNow();
+    api.audit(c, 'remove_bom_image', 'bom_templates', t.id);
+    return { id: t.id, updated_at: t.updated_at };
   });
 };

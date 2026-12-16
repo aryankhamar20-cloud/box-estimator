@@ -141,6 +141,25 @@
   }
   MS.hasModels = function () { return ST.hasModels === true; };
   MS.hasKits = function () { return ST.hasKits === true; };
+  MS.hasImages = function () { return ST.hasImages === true; };
+  /* same origin, served by the API; the version changes with every new picture, so the browser may cache it */
+  function imageUrl(id, v) { return Store.apiBase + '/bom-templates/' + encodeURIComponent(id) + '/image?v=' + encodeURIComponent(v); }
+  /* change = {blob} (set or replace) or {remove: true}; the template's lock stamp moves with it */
+  MS.saveImage = function (rec, change) {
+    if (change.remove) {
+      return Store.action('bomTemplates', rec.id, 'image', { expected_updated_at: rec._v }, { method: 'DELETE', quiet: true }).then(function (r) {
+        if (r && r.updated_at) rec._v = r.updated_at;
+        rec.img = '';
+      });
+    }
+    var fd = new FormData();
+    fd.append('expected_updated_at', rec._v || '');
+    fd.append('file', change.blob, change.blob.type === 'image/jpeg' ? 'cover.jpg' : 'cover.webp');
+    return Store.upload('bomTemplates', rec.id, 'image', fd, { quiet: true, expectStale: true }).then(function (r) {
+      if (r && r.updated_at) rec._v = r.updated_at;
+      rec.img = imageUrl(rec.id, r.v);
+    });
+  };
   /* rows = [{bid, code, v}] of ONE product, in screen order: per brand the first row is its main price, the rest are models */
   MS.saveRows = function (pid, rows) {
     var body = { rows: rows.map(function (r) { return { brand_id: nid(r.bid), part_code: r.code || '', unit_cost: r.v === null || r.v === 0 ? null : r2(r.v) }; }) };
@@ -407,6 +426,12 @@
     DB.pricelists = d.pls.map(function (r) { return pricelistFrom(r); });
     if (costRole()) { DB.prices = pricesFromCells(d.prices); DB.sellPrices = {}; }
     else { DB.prices = {}; DB.sellPrices = sellFromCells(d.prices); }
+    ST.hasImages = Array.isArray(d.images);                              /* false: the image SQL is not applied, the dialog hides the field */
+    if (ST.hasImages) {
+      var withImage = Object.create(null);
+      d.images.forEach(function (r) { withImage[sid(r.id)] = r.v; });
+      DB.boms.forEach(function (b) { if (withImage[b.id]) b.img = imageUrl(b.id, withImage[b.id]); });
+    }
     ST.hasKits = Array.isArray(d.kits);
     DB.kits = ST.hasKits ? d.kits.map(function (r) { return Object.assign({}, r, { _v: r.updated_at }); }) : [];
     ST.hasModels = Array.isArray(d.models);
@@ -423,10 +448,11 @@
       Store.list('units'), Store.list('categories'), Store.list('bomGroups'), Store.list('brands'), Store.list('products'), Store.list('bomTemplates'), Store.list('pricelists'),
       Store.get('settings'), cost ? Store.list('prices') : Store.list('sellPrices'),
       cost ? Store.list('priceModels', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }) : null,      /* null: not there yet, the screens hide it */
-      Store.list('kits', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; })                          /* the same for kits */
+      Store.list('kits', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }),                         /* the same for kits */
+      Store.list('bomImages', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; })                    /* and for BOM cover images */
     ]).then(function (r) {
       if (seq !== ST.loadSeq || String(Store.session && Store.session.activeCompanyId) !== String(cid)) return;      /* a newer load or a company switch overtook this one */
-      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9], kits: r[10] });
+      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9], kits: r[10], images: r[11] });
       fillCO(ST.settings); loadUi();
       ST.loaded = (ST.loaded || 0) + 1;                                  /* tests and the screens can tell that a load finished */
       return MS.loadLogo();
@@ -704,7 +730,12 @@
     return Store.guard('save-template', function () {
       return (v.cat ? MS.ensureListItem('group', v.cat) : Promise.resolve(null)).then(function () {
         return MS.saveTemplateRaw(t, v);
-      }).then(function (rec) { if (!t && DB.boms.indexOf(rec) < 0) DB.boms.push(rec); return true; });
+      }).then(function (rec) {
+        if (!t && DB.boms.indexOf(rec) < 0) DB.boms.push(rec);
+        if (!v.image) return true;
+        /* the BOM IS saved at this point: a failed picture is reported, and the save still counts (a second Save of a new BOM would hit its own name) */
+        return MS.saveImage(rec, v.image).then(function () { return true; }, function (e) { tell('The BOM was saved, but its cover image was not: ' + MS.errText(e), 'error'); return true; });
+      });
     }).then(function (ok) { return ok; }, function (e) { fail(e, { form: true }); return false; });
   };
   MS.delTemplate = function (id) {

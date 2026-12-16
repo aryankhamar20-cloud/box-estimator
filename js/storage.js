@@ -428,7 +428,7 @@ function _sanitiseCollections() {
     holder[field] = holder[field].filter(_isPlain);
     drop(name, n0 - holder[field].length);
   }
-  DB.boms.forEach(function (b) { plainList(b, 'items', 'boms.items'); if (b.tags !== undefined && !Array.isArray(b.tags)) b.tags = []; });
+  DB.boms.forEach(function (b) { plainList(b, 'items', 'boms.items'); if (b.tags !== undefined && !Array.isArray(b.tags)) b.tags = []; if (b.img && typeof BomImage !== 'undefined' && !BomImage.validDataUrl(b.img)) delete b.img; });   /* a cover image kept in this browser is a small data URL, never a link */
   DB.customers.forEach(function (c) { plainList(c, 'documents', 'customers.documents'); });
   ['quotes', 'purchases'].forEach(function (coll) {
     DB[coll].forEach(function (r) {

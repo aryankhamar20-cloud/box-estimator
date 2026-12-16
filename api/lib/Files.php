@@ -15,7 +15,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * link ever reaches the browser.
  *
  * Validation (all on the server; the browser's checks are a courtesy):
- *   - size: logo 1 MB, documents 5 MB (the bucket limit is 5 MB as well)
+ *   - size: logo 1 MB, documents 5 MB (the bucket limit is 5 MB as well), a BOM cover image 200 KB and 1000 px
  *   - type: decided from the file's own bytes (finfo), never from the name or the
  *     browser's Content-Type; only PNG, JPEG, WebP and (documents) PDF; no SVG
  *   - images: the header must be readable, at most 4000 x 4000 px, no bytes after
@@ -27,6 +27,8 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
 final class Files
 {
     public const MAX_PIXELS = 4000;
+    public const COVER_MAX_BYTES = 204800;     // BOM cover image: the browser aims at 150 KB (js/bom-image.js)
+    public const COVER_MAX_SIDE = 1000;        // ... and at 800 px on the long side
 
     public static function uuid(): string
     {
@@ -51,14 +53,14 @@ final class Files
         }
         $error = is_array($upload) ? ($upload['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
         if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
-            throw new InvalidArgumentException('The file must be between 1 byte and ' . intdiv($maxBytes, 1048576) . ' MB');
+            throw new InvalidArgumentException('The file must be between 1 byte and ' . self::sizeText($maxBytes));
         }
         if ($upload === null || $error !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($upload['tmp_name'] ?? ''))) {
             throw new InvalidArgumentException('Choose a file to upload');
         }
         $size = (int) ($upload['size'] ?? 0);
         if ($size < 1 || $size > $maxBytes) {
-            throw new InvalidArgumentException('The file must be between 1 byte and ' . intdiv($maxBytes, 1048576) . ' MB');
+            throw new InvalidArgumentException('The file must be between 1 byte and ' . self::sizeText($maxBytes));
         }
         $bytes = file_get_contents((string) $upload['tmp_name']);
         if ($bytes === false) {
@@ -78,7 +80,7 @@ final class Files
     {
         $size = strlen($bytes);
         if ($size < 1 || $size > $maxBytes) {
-            throw new InvalidArgumentException('The file must be between 1 byte and ' . intdiv($maxBytes, 1048576) . ' MB');
+            throw new InvalidArgumentException('The file must be between 1 byte and ' . self::sizeText($maxBytes));
         }
         $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if (!isset($types[$mime]) || $mime === 'image/svg+xml') {
@@ -100,6 +102,20 @@ final class Files
         $name = preg_replace('/[\x00-\x1F\x7F<>"\\\\\/]/', '', basename(str_replace('\\', '/', $originalName))) ?? 'file';
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $types[$mime], 'sha256' => hash('sha256', $bytes),
                 'size' => $size, 'name' => mb_substr(trim($name) !== '' ? trim($name) : 'file', 0, 200)];
+    }
+
+    private static function sizeText(int $bytes): string
+    {
+        return $bytes >= 1048576 ? intdiv($bytes, 1048576) . ' MB' : intdiv($bytes, 1024) . ' KB';
+    }
+
+    /** A BOM cover image must already be small in pixels too (it is checked by inspect() before this). */
+    public static function checkCoverSide(string $bytes): void
+    {
+        $info = @getimagesizefromstring($bytes);
+        if ($info === false || max($info[0], $info[1]) > self::COVER_MAX_SIDE) {
+            throw new InvalidArgumentException('A cover image can be at most ' . self::COVER_MAX_SIDE . ' pixels wide or high');
+        }
     }
 
     private static function checkImage(string $bytes, string $mime): void
@@ -201,13 +217,13 @@ final class Files
     }
 
     /**
-     * Only `<company>/logo/<uuid>.<ext>` and `<company>/customers/<id>/<uuid>.<ext>`;
+     * Only `<company>/logo/<uuid>.<ext>`, `<company>/bom/<uuid>.<ext>` and `<company>/customers/<id>/<uuid>.<ext>`;
      * with $company given, the first segment must be that company (a stored path
      * can never lead into another company's folder).
      */
     public static function checkPath(string $path, ?int $company = null): void
     {
-        if (preg_match('#^([1-9]\d{0,17})/(logo|customers/[1-9]\d{0,17})/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(pdf|png|jpg|webp)\z#', $path, $m) !== 1) {
+        if (preg_match('#^([1-9]\d{0,17})/(logo|bom|customers/[1-9]\d{0,17})/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(pdf|png|jpg|webp)\z#', $path, $m) !== 1) {
             throw new InvalidArgumentException('Not a valid file path');
         }
         if ($company !== null && (int) $m[1] !== $company) {

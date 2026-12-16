@@ -72,7 +72,7 @@ foreach (['auth', 'sso', 'users', 'companies', 'bootstrap', 'settings', 'masters
 try {
     // State-changing calls (everything but GET) must prove they come from our own page, three ways:
     //   1. Http::requireSameOrigin() above: an Origin/Referer of another site is refused;
-    //   2. the custom header X-Requested-With: XMLHttpRequest and a JSON body (multipart only on the two upload routes):
+    //   2. the custom header X-Requested-With: XMLHttpRequest and a JSON body (multipart only on the three upload routes):
     //      a plain <form> or a cross-site fetch cannot send either without a CORS preflight, which this API never grants;
     //   3. a signed-in browser must also echo the session's CSRF token (X-CSRF-Token) from sign-in / auth/me / bootstrap.
     if (!in_array(Http::method(), ['GET', 'HEAD'], true)) {
@@ -80,7 +80,7 @@ try {
             Http::fail(403, 'Request refused.');
         }
         $kind = Http::contentKind();
-        $upload = preg_match('#^(settings/logo|customers/[0-9]+/documents)\z#', Http::path()) === 1 && Http::method() === 'POST';
+        $upload = preg_match('#^(settings/logo|customers/[0-9]+/documents|bom-templates/[0-9]+/image)\z#', Http::path()) === 1 && Http::method() === 'POST';
         if (($kind === 'multipart' && !$upload) || $kind === 'other') {
             Http::fail(415, 'Send JSON.');
         }
