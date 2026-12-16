@@ -30,6 +30,9 @@
   header.o-nav .hd-btn[onclick="showActivityLog()"], header.o-nav .hd-btn[onclick="toggleRecentPanel()"], header.o-nav #sftr-help-btn { display: none; }
   #user-menu .um-d { display: block; }
 
+  /* the empty wrappers of the hidden icons take no room; the notes panel covers the two-row header, its Close stays free */
+  header.o-nav .o_menu_systray > div.o-hide-m { display: none; }
+  #qnotes-pan { top: 0; z-index: 450; }
   /* the page bar: title, the page's buttons, then its search in the middle */
   header.o_main_navbar.o-nav { flex-wrap: wrap; }
   header.o-nav > .o_menu_systray { min-height: 52px; }
@@ -52,3 +55,4 @@
 }
 /* phone and tablet keep their header as before */
 @media screen and (max-width: 991.98px) { #user-menu .um-d:not(.um-m) { display: none; } }
+@media screen and (min-width: 992px) and (max-width: 1099.98px) { header.o-nav #o-menu .o_nav_entry { padding-inline: 6px; } }
