@@ -1,52 +1,58 @@
-/* One top line (owner 2026-12-16, like Odoo CRM), computers from 992px: app name, the often used pages, the page's own
-   buttons and the icons in one header. The rest of the pages are under "Products" and in the profile menu.
-   Below 992px the drawer and the header stay as before. */
+/* The header (owner 2026-12-16), computers from 992px. Three zones: the app name and the pages on the left, the page's own
+   buttons next, then "New quote", search, company and profile on the right. Less used pages: under "Products" and in the
+   profile menu. Below 992px the drawer and the header stay as before. */
 @media screen and (min-width: 992px) {
+  html:root { --nav-h: 52px; }
   .lay > #side { display: none; }
-  /* the line and its buttons a little smaller (owner 2026-12-16); the home screen starts right under it */
-  header.o-nav .o_menu_systray .o_navbar_btn, header.o-nav > #tbar-wrap .btn, header.o-nav > #tbar-wrap .lh-search { height: 30px; min-height: 30px; }
   header.o-nav #o-home-toggle { display: none; }
-  header.o_main_navbar.o-nav { height: auto; min-height: 46px; column-gap: 0; padding-block: 3px; }
-  header.o_main_navbar.o-nav .o-brand { display: block; flex: 0 0 auto; height: 30px; margin: 0; padding: 0 6px 0 2px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 800; color: #000; white-space: nowrap; cursor: pointer; }
-  header.o-nav #o-menu { display: flex; flex: 0 0 auto; align-items: center; gap: 0; min-width: 0; height: 30px; margin: 0; overflow: visible; }
-  header.o-nav #o-menu .dropdown { height: 30px; }
-  header.o-nav #o-menu .o_nav_entry { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 6px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; font-weight: 400; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
-  header.o-nav #o-menu .o_nav_entry:hover, header.o-nav #o-menu .dropdown.open > .o_nav_entry { background: var(--o-hover); }
-  /* the current page: heavier without getting wider */
-  header.o-nav #o-menu .o_nav_entry[aria-current="page"], header.o-nav #o-menu .dropdown.active > .o_nav_entry { text-shadow: 0 0 .7px currentColor; }
+  header.o_main_navbar.o-nav { height: auto; min-height: 52px; padding: 0 16px; column-gap: 0; }
+
+  /* app name, then a divider */
+  header.o_main_navbar.o-nav .o-brand { display: flex; align-items: center; flex: 0 0 auto; height: 24px; margin: 0 8px 0 0; padding: 0 16px 0 0; border: 0; border-right: 1px solid var(--hs-sep); border-radius: 0; background: none; font: inherit; font-size: 16px; font-weight: 700; color: var(--hs-label, #1C1C1E); white-space: nowrap; cursor: pointer; }
+
+  /* pages */
+  header.o-nav #o-menu { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; height: 34px; min-width: 0; margin: 0; overflow: visible; }
+  header.o-nav #o-menu .dropdown { height: 34px; }
+  header.o-nav #o-menu .o_nav_entry { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--hs-label2, #55575C); white-space: nowrap; cursor: pointer; }
+  header.o-nav #o-menu .o_nav_entry:hover, header.o-nav #o-menu .dropdown.open > .o_nav_entry { background: var(--o-hover); color: var(--hs-label, #1C1C1E); }
+  /* the current page: a soft pill (no width change, so nothing moves) */
+  header.o-nav #o-menu .o_nav_entry[aria-current="page"], header.o-nav #o-menu .dropdown.active > .o_nav_entry { background: var(--o-action-lt); color: var(--o-heading); text-shadow: 0 0 .6px currentColor; }
   header.o-nav #o-menu .o_nav_entry .caret { width: 12px; height: 12px; }
-  header.o-nav #o-menu .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; right: auto; min-width: 220px; }
-  header.o-nav #o-menu .dropdown-item { min-height: 36px; font-size: 15px; }
-  /* the direct "New quote" button: always first, on every page */
-  header.o-nav #o-menu .dropdown[data-pages="build"] { margin-right: 6px; }
-  header.o-nav #o-menu .dropdown[data-pages="build"] > .o_nav_entry, header.o-nav #o-menu .dropdown[data-pages="build"] > .o_nav_entry[aria-current="page"] { padding: 0 10px; background: var(--o-action); color: #fff; font-weight: 600; text-shadow: none; }
-  header.o-nav #o-menu .dropdown[data-pages="build"] > .o_nav_entry:hover { background: var(--o-action); filter: brightness(.94); }
-  /* the little used icons are in the profile menu; the menu says where you are on a narrower screen, so the app name goes there */
+  header.o-nav #o-menu .dropdown-menu { position: absolute; top: calc(100% + 6px); left: 0; right: auto; min-width: 220px; }
+  header.o-nav #o-menu .dropdown-item { min-height: 36px; font-size: 14px; }
+
+  /* right side: New quote, a divider, search, company, profile */
+  header.o-nav > .o_menu_systray { display: flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 12px; }
+  header.o-nav .o_menu_systray .dropdown[data-pages="build"] { display: flex; align-items: center; height: 24px; margin-right: 4px; padding-right: 12px; border-right: 1px solid var(--hs-sep); }
+  header.o-nav .o_menu_systray .dropdown[data-pages="build"] > .o_nav_entry { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; box-shadow: none; background: var(--o-action); color: #fff; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  header.o-nav .o_menu_systray .dropdown[data-pages="build"] > .o_nav_entry:hover { filter: brightness(.94); }
+  header.o-nav #searchTrigger { margin: 0; }
   header.o-nav .hd-btn[onclick="showActivityLog()"], header.o-nav .hd-btn[onclick="toggleRecentPanel()"], header.o-nav #sftr-help-btn { display: none; }
   #user-menu .um-d { display: block; }
-  /* the page's buttons, in the rest of the line */
-  header.o-nav > #tbar-wrap { min-width: min-content; border-bottom: 0; }
-  header.o-nav > #tbar-wrap > #tbar-steps { flex: 0 0 auto; }
-  header.o-nav > #tbar-wrap .lh-search { min-width: 180px; }
-  header.o-nav #tbar-wrap .o-dup { display: none; }
-  /* one line: nothing shrinks, so a page that does not fit is seen as overflow and gets the second line */
-  header.o-nav:not(.o-two) > #tbar-wrap { flex: 1 0 auto; flex-wrap: nowrap; }
-  header.o-nav:not(.o-two) > #tbar-wrap > .tbar-info, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-flt, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-steps, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-acts { flex: 0 0 auto; flex-wrap: nowrap; min-width: auto; overflow: visible; }
-  header.o-nav:not(.o-two) > #tbar-wrap .lh-search { flex: 0 0 150px; width: 150px; min-width: 150px; }
-  header.o-nav #tbar-steps .o_arrow_button { height: 28px; min-height: 28px; font-size: 13px; }
+
+  /* the page's own buttons */
+  header.o-nav > #tbar-wrap { column-gap: 6px; min-width: min-content; border-bottom: 0; }
+  header.o-nav > #tbar-wrap .btn, header.o-nav > #tbar-wrap .lh-search, header.o-nav > #tbar-wrap .lh-flt { height: 34px; min-height: 34px; }
+  #app #tbar-wrap .lh-flt input.lh-search { height: 30px; min-height: 30px; }
+  #app header.o-nav #tbar-wrap .lh-flt > .btn { height: 30px; min-height: 30px; margin: 0; }
+  header.o-nav #tbar-steps .o_arrow_button { height: 30px; min-height: 30px; font-size: 13px; }
   header.o-nav #tbar-steps .wiz-hdr { display: none; }
-  header.o-nav > #tbar-wrap .lh-flt, header.o-nav > #tbar-wrap .lh-flt > input { height: 30px; min-height: 30px; }
-  header.o-nav > #tbar-wrap { column-gap: 4px; padding-left: 0; }
-  header.o-nav #searchTrigger { margin: 0; }
-  /* they do not fit: a second line of their own */
+  header.o-nav:not(.o-two) > #tbar-wrap { flex: 1 0 auto; flex-wrap: nowrap; justify-content: flex-end; padding: 0 0 0 12px; }
+  header.o-nav:not(.o-two) > #tbar-wrap > .tbar-info, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-flt, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-steps, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-acts { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; min-width: auto; overflow: visible; }
+  header.o-nav:not(.o-two) > #tbar-wrap .lh-search { flex: 0 0 170px; width: 170px; min-width: 170px; }
+  header.o-nav:not(.o-two) #tbar-wrap .o-dup { display: none; }
+  /* in the one line "New quote" is the only filled button */
+  header.o-nav:not(.o-two) > #tbar-wrap .btn.btn-primary { background: var(--o-surface); border: 1px solid var(--o-action); color: var(--o-action); }
+  header.o-nav #tbar-wrap .tbar-acts .btn.o-dup { display: none; }
+
+  /* they do not fit: a second line of their own, title first */
   header.o-nav.o-two { flex-wrap: wrap; }
-  header.o-nav.o-two > #tbar-wrap { order: 10; flex: 1 0 100%; min-width: 0; min-height: 44px; border-top: 1px solid var(--hs-sep); }
-  header.o-nav.o-two > .o_menu_systray { margin-left: auto; }
+  header.o-nav.o-two > .o_menu_systray { min-height: 52px; }
+  header.o-nav.o-two > #tbar-wrap { order: 10; flex: 1 0 100%; min-width: 0; min-height: 50px; padding: 0; border-top: 1px solid var(--hs-sep); }
   body.o-home-open header.o-nav.o-two > #tbar-wrap { display: none; }
   /* the price grids scroll inside the window: a second line takes its height off them */
-  header.o-two ~ .lay #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 210px)); }
-  header.o-two ~ .lay #pmx-body .pm-wrap { max-height: calc(100vh - 260px); }
+  header.o-two ~ .lay #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 220px)); }
+  header.o-two ~ .lay #pmx-body .pm-wrap { max-height: calc(100vh - 270px); }
 }
 /* phone and tablet keep their header as before */
 @media screen and (max-width: 991.98px) { #user-menu .um-d:not(.um-m) { display: none; } }
-@media screen and (min-width: 992px) { html:root { --nav-h: 46px; } }

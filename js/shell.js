@@ -713,17 +713,17 @@
   function initOneLine() {
     var head = document.querySelector && document.querySelector('header.o-nav'), bar = $('tbar-wrap'), menu = $('o-menu');
     if (!head || !bar || !menu || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
-    /* computers: "New quote" comes first, then the app name (owner 2026-12-16); narrow screens keep the name in the header */
-    var brand = head.querySelector('.o-brand'), first = menu.querySelector('.dropdown[data-pages="build"]');
+    /* computers: "New quote" sits at the right, before the icons (owner 2026-12-16); narrow screens keep it in the menu */
+    var first = menu.querySelector('.dropdown[data-pages="build"]'), right = head.querySelector('.o_menu_systray');
     var wide = window.matchMedia ? window.matchMedia('(min-width: 992px)') : null;
     var place = function () {
-      if (!brand || !first || !wide || !menu.insertBefore || !head.insertBefore) return;
-      if (wide.matches) menu.insertBefore(brand, first.nextSibling); else head.insertBefore(brand, menu);
+      if (!first || !right || !wide || !menu.insertBefore || !right.insertBefore) return;
+      if (wide.matches) right.insertBefore(first, right.firstChild); else menu.insertBefore(first, menu.firstChild);
     };
     place();
     if (wide && wide.addEventListener) wide.addEventListener('change', place);
     var obs, fit = function () {
-      var cur = menu.querySelector('.o_nav_entry[aria-current="page"]'), title = $('tbt');
+      var cur = head.querySelector('.o_nav_entry[aria-current="page"]'), title = $('tbt');
       if (title) title.classList.toggle('o-dup', !!cur && cur.textContent.trim().toLowerCase() === title.textContent.trim().toLowerCase());
       arr(bar.querySelectorAll('.tbar-acts .btn')).forEach(function (b) { b.classList.toggle('o-dup', b.textContent.trim().toLowerCase() === 'new quote'); });
       head.classList.remove('o-two');
