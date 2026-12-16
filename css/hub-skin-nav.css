@@ -1,0 +1,27 @@
+/* Menu row (owner 2026-12-16): from 992px the menu lies in ONE row under the top bar and every page has the full width.
+   The row is the same #side the phone drawer uses; entries that do not fit move into "More" (js/shell.js). Below 992px: the drawer as before. */
+#side .nav-more { display: none; }
+
+@media screen and (min-width: 992px) {
+  .lay { flex-direction: column; }
+  .ct-outer { min-height: 0; }
+  #side { box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; flex: 0 0 auto; width: 100%; min-width: 0; min-height: 53px; padding: 4px 8px; overflow: visible; position: relative; z-index: 30; background: var(--o-surface); border-bottom: 1px solid var(--hs-sep); }
+  #side .o-side-hd { display: none; }
+  #side .ns { display: contents; }
+  #side .nst, #side .ns.ns-conf { display: none; }   /* Configuration lives in the user menu */
+  #side .ni, #side .nav-more-btn { box-sizing: border-box; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; width: auto; height: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--o-text); text-align: left; white-space: nowrap; cursor: pointer; }
+  #side .ni:hover, #side .nav-more-btn:hover, #side .nav-more-btn[aria-expanded="true"] { background: var(--o-hover); }
+  /* current page: tint and a bar under it (the text width does not change, so the row never re-wraps on a page change) */
+  #side .ni.on, #side .nav-more-btn.on { background: var(--o-action-lt); color: var(--o-heading); box-shadow: inset 0 -3px 0 var(--o-action); }
+  #side .ni-badge { margin-left: 0; }
+  #side .nav-more:not([hidden]) { display: block; flex: 0 0 auto; position: relative; }
+  #side .nav-more-btn { padding: 0 12px; }
+  #side .nav-more-btn svg { flex: none; }
+  #side .nav-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+  #side .nav-more-pop:not([hidden]) { display: flex; flex-direction: column; gap: 2px; position: absolute; top: calc(100% + 6px); right: 0; min-width: 240px; max-height: calc(100vh - 140px); overflow-y: auto; padding: 6px; background: var(--o-surface); border: 1px solid var(--hs-sep); border-radius: 12px; box-shadow: var(--hs-shadow); }
+  #side .nav-more-pop .ni { width: 100%; }
+  #side .nav-more-pop .ni-badge { margin-left: auto; }
+  /* the price grids scroll inside the window: the menu row takes its 53px off their height */
+  #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 223px)); }
+  #pmx-body .pm-wrap { max-height: calc(100vh - 273px); }
+}

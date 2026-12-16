@@ -929,8 +929,8 @@ details.adv > summary { display: none; }
   #tbar-wrap > .tbar-flt .lh-tabs .nav-link { padding-inline: 7px; white-space: nowrap; }
 }
 
-/* Left menu (owner's reference): coloured icon tiles, light-blue current entry, « folds it to icons.
-   Laptop: always on the left, the top menu goes (same entries). Phone: the same look inside the drawer. */
+/* Menu entries (owner's reference): coloured icon tiles, light-blue current entry.
+   Computer: one row under the top bar (css/hub-skin-nav.css). Phone: the same look inside the drawer. */
 @media screen {
   #side .o-side-hd { display: flex; align-items: center; gap: 10px; height: auto; min-height: 52px; padding: 4px 6px 8px; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--o-heading); flex: 0 0 auto; }
   #side .o-side-logo { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; background: #0a6cff; color: #fff; }
@@ -949,21 +949,8 @@ details.adv > summary { display: none; }
 @media screen and (min-width: 992px) {
   #o-menu { display: none; }
   .o_main_navbar.o-nav .o-brand { display: none; }
-  #side { display: flex; flex-direction: column; gap: 2px; flex: 0 0 212px; width: 212px; min-height: 0; padding: 8px; overflow: hidden auto; background: var(--o-surface); border-right: 1px solid var(--o-border); }
-  #side .o-side-toggle { display: inline-flex; }
-  #side .o-side-toggle:hover { background: var(--o-hover); }
-  #side .ns { display: flex; flex-direction: column; gap: 2px; padding: 0; flex: 0 0 auto; }
-  #side .nst, #side .ns.ns-conf { display: none; }   /* Configuration lives in the user menu */
-  #side .ni { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: inherit; font-size: 14px; color: var(--o-text); text-align: left; white-space: nowrap; cursor: pointer; }
-  #side .ni:hover { background: var(--o-hover); }
-  #side .ni.on { background: var(--o-action-lt); color: var(--o-heading); font-weight: 600; }
-  #side .ni-badge { margin-left: auto; }
-  #side.collapsed { flex-basis: 56px; width: 56px; }
-  #side.collapsed .o-side-logo, #side.collapsed .o-side-title, #side.collapsed .ni > span:not(.nic) { display: none; }
-  #side.collapsed .o-side-hd { justify-content: center; padding-inline: 0; }
-  #side.collapsed .ni { justify-content: center; padding: 0; }
 }
-/* with the left menu a 1097px laptop has less room: the highlighted menu entry names the page, so the tab page drops its title */
+/* on a 1097px laptop the header has less room: the highlighted menu entry names the page, so the tab page drops its title */
 @media screen and (min-width: 992px) and (max-width: 1279.98px) {
   #tbar-wrap:has(.lh-tabs) > .tbar-info { display: none; }
   #tbar-wrap > .tbar-flt .lh-tabs .nav-link { padding-inline: 5px; }
@@ -999,10 +986,8 @@ details.adv > summary { display: none; }
 #cnt .stepper input[type=number], .mo-bx .stepper input[type=number] { border: 0; background: transparent; }
 #cnt .stepper, .mo-bx .stepper, .bom-toolbar .stepper { flex: 0 0 auto; }
 @media screen and (min-width: 768px) { #cnt #s1-cust { min-width: 280px; } }
-/* 992-1279px with the left menu: a slimmer menu, short step words, tighter item table, so nothing is pushed out */
+/* 992-1279px: short step words, tighter item table, so nothing is pushed out */
 @media screen and (min-width: 992px) and (max-width: 1279.98px) {
-  #side { flex-basis: 184px; width: 184px; }
-  #side.collapsed { flex-basis: 56px; width: 56px; }
   .wiz-steps .ws-x { display: none; }
   #tbar-wrap #autosave-txt { display: none; }
   #cnt table.bom-t :is(th, td) { padding-inline: 4px; }
@@ -1356,16 +1341,6 @@ details.adv > summary { display: none; }
   .mo-bx table.pln-tbl :is(th, td):first-child { padding-left: 12px; }
   .pln-tbl .pln-err { font-size: 13px; }
 }
-/* 992-1279 px: the slim left menu (204 px) keeps every name and count whole */
-@media screen and (min-width: 992px) and (max-width: 1279.98px) {
-  #side .ni { gap: 8px; padding-inline: 6px; }
-  #side .ni .nic, #side .ni.on .nic { width: 28px; height: 28px; flex-basis: 28px; }
-  #side .ni .nic svg { width: 17px; height: 17px; }
-  #side { flex-basis: 204px; width: 204px; scrollbar-width: thin; }
-  #side.collapsed { flex-basis: 56px; width: 56px; }
-  #side .o-side-hd { font-size: 14px; gap: 6px; }
-  #side .o-side-toggle { width: 28px; height: 28px; flex-basis: 28px; }
-}
 /* phones: 40 px header controls (the touch size), names and codes whole, no text under 12 px */
 @media screen and (max-width: 767.98px) {
   #tbar-wrap .btn, #tbar-wrap .lh-stage, #tbar-wrap .lh-stage-ro { height: 40px; min-height: 40px; }
@@ -1468,18 +1443,11 @@ details.adv > summary { display: none; }
   #tbar-wrap .lh-pop > .lh-col { padding: 12px; }
   #tbar-wrap .lh-pop > .lh-col + .lh-col { border-left: 0; border-top: 1px solid var(--hs-sep); }
 }
-/* ===== Left menu title row (owner 2026-12-09): same height as the header bar, first item clear below it ===== */
+/* ===== Header bar height on computers ===== */
 @media screen and (min-width: 992px) {
   .o_main_navbar.o-nav { min-height: 54px; }
-  #side { padding-top: 0; }
-  #side .o-side-hd { box-sizing: border-box; flex: 0 0 auto; height: 54px; min-height: 54px; margin: 0 -8px 6px; padding: 0 12px; gap: 8px; align-items: center; border-bottom: 1px solid var(--hs-sep); overflow: hidden; }
-  #side .o-side-toggle { height: 30px; min-height: 30px; padding: 0; }
-  #side.collapsed .o-side-hd { padding: 0; justify-content: center; }
 }
-@media screen and (min-width: 992px) and (max-width: 1279.98px) {
-  #side .o-side-toggle { width: 28px; height: 28px; min-height: 28px; flex-basis: 28px; }
-}
-/* ===== end Left menu title row ===== */
+/* ===== end header bar height ===== */
 
 /* ===== Quotes list: every row action stays reachable without sideways scroll (CEO F3-1) ===== */
 @media screen and (min-width: 1200px) {

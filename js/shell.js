@@ -170,7 +170,7 @@
      the company and the account can be changed from the home screen. */
   function homeBackground() { return [document.querySelector('.lay'), $('o-menu'), document.querySelector('.o-brand')]; }
   window.oOpenHome = function () {
-    buildHome(); closeMenus(); closeSystray();
+    buildHome(); closeMenus(); closeSystray(); closeNavMore();
     if (!document.body.classList.contains('o-home-open')) homeReturn = document.activeElement;
     document.body.classList.add('o-home-open');
     homeBackground().forEach(function (el) { setInert(el, true); });
@@ -361,7 +361,7 @@
       side.classList.remove('nav-open'); var ov = $('nav-overlay'); if (ov) ov.style.display = 'none';
       var nt = $('nav-toggle'); if (nt) nt.setAttribute('aria-expanded', 'false');
     }
-    oCloseHome(true); closeMenus();
+    oCloseHome(true); closeMenus(); closeNavMore();
     var t = $('tbt'); if (t && !t.textContent) t.textContent = pageLabel(pg);
     document.title = (t && t.textContent ? t.textContent : pageLabel(pg)) + ' — Box Estimator';
     labelButtons($('tbar-acts')); labelButtons($('cnt'));
@@ -709,9 +709,71 @@
     if (mq.addEventListener) mq.addEventListener('change', function () { dockHeader(mq); });
   }
 
+  /* ── MENU ROW (computers, from 992px): the drawer's own entries lie in one row under the top bar (css/hub-skin-nav.css). The ones that do not fit
+     move into "More": the same elements, so role hiding, counts and the current-page mark keep working. Nothing is shrunk. ── */
+  var navRow = null;
+  function closeNavMore(focusBtn) {
+    if (!navRow || navRow.pop.hidden) return;
+    var held = navRow.pop.contains(document.activeElement);        // a hidden list must not take the keyboard focus with it
+    navRow.pop.hidden = true; navRow.btn.setAttribute('aria-expanded', 'false');
+    if (focusBtn || held) focusEl(navRow.btn);
+  }
+  function navMoreItems() { return arr(navRow.pop.querySelectorAll('.ni')).filter(visible); }
+  function openNavMore(focusFirst) {
+    closeMenus(); closeSystray();
+    navRow.pop.hidden = false; navRow.btn.setAttribute('aria-expanded', 'true');
+    if (focusFirst) focusEl(navMoreItems()[0]);
+  }
+  function fitNav() {
+    var n = navRow; if (!n) return;
+    /* laid out again only when the width, the role visibility or a count changes: a page change must not move the focused entry */
+    var sig = [n.mq.matches, n.side.clientWidth].concat(n.items.map(function (it) { return it.el.style.display + it.el.textContent; })).join('|');
+    if (sig !== n.sig) {
+      n.sig = sig;
+      var had = document.activeElement, inRow = n.side.contains(had), open = !n.pop.hidden;
+      closeNavMore();
+      n.items.forEach(function (it) { it.home.appendChild(it.el); });        // back to their groups, in the written order
+      n.box.hidden = true;
+      var over = function () { return n.side.scrollWidth > n.side.clientWidth; };
+      if (n.mq.matches && n.side.clientWidth && over()) {
+        n.box.hidden = false;
+        var shown = n.items.filter(function (it) { return it.el.style.display !== 'none'; });
+        while (shown.length && over()) n.pop.insertBefore(shown.pop().el, n.pop.firstChild);
+      }
+      if (inRow) { if (open && n.pop.contains(had)) { openNavMore(false); focusEl(had); } else focusEl(visible(had) ? had : n.btn); }
+    }
+    n.btn.classList.toggle('on', !!n.pop.querySelector('.ni.on'));
+    if (n.obs) n.obs.takeRecords();        // its own moves are not a change to react to
+  }
+  function initNavRow() {
+    var side = $('side'), box = $('nav-more'), btn = $('nav-more-btn'), pop = $('nav-more-pop');
+    if (!side || !box || !btn || !pop || !window.matchMedia || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
+    navRow = { side: side, box: box, btn: btn, pop: pop, sig: '', mq: window.matchMedia('(min-width: 992px)'),
+      items: arr(side.querySelectorAll('.ns:not(.ns-conf) .ni')).map(function (el) { return { el: el, home: el.parentNode }; }) };
+    btn.addEventListener('click', function (e) { if (pop.hidden) openNavMore(e.detail === 0 || kbd); else closeNavMore(); });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); closeNavMore(true); return; }
+      if (e.key === 'ArrowDown' && pop.hidden) { e.preventDefault(); openNavMore(true); return; }
+      if (pop.hidden) return;
+      var list = navMoreItems(), i = list.indexOf(document.activeElement), to = -1;
+      if (e.key === 'ArrowDown') to = (i + 1) % list.length; else if (e.key === 'ArrowUp') to = (i > 0 ? i : list.length) - 1;
+      else if (e.key === 'Home') to = 0; else if (e.key === 'End') to = list.length - 1;
+      if (to >= 0) { e.preventDefault(); focusEl(list[to]); }
+    });
+    /* an entry was chosen: the list closes (its own onclick has already run) */
+    pop.addEventListener('click', function (e) { if (e.target.closest('.ni')) closeNavMore(); });
+    box.addEventListener('focusout', function (e) { if (e.relatedTarget && !box.contains(e.relatedTarget)) closeNavMore(); });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) closeNavMore(); });
+    navRow.obs = new MutationObserver(fitNav);
+    navRow.obs.observe(side, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
+    new ResizeObserver(fitNav).observe(side);        // also the first layout after sign-in
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { navRow.sig = ''; fitNav(); });        // the web font changes the widths
+    fitNav();
+  }
+
   /* ── INIT ── */
   function init() {
-    initMenus(); initSystray(); initOverlays(); buildHome(); initHeaderDock();
+    initMenus(); initSystray(); initOverlays(); buildHome(); initHeaderDock(); initNavRow();
     arr(document.querySelectorAll('.o-solar-mark')).forEach(function (m) { m.innerHTML = Safe.raw(window.O_SOLAR_MARK); });   /* constant SVG built above */
     var sp = $('osearchPanel'); if (sp) sp.setAttribute('aria-hidden', 'true');
     try { if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof _updateHeaderUser === 'function') _updateHeaderUser(); } catch (e) {}
