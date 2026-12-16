@@ -30,29 +30,25 @@
   header.o-nav .hd-btn[onclick="showActivityLog()"], header.o-nav .hd-btn[onclick="toggleRecentPanel()"], header.o-nav #sftr-help-btn { display: none; }
   #user-menu .um-d { display: block; }
 
-  /* the page's own buttons */
-  header.o-nav > #tbar-wrap { column-gap: 6px; min-width: min-content; border-bottom: 0; }
-  header.o-nav > #tbar-wrap .btn, header.o-nav > #tbar-wrap .lh-search, header.o-nav > #tbar-wrap .lh-flt { height: 34px; min-height: 34px; }
-  #app #tbar-wrap .lh-flt input.lh-search { height: 30px; min-height: 30px; }
+  /* the page bar: title, the page's buttons, then its search in the middle */
+  header.o_main_navbar.o-nav { flex-wrap: wrap; }
+  header.o-nav > .o_menu_systray { min-height: 52px; }
+  #app header.o-nav > #tbar-wrap { order: 10; flex: 1 0 100%; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-width: 0; min-height: 50px; padding: 0; border-top: 1px solid var(--hs-sep); border-bottom: 0; }
+  header.o-nav > #tbar-wrap > .tbar-info { flex: 0 0 auto; }
+  header.o-nav > #tbar-wrap > .tbar-steps { margin-left: 12px; }
+  header.o-nav > #tbar-wrap > .tbar-acts { margin: 0; }
+  #app header.o-nav > #tbar-wrap > .tbar-flt { flex: 1 1 0; justify-content: center; }
+  header.o-nav > #tbar-wrap .btn { height: 34px; min-height: 34px; }
+  header.o-nav > #tbar-wrap .lh-flt { flex: 0 1 380px; height: 34px; min-height: 34px; }
+  #app #tbar-wrap .lh-flt input.lh-search { flex: 1 1 auto; height: 30px; min-height: 30px; }
   #app header.o-nav #tbar-wrap .lh-flt > .btn { height: 30px; min-height: 30px; margin: 0; }
   header.o-nav #tbar-steps .o_arrow_button { height: 30px; min-height: 30px; font-size: 13px; }
   header.o-nav #tbar-steps .wiz-hdr { display: none; }
-  header.o-nav:not(.o-two) > #tbar-wrap { flex: 1 0 auto; flex-wrap: nowrap; justify-content: flex-end; padding: 0 0 0 12px; }
-  header.o-nav:not(.o-two) > #tbar-wrap > .tbar-info, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-flt, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-steps, header.o-nav:not(.o-two) > #tbar-wrap > .tbar-acts { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; min-width: auto; overflow: visible; }
-  header.o-nav:not(.o-two) > #tbar-wrap .lh-search { flex: 0 0 170px; width: 170px; min-width: 170px; }
-  header.o-nav:not(.o-two) #tbar-wrap .o-dup { display: none; }
-  /* in the one line "New quote" is the only filled button */
-  header.o-nav:not(.o-two) > #tbar-wrap .btn.btn-primary { background: var(--o-surface); border: 1px solid var(--o-action); color: var(--o-action); }
   header.o-nav #tbar-wrap .tbar-acts .btn.o-dup { display: none; }
-
-  /* they do not fit: a second line of their own, title first */
-  header.o-nav.o-two { flex-wrap: wrap; }
-  header.o-nav.o-two > .o_menu_systray { min-height: 52px; }
-  header.o-nav.o-two > #tbar-wrap { order: 10; flex: 1 0 100%; min-width: 0; min-height: 50px; padding: 0; border-top: 1px solid var(--hs-sep); }
-  body.o-home-open header.o-nav.o-two > #tbar-wrap { display: none; }
-  /* the price grids scroll inside the window: a second line takes its height off them */
-  header.o-two ~ .lay #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 220px)); }
-  header.o-two ~ .lay #pmx-body .pm-wrap { max-height: calc(100vh - 270px); }
+  body.o-home-open #app header.o-nav > #tbar-wrap { display: none; }
+  /* the price grids scroll inside the window: the page bar takes its height off them */
+  header.o-nav ~ .lay #cnt .pl-page .pm-wrap:has(> .pl-pivot) { max-height: max(360px, calc(100vh - 220px)); }
+  header.o-nav ~ .lay #pmx-body .pm-wrap { max-height: calc(100vh - 270px); }
 }
 /* phone and tablet keep their header as before */
 @media screen and (max-width: 991.98px) { #user-menu .um-d:not(.um-m) { display: none; } }

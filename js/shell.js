@@ -707,13 +707,11 @@
     if (mq.matches) { if (bar.parentNode !== nav) nav.insertBefore(bar, nav.querySelector('.o_menu_systray')); }
     else if (bar.parentNode !== cnt.parentNode) cnt.parentNode.insertBefore(bar, cnt);
   }
-  /* ONE top line (computers, from 992px; owner 2026-12-16): app name, menu, page buttons and icons share the header.
-     A page whose buttons do not fit puts them on a second line (nothing is shrunk). The title and the "New quote" button
-     are left out when the menu already shows the same words. */
-  function initOneLine() {
+  /* TWO header rows (computers, from 992px; owner 2026-12-16): the app line (name, pages, "New quote", search, company,
+     profile) is the same on every page; the page's own title, buttons and search sit in the row under it. */
+  function initPageBar() {
     var head = document.querySelector && document.querySelector('header.o-nav'), bar = $('tbar-wrap'), menu = $('o-menu');
-    if (!head || !bar || !menu || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
-    /* computers: "New quote" sits at the right, before the icons (owner 2026-12-16); narrow screens keep it in the menu */
+    if (!head || !bar || !menu || typeof MutationObserver !== 'function') return;
     var first = menu.querySelector('.dropdown[data-pages="build"]'), right = head.querySelector('.o_menu_systray');
     var wide = window.matchMedia ? window.matchMedia('(min-width: 992px)') : null;
     var place = function () {
@@ -722,23 +720,17 @@
     };
     place();
     if (wide && wide.addEventListener) wide.addEventListener('change', place);
-    var obs, fit = function () {
-      var cur = head.querySelector('.o_nav_entry[aria-current="page"]'), title = $('tbt');
-      if (title) title.classList.toggle('o-dup', !!cur && cur.textContent.trim().toLowerCase() === title.textContent.trim().toLowerCase());
+    /* "New quote" is already in the app line: the page bar does not repeat it */
+    var obs, dedupe = function () {
       arr(bar.querySelectorAll('.tbar-acts .btn')).forEach(function (b) { b.classList.toggle('o-dup', b.textContent.trim().toLowerCase() === 'new quote'); });
-      head.classList.remove('o-two');
-      if (window.innerWidth >= 992 && head.scrollWidth > head.clientWidth + 1) head.classList.add('o-two');
       obs.takeRecords();
     };
-    obs = new MutationObserver(fit);
+    obs = new MutationObserver(dedupe);
     obs.observe(bar, { subtree: true, childList: true, characterData: true });
-    obs.observe(menu, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'style'] });
-    new ResizeObserver(fit).observe(head);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-    fit();
+    dedupe();
   }
   function initHeaderDock() {
-    initOneLine();
+    initPageBar();
     if (!window.matchMedia) return;
     var mq = window.matchMedia('(min-width: 992px)');
     dockHeader(mq);
