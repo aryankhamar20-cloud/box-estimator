@@ -127,7 +127,7 @@ function makeEnv() {
     var src = fs.readFileSync(path.join(ROOT, 'js', file), 'utf8');
     vm.runInContext(src, ctx, { filename: file });
   }
-  ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'app.js',
+  ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'search-match.js', 'app.js',
    'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'shell.js'].forEach(load);
 
   // modal / dialog / palette elements the app writes into

@@ -9,3 +9,9 @@
 
 /* 5: the red (destructive) button takes the same place as a primary one: Cancel first, action second */
 .ask-ov .modal-footer .btn.text-danger { order: -1; }
+
+/* search: the "Related" heading after the exact matches (BOM Manager, New Quote step 1) */
+#cnt .srch-rel-h { margin: 12px 0 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
+#cnt table.m-boms .bm-rel-row td { padding: 0 12px; height: 44px; }
+#cnt table.m-boms .bm-rel-row .srch-rel-h { margin: 0; }
+#cnt .s1-kits > .srch-rel-h { margin: 8px 4px; }

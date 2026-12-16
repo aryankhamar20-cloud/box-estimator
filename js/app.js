@@ -4272,12 +4272,13 @@ function rStep1(){
   var _tQ=(typeof tmplSearch!=='undefined'&&tmplSearch)?tmplSearch.toLowerCase():'';
   var _btag2=(typeof _bomTagFilter!=='undefined'&&_bomTagFilter)?_bomTagFilter.toLowerCase():'';
   var _btags=_fl(_btag2);
-  var _boms=DB.boms.filter(function(t){
+  var _pool=DB.boms.filter(function(t){
     if(t._active===false)return false;                  // hidden in the BOM Manager list (bulk Hide): not offered here
-    if(_tQ&&(t.n+' '+t.cat+' '+(t.specs||'')).toLowerCase().indexOf(_tQ)<0)return false;
     if(_btags.length&&!(t.tags&&t.tags.some(function(tg){return _btags.some(function(g){return tg.indexOf(g)>=0;});})))return false;
     return true;
   });
+  var _found=_tQ?SearchMatch.boms(_tQ,_pool,DB):{exact:_pool,related:[]};     // searching: best match first, then "Related"
+  var _boms=_found.exact;
   var cats=[]; _boms.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
@@ -4323,8 +4324,10 @@ function rStep1(){
     '<div class="o_card"><div class="fw6">All BOMs are hidden.</div><div class="tx-sm tx-m mt1">Show them again in BOM Manager.</div>'+
     (_userCan('edit_masters')?'<button class="btn btn-secondary mt3" onclick="openBomTemplates()">Open BOM Manager</button>':'')+'</div>':
     noMatch?
-    '<div class="o_card"><div class="fw6">No BOMs match “'+esc(_tQ)+'”</div>'+
+    '<div class="o_card mb3"><div class="fw6">No BOMs match “'+esc(_tQ)+'”</div>'+
     '<button class="btn btn-secondary mt3" onclick="tmplSearch=\'\';go(\'build\')">Clear</button></div>':
+    _tQ?
+    '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.map(_card).join('')+'</div></div>':
     _few?
     '<div class="mb3"><div class="tc-grid'+_vc+'">'+_boms.slice(0,S1_FEW[s1View()]).map(_card).join('')+'</div></div>':
     cats.map(function(cat){
@@ -4334,6 +4337,7 @@ function rStep1(){
       '<div class="tc-grid'+_vc+'">'+cb.map(_card).join('')+'</div></div>';
   }).join('');
   if(!noneYet&&!allHidden&&!noMatch&&!_tQ&&!_btag2) cardsHtml+=_s1MoreBtn('boms',_boms.length);
+  if(_found.related.length) cardsHtml+='<div class="mb3 s1-related"><h4 class="srch-rel-h">Related</h4><div class="tc-grid'+_vc+'">'+_found.related.map(_card).join('')+'</div></div>';
 
   var addedListHtml='<div class="o_card mb3">'+
     '<div class="flex ic jb mb2">'+
@@ -6214,87 +6218,75 @@ function gSearch(q, filter) {
     return true;
   }
 
-  function matchText(text) {
-    if (!cleanQ) return true;
-    return text.toLowerCase().includes(cleanQ);
+  /* the shared matcher (js/search-match.js): case, spaces, units, word order and small typos do not matter */
+  function found(list, textOf) { return SearchMatch.filter(cleanQ, list, textOf); }
+  var related = [];                                // "Related" BOMs go after every exact result
+
+  // ── BOM TEMPLATES (first) ──
+  if (filter === 'all' || filter === 'boms') {
+    var bm = SearchMatch.boms(cleanQ, DB.boms.filter(function(b) { return matchCond({cat:b.cat}); }), DB);
+    var bomResult = function(b, type) {
+      return {
+        type: type, id: b.id,
+        title: b.n,
+        sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + (b.items.length === 1 ? ' item' : ' items') + (_canViewCost() ? ' \u00b7 \u20b9' + fmt(tmplCost(b)) : ''),
+        tag: b.cat, tagClass: 'text-primary',
+        icon: 'box',
+        action: function(){ showBomBreakdown(b.id); }
+      };
+    };
+    bm.exact.slice(0, 40).forEach(function(b) { results.push(bomResult(b, 'bom')); });
+    related = bm.related.map(function(b) { return bomResult(b, 'bomrel'); });
   }
 
   // ── QUOTES ──
   if (filter === 'all' || filter === 'quotes') {
-    DB.quotes.forEach(function(q) {
-      var text = [q.qno, q.customer, q.project, q.title, q.site, q.status].filter(Boolean).join(' ');
-      if ((matchText(text) || !cleanQ) && matchCond(q)) {
-        results.push({
-          type: 'quote', id: q.id,
-          title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
-          sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + stLabel(q.status) : '') + ' \u00b7 \u20b9' + fmtm(SalesUtils.quotePayable(q)),
-          tag: q.status ? stLabel(q.status) : '', tagClass: {draft:'',sent:'text-info',won:'text-success',lost:'text-danger',void:''}[q.status]||'',
-          icon: 'doc',
-          action: function(id){ return function(){ openQuote(id); }; }(q.id)
-        });
-      }
-    });
-  }
-
-  // ── BOM TEMPLATES ──
-  if (filter === 'all' || filter === 'boms') {
-    DB.boms.forEach(function(b) {
-      var text = [b.n, b.cat, b.specs].filter(Boolean).join(' ');
-      if ((matchText(text) || !cleanQ) && matchCond({cat:b.cat})) {
-        var cost = tmplCost(b);
-        results.push({
-          type: 'bom', id: b.id,
-          title: b.n,
-          sub: b.cat + (b.specs?' \u00b7 '+b.specs:'') + ' \u00b7 ' + b.items.length + (b.items.length === 1 ? ' item' : ' items') + (_canViewCost() ? ' \u00b7 \u20b9' + fmt(cost) : ''),
-          tag: b.cat, tagClass: 'text-primary',
-          icon: 'box',
-          action: function(bid){ return function(){ showBomBreakdown(bid); }; }(b.id)
-        });
-      }
+    found(DB.quotes.filter(matchCond), function(q) { return [q.qno, q.customer, q.project, q.title, q.site, q.status].filter(Boolean).join(' '); }).slice(0, 40).forEach(function(q) {
+      results.push({
+        type: 'quote', id: q.id,
+        title: q.qno + ' \u2014 ' + (q.customer||'No customer'),
+        sub: (q.project||q.title) + (q.status ? ' \u00b7 ' + stLabel(q.status) : '') + ' \u00b7 \u20b9' + fmtm(SalesUtils.quotePayable(q)),
+        tag: q.status ? stLabel(q.status) : '', tagClass: {draft:'',sent:'text-info',won:'text-success',lost:'text-danger',void:''}[q.status]||'',
+        icon: 'doc',
+        action: function(id){ return function(){ openQuote(id); }; }(q.id)
+      });
     });
   }
 
   // ── PRODUCTS ──
   if ((filter === 'all' || filter === 'products') && _gsAllowed('products')) {
-    DB.products.forEach(function(p) {
-      var text = [p.n, p.cat, p.spec].filter(Boolean).join(' ');
-      if ((matchText(text) || !cleanQ) && matchCond({cat:p.cat})) {
-        results.push({
-          type: 'product', id: p.id,
-          title: p.n,
-          sub: p.cat + (p.spec?' \u00b7 '+p.spec:''),
-          tag: p.cat, tagClass: '',
-          icon: 'cart',
-          action: function(){ _plFilter = p.n; go('pricelist'); }
-        });
-      }
+    found(DB.products.filter(function(p) { return matchCond({cat:p.cat}); }), function(p) { return [p.n, p.cat, p.spec].filter(Boolean).join(' '); }).slice(0, 40).forEach(function(p) {
+      results.push({
+        type: 'product', id: p.id,
+        title: p.n,
+        sub: p.cat + (p.spec?' \u00b7 '+p.spec:''),
+        tag: p.cat, tagClass: '',
+        icon: 'cart',
+        action: function(){ _plFilter = p.n; go('pricelist'); }
+      });
     });
   }
 
   // ── BRANDS ──
   if ((filter === 'all' || filter === 'brands') && _gsAllowed('brands')) {
-    DB.brands.forEach(function(b) {
-      var text = [b.n, b.cat, b.note].filter(Boolean).join(' ');
-      if ((matchText(text) || !cleanQ) && matchCond({cat:b.cat})) {
-        results.push({
-          type: 'brand', id: b.id,
-          title: b.n,
-          sub: b.cat + (b.note?' \u00b7 '+b.note:'') + (b.on?'':' \u00b7 Inactive'),
-          tag: b.on?'Active':'Off', tagClass: b.on?'text-success':'text-danger',
-          icon: 'tag',
-          action: function(){ mTab='brands'; go('masters'); }
-        });
-      }
+    found(DB.brands.filter(function(b) { return matchCond({cat:b.cat}); }), function(b) { return [b.n, b.cat, b.note].filter(Boolean).join(' '); }).slice(0, 40).forEach(function(b) {
+      results.push({
+        type: 'brand', id: b.id,
+        title: b.n,
+        sub: b.cat + (b.note?' \u00b7 '+b.note:'') + (b.on?'':' \u00b7 Inactive'),
+        tag: b.on?'Active':'Off', tagClass: b.on?'text-success':'text-danger',
+        icon: 'tag',
+        action: function(){ mTab='brands'; go('masters'); }
+      });
     });
   }
 
   // ── PRODUCT ORDERS ──  number, quote, customer, status. Only a status: condition applies to an order.
   if ((filter === 'all' || filter === 'orders') && _gsAllowed('orders') && Object.keys(conditions).every(function(k){ return k === 'status'; })) {
-    (DB.purchases || []).forEach(function(po) {
-      var st = po.void ? 'void' : _purStatus(po);
-      var stTxt = po.void ? 'Void' : st === 'complete' ? 'Complete' : st === 'pending' ? 'Pending' : 'Partial';
-      var text = [po.no, po.qno, po.customer, po.title, _purProject(po), stTxt].filter(Boolean).join(' ');
-      if (!matchText(text) || !matchCond({status: st})) return;
+    var poSt = function(po) { return po.void ? 'void' : _purStatus(po); };
+    var poTxt = function(po) { var st = poSt(po); return po.void ? 'Void' : st === 'complete' ? 'Complete' : st === 'pending' ? 'Pending' : 'Partial'; };
+    found((DB.purchases || []).filter(function(po) { return matchCond({status: poSt(po)}); }), function(po) { return [po.no, po.qno, po.customer, po.title, _purProject(po), poTxt(po)].filter(Boolean).join(' '); }).slice(0, 40).forEach(function(po) {
+      var st = poSt(po), stTxt = poTxt(po);
       var its = po.items || [];
       var tot = its.reduce(function(s, i){ return s + (+(i.qty) || 0) * (+(i.pRate || i.rate) || 0); }, 0);
       results.push({
@@ -6310,44 +6302,41 @@ function gSearch(q, filter) {
 
   // CUSTOMERS  (status: / cost conditions do not apply to a customer)
   if ((filter === 'all' || filter === 'customers') && conditions.status === undefined) {
-    DB.customers.forEach(function(cust) {
-      var text=[cust.name,cust.firm,cust.city,cust.phone].filter(Boolean).join(' ');
-      if (matchText(text)) {
-        var qc=SU.customerQuotes(DB,cust).length;      // by customerId; the typed name only for legacy quotes with a unique customer name
-        results.push({
-          type:'customer',id:cust.id,
-          title:cust.name+(cust.firm?' — '+cust.firm:''),
-          sub:(cust.city||'')+(cust.phone?' · '+cust.phone:'')+(qc?' · '+qc+' quote'+(qc!==1?'s':''):''),
-          tag:'Customer',tagClass:'text-info',
-          icon:'customer',
-          action:function(){go('customers');}
-        });
-      }
+    found(DB.customers, function(cust) { return [cust.name,cust.firm,cust.city,cust.phone].filter(Boolean).join(' '); }).slice(0, 40).forEach(function(cust) {
+      var qc=SU.customerQuotes(DB,cust).length;      // by customerId; the typed name only for legacy quotes with a unique customer name
+      results.push({
+        type:'customer',id:cust.id,
+        title:cust.name+(cust.firm?' — '+cust.firm:''),
+        sub:(cust.city||'')+(cust.phone?' · '+cust.phone:'')+(qc?' · '+qc+' quote'+(qc!==1?'s':''):''),
+        tag:'Customer',tagClass:'text-info',
+        icon:'customer',
+        action:function(){go('customers');}
+      });
     });
   }
 
   // ── PRICE ENTRIES ──  (brand x product, so ids that contain "_" are no problem). Prices are cost: view_cost + edit_masters only.
   if (filter === 'price' && _gsAllowed('price') && conditions.status === undefined) {
+    var priced = [];
     DB.brands.forEach(function(b) {
       DB.products.forEach(function(p) {
         var key = b.id + '_' + p.id;
-        if (!Object.prototype.hasOwnProperty.call(DB.prices, key)) return;
-        var text = [b.n, p.n, p.cat].join(' ');
-        if (matchText(text) || !cleanQ) {
-          results.push({
-            type: 'price',
-            title: p.n + ' \u2014 ' + b.n,
-            sub: p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[key]),
-            tag: '\u20b9' + fmt(DB.prices[key]), tagClass: 'text-success',
-            icon: 'rupee',
-            action: function(pf){ return function(){ pmFilter = pf; go('price'); }; }(p.n)
-          });
-        }
+        if (Object.prototype.hasOwnProperty.call(DB.prices, key)) priced.push({b:b, p:p, key:key});
+      });
+    });
+    found(priced, function(x) { return [x.b.n, x.p.n, x.p.cat].join(' '); }).slice(0, 40).forEach(function(x) {
+      results.push({
+        type: 'price',
+        title: x.p.n + ' \u2014 ' + x.b.n,
+        sub: x.p.cat + ' \u00b7 Rate: \u20b9' + fmt(DB.prices[x.key]),
+        tag: '\u20b9' + fmt(DB.prices[x.key]), tagClass: 'text-success',
+        icon: 'rupee',
+        action: function(){ pmFilter = x.p.n; go('price'); }
       });
     });
   }
 
-  return results.slice(0, 40);
+  return results.concat(related);
 }
 
 // ── RENDER SEARCH PANEL ────────────────────────────────────────
@@ -6383,16 +6372,16 @@ function gSearchRender() {
 
   // Group by type
   var groups = {};
-  var typeLabels = {quote:'Quotes', po:'Product Orders', customer:'Customers', bom:'BOM Manager', product:'Products', brand:'Brands', price:'Prices'};
-  var typeFilter = {quote:'quotes', po:'orders', customer:'customers', bom:'boms', product:'products', brand:'brands', price:'price'};
+  var typeLabels = {quote:'Quotes', po:'Product Orders', customer:'Customers', bom:'BOM Manager', product:'Products', brand:'Brands', price:'Prices', bomrel:'Related'};
+  var typeFilter = {quote:'quotes', po:'orders', customer:'customers', bom:'boms', product:'products', brand:'brands', price:'price', bomrel:'boms'};
   _gsResults.forEach(function(r){ if (!groups[r.type]) groups[r.type] = []; groups[r.type].push(r); });
 
   var html = _gsNotesHtml();
   var itemIdx = 0, shown = [];
-  ['quote','po','customer','bom','product','brand','price'].forEach(function(type) {
+  ['bom','quote','po','customer','product','brand','price','bomrel'].forEach(function(type) {
     if (!groups[type]) return;
     html += '<div class="gs-section">'+esc(typeLabels[type])+' ('+groups[type].length+')</div>';
-    groups[type].slice(0,8).forEach(function(r) {
+    groups[type].slice(0, _gsFilter === 'all' ? 8 : 40).forEach(function(r) {      // one chip shows all of its list
       shown.push(r);
       html += '<div class="gs-item" role="option" id="gs-opt-'+itemIdx+'" aria-selected="false" data-idx="'+itemIdx+'" onclick="gSearchGo('+itemIdx+')" title="'+Safe.attr(r.title + ' | ' + r.sub)+'">'+
         '<div class="gs-ico">'+svgIcon(r.icon)+'</div>'+

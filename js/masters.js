@@ -1041,15 +1041,17 @@ function _tmplUnpriced(t) {
   if (typeof _ratesHidden === 'function' && _ratesHidden()) return 0;
   return (t.items || []).filter(function (i) { return !tmplRate(i); }).length;
 }
-function _bomFiltered() {
-  var q = _q(bomSearch), tg = _q(_bomTagFilter);
-  return DB.boms.filter(function (t) {
-    if (q && _q(t.n + ' ' + t.cat + ' ' + (t.specs || '')).indexOf(q) < 0) return false;
+/* the BOMs of the list: { exact: what the search and filters match (the bulk bar works on these), related: shown under "Related" } */
+function _bomSearched() {
+  var tg = _q(_bomTagFilter);
+  var pool = DB.boms.filter(function (t) {
     if (bomNoPrice && !_tmplUnpriced(t)) return false;
     if (tg && !(t.tags && t.tags.some(function (x) { return _fl(_bomTagFilter).some(function (g) { return _q(x).indexOf(_q(g)) >= 0; }); }))) return false;
     return true;
   });
+  return bomSearch.trim() ? SearchMatch.boms(bomSearch, pool, DB) : { exact: pool, related: [] };
 }
+function _bomFiltered() { return _bomSearched().exact; }
 function _bomTagsHtml() {
   var all = []; DB.boms.forEach(function (t) { (t.tags || []).forEach(function (tg) { if (all.indexOf(tg) < 0) all.push(tg); }); });
   if (!all.length) return '';
@@ -1070,17 +1072,21 @@ function _bomEntryRow() {
   return h ? '<div class="flex ic g2">' + h + '</div>' : '';
 }
 function _bomListHtml() {
-  var list = _bomFiltered();
-  if (!list.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
+  var found = _bomSearched(), list = found.exact, rows = list.concat(found.related);
+  var cols = typeof bulkOn === 'function' && bulkOn('boms') ? 8 : 7;
+  if (!rows.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
   return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' BOM' : ' BOMs') + '</div>' + _bomEntryRow() + '</div>' +
     '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
-    list.map(function (t, ti) {
+    (list.length ? '' : '<tr class="bm-rel-row"><td colspan="' + cols + '">No matching BOMs</td></tr>') +
+    rows.map(function (t, ti) {
+      var rel = ti >= list.length;                  /* a related row has no tick box: a bulk action never reaches beyond the matches */
       var items = t.items || [], cost = 0, unpriced = _tmplUnpriced(t);
       items.forEach(function (i) { cost += round2((+i.qty || 0) * (tmplRate(i) || 0)); });
       cost = round2(cost);
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
-      var main = '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '') + '<td class="bm-ch"><button type="button" class="bom-chev-btn" id="btr-tg-' + n + '" aria-expanded="false" aria-controls="btr-sub-' + n + '" aria-label="' + Safe.attr('Show lines of ' + t.n) + '"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></button></td>' +   /* the button's click reaches the row's onclick */
+      var head = ti === list.length ? '<tr class="bm-rel-row"><td colspan="' + cols + '"><h4 class="srch-rel-h">Related</h4></td></tr>' : '';
+      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (rel ? (cols === 8 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-ch"><button type="button" class="bom-chev-btn" id="btr-tg-' + n + '" aria-expanded="false" aria-controls="btr-sub-' + n + '" aria-label="' + Safe.attr('Show lines of ' + t.n) + '"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></button></td>' +   /* the button's click reaches the row's onclick */
         '<td class="bm-nm fw7 tx-sm"><span class="bm-n">' + Safe.esc(t.n) + '</span>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
@@ -1100,7 +1106,7 @@ function _bomListHtml() {
           '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores Product Manager">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="Product Manager has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
           '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
       }).join('');
-      return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="' + (typeof bulkOn === 'function' && bulkOn('boms') ? 8 : 7) + '" style="padding:0"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + sub +
+      return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="' + cols + '" style="padding:0"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + sub +
         '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(cost) + '</td></tr></tbody></table></td></tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -1431,9 +1437,9 @@ function quoteFromTemplate(tid) { var t = gBom(String(tid)); if (!t) return; new
 function quoteFromKit(id) { if (!_kitFind(id)) return; closeMo(); newQuote(false, function () { go('build'); kitAdd(id); }); }
 function kitFilter(v) { kitSearch = String(v || ''); var box = document.getElementById('kit-list'); if (box) box.innerHTML = Safe.raw(_kitsListHtml()); }
 function _kitsListHtml() {
-  var list = _kitList(true), q = (typeof PAGE !== 'undefined' && PAGE === 'masters' && mTab === 'kits') ? kitSearch.toLowerCase() : '';
+  var list = _kitList(true), q = (typeof PAGE !== 'undefined' && PAGE === 'masters' && mTab === 'kits') ? kitSearch.trim() : '';
   var total = list.length;
-  if (q) { list = list.filter(function (k) { return (k.name + ' ' + _kitNames(k)).toLowerCase().indexOf(q) >= 0; }); if (!list.length) return '<div class="empty o_card"><div class="fw6">No matching kits</div><div class="empty-sub">Try a different search.</div><button type="button" class="btn btn-secondary mt3" onclick="kitSearchClear()">Clear search</button></div>'; }
+  if (q) { list = SearchMatch.kits(q, list, DB).exact; if (!list.length) return '<div class="empty o_card"><div class="fw6">No matching kits</div><div class="empty-sub">Try a different search.</div><button type="button" class="btn btn-secondary mt3" onclick="kitSearchClear()">Clear search</button></div>'; }
   if (!list.length) return '<div class="empty o_card"><div class="fw6">No kits yet</div><div class="empty-sub">Add the first kit.</div><button type="button" class="btn btn-secondary mt3" onclick="kitEdit(\'\')">' + _ico('plus') + 'New kit</button></div>';
   var btn = function (k, cls, fn, ico, label) {
     return '<button type="button" class="btn btn-secondary btn-sm ' + cls + '" data-id="' + Safe.esc(k.id) + '" onclick="' + fn + '(this.dataset.id)" title="' + Safe.attr(label) + '" aria-label="' + Safe.attr(label) + '">' + _ico(ico) + '</button>';
@@ -1539,21 +1545,22 @@ function _s1KitBomsHtml(k) {
 }
 function kitsStep1Html() {
   var on = _kitsOn(), can = _userCan('edit_masters'), list = on ? _kitList(false) : [];
-  var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).toLowerCase() : '';
-  if (q) list = list.filter(function (k) { return (k.name + ' ' + _kitNames(k)).toLowerCase().indexOf(q) >= 0; });
-  if (!on || (!list.length && (!can || q))) return '';
+  var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).trim() : '', related = [];
+  if (q) { var found = SearchMatch.kits(q, list, DB); list = found.exact; related = found.related; }
+  if (!on || (!list.length && !related.length && (!can || q))) return '';
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
   var open = !!(q || (typeof _s1Open !== 'undefined' && _s1Open.kits));
   return '<div class="o_card s1-box mb3"><div class="flex ic g2 mb2 wrap s1-kit-head">' + (typeof _s1TogHtml === 'function' ? _s1TogHtml('kits', 'Kits', open) : '<h3 class="sh-title">Kits</h3>') +
     '<span class="tx-xs tx-m">' + list.length + ' kit' + (list.length === 1 ? '' : 's') + '</span>' +
     (can ? '<button type="button" class="btn btn-secondary btn-sm" onclick="kitEdit(\'\')">' + svgIcon('plus', 15) + '<span>New kit</span></button>' : '') + '</div>' + '<div class="s1-sec" data-sec="kits"' + (typeof _s1TogHtml === 'function' && !open ? ' hidden' : '') + '><div class="s1-kits">' +
-    shown.map(function (k) {
+    shown.map(card).join('') + (related.length ? '<h4 class="srch-rel-h">Related</h4>' + related.map(card).join('') : '') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div></div>';
+  function card(k) {
       var kopen = !!_s1KitOpen[k.id];
       return '<div class="o_card s1-kit" data-kit="' + Safe.esc(k.id) + '"><button type="button" class="s1-tog s1-kit-tog fw6" data-id="' + Safe.esc(k.id) + '" aria-expanded="' + kopen + '" onclick="s1KitToggle(this.dataset.id)">' + svgIcon('chevron', 14) + '<span>' + Safe.esc(k.name) + '</span></button><div class="tx-xs tx-m s1-kit-of" title="' + Safe.attr(_kitNames(k)) + '">' + Safe.num((k.items || []).length, 0) + ' BOM' + ((k.items || []).length === 1 ? '' : 's') + ': ' + Safe.esc(_kitNames(k)) + '</div>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)"><span>Add to quote</span></button>' +
         '<div class="s1-kit-boms"' + (kopen ? '' : ' hidden') + '>' + _s1KitBomsHtml(k) +
         '<div class="s1-kit-add"><button type="button" class="btn btn-secondary btn-sm" data-id="' + Safe.esc(k.id) + '" onclick="kitAdd(this.dataset.id)"><span>Add to quote</span></button></div></div></div>';
-    }).join('') + '</div>' + (!q && typeof _s1MoreBtn === 'function' ? _s1MoreBtn('kits', list.length) : '') + '</div></div>';
+  }
 }
 function kitAdd(id) {
   var k = _kitFind(id); if (!k || !BLD) return;

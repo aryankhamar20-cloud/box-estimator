@@ -125,7 +125,7 @@ function makeEnv() {
   sandbox.askConfirm = function (m, o, y, n) { if (typeof o === 'function') { n = y; y = o; } confirms.push(String(m)); if (answers.confirm) { if (y) y(); } else if (n) n(); };
   sandbox.askPrompt = function (m, d, o, v, c) { if (typeof o === 'function') { c = v; v = o; } prompts.push(String(m)); if (answers.prompt !== null) { if (v) v(answers.prompt); } else if (c) c(); };
   var ctx = vm.createContext(sandbox);
-  ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'app.js',
+  ['safe.js', 'templates-safe.js', 'store-utils.js', 'validate.js', 'totals.js', 'sales-utils.js', 'store.js', 'search-match.js', 'app.js',
    'storage.js', 'masters.js', 'pricelist.js', 'customers.js', 'session.js', 'srv-customers.js', 'srv-masters.js', 'shell.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
   });
