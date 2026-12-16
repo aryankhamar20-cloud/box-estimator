@@ -160,19 +160,19 @@ t('quote view: header, BOM table, totals chain, product orders and notes (admin)
   ok(d.body.indexOf(run('fmtm(' + payable + ')')) >= 0, 'payable comes from the saved snapshot');
   ok(/Product orders/.test(d.body), 'purchase section');
   ok(/Margin/.test(d.body) && />20%</.test(d.body), 'admin sees the margin per BOM');
-  ok(/Quick actions/.test(d.body) && />Print . PDF</.test(d.body) && />Clone</.test(d.body) && />Void quote</.test(d.body), 'record actions are in Quick actions');
-  ok(/>\s*Edit\s*</.test(d.foot) && !/>Restore</.test(d.body + d.foot), 'a Won quote is not locked: it has Edit, and a live quote no Restore');
+  ok(/aria-label="Print . PDF"/.test(d.body) && /aria-label="Share"/.test(d.body) && /aria-label="Clone"/.test(d.body) && /aria-label="New version"/.test(d.body) && /aria-label="Notes"/.test(d.body) && /aria-label="Void quote"/.test(d.body) && />Make product order<|>Open product order</.test(d.body), 'record actions are icons, the product order stays text');
+  ok(/aria-label="Edit"/.test(d.body) && !/>Restore</.test(d.body + d.foot), 'a Won quote is not locked: it has Edit, and a live quote no Restore');
   ok(!/Invoices/.test(d.body) && !/Balance/.test(d.body) && !/Locked|INV\//.test(d.body), 'no invoice section and no lock reason any more');
 });
 t('quote view: void quote shows the reason and the admin gets Restore; the manager does not', function () {
   seed('Plain Customer');
   run('openQuoteView("q3")'); var d = dlg();
   ok(/Reason for voiding/.test(d.body) && /Customer left/.test(d.body), 'void reason');
-  ok(/>Restore</.test(d.body) && !/>Void quote</.test(d.body), 'admin: Restore, no Void');
+  ok(/>Restore</.test(d.body) && !/Void quote/.test(d.body), 'admin: Restore, no Void');
   seed('Plain Customer', 'manager');
   run('openQuoteView("q3")'); d = dlg();
   ok(!/>Restore</.test(d.body + d.foot), 'manager cannot restore');
-  ok(/>Print . PDF</.test(d.body) && />Clone</.test(d.body));
+  ok(/aria-label="Print . PDF"/.test(d.body) && /aria-label="Clone"/.test(d.body));
 });
 t('quote view: a role without view_cost sees no cost, margin, margin or profit word', function () {
   seed('Plain Customer', 'user');

@@ -141,13 +141,13 @@ function _starsHtml(rating) {
 /* the row buttons. Local mode: Quote, Edit, Delete/Restore (as always). Server mode never deletes a customer (CEO): admin and manager archive / restore,
    a user only quotes and opens (the editor is read-only for a customer somebody else added). */
 function _custActs(c) {
-  var acts = c.archived ? [] : [{ i: 'plus', l: 'New quote for ' + c.name, f: 'useCustomer', t: 'New quote' }];      // an archived (hidden) customer gets no new quote: restore first
+  var acts = c.archived ? [] : [{ i: 'docplus', l: 'New quote for ' + c.name, f: 'useCustomer' }];      // an archived (hidden) customer gets no new quote: restore first
   if (!_srvCust()) {
-    acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer', t: 'Edit' });
+    acts.push({ i: 'edit', l: 'Edit customer ' + c.name, f: 'openEditCustomer' });
     acts.push(c.archived ? { i: 'restore', l: 'Restore customer ' + c.name, f: 'deleteCustomer' } : { i: 'trash', l: 'Delete customer ' + c.name, f: 'deleteCustomer', c: 'text-danger' });
     return acts;
   }
-  acts.push({ i: 'edit', l: (_custCanEdit(c) ? 'Edit customer ' : 'View customer ') + c.name, f: 'openEditCustomer', t: _custCanEdit(c) ? 'Edit' : 'View' });
+  acts.push({ i: _custCanEdit(c) ? 'edit' : 'eye', l: (_custCanEdit(c) ? 'Edit customer ' : 'View customer ') + c.name, f: 'openEditCustomer' });
   if (c.archived) { if (_userCan('edit_masters')) acts.push({ i: 'restore', l: 'Restore customer ' + c.name, f: 'restoreCustomer' }); }
   else {
     if (_userCan('edit_masters')) acts.push({ i: 'void', l: 'Archive customer ' + c.name, f: 'archiveCustomer' });

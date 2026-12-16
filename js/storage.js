@@ -805,11 +805,16 @@ function settingsCard(title, hint, rows) {
 /* Settings > Data panel */
 function _adminOnly() { if (typeof _userCan === 'function' && !_userCan('manage_users')) { toast('Only an administrator can do this.', 'warning'); return false; } return true; }
 /* Server mode, Settings > Data: the export cards (js/srv-export.js). Administrator: lists + full company backup + files list; manager: lists only. Every label is a literal or ExportSrv text; handlers go through Safe.call. */
+/* an icon button of the CSV rows: the same words as hover name and label. code is a Safe.call() handler. */
+function _csvIco(icon, label, code, id) {
+  return '<button type="button" class="btn btn-secondary btn-sm icn-btn"' + (id ? ' id="' + Safe.attr(id) + '"' : '') + ' onclick="' + code + '" title="' + Safe.attr(label) + '" aria-label="' + Safe.attr(label) + '">' + (typeof svgIcon === 'function' ? svgIcon(icon) : '') + '</button>';
+}
 function _exportCards() {
   if (typeof ExportSrv === 'undefined' || !ExportSrv.canExport()) return '';
   var lists = ExportSrv.rows().map(function (r) {
     return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(r.label) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-      r.buttons.map(function (b) { return '<button class="btn btn-secondary btn-sm" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
+      r.buttons.map(function (b) { return b.label === 'Export CSV' ? _csvIco('download', 'Export CSV: ' + r.label, Safe.call('exportServerDownload', b.key), 'exp-' + b.key)
+        : '<button class="btn btn-secondary btn-sm" id="exp-' + Safe.attr(b.key) + '" onclick="' + Safe.call('exportServerDownload', b.key) + '">' + Safe.esc(b.label) + '</button>'; }).join('') + '</div></div>';
   }).join('');
   var status = '<div class="appl-section-row"><div class="appl-row-l"><div class="notice" id="exp-status" role="status" aria-live="polite" hidden></div></div></div>';
   var out = settingsCard('Export lists (CSV)', '', lists + status);
@@ -840,9 +845,9 @@ function rDataSettings() {
       settingsCard('Masters CSV', '',
         skinds.map(function (k) {
           return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Sample file</button>' +
-            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export CSV</button>' +
-            '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+            _csvIco('file', 'Sample file: ' + k[1], Safe.call('downloadMastersTemplate', k[0])) +
+            _csvIco('download', 'Export CSV: ' + k[1], Safe.call('exportMastersCSV', k[0])) +
+            _csvIco('upload', 'Import CSV: ' + k[1], Safe.call('importMastersCSV', k[0])) + '</div></div>';
         }).join(''));
   }
   return settingsCard('Data and backup', '',
@@ -854,9 +859,9 @@ function rDataSettings() {
     settingsCard('Masters CSV', '',
       kinds.map(function (k) {
         return '<div class="appl-section-row"><div class="appl-row-l"><div class="appl-row-t">' + Safe.esc(k[1]) + '</div></div><div class="appl-row-r" style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('downloadMastersTemplate', k[0]) + '">Sample file</button>' +
-          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('exportMastersCSV', k[0]) + '">Export CSV</button>' +
-          '<button class="btn btn-secondary btn-sm" onclick="' + Safe.call('importMastersCSV', k[0]) + '">Import CSV</button></div></div>';
+          _csvIco('file', 'Sample file: ' + k[1], Safe.call('downloadMastersTemplate', k[0])) +
+          _csvIco('download', 'Export CSV: ' + k[1], Safe.call('exportMastersCSV', k[0])) +
+          _csvIco('upload', 'Import CSV: ' + k[1], Safe.call('importMastersCSV', k[0])) + '</div></div>';
       }).join('')) +
     (side.length ? settingsCard('Safety copies in this browser', '',
       side.map(function (s) {

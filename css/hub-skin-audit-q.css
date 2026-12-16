@@ -278,3 +278,35 @@ body table.qv-boms td > div { display: inline-block; vertical-align: baseline; m
 body #cnt #wz-2 .bom-toolbar input#s2-bom-mk { padding-inline: 4px; }
 /* Step 1, kit rows: the kit name and its BOMs are never cut; they wrap only when one line cannot hold them */
 body #cnt .s1-kit > :is(.fw6, .s1-kit-of) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+
+/* Step 1.2: inner actions are icons, 36 x 36, named by their hover text and label */
+body :is(#cnt, .mo-bx) .btn.icn-btn, body #cnt .link-btn.icn-btn, body #cnt .s1-grid .tc-actions .btn, body #cnt table.m-boms td.bm-ac .btn.bm-nq, body :is(#cnt, .mo-bx) table.m-kits .km-ac .btn.km-nq,
+body #cnt .pur-card-hdr .act-btns .btn.icn-btn, body #cnt .pur-card-hdr .act-btns .btn:not(.pur-tg):is([onclick^="receiveAllOrder"]), body #cnt table.pur-items button.rcvd-all {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0 !important; }
+body #cnt .pur-card-hdr .act-btns .btn.text-danger.icn-btn::after { content: none; }
+body #cnt .pur-card-hdr .act-btns .btn.pur-tg { width: auto; min-width: 56px; height: 36px; padding-inline: 10px; gap: 6px; }
+body #cnt .pur-card-hdr .act-btns .btn.pur-tg svg, body #cnt .pur-card-hdr .act-btns .btn.pur-tg[aria-expanded] svg { transform: none; }
+body #cnt .pur-card-hdr .act-btns .btn.pur-tg[aria-expanded="true"], body #cnt .btn.chart-toggle[aria-expanded="true"] { background: #e8e8ed; }
+body #cnt table.pur-items button.rcvd-all { vertical-align: middle; }
+@media (min-width: 768px) { body #cnt table:is(.cust-table, .m-prods) .row-acts .btn-sm { min-width: 36px; height: 36px; } }
+body .rec-bar .btn.icn-btn.text-danger { margin-right: 4px; }
+
+/* template cards: the icons sit in the space beside the amount */
+.tc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+body #cnt .s1-grid .tc-grid:not(.tc-list) .tc-foot > .tc-cost { margin: 0; white-space: nowrap; }
+body #cnt .s1-grid .tc-grid:not(.tc-list) .tc-foot > .tc-actions { margin: 0 0 0 auto; flex-wrap: nowrap; gap: 4px; }
+body #cnt .tc-list .tc-foot { display: contents; }
+/* a card is never too narrow for the amount and the three icons on one line */
+@media (min-width: 768px) { body #cnt .s1-grid > div:not(.s1-side) .tc-grid:not(.tc-list) { grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); } }
+/* narrow card: the word goes under the amount, so the three icons stay beside it */
+@container (max-width: 279.98px) { body #cnt .s1-grid .tc-grid:not(.tc-list) .tc-cost-l { display: block; font-size: 13px; font-weight: 400; } }
+
+/* changed-BOM question */
+.bc-list { display: flex; flex-direction: column; gap: 12px; }
+.bc-bom { border: 1px solid var(--o-border); border-radius: 8px; margin: 0; padding: 8px 14px; min-width: 0; }
+.bc-bom legend { float: none; width: auto; margin: 0; padding: 0 6px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.bc-from, .bc-lines { font-size: 14px; }
+.bc-lines { margin: 4px 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
+.bc-opts { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.bc-opts label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; font-size: 14px; cursor: pointer; }
+.bc-opts input { width: 18px; height: 18px; margin: 0; }
