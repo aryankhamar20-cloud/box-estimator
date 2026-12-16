@@ -4,3 +4,5 @@
 .bb-img-box { flex: 0 0 96px; width: 96px; height: 96px; box-sizing: border-box; overflow: hidden; background: #fff; border: 1px solid var(--odoo-border-color); border-radius: var(--odoo-radius); }
 .bb-img-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mo-bx .bb-img [hidden] { display: none; }
+/* one picture for many BOMs: the ticked names */
+.bbm-list { margin: 12px 0 0; padding-left: 20px; max-height: 200px; overflow-y: auto; font-size: 14px; line-height: 22px; }

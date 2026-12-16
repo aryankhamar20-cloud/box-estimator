@@ -537,6 +537,8 @@ bulkRegister('boms', {
           if (_srv()) return _bulkSeq(plan.change, function (t) { return MastersSrv.templateEditQuiet(t.id, { _active: want }); });
           return _bulkCommit(plan.change, ['_active'], function (t) { t._active = want; }, 'the Hide / Show change');
         } },
+      { id: 'image', label: 'Cover image', can: function () { return _bulkCanEdit() && typeof _bomImagesOn === 'function' && _bomImagesOn(); },
+        direct: function (recs) { bomBulkImage(recs); } },
       { id: 'group', label: 'Change group', can: _bulkCanEdit,
         field: { label: 'Group', placeholder: 'Choose a group...', options: function () { return (DB.bomGroups || []).map(function (x) { return [x, x]; }); } },
         plan: function (recs, v) { return _bulkPlan(recs, function (t) { return String(t.cat || '') === v ? 'same' : 'change'; }); },

@@ -1363,6 +1363,64 @@ function bomImgRemove() {
   var st = _tmplImg; if (!st) return;
   st.job++; st.busy = false; st.blob = null; st.url = ''; st.changed = true; _moDirty = true; _bomImgShow();
 }
+/* ── One picture for many BOMs at once (owner 2026-12-16): tick them in BOM Manager, "Cover image". The picture is uploaded once and
+   shared by all of them; "Remove images" takes it off the ticked ones. ── */
+var _bulkImg = null;      // {recs, url, blob, job, busy}
+function bomBulkImage(recs) {
+  if (!_need('edit_masters') || !_bomImagesOn() || !recs.length) return;
+  _bulkImg = { recs: recs.slice(), url: '', blob: null, job: 0, busy: false };
+  var has = recs.filter(function (t) { return t.img; }).length, many = recs.length + (recs.length === 1 ? ' BOM' : ' BOMs');
+  openDlg('Cover image for ' + many,
+    '<div class="bb-img"><div class="bb-img-box"><img id="bbm-prev" alt="Cover image preview" hidden></div>' +
+    '<button type="button" class="btn btn-secondary" id="bbm-pick" onclick="bomBulkPick()">Choose image</button>' +
+    '<input type="file" id="bbm-file" data-nodirty accept="image/png,image/jpeg,image/webp" hidden onchange="bomBulkChosen(this)"></div>' +
+    '<ul class="bbm-list">' + recs.map(function (t) { return '<li>' + Safe.esc(t.n) + '</li>'; }).join('') + '</ul>',
+    function () { bomBulkSave(false); },
+    { ok: 'Set image', width: '520px', extra: has ? Safe.raw('<button type="button" class="btn btn-secondary" onclick="bomBulkSave(true)">Remove images</button>') : '' });
+}
+function bomBulkPick() { var f = document.getElementById('bbm-file'); if (f) f.click(); }
+function bomBulkChosen(input) {
+  var st = _bulkImg, file = input.files && input.files[0]; input.value = '';
+  if (!st || !file) return;
+  var job = ++st.job, pick = document.getElementById('bbm-pick');
+  st.busy = true; if (pick) { pick.disabled = true; pick.textContent = 'Preparing image'; }
+  var done = function () { st.busy = false; if (pick) { pick.disabled = false; pick.textContent = st.url ? 'Replace image' : 'Choose image'; } };
+  BomImage.compress(file).then(function (out) {
+    return BomImage.toDataUrl(out.blob).then(function (url) {
+      if (_bulkImg !== st || st.job !== job) return;
+      st.blob = out.blob; st.url = url; done();
+      var img = document.getElementById('bbm-prev'); if (img) { img.src = url; img.hidden = false; }
+    });
+  }).catch(function (e) {
+    if (_bulkImg !== st || st.job !== job) return;
+    done(); toast((e && e.message) || 'That picture could not be used.', 6000, 'warning');
+  });
+}
+function bomBulkSave(remove) {
+  var st = _bulkImg; if (!st || st.busy) return;
+  if (!remove && !st.blob) { toast('Choose an image first.', 'warning'); return; }
+  var recs = remove ? st.recs.filter(function (t) { return t.img; }) : st.recs;
+  var finish = function (done, failed) {
+    closeMo(); _bulkImg = null; go(PAGE);
+    var msg = (remove ? 'Image removed from ' : 'Image set on ') + done + (done === 1 ? ' BOM' : ' BOMs');
+    if (!failed.length) { toast(msg, 'success'); log(msg); return; }
+    toast(msg + '. Not done: ' + failed.map(function (x) { return x[0].n + ' (' + x[1] + ')'; }).join(', '), 9000, 'warning');
+  };
+  if (_srv()) {
+    var ok = document.getElementById('mo-ok'); if (ok) ok.disabled = true;
+    st.busy = true;
+    var src = null;      // the first BOM that took the picture: the others share it
+    _bulkSeq(recs, function (t) {
+      if (remove) return MastersSrv.saveImage(t, { remove: true });
+      if (src !== null) return MastersSrv.saveImage(t, { from: src });
+      return MastersSrv.saveImage(t, { blob: st.blob }).then(function () { src = t.id; });
+    }).then(function (r) { finish(r.done, r.failed); });
+    return;
+  }
+  var r = _bulkCommit(recs, ['img'], function (t) { t.img = remove ? '' : st.url; }, 'the cover image');
+  if (r.ok !== false) finish(r.done, []);
+}
+
 function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   var t = tmplId ? gBom(tmplId) : null;
   if (tmplId && !t) { toast('That BOM is not in the list any more. Reload the page.', 'warning'); return; }

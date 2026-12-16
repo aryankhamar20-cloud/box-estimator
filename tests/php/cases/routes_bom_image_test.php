@@ -143,3 +143,18 @@ t('bom image: before the SQL is applied the routes answer an error and nothing i
     T::eq(imgObjects(), [], 'no file was stored');
     T::status($m->get('bom-templates'), 200, 'templates load as before');
 });
+
+t('bom image: one picture shared by several templates is stored once and lives until the last one lets go', function () {
+    imgSeed();
+    $m = Env::as('manager');
+    T::status(imgUpload($m, 1, Samples::webp(30, 30)), 201, 'upload to the first');
+    $path = imgRow(1)['image_path'];
+    $share = static fn (int $id, int $from): Res => $m->upload("bom-templates/$id/image", 'x', 'cover.webp', 'image/webp', ['expected_updated_at' => imgRow($id)['updated_at'], 'from' => (string) $from]);
+    T::status($share(2, 1), 201, 'the second shares it');
+    T::eq([imgRow(2)['image_path'], imgObjects()], [$path, [$path]], 'same object, no second copy');
+    T::status($share(2, 3), 404, 'a template of another company is not a source');
+    T::status($m->delete('bom-templates/1/image', ['expected_updated_at' => imgRow(1)['updated_at']]), 200, 'take it off the first');
+    T::eq(imgObjects(), [$path], 'the second still has it');
+    T::status($m->delete('bom-templates/2'), 204, 'delete the last holder');
+    T::eq(imgObjects(), [], 'now the file is gone');
+});

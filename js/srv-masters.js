@@ -154,7 +154,8 @@
     }
     var fd = new FormData();
     fd.append('expected_updated_at', rec._v || '');
-    fd.append('file', change.blob, change.blob.type === 'image/jpeg' ? 'cover.jpg' : 'cover.webp');
+    if (change.from) fd.append('from', String(change.from));      // the picture that BOM already has, not a second copy
+    else fd.append('file', change.blob, change.blob.type === 'image/jpeg' ? 'cover.jpg' : 'cover.webp');
     return Store.upload('bomTemplates', rec.id, 'image', fd, { quiet: true, expectStale: true }).then(function (r) {
       if (r && r.updated_at) rec._v = r.updated_at;
       rec.img = imageUrl(rec.id, r.v);

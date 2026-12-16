@@ -159,6 +159,12 @@ async function serverMode() {
   assert.ok(pick(U, 'Boxed').img, 'a user gets the picture');
   ok('any member sees it; role user cannot change it');
 
+  /* one picture for several BOMs: the others share the first one's */
+  await call(E, "MastersSrv.saveImage(DB.boms.filter(function (b) { return b.n !== 'Boxed'; })[0], { from: DB.boms.filter(function (b) { return b.n === 'Boxed'; })[0].id })");
+  assert.strictEqual(E.run("DB.boms.filter(function (b) { return b.img; }).length >= 2"), true);
+  assert.strictEqual(E.run("new Set(DB.boms.filter(function (b) { return b.img; }).map(function (b) { return b.img.split('v=')[1]; })).size < DB.boms.filter(function (b) { return b.img; }).length"), true, 'the same version: one stored picture');
+  ok('a second BOM takes the same picture');
+
   /* companies */
   await admin.switchTo(2);
   assert.strictEqual((await admin.get('bom-templates/' + t.id + '/image')).status, 404, 'company 2 does not get the picture of company 1');

@@ -145,8 +145,14 @@ module.exports.register = function register(api) {
   route('POST', 'bom-templates/{id}/image', function (c, p) {
     needMgr(c);
     if (!c.multi) throw bad('Send the image as a file (multipart form).');
-    var t = template(c, p), f = c.multi.files.file;
+    var t = template(c, p), f = c.multi.files.file, from = c.multi.fields.from;
     checkLock(t, { expected_updated_at: c.multi.fields.expected_updated_at });
+    if (from !== undefined) {      // share the picture another template has
+      var src = data(c).bomImages[from]; if (!src) throw notFound('No image');
+      data(c).bomImages[t.id] = src; t.updated_at = stampNow();
+      api.audit(c, 'upload_bom_image', 'bom_templates', t.id, { shared: true });
+      return { _status: 201, body: { id: t.id, v: src.v, updated_at: t.updated_at } };
+    }
     if (!f) throw bad('Choose a file to upload');
     if (f.size < 1 || f.size > IMAGE_MAX) throw bad('The file must be between 1 byte and 200 KB');
     var mime = imageType(f.data);
