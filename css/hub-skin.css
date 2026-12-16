@@ -462,7 +462,7 @@ body:has(.s1-grid .ad-list:empty) #tbar-acts > :is([onclick^="showMarginOptimize
   .ad-list .ad-row .ad-mk { width: 48px; }
 }
 /* the top menu must fit beside the icons: the brand link already opens the Dashboard */
-@media (min-width: 768px) and (max-width: 1199.98px) {
+@media (min-width: 768px) and (max-width: 991.98px) {
   #o-menu > .dropdown[data-pages="dash"] { display: none; }
   #o-menu .o_nav_entry { padding-inline: 6px; }
 }

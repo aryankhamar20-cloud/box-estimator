@@ -677,7 +677,8 @@
     var saved = (BLD._origId !== undefined && BLD._origId !== null) && !_bldDirty();
     if (saved) { printQ(BLD._origId); return; }
     askConfirm('The printout is made from the SAVED quote, so the quote is saved first.\n\nSave it now and print?', { title: 'Save before printing', okLabel: 'Save and print' }, function () {
-      SS.saveQuote({ after: function (q) { printQ(q.id); } });
+      var go = function () { SS.saveQuote({ after: function (q) { printQ(q.id); } }); };
+      if (typeof bomChangeGate === 'function') bomChangeGate(go); else go();
     });
   };
 

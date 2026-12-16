@@ -197,7 +197,7 @@
   });
 
   /* ── NAVBAR MENUS (disclosure buttons + role=menu panels) ── */
-  function menuItems(item) { return arr(item.querySelectorAll('.dropdown-item')); }
+  function menuItems(item) { return arr(item.querySelectorAll('.dropdown-item')).filter(function (el) { return !el.style || el.style.display !== 'none'; }); }
   function closeMenus(except) {
     arr(document.querySelectorAll('.dropdown.open')).forEach(function (m) {
       if (m !== except) { m.classList.remove('open'); var b = m.querySelector('.o_nav_entry'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -228,15 +228,16 @@
     });
     tops.forEach(function (b) {
       b.addEventListener('keydown', function (e) {
-        var i = tops.indexOf(b), item = b.parentNode, dd = b.hasAttribute('data-dd');
+        var shown = tops.filter(function (t) { return t === b || !((t.parentNode.style && t.parentNode.style.display === 'none') || (t.style && t.style.display === 'none')); });
+        var i = shown.indexOf(b), item = b.parentNode, dd = b.hasAttribute('data-dd');
         if (e.key === 'ArrowDown' && dd) { e.preventDefault(); openMenu(item, true); }
         else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault(); var n = tops[(i + (e.key === 'ArrowRight' ? 1 : -1) + tops.length) % tops.length];
+          e.preventDefault(); var n = shown[(i + (e.key === 'ArrowRight' ? 1 : -1) + shown.length) % shown.length];
           var wasOpen = item.classList.contains('open'); focusEl(n);
           if (wasOpen && n.hasAttribute('data-dd')) openMenu(n.parentNode, false);
         }
-        else if (e.key === 'Home') { e.preventDefault(); focusEl(tops[0]); }
-        else if (e.key === 'End') { e.preventDefault(); focusEl(tops[tops.length - 1]); }
+        else if (e.key === 'Home') { e.preventDefault(); focusEl(shown[0]); }
+        else if (e.key === 'End') { e.preventDefault(); focusEl(shown[shown.length - 1]); }
       });
     });
     menu.addEventListener('keydown', function (e) {
@@ -501,7 +502,11 @@
         '<button type="button" class="dropdown-item" role="menuitem" onclick="showKeyboardShortcuts()">Keyboard shortcuts</button>' +
         '<button type="button" id="menuInfo" class="dropdown-item" role="menuitemcheckbox" aria-checked="' + (infoIconsOn() ? 'true' : 'false') + '" onclick="toggleInfoIcons()" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>Info icons</span><span id="menuInfoState" class="badge ' + (infoIconsOn() ? 'badge-primary' : 'badge-secondary') + '">' + (infoIconsOn() ? 'On' : 'Off') + '</span></button>' +
         '<button type="button" class="dropdown-item" role="menuitem" onclick="openCmdPal()">Command palette</button>' +
-        '<button type="button" class="dropdown-item um-m" role="menuitem" onclick="showRecentDialog()">Recently viewed</button>' +
+        '<button type="button" class="dropdown-item um-m um-d" role="menuitem" onclick="showRecentDialog()">Recently viewed</button>' +
+        /* computers: the little used header icons live here (owner 2026-12-16, one top line) */
+        (typeof _activityVisible !== 'function' || _activityVisible() ? '<button type="button" class="dropdown-item um-d" role="menuitem" onclick="showActivityLog()">Activity log</button>' : '') +
+        '<button type="button" class="dropdown-item um-d" role="menuitem" onclick="showHowTo()">How to use</button>' +
+        '<button type="button" class="dropdown-item um-d" role="menuitem" onclick="showQuickRef()">Quick reference</button>' +
         ((typeof _allowedCompanies === 'function' ? _allowedCompanies().length : 2) > 1 ? '<button type="button" class="dropdown-item um-m um-m-co" role="menuitem" onclick="toggleCompanyDropdown()">Switch company</button>' : '') +      /* a person with ONE company has nothing to switch to */
         configItems() +
         '<div class="dropdown-divider" role="separator"></div>' +
@@ -702,20 +707,38 @@
     if (mq.matches) { if (bar.parentNode !== nav) nav.insertBefore(bar, nav.querySelector('.o_menu_systray')); }
     else if (bar.parentNode !== cnt.parentNode) cnt.parentNode.insertBefore(bar, cnt);
   }
-  /* The top line (computers, from 992px; owner 2026-12-16, like Odoo): apps button, app name and the menu sit above the page header.
-     The same elements are moved, not copied; on narrow screens they go back into the header. */
-  function dockTopline(mq) {
-    var line = $('o-topline'), nav = document.querySelector && document.querySelector('header.o-nav');
-    if (!line || !nav || !nav.insertBefore) return;
-    var parts = [$('o-home-toggle'), nav.querySelector('.o-brand') || line.querySelector('.o-brand'), $('o-menu')].filter(Boolean);
-    if (mq.matches) parts.forEach(function (el) { if (el.parentNode !== line) line.appendChild(el); });
-    else {
-      var after = $('nav-toggle');
-      parts.forEach(function (el) { if (el.parentNode === line) { nav.insertBefore(el, after ? after.nextSibling : nav.firstChild); after = el; } });
-    }
+  /* ONE top line (computers, from 992px; owner 2026-12-16): app name, menu, page buttons and icons share the header.
+     A page whose buttons do not fit puts them on a second line (nothing is shrunk). The title and the "New quote" button
+     are left out when the menu already shows the same words. */
+  function initOneLine() {
+    var head = document.querySelector && document.querySelector('header.o-nav'), bar = $('tbar-wrap'), menu = $('o-menu');
+    if (!head || !bar || !menu || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
+    /* computers: "New quote" comes first, then the app name (owner 2026-12-16); narrow screens keep the name in the header */
+    var brand = head.querySelector('.o-brand'), first = menu.querySelector('.dropdown[data-pages="build"]');
+    var wide = window.matchMedia ? window.matchMedia('(min-width: 992px)') : null;
+    var place = function () {
+      if (!brand || !first || !wide || !menu.insertBefore || !head.insertBefore) return;
+      if (wide.matches) menu.insertBefore(brand, first.nextSibling); else head.insertBefore(brand, menu);
+    };
+    place();
+    if (wide && wide.addEventListener) wide.addEventListener('change', place);
+    var obs, fit = function () {
+      var cur = menu.querySelector('.o_nav_entry[aria-current="page"]'), title = $('tbt');
+      if (title) title.classList.toggle('o-dup', !!cur && cur.textContent.trim().toLowerCase() === title.textContent.trim().toLowerCase());
+      arr(bar.querySelectorAll('.tbar-acts .btn')).forEach(function (b) { b.classList.toggle('o-dup', b.textContent.trim().toLowerCase() === 'new quote'); });
+      head.classList.remove('o-two');
+      if (window.innerWidth >= 992 && head.scrollWidth > head.clientWidth + 1) head.classList.add('o-two');
+      obs.takeRecords();
+    };
+    obs = new MutationObserver(fit);
+    obs.observe(bar, { subtree: true, childList: true, characterData: true });
+    obs.observe(menu, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'style'] });
+    new ResizeObserver(fit).observe(head);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    fit();
   }
   function initHeaderDock() {
-    if (window.matchMedia) { var wide = window.matchMedia('(min-width: 992px)'); dockTopline(wide); if (wide.addEventListener) wide.addEventListener('change', function () { dockTopline(wide); }); }
+    initOneLine();
     if (!window.matchMedia) return;
     var mq = window.matchMedia('(min-width: 992px)');
     dockHeader(mq);

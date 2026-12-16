@@ -1542,7 +1542,7 @@ function _bomCreateFrom(c, done) {
   var name = c.bom.name, k = 2;
   while (SU.nameExists(DB.boms, name)) name = c.bom.name + ' ' + (k++);
   saveBomAsTemplate({ name: name, cat: c.t.cat, specs: c.bom.specs || c.t.specs || '', tags: c.t.tags, items: c.bom.items }, function (rec) {
-    if (rec) c.boms.forEach(function (b) { b.tmplId = rec.id; b.name = rec.n; b.specs = rec.specs || ''; bomMarkSeen(b); });
+    if (rec) c.boms.forEach(function (b) { b.tmplId = rec.id; if (b === c.bom || b.name === c.t.n) b.name = rec.n; b.specs = rec.specs || ''; bomMarkSeen(b); });
     done();
   });
 }

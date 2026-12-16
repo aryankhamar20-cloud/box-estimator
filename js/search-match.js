@@ -34,6 +34,7 @@
       .replace(/\bsq\.?\s*mm/g, 'sqmm').replace(/(\d)\s*sq\.?\s*mm/g, '$1sqmm')
       .replace(/(\d)\s*i\s*\/\s*p\b/g, '$1in').replace(/(\d)\s*o\s*\/\s*p\b/g, '$1out')
       .replace(/\b([ad])\s*c[\s-]*db\b/g, '$1cdb')
+      .replace(/\bip[\s-]*(\d{2})\b/g, 'ip$1')
       .replace(NUM_WORD_RE, function (_, w) { return NUM_WORDS[w] + ' '; })
       /* "2x2" is 2 in 2 out; a size such as 25x10 mm or 200x150x100 is not */
       .replace(/(?<![\d.x])(\d{1,2})\s*x\s*(\d{1,2})(?![\d.]|\s*(?:x|mm|cm|sqmm|\/))/g, ' $1in $2out ');

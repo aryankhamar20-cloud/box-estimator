@@ -12,7 +12,7 @@ function row(o) { return Object.assign({ cat: '', name: 'Line Test MCB', spec: '
   await H.signIn(E, 'manager'); await H.shim(E);
   var cat = E.run('DB.product_cats[0]'), b = JSON.parse(E.run('JSON.stringify(DB.brands.filter(function (x) { return x.on; }).slice(0, 2).map(function (x) { return x.id; }))'));
   assert.ok(cat && b.length === 2, 'a category and two active brands to use');
-  E.run('window.__done = false; go = function () { window.__done = true; }; closeMo = function () {};');
+  E.run('window.__done = false; go = function () {}; closeMo = function () { window.__done = true; };');
   var lines = [row({ cat: cat, bid: b[0], price: '100' }), row({ cat: cat, bid: b[1], price: '120' }), row({ cat: cat, bid: b[1], code: 'LT-2', price: '130' })];
   E.run('plnSave(' + JSON.stringify(lines) + ')');
   await H.waitFor(function () { return E.run('window.__done') === true; }, 'the save');

@@ -41,14 +41,13 @@
 <body>
 <div id="app">
 <a class="skip-link" href="#cnt">Skip to content</a>
-<div class="o-topline" id="o-topline"></div>
 <header class="o_main_navbar o-nav" role="banner">
   <button id="nav-toggle" class="o_navbar_btn o-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
   <button class="o_navbar_btn o-nav-btn o-home-toggle" id="o-home-toggle" onclick="oToggleHome()" title="Home menu" aria-label="Home menu" aria-expanded="false" aria-controls="o-home"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="4" height="4" rx="1"/><rect x="8" y="2" width="4" height="4" rx="1"/><rect x="14" y="2" width="4" height="4" rx="1"/><rect x="2" y="8" width="4" height="4" rx="1"/><rect x="8" y="8" width="4" height="4" rx="1"/><rect x="14" y="8" width="4" height="4" rx="1"/><rect x="2" y="14" width="4" height="4" rx="1"/><rect x="8" y="14" width="4" height="4" rx="1"/><rect x="14" y="14" width="4" height="4" rx="1"/></svg></button>
   <button type="button" class="o_menu_toggle o-brand" onclick="window._oMenuNav=true;go('dash');window._oMenuNav=false" title="Dashboard"><span>Box Estimator</span></button>
   <nav class="o_menu_sections o-menu" id="o-menu" aria-label="Main menu">
+    <div class="dropdown" data-pages="build"><button class="o_nav_entry" onclick="newQuote()" title="New Quote (press N)"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>New quote</button></div>
     <div class="dropdown" data-pages="dash"><button class="o_nav_entry" onclick="go('dash')">Dashboard</button></div>
-    <div class="dropdown" data-pages="build"><button class="o_nav_entry" onclick="newQuote()" title="New Quote (press N)">New Quote</button></div>
     <div class="dropdown" data-pages="quotes"><button class="o_nav_entry" onclick="go('quotes')">Quotes</button></div>
     <div class="dropdown" data-pages="customers"><button class="o_nav_entry" onclick="go('customers')">Customers</button></div>
     <div class="dropdown" data-pages="purchase"><button class="o_nav_entry" onclick="go('purchase')">Product Orders</button></div>
