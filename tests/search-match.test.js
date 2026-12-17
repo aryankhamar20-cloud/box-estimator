@@ -39,6 +39,26 @@ bom('isob', 'AC Isolator Box 3Ph 40A', 'AC Isolator', '40A 3Ph AC Isolator, 415V
 bom('smb', 'DC String Monitoring Combiner 10CH', 'SMB', '10 Channel String Combiner, 10Fuse+2SPD, 1000Vdc', [], DCITEMS);
 
 function ids(list) { return list.map(function (x) { return x.id; }); }
+
+/* BOMs with the technical fields (docs/BOM_ATTRS_CONTRACT.md), in a catalogue of their own */
+t('a BOM is found by its filled fields, as staff type them; a field wins over the text', function () {
+  var make = function (id, n, cat, attrs) { return { id: id, n: n, cat: cat, specs: '', tags: [], items: [], attrs: attrs }; };
+  var list = [
+    make('x', 'Box X', 'DCDB', { 'in': '2', out: '2', vdc: '600', prot: 'DC MCB', amp: '32', ip: 'IP65', kw: '5' }),
+    make('y', 'Box Y', 'DCDB', { 'in': '1', out: '1', vdc: '1000', prot: 'Fuse', amp: '15', ip: 'IP66', kw: '7.5' }),
+    make('z', 'Box Z', 'ACDB', { ph: '3', mcb: '63', poles: '4P', rccb: '80', ip: 'IP54' }),
+    make('old', 'DCDB 2IN2OUT 600V IP65', 'DCDB', { 'in': '4', out: '4', vdc: '1500', ip: 'IP67' })
+  ];
+  var exact = function (q) { return ids(S.boms(q, list, { products: [], brands: [] }).exact).sort(); };
+  [['2 in 2 out 600v', ['x']], ['2in2out', ['x']], ['2x2 600 volt', ['x']], ['ip65', ['x']], ['IP 65', ['x']], ['ip67', ['old']],
+    ['dc mcb', ['x']], ['fuse', ['y']], ['32a', ['x']], ['32 amp', ['x']], ['5kw', ['x']], ['5 kW', ['x']], ['7.5kw', ['y']],
+    ['3 phase', ['z']], ['three phase 63a', ['z']], ['80a', ['z']], ['4 pole', ['z']], ['600v', ['x']], ['4in4out', ['old']],
+    ['dcbd 600v', ['x']]
+  ].forEach(function (c) { assert.deepStrictEqual(exact(c[0]), c[1].slice().sort(), c[0]); });
+  var near = S.boms('dcdb 2 in 2 out 1000v', list, { products: [], brands: [] });
+  assert.deepStrictEqual(ids(near.exact), []);
+  assert.ok(ids(near.related).indexOf('y') >= 0 && ids(near.related).indexOf('x') >= 0, ids(near.related).join(','));
+});
 function find(q) { var r = S.boms(q, DB.boms, DB); return { exact: ids(r.exact), related: ids(r.related) }; }
 
 /* typed text | exact (in any order) | must be in related | must not be shown as exact */

@@ -69,6 +69,43 @@
     return terms;
   }
 
+  /* ── the technical fields of a BOM (docs/BOM_ATTRS_CONTRACT.md) ── */
+  function boxKind(group) {
+    var g = String(group == null ? '' : group).toLowerCase();
+    if (/acdb|\bac\b|\blt\b|isolator|changeover/.test(g)) return 'ac';
+    return /dcdb|\bdc\b|smb|ajb|string|combiner/.test(g) ? 'dc' : 'other';
+  }
+  var COMMON = ['kw', 'ip', 'mat'];
+  var BY_KIND = { dc: ['in', 'out', 'vdc', 'prot', 'amp', 'dcspd'], ac: ['ph', 'mcb', 'poles', 'rccb', 'rccbma', 'acspd'], other: [] };
+  /* the filled fields that belong to the box's kind: a value left from another group is not read */
+  function attrsOf(t) {
+    var a = (t && t.attrs) || {}, out = {};
+    COMMON.concat(BY_KIND[boxKind(t && t.cat)]).forEach(function (k) { if (a[k] != null && a[k] !== '') out[k] = String(a[k]); });
+    return out;
+  }
+  /* what the fields add to the search: words as staff type them, and the ratings that replace the ones read from the text */
+  function said(a) {
+    if (!Object.keys(a).length) return null;
+    var words = [], over = {};
+    function rate(kind, v) { var n = String(parseFloat(v)); words.push(n + kind); over[kind] = [n]; }
+    if (a['in']) { rate('in', a['in']); over.ch = over['in']; }
+    if (a.out) rate('out', a.out);
+    if (a.vdc) rate('v', a.vdc);
+    if (a.ph) rate('ph', a.ph);
+    if (a.kw) rate('kw', a.kw);
+    if (a.amp) rate('a', a.amp);
+    if (a.mcb) { rate('a', a.mcb); words.push('MCB'); }
+    if (a.rccb && a.rccb !== 'None') { words.push('RCCB', a.rccb + 'a'); if (over.a) over.a = over.a.concat(String(parseFloat(a.rccb))); }
+    if (a.rccbma) words.push('RCCB', a.rccbma + 'mA');
+    if (a.poles === '4P') rate('p', 4);
+    else if (a.poles === 'DP') { rate('p', 2); words.push('DP'); }
+    else if (a.poles) words.push(a.poles);
+    ['ip', 'mat', 'prot'].forEach(function (k) { if (a[k]) words.push(a[k]); });
+    ['dcspd', 'acspd'].forEach(function (k) { if (a[k] && a[k] !== 'None') words.push('SPD ' + a[k]); });
+    return { words: words, over: over, ip: a.ip ? norm(a.ip) : '' };
+  }
+  var IP_RE = /^ip\d\d$/;
+
   /* ── one searchable thing ─────────────────────────────────────── */
   var INNER_KINDS = { a: 1, v: 1 };                       /* from a part inside a BOM: only its size and name (the spec lists a whole range) */
   var INNER_ANY = { ka: 1, kva: 1, p: 1, sqmm: 1 };       /* ratings a box name never states */
@@ -79,11 +116,11 @@
     });
   }
   var docCache = new Map();
-  /* src: { name, group, own: [the thing's own texts], parts: [[name, size, spec, brand], ...] } */
+  /* src: { name, group, own: [the thing's own texts], parts: [[name, size, spec, brand], ...], said: a BOM's fields or nothing } */
   function doc(src) {
     var key = JSON.stringify(src), d = docCache.get(key);
     if (d) return d;
-    var own = (src.own || []).map(function (x) { return String(x == null ? '' : x); });
+    var own = (src.own || []).concat(src.said ? src.said.words : []).map(function (x) { return String(x == null ? '' : x); });
     var texts = own.map(norm);
     d = {
       raw: own.map(function (x) { return x.toLowerCase(); }),
@@ -95,6 +132,13 @@
       t.split(' ').forEach(function (w) { if (w) { d.tokens.push(w); if (/^\d+(\.\d+)?$/.test(w)) d.nums[w] = 1; } });
       addRates(d.rate, t);
     });
+    if (src.said) {   /* a filled field wins over the text */
+      d.over = src.said.over; d.ip = src.said.ip;
+      Object.keys(d.over).forEach(function (k) {
+        d.rate[k] = {};
+        d.over[k].forEach(function (v) { d.rate[k][v] = 1; });
+      });
+    }
     (src.parts || []).forEach(function (p) {
       var name = norm(p[0]), size = norm(p[1]), spec = norm(p[2]), brand = norm(p[3]);
       [name, size, spec, brand].forEach(function (t) { t.split(' ').forEach(function (w) { if (w) d.inner.push(w); }); });
@@ -167,6 +211,7 @@
     return '';
   }
   function wordScore(d, w) {
+    if (d.ip && IP_RE.test(w)) return d.ip === w ? 1 : 0;
     var s = direct(d.tokens, w);
     if (!s && w.length >= 4 && d.squashed.some(function (x) { return hasPart(x, w); })) s = 0.6;
     if (s < 0.6 && d.inner.length) s = Math.max(s, direct(d.inner, w) * 0.6);
@@ -209,6 +254,13 @@
     }
     return !/\s/.test(low) && sq.length >= 3 && d.squashed.some(function (x) { return hasPart(x, sq); });
   }
+  /* the typed text names a rating that a filled field of this box says otherwise */
+  function against(d, terms) {
+    return !!d.over && terms.some(function (t) {
+      if (t.t === 'r') return has(d.over, t.kind) && !has(d.rate[t.kind], t.val);
+      return !!d.ip && IP_RE.test(t.s) && d.ip !== t.s;
+    });
+  }
   function exactScore(scores, terms, i) {
     var sum = 0;
     for (var k = 0; k < terms.length; k++) {
@@ -246,7 +298,7 @@
     var scores = scoreAll(terms, docs, loose), hits = [], rest = [];
     docs.forEach(function (d, i) {
       var s = exactScore(scores, terms, i);
-      if (!s && plain(d, q, terms, loose)) s = 0.6;
+      if (!s && !against(d, terms) && plain(d, q, terms, loose)) s = 0.6;
       if (s) hits.push({ i: i, s: s }); else rest.push(i);
     });
     var order = function (a, b) { return b.s - a.s || a.i - b.i; };
@@ -299,14 +351,16 @@
   /* ── BOMs and kits (db: the app's DB) ─────────────────────────── */
   function byId(list) { var m = {}; (list || []).forEach(function (x) { m['_' + x.id] = x; }); return m; }
   function bomSource(t, products, brands) {
-    return {
+    var src = {
       name: t.n || '', group: t.cat || '',
       own: [t.n || '', t.cat || '', t.specs || '', (t.tags || []).join(' ')],
       parts: (t.items || []).map(function (it) {
         var p = products['_' + it.pid] || {}, b = brands['_' + it.bid] || {};
         return [p.n || '', p.size || '', p.spec || '', b.n || ''];
       })
-    };
+    }, filled = said(attrsOf(t));
+    if (filled) src.said = filled;
+    return src;
   }
   function boms(query, list, db) {
     var products = byId(db.products), brands = byId(db.brands);
@@ -333,7 +387,7 @@
     return { exact: exact, related: once(r.related, exact).slice(0, 8) };
   }
 
-  var api = { norm: norm, parse: parse, search: search, filter: filter, boms: boms, kits: kits };
+  var api = { norm: norm, parse: parse, search: search, filter: filter, boms: boms, kits: kits, boxKind: boxKind, attrs: attrsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SearchMatch = api;
 })(typeof window !== 'undefined' ? window : this);

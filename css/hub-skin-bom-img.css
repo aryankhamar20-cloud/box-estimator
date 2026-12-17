@@ -20,3 +20,15 @@
 .mo-bx .bm-pop-lines table.bom-sub :is(th.bs-h-rt, th.bs-h-tt, td.bs-rt, td.bs-tt) { text-align: right; }
 .mo-bx .bm-pop-lines table.bom-sub :is(th.bs-h-qt, td.bs-qt) { text-align: center; }
 .mo-bx .bm-pop-lines .bl-from { margin-top: 10px; }
+/* BOM technical fields (docs/BOM_ATTRS_CONTRACT.md): General, then DC or AC; four in a row, label above */
+.ba-wrap, .ba-sum { display: flex; flex-direction: column; gap: 12px; }
+.ba-wrap { flex: 0 0 auto; }
+.ba-h { font-size: 14px; font-weight: 600; line-height: 21px; color: #1c1c1e; padding-bottom: 4px; margin-bottom: 8px; border-bottom: 1px solid rgba(60, 60, 67, .18); }
+.ba-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; margin: 0; }
+.ba-f { min-width: 0; }
+.ba-wrap .ba-f .form-label { display: block; margin: 0 0 4px; }
+.ba-wrap .ba-f :is(input, select) { width: 100%; min-width: 0; max-width: none; margin: 0; }
+.ba-sum { margin-bottom: 16px; }
+.ba-sum dt { font-size: 13px; font-weight: 500; line-height: 18px; color: #55575c; }
+.ba-sum dd { margin: 0; font-size: 14px; line-height: 21px; }
+@media (max-width: 767px) { .ba-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

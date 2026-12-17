@@ -69,7 +69,7 @@ module.exports.register = function register(api) {
     products: cols({ id: 'int', code: 'text', name: 'text', category_id: 'int', category: 'text', spec: 'text', size: 'text', unit_id: 'int', unit: 'text', is_active: 'bool', sort_order: 'int' }, STAMPS),
     prices: { id: 'int', brand_id: 'int', brand: 'text', product_id: 'int', product: 'text', size: 'text', updated_at: 'ts' },
     pricelists: cols({ id: 'int', name: 'text', kind: 'text', category_id: 'int', category: 'text', brand_id: 'int', brand: 'text', valid_from: 'date', valid_to: 'date', notes: 'text', is_active: 'bool' }, STAMPS),
-    'bom-templates': cols({ id: 'int', code: 'text', name: 'text', group_id: 'int', group: 'text', specs: 'text', tags: 'list', is_active: 'bool' }, STAMPS),
+    'bom-templates': cols({ id: 'int', code: 'text', name: 'text', group_id: 'int', group: 'text', specs: 'text', tags: 'list', is_active: 'bool', attrs: 'json' }, STAMPS),
     activity: { id: 'int', at: 'ts', actor: 'text', username: 'text', source: 'text', action: 'text', entity: 'text', entity_id: 'text', detail: 'json' },
     users: { user_id: 'text', email: 'text', full_name: 'text', role: 'text', is_active: 'bool', created_at: 'ts', companies: 'list' }
   };
@@ -167,6 +167,7 @@ module.exports.register = function register(api) {
       });
       case 'bom-templates': return d['bom-templates'].map(function (x) {
         var r = pick(x, C['bom-templates']); delete r.group; if (names) r.group = nameOf(d['bom-groups'], x.group_id);
+        r.attrs = clone(x.attrs || {});
         r.items = (x.items || []).map(function (i) {
           var ri = { id: i.id, line_no: i.line_no, product_id: i.product_id, brand_id: i.brand_id, qty: i.qty, note: i.note || '' };
           if (names) { ri.product = nameOf(d.products, i.product_id); ri.size = nameOf(d.products, i.product_id, 'size'); ri.brand = nameOf(d.brands, i.brand_id); }

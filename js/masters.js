@@ -1131,6 +1131,7 @@ function _bomDetailsHtml(t) {
   var tags = (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('');
   return '<div class="bm-pop">' + (t.img ? '<img class="bm-pop-img" src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.remove()">' : '') +
     '<div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div></div>' +
+    (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(t.attrs, t.cat) : '') +
     '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
     '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
 }
@@ -1147,7 +1148,7 @@ function cloneBom(id) { if (!_need('edit_masters')) return;
   DB.boms.forEach(function (b) { taken[b.id] = 1; });
   while (SU.nameExists(DB.boms, n)) n = base + ' (' + (i++) + ')';
   tc.id = SU.genId('t', taken); tc.n = n; tc.custom = true; delete tc.updatedAt;
-  if (_srv()) { MastersSrv.saveTemplate(null, { n: tc.n, cat: tc.cat, specs: tc.specs, tags: tc.tags, items: tc.items, custom: true }).then(function (ok) { if (ok) { go('masters'); toast('Cloned: ' + tc.n); } }); return; }
+  if (_srv()) { MastersSrv.saveTemplate(null, { n: tc.n, cat: tc.cat, specs: tc.specs, tags: tc.tags, items: tc.items, attrs: tc.attrs, custom: true }).then(function (ok) { if (ok) { go('masters'); toast('Cloned: ' + tc.n); } }); return; }
   if (commit(function () { DB.boms.push(tc); }, function () { DB.boms = DB.boms.filter(function (x) { return x !== tc; }); }, 'the copy')) { go('masters'); toast('Cloned: ' + tc.n); }
 }
 /* Hide / Show of ONE template: the same change as the bulk bar (the template's active flag); the toast names it */
@@ -1428,6 +1429,17 @@ function bomBulkSave(remove) {
   if (r.ok !== false) finish(r.done, []);
 }
 
+/* ── Technical fields (docs/BOM_ATTRS_CONTRACT.md, js/bom-attrs.js): the same in New BOM, Edit BOM and Save BOM. Hidden while the server has no place for them. ── */
+function _bomAttrsOn() { return typeof BomAttrs !== 'undefined' && (!_srv() || (typeof MastersSrv !== 'undefined' && typeof MastersSrv.hasAttrs === 'function' && MastersSrv.hasAttrs())); }
+function _bomAttrsField(rec, group) { return _bomAttrsOn() ? BomAttrs.html(rec, group) : ''; }
+function bomAttrsGroup(group) { if (_bomAttrsOn()) BomAttrs.setGroup(group); }
+/* {attrs: the filled fields, or null to leave the BOM's values as they are}; false when a typed value is not allowed (the field is marked) */
+function _bomAttrsRead() {
+  var r = _bomAttrsOn() ? BomAttrs.read() : null;
+  if (r && r.bad) { _fieldBad(document.getElementById(r.bad.id), r.bad.message); return false; }
+  return { attrs: r ? r.attrs : null };
+}
+
 function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   var t = tmplId ? gBom(tmplId) : null;
   if (tmplId && !t) { toast('That BOM is not in the list any more. Reload the page.', 'warning'); return; }
@@ -1442,9 +1454,10 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   openDlg(t ? 'Edit BOM: ' + t.n : 'New BOM',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +
       '<div class="mo-field-row"><span class="mo-field-lbl req">BOM name</span><div class="mo-field-val"><input id="bb-name" maxlength="120" value="' + (t ? Safe.esc(t.n) : '') + '" placeholder="BOM name"></div></div>' +
-      '<div class="mo-field-row"><span class="mo-field-lbl req">Group</span><div class="mo-field-val"><select id="bb-cat">' + groups.map(function (c) { return '<option' + (t && t.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="mo-field-row"><span class="mo-field-lbl req">Group</span><div class="mo-field-val"><select id="bb-cat" onchange="bomAttrsGroup(this.value)">' + groups.map(function (c) { return '<option' + (t && t.cat === c ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Specs</span><div class="mo-field-val"><input id="bb-specs" maxlength="300" value="' + (t ? Safe.esc(t.specs || '') : '') + '" placeholder="Specs"></div></div>' +
       '<div class="mo-field-row"><span class="mo-field-lbl">Tags</span><div class="mo-field-val"><input id="bb-tags" value="' + (t && t.tags ? Safe.esc(t.tags.join(',')) : '') + '" placeholder="Comma separated"></div></div>' + _bomImgField() + '</div>' +
+      _bomAttrsField(t, t && t.cat ? t.cat : groups[0]) +
       '<div id="bb-table-wrap" class="bb-wrap"><table class="bb-table">' +
         '<thead><tr><th scope="col" style="width:22px">#</th><th scope="col">Product</th><th scope="col" style="width:210px">Brand</th><th scope="col" class="tx-c" style="width:112px">Qty</th><th scope="col" class="tx-r" style="width:136px" title="Blank = Product Manager. A rate typed here is FIXED: it ignores later Product Manager changes.">Rate ₹</th><th scope="col" class="tx-r" style="width:90px">Total</th><th scope="col" style="width:30px"><span class="sr-only">Remove</span></th></tr></thead>' +
         '<tbody id="bb-tbody"></tbody><tfoot><tr><td colspan="5" class="bb-foot-l">Total</td><td class="bb-foot-v" id="bb-total">₹0</td><td></td></tr></tfoot></table></div></div>',
@@ -1461,6 +1474,7 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   if (SU.nameExists(DB.boms, name, t ? t.id : null)) { _fieldBad(bbf, 'A BOM named ' + SU.qt(name) + ' already exists.'); return; }
   if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, { orig: t }, saveBomTemplate)) return;
   if (_tmplImg && _tmplImg.busy) { toast('The image is still being prepared. Save again in a moment.', 'warning'); return; }
+  if (!_bomAttrsRead()) return;
   if (_tmplItems.some(_tmplRowEmpty)) { _tmplItems = _tmplItems.filter(function (it) { return !_tmplRowEmpty(it); }); renderBomBuilder(); }
   if (!_tmplItems.length) { toast('Add at least one component.', 'warning'); return; }
   var bad = [], unpriced = 0;
@@ -1474,6 +1488,8 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
   _saveBomTemplateGo(t, name);
 }
 function _saveBomTemplateGo(t, name) {
+  var read = _bomAttrsRead(); if (!read) return;
+  var attrs = read.attrs;
   var items = _tmplItems.map(function (it) {
     var o = { pid: it.pid, bid: it.bid, qty: +it.qty };
     if (it.customRate !== null && it.customRate !== undefined && it.customRate > 0) { o.rate = it.customRate; o.fixedRate = true; }   // only a typed rate is stored as an override
@@ -1483,14 +1499,14 @@ function _saveBomTemplateGo(t, name) {
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
   var img = _bomImagesOn() && _tmplImg && _tmplImg.changed && (_tmplImg.url || _tmplImg.orig) ? _tmplImg : null;      // null: the picture stays as it is
   if (_srv()) {
-    MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items, image: img ? (img.url ? { blob: img.blob } : { remove: true }) : null }).then(function (ok) {
+    MastersSrv.saveTemplate(t, { n: name, cat: cat, specs: specs, tags: tags, items: items, attrs: attrs || undefined, image: img ? (img.url ? { blob: img.blob } : { remove: true }) : null }).then(function (ok) {
       if (ok) { log((t ? 'Updated' : 'Created') + ' BOM: ' + name); closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name); }
     });
     return;
   }
-  var sv = t ? _saveFields(t, ['n', 'cat', 'specs', 'items', 'tags', 'img']) : null, fresh = null;
+  var sv = t ? _saveFields(t, ['n', 'cat', 'specs', 'items', 'tags', 'img', 'attrs']) : null, fresh = null;
   if (!t) { var taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; }); fresh = { id: SU.genId('t', taken), n: name, cat: cat, specs: specs, items: items, tags: tags, custom: true }; }
-  if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); if (img) (t || fresh).img = img.url; },
+  if (!commit(function () { if (t) { t.n = name; t.cat = cat; t.specs = specs; t.items = items; t.tags = tags; } else DB.boms.push(fresh); if (img) (t || fresh).img = img.url; if (attrs) (t || fresh).attrs = attrs; },
               function () { if (t) _restoreFields(t, sv); else DB.boms = DB.boms.filter(function (x) { return x !== fresh; }); }, 'the template')) return;   // dialog stays open
   log((t ? 'Updated' : 'Created') + ' BOM: ' + name);
   closeMo(); if (typeof _s1Open !== 'undefined') _s1Open.boms = true; go(typeof PAGE !== 'undefined' && PAGE === 'build' ? 'build' : 'masters'); toast((t ? 'Updated: ' : 'Created: ') + name);
@@ -1502,11 +1518,17 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
   if (!(bom.items || []).length) { toast('Add components first', 'warning'); return; }
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
+  var group = cats.indexOf(bom.cat) >= 0 ? bom.cat : 'Custom';
+  var from = bom.tmplId === null || bom.tmplId === undefined ? null : gBom(String(bom.tmplId));      /* a box that came from a BOM starts with that BOM's values */
+  var start = { n: bom.name, specs: bom.specs, tags: bom.tags, attrs: bom.attrs || (from && from.attrs) };
+  _tmplImg = { url: '', orig: '', blob: null, changed: false, busy: false, job: 0 };
   openDlg('Save BOM',
-    '<div style="display:flex;flex-direction:column;gap:11px"><div><label class="form-label" for="st-n">BOM name</label><input id="st-n" maxlength="120" value="' + Safe.esc(bom.name) + '" placeholder="BOM name"></div>' +
-    '<div class="gr2" style="gap:10px"><div><label class="form-label" for="st-cat">Group</label><select id="st-cat">' + cats.map(function (c) { return '<option' + (c === (cats.indexOf(bom.cat) >= 0 ? bom.cat : 'Custom') ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="form-label" for="st-sp">Technical specification</label><input id="st-sp" maxlength="300" value="' + Safe.esc(bom.specs || '') + '" placeholder="Technical specification"></div></div>' +
-    '<div><label class="form-label" for="st-tags">Tags</label><input id="st-tags" maxlength="300" value="' + Safe.esc((bom.tags || []).join(', ')) + '" placeholder="Comma separated"></div>' +
+    '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +      /* the same head as New / Edit BOM */
+      '<div class="mo-field-row"><label class="mo-field-lbl req" for="st-n">BOM name</label><div class="mo-field-val"><input id="st-n" maxlength="120" value="' + Safe.esc(bom.name) + '" placeholder="BOM name"></div></div>' +
+      '<div class="mo-field-row"><label class="mo-field-lbl req" for="st-cat">Group</label><div class="mo-field-val"><select id="st-cat" onchange="bomAttrsGroup(this.value)">' + cats.map(function (c) { return '<option' + (c === group ? ' selected' : '') + '>' + Safe.esc(c) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="mo-field-row"><label class="mo-field-lbl" for="st-sp">Technical specification</label><div class="mo-field-val"><input id="st-sp" maxlength="300" value="' + Safe.esc(bom.specs || '') + '" placeholder="Technical specification"></div></div>' +
+      '<div class="mo-field-row"><label class="mo-field-lbl" for="st-tags">Tags</label><div class="mo-field-val"><input id="st-tags" maxlength="300" value="' + Safe.esc((bom.tags || []).join(', ')) + '" placeholder="Comma separated"></div></div>' + _bomImgField() + '</div>' +
+    _bomAttrsField(start, group) +
     '<div class="m-sum">' + bom.items.length + ' components' + (_userCan('view_cost') ? ' · Cost: ₹' + Safe.esc(fmtm(cost)) : '') + '</div></div>',
     function okTmpl() {
       var name = document.getElementById('st-n').value.trim();
@@ -1514,17 +1536,23 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
       if (!name) { _fieldBad(stf, 'Type the BOM name.'); return; }
       if (SU.nameExists(DB.boms, name)) { _fieldBad(stf, 'A BOM named ' + SU.qt(name) + ' already exists. Choose another name.'); return; }
       if (typeof Similar !== 'undefined' && !Similar.allow('bom', name, {}, okTmpl)) return;
+      if (_tmplImg && _tmplImg.busy) { toast('The image is still being prepared. Save again in a moment.', 'warning'); return; }
+      var read = _bomAttrsRead(); if (!read) return;
+      var img = _bomImagesOn() && _tmplImg && _tmplImg.url ? _tmplImg : null;
       var cat = document.getElementById('st-cat').value;
       var groupsBefore = DB.bomGroups.slice(), taken = {}; DB.boms.forEach(function (b) { taken[b.id] = 1; });
       var rec = {
         id: SU.genId('t', taken), n: name, cat: cat, specs: document.getElementById('st-sp').value.trim(), custom: true, tags: _parseTags((document.getElementById('st-tags') || {}).value),
         items: bom.items.filter(function (i) { return i.pid && i.bid; }).map(tmplItemFromQuoteItem)   /* a hand-typed rate becomes a FIXED template rate; item markup (mr) and note are kept */
       };
-      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: rec.tags, items: rec.items, custom: true }).then(function (ok) { if (ok) { closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(DB.boms.filter(function (x) { return x.n === name; })[0]); } }); return; }
+      if (read.attrs) rec.attrs = read.attrs;
+      if (_srv()) { MastersSrv.saveTemplate(null, { n: name, cat: cat, specs: rec.specs, tags: rec.tags, items: rec.items, custom: true, attrs: rec.attrs, image: img ? { blob: img.blob } : null }).then(function (ok) { if (ok) { closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(DB.boms.filter(function (x) { return x.n === name; })[0]); } }); return; }
+      if (img) rec.img = img.url;
       if (!commit(function () { if (DB.bomGroups.indexOf(cat) < 0) DB.bomGroups.push(cat); DB.boms.push(rec); },
                   function () { DB.bomGroups = groupsBefore; DB.boms = DB.boms.filter(function (x) { return x !== rec; }); }, 'the template')) return;
       closeMo(); toast('BOM saved: ' + name); log('BOM saved: ' + name); if (done) done(rec);
-    }, { width: '480px', tall: false });
+    }, { width: '880px' });
+  _bomImgShow();
 }
 
 /* ── Changed BOM (owner 2026-12-16): a box that came from a BOM template and now differs in rows, product, brand or row quantity.
@@ -1606,7 +1634,7 @@ function _bomChangeApply(list, picks, next) {
 function _bomCreateFrom(c, done) {
   var name = c.bom.name, k = 2;
   while (SU.nameExists(DB.boms, name)) name = c.bom.name + ' ' + (k++);
-  saveBomAsTemplate({ name: name, cat: c.t.cat, specs: c.bom.specs || c.t.specs || '', tags: c.t.tags, items: c.bom.items }, function (rec) {
+  saveBomAsTemplate({ name: name, cat: c.t.cat, specs: c.bom.specs || c.t.specs || '', tags: c.t.tags, attrs: c.t.attrs, items: c.bom.items }, function (rec) {
     if (rec) c.boms.forEach(function (b) { b.tmplId = rec.id; if (b === c.bom || b.name === c.t.n) b.name = rec.n; b.specs = rec.specs || ''; bomMarkSeen(b); });
     done();
   });

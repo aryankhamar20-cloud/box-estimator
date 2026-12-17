@@ -152,6 +152,54 @@ t('the panel: ticks stay between draws, names are escaped, Clear only when somet
   assert.strictEqual(F.count(), 0);
 });
 
+/* the technical fields (t.attrs, docs/BOM_ATTRS_CONTRACT.md) */
+function filledBoms() {
+  var add = function (b, attrs) { return Object.assign({}, b, { attrs: attrs }); };
+  return [
+    add(BOMS[0], { 'in': '3', out: '3', vdc: '1100', amp: '16', prot: 'DC MCB', ip: 'IP66', kw: '5' }),
+    BOMS[1], BOMS[2], BOMS[3],
+    add(BOMS[4], { ph: '3', mcb: '40', ip: 'IP65' }),
+    BOMS[5], add(BOMS[6], {}), BOMS[7]
+  ];
+}
+function runFilled(sel) {
+  var list = filledBoms(), m = F.model({ all: list, products: DB.products, brands: DB.brands, cost: null, sel: sel });
+  m.shown = list.filter(m.match).map(function (b) { return b.id; });
+  m.keys = m.groups.map(function (g) { return g.key; });
+  m.opts = function (key) {
+    var g = m.groups.filter(function (x) { return x.key === key; })[0];
+    return g ? g.options.map(function (o) { return o.label + ':' + o.count; }) : null;
+  };
+  return m;
+}
+
+t('a filled field wins over the text; the other boxes still read the text', function () {
+  var m = runFilled(on(['type', 'DCDB']));
+  assert.deepStrictEqual(m.keys, ['type', 'io', 'v', 'a', 'prot', 'ip', 'kw', 'brand']);
+  assert.deepStrictEqual(m.opts('io'), ['2 In 2 Out:2', '3 In 3 Out:1']);
+  assert.deepStrictEqual(m.opts('v'), ['600 V:1', '1000 V:2', '1100 V:1']);
+  assert.deepStrictEqual(m.opts('a'), ['16 A:1']);
+  assert.deepStrictEqual(m.opts('prot'), ['DC MCB:1']);
+  assert.deepStrictEqual(m.opts('ip'), ['IP66:1']);
+  assert.deepStrictEqual(m.opts('kw'), ['5 kW:1']);
+  assert.deepStrictEqual(runFilled(on(['type', 'DCDB'], ['prot', 'DC MCB'], ['ip', 'IP66'])).shown, ['d11']);
+});
+
+t('AC: phase and ampere from the fields; new groups only for a ticked type that has them', function () {
+  var m = runFilled(on(['type', 'ACDB']));
+  assert.deepStrictEqual(m.keys, ['type', 'ph', 'a', 'ip', 'brand']);
+  assert.deepStrictEqual(m.opts('ph'), ['3 Phase:3']);
+  assert.deepStrictEqual(m.opts('a'), ['32 A:1', '40 A:1', '63 A:1']);
+  assert.deepStrictEqual(runFilled(on(['type', 'SMB'])).keys, ['type', 'io', 'v', 'brand']);
+  assert.deepStrictEqual(runFilled({}).keys, ['type', 'brand']);
+  assert.deepStrictEqual(runFilled(on(['type', 'DCDB'], ['type', 'SMB'], ['ip', 'IP66'])).shown, ['d11', 'smb']);
+});
+
+t('a field of another box kind is not read', function () {
+  var f = F.facts({ n: 'ACDB standard', cat: 'ACDB 3Ph', attrs: { vdc: '600', amp: '10', prot: 'Fuse' } }, {}, {});
+  assert.deepStrictEqual([f.v, f.a, f.prot], [[], [], []]);
+});
+
 t('index.html loads the script after the matcher and before app.js, the styles before entry-boxes.css', function () {
   var h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   var at = function (s) { var i = h.indexOf(s); assert.ok(i >= 0, s + ' missing'); return i; };

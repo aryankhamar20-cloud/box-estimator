@@ -146,15 +146,21 @@ Simple lists `units`, `product-categories`, `bom-groups` each have the four rout
 | GET | `prices` | cost | - | `[{brand_id,product_id,unit_cost,updated_at}]` | 403 for user | - |
 | GET | `sell-prices` | any | `?pricelist_id=` | `[{brand_id,product_id,sell_rate}]` (database computes: cost x (1 + default markup), pricelist first) | 400 | - |
 | PUT | `prices` | cost+mgr | `{cells:[{brand_id,product_id,unit_cost\|null}]}` (<= 1000; null clears) | `{saved,cleared}` | 400 duplicate cell; 409 unknown brand/product | db (every changed price: old and new) |
-| GET | `bom-templates` | any | - | `[{id,code,name,group_id,specs,tags,is_active,updated_at,items:[{id,line_no,product_id,brand_id,qty,rate_override?}]}]` (`rate_override` cost roles only) | - | - |
+| GET | `bom-templates` | any | - | `[{id,code,name,group_id,specs,tags,is_active,updated_at,attrs?,items:[{id,line_no,product_id,brand_id,qty,rate_override?}]}]` (`rate_override` cost roles only; `attrs` below) | - | - |
 | GET | `bom-templates/{id}` | any | - | one template | 404 | - |
-| POST | `bom-templates` | mgr | `{name,group_id?,specs?,tags?,is_active?,items:[{product_id,brand_id,qty,rate_override?}]}` | 201 `{id,updated_at}` | 400; 409 name | db |
+| POST | `bom-templates` | mgr | `{name,group_id?,specs?,tags?,is_active?,attrs?,items:[{product_id,brand_id,qty,rate_override?}]}` | 201 `{id,updated_at}` | 400; 409 name | db |
 | PUT | `bom-templates/{id}` | mgr | same + `expected_updated_at` (replaces the lines, one transaction) | `{id,updated_at}` | 409 stale | db |
 | DELETE | `bom-templates/{id}` | mgr | - | 204 (saved quotes keep their own copy) | 404 | api + db |
 | GET | `bom-images` | any | - | `[{id,v}]`: the templates that have a cover image (400 while migration 20261216100000 is not applied: the screens hide the field) | 400 | - |
 | GET | `bom-templates/{id}/image` | any | `?v=` | the picture (private, 1 day cache); `X-Estimator-Company` may be left out (an `<img>` sends none), if sent it must match | 404, 409 | - |
 | POST | `bom-templates/{id}/image` | mgr | multipart `file` (webp/jpg, <= 200 KB, <= 1000 px) + `expected_updated_at` (the template's) | 201 `{id,v,updated_at}`; the old file is removed | 400 type/size; 404; 409 | api (`upload_bom_image`) + db |
 | DELETE | `bom-templates/{id}/image` | mgr | `{expected_updated_at}` | `{id,updated_at}` | 404; 409 | api (`remove_bom_image`) + db |
+
+`attrs` (BOM technical fields, migration `20261217100000`, keys and values in `docs/BOM_ATTRS_CONTRACT.md`): an object of texts, only the filled keys.
+- GET: present (`{}` when empty); the key is absent while the migration is not applied.
+- POST / PUT: optional. Absent: empty on POST, unchanged on PUT. Present: replaces the whole object (`{}` clears). Unknown key or value: 400.
+- Migration not applied: a non-empty `attrs` is a 400 ("not available yet"), nothing is saved; empty or absent saves as before.
+- `GET export/bom-templates` (header part and JSON) and the company backup (`bom_templates`) carry `attrs`.
 
 ### 3.7 pricelists (`estimator_pricelists.php`)
 | Method | Path | Role | Request | Response | Errors | Audit |

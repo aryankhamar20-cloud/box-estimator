@@ -312,7 +312,7 @@ return function (Router $r): void {
     // ── BOM templates ────────────────────────────────────────────────────────
     $loadTemplates = static function (int $company, ?int $only): array {
         $f = ['company_id' => 'eq.' . $company];
-        $tf = $f + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at', 'order' => 'name.asc,id.asc'];
+        $tf = $f + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at,attrs', 'order' => 'name.asc,id.asc'];
         $itf = $f + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note', 'order' => 'template_id.asc,line_no.asc,id.asc'];
         if ($only !== null) { $tf['id'] = 'eq.' . $only; $itf['template_id'] = 'eq.' . $only; }
         $reads = ['t' => ['bom_templates', $tf], 'i' => ['bom_template_items', $itf]];
@@ -320,7 +320,13 @@ return function (Router $r): void {
             $cf = $f + ['select' => 'item_id,rate_override,fixed_rate,markup_pct', 'order' => 'item_id.asc'];
             $reads['c'] = ['bom_template_item_costs', $cf];
         }
-        $got = Supabase::selectManyAll($reads, Session::token());
+        try {
+            $got = Supabase::selectManyAll($reads, Session::token());
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'attrs')) { throw $e; }      // its SQL is not applied yet: no `attrs` key in the answer
+            $reads['t'][1]['select'] = 'id,code,name,group_id,specs,tags,is_active,updated_at';
+            $got = Supabase::selectManyAll($reads, Session::token());
+        }
         $over = [];
         foreach ($got['c'] ?? [] as $c) { $over[(int) $c['item_id']] = ['rate_override' => $c['rate_override'], 'fixed_rate' => $c['fixed_rate'] ?? false, 'markup_pct' => $c['markup_pct'] ?? null]; }
         $byT = [];
@@ -330,6 +336,7 @@ return function (Router $r): void {
                 if (isset($over[(int) $i['id']])) { $i += $over[(int) $i['id']]; }     // rate_override, fixed_rate, markup_pct: only ever non-empty for cost roles
                 return $i;
             }, $byT[(int) $t['id']] ?? []);
+            if (array_key_exists('attrs', $t)) { $t['attrs'] = (object) ($t['attrs'] ?? []); }      // {} stays an object in JSON
             return $t;
         }, $got['t']);
     };
@@ -344,8 +351,47 @@ return function (Router $r): void {
         $one === null ? Http::fail(404, 'No such template') : Http::json($one);
     });
 
-    $shape = static function (array $body): array {
-        V::only($body, ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items']);
+    // ── BOM technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md) ──
+    // A strict whitelist: only these keys, only these texts. Empty fields are not sent.
+    $attrChoices = [
+        'ip' => ['IP54', 'IP65', 'IP66', 'IP67'], 'mat' => ['ABS', 'Polycarbonate', 'Metal'],
+        'vdc' => ['600', '1000', '1100', '1500'], 'prot' => ['Fuse', 'DC MCB', 'DC Isolator'],
+        'amp' => ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'],
+        'dcspd' => ['Type 2', 'Type 1+2', 'None'], 'ph' => ['1', '3'],
+        'mcb' => ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'], 'poles' => ['DP', 'TPN', '4P'],
+        'rccb' => ['25', '40', '63', '80', '100', 'None'], 'rccbma' => ['30', '100', '300'], 'acspd' => ['Type 2', 'Type 1+2', 'None'],
+    ];
+    $attrs = static function (mixed $v) use ($attrChoices): array {
+        if (!is_array($v) || ($v !== [] && array_is_list($v))) {
+            throw new InvalidArgumentException('Technical fields must be an object');
+        }
+        $out = [];
+        foreach ($v as $key => $value) {
+            $ok = is_string($value) && match ((string) $key) {
+                'kw'        => preg_match('/^(0|[1-9]\d{0,4})(\.\d{1,2})?\z/', $value) === 1 && (float) $value > 0 && (float) $value <= 10000,
+                'in', 'out' => preg_match('/^([1-9]|[1-3]\d|4[0-8])\z/', $value) === 1,
+                default     => in_array($value, $attrChoices[(string) $key] ?? [], true),
+            };
+            if (!$ok) {
+                throw new InvalidArgumentException('Not a valid technical field: ' . mb_substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string) $key) ?? '', 0, 20));
+            }
+            $out[(string) $key] = $value;
+        }
+        return $out;
+    };
+    // Until the SQL is applied save_bom_template() would drop the fields without a word: refuse filled ones instead.
+    $attrsReady = static function (int $company, array $header): void {
+        if ((array) ($header['attrs'] ?? []) === []) { return; }
+        try {
+            Supabase::select('bom_templates', ['company_id' => 'eq.' . $company, 'select' => 'attrs', 'limit' => '1'], Session::token());
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'attrs')) { throw $e; }
+            throw new InvalidArgumentException('Technical fields are not available yet: the database update for them has not been applied. Ask an administrator.');
+        }
+    };
+
+    $shape = static function (array $body) use ($attrs): array {
+        V::only($body, ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items', 'attrs']);
         $tags = $body['tags'] ?? [];
         if (!is_array($tags) || !array_is_list($tags) || count($tags) > 20) {
             throw new InvalidArgumentException('Tags must be a list of at most 20');
@@ -358,6 +404,7 @@ return function (Router $r): void {
             'tags'      => array_map(static fn ($t) => V::name($t, 'Tag', 40), $tags),
             'is_active' => array_key_exists('is_active', $body) ? V::bool($body['is_active'], 'Active') : true,
         ];
+        if (array_key_exists('attrs', $body)) { $header['attrs'] = (object) $attrs($body['attrs']); }      // absent: unchanged
         $items = $body['items'] ?? null;
         if (!is_array($items) || !array_is_list($items) || count($items) > 500) {
             throw new InvalidArgumentException('A template needs a list of at most 500 lines');
@@ -387,24 +434,26 @@ return function (Router $r): void {
     };
 
     // POST bom-templates / PUT bom-templates/{id} {expected_updated_at, name, ..., items:[...]}. audit: db (header) + api
-    $r->post('bom-templates', function (array $params) use ($shape): void {
+    $r->post('bom-templates', function (array $params) use ($shape, $attrsReady): void {
         Guard::need('bom.edit');
         $company = Guard::requireWritableCompany();
         $body = Http::body();
         if (array_key_exists('expected_updated_at', $body)) { throw new InvalidArgumentException('Not allowed here: expected_updated_at'); }
         [$header, $items] = $shape($body);
+        $attrsReady($company, $header);
         $saved = Supabase::rpcJson('save_bom_template', ['p_company' => $company, 'p_id' => null, 'p_expected' => null,
             'p_header' => $header, 'p_items' => $items], Session::token());
         Audit::record('create', 'bom_templates', (int) ($saved['id'] ?? 0), ['name' => $header['name'], 'lines' => count($items)]);
         Http::json($saved, 201);
     });
-    $r->put('bom-templates/{id}', function (array $params) use ($shape): void {
+    $r->put('bom-templates/{id}', function (array $params) use ($shape, $attrsReady): void {
         Guard::need('bom.edit');
         $company = Guard::requireWritableCompany();
         $id = V::pathId($params, 'id', 'Template');
         $body = Http::body();
         $expected = V::stamp($body['expected_updated_at'] ?? null);
         [$header, $items] = $shape($body);
+        $attrsReady($company, $header);
         $saved = Supabase::rpcJson('save_bom_template', ['p_company' => $company, 'p_id' => $id, 'p_expected' => $expected,
             'p_header' => $header, 'p_items' => $items], Session::token());
         Audit::record('update', 'bom_templates', $id, ['name' => $header['name'], 'lines' => count($items)]);

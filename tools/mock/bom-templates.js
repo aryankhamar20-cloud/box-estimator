@@ -1,6 +1,7 @@
 'use strict';
 /* bom-templates plugin: GET bom-templates . GET bom-templates/{id} . POST bom-templates . PUT bom-templates/{id} (lock, replaces the lines) . DELETE bom-templates/{id}.
  * Cover image (one per template, migration 20261216100000): GET bom-images . GET/POST/DELETE bom-templates/{id}/image. Per company: bucket.bomImages[id] = {mime, data: Buffer, v}.
+ * Technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md): attrs = {key: text}, same whitelist as api/routes/masters.php; absent on PUT = unchanged.
  * A server without that SQL is simulated with POST /api/_mock/fail {"path":"bom-images","status":400}.
  * Per company: bucket['bom-templates'] = [{id, code, name, group_id, specs, tags:[...], is_active, updated_at, items:[{id, line_no, product_id, brand_id, qty, note, rate_override, fixed_rate, markup_pct}]}].
  * Cost side of a line (rate_override, fixed_rate, markup_pct) is sent to and accepted from admin / manager only (save_bom_template() and bom_template_item_costs in db/migrations/20261016110000):
@@ -46,6 +47,7 @@ module.exports.register = function register(api) {
   }
   function out(t, u) {
     var r = clone(t);
+    r.attrs = r.attrs || {};
     if (!canCost(u)) r.items.forEach(function (i) { delete i.rate_override; delete i.fixed_rate; delete i.markup_pct; });
     return r;
   }
@@ -60,7 +62,29 @@ module.exports.register = function register(api) {
     var u = needUser(c), t = byId(data(c)['bom-templates'], p.id); if (!t) throw notFound('No such template.'); return out(t, u);
   });
 
-  var HEAD_KEYS = ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items'];
+  var HEAD_KEYS = ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items', 'attrs'];
+  var ATTR_CHOICES = {
+    ip: ['IP54', 'IP65', 'IP66', 'IP67'], mat: ['ABS', 'Polycarbonate', 'Metal'],
+    vdc: ['600', '1000', '1100', '1500'], prot: ['Fuse', 'DC MCB', 'DC Isolator'],
+    amp: ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'],
+    dcspd: ['Type 2', 'Type 1+2', 'None'], ph: ['1', '3'],
+    mcb: ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'], poles: ['DP', 'TPN', '4P'],
+    rccb: ['25', '40', '63', '80', '100', 'None'], rccbma: ['30', '100', '300'], acspd: ['Type 2', 'Type 1+2', 'None']
+  };
+  function attrsOf(v) {
+    if (Array.isArray(v) && !v.length) return {};                       /* PHP cannot tell [] from {} */
+    if (!api.isObj(v)) throw bad('Technical fields must be an object', field('attrs', 'Not valid.'));
+    var out = {};
+    Object.keys(v).forEach(function (k) {
+      var x = v[k], ok = typeof x === 'string';
+      if (ok && k === 'kw') ok = /^(0|[1-9]\d{0,4})(\.\d{1,2})?$/.test(x) && Number(x) > 0 && Number(x) <= 10000;
+      else if (ok && (k === 'in' || k === 'out')) ok = /^([1-9]|[1-3]\d|4[0-8])$/.test(x);
+      else if (ok) ok = Object.prototype.hasOwnProperty.call(ATTR_CHOICES, k) && ATTR_CHOICES[k].indexOf(x) >= 0;
+      if (!ok) throw bad('Not a valid technical field: ' + String(k).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20), field('attrs', 'Not valid.'));
+      out[k] = x;
+    });
+    return out;
+  }
   var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'rate_override', 'fixed_rate', 'markup_pct'];
   function shape(c, u, b, self) {
     checkKeys(b, HEAD_KEYS);
@@ -95,12 +119,14 @@ module.exports.register = function register(api) {
     });
     var active = b.is_active === undefined ? true : b.is_active;
     if (typeof active !== 'boolean') throw bad('is_active must be true or false.');
-    return { code: code, name: name, group_id: group, specs: str(b.specs, 'specs', 300, false), tags: tags, is_active: active, items: items };
+    var t = { code: code, name: name, group_id: group, specs: str(b.specs, 'specs', 300, false), tags: tags, is_active: active, items: items };
+    if (b.attrs !== undefined) t.attrs = attrsOf(b.attrs);              /* absent: unchanged */
+    return t;
   }
   route('POST', 'bom-templates', function (c) {
     var u = needMgr(c);
     if (c.body && c.body.expected_updated_at !== undefined) throw bad('Not allowed here: expected_updated_at');
-    var t = shape(c, u, c.body, null); t.id = nextId(c, 'bom-templates'); t.updated_at = stampNow();
+    var t = shape(c, u, c.body, null); t.attrs = t.attrs || {}; t.id = nextId(c, 'bom-templates'); t.updated_at = stampNow();
     data(c)['bom-templates'].push(t);
     api.audit(c, 'create', 'bom_templates', t.id, { name: t.name, lines: t.items.length });
     return { _status: 201, body: { id: t.id, updated_at: t.updated_at } };

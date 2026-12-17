@@ -215,8 +215,8 @@ final class Export
                     'lines' => ['path' => ['prices'], 'needsCost' => true, 'cols' => [
                         ['pricelist', 0, 'name', 'text'], ['brand', 1, 'brand', 'text'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['unit_cost', 1, 'cost.unit_cost', 'money']]]];
             case 'bom-templates':
-                return ['table' => 'bom_templates', 'order' => 'id.asc', 'cols' => ['id' => 'int', 'code' => 'text', 'name' => 'text', 'group_id' => 'int', 'group' => 'text', 'specs' => 'text', 'tags' => 'list', 'is_active' => 'bool'] + $stamps,
-                    'virtual' => ['group'], 'names' => [['group_id', 'bom_groups', 'name', 'group']],
+                return ['table' => 'bom_templates', 'order' => 'id.asc', 'cols' => ['id' => 'int', 'code' => 'text', 'name' => 'text', 'group_id' => 'int', 'group' => 'text', 'specs' => 'text', 'tags' => 'list', 'is_active' => 'bool', 'attrs' => 'json'] + $stamps,
+                    'virtual' => ['group'], 'optional' => ['attrs'],      // attrs: absent until its SQL (20261217100000) is applied 'names' => [['group_id', 'bom_groups', 'name', 'group']],
                     'children' => ['items' => [
                         'table' => 'bom_template_items', 'fk' => 'template_id', 'order' => 'line_no.asc,id.asc',
                         'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'product' => 'text', 'size' => 'text', 'brand_id' => 'int', 'brand' => 'text', 'qty' => 'qty', 'note' => 'text'], 'virtual' => ['product', 'size', 'brand'],
@@ -338,7 +338,16 @@ final class Export
         for ($n = 0; $n < 100000; $n++) {
             $filters = ['select' => $select, 'company_id' => 'eq.' . $company, 'order' => 'id.asc', 'limit' => (string) $size] + $extra;
             if ($last !== null) { $filters['id'] = 'gt.' . $last; }
-            $rows = Supabase::select($spec['table'], $filters, $token);
+            try {
+                $rows = Supabase::select($spec['table'], $filters, $token);
+            } catch (DatabaseError $e) {
+                // a column of a database update that is not applied yet: read once more without it
+                $gone = array_values(array_filter($spec['optional'] ?? [], static fn (string $c): bool => str_contains(',' . $select . ',', ',' . $c . ',') && Supabase::isMissing($e, $c)));
+                if ($gone === []) { throw $e; }
+                $select = implode(',', array_diff(explode(',', $select), $gone));
+                $filters['select'] = $select;
+                $rows = Supabase::select($spec['table'], $filters, $token);
+            }
             if ($rows === []) { return; }
             $seen += count($rows);
             if ($seen > self::MAX_ROWS) {

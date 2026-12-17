@@ -1,13 +1,18 @@
 /* BomFilters: the side filters beside the BOM cards on New Quote, step 1.
-   Type comes from the BOM group; in/out, voltage, phase and ampere are read from the BOM name, specs and tags, and from
-   its products only when the box itself does not say, with the same text rules as the search (js/search-match.js).
+   Type comes from the BOM group. Every other value is the BOM's filled field (t.attrs) first; without it, in/out, voltage,
+   phase and ampere are read from the BOM name, specs and tags, and from its products only when the box itself does not say,
+   with the same text rules as the search (js/search-match.js).
+   Protection type, IP rating, capacity and a DC box's ampere are offered once a box of the ticked type has the field filled.
    OR inside a group, AND between groups. A type-only group (voltage, ampere...) narrows only the types it belongs to. */
 (function (root) {
   'use strict';
   var SM = typeof module !== 'undefined' && module.exports ? require('./search-match.js') : root.SearchMatch;
 
-  var TITLES = { type: 'Type', io: 'In / Out', v: 'Voltage', ph: 'Phase', a: 'Ampere', brand: 'Brand', price: 'Price (cost)' };
-  var SPECIFIC = ['io', 'v', 'ph', 'a'];
+  var TITLES = { type: 'Type', io: 'In / Out', v: 'Voltage', ph: 'Phase', a: 'Ampere', prot: 'Protection type', ip: 'IP rating',
+    kw: 'Capacity (kW)', brand: 'Brand', price: 'Price (cost)' };
+  var READ = ['io', 'v', 'ph', 'a'];                   /* offered by the box type, as written anywhere */
+  var SPECIFIC = READ.concat(['prot', 'ip', 'kw']);    /* every group that belongs to a type */
+  var PROT = ['Fuse', 'DC MCB', 'DC Isolator'], PROT_WORD = { 'Fuse': 'fuse', 'DC MCB': 'mcb', 'DC Isolator': 'isolator' };
   var KEYS = ['type'].concat(SPECIFIC, ['brand', 'price']);
   var PRICES = [
     { value: 'p1', to: 2500, label: 'Under ₹2,500' },
@@ -32,7 +37,7 @@
   function rates(text) {
     var out = {};
     String(text).split(' ').forEach(function (w) {
-      var m = /^(\d+(?:\.\d+)?)(ph|in|out|ch|v|a)$/.exec(w);
+      var m = /^(\d+(?:\.\d+)?)(ph|in|out|ch|kw|v|a)$/.exec(w);
       if (m) (out[m[2]] || (out[m[2]] = [])).push(String(parseFloat(m[1])));
     });
     Object.keys(out).forEach(function (k) { out[k] = uniq(out[k]).sort(num); });
@@ -47,7 +52,9 @@
     return out;
   }
   function facts(t, products, brands) {
-    var own = rates([t.n, t.cat, t.specs, (t.tags || []).join(' ')].map(SM.norm).join(' '));
+    var text = [t.n, t.cat, t.specs, (t.tags || []).join(' ')].map(SM.norm).join(' '), own = rates(text);
+    var at = SM.attrs(t), dc = SM.boxKind(t.cat) === 'dc';
+    var filled = function (v, read) { return v ? [String(parseFloat(v))] : read; };
     var parts = [], names = [];
     (t.items || []).forEach(function (it) {
       var p = products['_' + it.pid] || {}, b = brands['_' + it.bid] || {};
@@ -55,9 +62,15 @@
       if (b.n) names.push(b.n);
     });
     var inner = rates(parts.join(' '));
+    var io = { 'in': filled(at['in'], own['in']), out: filled(at.out, own.out), ch: own.ch };
+    if (at.out && !io['in']) io['in'] = own.ch;
+    var words = ' ' + text + ' ', ip = / ip(54|65|66|67) /.exec(words), amp = at.amp || at.mcb;
+    var prot = dc ? PROT.filter(function (p) { return words.indexOf(' ' + PROT_WORD[p] + ' ') >= 0; }) : [];
     return {
-      type: typeOf(t.cat), io: inOut(own), v: own.v || inner.v || [], ph: own.ph || inner.ph || [], a: own.a || inner.a || [],
-      brand: uniq(names), price: []
+      type: typeOf(t.cat), io: inOut(io), v: filled(at.vdc, own.v || inner.v || []), ph: filled(at.ph, own.ph || inner.ph || []),
+      a: filled(amp, own.a || inner.a || []), prot: at.prot ? [at.prot] : prot, ip: at.ip ? [at.ip] : ip ? ['IP' + ip[1]] : [],
+      kw: filled(at.kw, own.kw || []), brand: uniq(names), price: [],
+      stated: { a: !!amp, prot: !!at.prot, ip: !!at.ip, kw: !!at.kw }   /* filled fields: what may add a group */
     };
   }
   function priceOf(cost) {
@@ -67,17 +80,24 @@
 
   /* ── which filters belong to a type ───────────────────────────── */
   function relevant(type, all) {
+    var read = readFor(type, all);
+    return SPECIFIC.filter(function (k) {
+      return read.indexOf(k) >= 0 || all.some(function (f) { return f.type === type && !!(f.stated && f.stated[k]); });
+    });
+  }
+  function readFor(type, all) {
     var t = String(type).toLowerCase(), ac = /acdb|\bac\b|\blt\b|isolator|changeover/.test(t);
     if (ac && /combiner/.test(t)) return ['io', 'ph', 'a'];
     if (/dcdb|\bdc\b|smb|ajb|string|combiner/.test(t)) return ['io', 'v'];
     if (ac) return ['ph', 'a'];
-    return SPECIFIC.filter(function (k) { return all.some(function (f) { return f.type === type && f[k].length; }); });   /* an unknown group: what its boxes state */
+    return READ.filter(function (k) { return all.some(function (f) { return f.type === type && f[k].length; }); });   /* an unknown group: what its boxes state */
   }
 
   function label(key, value) {
     if (key === 'v') return value + ' V';
     if (key === 'a') return value + ' A';
     if (key === 'ph') return value + ' Phase';
+    if (key === 'kw') return value + ' kW';
     if (key === 'price') return PRICES.filter(function (p) { return p.value === value; })[0].label;
     if (key === 'io') {
       if (value.charAt(0) === 'c') return value.slice(1) + ' Strings';
@@ -89,7 +109,8 @@
   function order(key, values) {
     if (key === 'type') return values;
     if (key === 'brand') return values.sort(function (a, b) { return a.localeCompare(b); });
-    if (key === 'price') return values.sort();
+    if (key === 'price' || key === 'ip') return values.sort();
+    if (key === 'prot') return values.sort(function (a, b) { return PROT.indexOf(a) - PROT.indexOf(b); });
     if (key === 'io') {
       var rank = function (v) { var x = v.replace(/^c/, '').split('x'); return (v.charAt(0) === 'c' ? 1e6 : 0) + (parseFloat(x[0]) || 0) * 1000 + (parseFloat(x[1]) || 0); };
       return values.sort(function (a, b) { return rank(a) - rank(b); });

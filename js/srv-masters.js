@@ -108,6 +108,7 @@
       if (i.note) it.note = i.note;
       return it;
     });
+    if (isObj(row.attrs)) o.attrs = Object.assign({}, row.attrs); else delete o.attrs;
     o._v = row.updated_at; o._active = row.is_active !== false; o._code = row.code || '';
     return o;
   }
@@ -142,6 +143,7 @@
   MS.hasModels = function () { return ST.hasModels === true; };
   MS.hasKits = function () { return ST.hasKits === true; };
   MS.hasImages = function () { return ST.hasImages === true; };
+  MS.hasAttrs = function () { return ST.hasAttrs === true; };      /* technical fields of a BOM */
   /* same origin, served by the API; the version changes with every new picture, so the browser may cache it */
   function imageUrl(id, v) { return Store.apiBase + '/bom-templates/' + encodeURIComponent(id) + '/image?v=' + encodeURIComponent(v); }
   /* change = {blob} (set or replace) or {remove: true}; the template's lock stamp moves with it */
@@ -433,6 +435,8 @@
       d.images.forEach(function (r) { withImage[sid(r.id)] = r.v; });
       DB.boms.forEach(function (b) { if (withImage[b.id]) b.img = imageUrl(b.id, withImage[b.id]); });
     }
+    /* the key is missing on every template while the database update is not applied; with no template yet it cannot be told, so the fields show */
+    ST.hasAttrs = !d.tpls.length || d.tpls.some(function (r) { return isObj(r.attrs); });
     ST.hasKits = Array.isArray(d.kits);
     DB.kits = ST.hasKits ? d.kits.map(function (r) { return Object.assign({}, r, { _v: r.updated_at }); }) : [];
     ST.hasModels = Array.isArray(d.models);
@@ -701,7 +705,7 @@
   /* ── BOM templates ──────────────────────────────────────────────── */
   function templateBody(v) {
     var grp = v.cat ? byNameCI(ST.groups, v.cat) : null, cost = costRole();
-    return {
+    var body = {
       name: v.n, group_id: grp ? nid(grp.id) : null, specs: v.specs || '', tags: (v.tags || []).slice(), is_active: v._active !== false,
       items: (v.items || []).map(function (it) {
         var o = { product_id: nid(it.pid), brand_id: nid(it.bid), qty: Math.round((+it.qty || 0) * 1000) / 1000 };
@@ -713,6 +717,9 @@
         return o;
       })
     };
+    /* absent: the server keeps what it has (PUT) or stores none (POST) */
+    if (v.attrs !== undefined && ST.hasAttrs !== false) body.attrs = Object.assign({}, v.attrs);
+    return body;
   }
   MS.templateBody = templateBody;
   /* create (t = null) or replace (PUT with the lock) one template. Resolves the cache record or throws. v = {n, cat, specs, tags, items, _active?} */
@@ -724,6 +731,7 @@
     return Store.save('bomTemplates', payload, { quiet: true }).then(function (r) {
       rec.id = sid(r.id !== undefined ? r.id : (t && t.id)); rec._v = r.updated_at;
       rec.n = v.n; rec.cat = v.cat || ''; rec.specs = v.specs || ''; rec.tags = (v.tags || []).slice(); rec.items = v.items; rec.custom = t ? t.custom : !!v.custom; rec._active = body.is_active;
+      if (body.attrs) rec.attrs = body.attrs;
       return rec;
     });
   };
