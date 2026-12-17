@@ -1055,14 +1055,21 @@ function _bomVals(t) {
     var v = own && own.indexOf(f.key) < 0 ? '' : String(a[f.key] || '').trim();
     out[f.key] = !v ? [] : f.type === 'multi' ? v.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [v];
   });
+  /* '|' separates the ticked filters in one string (_fl): a value that holds one travels as a private character */
+  Object.keys(out).forEach(function (k) { out[k] = out[k].map(function (x) { return x.replace(/\|/g, '\uE000'); }); });
   return out;
 }
 function _bomFltSel() {
   var sel = {};
+  if (DB.boms.length) {                             /* a field that was hidden or left the filters takes its ticks with it */
+    var live = _bomFltDefs().map(function (f) { return f.key; }).concat('cat', 'hidden');
+    _bomAttrFilter = _fl(_bomAttrFilter).filter(function (x) { return live.indexOf(x.slice(0, x.indexOf('='))) >= 0; }).join('|');
+  }
   _fl(_bomAttrFilter).forEach(function (x) { var i = x.indexOf('='); if (i > 0) (sel[x.slice(0, i)] || (sel[x.slice(0, i)] = [])).push(x.slice(i + 1)); });
   return sel;
 }
 function _bomFltText(key, v, f) {
+  v = String(v).replace(/\uE000/g, '|');
   if (key === 'hidden') return 'Hidden';
   if (!f) return v;
   if (f.type === 'tick') return f.label;
@@ -1285,9 +1292,13 @@ function bomGroupRename(el) { if (!_need('edit_masters')) return;
   if (DB.bomGroups.some(function (x, j) { return j !== i && x.toLowerCase() === n.toLowerCase(); })) { toast('Group ' + SU.qt(n) + ' already exists.', 'warning'); el.value = old; _groupState('Not saved'); return; }
   if (typeof Similar !== 'undefined' && Similar.blocks('group', n, { orig: old })) { el.value = old; _groupState('Not saved'); return; }
   _groupState('Saving…');
-  if (_srv()) { MastersSrv.renameListItem('group', old, n, el).then(function (ok) { if (ok) { openBomGroupManager(); if (PAGE === 'masters') go('masters'); } _groupState(ok ? 'Saved' : 'Not saved'); }); return; }
+  /* specification fields that are only for this group follow its new name (js/spec-master.js keeps the list) */
+  var specs = Array.isArray(DB.specFields) && DB.specFields.some(function (f) { return (f.applies || []).indexOf(old) >= 0; }) ? DB.specFields : null;
+  var renamed = specs && specs.map(function (f) { return Object.assign({}, f, { applies: (f.applies || []).map(function (a) { return a === old ? n : a; }) }); });
+  if (_srv()) { MastersSrv.renameListItem('group', old, n, el).then(function (ok) { if (ok && renamed) MastersSrv.saveSpecs(renamed); if (ok) { openBomGroupManager(); if (PAGE === 'masters') go('masters'); } _groupState(ok ? 'Saved' : 'Not saved'); }); return; }
   var before = DB.bomGroups.slice(), moved = DB.boms.filter(function (b) { return b.cat === old; });
-  if (!commit(function () { DB.bomGroups[i] = n; moved.forEach(function (b) { b.cat = n; }); }, function () { DB.bomGroups = before; moved.forEach(function (b) { b.cat = old; }); }, 'the rename')) { el.value = old; _groupState('Not saved'); return; }
+  if (!commit(function () { DB.bomGroups[i] = n; moved.forEach(function (b) { b.cat = n; }); if (renamed) DB.specFields = renamed; }, function () { DB.bomGroups = before; moved.forEach(function (b) { b.cat = old; }); if (specs) DB.specFields = specs; }, 'the rename')) { el.value = old; _groupState('Not saved'); return; }
+  if (renamed && typeof specApply === 'function') specApply();
   openBomGroupManager(); if (PAGE === 'masters') go('masters');
   _groupState('Saved');
 }

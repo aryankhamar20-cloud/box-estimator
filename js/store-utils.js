@@ -888,6 +888,12 @@
       }
       return { v: out };
     },
+    /* the technical fields of a BOM (docs/SPEC_MASTER_CONTRACT.md): texts only; a restore must keep them */
+    attrs: function (v) {
+      var out = {};
+      if (isObj(v)) Object.keys(v).slice(0, 60).forEach(function (k) { if (/^[a-z0-9_]{1,30}$/.test(k) && typeof v[k] === 'string' && v[k]) out[k] = v[k].slice(0, 80); });
+      return { v: out };
+    },
     items: function (v) {
       if (!Array.isArray(v) || v.length > 2000) return null;
       var out = [];
@@ -916,7 +922,7 @@
   var SCHEMAS = {
     brands: { label: 'brand', fields: { id: ['id', 1], n: ['str', 1, { max: 120 }], cat: ['str', 0, { max: 40 }], on: ['flag'], note: ['str', 0, { max: 300 }], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     products: { label: 'product', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], spec: ['str', 0, { max: 300 }], size: ['str', 0, { max: 100 }], unit: ['str', 0, { max: 20 }], on: ['flag'], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
-    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], img: ['any'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
+    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], img: ['any'], attrs: ['attrs'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
