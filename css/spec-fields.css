@@ -19,8 +19,8 @@
   div.ba-sum :is(.ba-s-input, .ba-s-output, .ba-s-input-prot, .ba-s-output-prot) .ba-grid { grid-template-columns: minmax(0, 1fr); }
 }
 /* tick and tick-many: a box like the other fields */
-.ba-wrap .ba-f .ba-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; box-sizing: border-box; min-height: 36px; padding: 2px 10px; background: #fff; border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
-.ba-wrap .ba-box .ba-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; margin: 0; font-size: 14px; cursor: pointer; }
+.ba-wrap .ba-f .ba-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; min-height: 36px; padding: 2px 10px; background: #fff; border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
+.ba-wrap .ba-box .ba-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; margin: 0; padding: 0; font-size: 14px; cursor: pointer; }
 .ba-wrap .ba-f .ba-box input[type=checkbox] { width: 16px; min-width: 16px; height: 16px; flex: 0 0 auto; margin: 0; }
 /* details popup: the section name beside its values, so only filled lines take room */
 div.ba-sum.ba-sum { gap: 0; }
@@ -35,6 +35,7 @@ div.ba-sum.ba-sum { gap: 0; }
 #mo .mo-bx.sm-pop { display: flex; flex-direction: column; width: 100%; height: calc(100dvh - 48px); }
 #mo .sm-pop .mo-h { display: flex; align-items: center; gap: 12px; }
 #mo .sm-pop #mo-b { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+#mo .mo-bx.sm-pop.sm-editing { height: auto; max-height: calc(100dvh - 48px); }
 #mo .sm-pop.sm-editing #mo-b { display: block; overflow: auto; }
 .sm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .sm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -44,23 +45,29 @@ div.ba-sum.ba-sum { gap: 0; }
 #mo input.sm-search { width: 260px; }
 .sm-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--odoo-border-color); border-radius: var(--odoo-radius); }
 .sm-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
-.sm-table col.sm-c1 { width: 21%; } .sm-table col.sm-c2 { width: 19%; } .sm-table col.sm-ct { width: 58px; } .sm-table col.sm-ct:nth-child(4) { width: 84px; } .sm-table col.sm-ca { width: 216px; }
+.sm-table col.sm-c1 { width: 22%; } .sm-table col.sm-c3 { width: 22%; } .sm-table col.sm-ct { width: 58px; } .sm-table col.sm-ct:nth-child(4) { width: 84px; } .sm-table col.sm-ca { width: 216px; }
 .sm-table th, .sm-table td { padding: 2px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--odoo-border-color); }
 .sm-table thead th { position: sticky; top: 0; z-index: 1; height: 36px; background: #fff; font-weight: 600; white-space: nowrap; }
 #mo .sm-table tbody tr.sm-sec th { height: 32px; background: var(--odoo-gray-100); color: var(--odoo-body-color); font-size: 14px; font-weight: 700; }
+/* the section stays under the column titles while its fields scroll */
+#mo .sm-table tbody tr.sm-sec th { position: sticky; top: 36px; z-index: 1; }
+.sm-row :is(button, input) { scroll-margin-top: 72px; }
 .sm-table .sm-tk { padding-left: 0; padding-right: 0; text-align: center; }
 .sm-tk label { display: flex; justify-content: center; align-items: center; min-height: 30px; margin: 0; cursor: pointer; }
 #mo .sm-tk input[type=checkbox] { width: 18px; min-width: 18px; height: 18px; margin: 0; }
-.sm-cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sm-nm { overflow-wrap: anywhere; }
+.sm-wr, .sm-nm { overflow-wrap: anywhere; }
 .sm-nm .sm-tag, .sm-nm .badge { display: inline-block; margin-left: 8px; }
 .sm-tag { font-size: 12px; color: var(--odoo-gray-600); }
 .sm-off td:nth-child(-n+3) { color: var(--odoo-gray-600); }
 .sm-table td.sm-ac { white-space: nowrap; text-align: right; }
 .sm-ac .btn + .btn { margin-left: 4px; }
+/* an arrow that cannot move is faint, not a grey block that reads as pressed */
+#mo .sm-ac .btn:disabled { background: transparent; border-color: transparent; opacity: .3; }
 .sm-table td.sm-none { padding: 24px; text-align: center; }
-.sm-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.sm-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
 .sm-form .sm-full { grid-column: 1 / -1; }
+.sm-form .sm-vals { grid-column: span 2; }
+.sm-vals .sm-boxed { max-height: 132px; overflow: auto; }
 #mo #mo-b .sm-form :is(input[type=text], select, textarea) { width: 100%; max-width: none; box-sizing: border-box; }
 .sm-form .form-label { display: block; }
 .sm-boxed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 36px; padding: 2px 10px; border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }

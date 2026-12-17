@@ -327,8 +327,12 @@
   function slug(s) { return s.toLowerCase().replace(/ protection$/, '-prot').replace(/ .*/, ''); }
   function summaryHtml(attrs, group, missing) {
     var list = summary(attrs, group, missing);
+    var filled = function (s) { return list.some(function (x) { return x.section === s; }); };
+    /* one side without a value: its cell is still drawn, so the lines run across both columns */
+    var other = { Input: 'Output', Output: 'Input', 'Input protection': 'Output protection', 'Output protection': 'Input protection' };
     return list.length ? '<div class="ba-sum">' + SECTIONS.map(function (s) {
       var part = list.filter(function (x) { return x.section === s; });
+      if (!part.length && other[s] && filled(other[s])) return '<div class="ba-grp ba-s-' + slug(s) + '" aria-hidden="true"></div>';
       return part.length ? '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div><dl class="ba-grid">' + part.map(function (x) {
         return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : '') + '>' + esc(x.value) + '</dd></div>';
       }).join('') + '</dl></div>' : '';
