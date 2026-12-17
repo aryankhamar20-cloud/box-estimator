@@ -88,9 +88,10 @@ t('screen: list, opened lines and product lookup are inert with hostile names an
   var env = makeScreen();
   env.run('blOpen()');
   var list = env.run('BomLib.page()');
-  env.run('blToggle(0)');
-  var open = env.run('BomLib.page()');
-  assert.ok(open.indexOf('bl-sub') >= 0 && open.indexOf('Cable') >= 0);
+  env.run('var __pop = ""; openDlg = function (title, body) { __pop = body; }; blToggle(0)');
+  var open = env.run('__pop');
+  assert.ok(open.indexOf('bl-sub') >= 0 && open.indexOf('Cable') >= 0, 'the lines open in a popup');
+  assert.ok(env.run('BomLib.page()').indexOf('bom-subrow') < 0, 'nothing drops down in the list');
   env.run("blView('product')");
   var pick = env.run('BomLib.page()');
   env.run("blProduct('p1')");

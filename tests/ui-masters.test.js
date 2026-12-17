@@ -259,13 +259,14 @@ t('Price Matrix cells: Indian grouping on screen, plain numbers stored, 72px min
   assert.ok(/pm-wrap/.test(h), 'scroll-hint shadows (pm-wrap)');
 });
 
-t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM rows are buttons with aria-expanded', function () {
+t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM rows open their details in a popup', function () {
   seed();
   var c = run('rCustomers()'); assert.ok(/<tr data-id="c1" tabindex="0" role="link"[^>]*onclick="openEditCustomer\(this\.dataset\.id\)"/.test(c));
   assert.strictEqual(count(/class="o_kpi[^"]*" tabindex="0" role="link"/g, c), 4);
   assert.ok(!/<tr[^>]*onclick[^>]*>/.test(run('rMasters()').replace(/<tr class="bom-row"[^>]*>/g, '')) , 'no other clickable rows without keyboard support');
   run("mTab = 'boms'"); var b = run('rMasters()');
-  assert.ok(/<button type="button" class="bom-chev-btn" id="btr-tg-0" aria-expanded="false" aria-controls="btr-sub-0"/.test(b), 'the open/close control is a real button');
+  assert.ok(/<button type="button" class="bm-open" aria-haspopup="dialog" aria-label="Details of /.test(b), 'the details control is a real button');
+  assert.ok(b.indexOf('bom-subrow') < 0, 'no drop-down rows under a BOM');
   assert.ok(!/<tr class="bom-row"[^>]*role="button"/.test(b), 'the row is not a button: it holds a checkbox and buttons');
   var sh = read('js/shell.js'); assert.ok(/getAttribute\('tabindex'\) !== '0' \|\| !t\.hasAttribute\('onclick'\)/.test(sh), 'shell.js has the delegated Enter / Space handler');
 });

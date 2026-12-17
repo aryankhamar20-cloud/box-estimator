@@ -5,7 +5,7 @@
 var BomLib = (function () {
   'use strict';
   var PAGE_ROWS = 100;
-  var st = { open: false, view: 'all', q: '', pid: '', pq: '', limit: PAGE_ROWS, open_: {}, shown: [], key: null, data: null, loading: false, error: '' };
+  var st = { open: false, view: 'all', q: '', pid: '', pq: '', limit: PAGE_ROWS, shown: [], key: null, data: null, loading: false, error: '' };
 
   function allowed() { return typeof _userCan === 'function' && _userCan('edit_masters') && _userCan('view_cost'); }
   function server() { return typeof Store !== 'undefined' && !!Store && Store.mode === 'server'; }
@@ -160,19 +160,17 @@ var BomLib = (function () {
     st.shown = list;
     if (!list.length) return '<div class="empty o_card"><div class="fw6">' + (groups.length ? 'No matching BOMs' : 'No BOMs yet') + '</div></div>';
     var rows = list.slice(0, st.limit).map(function (g, i) {
-      var m = match(g.lines, DB.boms), open = !!st.open_[g.key];
-      return '<tr class="bom-row" id="bl-row-' + Safe.num(i) + '" tabindex="0" role="button" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="bl-sub-' + Safe.num(i) + '" onclick="' + Safe.call('blToggle', i) + '">' +
-        '<td class="bl-ch"><span class="bom-chev" aria-hidden="true"></span></td>' +
+      var m = match(g.lines, DB.boms);
+      return '<tr class="bom-row" id="bl-row-' + Safe.num(i) + '" tabindex="0" role="button" aria-haspopup="dialog" onclick="' + Safe.call('blToggle', i) + '">' +
         '<td class="bl-nm fw7 tx-sm">' + Safe.esc(namesShort(g)) + '</td>' +
         '<td class="bl-ln tx-c"><span class="only-phone-i">Lines&nbsp;</span>' + g.lines.length + '</td>' +
         '<td class="bl-tm tx-c"><span class="only-phone-i">Used&nbsp;</span>' + g.times + '</td>' +
         '<td class="bl-dt"><span class="only-phone-i">Last&nbsp;</span>' + Safe.esc(day(g.last)) + '</td>' +
         '<td class="bl-tp"><span class="only-phone-i">Saved BOM&nbsp;</span>' + badge(g, m) + '</td>' +
-        '<td class="bl-ac" onclick="event.stopPropagation()">' + (g.templates.length ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="' + Safe.call('blSave', i) + '">Save BOM</button>') + '</td></tr>' +
-        '<tr class="bom-subrow' + (open ? ' open' : '') + '" id="bl-sub-' + Safe.num(i) + '"><td colspan="7">' + (open ? linesHtml(g) : '') + '</td></tr>';
+        '<td class="bl-ac" onclick="event.stopPropagation()">' + (g.templates.length ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="' + Safe.call('blSave', i) + '">Save BOM</button>') + '</td></tr>';
     }).join('');
     return '<div class="tx-sm tx-m mb2">' + list.length + (list.length !== groups.length ? ' of ' + groups.length : '') + (list.length === 1 && groups.length === 1 ? ' BOM' : ' BOMs') + '</div>' +
-      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomlib"><thead><tr><th scope="col" class="bl-ch"><span class="sr-only">Expand</span></th><th scope="col">BOM name</th><th scope="col" class="tx-c">Lines</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Saved BOM</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov">' + rows + '</tbody></table></div>' +
+      '<div class="o_card o_card_flush"><table class="o_list_table cards m-bomlib"><thead><tr><th scope="col">BOM name</th><th scope="col" class="tx-c">Lines</th><th scope="col" class="tx-c">Times used</th><th scope="col">Last used</th><th scope="col">Saved BOM</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov">' + rows + '</tbody></table></div>' +
       (list.length > st.limit ? '<button type="button" class="btn btn-secondary mt3" onclick="blMore()">Show more (' + (list.length - st.limit) + ' left)</button>' : '');
   }
 
@@ -260,7 +258,7 @@ var BomLib = (function () {
     normLines: normLines, compKey: compKey, group: group, match: match, productUse: productUse, fromLocal: fromLocal, fromServer: fromServer,
     openView: function () {
       if (!allowed()) return;
-      st.open = true; st.view = 'all'; st.q = ''; st.pq = ''; st.pid = ''; st.limit = PAGE_ROWS; st.open_ = {}; st.key = null; st.data = null; st.error = '';
+      st.open = true; st.view = 'all'; st.q = ''; st.pq = ''; st.pid = ''; st.limit = PAGE_ROWS; st.key = null; st.data = null; st.error = '';
       repaint();
     },
     close: function () { st.open = false; st.data = null; st.key = null; st.shown = []; if (typeof go === 'function') go('masters'); },
@@ -271,10 +269,7 @@ var BomLib = (function () {
     more: function () { st.limit += PAGE_ROWS; redrawBody(); },
     toggle: function (i) {
       var g = st.shown[i]; if (!g) return;
-      var on = !st.open_[g.key]; st.open_[g.key] = on;
-      var row = document.getElementById('bl-row-' + i), sub = document.getElementById('bl-sub-' + i);
-      if (row) row.setAttribute('aria-expanded', on ? 'true' : 'false');
-      if (sub) { sub.className = on ? 'bom-subrow open' : 'bom-subrow'; sub.innerHTML = '<td colspan="7">' + (on ? linesHtml(g) : '') + '</td>'; }
+      openDlg(namesShort(g), '<div class="bm-pop-lines">' + linesHtml(g) + '</div>', g.templates.length ? null : function () { closeMo(); blSave(i); }, { ok: 'Save BOM', cancel: 'Close', width: '760px' });
     }
   };
 })();

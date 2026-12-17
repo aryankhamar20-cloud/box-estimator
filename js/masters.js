@@ -1073,10 +1073,10 @@ function _bomEntryRow() {
 }
 function _bomListHtml() {
   var found = _bomSearched(), list = found.exact, rows = list.concat(found.related);
-  var cols = typeof bulkOn === 'function' && bulkOn('boms') ? 8 : 7;
+  var cols = typeof bulkOn === 'function' && bulkOn('boms') ? 7 : 6;
   if (!rows.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
   return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' BOM' : ' BOMs') + '</div>' + _bomEntryRow() + '</div>' +
-    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="width:22px"><span class="sr-only">Expand</span></th><th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     (list.length ? '' : '<tr class="bm-rel-row"><td colspan="' + cols + '">No matching BOMs</td></tr>') +
     rows.map(function (t, ti) {
       var rel = ti >= list.length;                  /* a related row has no tick box: a bulk action never reaches beyond the matches */
@@ -1086,8 +1086,7 @@ function _bomListHtml() {
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
       var head = ti === list.length ? '<tr class="bm-rel-row"><td colspan="' + cols + '"><h4 class="srch-rel-h">Related</h4></td></tr>' : '';
-      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" onclick="' + Safe.call('toggleBomRow', ti) + '">' + (rel ? (cols === 8 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-ch"><button type="button" class="bom-chev-btn" id="btr-tg-' + n + '" aria-expanded="false" aria-controls="btr-sub-' + n + '" aria-label="' + Safe.attr('Show lines of ' + t.n) + '"><span class="bom-chev" id="btr-ico-' + n + '" aria-hidden="true"></span></button></td>' +   /* the button's click reaches the row's onclick */
-        '<td class="bm-nm fw7 tx-sm"><span class="bm-n">' + Safe.esc(t.n) + '</span>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
+      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" data-id="' + Safe.esc(t.id) + '" onclick="openBomDetails(this.dataset.id)">' + (rel ? (cols === 7 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-nm fw7 tx-sm"><button type="button" class="bm-open" aria-haspopup="dialog" aria-label="' + Safe.attr('Details of ' + t.n) + '"><span class="bm-n">' + Safe.esc(t.n) + '</span></button>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
         (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
@@ -1097,17 +1096,7 @@ function _bomListHtml() {
           { i: 'clone', l: 'Clone BOM ' + t.n, f: 'cloneBom', t: 'Clone' },
           { i: hidden ? 'restore' : 'void', l: (hidden ? 'Show BOM ' : 'Hide BOM ') + t.n, f: 'bomToggleActive', t: hidden ? 'Show' : 'Hide' },
           { i: 'trash', l: 'Delete BOM ' + t.n, f: 'delBomTmpl', c: 'text-danger' }], 'Actions for ' + t.n)) + '</td></tr>';
-      var sub = items.map(function (it, ii) {
-        var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
-        return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
-          (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
-          '<td class="bs-br">' + (b ? Safe.esc(b.n) : '<span class="tx-R">missing brand</span>') + '</td>' +
-          '<td class="bs-qt">' + Safe.esc(it.qty) + ' <span class="tx-xs tx-m">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</span></td>' +
-          '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores Product Manager">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="Product Manager has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
-          '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
-      }).join('');
-      return main + '<tr id="btr-sub-' + n + '" class="bom-subrow"><td colspan="' + cols + '" style="padding:0"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + sub +
-        '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(cost) + '</td></tr></tbody></table></td></tr>';
+      return main;
     }).join('') + '</tbody></table></div>';
 }
 /* what the total of a template is made of: the price matrix, plus fixed template prices / older template prices where there are any */
@@ -1126,12 +1115,30 @@ function rMBoms() {
     (typeof bulkHost === 'function' ? bulkHost('boms') : '') +
     '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
-function toggleBomRow(idx) {
-  var sub = document.getElementById('btr-sub-' + idx), tg = document.getElementById('btr-tg-' + idx);
-  if (!sub) return;
-  var open = !(sub.className || '').split(' ').some(function (c) { return c === 'open'; });
-  sub.className = open ? 'bom-subrow open' : 'bom-subrow';
-  if (tg) tg.setAttribute('aria-expanded', open ? 'true' : 'false');          // the chevron is drawn by CSS from aria-expanded
+/* The details of one BOM, in a popup over the list (owner rule 2026-12-17: details open in a popup, never as rows that drop down) */
+function _bomDetailsHtml(t) {
+  var items = t.items || [], cost = 0;
+  var rows = items.map(function (it, ii) {
+    var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
+    cost += round2((+it.qty || 0) * rate);
+    return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
+      (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
+      '<td class="bs-br">' + (b ? Safe.esc(b.n) : '<span class="tx-R">missing brand</span>') + '</td>' +
+      '<td class="bs-qt">' + Safe.esc(it.qty) + ' <span class="tx-xs tx-m">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</span></td>' +
+      '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores Product Manager">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="Product Manager has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
+      '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
+  }).join('');
+  var tags = (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('');
+  return '<div class="bm-pop">' + (t.img ? '<img class="bm-pop-img" src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.remove()">' : '') +
+    '<div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div></div>' +
+    '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
+    '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
+}
+function openBomDetails(id) {
+  var t = gBom(id); if (!t) return;
+  var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), canQuote = canEdit && t._active !== false;
+  openDlg(t.n, _bomDetailsHtml(t), canQuote ? function () { closeMo(); quoteFromTemplate(id); } : null,
+    { ok: 'New quote', cancel: 'Close', width: '900px', extra: canEdit ? Safe.raw('<button type="button" class="btn btn-secondary" data-id="' + Safe.esc(t.id) + '" onclick="closeMo();openBomBuilder(this.dataset.id)">Edit BOM</button>') : '' });
 }
 function loadAndBuild(id) { if (!_need('edit_masters')) return; newQuote(false, function () { if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }); }   /* newQuote asks first when the estimate has unsaved changes; the rest runs after it agrees */
 function cloneBom(id) { if (!_need('edit_masters')) return;
