@@ -12,7 +12,7 @@
   var AMPS = ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'];
   var SPD = ['Type 2', 'Type 1+2', 'None'], FITTED = ['Type 2', 'Type 1+2'], CONN = ['MC4', 'Cable gland', 'Terminal'];
   var RCCB = ['25', '40', '63', '80', '100'];
-  var IMPORTANT = ['in', 'vdc', 'out', 'prot', 'ph', 'mcb'], FILTERS = ['kw', 'ip', 'in', 'out', 'vdc', 'prot', 'ph', 'mcb'];
+  var IMPORTANT = ['in', 'vdc', 'out', 'prot', 'ph'], FILTERS = ['kw', 'ip', 'in', 'out', 'vdc', 'prot', 'ph', 'mcb'];
   var KEY_RE = /^[a-z0-9_]{1,30}$/, MAX = 80;
 
   function count(n) { var out = []; for (var i = 1; i <= n; i++) out.push(String(i)); return out; }
