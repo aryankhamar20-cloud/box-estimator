@@ -349,7 +349,7 @@ function renderAll(env) {
   shot('masters brands filtered', function () { env.run("mTab='brands'; brandSearch = " + JSON.stringify(P1)); var h = env.run('rMasters()'); env.run("brandSearch=''"); return h; });
   shot('brand rows via filter', function () { env.run("mFilterInput('brand', 'a')"); env.flush(); });
   shot('product rows via filter', function () { env.run("mFilterInput('prod', 'a')"); env.flush(); });
-  shot('bom list', function () { return env.run('_bomListHtml() + _bomTagsHtml()'); });
+  shot('bom list', function () { return env.run('_bomListHtml() + _bomFltHtml()'); });
   shot('bom groups', function () { env.run('openBomGroupManager()'); });
   shot('bom builder (edit)', function () { env.run("openBomBuilder('t1')"); });
   shot('bom builder rows', function () { env.run('renderBomBuilder()'); });

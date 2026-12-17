@@ -152,6 +152,7 @@ function resetPageState() {
   if (typeof _plWarn!=='undefined') _plWarn='';
   if (typeof brandSearch!=='undefined') { brandSearch=''; brandCatFilter=''; prodSearch=''; prodCatFilter=''; prodLimit=PROD_PAGE; }
   if (typeof _bomTagFilter!=='undefined') _bomTagFilter='';
+  if (typeof _bomAttrFilter!=='undefined') _bomAttrFilter='';
   if (typeof bomSearch!=='undefined') bomSearch='';
   if (typeof tmplSearch!=='undefined') tmplSearch='';
   if (typeof BomFilters!=='undefined') BomFilters.clear();
@@ -1423,7 +1424,8 @@ function _lhFields(view) {
       [function () { return prmOldOnly; }, function (v) { prmOldOnly = v; }, false, yes('Not updated today')]];
     case 'masters:boms': return [[function () { return bomSearch; }, function (v) { bomSearch = v; }, ''],
       [function () { return _bomTagFilter; }, function (v) { _bomTagFilter = v; }, '', say('Tag')],
-      [function () { return bomNoPrice; }, function (v) { bomNoPrice = v; }, false, yes('Unpriced lines')]];
+      [function () { return bomNoPrice; }, function (v) { bomNoPrice = v; }, false, yes('Unpriced lines')],
+      [function () { return _bomAttrFilter; }, function (v) { _bomAttrFilter = v; }, '', _bomFltLabel]];   /* last: favorites saved earlier keep their places */
   }
   return [];
 }
@@ -1495,7 +1497,7 @@ function lhFavAsk() {   // first press shows the name box, the next press saves
 }
 function lhFavApply(i) {
   var view = _lhView(), fav = _lhFavList(view)[i]; if (!fav) return;
-  _lhFields(view).forEach(function (f, n) { if (typeof fav.v[n] === typeof f[2]) f[1](fav.v[n]); });
+  _lhFields(view).forEach(function (f, n) { f[1](typeof fav.v[n] === typeof f[2] ? fav.v[n] : f[2]); });
   _lhGroup[view] = typeof fav.g === 'string' ? fav.g : '';
   if (PAGE === 'quotes') qPage = 0;
   go(PAGE);
