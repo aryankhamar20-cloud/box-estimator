@@ -609,7 +609,7 @@ function _usedIn(key, id) {
   var kits = _kitsOn() ? _kitsWith(boms) : null, n = boms.length;
   var tip = boms.map(function (t) { return t.n; }).join(', ') + (kits && kits.length ? ' | Kits: ' + kits.map(function (k) { return k.name; }).join(', ') : '');
   return '<span class="tx-xs tx-m mc-used" title="' + Safe.esc(tip) + '"' + _opens('drillUsedIn', id, key) + '>in ' + n + ' BOM' + (n === 1 ? '' : 's') +
-    (kits ? ', ' + kits.length + ' kit' + (kits.length === 1 ? '' : 's') : '') + '</span>';
+    (kits && kits.length ? ', ' + kits.length + ' kit' + (kits.length === 1 ? '' : 's') : '') + '</span>';
 }
 /* a count that opens the records behind it (rule 17). fn is a function NAME written here; the values travel as escaped data- attributes.
    The element keeps its look; shell.js turns Enter / Space on it into a click. */
@@ -1086,8 +1086,7 @@ function _bomListHtml() {
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
       var head = ti === list.length ? '<tr class="bm-rel-row"><td colspan="' + cols + '"><h4 class="srch-rel-h">Related</h4></td></tr>' : '';
-      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" data-id="' + Safe.esc(t.id) + '" onclick="openBomDetails(this.dataset.id)">' + (rel ? (cols === 7 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-nm fw7 tx-sm"><div class="bm-cell">' + (_bomImagesOn() ? '<span class="bm-thumb">' + (t.img ? '<img src="' + Safe.attr(t.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' : '') + '<div class="bm-txt"><button type="button" class="bm-open" aria-haspopup="dialog" aria-label="' + Safe.attr('Details of ' + t.n) + '"><span class="bm-n">' + Safe.esc(t.n) + '</span></button>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
-        (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</div></div></td>' +
+      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" data-id="' + Safe.esc(t.id) + '" onclick="openBomDetails(this.dataset.id)">' + (rel ? (cols === 7 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-nm fw7 tx-sm"><div class="bm-cell">' + (_bomImagesOn() ? '<span class="bm-thumb">' + (t.img ? '<img src="' + Safe.attr(t.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' : '') + '<div class="bm-txt"><button type="button" class="bm-open" aria-haspopup="dialog" aria-label="' + Safe.attr('Details of ' + t.n) + '"><span class="bm-n">' + Safe.esc(t.n) + '</span></button>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') + '</div></div></td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">' + (unpriced ? '<span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span> ' : '') + '₹' + _fmtPrice(cost) + '</td>' +
         '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '" aria-label="New quote with ' + Safe.attr(t.n) + '">' + _ico('docplus') + '</button>') +
@@ -1792,7 +1791,7 @@ function kitsStep1Html() {
   var on = _kitsOn(), can = _userCan('edit_masters'), list = on ? _kitList(false) : [];
   var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).trim() : '', related = [];
   if (q) { var found = SearchMatch.kits(q, list, DB); list = found.exact; related = found.related; }
-  if (!on || (!list.length && !related.length && (!can || q))) return '';
+  if (!on || (!list.length && !related.length)) return '';      // no kits: no box (New kit is in Kit Manager)
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
   var open = !!(q || (typeof _s1Open !== 'undefined' && _s1Open.kits));
   return '<div class="o_card s1-box mb3"><div class="flex ic g2 mb2 wrap s1-kit-head">' + (typeof _s1TogHtml === 'function' ? _s1TogHtml('kits', 'Kits', open) : '<h3 class="sh-title">Kits</h3>') +

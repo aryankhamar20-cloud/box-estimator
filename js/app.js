@@ -1406,9 +1406,9 @@ function _lhFields(view) {
       [function () { return _plBrand; }, function (v) { _plBrand = v; }, '', brand],
       [function () { return _plPriceMin; }, function (v) { _plPriceMin = v; }, '', say('Min ₹')],
       [function () { return _plPriceMax; }, function (v) { _plPriceMax = v; }, '', say('Max ₹')],
-      [function () { return _plWarn; }, function (v) { _plWarn = v; }, '', function (v) { return v === 'stale' ? 'Not updated today' : 'No price'; }]];
+      [function () { return _plWarn; }, function (v) { _plWarn = v; }, '', function (v) { return v === 'stale' ? 'Not updated today' : v === 'priced' ? 'Priced' : 'No price'; }, function (v) { return v === 'priced' || v === 'unpriced'; }]];   /* 5th: a pressed quick filter shows it, no chip */
     case 'customers': return [[function () { return custSearch; }, function (v) { custSearch = v; }, ''],
-      [function () { return custTypeFilter; }, function (v) { custTypeFilter = v; }, '', function (v) { return v === '_nophone' ? 'No phone number' : v === '_docs' ? 'With documents' : v === '_pl' ? 'With pricelist' : 'Type: ' + v; }],
+      [function () { return custTypeFilter; }, function (v) { custTypeFilter = v; }, '', function (v) { return v === '_nophone' ? 'No phone number' : v === '_docs' ? 'With documents' : v === '_pl' ? 'With pricelist' : 'Type: ' + v; }, function (v) { return v === 'Installer' || v === '_docs' || v === '_pl'; }],
       [function () { return custShowArchived; }, function (v) { custShowArchived = v; }, false, yes('Archived')]];
     case 'masters:brands': return [[function () { return brandSearch; }, function (v) { brandSearch = v; }, ''],
       [function () { return brandCatFilter; }, function (v) { brandCatFilter = v; }, '', say('Category')],
@@ -1453,7 +1453,7 @@ function lhGroupSet(k) { var v = _lhView(); _lhGroup[v] = _lhGroup[v] === k ? ''
 function _lhChipsHtml() {
   var chip = function (text, code) { return '<span class="lh-chip"><span class="lh-chip-t" title="' + Safe.attr(text) + '">' + Safe.esc(text) + '</span><button type="button" class="lh-chip-x" data-lh-close aria-label="' + Safe.attr('Remove filter ' + text) + '" onclick="' + code + '">&#215;</button></span>'; };
   var out = _lhFields(_lhView()).map(function (f, i) {
-    var v = f[0](); return f[3] && v !== f[2] && v !== '' ? chip(typeof v === 'string' ? v.split('|').map(function (x, j) { var s = String(f[3](x)); return j ? s.replace(/^[^:]+: /, '') : s; }).join(', ') : f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
+    var v = f[0](); return f[3] && v !== f[2] && v !== '' && !(f[4] && f[4](v)) ? chip(typeof v === 'string' ? v.split('|').map(function (x, j) { var s = String(f[3](x)); return j ? s.replace(/^[^:]+: /, '') : s; }).join(', ') : f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
   }).join('');
   var k = _lhGroupKey();
   if (k) out += chip('Group By: ' + _LH_GROUPS[_lhView()].filter(function (g) { return g[0] === k; })[0][1], 'lhGroupSet(_lhGroupKey())');
@@ -1753,14 +1753,16 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   Array.prototype.forEach.call(document.querySelectorAll('details.tb-exp[open]') || [], function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
   Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open]') || [], function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
 });
+/* lists whose "..." menu is placed by the screen (fixed, up or down as there is room) */
+var _ROW_MENU_TABLES = 'table.q-table, table.m-brands, table.m-prods, table.m-names';
 /* the "..." menu of a list row (phone): a click outside, on another row's "...", or on one of its own actions closes it (capture phase: the row's stopPropagation does not hide the click) */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', function (e) {
   var t = e.target, own = t && t.closest ? t.closest('details.row-menu') : null, pick = t && t.closest ? t.closest('.menu-item') : null;
   Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open]') || [], function (d) { if (d !== own || pick) d.open = false; });
-  var sm = pick && own && own.closest('table.q-table') ? own.querySelector('summary') : null; if (sm && sm.focus) sm.focus();      // the picked item is gone: the keyboard stays on this row's "..."
+  var sm = pick && own && own.closest(_ROW_MENU_TABLES) ? own.querySelector('summary') : null; if (sm && sm.focus) sm.focus();      // the picked item is gone: the keyboard stays on this row's "..."
 }, true);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('toggle', function (e) {
-  var d = e.target, p = d && d.open && window.innerWidth >= 768 && d.closest && d.closest('table.q-table') ? d.querySelector('.row-menu-pop') : null; if (!p) return;
+  var d = e.target, p = d && d.open && window.innerWidth >= 768 && d.closest && d.closest(_ROW_MENU_TABLES) ? d.querySelector('.row-menu-pop') : null; if (!p) return;
   p.style.cssText = 'position:fixed;overflow-y:auto;';
   var b = d.firstElementChild.getBoundingClientRect(), h = window.innerHeight, up = h - b.bottom < p.offsetHeight + 12 && b.top > h - b.bottom;
   p.style.right = Math.max(8, document.documentElement.clientWidth - b.right) + 'px';
@@ -1769,7 +1771,7 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 }, true);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('scroll', function (e) {      // that menu does not move with its row: a scroll closes it
   if (e.target && e.target.closest && e.target.closest('.row-menu-pop')) return;
-  Array.prototype.forEach.call(document.querySelectorAll('table.q-table details.row-menu[open]') || [], function (d) { d.open = false; });
+  Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open] > .row-menu-pop[style]') || [], function (p) { p.parentNode.open = false; });
 }, true);
 /* progress bars are drawn as plain divs: name them for a screen reader (role, 0-100, current value from the bar width) */
 function _decorateBars() {
@@ -1950,60 +1952,29 @@ function rDash() {
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show all quotes in a list" aria-label="Show all quotes in a list">
       <div class="o_scorecard_label" data-info="Total Quotes">Total Quotes</div>
       <div class="o_scorecard_value">${Safe.num(D.total,0)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-secondary">${St.sent.count} sent</span>
-        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won</span>
-      </div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('pipeline','Draft and sent quotes')" title="Show the draft and sent quotes in a list" aria-label="Show the draft and sent quotes in a list">
       <div class="o_scorecard_label" data-info="Pipeline value (draft + sent)">Pipeline value (draft + sent)</div>
-      <div class="o_scorecard_value is-pos">₹${fmtm(D.pipelineValue)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-secondary">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
-      </div>
+      <div class="o_scorecard_value${D.pipelineValue>0?' is-pos':''}">₹${fmtm(D.pipelineValue)}</div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show the won quotes in a list" aria-label="Show the won quotes in a list">
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
       <div class="o_scorecard_value${D.wonValue>0?' is-pos':''}">₹${fmtm(D.wonValue)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won quote${D.wonCount!==1?'s':''}</span>
-        ${_decided ? `<span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>` : `<span class="badge badge-secondary chip-neutral" title="Win rate is Won divided by Won plus Lost. No quote is won or lost yet.">No won quotes yet</span>`}
-      </div>
+      ${_decided ? `<div class="o_scorecard_sub"><span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span></div>` : ''}
     </div>
     ${viewCost ? `
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('margin','Sent and won quotes')" title="Weighted margin on cost: sent and won quotes" aria-label="Show the sent and won quotes behind this margin">
       <div class="o_scorecard_label" data-info="Avg. Margin">Avg. Margin</div>
       <div class="o_scorecard_value">${avgM===null?'—':fd(avgM,1)+'%'}</div>
-      ${avgM===null ? '<div class="o_scorecard_sub"><span class="badge badge-secondary">No data yet</span></div>' : ''}
-      <div class="o_scorecard_sub"><div class="progress"><div class="progress-bar bg-success" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div></div>
     </div>` : `
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('sent','Waiting for answer')" title="Show the quotes waiting for an answer" aria-label="Show the quotes waiting for an answer">
       <div class="o_scorecard_label" data-info="Waiting for answer">Waiting for answer</div>
       <div class="o_scorecard_value">${St.sent.count}</div>
-      <div class="o_scorecard_sub"><span class="badge badge-secondary">sent quotes</span></div>
     </div>`}
   </div>
 
-  <!-- PIPELINE (compact, full width) -->
-  <div class="o_card o_card_flush mb4">
-    <div class="card-hdr">
-      <h2 class="card-hdr-title">Quote Pipeline</h2>
-      <div class="card-hdr-sub">As of ${esc(_fmtDateLong(today()))}</div>
-    </div>
-    <div class="pipeline">
-      ${pipe.map(function(pp){return `
-        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')" title="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list" aria-label="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list: ${Safe.num(pp.c,0)}">
-          <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
-          <div class="pipe-l">${esc(pp.l)}</div>
-          <div class="pipe-v">₹${fmtm(pp.v)}</div>
-        </div>`;}).join('')}
-    </div>
-  </div>
-
-  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
-
   <!-- RECENT QUOTES -->
-  <div class="mb4 dash-row">
+  <div class="mb4 dash-row dash-top">
     <!-- Recent Quotes -->
     <div class="o_card o_card_flush">
       <div class="card-hdr">
@@ -2027,9 +1998,26 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button></div>`}
+      `<div class="dash-none"><span class="fw6">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</span></div>`}
+    </div>
+
+  <!-- PIPELINE (beside Recent Quotes) -->
+  <div class="o_card o_card_flush">
+    <div class="card-hdr">
+      <h2 class="card-hdr-title">Quote Pipeline</h2>
+    </div>
+    <div class="pipeline">
+      ${pipe.map(function(pp){return `
+        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')" title="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list" aria-label="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list: ${Safe.num(pp.c,0)}">
+          <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
+          <div class="pipe-l">${esc(pp.l)}</div>
+          <div class="pipe-v">₹${fmtm(pp.v)}</div>
+        </div>`;}).join('')}
     </div>
   </div>
+  </div>
+
+  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
 
   <!-- PRICE COVERAGE + ACTIVITY -->
   <div class="gr2 mb4 dash-row">
@@ -2166,7 +2154,7 @@ function stepNav(n) {
 
 // STEP 1 — Template Selection
 
-var _cbOpen = true;      // the cost breakdown stays closed once the user closes it
+var _cbOpen = false;     // the cost breakdown starts closed and stays as the user leaves it
 function rBreak(rows) {
   if (!rows || !rows.length || !_userCan('view_cost')) return '';
   const cats = {};
@@ -3277,7 +3265,7 @@ function _rAppSettings() {
     '</div>';
   }
   // one card per group: header (title + hint), rows below. Settings are saved as you change them, so this page has no Save button.
-  return '<div class="settings-wrap">' +
+  return '<div class="settings-wrap set-cols"><div>' +
     settingsCard('App behaviour', '',
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...). Kept in this browser only.',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
@@ -3302,7 +3290,8 @@ function _rAppSettings() {
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
         ], 'How long messages stay'))) +
     lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
-    '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:20px 0 4px">Backup, export and import</h2>' +
+    '</div><div>' +
+    '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:0 0 4px">Backup, export and import</h2>' +
     '<details class="adv" id="set-backup" open><summary class="btn btn-secondary">Backup, export and import</summary>' +
     settingsCard('Export', '',
       _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format. Kept in this browser only.',
@@ -3311,7 +3300,7 @@ function _rAppSettings() {
         ], 'CSV separator'))) +
     rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
     '</details>' +
-  '</div>';
+  '</div></div>';
 }
 
 
@@ -3798,6 +3787,7 @@ function renameBOM(idx,name){
   // Update the BOM tab label immediately without full re-render
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
+  var side=document.querySelectorAll('.ad-name')[idx]; if(side && side!==document.activeElement){ side.value=name; side.title=name; }
   /* every other place that shows this name (the BOM name box of step 2, the box of step 1) follows at once, except the box being typed in */
   if (idx === BLD.activeBom) Array.prototype.forEach.call(document.querySelectorAll('input.bom-name-in'), function (n) { if (n !== document.activeElement) n.value = name; });
   autoSaveSchedule();
@@ -4000,8 +3990,9 @@ function bomTabsHtml(){
     var cost=bomCostOf(b);
     var isAct=i===BLD.activeBom;
     return '<div class="bom-tab'+(isAct?' on':'')+'" role="presentation" data-bom-idx="'+i+'">'+
-      '<button type="button" class="bom-tab-btn" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
-        '<span class="bom-tab-name">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmtm(cost)+'</span>':'')+
+      (isAct?'<input class="bom-name-in" aria-label="BOM name" title="'+esc(b.name)+'" value="'+esc(b.name)+'" oninput="renameBOM('+i+',this.value);this.title=this.value">':'')+
+      '<button type="button" class="bom-tab-btn'+(isAct&&!_userCan('view_cost')?' mq-sr':'')+'" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
+        '<span class="bom-tab-name'+(isAct?' mq-sr':'')+'">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmtm(cost)+'</span>':'')+
       '</button>'+
       (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">'+svgIcon('x',14)+'</button>':'')+
     '</div>';
@@ -4286,8 +4277,8 @@ var _s1More={}, _s1ViewNow='';
 function s1View(){ if(!_s1ViewNow){ try{_s1ViewNow=localStorage.getItem('be_s1_view')||'card';}catch(e){_s1ViewNow='card';} } return _s1ViewNow==='list'?'list':'card'; }
 function s1SetView(v){ _s1ViewNow=v==='list'?'list':'card'; try{localStorage.setItem('be_s1_view',_s1ViewNow);}catch(e){} go('build'); }
 function s1More(k){ _s1More[k]=!_s1More[k]; go('build'); }
-/* Kits and BOMs on step 1 open and close; both start closed. Searching opens them. The state stays through redraws. */
-var _s1Open={kits:false,boms:false};
+/* Kits and BOMs on step 1 open and close; BOMs start open, kits closed. Searching opens them. The state stays through redraws. */
+var _s1Open={kits:false,boms:true};
 function s1Toggle(k){
   var b=document.querySelector('.s1-tog[data-k="'+k+'"]'), sec=document.querySelector('.s1-sec[data-sec="'+k+'"]'); if(!b||!sec) return;
   var open=sec.hidden; _s1Open[k]=open; sec.hidden=!open; b.setAttribute('aria-expanded',String(open));
@@ -4296,7 +4287,7 @@ function s1Toggle(k){
 /* the whole header line opens and closes its section, not only the title */
 if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('click',function(e){
   var t=e.target; if(!t||!t.closest) return;
-  if(t.closest('button, a, input, select, label')) return;
+  if(t.closest('button, a, input, select, label, .s1-search, .s1-views')) return;
   var kit=t.closest('.s1-kit'); if(kit&&!t.closest('.s1-kit-boms')&&typeof s1KitToggle==='function'){ s1KitToggle(kit.getAttribute('data-kit')); return; }
   var h=t.closest('.s1-bom-head, .s1-kit-head'); if(!h) return;
   var b=h.querySelector('.s1-tog'); if(b) s1Toggle(b.getAttribute('data-k'));
@@ -4322,16 +4313,16 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||_bfOn||!DB.boms.length);
-  var tmplSBar='<div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Select Templates</h3>'+
-    '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
+  var kitsHtml=(typeof kitsStep1Html==='function')?kitsStep1Html():'';
+  var tools='<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
-    (_bf?BomFilters.buttonHtml(_bomOpen):'')+
-    '</div>';
+    (_bf?BomFilters.buttonHtml(_bomOpen):'');
+  var tmplSBar=kitsHtml?'<div class="flex ic g2 mb2 wrap">'+tools+'</div>':'';   // with kits the search serves both lists, so it stays above them
   var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head">'+_s1TogHtml('boms','BOMs',_bomOpen)+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
-    '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
+    '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span>'+(kitsHtml?'':tools)+'</div>';
 
   var _vc=s1View()==='list'?' tc-list':'';
   var _few=!_s1More.boms&&!_tQ&&!_btag2&&!_bfOn&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
@@ -4413,7 +4404,7 @@ function rStep1(){
     '<div>'+
       custPickerHTML()+
       tmplSBar+
-      (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
+      kitsHtml+
       '<div class="o_card s1-box mb3">'+bomHead+
       '<div class="s1-sec" data-sec="boms"'+(_bomOpen?'':' hidden')+'>'+cardsHtml+'</div></div>'+
     '</div>'+
@@ -4494,23 +4485,13 @@ function focusZeroRate() {
 function _bomStateBadge(miss, n) {
   return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">' + svgIcon('alert', 13) + ' ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">' + svgIcon('check', 13) + ' Ready</span>' : '');
 }
+/* name and description of a product, shown when the pointer rests on its field */
+function _prodTitle(p){ return p?p.n+(p.spec?' \u2014 '+p.spec:''):''; }
 function s2Row(id,label,cls,on,val){
   return '<div class="sum-row tx-sm'+(cls?' '+cls:'')+'" id="'+id+'"'+(on?'':' hidden')+'><span class="tx-m">'+label+'</span><span class="sum-v" id="'+id+'-v">'+val+'</span></div>';
 }
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
-  // If no BOMs yet, show quick-add UI
-  if(!BLD.boms||!BLD.boms.length){
-    return '<div class="o_view_nocontent o_view_nocontent_card">'+
-      '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
-      (DB.boms.some(function(t){return t._active!==false;})
-        ? '<div class="o_nocontent_help">Add a BOM in Step 1, or add an empty BOM.</div>'
-        : '<div class="o_nocontent_help">There are no BOMs yet. Add an empty BOM.</div>')+
-      '<div class="flex g2 jc mt3">'+
-        (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Select templates</button>':'')+
-        '<button type="button" onclick="addBOM()" class="btn btn-secondary">'+svgIcon('plus',15)+' Add empty BOM</button>'+
-      '</div>'+
-    '</div>';
-  }
+  if(!BLD.boms||!BLD.boms.length) return '';     // the section is not drawn until a BOM is in the quote (step 1 adds one)
   var ab=aB(), bom=activeBOM();
   var all=calcAllBoms()||{bomSummaries:[],totalCost:0,totalSell:0,unitCost:0,unitSell:0,fr:0,oth:0,gstAmt:0,final:0};
   // The editable table shows ONLY the active BOM (rows of other BOMs used to appear here and edits did nothing)
@@ -4542,8 +4523,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
-      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?prod.n:(r.pid||'Select product'))+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+
-        '<div class="bom-spec" title="'+(prod?esc(prod.spec):'')+'">'+(prod?esc(prod.spec):'')+'</div></td>'+
+      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?_prodTitle(prod):(r.pid||'Select product'))+'" onchange="this.title=_prodTitle(gPr(this.value));onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select></td>'+
       '<td><select id="bbr'+Safe.num(r.id,0)+'" aria-label="Brand, row '+(i+1)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
       '<td><input type="number" class="bom-qty-in" aria-label="Quantity, row '+(i+1)+'" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
@@ -4605,7 +4585,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">Qty</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">Qty</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from Product Manager (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -4765,7 +4745,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             '<span class="form-label">Site Address</span>'+
             '<input id="s3-site" aria-label="Site address" maxlength="200" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
           '</div>'+
-          '<div class="gr3 g3">'+
+          '<div class="mq-terms">'+
             '<div>'+
               '<span class="form-label">Payment Terms</span>'+
               pickBox('s3-terms',BLD.terms,termsList(),'BLD.terms=this.value','Payment terms')+
@@ -4810,8 +4790,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</table></div>'+
       '</div>'+
 
-      chargesCard+
-      customerCard+
+      '<div class="mq-s3">'+chargesCard+customerCard+'</div>'+
 
     '</div>'+
 
@@ -5049,7 +5028,8 @@ function _stepLabel(txt) {
 }
 function rBuild() {
   if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) SrvSales.schedulePreview();     // a role without cost gets the server's figure for every page of the wizard
-  var s=Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1))));   // BLD may come from a restored draft: the step is always a number 1-4
+  var hasBoms=!!(BLD.boms&&BLD.boms.length);
+  var s=hasBoms?Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1)))):1;   // BLD may come from a restored draft: the step is always a number 1-4
   var all=calcAllBoms();
   var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
@@ -5060,14 +5040,14 @@ function rBuild() {
   if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ _wzGo(s); },0); }
   setTimeout(_wzWatch,0);
   var hasItems=(BLD.boms||[]).some(function(b){return (b.items||[]).length>0;});
-  var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+(n>1?'<h2 class="wz-h"><span class="wz-n">'+n+'</span>'+esc(STEPS[n-1])+'</h2>':'')+html+'</section>';};
+  var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+html+'</section>';};   // no heading: the step bar already names the sections
   return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">New Quote — '+esc(STEPS[s-1])+'</h2></div>'+
     '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Quote steps">'+
       STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+_stepLabel(txt)+'</span></button>';}).join('')+
     '</div></div>'+
     '<div id="wiz-body" class="wz-one">'+
       sec(1,rStep1())+
-      sec(2,rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth))+
+      (hasBoms?sec(2,rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth)):'')+
       (hasItems?sec(3,rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final))+sec(4,rStep4()):'')+
       '<div class="wz-more-w"><button type="button" class="wz-more" id="wz-more" data-n="2" onclick="_wzGo(+this.dataset.n)" hidden><span id="wz-more-t">Scroll down</span>'+svgIcon('down',16)+'</button></div>'+
     '</div>';
@@ -5101,8 +5081,7 @@ function _wzCue(c){
 }
 function _wzReview(){
   var el=document.getElementById('wz-4'); if(!el||!el.getAttribute||el.getAttribute('data-wz')!=='4') return;
-  var h=el.querySelector('.wz-h'), keep=h?h.outerHTML:'';
-  el.innerHTML=Safe.raw(keep+rStep4());
+  el.innerHTML=Safe.raw(rStep4());
 }
 function _wzWatch(){
   var c=document.getElementById('cnt'); if(!c||!c.addEventListener) return;

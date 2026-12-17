@@ -190,22 +190,25 @@ function custSortCol(col) {
   go('customers');
   setTimeout(function () { var b = document.querySelector('#cnt button.th-sort[data-col="' + col + '"]'); if (b && b.focus) b.focus(); }, 0);
 }
-/* the four counters above the list: drawn again when a document or a pricelist action in the open customer changes them */
+/* the four counts in the search line, each a quick filter; drawn again when a document or a pricelist action in the open customer changes them */
 function _custKpiHtml() {
   var live = DB.customers.filter(function (c) { return !c.archived; });
   var installers = live.filter(function (c) { return c.type === 'Installer'; }).length;
   var withDocs = live.filter(function (c) { return _docN(c) > 0; }).length;
   var withPl = live.filter(function (c) { return DB.pricelists.some(function (pl) { return pl.assignedTo != null && _same(pl.assignedTo, c.id); }); }).length;
-  return '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'\',\'All customers\')"><div class="o_kpi_label" data-info="All Customers">All Customers</div><div class="o_kpi_value kpi-v">' + live.length + '</div></div>' +
-    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'Installer\',\'Installers\')"><div class="o_kpi_label" data-info="Installers">Installers</div><div class="o_kpi_value kpi-v">' + installers + '</div></div>' +
-    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_docs\',\'With documents\')"><div class="o_kpi_label" data-info="With Documents">With Documents</div><div class="o_kpi_value kpi-v">' + withDocs + '</div></div>' +
-    '<div class="o_kpi drillable" tabindex="0" role="link" onclick="drillCustomers(\'_pl\',\'With pricelist\')"><div class="o_kpi_label" data-info="With Pricelist">With Pricelist</div><div class="o_kpi_value kpi-v">' + withPl + '</div></div>';
+  return lhQuick('Quick filters', [['All', live.length, ''], ['Installers', installers, 'Installer'], ['With documents', withDocs, '_docs'], ['With pricelist', withPl, '_pl']].map(function (q) {
+    return { label: q[0], n: q[1], on: custTypeFilter === q[2], code: "custQuick('" + q[2] + "')" };
+  }));
+}
+function custQuick(v) { custTypeFilter = custTypeFilter === v ? '' : v; go('customers'); }
+/* the line under the table is left out when it only repeats the count on the pressed quick filter */
+function _custCountDup() {
+  return !custSearch.trim() && !custShowArchived && ['', 'Installer', '_docs', '_pl'].indexOf(custTypeFilter) >= 0 && !(_srvCust() && SrvCustomers.partial());
 }
 function _custKpiRefresh() { if (typeof PAGE !== 'string' || PAGE !== 'customers') return; var k = document.getElementById('cust-kpi'); if (k) k.innerHTML = Safe.raw(_custKpiHtml()); }
 function rCustomers() {
   if (_srvCust() && Object.keys(_custStaleIds).length) setTimeout(_custRefreshStale, 0);      // quote counts that changed while another page was open
   var r = _custRows();
-  var kpi = '<div class="o_kpi_strip" id="cust-kpi">' + _custKpiHtml() + '</div>';
   /* the page header (app.js) carries the ONE purple "Add Customer" button and the CSV export; nothing is repeated here */
   var noPhone = DB.customers.filter(function (c) { return !c.archived && _custNoPhone(c); }).length;
   var typeSel = '<label class="lh-f" data-info="Customer Type">Type<select data-multi data-sel="' + Safe.attr(custTypeFilter) + '" aria-label="Type" onchange="custTypeFilter=this.value;go(\'customers\')"><option value="">All types</option>' +
@@ -216,9 +219,10 @@ function rCustomers() {
   var archBox = '<label class="lh-chk"><input type="checkbox" class="form-check-input" ' + (custShowArchived ? 'checked' : '') + ' onchange="custShowArchived=this.checked;go(\'customers\')"> Include archived</label>';
   var toolbar = lhTools('<input id="cust-search" type="search" class="lh-search" aria-label="Search customers" placeholder="Search customers…" value="' + Safe.esc(custSearch) + '" oninput="custFilterInput(this.value)" onkeydown="custSearchKey(event,this)" style="width:100%" autocomplete="off" spellcheck="false">' +
     lhFilter((custTypeFilter ? 1 : 0) + (custShowArchived ? 1 : 0), typeSel + sortBox + archBox, "custClearFilters()") +
-    lhWarn([{ label: 'No phone number', n: noPhone, on: _fhas(custTypeFilter, '_nophone'), code: "custToggleNoPhone()" }]));
-  var counts = '<div class="lh-count"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
-  return '<div class="mod-wrap">' + kpi + toolbar + (typeof bulkHost === 'function' ? bulkHost('cust') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('cust') : '') + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
+    lhWarn([{ label: 'No phone number', n: noPhone, on: _fhas(custTypeFilter, '_nophone'), code: "custToggleNoPhone()" }]) +
+    '<span class="ml-quick" id="cust-kpi">' + _custKpiHtml() + '</span>');
+  var counts = '<div class="lh-count' + (_custCountDup() ? ' ml-dup' : '') + '"><span class="list-count" id="cust-count">' + Safe.esc(_custCountText(r.count)) + '</span>' + _custMoreBtn() + '</div>';
+  return '<div class="mod-wrap">' + toolbar + (typeof bulkHost === 'function' ? bulkHost('cust') : '') + '<div class="o_card o_card_flush" style="overflow:hidden"><div class="o_list_renderer"><table class="o_list_table cards cust-table"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('cust') : '') + _custTh('name', 'Name / Firm') + '<th scope="col">Phone</th>' + _custTh('city', 'City / State') + '<th scope="col">GSTIN</th>' + _custTh('rating', 'Rating', 'td-c') + '<th scope="col" class="td-c">Quotes</th><th scope="col" class="td-c">Docs</th><th scope="col" style="width:190px"><span class="sr-only">Actions</span></th></tr></thead><tbody id="cust-body">' + Safe.esc(r.html) + '</tbody></table></div></div>' + counts + '</div>';
 }
 /* "12 customers"; in server mode with more on the server than loaded: "12 of 2,431 loaded" + the Load more button */
 function _custCountText(n) {
@@ -232,7 +236,7 @@ function custFilterInput(v) {
   custSearch = v;
   _timer('cust', function () {
     var r = _custRows(), b = document.getElementById('cust-body'), c = document.getElementById('cust-count');
-    if (b) b.innerHTML = Safe.esc(r.html); if (c) c.textContent = _custCountText(r.count);
+    if (b) b.innerHTML = Safe.esc(r.html); if (c) { c.textContent = _custCountText(r.count); if (c.parentNode && c.parentNode.classList) c.parentNode.classList.toggle('ml-dup', _custCountDup()); }
     if (typeof bulkSync === 'function') bulkSync('cust');
     /* server mode, only part of the customers loaded: the server searches the rest and what it finds joins the list */
     if (_srvCust() && SrvCustomers.partial() && custSearch.trim()) {

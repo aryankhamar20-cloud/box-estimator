@@ -280,7 +280,7 @@ t('dates follow the company date format in lists, dialogs, notes and the share t
   var q = page('rQuotes()');
   ok(q.indexOf('>10/14/2026<') >= 0, 'quotes list date'); ok(q.indexOf('>2026-10-14<') < 0, 'ISO date shown in quotes list');
   var p = page('rPurchase()'); ok(p.indexOf('10/14/2026') >= 0 && !/ · 2026-10-14/.test(p), 'purchase date');
-  var d = page('rDash()'); ok(/Quote Pipeline<\/h2>\s*<div class="card-hdr-sub">As of \d\d [A-Z][a-z]{2} \d{4}</.test(d), 'dashboard date is labelled and spells the month (As of 09 Dec 2026), like the Recent Activity dates');
+  var d = page('rDash()'); ok(/Quote Pipeline<\/h2>/.test(d) && !/>As of /.test(d), 'the pipeline card carries only its title (no "As of" line)');
   eq(page('fmtDateTime("2026-10-14T10:30:00").slice(0,10)'), '10/14/2026', 'notes date');
   var csv = page('(function(){var r=[];return String(DB.quotes[0].date);})()'); eq(csv, '2026-10-14', 'stored date is ISO');
 });
