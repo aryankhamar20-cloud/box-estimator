@@ -32,6 +32,7 @@ function rules() {
   assert.strictEqual(ac.ph, '3'); assert.strictEqual(ac.mcb, '32'); assert.strictEqual(ac.rccb, '40'); assert.strictEqual(ac.rccbma, '30');
   assert.strictEqual(ac.poles, 'TPN'); assert.strictEqual(ac.acspd, 'Type 1+2'); assert.strictEqual(ac.mat, 'ABS');
   assert.strictEqual(A.parse({ n: 'ACDB 1Ph MST 25A/32A' }).mcb, undefined, 'two ratings: left empty');
+  assert.strictEqual(A.parse({ n: 'AC Isolator Box 3Ph 40A', tags: ['acdb', 'isolator'] }).mcb, undefined, 'an isolator box has no MCB rating');
   assert.deepStrictEqual(A.parse({ n: 'Box' }), {});
   assert.deepStrictEqual(A.parse(null), {});
   ok('prefill from name, specs and tags; nothing guessed when the text is not clear');

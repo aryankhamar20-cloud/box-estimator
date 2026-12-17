@@ -1517,9 +1517,10 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
   if (!(bom.items || []).length) { toast('Add components first', 'warning'); return; }
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
-  var group = cats.indexOf(bom.cat) >= 0 ? bom.cat : 'Custom';
-  var from = bom.tmplId === null || bom.tmplId === undefined ? null : gBom(String(bom.tmplId));      /* a box that came from a BOM starts with that BOM's values */
-  var start = { n: bom.name, specs: bom.specs, tags: bom.tags, attrs: bom.attrs || (from && from.attrs) };
+  var from = bom.tmplId === null || bom.tmplId === undefined ? null : gBom(String(bom.tmplId));      /* a box that came from a BOM starts with that BOM's group and values */
+  var own = bom.cat || (from && from.cat);
+  var group = cats.indexOf(own) >= 0 ? own : 'Custom';
+  var start = { n: bom.name, specs: bom.specs, tags: bom.tags, cat: group, items: bom.items, attrs: bom.attrs || (from && from.attrs) };      /* without values: read from its lines, as the BOM's own popup */
   _tmplImg = { url: '', orig: '', blob: null, changed: false, busy: false, job: 0 };
   openDlg('Save BOM',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +      /* the same head as New / Edit BOM */

@@ -193,7 +193,8 @@
     var rc = /rccb\s*[:-]?\s*(\d{2,3})\s*a(?![a-z])/.exec(t) || /(\d{2,3})\s*a\s*rccb/.exec(t), rest = t;
     if (rc) { set('rccb', rc[1]); rest = t.replace(rc[0], ' '); } else if (/\b(no|without) rccb\b/.test(t)) set('rccb', 'None');
     var amps = all(rest, /(?:^|[^\d.a-z])(\d{1,3})\s*a(?![a-z])/g);      /* "25A/32A" says two ratings: left for the person */
-    set('amp', one(amps)); set('mcb', one(amps));
+    set('amp', one(amps));
+    if (/mcb\b|\bmst\b/.test(t) || !/isolator|mccb|change[\s-]*over/.test(t)) set('mcb', one(amps));   /* an isolator box's rating is not an MCB's */
     set('poles', only({ DP: /\bdp\b/, TPN: /\btpn\b/, '4P': /\b4p\b|\b4[\s-]*pole\b/ }));
     set('rccbma', first(/(?:^|[^\d.])(30|100|300)\s*ma\b/));
     var spd = /type\s*1\s*\+\s*(type\s*)?2|\bt1\s*\+\s*t?2\b/.test(raw) ? 'Type 1+2' : /type[\s-]*2|\bt2\b/.test(raw) ? 'Type 2' : /\b(no|without) spd\b/.test(raw) ? 'None' : '';
