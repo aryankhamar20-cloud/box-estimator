@@ -1,5 +1,5 @@
 'use strict';
-/* Master Table > Specifications (js/spec-master.js, docs/SPEC_MASTER_CONTRACT.md): the table and dialog in demo mode, the backup, and the server path
+/* BOM Manager > BOM Master (js/spec-master.js, docs/SPEC_MASTER_CONTRACT.md): the popup list in demo mode, the backup, and the server path
    against the mock API. */
 var assert = require('assert');
 var fs = require('fs');
@@ -18,7 +18,14 @@ function demo() {
   var E = H.makeEnv(); load(E);
   E.run('DB.bomGroups = ["DCDB"]; CURRENT_USER = CURRENT_USER || {role:"admin"}; mTab = "specs"; PAGE = "masters";');
   var page = E.run('rMasters()');
-  assert.ok(page.indexOf('id="mtab-specs"') > 0 && page.indexOf('Capacity (kW)') > 0 && page.indexOf('>Hide</button>') > 0 && page.indexOf('>Up</button>') > 0);
+  assert.ok(page.indexOf('mtab-specs') < 0 && page.indexOf('mtab-brands') > 0 && E.run('mTab') === 'brands', 'no tab; the old tab name lands on Brands');
+  assert.ok(E.run('specButtonHtml()').indexOf('>BOM Master</button>') > 0);
+  page = E.run('_specListHtml()');
+  assert.ok(page.indexOf('Capacity (kW)') > 0 && page.indexOf('>Hide</button>') > 0 && page.indexOf('Protection type = Fuse') > 0 && page.indexOf('data-a="print"') > 0 && page.indexOf('>Enclosure</th>') > 0);
+  assert.ok(E.run('_specChipsHtml()').indexOf('data-b="ac"') > 0);
+  assert.ok(E.run('specBox = "ac"; _specRowsHtml()').indexOf('MPPT count') < 0, 'AC view leaves the DC fields out');
+  E.run('specBox = "all"; specAct("important", "kw")');
+  assert.strictEqual(E.run('DB.specFields[0].important'), true, 'ticked in place');
   E.run('specAct("show", "kw")');
   assert.strictEqual(E.run('DB.specFields[0].active'), false, 'hidden, not deleted');
   var n = E.run('DB.specFields.length');
@@ -27,9 +34,20 @@ function demo() {
   assert.strictEqual(E.run('DB.specFields.length'), n);
   assert.strictEqual(E.run('_specKey("Cable Gland size", specList())'), 'f_cable_gland_size');
   E.run('DB.specFields.push(' + FIELD + ')');
-  assert.ok(E.run('rMSpecs()').indexOf('<img') < 0, 'user text is escaped');
+  assert.ok(E.run('_specListHtml()').indexOf('<img') < 0, 'user text is escaped');
   assert.strictEqual(E.run('_specKey("a", specList())'), 'f_a_2');
-  ok('demo: table, hide, move, new keys, escaped text');
+  ok('demo: button, popup list, ticks, hide, move, new keys, escaped text');
+
+  assert.strictEqual(E.run('!!_specTwin(specList(), null, "  ip  RATING ", ["all"])'), true, 'same name refused');
+  assert.strictEqual(E.run('_specTwin(specList(), "outcab", "Output cable size", ["dc"])'), null, 'DC and AC may share a name');
+  E.run('var L = _specCopy(specList()), O = _specFind(L, "prot"), N = JSON.parse(JSON.stringify(O)); N.options = ["Fuse link", "DC MCB"]; var FREED = _specFollow(L, _specCopy(O), N);');
+  assert.strictEqual(E.run('_specFind(L, "dcpole").when.in.join()'), 'DC MCB', 'a kept value stays');
+  assert.strictEqual(E.run('_specFind(L, "fsize").when'), null, 'Fuse is gone with another count of options: shown always');
+  assert.ok(E.run('FREED.indexOf("Fuse size") >= 0'));
+  E.run('L = _specCopy(specList()); N.options = ["Fuse link", "DC MCB", "DC Isolator"]; FREED = _specFollow(L, _specCopy(_specFind(L, "prot")), N);');
+  assert.strictEqual(E.run('_specFind(L, "fsize").when.in.join()'), 'Fuse link', 'a renamed option is followed');
+  assert.strictEqual(E.run('FREED.length'), 0);
+  ok('duplicate names refused; "show when" follows renamed and removed options');
 
   var clean = SU.cleanSpecFields([{ key: 'a', type: 'tick' }, { key: 'a', type: 'tick' }, { key: 'B!', type: 'tick' }, null, { key: 'c', type: 'date' }]);
   assert.deepStrictEqual(clean.map(function (f) { return f.key + ':' + f.label + ':' + f.active; }), ['a:a:true']);
@@ -45,14 +63,14 @@ async function server() {
   await H.signIn(E, 'manager'); await H.shim(E);
   await H.waitFor(function () { return E.run('MastersSrv.state.specState') !== undefined; }, 'the load');
   assert.strictEqual(E.run('MastersSrv.specState()'), 'ok');
-  E.run('mTab = "specs"; PAGE = "masters"; specAct("show", "kw")');
+  E.run('mTab = "boms"; PAGE = "masters"; specAct("show", "kw")');
   await H.waitFor(function () { return E.run('!!MastersSrv.state.specV'); }, 'the first save');
   var n = E.run('MastersSrv.state.loaded');
   E.run('MastersSrv.load()');
   await H.waitFor(function () { return E.run('MastersSrv.state.loaded') > n; }, 'a reload');
   assert.strictEqual(E.run('DB.specFields[0].active'), false);
   E.run('MastersSrv.state.specState = "setup"');
-  var page = E.run('rMSpecs()');
+  var page = E.run('_specListHtml()');
   assert.ok(page.indexOf('has not been applied') > 0 && page.indexOf('>Hide</button>') < 0 && page.indexOf('>Show</button>') < 0, 'read only');
   ok('server: saved, read back; read only with a sentence before the SQL');
 }

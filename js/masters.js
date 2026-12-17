@@ -525,8 +525,8 @@ var PROD_PAGE = 200, prodLimit = PROD_PAGE;      // product rows shown at once (
 function refreshMAdd() {
   var btn = document.getElementById('m-addbtn'); if (!btn) return;
   var key = mTab || 'brands';
-  var lbl = { brands: 'Add brand', cats: 'Add category', units: 'Add unit', products: 'Add product', boms: 'New BOM', specs: 'Add specification' }[key] || 'Add';
-  var fn = { brands: 'addBrand()', cats: 'addCat()', units: 'addUnit()', products: 'addProduct()', boms: 'openBomBuilder(null)', specs: typeof _specCanEdit === 'function' && _specCanEdit() ? 'specAdd()' : '' }[key] || '';
+  var lbl = { brands: 'Add brand', cats: 'Add category', units: 'Add unit', products: 'Add product', boms: 'New BOM' }[key] || 'Add';
+  var fn = { brands: 'addBrand()', cats: 'addCat()', units: 'addUnit()', products: 'addProduct()', boms: 'openBomBuilder(null)' }[key] || '';
   var ico = btn.querySelector ? btn.querySelector('svg') : null;
   btn.textContent = '';
   if (ico) btn.appendChild(ico);
@@ -537,13 +537,12 @@ function refreshMAdd() {
 
 function rMasters() {
   var k = mTab || 'brands';
-  if (k === 'price') k = 'brands';                          // Price Manager moved to Product Manager
-  var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : k === 'specs' && typeof rMSpecs === 'function' ? rMSpecs() : rMBrands();
+  if (k === 'price' || k === 'specs') mTab = k = 'brands';  // moved: Price Manager to Product Manager, Specifications to BOM Manager > BOM Master
+  var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
   /* BOM Manager have their own menu entry: that view carries no Master Table tabs */
   if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
   if (k === 'kits') return '<div id="mpanel">' + (_kitsOn() ? '<div id="kit-list">' + _kitsListHtml() + '</div>' : '<div class="tx-m p3">Kits are not available.</div>') + '</div>' + lhTools('<input id="kit-search" class="lh-search" aria-label="Search kits" placeholder="Search kits…" value="' + Safe.esc(kitSearch) + '" oninput="kitFilter(this.value)" autocomplete="off">');
   var tabs = [['brands', 'Brands'], ['cats', 'Categories'], ['units', 'Units']];
-  if (typeof rMSpecs === 'function') tabs.push(['specs', 'Specifications']);
   var th = tabs.map(function (t) {
     var on = k === t[0];
     var btn = '<button type="button" role="tab" id="mtab-' + Safe.attr(t[0]) + '" class="nav-link' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="mpanel" tabindex="' + (on ? '0' : '-1') + '" data-k="' + Safe.attr(t[0]) + '" onclick="switchMTab(this.dataset.k)">' + Safe.esc(t[1]) + '</button>';
@@ -1156,7 +1155,7 @@ function bomTagSet(tg) {
 function _bomCountText(n) { return n + (n !== DB.boms.length ? ' of ' + DB.boms.length : '') + (n === 1 ? ' BOM' : ' BOMs'); }
 function _bomHeadHtml() {
   return '<div class="bm-head"><span class="tx-sm tx-m" id="bom-count" role="status">' + _bomCountText(_bomFiltered().length) + '</span>' +
-    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '') + '</div>';
+    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof specButtonHtml === 'function' ? specButtonHtml() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '') + '</div>';
 }
 function _bomListHtml() {
   var found = _bomSearched(), list = found.exact, rows = list.concat(found.related);
