@@ -19,7 +19,7 @@ BomAttrs.DEFAULTS (array below); BomAttrs.setDefs(list|null) (null or empty = DE
 Agent B loads / saves the list and calls BomAttrs.setDefs after every load, company switch and save.
 Local mode: DB.specFields (array or undefined). Server: GET/PUT api/spec-fields, one row per company
 estimator.spec_config(company_id, fields jsonb, updated_at); read = signed-in company member, write = same right as
-editing masters. Without the table the app uses DEFAULTS and the tab is read-only with a plain sentence.
+editing masters. Without the table the app uses DEFAULTS and the popup is read-only with a plain sentence.
 
 ## DEFAULTS (keys kw ip mat in out vdc prot amp dcspd ph mcb poles rccb rccbma acspd keep their current values/options)
 General, all: kw "Capacity (kW)" number; ip "IP rating" choice IP54,IP65,IP66,IP67
@@ -41,8 +41,9 @@ Other, ac: meter "Energy meter" tick; lamp "Indicator lamp" tick; changeover "Ch
 filter:true for kw, ip, in, out, vdc, prot, ph, mcb. print:true for every field.
 
 ## Screens
-- Master Table gets a fourth tab "Specifications": table (name, type, box type, section, shows when, important, order, active),
-  Add / Edit dialog, move up/down, Hide/Show. English labels, no helper text, no delete.
+- BOM Manager title line: button "BOM Master" opens a popup (there is no Master Table tab). Box-type choice (All boxes, DC,
+  AC, groups in use) with counts, fields grouped by section, Important / Filter / Print ticked in place, up/down inside the
+  section, Edit, Hide/Show, search. Add / Edit inside the same popup. English labels, no helper text, no delete.
 - Edit BOM: fields grouped by section; conditional fields appear at once; tick boxes for tick/multi.
 - Details popup: filled fields only, grouped by section; an empty important field shows as a red "Not filled".
 - BOM annexure print: filled print:true fields under the BOM name. Filters: filter:true fields.

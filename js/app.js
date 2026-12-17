@@ -809,7 +809,7 @@ function _initGlobalKeys() {
       closeCmdPal();
       closeNotes();
       _closeNavDrawer(true);
-      if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on')&&!(typeof askOpen==='function'&&askOpen()))moDismiss();
+      if(document.getElementById('mo')&&document.getElementById('mo').classList.contains('on')&&!(typeof askOpen==='function'&&askOpen())&&!(typeof specBack==='function'&&specBack()))moDismiss();
     }
     /* Enter in a plain one-line box of a dialog saves it (same as the Save button). Not in a grid or table, not in a box that handles Enter itself, not when Save is hidden or off. */
     if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -3108,6 +3108,7 @@ function openMo(a, b, c, d) {
     _mf.innerHTML = '<button class="btn btn-secondary" onclick="moDismiss()">Cancel</button><button class="btn btn-primary" id="mo-ok" onclick="moOk()">Save</button>';
     _mf.removeAttribute('data-custom');
   }
+  if (typeof specPopEnd === 'function') specPopEnd();      // another window is not the BOM Master
   setMoSize('');                                  // back to the default width (a dialog that needs more calls setMoSize after openMo)
   _moTrigger = document.activeElement || null; _moTriggerKey = _openerKey(_moTrigger);
   document.getElementById('mo-h').textContent = title;
@@ -3139,6 +3140,7 @@ function closeMo() {
   _moDirty = false;
   document.getElementById('mo').classList.remove('on');
   if (typeof prodCopyClose === 'function') prodCopyClose();
+  if (typeof specPopEnd === 'function') specPopEnd();
   if (window._moReset) window._moReset();
   _moOk = null;
   var _moov=document.querySelector('.mo-ov');
