@@ -122,7 +122,9 @@ t('saving a legacy template keeps its old rate as a fallback WITHOUT the fixed f
 t('the template list says "Total at Product Manager rates", marks fixed items and older template prices', function () {
   setup();
   env.run("DB.boms=[{id:'t1',n:'T',cat:'DCDB',items:[{pid:'p1',bid:'b1',qty:2,rate:555},{pid:'p2',bid:'b1',qty:1,rate:300,fixedRate:true},{pid:'p3',bid:'b1',qty:1,rate:77}]}]");
-  var html = env.run('_bomListHtml()');
+  // the lines and their price marks are in the details popup; the list keeps name, cost and actions
+  var html = env.run('_bomListHtml()'), pop = env.run("_bomDetailsHtml(DB.boms[0])");
+  html += pop;
   assert.ok(/Total at Product Manager rates \(with 1 fixed price and 1 template price\)/.test(html), 'total label');
   assert.ok(!/Est\. Cost/.test(html) && />Cost ₹</.test(html), 'the column says Cost');
   assert.ok(/Use T in a new quote/.test(html), 'the Use button says where it goes');
