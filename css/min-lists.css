@@ -12,6 +12,7 @@
 body #cnt table.pl-list thead th, body #cnt table.pl-list thead th .th-sort { white-space: nowrap; }
 /* the price cell stays two lines: the average, then lowest - highest and the cheapest brand */
 body #cnt table.pl-list:not(.pl-brand) td.pl-pr { min-width: 260px; }
+body #cnt table.pl-list td.pl-pr { position: relative; }   /* holds its screen-reader Min / Max words, else the whole window scrolls */
 body #cnt table.pl-list td.pl-pr .pl-range { font-weight: 400; color: var(--hs-label2, #6e6e73); }
 body #cnt table.pl-list td.pl-pr .pl-range + .pl-cheap { display: inline; margin-left: 8px; }
 body #cnt table.pl-list th.pl-th-pr .th-sort + .th-sort { margin-left: 6px; }
@@ -25,8 +26,7 @@ body #cnt table.pl-list th.pl-th-pr .th-sort + .th-sort { margin-left: 6px; }
   #cnt table:is(.m-brands, .m-prods, .m-names) .row-acts > .text-danger { display: none; }
   #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac > .row-menu { display: inline-block; vertical-align: middle; }
   #cnt table:is(.m-brands, .m-prods, .m-names) .row-menu-pop .menu-item:not(.danger) { display: none; }
-  #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac:has(details[open]) { z-index: 5; }
-  #cnt :is(.o_card, .o_list_renderer):has(table:is(.m-brands, .m-prods, .m-names) details.row-menu[open]) { overflow: visible !important; }
+  #cnt table details.row-menu:not([open]) { position: static; }   /* a closed "..." must not paint over the sticky headings */
 }
 
 /* Master Table: the name box is as wide as the whole name */

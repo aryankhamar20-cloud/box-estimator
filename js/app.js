@@ -1753,14 +1753,16 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   Array.prototype.forEach.call(document.querySelectorAll('details.tb-exp[open]') || [], function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
   Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open]') || [], function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
 });
+/* lists whose "..." menu is placed by the screen (fixed, up or down as there is room) */
+var _ROW_MENU_TABLES = 'table.q-table, table.m-brands, table.m-prods, table.m-names';
 /* the "..." menu of a list row (phone): a click outside, on another row's "...", or on one of its own actions closes it (capture phase: the row's stopPropagation does not hide the click) */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', function (e) {
   var t = e.target, own = t && t.closest ? t.closest('details.row-menu') : null, pick = t && t.closest ? t.closest('.menu-item') : null;
   Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open]') || [], function (d) { if (d !== own || pick) d.open = false; });
-  var sm = pick && own && own.closest('table.q-table') ? own.querySelector('summary') : null; if (sm && sm.focus) sm.focus();      // the picked item is gone: the keyboard stays on this row's "..."
+  var sm = pick && own && own.closest(_ROW_MENU_TABLES) ? own.querySelector('summary') : null; if (sm && sm.focus) sm.focus();      // the picked item is gone: the keyboard stays on this row's "..."
 }, true);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('toggle', function (e) {
-  var d = e.target, p = d && d.open && window.innerWidth >= 768 && d.closest && d.closest('table.q-table') ? d.querySelector('.row-menu-pop') : null; if (!p) return;
+  var d = e.target, p = d && d.open && window.innerWidth >= 768 && d.closest && d.closest(_ROW_MENU_TABLES) ? d.querySelector('.row-menu-pop') : null; if (!p) return;
   p.style.cssText = 'position:fixed;overflow-y:auto;';
   var b = d.firstElementChild.getBoundingClientRect(), h = window.innerHeight, up = h - b.bottom < p.offsetHeight + 12 && b.top > h - b.bottom;
   p.style.right = Math.max(8, document.documentElement.clientWidth - b.right) + 'px';
@@ -1769,7 +1771,7 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 }, true);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('scroll', function (e) {      // that menu does not move with its row: a scroll closes it
   if (e.target && e.target.closest && e.target.closest('.row-menu-pop')) return;
-  Array.prototype.forEach.call(document.querySelectorAll('table.q-table details.row-menu[open]') || [], function (d) { d.open = false; });
+  Array.prototype.forEach.call(document.querySelectorAll('details.row-menu[open] > .row-menu-pop[style]') || [], function (p) { p.parentNode.open = false; });
 }, true);
 /* progress bars are drawn as plain divs: name them for a screen reader (role, 0-100, current value from the bar width) */
 function _decorateBars() {
@@ -1953,7 +1955,7 @@ function rDash() {
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('pipeline','Draft and sent quotes')" title="Show the draft and sent quotes in a list" aria-label="Show the draft and sent quotes in a list">
       <div class="o_scorecard_label" data-info="Pipeline value (draft + sent)">Pipeline value (draft + sent)</div>
-      <div class="o_scorecard_value is-pos">₹${fmtm(D.pipelineValue)}</div>
+      <div class="o_scorecard_value${D.pipelineValue>0?' is-pos':''}">₹${fmtm(D.pipelineValue)}</div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show the won quotes in a list" aria-label="Show the won quotes in a list">
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
@@ -3785,6 +3787,7 @@ function renameBOM(idx,name){
   // Update the BOM tab label immediately without full re-render
   var tabEl=document.querySelector('.bom-tab[data-bom-idx="'+idx+'"] .bom-tab-name');
   if(tabEl) tabEl.textContent=name;
+  var side=document.querySelectorAll('.ad-name')[idx]; if(side && side!==document.activeElement){ side.value=name; side.title=name; }
   /* every other place that shows this name (the BOM name box of step 2, the box of step 1) follows at once, except the box being typed in */
   if (idx === BLD.activeBom) Array.prototype.forEach.call(document.querySelectorAll('input.bom-name-in'), function (n) { if (n !== document.activeElement) n.value = name; });
   autoSaveSchedule();

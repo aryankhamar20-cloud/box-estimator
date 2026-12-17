@@ -17,3 +17,6 @@
 #cnt .mq-terms > :first-child { grid-column: 1 / -1; }
 #cnt .mq-terms :is(.pick-sel, .pick-in) { width: 100%; }
 #cnt .mq-s3 #s3-site { width: 100%; max-width: none; }
+/* the hidden parts of the open tab stay inside it (else they make the whole window scroll); with only the name box left, keyboard focus on the tab shows on the tab */
+#cnt .bom-tabs .bom-tab { position: relative; }
+#cnt .bom-tabs .bom-tab:has(> .bom-tab-btn.mq-sr:focus-visible) { outline: 2px solid var(--odoo-primary); outline-offset: -2px; }
