@@ -304,19 +304,19 @@
     if (f.type === 'tick') return 'Yes';
     return v + (f.unit && v !== 'None' ? ' ' + f.unit : '');
   }
-  /* missing: an empty important field is listed too */
+  /* missing: an empty important field is listed too; 'all' (the details popup) lists every field that applies, filled or not */
   function summary(attrs, group, missing) {
     var list = fields(group), a = imply(strings(attrs), list), st = status(a, list), out = [];
     bySection(list).forEach(function (f) {
       if (st[f.key] !== 'yes') return;
       var v = has(a, f.key) ? kept(f, a[f.key], a[f.key]) : '';
       if (v) out.push({ key: f.key, label: f.label, value: shown(f, v), section: f.section, print: f.print });
-      else if (missing && f.important) out.push({ key: f.key, label: f.label, value: 'Not filled', section: f.section, print: false, missing: true });
+      else if (missing === 'all' || (missing && f.important)) out.push({ key: f.key, label: f.label, value: 'Not filled', section: f.section, print: false, missing: !!f.important, empty: true });
     });
     return out;
   }
   function printList(attrs, group) { return summary(attrs, group).filter(function (x) { return x.print; }); }
-  /* the annexure: one block per section, the input side left and the output side right */
+  /* the annexure: one block per section, in section order */
   function printHtml(attrs, group) {
     var list = printList(attrs, group);
     return list.length ? '<div class="sub spec">' + SECTIONS.map(function (s) {
@@ -325,17 +325,17 @@
     }).join('') + '</div>' : '';
   }
   function slug(s) { return s.toLowerCase().replace(/ protection$/, '-prot').replace(/ .*/, ''); }
+  /* the two sides of a box are always drawn, so a side with nothing filled in says so instead of leaving a blank half */
+  var SIDES = ['Input', 'Input protection', 'Output', 'Output protection'];
   function summaryHtml(attrs, group, missing) {
-    var list = summary(attrs, group, missing);
-    var filled = function (s) { return list.some(function (x) { return x.section === s; }); };
-    /* one side without a value: its cell is still drawn, so the lines run across both columns */
-    var other = { Input: 'Output', Output: 'Input', 'Input protection': 'Output protection', 'Output protection': 'Input protection' };
+    var list = summary(attrs, group, missing), own = fields(group);
+    var head = function (s) { return '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div>'; };
     return list.length ? '<div class="ba-sum">' + SECTIONS.map(function (s) {
       var part = list.filter(function (x) { return x.section === s; });
-      if (!part.length && other[s] && filled(other[s])) return '<div class="ba-grp ba-s-' + slug(s) + '" aria-hidden="true"></div>';
-      return part.length ? '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div><dl class="ba-grid">' + part.map(function (x) {
-        return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : '') + '>' + esc(x.value) + '</dd></div>';
-      }).join('') + '</dl></div>' : '';
+      if (part.length) return head(s) + '<dl class="ba-grid">' + part.map(function (x) {
+        return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : x.empty ? ' class="ba-none"' : '') + '>' + esc(x.value) + '</dd></div>';
+      }).join('') + '</dl></div>';
+      return SIDES.indexOf(s) >= 0 && own.some(function (x) { return x.section === s; }) ? head(s) + '<div class="ba-none">Not filled</div></div>' : '';
     }).join('') + '</div>' : '';
   }
 
