@@ -304,14 +304,14 @@
     if (f.type === 'tick') return 'Yes';
     return v + (f.unit && v !== 'None' ? ' ' + f.unit : '');
   }
-  /* missing: an empty important field is listed too */
+  /* missing: an empty important field is listed too; 'all' (the details popup) lists every field that applies, filled or not */
   function summary(attrs, group, missing) {
     var list = fields(group), a = imply(strings(attrs), list), st = status(a, list), out = [];
     bySection(list).forEach(function (f) {
       if (st[f.key] !== 'yes') return;
       var v = has(a, f.key) ? kept(f, a[f.key], a[f.key]) : '';
       if (v) out.push({ key: f.key, label: f.label, value: shown(f, v), section: f.section, print: f.print });
-      else if (missing && f.important) out.push({ key: f.key, label: f.label, value: 'Not filled', section: f.section, print: false, missing: true });
+      else if (missing === 'all' || (missing && f.important)) out.push({ key: f.key, label: f.label, value: 'Not filled', section: f.section, print: false, missing: !!f.important, empty: true });
     });
     return out;
   }
@@ -333,7 +333,7 @@
     return list.length ? '<div class="ba-sum">' + SECTIONS.map(function (s) {
       var part = list.filter(function (x) { return x.section === s; });
       if (part.length) return head(s) + '<dl class="ba-grid">' + part.map(function (x) {
-        return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : '') + '>' + esc(x.value) + '</dd></div>';
+        return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : x.empty ? ' class="ba-none"' : '') + '>' + esc(x.value) + '</dd></div>';
       }).join('') + '</dl></div>';
       return SIDES.indexOf(s) >= 0 && own.some(function (x) { return x.section === s; }) ? head(s) + '<div class="ba-none">Not filled</div></div>' : '';
     }).join('') + '</div>' : '';
