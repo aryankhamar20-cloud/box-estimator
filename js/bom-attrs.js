@@ -325,13 +325,17 @@
     }).join('') + '</div>' : '';
   }
   function slug(s) { return s.toLowerCase().replace(/ protection$/, '-prot').replace(/ .*/, ''); }
+  /* the two sides of a box are always drawn, so a side with nothing filled in says so instead of leaving a blank half */
+  var SIDES = ['Input', 'Input protection', 'Output', 'Output protection'];
   function summaryHtml(attrs, group, missing) {
-    var list = summary(attrs, group, missing);
+    var list = summary(attrs, group, missing), own = fields(group);
+    var head = function (s) { return '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div>'; };
     return list.length ? '<div class="ba-sum">' + SECTIONS.map(function (s) {
       var part = list.filter(function (x) { return x.section === s; });
-      return part.length ? '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div><dl class="ba-grid">' + part.map(function (x) {
+      if (part.length) return head(s) + '<dl class="ba-grid">' + part.map(function (x) {
         return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : '') + '>' + esc(x.value) + '</dd></div>';
-      }).join('') + '</dl></div>' : '';
+      }).join('') + '</dl></div>';
+      return SIDES.indexOf(s) >= 0 && own.some(function (x) { return x.section === s; }) ? head(s) + '<div class="ba-none">Not filled</div></div>' : '';
     }).join('') + '</div>' : '';
   }
 
