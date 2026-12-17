@@ -65,20 +65,26 @@ function _specTypeShort(f) {
   if (o.length < 6 || !o.every(function (v, i) { return /^\d+$/.test(v) && Number(v) === Number(o[0]) + i; })) return _specTypeText(f);
   return _specTypeText({ type: f.type, unit: f.unit, options: [o[0] + ' to ' + o[o.length - 1]] });
 }
+/* hidden fields are out of the list; the "Hidden" button lists them alone, so one can be shown again */
+var specHidden = false;
+function _specOn(f) { return (f.active !== false) !== specHidden; }
+function specToggleHidden() { specHidden = !specHidden; _specPaint(); }
 /* the fields the popup shows now: box type and search, in the order they are kept */
 function _specVisible(list) {
   var q = String(specSearch).trim().toLowerCase();
   return list.filter(function (f) {
-    return _specInBox(f, specBox) && (!q || [f.label, _specTypeText(f), _specBoxes(f), _specSection(f), _specWhenText(f, list)].join(' ').toLowerCase().indexOf(q) >= 0);
+    return _specOn(f) && _specInBox(f, specBox) && (!q || [f.label, _specTypeText(f), _specBoxes(f), _specSection(f), _specWhenText(f, list)].join(' ').toLowerCase().indexOf(q) >= 0);
   });
 }
 function _specChipsHtml() {
   var list = specList(), boxes = SPEC_KINDS.slice(), seen = { all: 1, dc: 1, ac: 1 };
+  var gone = list.filter(function (f) { return f.active === false; }).length;
+  if (!gone) specHidden = false;
   list.forEach(function (f) { (f.applies || []).forEach(function (g) { if (!Object.prototype.hasOwnProperty.call(seen, g)) { seen[g] = 1; boxes.push([g, g]); } }); });
   return boxes.map(function (b) {
     return '<button type="button" class="btn btn-secondary sm-chip" data-b="' + Safe.attr(b[0]) + '" aria-pressed="' + (specBox === b[0]) + '" onclick="specPick(this.dataset.b)">' + Safe.esc(b[1]) +
-      ' <span class="sm-n">' + Safe.num(list.filter(function (f) { return _specInBox(f, b[0]); }).length) + '</span></button>';
-  }).join('');
+      ' <span class="sm-n">' + Safe.num(list.filter(function (f) { return _specOn(f) && _specInBox(f, b[0]); }).length) + '</span></button>';
+  }).join('') + (gone ? '<button type="button" class="btn btn-secondary sm-chip" data-b="hidden-fields" aria-pressed="' + specHidden + '" onclick="specToggleHidden()">Hidden <span class="sm-n">' + Safe.num(gone) + '</span></button>' : '');
 }
 function _specRowsHtml() {
   var list = specList(), shown = _specVisible(list), can = _specCanEdit(), q = String(specSearch).trim();
@@ -105,7 +111,7 @@ function _specRowsHtml() {
   }).join('');
   return html || '<tr><td colspan="7" class="sm-none">No matching fields</td></tr>';
 }
-function _specCountText() { var list = specList(); return _specVisible(list).length + ' of ' + list.length + ' fields'; }
+function _specCountText() { var list = specList(); return _specVisible(list).length + ' of ' + list.filter(_specOn).length + ' fields'; }
 function _specListHtml() {
   var lock = _specLocked();
   return '<div class="sm-bar" data-nodirty><div class="sm-chips" id="sm-chips" role="group" aria-label="Box type">' + _specChipsHtml() + '</div>' +
@@ -162,7 +168,7 @@ function _specView(view, title, body) {
   _specHeadAdd(view === 'list');
 }
 function openBomMaster() {
-  specSearch = ''; specBox = 'all';
+  specSearch = ''; specBox = 'all'; specHidden = false;
   openDlg('BOM Master', _specListHtml(), null, { width: '1280px' });
   _specPop = 'list';
   var bx = document.querySelector('.mo-bx'); if (bx && bx.classList) bx.classList.add('sm-pop');
@@ -254,7 +260,7 @@ function specTypeChanged() {
   if (o) o.style.display = t === 'choice' || t === 'multi' ? '' : 'none';
   if (u) u.style.display = t === 'tick' ? 'none' : '';
 }
-function specAdd() {
+function specAdd() { specHidden = false;
   if (specList().length >= SPEC_MAX) { toast('There are already ' + SPEC_MAX + ' fields. Change or show one of them instead.', 'warning'); return; }
   _specDialog(null);
 }

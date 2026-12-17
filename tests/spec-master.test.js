@@ -26,12 +26,15 @@ function demo() {
   assert.ok(E.run('specBox = "ac"; _specRowsHtml()').indexOf('MPPT count') < 0, 'AC view leaves the DC fields out');
   E.run('specBox = "all"; specAct("important", "kw")');
   assert.strictEqual(E.run('DB.specFields[0].important'), true, 'ticked in place');
-  E.run('specAct("show", "kw")');
-  assert.strictEqual(E.run('DB.specFields[0].active'), false, 'hidden, not deleted');
   var n = E.run('DB.specFields.length');
   E.run('specAct("down", "kw")');
   assert.strictEqual(E.run('DB.specFields[1].key'), 'kw');
+  E.run('specAct("show", "kw")');
+  assert.strictEqual(E.run('DB.specFields[1].active'), false, 'hidden, not deleted');
   assert.strictEqual(E.run('DB.specFields.length'), n);
+  assert.ok(E.run('_specRowsHtml()').indexOf('data-k="kw"') < 0, 'a hidden field is out of the list');
+  assert.ok(E.run('specHidden = true; _specRowsHtml()').indexOf('data-k="kw"') > 0, 'and listed under Hidden');
+  E.run('specHidden = false');
   assert.strictEqual(E.run('_specKey("Cable Gland size", specList())'), 'f_cable_gland_size');
   E.run('DB.specFields.push(' + FIELD + ')');
   assert.ok(E.run('_specListHtml()').indexOf('<img') < 0, 'user text is escaped');

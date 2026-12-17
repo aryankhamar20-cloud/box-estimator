@@ -108,6 +108,10 @@
     d('Quality and compliance', 'all', 'rtr', 'Routine test report', 'tick'),
     d('Quality and compliance', 'all', 'warranty', 'Warranty (years)', 'number')
   ];
+  /* rarely needed to quote a box: not asked by default. BOM Master shows them as Hidden and "Show" brings one back */
+  var RARE = ['incab', 'fsize', 'fpole', 'dcpole', 'dcka', 'isopole', 'ispdv', 'ispdka', 'icurve', 'ipoles', 'ika', 'iacspdv', 'outcon', 'outcab', 'accab',
+    'opole', 'oka', 'dcspdv', 'dcspdka', 'curve', 'acka', 'acspdv', 'acspdka', 'rccbtype', 'busbar', 'bdiode', 'ctr', 'smon', 'mount', 'std', 'rtr'];
+  DEFAULTS.forEach(function (f) { if (RARE.indexOf(f.key) >= 0) off(f); });
 
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function str(v) { return String(v == null ? '' : v).trim(); }

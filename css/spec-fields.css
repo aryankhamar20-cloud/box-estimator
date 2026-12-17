@@ -22,10 +22,12 @@
 .ba-wrap .ba-box .ba-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; margin: 0; padding: 0; font-size: 14px; cursor: pointer; }
 .ba-wrap .ba-f .ba-box input[type=checkbox] { width: 16px; min-width: 16px; height: 16px; flex: 0 0 auto; margin: 0; }
 /* details popup: short and structured. General on one line, input side left and output side right with their fields in
-   columns, the four remaining sections next to each other in one band */
+   columns, the remaining sections that hold a value next to each other in one band */
 div.ba-sum.ba-sum { gap: 0; }
 .ba-sum .ba-grp { display: block; min-width: 0; padding: 6px 0; border-top: 1px solid var(--odoo-border-color); }
-.ba-sum .ba-grp .ba-h { border: 0; margin: 0 0 2px; padding: 0; font-size: 13px; }
+.ba-sum .ba-grp .ba-h { border: 0; margin: 0 0 4px; padding: 0; font-size: 16px; font-weight: 700; }
+/* section names of the edit form: they must read as headings, above the field labels */
+#mo .ba-wrap .ba-grp .ba-h { font-size: 17px; font-weight: 700; }
 .ba-sum .ba-grp .ba-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 16px; align-content: start; }
 @media (min-width: 900px) {
   div.ba-sum.ba-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; align-content: start; }
@@ -35,10 +37,10 @@ div.ba-sum.ba-sum { gap: 0; }
   div.ba-sum .ba-s-output { grid-column: 3 / span 2; grid-row: 2; }
   div.ba-sum .ba-s-input-prot { grid-column: 1 / span 2; grid-row: 3; }
   div.ba-sum .ba-s-output-prot { grid-column: 3 / span 2; grid-row: 3; }
-  div.ba-sum .ba-s-earthing { grid-column: 1; grid-row: 4; }
-  div.ba-sum .ba-s-metering { grid-column: 2; grid-row: 4; }
-  div.ba-sum .ba-s-enclosure { grid-column: 3; grid-row: 4; }
-  div.ba-sum .ba-s-quality { grid-column: 4; grid-row: 4; }
+  div.ba-sum .ba-s-earthing { grid-column: auto; grid-row: 4; }
+  div.ba-sum .ba-s-metering { grid-column: auto; grid-row: 4; }
+  div.ba-sum .ba-s-enclosure { grid-column: auto; grid-row: 4; }
+  div.ba-sum .ba-s-quality { grid-column: auto; grid-row: 4; }
   div.ba-sum :is(.ba-s-earthing, .ba-s-metering, .ba-s-enclosure, .ba-s-quality) .ba-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .ba-sum dd.ba-miss { color: var(--odoo-danger-text); font-weight: 500; }
@@ -63,7 +65,7 @@ div.ba-sum.ba-sum { gap: 0; }
 .sm-table col.sm-c1 { width: 22%; } .sm-table col.sm-c3 { width: 22%; } .sm-table col.sm-ct { width: 58px; } .sm-table col.sm-ct:nth-child(4) { width: 84px; } .sm-table col.sm-ca { width: 216px; }
 .sm-table th, .sm-table td { padding: 2px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--odoo-border-color); }
 .sm-table thead th { position: sticky; top: 0; z-index: 1; height: 36px; background: #fff; font-weight: 600; white-space: nowrap; }
-#mo .sm-table tbody tr.sm-sec th { height: 32px; background: var(--odoo-gray-100); color: var(--odoo-body-color); font-size: 14px; font-weight: 700; }
+#mo .sm-table tbody tr.sm-sec th { height: 44px; background: var(--odoo-gray-100); color: var(--odoo-body-color); font-size: 17px; font-weight: 700; }
 /* the section stays under the column titles while its fields scroll */
 #mo .sm-table tbody tr.sm-sec th { position: sticky; top: 36px; z-index: 1; }
 .sm-row :is(button, input) { scroll-margin-top: 72px; }
