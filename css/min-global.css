@@ -1,1 +1,32 @@
 /* minimal pass 2026-12-17: header, dashboard, settings, users, companies */
+
+/* A page bar that holds only the page title takes no height: the menu already shows the page (Dashboard, Settings).
+   The title stays for screen readers and keyboard focus; "Saved" on Settings shows as a small note under the header. */
+@media screen and (min-width: 992px) {
+  #app header.o-nav > #tbar-wrap:not(:has(> .tbar-acts > .btn:not(.o-dup), > .tbar-acts > details:not(.tb-phone) button:not([onclick*="set-backup-h"]), > .tbar-flt > *:not(#set-save), > .tbar-steps > *)) { min-height: 0; height: 0; padding: 0; border: 0; }
+  #app header.o-nav > #tbar-wrap:not(:has(> .tbar-acts > .btn:not(.o-dup), > .tbar-acts > details:not(.tb-phone) button:not([onclick*="set-backup-h"]), > .tbar-flt > *:not(#set-save), > .tbar-steps > *)) > .tbar-info { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #tbar-wrap > .tbar-acts > details:has(button[onclick*="set-backup-h"]) { display: none; }   /* it only scrolled to the backup cards, now on the first screen */
+  #tbar-wrap > .tbar-flt > #set-save { position: fixed; top: calc(var(--nav-h) + 8px); right: 24px; z-index: 40; }
+  #tbar-wrap > .tbar-flt > #set-save:empty { display: none; }
+
+  /* Users and Companies: Add, then the title, both on the left like Customers */
+  #app header.o-nav > #tbar-wrap:has(> .tbar-flt > .btn:only-child) > .tbar-info { flex: 0 0 auto; margin-left: 0; order: 2; }
+  #app header.o-nav > #tbar-wrap > .tbar-flt:has(> .btn:only-child) { order: 1; flex: 0 0 auto; justify-content: flex-start; }
+}
+
+/* Dashboard: Recent Quotes and the pipeline side by side */
+.o_scorecard_grid > .o_scorecard { position: relative; }
+.o_scorecard_grid .o_scorecard_sub { position: absolute; top: 12px; right: 12px; margin: 0; }   /* the win rate sits by its title: every figure on one line */
+#cnt .dash-row.dash-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.dash-top > .o_card { display: flex; flex-direction: column; min-width: 0; }
+.dash-top .pipeline { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash-top .pipeline .pipe:nth-child(odd) { border-left: 0; }
+#cnt .dash-row.dash-top:has(.dash-none) { align-items: start; }
+.dash-none { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; }
+#dash-freq .card-hdr > span.tx-m:not(#dfq-count) { display: none; }   /* a how-to line, not data */
+@media (max-width: 991.98px) { #cnt .dash-row.dash-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* Settings: the cards in two columns */
+@media (min-width: 992px) {
+  #cnt .settings-wrap.set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+}
