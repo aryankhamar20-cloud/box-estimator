@@ -203,7 +203,11 @@
   /* what the popup starts with: the stored values; a BOM without any gets what its text says */
   function initial(rec) {
     var stored = strings(rec && rec.attrs);
-    return Object.keys(stored).length ? stored : parse(rec);
+    if (Object.keys(stored).length) return stored;
+    /* nothing stored yet: what the lines state (js/spec-derive.js), then what the name, specs and tags state */
+    var out = root.SpecDerive && typeof DB === 'object' && DB ? strings(root.SpecDerive.derive(rec, DB)) : {}, text = parse(rec);
+    Object.keys(text).forEach(function (k) { out[k] = text[k]; });
+    return out;
   }
 
   /* ── details popup and print: the filled values of the shown fields, in section order ── */
