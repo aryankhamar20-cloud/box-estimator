@@ -993,11 +993,14 @@ t('activity log: Load more adds the older events; a failed load says so and offe
   var audit = M.state().audit;
   for (var i = 0; i < 130; i++) audit.push({ id: 9000 + i, company_id: 1, at: '2026-10-15T10:00:00Z', actor: 'x', action: 'save_quote', entity: 'quote', entity_id: i, detail: { qno: 'EV-' + i + '.' } });
   var total = audit.filter(function (a) { return a.company_id === 1; }).length;
+  audit.push({ id: 9500, company_id: 1, at: '2026-10-15T10:00:00Z', actor: '3f2b8c1e-0000-4000-8000-000000000001', username: 'Meena M', action: 'insert', entity: 'quotes', entity_id: '1', detail: {} });      /* row trigger echo of create_quote */
+  audit[audit.length - 2].username = 'Meena M';
   m.run('showActivityLog()'); await waitFor(function () { return /EV-129\./.test(m.html('mo-b')); }, 'first page'); m.flush();
-  eq(m.run('DB.activity.length'), 100); ok(!/EV-0\./.test(m.html('mo-b')), 'the oldest is not on the first page');
+  ok(!/insert quote/.test(m.html('mo-b')) && /Meena M/.test(m.html('mo-b')), 'the trigger row is not shown; the person is named, not the login id');
+  eq(m.run('DB.activity.length'), 99); ok(!/EV-0\./.test(m.html('mo-b')), 'the oldest is not on the first page');
   ok(m.html('mo-f').indexOf('loadMoreActivity') >= 0, 'Load more offered');
   m.run('loadMoreActivity()'); await waitFor(function () { return /EV-0\./.test(m.html('mo-b')); }, 'second page');
-  eq(m.run('DB.activity.length'), total, 'every event once');
+  eq(m.run('DB.activity.length'), total, 'every event once (total was counted without the trigger echo)');
   ok(m.html('mo-f').indexOf('loadMoreActivity') < 0, 'nothing more to load');
   await mockPost('fail', { path: 'activity', method: 'GET', status: 500, times: 1 });
   m.run('showActivityLog()'); await waitFor(function () { return /could not be loaded/.test(m.html('mo-b')); }, 'error sentence'); m.flush();

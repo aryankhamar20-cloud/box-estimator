@@ -50,12 +50,15 @@
   /* the rows of the Data panel for this role: [{label, buttons:[{key, label}]}] (text only; storage.js escapes it) */
   function rows() {
     if (!canExport()) return [];
+    /* an administrator has the "Masters CSV" card (the files Import reads), so brands, products, prices and BOMs are not offered here a second time */
+    var masters = [{ key: 'brands', label: 'Brands' }, { key: 'products', label: 'Products' }, { key: 'prices', label: 'Prices' },
+      { key: 'pricelists', label: 'Pricelists' }, { key: 'pricelists-lines', label: 'Pricelist prices' }, { key: 'bom-templates', label: 'BOMs' }, { key: 'bom-templates-lines', label: 'BOM lines' }];
+    if (canBackup()) masters = masters.filter(function (b) { return /^pricelists/.test(b.key); });
     var out = [
       { label: 'Customers', buttons: [{ key: 'customers', label: 'Export CSV' }] },
       { label: 'Quotes', buttons: [{ key: 'quotes', label: 'Export CSV' }, { key: 'quotes-lines', label: 'Lines CSV' }] },
       { label: 'Product orders', buttons: [{ key: 'purchase-orders', label: 'Export CSV' }, { key: 'purchase-orders-lines', label: 'Lines CSV' }] },
-      { label: 'Masters', buttons: [{ key: 'brands', label: 'Brands' }, { key: 'products', label: 'Products' }, { key: 'prices', label: 'Prices' },
-        { key: 'pricelists', label: 'Pricelists' }, { key: 'pricelists-lines', label: 'Pricelist prices' }, { key: 'bom-templates', label: 'BOMs' }, { key: 'bom-templates-lines', label: 'BOM lines' }] },
+      { label: 'Masters', buttons: masters },
       { label: 'Activity log', buttons: [{ key: 'activity', label: 'Export CSV' }] }
     ];
     if (canBackup()) out.push({ label: 'People', buttons: [{ key: 'users', label: 'Export CSV' }] });

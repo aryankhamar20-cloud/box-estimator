@@ -354,8 +354,9 @@
       m.classList.toggle('active', on);
       var b = m.querySelector('.o_nav_entry'); if (b && !b.hasAttribute('data-dd')) { if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     });
+    var item = pg === 'masters' && typeof mTab !== 'undefined' && (mTab === 'boms' || mTab === 'kits') ? mTab : pg;   // BOM and Kit Manager are tabs of the masters page
     arr(document.querySelectorAll('#o-menu .dropdown-item[data-page]')).forEach(function (it) {
-      var on = it.dataset.page === pg; it.classList.toggle('active', on);
+      var on = it.dataset.page === item; it.classList.toggle('active', on);
       if (on) it.setAttribute('aria-current', 'page'); else it.removeAttribute('aria-current');
     });
     var side = $('side'); if (side && side.classList.contains('nav-open')) {

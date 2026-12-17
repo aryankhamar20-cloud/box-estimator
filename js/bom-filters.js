@@ -205,9 +205,12 @@
     var m = model({ all: all, pool: pool, products: db.products, brands: db.brands, cost: cost, sel: state });
     return { match: m.match, active: m.active, html: panelHtml(m) };
   }
-  function buttonHtml() {
+  var inView = true;                     // false while the BOMs section, which holds the panel, is closed
+  function onScreen() { return open() && inView; }
+  function buttonHtml(sectionOpen) {
     var n = count();
-    return '<button type="button" class="btn btn-secondary btn-sm bf-tog" aria-pressed="' + open() + '" onclick="BomFilters.toggleShown()">Filters' +
+    inView = sectionOpen !== false;
+    return '<button type="button" class="btn btn-secondary btn-sm bf-tog" aria-pressed="' + onScreen() + '" onclick="BomFilters.toggleShown()">Filters' +
       (n ? ' (' + Number(n) + ')' : '') + '</button>';
   }
   /* the page is drawn again: the screen stays where it is (same page) and the keyboard stays on the control used */
@@ -224,14 +227,18 @@
     });
   }
   function clearAll() { clear(); redraw(function () { return root.document.querySelector('.bf-panel input'); }); }
+  function sectionShown(on) {
+    inView = !!on;
+    var b = root.document && root.document.querySelector('.bf-tog'); if (b) b.setAttribute('aria-pressed', String(onScreen()));
+  }
   function toggleShown() {
-    shown = !open();
+    shown = !onScreen();
     try { root.localStorage.setItem(KEY, shown ? 'show' : 'hide'); } catch (e) { /* kept for this visit only */ }
     if (shown && root._s1Open) root._s1Open.boms = true;
     redraw(function () { return root.document.querySelector('.bf-tog'); });
   }
 
-  var api = { typeOf: typeOf, facts: facts, relevant: relevant, model: model, view: view, buttonHtml: buttonHtml, count: count, clear: clear, clearAll: clearAll, toggle: toggle, toggleShown: toggleShown };
+  var api = { typeOf: typeOf, facts: facts, relevant: relevant, model: model, view: view, buttonHtml: buttonHtml, count: count, clear: clear, clearAll: clearAll, toggle: toggle, toggleShown: toggleShown, sectionShown: sectionShown };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BomFilters = api;
 })(typeof window !== 'undefined' ? window : this);

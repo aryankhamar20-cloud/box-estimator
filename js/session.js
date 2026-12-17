@@ -765,20 +765,20 @@
     var el = $('srv-users'); if (!el || PAGE !== 'users') return;
     var me = selfId();
     var hasSignIn = usersCache.some(function (u) { return Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at'); });      /* the list may or may not carry it: no column, no "Invited" guess without it */
+    var ro = hubOnly();      /* access managed in the Hub: nothing to do per row, so no Actions column */
     var rows = usersCache.map(function (u) {
       var status = !u.is_active ? Safe.raw('<span class="badge badge-secondary" data-info="">Deactivated</span>')
         : ((!hasSignIn || u.last_sign_in_at) ? Safe.raw('<span class="badge badge-success" data-info="">Active</span>') : Safe.raw('<span class="badge badge-info" data-info="" title="Has not signed in yet">Invited</span>'));
       var tags = companyNames(u).map(function (n) { return Safe.html`<span class="badge badge-secondary tx-cap" data-info="">${n}</span> `; });
-      var ro = hubOnly();
       return Safe.html`<tr${ro ? Safe.raw(' data-uid="' + String(u.id).replace(/[^0-9a-zA-Z-]/g, '') + '"') : Safe.html` tabindex="0" role="link" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)" onkeydown="if(event.key==='Enter')openEditUser(this.dataset.uid)" style="cursor:pointer"`}>
         <td><div class="fw7">${u.full_name || u.email}${u.id === me ? Safe.raw(' <span class="badge badge-secondary tx-cap" data-info="">You</span>') : ''}</div><div class="tx-xs tx-m" style="word-break:break-all">${u.email}</div><span class="badge ph-only tx-cap">${SafeUI.role(u.role)}</span></td>
         <td class="ph-hide"><span class="badge tx-cap" data-info="">${SafeUI.role(u.role)}</span></td>
         <td class="tx-sm ph-hide">${tags}</td>
         <td class="td-c">${status}</td>
         ${hasSignIn ? Safe.html`<td class="tx-sm ph-hide">${u.last_sign_in_at ? fmtWhen(u.last_sign_in_at) : 'Never'}</td>` : ''}
-        <td class="td-actions" onclick="event.stopPropagation()">${ro ? '' : Safe.html`<button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit ${u.full_name || u.email}" aria-label="Edit ${u.full_name || u.email}" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">${Safe.raw(svgIcon('edit'))}</button>`}</td></tr>`;
+        ${ro ? '' : Safe.html`<td class="td-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-secondary btn-sm ux-ico" title="Edit ${u.full_name || u.email}" aria-label="Edit ${u.full_name || u.email}" data-uid="${u.id}" onclick="openEditUser(this.dataset.uid)">${Safe.raw(svgIcon('edit'))}</button></td>`}</tr>`;
     });
-    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    el.innerHTML = Safe.html`<div class="tbl-scroll"><table class="mod-table compact"><thead><tr><th scope="col">Name</th><th scope="col" class="ph-hide" style="width:100px">Role</th><th scope="col" class="ph-hide">Companies</th><th scope="col" style="width:110px" class="td-c">Status</th>${hasSignIn ? Safe.raw('<th scope="col" class="ph-hide" style="width:160px">Last sign-in</th>') : ''}${ro ? '' : Safe.raw('<th scope="col" style="width:70px"><span class="sr-only">Actions</span></th>')}</tr></thead><tbody>${rows}</tbody></table></div>`;
     var sub = $('srv-users-sub'); if (sub) sub.textContent = usersCache.length + ' user' + (usersCache.length === 1 ? '' : 's');
   }
   function activeAdminCount() { return usersCache.filter(function (u) { return u.role === 'admin' && u.is_active; }).length; }
@@ -1013,7 +1013,7 @@
         <div class="act-btns">${main}<button type="button" class="btn btn-secondary ux-ico" data-cid="${c.id}" title="Rename ${c.name}" aria-label="Rename ${c.name}" onclick="openEditCompany(this.dataset.cid)">${Safe.raw(svgIcon('edit'))}</button>${!c.archived && act > 1 ? Safe.html`<button type="button" class="btn btn-secondary text-danger ux-ico" data-cid="${c.id}" title="Archive ${c.name}" aria-label="Archive ${c.name}" onclick="removeCompany(this.dataset.cid)">${Safe.raw(svgIcon('void'))}</button>` : ''}</div></div>`;
     });
     el.innerHTML = Safe.html`${cards}`;
-    var sub2 = $('srv-co-sub'); if (sub2) sub2.textContent = act + ' compan' + (act === 1 ? 'y' : 'ies') ;
+    var sub2 = $('srv-co-sub'), arch = COMPANIES.length - act; if (sub2) sub2.textContent = arch ? act + ' active, ' + arch + ' archived' : act + ' compan' + (act === 1 ? 'y' : 'ies');
   }
   function serverCompanyModal(c) {
     if (!serverMode() || !_userCan('delete_company')) { toast('Only an admin can add or rename companies.', 'warning'); return; }

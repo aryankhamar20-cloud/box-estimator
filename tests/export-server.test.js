@@ -187,7 +187,9 @@ t('panel by role: admin gets lists + company backup + files + masters import; ma
   eq(A.run('ExportSrv.canExport()'), true); eq(A.run('ExportSrv.canBackup()'), true);
   A.paint();
   var html = A.reg.cnt.innerHTML;
-  ['exp-customers', 'exp-quotes', 'exp-quotes-lines', 'exp-purchase-orders', 'exp-brands', 'exp-prices', 'exp-pricelists', 'exp-bom-templates', 'exp-activity', 'exp-users', 'exp-company', 'exp-files', 'exp-status'].forEach(function (id) { ok(html.indexOf('id="' + id + '"') >= 0, 'admin panel has ' + id); });
+  ['brands', 'products', 'prices', 'boms'].forEach(function (k) { ok(html.indexOf('id="exp-' + (k === 'boms' ? 'bom-templates' : k) + '"') < 0, 'admin: ' + k + ' is not exported twice'); });
+  eq((html.match(/title="Export CSV: (Brands|Products|Prices|BOMs)"/g) || []).length, 4, 'admin: one masters export each');
+  ['exp-customers', 'exp-quotes', 'exp-quotes-lines', 'exp-purchase-orders', 'exp-pricelists', 'exp-activity', 'exp-users', 'exp-company', 'exp-files', 'exp-status'].forEach(function (id) { ok(html.indexOf('id="' + id + '"') >= 0, 'admin panel has ' + id); });
   ok(/Download full company backup \(JSON\)/.test(html) && /Files manifest/.test(html), 'backup buttons are labelled');
   ok(/Masters CSV/.test(html), 'the existing masters import card is still there for an admin');
   ok(!/Export all data/.test(html), 'and no browser-blob backup');
@@ -199,6 +201,7 @@ t('panel by role: admin gets lists + company backup + files + masters import; ma
   Mg.paint();
   var mh = Mg.reg.cnt.innerHTML;
   ok(mh.indexOf('id="exp-customers"') >= 0 && mh.indexOf('id="exp-quotes-lines"') >= 0, 'manager has the lists');
+  ok(mh.indexOf('id="exp-brands"') >= 0 && mh.indexOf('id="exp-prices"') >= 0 && mh.indexOf('id="exp-bom-templates"') >= 0, 'manager keeps the masters exports');
   ok(mh.indexOf('id="exp-company"') < 0 && mh.indexOf('id="exp-files"') < 0 && mh.indexOf('id="exp-users"') < 0, 'but not the backup, the files list or the people list');
   ok(!/Masters CSV/.test(mh), 'and not the masters import');
 

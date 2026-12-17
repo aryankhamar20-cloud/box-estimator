@@ -482,6 +482,7 @@ t('screen: access managed in MySolar Hub (server field access_managed_in_hub) - 
   }).then(function () {
     var h = E.html('srv-users');
     ok(/manager@mock\.test/.test(h), 'search/list rows stay'); ok(h.indexOf('openEditUser') < 0 && h.indexOf('Edit ') < 0 && h.indexOf('role="link"') < 0, 'no edit entry on any row');
+    ok(h.indexOf('Actions') < 0 && h.indexOf('td-actions') < 0, 'and no empty Actions column');
     E.run('openEditUser(' + JSON.stringify(userRow('user@mock.test').id) + ')'); E.run('openAddUser()'); E.run('srvResetPassword(' + JSON.stringify(userRow('user@mock.test').id) + ')');
     eq(E.html('user-add-mo') + E.html('user-edit-mo'), '', 'no dialog opens even when the functions are called');
   });

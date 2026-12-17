@@ -32,7 +32,7 @@ function rManageCompanies() {
       +'</div></div>';
   }).join('');
   return '<div class="fin">'
-    +'<div class="pgt-sub mb3">'+activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies')+'</div>'
+    +'<div class="pgt-sub mb3">'+(COMPANIES.length>activeCompanies().length?activeCompanies().length+' active, '+(COMPANIES.length-activeCompanies().length)+' archived':activeCompanies().length+' compan'+(activeCompanies().length===1?'y':'ies'))+'</div>'
     +(srv?'':lhTools('<button class="btn btn-primary" onclick="openAddCompanyForm()">'+(typeof svgIcon==='function'?svgIcon('plus',14):'')+'Add company</button>'))
     +'<div style="margin-bottom:16px">'+cards+'</div>'
     +'</div>';
@@ -1611,30 +1611,47 @@ function _qaRefresh() {
 /* The address bar follows the page ("#/customers"): F5 comes back to the same page and Back / Forward step between pages.
    Only "#/<page>" is ours: the Demo & instructions ids and the password-recovery link use other hashes and are never touched. */
 var _hashBusy = false;
+/* BOM Manager and Kit Manager are tabs of the masters page with their own address ("#/boms", "#/kits"); "#/masters" is the Master Table */
+var _TAB_ROUTES = { boms: 1, kits: 1 };
+function _routeOf(pg) { return pg === 'masters' && _TAB_ROUTES[mTab] === 1 ? mTab : pg; }
 function _hashPageOf(h) {
   var m = /^#\/([a-z]+)$/.exec(String(h || ''));
-  return m && Object.prototype.hasOwnProperty.call(META, m[1]) && m[1] !== 'build' ? m[1] : '';
+  return m && (_TAB_ROUTES[m[1]] === 1 || (Object.prototype.hasOwnProperty.call(META, m[1]) && m[1] !== 'build')) ? m[1] : '';
 }
 function _hashWrite(pg, prev) {
   if (_hashBusy || !CURRENT_USER || typeof location === 'undefined' || typeof history === 'undefined' || !history.pushState || !Object.prototype.hasOwnProperty.call(META, pg)) return;
-  var want = '#/' + pg;
+  var want = '#/' + _routeOf(pg);
   try {
     if (location.hash === want) return;
-    if (prev === pg || !_hashPageOf(location.hash)) history.replaceState(null, '', location.pathname + location.search + want);
+    if ((prev === pg && pg !== 'masters') || !_hashPageOf(location.hash)) history.replaceState(null, '', location.pathname + location.search + want);
     else history.pushState(null, '', location.pathname + location.search + want);
   } catch (e) { /* the address bar is a convenience only */ }
 }
 /* the page the address asks for, if this person may open it; otherwise the Dashboard (no message: it is only a restored address) */
 function _bootPage() {
-  var pg = '';
-  try { pg = _hashPageOf(typeof location !== 'undefined' ? location.hash : ''); } catch (e) { pg = ''; }
-  return pg && _pageAllowed(pg) ? pg : 'dash';
+  var r = '';
+  try { r = _hashPageOf(typeof location !== 'undefined' ? location.hash : ''); } catch (e) { r = ''; }
+  var pg = _TAB_ROUTES[r] === 1 ? 'masters' : r;
+  if (!pg || !_pageAllowed(pg)) return 'dash';
+  if (pg === 'masters') {                               // the address also picks the tab
+    var tab = _TAB_ROUTES[r] === 1 ? r : (_TAB_ROUTES[mTab] === 1 ? 'brands' : mTab);
+    if (tab !== mTab) { if (tab === 'boms') bomSearch = ''; mTab = tab; }
+  }
+  return pg;
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', function () {
   if (!CURRENT_USER) return;
-  var pg = _bootPage(); if (!pg || pg === PAGE) return;
-  _hashBusy = true; try { go(pg); } finally { _hashBusy = false; }
-  try { if (location.hash !== '#/' + PAGE) history.replaceState(null, '', location.pathname + location.search + '#/' + PAGE); } catch (e) { /* ignore */ }
+  var was = _routeOf(PAGE), pg = _bootPage(); if (!pg || _routeOf(pg) === was) return;
+  _hashBusy = true;
+  try {
+    if (pg === PAGE) {                                  // between the tabs of the masters page: start clean, as the menu does
+      if (typeof BomLib !== 'undefined' && BomLib.isOpen && BomLib.isOpen() && BomLib.close) BomLib.close();
+      if (typeof bulkLeave === 'function') bulkLeave(pg);
+      window._goTop = true;
+    }
+    go(pg);
+  } finally { _hashBusy = false; }
+  try { var now = '#/' + _routeOf(PAGE); if (location.hash !== now) history.replaceState(null, '', location.pathname + location.search + now); } catch (e) { /* ignore */ }
 });
 function go(pg) {
   if (!_pageAllowed(pg)) {
@@ -1947,7 +1964,7 @@ function rDash() {
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show the won quotes in a list" aria-label="Show the won quotes in a list">
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
-      <div class="o_scorecard_value is-pos">₹${fmtm(D.wonValue)}</div>
+      <div class="o_scorecard_value${D.wonValue>0?' is-pos':''}">₹${fmtm(D.wonValue)}</div>
       <div class="o_scorecard_sub">
         <span class="badge badge-success">${Safe.num(D.wonCount,0)} won quote${D.wonCount!==1?'s':''}</span>
         ${_decided ? `<span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>` : `<span class="badge badge-secondary chip-neutral" title="Win rate is Won divided by Won plus Lost. No quote is won or lost yet.">No won quotes yet</span>`}
@@ -2277,7 +2294,7 @@ function rQuotes() {
       '<td class="ell cr-ti" title="'+esc(ti)+'">'+esc(ti)+'</td>'+
       '<td class="tx-sm cr-dt">'+esc(fmtDate(q.date)||'')+'</td>'+
       '<td class="mono tx-r fw6 cr-am"'+(viewCost?' title="'+esc('Margin '+_qListMargin(q))+'"':'')+'>₹'+fmtm(SalesUtils.quotePayable(q))+'</td>'+
-      (viewCost?'<td class="mono tx-r text-primary cr-mk">'+esc(_qListMargin(q))+'</td>':'')+
+      (viewCost?'<td class="mono tx-r '+(_qListMargin(q)==='—'?'tx-m':'text-primary')+' cr-mk">'+esc(_qListMargin(q))+'</td>':'')+
       '<td class="mono tx-r tx-sm tx-m cr-di'+(q.discount?'':' no-disc')+'">'+(q.discount?(q.discType==='amount'?'₹'+fmtm(q.discount):esc(q.discount)+'%'):'—')+'</td>'+
       '<td class="cr-st">'+statusCell+'</td>'+
       '<td class="cr-ac">'+rowActions(q.id, al, 'Actions for '+q.qno)+'</td>'+
@@ -4274,6 +4291,7 @@ var _s1Open={kits:false,boms:false};
 function s1Toggle(k){
   var b=document.querySelector('.s1-tog[data-k="'+k+'"]'), sec=document.querySelector('.s1-sec[data-sec="'+k+'"]'); if(!b||!sec) return;
   var open=sec.hidden; _s1Open[k]=open; sec.hidden=!open; b.setAttribute('aria-expanded',String(open));
+  if(k==='boms'&&typeof BomFilters!=='undefined') BomFilters.sectionShown(open);
 }
 /* the whole header line opens and closes its section, not only the title */
 if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('click',function(e){
@@ -4303,14 +4321,14 @@ function rStep1(){
   var cats=[]; _boms.forEach(function(b){if(cats.indexOf(b.cat)<0)cats.push(b.cat);});
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
+  var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||_bfOn||!DB.boms.length);
   var tmplSBar='<div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Select Templates</h3>'+
     '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
-    (_bf?BomFilters.buttonHtml():'')+
+    (_bf?BomFilters.buttonHtml(_bomOpen):'')+
     '</div>';
-  var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||_bfOn||!DB.boms.length);
   var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head">'+_s1TogHtml('boms','BOMs',_bomOpen)+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
     '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
@@ -6555,7 +6573,7 @@ function _initApp() {
   if (!DB.activity) DB.activity = [];
   if (typeof _loadRecent==='function') _loadRecent();
   if (typeof _restoreSidebarState==='function') _restoreSidebarState();
-  newQuote(true);
+  _hashBusy = true; try { newQuote(true); } finally { _hashBusy = false; }      // the empty quote made at start must not replace the address asked for
   if (!CURRENT_USER) { showLoginScreen(); } else { go(_bootPage()); }
   _updateHeaderCompany();
   }

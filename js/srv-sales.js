@@ -163,6 +163,8 @@
     if (a === 'import') return what ? 'Imported ' + what : 'Imported';
     return (a + (thing ? ' ' + thing.toLowerCase() : '')).replace(/_/g, ' ');
   }
+  /* the row trigger also logs 'insert' on quotes / product orders: the same event as "Quote created" / "Product order created", so it is not shown */
+  function rowEcho(r) { return r.action === 'insert' && (r.entity === 'quotes' || r.entity === 'purchase_orders'); }
   SS.mapActivity = function (r) {
     var d = isObj(r.detail) ? r.detail : {};
     var msg = actionText(r);
@@ -182,7 +184,7 @@
     }
     if (r.action === 'update_prices' && d.set !== undefined && isFinite(+d.set)) tail.push(+d.set + (+d.set === 1 ? ' price set' : ' prices set') + (+d.cleared > 0 ? ', ' + (+d.cleared) + ' cleared' : ''));
     if (!d.qno && r.entity === 'quote' && r.entity_id) tail.unshift('#' + r.entity_id);
-    return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.actor || r.username || '', ts: SL.fmtLogTime(r.at) };
+    return { msg: msg + (tail.length ? ': ' + tail.join(' · ') : ''), at: r.at, by: r.username || '', ts: SL.fmtLogTime(r.at) };
   };
 
   /* ====================================================================== */
@@ -205,8 +207,12 @@
   SS.loadDash = function () { return Store.get('dashboard').then(function (d) { SS.dash = d; }); };
   SS.loadActivity = function (more) {                       /* more: the next page is added to what is shown */
     if (!canSales()) { DB.activity = []; SS.activityTotal = 0; return Promise.resolve(); }
-    var have = more ? DB.activity : [];
-    return Store.list('activity', { limit: 100, offset: have.length }).then(function (r) { DB.activity = have.concat(r.rows.map(SS.mapActivity)); SS.activityTotal = r.total; });
+    var have = more ? DB.activity : [], hidden = more ? SS.activityHidden || 0 : 0;      /* hidden: rows read but not shown, still counted in the offset */
+    return Store.list('activity', { limit: 100, offset: have.length + hidden }).then(function (r) {
+      var shown = r.rows.filter(function (x) { return !rowEcho(x); });
+      SS.activityHidden = hidden + r.rows.length - shown.length;
+      DB.activity = have.concat(shown.map(SS.mapActivity)); SS.activityTotal = r.total - SS.activityHidden;
+    });
   };
   SS.loadAll = function () {
     SS.dash = null; SS.pv = null; SS.lastFresh = {}; SS.ready = false;
