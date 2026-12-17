@@ -114,8 +114,13 @@ t('every th has a scope; sortable headers are a button in the th with aria-sort;
   Object.keys(pages).forEach(function (k) {
     var ths = pages[k].match(/<th\b[^>]*>/g) || [];
     ths.forEach(function (th) { assert.ok(/\bscope="(col|row)"/.test(th), k + ': th without scope: ' + th); assert.ok(!/onclick/.test(th), k + ': th with onclick'); });
-    (pages[k].match(/<th\b[^>]*aria-sort="[^"]*"[^>]*><button[^>]*class="th-sort/g) || []).forEach(function () { sortable++; });
-    assert.strictEqual(count(/class="th-sort/g, pages[k]), count(/<th\b[^>]*aria-sort=/g, pages[k]), k + ': every th-sort sits in a th with aria-sort');
+    var cells = pages[k].match(/<th\b[\s\S]*?<\/th>/g) || [], inside = 0;          // one heading may hold several sort buttons (Avg / Min / Max)
+    cells.forEach(function (c) {
+      var n = count(/class="th-sort/g, c), sorts = /^<th\b[^>]*aria-sort=/.test(c);
+      assert.strictEqual(n > 0, sorts, k + ': aria-sort and a sort button go together: ' + c);
+      inside += n; sortable += n;
+    });
+    assert.strictEqual(count(/class="th-sort/g, pages[k]), inside, k + ': every th-sort sits in a th with aria-sort');
   });
   assert.ok(sortable >= 9, 'sortable headers on Masters, Price List and Customers (' + sortable + ')');
 });
@@ -259,10 +264,10 @@ t('Price Matrix cells: Indian grouping on screen, plain numbers stored, 72px min
   assert.ok(/pm-wrap/.test(h), 'scroll-hint shadows (pm-wrap)');
 });
 
-t('keyboard: customer rows and KPI tiles are tabindex=0 role=link; Masters BOM rows open their details in a popup', function () {
+t('keyboard: customer rows are tabindex=0 role=link, quick filters are buttons; Masters BOM rows open their details in a popup', function () {
   seed();
   var c = run('rCustomers()'); assert.ok(/<tr data-id="c1" tabindex="0" role="link"[^>]*onclick="openEditCustomer\(this\.dataset\.id\)"/.test(c));
-  assert.strictEqual(count(/class="o_kpi[^"]*" tabindex="0" role="link"/g, c), 4);
+  assert.strictEqual(count(/<button type="button" class="appl-seg-btn[^"]*" aria-pressed="(true|false)" onclick="custQuick\(/g, c), 4, 'the four counts are quick-filter buttons');
   assert.ok(!/<tr[^>]*onclick[^>]*>/.test(run('rMasters()').replace(/<tr class="bom-row"[^>]*>/g, '')) , 'no other clickable rows without keyboard support');
   run("mTab = 'boms'"); var b = run('rMasters()');
   assert.ok(/<button type="button" class="bm-open" aria-haspopup="dialog" aria-label="Details of /.test(b), 'the details control is a real button');

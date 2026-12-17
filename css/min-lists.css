@@ -1,1 +1,42 @@
 /* minimal pass 2026-12-17: product, BOM, customer and master lists */
+
+/* quick filters: the old count tiles, one control in the search line */
+.ml-quick { display: inline-flex; }
+.ml-quick:empty { display: none; }
+.ml-quick .appl-seg-btn { white-space: nowrap; }
+.ml-quick .ml-n { margin-left: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ml-quick .ml-bad { color: var(--odoo-badge-danger-text); }
+
+/* product list: the list name is a small note under the table; headings on one line; Avg, Min and Max in one column */
+#cnt .pl-page .pl-title { font: inherit; color: inherit; }
+body #cnt table.pl-list thead th, body #cnt table.pl-list thead th .th-sort { white-space: nowrap; }
+/* the price cell stays two lines: the average, then lowest - highest and the cheapest brand */
+body #cnt table.pl-list:not(.pl-brand) td.pl-pr { min-width: 260px; }
+body #cnt table.pl-list td.pl-pr .pl-range { font-weight: 400; color: var(--hs-label2, #6e6e73); }
+body #cnt table.pl-list td.pl-pr .pl-range + .pl-cheap { display: inline; margin-left: 8px; }
+body #cnt table.pl-list th.pl-th-pr .th-sort + .th-sort { margin-left: 6px; }
+
+/* customers: the count under the table only when it says something the quick filters do not */
+#cnt .lh-count.ml-dup { display: none; }
+
+/* Master Table: Delete lives in the row's ... menu, Edit stays on the row (phone keeps its own menu) */
+@media screen and (min-width: 768px) {
+  #cnt table:is(.m-brands, .m-prods, .m-names) .row-acts { display: inline-flex; vertical-align: middle; }
+  #cnt table:is(.m-brands, .m-prods, .m-names) .row-acts > .text-danger { display: none; }
+  #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac > .row-menu { display: inline-block; vertical-align: middle; }
+  #cnt table:is(.m-brands, .m-prods, .m-names) .row-menu-pop .menu-item:not(.danger) { display: none; }
+  #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac:has(details[open]) { z-index: 5; }
+  #cnt :is(.o_card, .o_list_renderer):has(table:is(.m-brands, .m-prods, .m-names) details.row-menu[open]) { overflow: visible !important; }
+}
+
+/* Master Table: the name box is as wide as the whole name */
+@media screen and (min-width: 768px) { #cnt table.m-prods td.mc-nm input { field-sizing: content; min-width: 180px; max-width: none; width: auto; } }
+
+/* the search line never squeezes the search box or the quick filters: when both do not fit, the filters take a second line */
+@media screen and (min-width: 768px) {
+  body #tbar-wrap.tbar > #tbar-flt:has(.ml-quick) { flex-wrap: wrap; row-gap: 6px; }
+  body #tbar-wrap.tbar > #tbar-flt:has(.ml-quick) .lh-dd.lh-flt { flex: 1 1 220px; min-width: 220px; }
+  body #tbar-wrap.tbar > #tbar-flt:has(.ml-quick) .lh-dd.lh-flt:has(.lh-warnbadge:not([hidden])) { flex-basis: 320px; min-width: 320px; }
+}
+/* with a "needs fixing" badge the quick filters are the part that takes the second line */
+@media screen and (min-width: 768px) and (max-width: 1439.98px) { body #tbar-wrap.tbar > #tbar-flt:has(.pl-seg):has(.lh-warnbadge:not([hidden])) .ml-quick { order: 1; } }
