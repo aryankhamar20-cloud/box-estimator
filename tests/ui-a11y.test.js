@@ -203,8 +203,9 @@ t('long and hostile names: ellipsis + title tooltip, escaped (quotes, dashboard,
   var d = page('rDash()');
   ok(d.indexOf('title="' + LONG + '"') >= 0, 'dashboard recent quotes: no tooltip');
   ok(d.indexOf('<img src=x') < 0, 'raw payload on the dashboard');
-  var p = page('rPurchase()');
-  ok(p.indexOf('<img src=x') < 0 && /table class="mod-table cards pur-items o_list_table"/.test(p), 'purchase card rows / escaping');
+  var p = page('rPurchase()'), w = page('_purDlgHtml(DB.purchases[0])');
+  ok(p.indexOf('<img src=x') < 0 && /table class="o_list_table pur-tbl"/.test(p), 'product order rows / escaping');
+  ok(w.indexOf('<img src=x') < 0 && /table class="mod-table cards pur-items o_list_table"/.test(w), 'items window rows / escaping');
 });
 t('dashboard: KPI, pipeline and chart tiles are keyboard links; chart data tables; no purple tint', function () {
   seed('Customer');

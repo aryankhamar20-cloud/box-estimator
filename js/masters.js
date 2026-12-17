@@ -1106,7 +1106,7 @@ function _bomTagWords(vals, groups) {
   delete skip.yes;
   var words = [];
   carriers.forEach(function (at, w) {
-    if (skip[w]) return;
+    if (skip[w] || (vals.length > 1 && new Set(at).size === vals.length)) return;      /* a word every BOM carries ("solar") narrows nothing */
     var said = typeof BomAttrs === 'undefined' ? {} : BomAttrs.parse({ n: w });      /* "600v", "fst", "1ph": offered by a group for every BOM that has the word */
     if (Object.keys(said).some(function (k) { return at.every(function (i) { return (vals[i][k] || []).indexOf(said[k]) >= 0; }); })) return;
     words.push(w);
