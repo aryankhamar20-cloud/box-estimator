@@ -504,7 +504,8 @@ final class Export
     private const LOGO_MIME = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'];
 
     /**
-     * Every stored file of the company as a list entry (path, size, sha256), NEVER the bytes: the logo and the customer documents.
+     * Every stored file of the company as a list entry (path, size, sha256), NEVER the bytes: the logo, the customer documents and the
+     * BOM cover pictures (one entry per BOM, title = its name; BOMs that share a picture repeat its path).
      * Void documents are listed too (the file is kept). The key is `path`: the browser is never given a storage address.
      */
     public static function eachFile(int $company, ?string $token, callable $onFile): int
@@ -526,6 +527,19 @@ final class Export
                     'title' => $d['title'] ?? null, 'void_at' => $d['void_at'] ?? null, 'void_reason' => $d['void_reason'] ?? null, 'created_at' => $d['created_at'] ?? null]);
                 $count++;
             }
+        }
+        try {
+            $covers = Supabase::selectAll('bom_templates', ['company_id' => 'eq.' . $company, 'image_path' => 'not.is.null', 'select' => 'id,name,image_path', 'order' => 'id.asc'], $token);
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'image_path')) { throw $e; }
+            $covers = [];      // the database update for cover images is not applied: there are none
+        }
+        foreach ($covers as $b) {
+            $path = $b['image_path'] ?? null;
+            if (!is_string($path) || $path === '') { continue; }
+            $onFile(['kind' => 'bom_image', 'path' => $path, 'mime_type' => self::LOGO_MIME[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null, 'size_bytes' => null, 'sha256' => null,
+                'document_id' => null, 'customer_id' => null, 'doc_type' => null, 'title' => $b['name'] ?? null, 'void_at' => null, 'void_reason' => null, 'created_at' => null]);
+            $count++;
         }
         return $count;
     }

@@ -218,6 +218,12 @@ module.exports.register = function register(api) {
       out.push({ kind: 'customer_document', path: id + '/customers/' + x.customer_id + '/' + stableUuid('doc' + id + ':' + x.id) + '.' + (ext[x.mime_type] || 'pdf'), mime_type: x.mime_type, size_bytes: x.size_bytes, sha256: x.sha256,
         document_id: x.id, customer_id: x.customer_id, doc_type: x.doc_type, title: x.title, void_at: x.void_at || null, void_reason: x.void_reason || null, created_at: x.created_at });
     });
+    var pics = d.bomImages || {};
+    d['bom-templates'].slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (t) {
+      var img = pics[t.id]; if (!img) return;
+      out.push({ kind: 'bom_image', path: id + '/bom/' + stableUuid('bom' + id + ':' + img.v) + '.' + (ext[img.mime] || 'webp'), mime_type: img.mime, size_bytes: null, sha256: null,
+        document_id: null, customer_id: null, doc_type: null, title: t.name, void_at: null, void_reason: null, created_at: null });
+    });
     return out;
   }
   function noOptions(c, allowed) { Object.keys(c.q).forEach(function (k) { if (allowed.indexOf(k) < 0) throw bad('That option is not accepted here.'); }); }

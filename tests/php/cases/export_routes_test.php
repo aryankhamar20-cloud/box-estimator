@@ -10,7 +10,8 @@ const EXP_T0 = '2026-10-01T00:00:00.000000+00:00';
 
 function expBase(): string
 {
-    return Env::apiWith('exp', ['PAGE_SIZE' => '100', 'EXPORT_RATE_PER_MIN' => '1000', 'EXPORT_RATE_DIR' => Env::$tmp . '/rl-exp']);
+    return Env::apiWith('exp', ['PAGE_SIZE' => '100', 'EXPORT_RATE_PER_MIN' => '1000', 'EXPORT_RATE_DIR' => Env::$tmp . '/rl-exp',
+        'PROFILE_REFRESH_SECONDS' => '300']);      // no permission re-read in the middle of a slow run: these tests count the database requests
 }
 
 function expAs(string $who, ?string $base = null): Client
@@ -453,6 +454,10 @@ t('export: no key, address or storage URL in any export; the files list names pa
     T::eq([$f['files'][1]['size_bytes'], $f['files'][1]['sha256'], $f['files'][1]['mime_type']], [1234, str_repeat('ab', 32), 'application/pdf'], 'document facts');
     T::eq($f['files'][2]['void_reason'], 'wrong', 'a void document is listed (the file is kept)');
     T::lacks($a->get('export/files')->raw, 'http', 'no URL anywhere');
+    $pic = '1/bom/55555555-5555-4555-8555-555555555555.webp';
+    Env::setRow('bom_templates', ['id' => 1], ['image_path' => $pic]);
+    $f = $a->get('export/files')->json();
+    T::eq([$f['count'], $f['files'][3]['kind'], $f['files'][3]['path'], $f['files'][3]['mime_type'], $f['files'][3]['title']], [4, 'bom_image', $pic, 'image/webp', 'DCDB 2in2out'], 'a BOM cover picture is listed with its BOM');
     T::lacks($a->get('export/files')->raw, '2/customers/4/', 'nothing of company 2');
     foreach (Env::dataLog() as $e) { T::ok(!str_starts_with($e['p'], '/storage/v1/'), 'the manifest never touches Storage: ' . $e['p']); }
 });
