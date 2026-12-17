@@ -3340,11 +3340,7 @@ function rProfile() {
       '<div>'+
         '<h2 class="page-title">Company Profile</h2>'+
         '<div id="co-save-status" class="tx-xs mt1 tx-m">&nbsp;</div>'+
-      '</div>'+
-      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save profile</button>'+
-    '</div>'+
-    '<div class="mb4">'+                              /* what the page is for and how complete it is sit under the sticky Save strip, not in it */
-        '<div class="flex ic g2 mt1">'+
+        '<div class="flex ic g2 co-done">'+    /* how complete the profile is: on the Save line */
           Safe.raw((function(){        // progress bar markup: only a number (pct) comes from the data
             var miss=[['company name',CO.name],['address',CO.address],['phone',CO.phone],['GSTIN',CO.gstin],['bank details',CO.bank||CO.bankName],['logo',CO.logoData],['email',CO.email],['UPI ID',CO.upi]]
               .filter(function(f){return !f[1];}).map(function(f){return f[0];});     // constant names only
@@ -3353,7 +3349,10 @@ function rProfile() {
               '<span class="tx-xs tx-m">'+pct+'% profile complete'+(miss.length?'. Missing: '+miss.join(', '):'')+'</span>';
           })())+
         '</div>'+
+      '</div>'+
+      '<button type="button" onclick="saveCoProfile()" class="btn btn-primary">'+svgIcon('check')+'Save profile</button>'+
     '</div>'+
+
 
     '<div class="profile-grid gr2">'+
 

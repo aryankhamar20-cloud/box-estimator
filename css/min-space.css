@@ -1,0 +1,39 @@
+/* space pass 2026-12-17: use the width and the lines already there; no smaller type, controls or row padding */
+
+/* dashboard: the price coverage bars run in columns, not one long stack */
+#cnt .dash-row:not(.dash-top) > .o_card:has(> .drillable) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); column-gap: 24px; align-content: start; }
+#cnt .dash-row:not(.dash-top) > .o_card:has(> .drillable) > :not(.drillable) { grid-column: 1 / -1; }
+#cnt .dash-row:not(.dash-top) > .o_card > .drillable { min-width: 0; }
+
+/* New quote, step 1: the Customer label stands beside its box */
+#cnt .s1-start-cust { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; max-width: 700px; }
+#cnt .s1-start-cust > .form-label { margin: 0; }
+#cnt .s1-start-cust > .flex { flex: 1 1 320px; min-width: 0; }
+#cnt .s1-start-cust > .s1-cust-link { flex: 1 0 100%; }
+#cnt .s1-start-cust > .s1-cust-link:empty { display: none; }
+
+/* New quote, step 3: payment terms, delivery and validity on one line when the card has the room */
+#cnt .mq-s3 .card-body:has(#s3-site) { flex-wrap: wrap; }
+#cnt .mq-s3 .card-body:has(#s3-site) > :is(.mb3, .mq-terms) { flex: 1 0 100%; }
+@container s3site (min-width: 600px) {
+  #cnt .mq-s3 .mq-terms { grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+  #cnt .mq-s3 .mq-terms > :first-child { grid-column: auto; }
+}
+
+/* wide screens: short lists and the quote preview stop at a readable width, so a row does not stretch across the screen */
+@media screen and (min-width: 1500px) {
+  #cnt .fin > :is(.rt-wrap, .lh-count):has(~ .lh-count, .q-table), #cnt .fin > .rt-wrap:has(> .q-table) ~ .lh-count { max-width: 1440px; }
+  #cnt .pur-card, #cnt .mod-wrap:has(> .pur-card) > .lh-count { max-width: 1440px; }
+  #cnt .s4-card { max-width: 1280px; margin-inline: auto; }
+}
+
+/* users and companies: bounded width, and the count sits under the list as on the other lists */
+#cnt .fin > :is(div, .mod-wrap):has(> .pgt-sub) { display: flex; flex-direction: column; max-width: 1200px; }
+#cnt .fin > :is(div, .mod-wrap) > .pgt-sub { order: 1; align-self: flex-end; margin: 0; }
+
+/* manage BOM groups: two columns */
+@media screen and (min-width: 992px) {
+  .mo-bx:has(> .modal-body > .bg-list) { max-width: 960px !important; }
+  .mo-bx > .modal-body > .bg-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bg-list > .bg-row:nth-child(odd) { border-right: 1px solid var(--o-border); }
+}
