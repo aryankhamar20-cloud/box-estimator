@@ -1406,9 +1406,9 @@ function _lhFields(view) {
       [function () { return _plBrand; }, function (v) { _plBrand = v; }, '', brand],
       [function () { return _plPriceMin; }, function (v) { _plPriceMin = v; }, '', say('Min ₹')],
       [function () { return _plPriceMax; }, function (v) { _plPriceMax = v; }, '', say('Max ₹')],
-      [function () { return _plWarn; }, function (v) { _plWarn = v; }, '', function (v) { return v === 'stale' ? 'Not updated today' : 'No price'; }]];
+      [function () { return _plWarn; }, function (v) { _plWarn = v; }, '', function (v) { return v === 'stale' ? 'Not updated today' : v === 'priced' ? 'Priced' : 'No price'; }, function (v) { return v === 'priced' || v === 'unpriced'; }]];   /* 5th: a pressed quick filter shows it, no chip */
     case 'customers': return [[function () { return custSearch; }, function (v) { custSearch = v; }, ''],
-      [function () { return custTypeFilter; }, function (v) { custTypeFilter = v; }, '', function (v) { return v === '_nophone' ? 'No phone number' : v === '_docs' ? 'With documents' : v === '_pl' ? 'With pricelist' : 'Type: ' + v; }],
+      [function () { return custTypeFilter; }, function (v) { custTypeFilter = v; }, '', function (v) { return v === '_nophone' ? 'No phone number' : v === '_docs' ? 'With documents' : v === '_pl' ? 'With pricelist' : 'Type: ' + v; }, function (v) { return v === 'Installer' || v === '_docs' || v === '_pl'; }],
       [function () { return custShowArchived; }, function (v) { custShowArchived = v; }, false, yes('Archived')]];
     case 'masters:brands': return [[function () { return brandSearch; }, function (v) { brandSearch = v; }, ''],
       [function () { return brandCatFilter; }, function (v) { brandCatFilter = v; }, '', say('Category')],
@@ -1453,7 +1453,7 @@ function lhGroupSet(k) { var v = _lhView(); _lhGroup[v] = _lhGroup[v] === k ? ''
 function _lhChipsHtml() {
   var chip = function (text, code) { return '<span class="lh-chip"><span class="lh-chip-t" title="' + Safe.attr(text) + '">' + Safe.esc(text) + '</span><button type="button" class="lh-chip-x" data-lh-close aria-label="' + Safe.attr('Remove filter ' + text) + '" onclick="' + code + '">&#215;</button></span>'; };
   var out = _lhFields(_lhView()).map(function (f, i) {
-    var v = f[0](); return f[3] && v !== f[2] && v !== '' ? chip(typeof v === 'string' ? v.split('|').map(function (x, j) { var s = String(f[3](x)); return j ? s.replace(/^[^:]+: /, '') : s; }).join(', ') : f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
+    var v = f[0](); return f[3] && v !== f[2] && v !== '' && !(f[4] && f[4](v)) ? chip(typeof v === 'string' ? v.split('|').map(function (x, j) { var s = String(f[3](x)); return j ? s.replace(/^[^:]+: /, '') : s; }).join(', ') : f[3](v), 'lhChipX(' + Safe.num(i, 0) + ')') : '';
   }).join('');
   var k = _lhGroupKey();
   if (k) out += chip('Group By: ' + _LH_GROUPS[_lhView()].filter(function (g) { return g[0] === k; })[0][1], 'lhGroupSet(_lhGroupKey())');
