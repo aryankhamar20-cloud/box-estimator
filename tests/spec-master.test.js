@@ -21,7 +21,7 @@ function demo() {
   assert.ok(page.indexOf('mtab-specs') < 0 && page.indexOf('mtab-brands') > 0 && E.run('mTab') === 'brands', 'no tab; the old tab name lands on Brands');
   assert.ok(E.run('specButtonHtml()').indexOf('>BOM Master</button>') > 0);
   page = E.run('_specListHtml()');
-  assert.ok(page.indexOf('Capacity (kW)') > 0 && page.indexOf('>Hide</button>') > 0 && page.indexOf('Protection type = Fuse') > 0 && page.indexOf('data-a="print"') > 0 && page.indexOf('>Enclosure</th>') > 0);
+  assert.ok(page.indexOf('Capacity (kW)') > 0 && page.indexOf('>Hide</button>') > 0 && page.indexOf('Input device = Fuse') > 0 && page.indexOf('data-a="print"') > 0 && page.indexOf('>Enclosure</th>') > 0);
   assert.ok(E.run('_specChipsHtml()').indexOf('data-b="ac"') > 0);
   assert.ok(E.run('specBox = "ac"; _specRowsHtml()').indexOf('MPPT count') < 0, 'AC view leaves the DC fields out');
   E.run('specBox = "all"; specAct("important", "kw")');
@@ -43,8 +43,8 @@ function demo() {
   E.run('var L = _specCopy(specList()), O = _specFind(L, "prot"), N = JSON.parse(JSON.stringify(O)); N.options = ["Fuse link", "DC MCB"]; var FREED = _specFollow(L, _specCopy(O), N);');
   assert.strictEqual(E.run('_specFind(L, "dcpole").when.in.join()'), 'DC MCB', 'a kept value stays');
   assert.strictEqual(E.run('_specFind(L, "fsize").when'), null, 'Fuse is gone with another count of options: shown always');
-  assert.ok(E.run('FREED.indexOf("Fuse size") >= 0'));
-  E.run('L = _specCopy(specList()); N.options = ["Fuse link", "DC MCB", "DC Isolator"]; FREED = _specFollow(L, _specCopy(_specFind(L, "prot")), N);');
+  assert.ok(E.run('FREED.indexOf("Input fuse size") >= 0'));
+  E.run('L = _specCopy(specList()); N.options = ["Fuse link", "DC MCB", "DC Isolator", "None"]; FREED = _specFollow(L, _specCopy(_specFind(L, "prot")), N);');
   assert.strictEqual(E.run('_specFind(L, "fsize").when.in.join()'), 'Fuse link', 'a renamed option is followed');
   assert.strictEqual(E.run('FREED.length'), 0);
   ok('duplicate names refused; "show when" follows renamed and removed options');

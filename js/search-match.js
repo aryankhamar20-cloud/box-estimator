@@ -76,7 +76,7 @@
     return /dcdb|\bdc\b|smb|ajb|string|combiner/.test(g) ? 'dc' : 'other';
   }
   var COMMON = ['kw', 'ip', 'mat'];
-  var BY_KIND = { dc: ['in', 'out', 'vdc', 'prot', 'amp', 'dcspd'], ac: ['ph', 'mcb', 'poles', 'rccb', 'rccbma', 'acspd'], other: [] };
+  var BY_KIND = { dc: ['in', 'out', 'vdc', 'prot', 'amp', 'oprot', 'oamp', 'dcspd'], ac: ['ph', 'mcb', 'poles', 'rccb', 'rccbma', 'acspd'], other: [] };
   /* the field definitions (js/bom-attrs.js); without that script, the built-in keys above */
   function definitions() { return root.BomAttrs || (typeof module !== 'undefined' && module.exports ? require('./bom-attrs.js') : null); }
   /* the filled fields that belong to the box's group: a value left from another group, or of a hidden field, is not read */
@@ -87,7 +87,7 @@
     return out;
   }
   /* these keys have their own search words below; any other field marked as a filter adds its value */
-  var OWN = { 'in': 1, out: 1, vdc: 1, ph: 1, kw: 1, amp: 1, mcb: 1, rccb: 1, rccbma: 1, poles: 1, ip: 1, mat: 1, prot: 1, dcspd: 1, acspd: 1 };
+  var OWN = { 'in': 1, out: 1, vdc: 1, ph: 1, kw: 1, amp: 1, mcb: 1, rccb: 1, rccbma: 1, poles: 1, ip: 1, mat: 1, prot: 1, oprot: 1, oamp: 1, dcspd: 1, acspd: 1 };
   /* what the fields add to the search: words as staff type them, and the ratings that replace the ones read from the text */
   function said(a) {
     if (!Object.keys(a).length) return null;
@@ -105,7 +105,8 @@
     if (a.poles === '4P') rate('p', 4);
     else if (a.poles === 'DP') { rate('p', 2); words.push('DP'); }
     else if (a.poles) words.push(a.poles);
-    ['ip', 'mat', 'prot'].forEach(function (k) { if (a[k]) words.push(a[k]); });
+    if (a.oamp) { words.push(a.oamp + 'a'); if (over.a) over.a = over.a.concat(String(parseFloat(a.oamp))); }
+    ['ip', 'mat', 'prot', 'oprot'].forEach(function (k) { if (a[k] && a[k] !== 'None') words.push(a[k]); });
     ['dcspd', 'acspd'].forEach(function (k) { if (a[k] && a[k] !== 'None') words.push('SPD ' + a[k]); });
     var D = definitions();
     (D ? D.defs() : []).forEach(function (f) {

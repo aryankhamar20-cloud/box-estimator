@@ -675,7 +675,9 @@ return function (Router $r): void {
             $type = $f['type'] ?? null;
             if (!in_array($type, ['number', 'choice', 'multi', 'tick', 'text'], true)) { throw new InvalidArgumentException("{$label}: unknown type."); }
             $section = $f['section'] ?? null;
-            if (!in_array($section, ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'], true)) { throw new InvalidArgumentException("{$label}: unknown section."); }
+            // the last three are the names of the first list: a page opened before the update may still send them
+            if (!in_array($section, ['General', 'Input', 'Input protection', 'Output', 'Output protection', 'Earthing and wiring', 'Metering and monitoring', 'Enclosure', 'Quality and compliance',
+                'Protection', 'SPD', 'Other'], true)) { throw new InvalidArgumentException("{$label}: unknown section."); }
             $options = $texts($f['options'] ?? [], 'Option', 80, 60);
             $listed = $type === 'choice' || $type === 'multi';
             if ($listed !== ($options !== [])) { throw new InvalidArgumentException($listed ? "{$label}: add at least one option." : "{$label}: only a choice has options."); }

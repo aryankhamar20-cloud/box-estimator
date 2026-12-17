@@ -952,6 +952,8 @@
   }
 
   /* the BOM specification fields of a stored blob or backup (docs/SPEC_MASTER_CONTRACT.md): entries that are not a field are left out */
+  /* the last three are the names of the first list: an old backup keeps them, BomAttrs reads them as the new sections */
+  var SPEC_SECTION = ['General', 'Input', 'Input protection', 'Output', 'Output protection', 'Earthing and wiring', 'Metering and monitoring', 'Enclosure', 'Quality and compliance', 'Protection', 'SPD', 'Other'];
   U.cleanSpecFields = function (list) {
     if (!Array.isArray(list)) return [];
     var KEY = /^[a-z0-9_]{1,30}$/, seen = Object.create(null), out = [];
@@ -963,7 +965,7 @@
       seen[f.key] = 1;
       var w = obj(f.when) && typeof f.when.key === 'string' && KEY.test(f.when.key) ? { key: f.when.key, in: strs(f.when.in, 80) } : null;
       out.push({ key: f.key, label: s(f.label, 60) || f.key, type: f.type, unit: s(f.unit, 12), options: strs(f.options, 80), applies: strs(f.applies, 120),
-        section: ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'].indexOf(f.section) >= 0 ? f.section : 'Other', when: w,
+        section: SPEC_SECTION.indexOf(f.section) >= 0 ? f.section : 'General', when: w,
         important: f.important === true, filter: f.filter === true, print: f.print === true, active: f.active !== false });
     });
     return out;

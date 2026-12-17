@@ -2,7 +2,7 @@
    The list is DB.specFields (kept in this browser) or the server's (js/srv-masters.js); an empty list means BomAttrs.DEFAULTS.
    Nothing is deleted: a field that is not wanted is hidden (active false) and the values on the BOMs are kept. */
 var SPEC_TYPES = [['number', 'Number'], ['choice', 'Choice'], ['multi', 'Multiple choice'], ['tick', 'Tick box'], ['text', 'Text']];
-var SPEC_SECTIONS = ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'];
+var SPEC_SECTIONS = ['General', 'Input', 'Input protection', 'Output', 'Output protection', 'Earthing and wiring', 'Metering and monitoring', 'Enclosure', 'Quality and compliance'];
 var SPEC_KINDS = [['all', 'All boxes'], ['dc', 'DC boxes'], ['ac', 'AC boxes']];
 var SPEC_MAX = 100;
 var specSearch = '', specBox = 'all';
@@ -13,14 +13,15 @@ function _specDefaults() {
   if (typeof BomAttrs === 'undefined') return [];
   if (Array.isArray(BomAttrs.DEFAULTS)) return BomAttrs.DEFAULTS;
   return (BomAttrs.FIELDS || []).map(function (f) {
-    return { key: f.key, label: f.label, type: f.values ? 'choice' : 'number', unit: String(f.unit || '').trim(), options: (f.values || []).slice(), applies: [f.g], section: 'Other', when: null, important: false, filter: false, print: true, active: true };
+    return { key: f.key, label: f.label, type: f.values ? 'choice' : 'number', unit: String(f.unit || '').trim(), options: (f.values || []).slice(), applies: [f.g], section: 'General', when: null, important: false, filter: false, print: true, active: true };
   });
 }
 function _specStored() { return Array.isArray(DB.specFields) && DB.specFields.length ? DB.specFields : null; }
-function specList() { return _specStored() || _specDefaults(); }
+function _specOwn() { var s = _specStored(); return s && typeof BomAttrs !== 'undefined' && BomAttrs.upgrade ? BomAttrs.upgrade(s) : s; }
+function specList() { return _specOwn() || _specDefaults(); }
 /* every screen reads the fields through BomAttrs: called after each load, company switch and save */
 function specApply() {
-  if (typeof BomAttrs !== 'undefined' && typeof BomAttrs.setDefs === 'function') BomAttrs.setDefs(_specStored());
+  if (typeof BomAttrs !== 'undefined' && typeof BomAttrs.setDefs === 'function') BomAttrs.setDefs(_specOwn());
   if (_specPop === 'list' && typeof document !== 'undefined') _specPaint();      /* reloaded while the popup is open */
 }
 /* '' or the sentence that says why the server cannot keep changes */
@@ -51,7 +52,7 @@ function _specInBox(f, box) {
   if (box === 'dc' || box === 'ac') return a.some(function (g) { return g !== 'dc' && g !== 'ac' && _specKindOf(g) === box; });
   return a.indexOf(_specKindOf(box)) >= 0;
 }
-function _specSection(f) { return SPEC_SECTIONS.indexOf(f.section) >= 0 ? f.section : 'Other'; }
+function _specSection(f) { return SPEC_SECTIONS.indexOf(f.section) >= 0 ? f.section : 'General'; }
 function _specTypeText(f) {
   var parts = [_specTypeName(f.type)];
   if (f.unit) parts.push(f.unit);

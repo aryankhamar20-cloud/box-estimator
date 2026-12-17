@@ -28,7 +28,7 @@ function definitions() {
   A.setDefs([field('f_a', { applies: ['My boxes'] }), field('f_b', { applies: ['dc'] }), field('f_c', { active: false }), field('Bad Key'), field('f_a'),
     field('f_d', { type: 'odd', section: 'odd', applies: ['ac'] })]);
   assert.deepStrictEqual(keys(A.defs()), ['f_a', 'f_b', 'f_c', 'f_d'], 'bad and repeated keys are dropped');
-  assert.deepStrictEqual([A.defs()[3].type, A.defs()[3].section], ['text', 'Other']);
+  assert.deepStrictEqual([A.defs()[3].type, A.defs()[3].section], ['text', 'General']);
   assert.deepStrictEqual(keys(A.fields('My boxes')), ['f_a'], 'exact group name');
   assert.deepStrictEqual(keys(A.fields('DCDB')), ['f_b']);
   assert.deepStrictEqual(keys(A.fields('ACDB')), ['f_d']);
@@ -41,15 +41,15 @@ function definitions() {
 function conditions() {
   var at = function (a, g) { return keys(A.summary(a, g)); };
   assert.deepStrictEqual(at({ prot: 'Fuse', fvolt: '1000', fpole: 'Negative, Positive', dcpole: '2P' }, 'DCDB'), ['prot', 'fvolt', 'fpole']);
-  assert.deepStrictEqual(at({ prot: 'DC MCB', fvolt: '1000', dcpole: '2P', dcka: '6' }, 'DCDB'), ['prot', 'dcpole', 'dcka']);
+  assert.deepStrictEqual(at({ prot: 'DC MCB', fvolt: '1000', dcpole: '2P', dcka: '6' }, 'DCDB'), ['prot', 'fvolt', 'dcpole', 'dcka']);
   assert.deepStrictEqual(at({ dcspd: 'None', dcspdv: '600' }, 'DCDB'), ['dcspd']);
   assert.deepStrictEqual(at({ rccb: '40', rccbma: '30', rccbtype: 'A' }, 'ACDB'), ['rccb', 'rccbma', 'rccbtype']);
   assert.deepStrictEqual(at({ rccb: 'None', rccbma: '30' }, 'ACDB'), ['rccb']);
   var miss = A.summary({ in: '4' }, 'DCDB', true);
-  assert.deepStrictEqual(miss.filter(function (x) { return x.missing; }).map(function (x) { return x.key; }), ['vdc', 'out', 'prot']);
+  assert.deepStrictEqual(miss.filter(function (x) { return x.missing; }).map(function (x) { return x.key; }), ['vdc', 'prot', 'amp', 'out']);
   assert.ok(A.summaryHtml({ in: '4' }, 'DCDB', true).indexOf('<dd class="ba-miss">Not filled</dd>') > 0);
   assert.strictEqual(A.summaryHtml({}, 'Custom', true), '', 'no dashes, nothing to show');
-  assert.deepStrictEqual(A.summary({ bdiode: 'yes', iin: '10', incab: '4' }, 'DCDB').map(function (x) { return x.value; }), ['10 A', '4 sq mm', 'Yes']);
+  assert.deepStrictEqual(A.summary({ bdiode: 'yes', iin: '10', incab: '4' }, 'DCDB').map(function (x) { return x.value; }), ['4 sq mm', 'Yes']);
   ok('a conditional field counts only while its condition holds; filled values only, empty important ones say Not filled');
 }
 
@@ -62,10 +62,24 @@ function preserving() {
   var list = copy(A.DEFAULTS);
   list.forEach(function (f) { if (f.key === 'rccb') f.active = false; });
   A.setDefs(list);
-  assert.deepStrictEqual(saved({ rccb: '40', rccbma: '30', mcb: '32' }, 'ACDB'), { rccb: '40', rccbma: '30', mcb: '32' }, 'hidden field and what hangs on it');
+  assert.deepStrictEqual(saved({ rccb: '40', rccbma: '30', mcb: '32' }, 'ACDB'), { rccb: '40', rccbma: '30', mcb: '32', oacdev: 'MCB' }, 'hidden field and what hangs on it');
   assert.deepStrictEqual(keys(A.summary({ rccb: '40', rccbma: '30' }, 'ACDB')), []);
   A.setDefs(null);
   ok('saving keeps the stored values of fields that are not on screen');
+}
+
+function sides() {
+  assert.deepStrictEqual(A.SECTIONS.slice(0, 5), ['General', 'Input', 'Input protection', 'Output', 'Output protection']);
+  assert.deepStrictEqual(saved({ mcb: '32', mccb: '160', rccb: '40' }, 'ACDB'), { oacdev: 'MCB, MCCB', mcb: '32', mccb: '160', rccb: '40' }, 'stored ratings tick their devices and are kept');
+  /* a company list saved before the two sides */
+  var old = [field('kw', { section: 'General' }), field('prot', { label: 'Protection type', section: 'Protection', applies: ['dc'] }),
+    field('dcspd', { label: 'My SPD', section: 'SPD', applies: ['dc'], important: true }), field('f_own', { section: 'Protection', applies: ['ac'] })];
+  var up = A.upgrade(old), by = {};
+  up.forEach(function (f) { by[f.key] = f; });
+  assert.deepStrictEqual([by.prot.label, by.prot.section, by.dcspd.label, by.dcspd.section, by.f_own.section], ['Input device', 'Input protection', 'My SPD', 'Output protection', 'Output protection']);
+  assert.ok(by.oprot && by.oacdev && by.dcspd.important && up.length <= 100, 'the new fields are added, the company choices stay');
+  assert.strictEqual(A.upgrade(up), up, 'once');
+  ok('two sides: stored values stay visible, an older saved list moves to the sides');
 }
 
 function filtersAndSearch() {
@@ -89,13 +103,13 @@ function popups() {
   E.run('DB.bomGroups = ["DCDB"]; DB.brands = [{id:"b1",n:"B",on:1}]; DB.products = [{id:"p1",n:"P",on:1,cat:"",unit:"Nos"}]; CURRENT_USER = CURRENT_USER || {role:"admin"};');
   E.run('DB.boms = [{id:"t1",n:"One",cat:"DCDB",tags:[],items:[{pid:"p1",bid:"b1",qty:2}],attrs:{ip:"IP65",prot:"Fuse"}}]');
   E.run('openBomBuilder("t1")');
-  assert.ok(!E.hidden('baw-fvolt') && E.hidden('baw-dcpole') && E.hidden('baw-dcspdv'));
+  assert.ok(!E.hidden('baw-fsize') && E.hidden('baw-dcpole') && E.hidden('baw-dcspdv'));
   E.field('ba-prot', 'DC MCB'); E.field('ba-dcspd', 'Type 2'); E.run('BomAttrs.changed()');
-  assert.ok(E.hidden('baw-fvolt') && !E.hidden('baw-dcpole') && !E.hidden('baw-dcspdv'), 'shown and hidden at once');
+  assert.ok(E.hidden('baw-fsize') && !E.hidden('baw-dcpole') && !E.hidden('baw-dcspdv'), 'shown and hidden at once');
   ok('popup: conditional fields follow the choice at once');
 
   var box = '{tmplId:"t1", items:[{pid:"p1",bid:"other",qty:2}]}';
-  assert.strictEqual(E.run('annexSpecHtml(' + box + ')'), '<div class="sub spec">IP rating: IP65 · Protection type: Fuse</div>');
+  assert.strictEqual(E.run('annexSpecHtml(' + box + ')'), '<div class="sub spec"><div class="sp sp-general"><b>General</b> IP rating: IP65</div><div class="sp sp-input-prot"><b>Input protection</b> Input device: Fuse</div></div>');
   assert.strictEqual(E.run('annexSpecHtml({tmplId:"t1", items:[{pid:"p1",bid:"b1",qty:3}]})'), '', 'a changed box prints no ratings');
   assert.strictEqual(E.run('annexSpecHtml({items:[]})'), '');
   E.run('BomAttrs.setDefs([{key:"f_x",label:"<img src=x>",type:"multi",options:["\\"><script>"],applies:["all"],section:"Other"}]); DB.boms[0].attrs = {f_x:"\\"><script>"}');
@@ -106,6 +120,6 @@ function popups() {
   ok('annexure print: filled fields under the BOM name; typed labels and options are escaped');
 }
 
-definitions(); conditions(); preserving(); filtersAndSearch(); popups();
+definitions(); conditions(); preserving(); sides(); filtersAndSearch(); popups();
 console.log('bom-spec-fields: ' + passed + ' checks passed');
 process.exit(0);

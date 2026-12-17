@@ -17,11 +17,15 @@ var SPD = ['Type 2', 'Type 1+2', 'None'], YES = ['yes'], NUM = /^\d+(\.\d+)?$/;
 var AMPS = ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'];
 /* key: options, or a pattern for typed fields */
 var OPT = { ip: ['IP54', 'IP65', 'IP66', 'IP67'], mat: ['ABS', 'Polycarbonate', 'Metal'], encsize: /^\d+x\d+(x\d+)?$/, vdc: ['600', '1000', '1100', '1500'],
-  prot: ['Fuse', 'DC MCB', 'DC Isolator'], amp: AMPS, fvolt: ['600', '1000', '1500'], fsize: ['10x38', '14x51'], fpole: ['Positive', 'Negative', 'Positive, Negative'],
+  prot: ['Fuse', 'DC MCB', 'DC Isolator'], amp: AMPS, fvolt: ['600', '1000', '1500'], fsize: ['10x38', '14x51', '10x85'], fpole: ['Positive', 'Negative', 'Positive, Negative'],
   dcpole: ['2P', '4P'], dcka: NUM, isopole: ['2P', '4P'], dcspd: SPD, dcspdv: ['600', '1000', '1500'], dcspdka: NUM, bdiode: YES, earth: YES,
   ph: ['1', '3'], acv: ['230', '415'], mcb: ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'], poles: ['DP', 'TPN', '4P'], curve: ['B', 'C', 'D'],
   mccb: NUM, rccb: ['25', '40', '63', '80', '100', 'None'], rccbma: ['30', '100', '300'], rccbtype: ['AC', 'A'], acspd: SPD, acspdka: NUM,
-  meter: YES, lamp: YES, changeover: YES, in: seq(48), out: seq(48) };
+  meter: YES, lamp: YES, changeover: YES, in: seq(48), out: seq(48),
+  oprot: ['DC Isolator', 'DC MCB', 'Fuse'], oamp: AMPS, ovolt: ['600', '1000', '1100', '1500'], opole: ['2P', '4P'], oka: NUM, ispd: SPD, ispdv: ['600', '1000', '1500'], ispdka: NUM,
+  acin: seq(12), iacdev: /^(MCB|MCCB|Isolator)(, (MCB|MCCB|Isolator))*$/, oacdev: /^(MCB|MCCB|Isolator)(, (MCB|MCCB|Isolator))*$/, imcb: NUM, imccb: NUM, iiso: AMPS, oiso: AMPS,
+  icurve: ['B', 'C', 'D'], ipoles: ['DP', 'TPN', '4P'], ika: NUM, acka: NUM, iacspdv: ['275', '320', '385'], acspdv: ['275', '320', '385'],
+  nvr: /^(NVR contactor|UV\/OV relay)(, UV\/OV relay)?$/, busbar: ['Copper', 'Aluminium'], smon: YES };
 
 function check(got, label) {
   Object.keys(got).forEach(function (k) {
@@ -62,7 +66,9 @@ function demo() {
   assert.strictEqual(by.ac_isolator.mcb, undefined, 'no MCB line');
   assert.strictEqual(by.acdb_combiner.meter, 'yes');
   assert.strictEqual(by.acdb_combiner.lamp, 'yes');
-  assert.strictEqual(by.acdb_combiner.mccb, undefined, '100A-400A: no rating');
+  assert.strictEqual(by.acdb_combiner.imccb, undefined, '100A-400A on the input line: no rating');
+  assert.strictEqual(by.acdb_combiner.mccb, '160', 'the output MCCB states its size');
+  assert.strictEqual(by.acdb_combiner.iacdev, 'MCCB');
   assert.strictEqual(by.dc_smb.ip, 'IP67');
   ok('demo BOMs: values from the lines, several ratings left empty');
 }
@@ -74,15 +80,21 @@ function rules() {
   assert.deepStrictEqual(box('DCDB', [['DC SPD', 'Type 2'], ['SPD DC', 'Type 1+2']]), {});
   assert.deepStrictEqual(box('DCDB', [['DC Fuse', '15/20A']]), { prot: 'Fuse' });
   assert.deepStrictEqual(box('DCDB', [['DC Fuse', '15A, positive and negative, 14x51']]), { prot: 'Fuse', amp: '15', fsize: '14x51', fpole: 'Positive, Negative' });
-  assert.deepStrictEqual(box('DCDB', [['DC Fuse', '15A'], ['DC Isolator', '32A 4P']]), {}, 'two protection types');
-  assert.deepStrictEqual(box('DCDB', [['DC Isolator', '32A 4P']]), { prot: 'DC Isolator', amp: '32', isopole: '4P' });
+  assert.deepStrictEqual(box('DCDB', [['DC Fuse', '15A'], ['DC Isolator', '32A 4P']]), { prot: 'Fuse', amp: '15', oprot: 'DC Isolator', oamp: '32', opole: '4P' }, 'fuse on the input, isolator on the output');
+  assert.deepStrictEqual(box('DCDB', [['DC Isolator', '32A 4P']]), { oprot: 'DC Isolator', oamp: '32', opole: '4P' });
+  assert.deepStrictEqual(box('DCDB', [['DC Fuse', '15A'], ['DC MCB', '63A 2P']]), { prot: 'Fuse', amp: '15', oprot: 'DC MCB', oamp: '63', opole: '2P' }, 'an MCB behind fuses is the output');
+  assert.deepStrictEqual(box('DCDB', [['DC MCB', '63A 2P']], 'DCDB 4IN 1OUT'), { oprot: 'DC MCB', oamp: '63', opole: '2P' }, 'one MCB behind four strings');
+  assert.deepStrictEqual(box('DCDB', [['Input DC Isolator', '32A'], ['DC SPD I/P', 'Type 2']]), { prot: 'DC Isolator', amp: '32', ispd: 'Type 2' }, 'what the line says wins');
+  assert.deepStrictEqual(box('DCDB', [['DC Fuse I/P O/P', '15A']]), {}, 'both sides said: cannot tell');
+  assert.deepStrictEqual(box('ACDB', [['AC MCB', '32A']], 'ACDB 3IN 1OUT'), { acin: '3' }, 'several inverters and an unmarked breaker: silent');
+  assert.deepStrictEqual(box('ACDB', [['I/P AC MCB', '32A'], ['O/P AC MCCB', '100A']], 'ACDB 3IN 1OUT'), { acin: '3', iacdev: 'MCB', imcb: '32', oacdev: 'MCCB', mccb: '100' });
   assert.deepStrictEqual(box('DCDB', [['DC MCB', '32A 2P 6kA']]), { prot: 'DC MCB', amp: '32', dcpole: '2P', dcka: '6' });
   assert.deepStrictEqual(box('DCDB', [['Blocking Diode'], ['Earthing Terminal'], ['AC MCB', '32A'], ['Energy Meter']]), { bdiode: 'yes', earth: 'yes' });
   assert.deepStrictEqual(box('ACDB 3Ph', [['AC MCB', '32A 4P C curve'], ['RCCB', '40A 30mA Type A 4P'], ['AC SPD', 'Type 2 40kA'], ['Changeover Switch']]),
-    { mcb: '32', poles: '4P', curve: 'C', rccb: '40', rccbma: '30', rccbtype: 'A', acspd: 'Type 2', acspdka: '40', changeover: 'yes' });
+    { oacdev: 'MCB', mcb: '32', poles: '4P', curve: 'C', rccb: '40', rccbma: '30', rccbtype: 'A', acspd: 'Type 2', acspdka: '40', changeover: 'yes' });
   assert.deepStrictEqual(box('ACDB', [['RCCB', '25A/40A 30mA']]), {});
-  assert.deepStrictEqual(box('ACDB', [['AC MCB', '16A/32A']], 'ACDB 63A'), {}, 'the name says a rating the line does not offer');
-  assert.deepStrictEqual(box('ACDB', [['AC MCCB', '250A']]), { mccb: '250' });
+  assert.deepStrictEqual(box('ACDB', [['AC MCB', '16A/32A']], 'ACDB 63A'), { oacdev: 'MCB' }, 'the name says a rating the line does not offer');
+  assert.deepStrictEqual(box('ACDB', [['AC MCCB', '250A']]), { oacdev: 'MCCB', mccb: '250' });
   assert.deepStrictEqual(box('ACDB', [['Enclosure', 'IP65 ABS plastic', 'Enclosure']]), { ip: 'IP65', mat: 'ABS' });
   assert.deepStrictEqual(box('ACDB', [['Enclosure', 'IP65/IP66 ABS / polycarbonate', 'Enclosure']]), {});
   assert.deepStrictEqual(box('Custom', [['DC Fuse', '15A'], ['MS Enclosure', 'IP54', 'Enclosure']]), { ip: 'IP54', mat: 'Metal' });
