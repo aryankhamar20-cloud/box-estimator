@@ -704,7 +704,7 @@ t('V18: a dialog with nothing to save offers Close, not Cancel', function () {
 t('R2 product orders: project read from the quote, order kept under a stage list, count words, unpriced print line', function () {
   var E = fresh(); poSeed(E, { title: 'New Quote' });
   E.run('DB.quotes=[{id:501,qno:"Q-0001",project:"Shah Residence",title:"New Quote"}]');
-  ok(/Shah Residence/.test(E.run('rPurchase()')), 'the project of the quote is on the card');
+  ok(/Shah Residence/.test(E.run('rPurchase()')), 'the project of the quote is on the row');
   E.run('purFilter="pending"; purSearch=""; setPurRcvd(701, 0, "5")');
   eq(E.run('_purStatus(DB.purchases[0])'), 'partial');
   ok(/pur-card/.test(E.run('rPurchase()')), 'the card stays under Status: Pending after its first received quantity');
@@ -723,30 +723,31 @@ t('R2 product orders: hint above the items, note why the list is narrowed when o
   E.run('DB.quotes=[{id:501,qno:"Q-0001",project:"P",title:"T"}]; viewQuotePurchase(501);');
   var h = E.run('rPurchase()');
   ok(/Showing orders for Q-0001/.test(h), 'one-line note');
-  ok(/Type the quantity in the Received box; it saves when you leave the box/.test(h), 'hint above the Items table');
+  ok(/Type the quantity in the Received box; it saves when you leave the box/.test(E.run('_purDlgHtml(DB.purchases[0])')), 'hint above the Items table');
   E.run('purSearch="zzz"');
   ok(!/Showing orders for/.test(E.run('rPurchase()')), 'the note ends when the search is changed by hand');
 });
 t('R3 product orders: Vendor and Note boxes per line (A-B03), Receive all per line and per order with one confirm (A-B04)', function () {
   var E = fresh(); poSeed(E);
-  var h = E.run('rPurchase()');
+  var h = E.run('rPurchase()') + E.run('_purDlgHtml(DB.purchases[0])');      // the order row and its items window
+  ok(/class="pur-row[^>]*data-id="701"/.test(h) && /onclick="purOpenItems\(this.dataset.id\)"/.test(h), 'one row per order, it opens the items');
   ok(/class="pur-vn-in"[^>]*placeholder="Vendor"/.test(h) && /class="pur-vn-in"[^>]*placeholder="Note"/.test(h), 'two boxes on each line');
-  ok(/onclick="receiveAllOrder\(this.dataset.id\)"/.test(h) && /onclick="receiveAllLine\(/.test(h), 'Receive all on the card and on the line');
+  ok(/onclick="receiveAllOrder\(this.dataset.id\)"/.test(h) && /onclick="receiveAllLine\(/.test(h), 'Receive all on the row and on the line');
   E.run('setPurItemText(701, 0, "vendor", "  Sun   Cables  Ltd ")');
   eq(E.run('DB.purchases[0].items[0].vendor'), 'Sun Cables Ltd', 'spaces tidied');
   E.run('setPurItemText(701, 0, "poNote", "Deliver to site 2")');
   eq(E.run('DB.purchases[0].items[0].poNote'), 'Deliver to site 2');
   clearToasts(E); E.run('setPurItemText(701, 0, "vendor", "Sun Cables Ltd")'); eq(lastToast(E) || '', '', 'an unchanged box saves nothing and says nothing');
   E.run('setPurItemText(701, 0, "vendor", "' + new Array(170).join('x') + '")'); eq(E.run('DB.purchases[0].items[0].vendor'), 'Sun Cables Ltd', 'longer than 160 refused');
-  ok(/value="Sun Cables Ltd"/.test(E.run('rPurchase()')) && /value="Deliver to site 2"/.test(E.run('rPurchase()')), 'the boxes show what was saved');
+  ok(/value="Sun Cables Ltd"/.test(E.run('_purDlgHtml(DB.purchases[0])')) && /value="Deliver to site 2"/.test(E.run('_purDlgHtml(DB.purchases[0])')), 'the boxes show what was saved');
   E.run('printPO(701)');
   var p = E.opened[E.opened.length - 1];
   ok(p.indexOf('Vendor: Sun Cables Ltd') >= 0 && p.indexOf('Deliver to site 2') >= 0, 'vendor and note print on the product order');
   E.run('setPurItemText(701, 0, "vendor", "<img src=x onerror=alert(1)>")');
-  ok(E.run('rPurchase()').indexOf('<img src=x') < 0, 'vendor text is escaped on the screen');
+  ok((E.run('rPurchase()') + E.run('_purDlgHtml(DB.purchases[0])')).indexOf('<img src=x') < 0, 'vendor text is escaped on the screen');
   /* Receive all: one line */
   E.run('receiveAllLine(701, 1)'); eq(E.run('DB.purchases[0].items[1].rcvd'), 20, 'the line is fully received');
-  ok(E.run('rPurchase()').split('class="btn btn-secondary rcvd-all"').length === 2, 'a finished line has no Receive all button');
+  ok(E.run('_purDlgHtml(DB.purchases[0])').split('class="btn btn-secondary rcvd-all"').length === 2, 'a finished line has no Receive all button');
   /* Receive all: the order, after one confirm */
   E.run('var __ask = ""; window.askConfirm = function (m, o, y) { __ask = m; if (typeof o === "function") y = o; if (y) y(); };');
   E.run('DB.purchases[0].items[0].rcvd = 5; receiveAllOrder(701)');
@@ -757,7 +758,7 @@ t('R3 product orders: Vendor and Note boxes per line (A-B03), Receive all per li
   ok(E.run('rPurchase()').indexOf('receiveAllOrder') < 0, 'a complete order has no Receive all button');
   E.run('DB.purchases[0].items[0].rcvd = 0; DB.purchases[0].void = true; DB.purchases[0].voidReason="x"; purShowVoid = true; receiveAllOrder(701)');
   eq(E.run('DB.purchases[0].items[0].rcvd'), 0, 'a void order cannot be received');
-  ok(E.run('rPurchase()').indexOf('class="pur-vn-in"') < 0, 'a void order shows plain words, no boxes');
+  ok(E.run('_purDlgHtml(DB.purchases[0])').indexOf('class="pur-vn-in"') < 0, 'a void order shows plain words, no boxes');
 });
 t('JS files stay LF (no CR characters)', function () {
   ['app.js', 'sales-utils.js', 'shell.js'].forEach(function (f) {

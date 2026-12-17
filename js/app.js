@@ -43,15 +43,15 @@ function _openCompanyModal(c) {
   if(_serverMode()){ if(typeof serverCompanyModal==='function') serverCompanyModal(c); return; }       // server mode: js/session.js
   if(!_userCan('delete_company')){ toast('Only an admin can add or edit companies.','warning'); return; }   // checked here as well as in the page: the function can be called from anywhere
   openMo('co-mo', c?'Edit company':'Add company',
-    '<div class="mo-field-group">'
+    '<div class="mo-field-group co-2col">'
     +'<div class="mo-section-hdr">Company information</div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl req">Company name</span><div class="mo-field-val"><input id="cof-name" value="'+(c?esc(c.name):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Tagline</span><div class="mo-field-val"><input id="cof-tagline" value="'+(c?esc(c.tagline||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Address</span><div class="mo-field-val"><input id="cof-address" value="'+(c?esc(c.address||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Phone</span><div class="mo-field-val"><input id="cof-phone" value="'+(c?esc(c.phone||''):'')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Email</span><div class="mo-field-val"><input id="cof-email" type="email" value="'+(c?esc(c.email||''):'')+'"></div></div>'
-    +'<div class="mo-pair"><div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
-    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">GSTIN</span><div class="mo-field-val"><input id="cof-gstin" placeholder="22AAAAA0000A1Z5" value="'+(c?esc(c.gstin||''):'')+'"></div></div>'
+    +'<div class="mo-field-row"><span class="mo-field-lbl">Quote prefix</span><div class="mo-field-val"><input id="cof-qpfx" style="width:80px" maxlength="4" value="'+(c?esc(c.quotePrefx||'Q'):'Q')+'"></div></div>'
     +'<div class="mo-field-row"><span class="mo-field-lbl">Website</span><div class="mo-field-val"><input id="cof-web" value="'+(c?esc(c.website||''):'')+'"></div></div>'
     +'</div>',
     function(){
@@ -1244,7 +1244,7 @@ var _qSrchT = null;
 // list state for Quotes / Purchase (declared here so strict mode never sees an undeclared name)
 var purFromQuote = '';      /* the quote number a product order list was opened for (viewQuotePurchase): a one-line note says why the list is narrowed */
 var purKeep = null;      /* orders that stay in the list after a received quantity moved them out of the chosen stage: { f: stage, s: search, ids } (R2-A4-26) */
-var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false, purOpen = {};     /* purOpen: the product orders whose items are shown; every card starts closed */
+var qShowVoid = false, purSearch = '', purFilter = 'all', purSort = 'date', purSortDir = -1, purShowVoid = false;
 
 const META = {
   dash:     ['Dashboard', 'Overview · Pipeline · Quick actions'],
@@ -1800,16 +1800,13 @@ function _afterRender(pg) {
     if (pg === 'build') _gstRateNote();
     if (pg === 'build') _bomTabInView();
     if (pg === 'settings') { var full = document.querySelector('#cnt details.adv #storage-warn'); if (full && full.closest) full.closest('details').open = true; }   // a "storage is full" warning is never folded away
-    if (pg === 'purchase') {       // received-quantity boxes accept decimals only for measured units (QA 1, Q1-10)
-      var boxes = document.querySelectorAll('input[data-ii]');
-      Array.prototype.forEach.call(boxes || [], function (el) {
-        var pur = _byId(DB.purchases, el.dataset && el.dataset.id), it = pur && pur.items && pur.items[+el.dataset.ii];
-        if (it) el.step = qtyStep(it.pid);
-      });
+    if (pg === 'purchase') {
+      _purDlgRefresh();      // the items window of one order, when it is open
+      var boxes = _purSteps();
       /* typing quantities down the list: after the page is drawn again the cursor is where the person was going (see _rcvdKeepFocus) */
       if (_rcvdGo) {
         var g = _rcvdGo; _rcvdGo = null;
-        var tb = Array.prototype.filter.call(boxes || [], function (b) { return b.dataset && String(b.dataset.id) === String(g.id) && +b.dataset.ii === g.ii; })[0] || null;
+        var tb = Array.prototype.filter.call(boxes || [], function (b) { return b.dataset && !b.dataset.f && String(b.dataset.id) === String(g.id) && +b.dataset.ii === g.ii; })[0] || null;
         if (tb && tb.focus) { tb.focus(); if (tb.select) tb.select(); }
       }
     }
@@ -2761,7 +2758,6 @@ function rPurchase() {
     '<div class="o_nocontent_help">A product order is made from a Won quote: mark the quote Won, then choose Make product order.</div>'+
     '<button class="btn btn-secondary mt3" onclick="go(\'quotes\')">Go to Quotes</button></div>';
 
-  var _tot = function(pur){ return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); };
 
   var _keep = purKeep && purKeep.f === _pf && purKeep.s === _ps ? purKeep.ids : null;
   if (!_keep) purKeep = null;      // the stage or the search was changed by hand: the kept orders go back to the normal rule
@@ -2777,7 +2773,7 @@ function rPurchase() {
   }).sort(function(a,b){
     var c;
     if (purSort==='customer') { var x=String(a.customer||'').toLowerCase(), y=String(b.customer||'').toLowerCase(); c=x<y?-1:x>y?1:0; }
-    else if (purSort==='total') c = _tot(a)-_tot(b);
+    else if (purSort==='total') c = _purTot(a)-_purTot(b);
     else { var da=String(a.date||'')+'|'+String(a.createdAt||''), db=String(b.date||'')+'|'+String(b.createdAt||''); c=da<db?-1:da>db?1:0; }
     return purSortDir*c;
   });
@@ -2796,37 +2792,60 @@ function rPurchase() {
     lhFilter(purShowVoid?1:0, '<label class="lh-chk"><input type="checkbox" class="form-check-input"'+(purShowVoid?' checked':'')+' onchange="purShowVoid=this.checked;go(\'purchase\')"> Show void ('+voidCount+')</label>' + sortSel, "purShowVoid=false;purFilter='all';go('purchase')") +
     stageSel);
 
-  var cards = list.length ? list.map(function(pur){
-    var items = pur.items || [];
-    var tc   = _tot(pur);
-    var prog = SalesUtils.purchaseProgress(pur);
-    var rcvd = Safe.num(prog.linesDone, 0);
-    var pct  = items.length ? Math.floor(rcvd * 100 / items.length) : prog.pct;      // by items, not by units: Nos and metres are not added together
-    var stCls = pur.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info';
-    var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+rcvd+' of '+items.length+')';
+  var rows = list.map(function(pur){
+    var items = pur.items || [], f = _purFacts(pur);
     var pid = esc(pur.id);
-    var noPrice = items.filter(function(it){ return !(+(it.pRate||it.rate)||0); }).length;     // lines with no rate: their total is 0 and the order total is too low
-    var ref = _purProject(pur);
-    var col = function(label, body, cls){ return '<div class="pur-c'+(cls?' '+cls:'')+'">'+(label?'<span class="pur-l">'+label+'</span>':'')+body+'</div>'; };
-    var open = !!purOpen[pur.id];
-    return '<div class="o_card o_card_flush mb3 pur-card'+(pur.void?' row-void':'')+(open?' pur-open':'')+'">'+
-      '<div class="pur-card-hdr pur-hdr-tg" data-id="'+pid+'">'+
-        col('Quote', '<button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<span class="mono tx-xs tx-m">'+esc(pur.no)+'</span>':''))+
-        col('Customer', '<span class="fw6">'+esc(pur.customer||'—')+'</span>'+(ref?'<span class="pur-card-meta">'+esc(ref)+'</span>':''), 'pur-c-cust')+
-        col('Date', '<span>'+esc(fmtDate(pur.date)||'—')+'</span>')+
-        col('Status', '<span class="badge '+stCls+'"'+(!pur.void&&prog.status==='partial'?' title="'+esc('Partial: '+rcvd+' of '+items.length+(items.length===1?' item':' items')+' fully received')+'"':'')+'>'+stTxt+'</span>'+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<span class="pur-card-meta">'+esc(pur.voidReason)+'</span>':''))+
-        col('Received', '<span title="Items fully received, out of the items on this order" class="'+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+' fw6">'+rcvd+'/'+items.length+(items.length===1?' item':' items')+'</span>'+
-          '<div class="progress pur-prog-bar"><div class="progress-bar '+(pct===100?'bg-success':'')+'" style="width:'+pct+'%"></div></div>')+
-        col(viewCost?'Total':'', viewCost?'<span class="mono fw6 text-success">₹'+fmtm(tc)+'</span>'+(noPrice?'<span class="pur-card-meta">'+noPrice+(noPrice===1?' item has':' items have')+' no price</span>':''):'', 'pur-c-amt')+
-        '<div class="act-btns shrink">'+
-          '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="pur-b-'+pid+'" title="'+esc('Items ('+items.length+') of '+pur.qno)+'" aria-label="'+esc('Items ('+items.length+') of '+pur.qno)+'" onclick="purToggle(this.dataset.id)">'+svgIcon('list')+'<span class="ib-txt">'+items.length+'</span></button>'+
-          (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed" aria-label="'+esc('Mark as reviewed, '+pur.qno)+'">Mark as reviewed</button>':'')+
-          (canAdmin&&!pur.void&&items.some(function(it){ return !((+it.rcvd||0)>=(+it.qty||0)); })?'<button type="button" class="btn btn-secondary" data-id="'+pid+'" onclick="receiveAllOrder(this.dataset.id)" title="'+esc('Receive all lines of '+pur.qno)+'" aria-label="'+esc('Receive all lines of '+pur.qno)+'">'+svgIcon('check')+'</button>':'')+
-          (viewCost?actIcon('print','Print PO for '+pur.qno,'printPO(this.dataset.id)',pur.id):'')+
-          (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'icn-btn text-danger'):'')+
-        '</div>'+
-      '</div>'+
-      '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'"'+(open?'':' hidden')+'>'+
+    var itLbl = 'Items (' + items.length + ') of ' + pur.qno;
+    return '<tr class="pur-row pur-hdr-tg'+(pur.void?' row-void':'')+'" data-id="'+pid+'">'+
+      '<td class="pur-td-q"><button type="button" class="link-btn mono fw6" data-id="'+esc(pur.qid)+'" onclick="openQuoteView(this.dataset.id)" aria-label="Open quote '+esc(pur.qno)+'">'+esc(pur.qno)+'</button>'+(pur.no?'<div class="mono tx-xs tx-m">'+esc(pur.no)+'</div>':'')+'</td>'+
+      '<td class="pur-td-cust"><span class="fw6">'+esc(pur.customer||'—')+'</span>'+(f.ref?'<div class="pur-card-meta">'+esc(f.ref)+'</div>':'')+'</td>'+
+      '<td class="pur-td-date">'+esc(fmtDate(pur.date)||'—')+'</td>'+
+      '<td>'+f.status+Safe.raw(poBadges(pur))+(pur.void&&pur.voidReason?'<div class="pur-card-meta">'+esc(pur.voidReason)+'</div>':'')+'</td>'+
+      '<td class="pur-td-rcvd">'+f.received+'<div class="progress pur-prog-bar"><div class="progress-bar '+(f.pct===100?'bg-success':'')+'" style="width:'+f.pct+'%"></div></div></td>'+
+      (viewCost?'<td class="td-num pur-td-amt">'+f.total+(f.noPrice?'<div class="pur-card-meta">'+f.noPrice+(f.noPrice===1?' item has':' items have')+' no price</div>':'')+'</td>':'')+
+      '<td class="pur-td-act"><div class="act-btns">'+
+        '<button type="button" class="btn btn-secondary pur-tg" data-id="'+pid+'" aria-haspopup="dialog" title="'+esc(itLbl)+'" aria-label="'+esc(itLbl)+'" onclick="purOpenItems(this.dataset.id)">'+svgIcon('list')+'<span class="ib-txt">'+items.length+'</span></button>'+
+        (canAdmin&&pur.quoteChanged&&!pur.void?'<button class="btn btn-secondary" data-id="'+pid+'" onclick="markPoReviewed(this.dataset.id)" title="I checked the quantities after the quote changed" aria-label="'+esc('Mark as reviewed, '+pur.qno)+'">Mark as reviewed</button>':'')+
+        (canAdmin&&!pur.void&&items.some(function(it){ return !((+it.rcvd||0)>=(+it.qty||0)); })?'<button type="button" class="btn btn-secondary" data-id="'+pid+'" onclick="receiveAllOrder(this.dataset.id)" title="'+esc('Receive all lines of '+pur.qno)+'" aria-label="'+esc('Receive all lines of '+pur.qno)+'">'+svgIcon('check')+'</button>':'')+
+        (viewCost?actIcon('print','Print PO for '+pur.qno,'printPO(this.dataset.id)',pur.id):'')+
+        (canAdmin&&!pur.void?iconBtn('void','Void product order '+(pur.qno||''),'voidPurchase',pur.id,'icn-btn text-danger'):'')+
+      '</div></td>'+
+    '</tr>';
+  }).join('');
+  var cards = list.length ? '<div class="o_card o_card_flush mb3 pur-card pur-list"><div class="tbl-scroll"><table class="o_list_table pur-tbl">'+
+      '<thead><tr><th scope="col">Quote</th><th scope="col">Customer</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Received</th>'+(viewCost?'<th scope="col" class="td-num">Total</th>':'')+'<th scope="col"><span class="sr-only">Actions</span></th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table></div></div>'
+    : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div><div class="o_nocontent_help">Nothing fits the search or status you chose.</div>'+
+    '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
+
+  if (purFromQuote && _ps !== purFromQuote) purFromQuote = '';      // the search was changed by hand: the note ends
+  var fromNote = purFromQuote ? '<div class="tx-sm tx-m mb2 pur-from" role="status">Showing orders for '+esc(purFromQuote)+'. <button type="button" class="link-btn" onclick="purSearch=\'\';purShowVoid=false;purFromQuote=\'\';go(\'purchase\')">Show all orders</button></div>' : '';
+  return '<div class="mod-wrap">'+toolbar+fromNote+cards+
+    '<div class="lh-count">'+list.length+(list.length!==pool.length?' of '+pool.length:'')+(pool.length===1?' product order':' product orders')+(!purShowVoid&&voidCount?' ('+voidCount+' void hidden)':'')+'</div></div>';
+}
+
+function _purTot(pur) { return (pur.items||[]).reduce(function(s,i){return s+(+(i.qty)||0)*(+(i.pRate||i.rate)||0);},0); }
+/* the words of one order that both its row and its items window show */
+function _purFacts(pur) {
+  var items = pur.items || [], prog = SalesUtils.purchaseProgress(pur), rcvd = Safe.num(prog.linesDone, 0);
+  var pct = items.length ? Math.floor(rcvd * 100 / items.length) : prog.pct;      // by items, not by units: Nos and metres are not added together
+  var stCls = pur.void?'badge-secondary':prog.status==='complete'?'badge-success':prog.status==='pending'?'badge-secondary':'badge-info';
+  var stTxt = pur.void?'Void':prog.status==='complete'?'Complete':prog.status==='pending'?'Pending':'Partial ('+rcvd+' of '+items.length+')';
+  return { pct: pct, ref: _purProject(pur),
+    noPrice: items.filter(function(it){ return !(+(it.pRate||it.rate)||0); }).length,     // lines with no rate: their total is 0 and the order total is too low
+    status: '<span class="badge '+stCls+'"'+(!pur.void&&prog.status==='partial'?' title="'+esc('Partial: '+rcvd+' of '+items.length+(items.length===1?' item':' items')+' fully received')+'"':'')+'>'+stTxt+'</span>',
+    received: '<span title="Items fully received, out of the items on this order" class="'+(pct===100?'text-success':pct===0?'tx-m':'text-primary')+' fw6">'+rcvd+'/'+items.length+(items.length===1?' item':' items')+'</span>',
+    total: '<span class="mono fw6 text-success">₹'+fmtm(_purTot(pur))+'</span>' };
+}
+
+/* the items window of one product order: the received, vendor and note boxes are here */
+function _purDlgHtml(pur) {
+  var viewCost = _canViewCost(), canAdmin = _canSalesAdmin();
+  var items = pur.items || [], f = _purFacts(pur), pid = esc(pur.id);
+  return '<div class="pur-card pur-dlg" data-id="'+pid+'">'+
+    '<div class="pur-dlg-top"><span class="fw6">'+esc(pur.customer||'—')+'</span>'+(f.ref?'<span class="tx-m">'+esc(f.ref)+'</span>':'')+(pur.no?'<span class="mono tx-m">'+esc(pur.no)+'</span>':'')+
+      '<span>'+esc(fmtDate(pur.date)||'—')+'</span>'+f.status+f.received+(viewCost?f.total:'')+'</div>'+
+    '<div class="tbl-scroll pur-body" id="pur-b-'+pid+'">'+
       (canAdmin&&!pur.void?'<div class="tx-sm tx-m pur-hint" style="padding:8px 12px">Type the quantity in the Received box; it saves when you leave the box. Receive all marks a line, or the whole order, as fully received. Vendor and Note print on the product order.</div>':'')+
       '<table class="mod-table cards pur-items o_list_table">'+
         '<thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Make / Brand</th><th scope="col" class="pur-th-sp">Spec</th><th scope="col" class="td-c">Qty</th>'+(viewCost?'<th scope="col" class="td-num">Rate</th><th scope="col" class="td-num">Total</th>':'')+'<th scope="col" class="td-c">Received</th></tr></thead>'+
@@ -2853,33 +2872,47 @@ function rPurchase() {
           '</tr>';
         }).join('')+
         '</tbody>'+
-      '</table></div>'+
-    '</div>';
-  }).join('') : '<div class="o_view_nocontent o_view_nocontent_card"><div class="o_view_nocontent_title">No matching product orders</div><div class="o_nocontent_help">Nothing fits the search or status you chose.</div>'+
-    '<button class="btn btn-secondary mt3" onclick="purSearch=\'\';purFilter=\'all\';purShowVoid=false;go(\'purchase\')">Clear filters</button></div>';
-
-  if (purFromQuote && _ps !== purFromQuote) purFromQuote = '';      // the search was changed by hand: the note ends
-  var fromNote = purFromQuote ? '<div class="tx-sm tx-m mb2 pur-from" role="status">Showing orders for '+esc(purFromQuote)+'. <button type="button" class="link-btn" onclick="purSearch=\'\';purShowVoid=false;purFromQuote=\'\';go(\'purchase\')">Show all orders</button></div>' : '';
-  return '<div class="mod-wrap">'+toolbar+fromNote+cards+
-    '<div class="lh-count">'+list.length+(list.length!==pool.length?' of '+pool.length:'')+(pool.length===1?' product order':' product orders')+(!purShowVoid&&voidCount?' ('+voidCount+' void hidden)':'')+'</div></div>';
+      '</table></div></div>';
 }
 
-/* open / close the items of one product order (the card header or its Items button); nothing is redrawn, so a typed quantity is never lost */
-function purToggle(id) {
-  purOpen[id] = !purOpen[id];
-  var body = document.getElementById('pur-b-' + id);
-  if (!body) return;
-  if (purOpen[id]) body.removeAttribute('hidden'); else body.setAttribute('hidden', '');
-  var card = body.closest ? body.closest('.pur-card') : null;
-  if (card) card.className = card.className.replace(/s*pur-open/, '') + (purOpen[id] ? ' pur-open' : '');
-  var b = card && card.querySelector ? card.querySelector('.pur-tg') : null;
-  if (b) b.setAttribute('aria-expanded', purOpen[id] ? 'true' : 'false');
+/* the open items window: which order, and the step of its quantity boxes (decimals only for measured units, QA 1, Q1-10) */
+var purDlgId = null;
+function _purSteps() {
+  var boxes = document.querySelectorAll('input[data-ii]');
+  Array.prototype.forEach.call(boxes || [], function (el) {
+    var pur = _byId(DB.purchases, el.dataset && el.dataset.id), it = pur && pur.items && pur.items[+el.dataset.ii];
+    if (it && !el.dataset.f) el.step = qtyStep(it.pid);
+  });
+  return boxes;
 }
-/* a click on the empty part of the header does the same as the Items button (keyboard users use the button; the header itself is not a control) */
+function purOpenItems(id) {
+  var pur = _byId(DB.purchases, id);
+  if (!pur) return;
+  openDlg('Product order ' + pur.qno, _purDlgHtml(pur), null);
+  setMoSize('lg');
+  purDlgId = pur.id;
+  _purSteps();
+}
+/* the list was drawn again (a quantity saved, the server answered): draw the open window again too, keeping the cursor and the scroll */
+function _purDlgRefresh() {
+  var b = document.getElementById('mo-b'), m = document.getElementById('mo');
+  if (purDlgId == null || !b || !m || !m.classList || !m.classList.contains('on') || !b.querySelector || !b.querySelector('.pur-dlg')) return;
+  var pur = _byId(DB.purchases, purDlgId);
+  if (!pur) return;
+  var ae = document.activeElement, k = ae && ae.dataset && ae.dataset.ii != null && b.contains(ae) ? { ii: ae.dataset.ii, f: ae.dataset.f || '', tag: ae.tagName } : null;
+  var top = b.scrollTop;
+  b.innerHTML = Safe.raw(_purDlgHtml(pur));
+  b.scrollTop = top;
+  if (k) {
+    var el = Array.prototype.filter.call(b.querySelectorAll(k.tag.toLowerCase() + '[data-ii="' + (+k.ii) + '"]'), function (x) { return (x.dataset.f || '') === k.f; })[0];
+    if (el) el.focus();
+  }
+}
+/* a click on the empty part of a row does the same as its Items button (keyboard users use the button; the row itself is not a control) */
 function purHdrClick(e) {
   var t = e && e.target, h = t && t.closest ? t.closest('.pur-hdr-tg') : null;
   if (!h || t.closest('button, a, input, select, label')) return;
-  purToggle(h.getAttribute('data-id'));
+  purOpenItems(h.getAttribute('data-id'));
 }
 try { if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', purHdrClick); } catch (e) { /* ignore */ }
 
@@ -3136,6 +3169,10 @@ function setMoSize(size) {
   if (MO_SIZES.indexOf(size) >= 0) bx.classList.add('mo-' + size);
 }
 function closeMo() {
+  if (typeof purDlgId !== 'undefined' && purDlgId != null) {      // a box of the items window still being typed in saves before the window goes
+    var _pae = document.activeElement; if (_pae && _pae.dataset && _pae.dataset.ii != null && _pae.blur) _pae.blur();
+    purDlgId = null;
+  }
   _moDirty = false;
   document.getElementById('mo').classList.remove('on');
   if (typeof prodCopyClose === 'function') prodCopyClose();
@@ -6342,7 +6379,7 @@ function gSearch(q, filter) {
         sub: stTxt + ' \u00b7 ' + its.length + (its.length === 1 ? ' item' : ' items') + (_cost && tot ? ' \u00b7 \u20b9' + fmtm(tot) : ''),
         tag: stTxt, tagClass: po.void ? '' : st === 'complete' ? 'text-success' : st === 'partial' ? 'text-info' : '',
         icon: 'cart',
-        action: function(p){ return function(){ purSearch = p.no || p.qno || ''; purFilter = 'all'; purShowVoid = !!p.void; purOpen[p.id] = true; go('purchase'); }; }(po)
+        action: function(p){ return function(){ purSearch = p.no || p.qno || ''; purFilter = 'all'; purShowVoid = !!p.void; go('purchase'); purOpenItems(p.id); }; }(po)
       });
     });
   }
