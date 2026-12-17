@@ -75,13 +75,13 @@ function noMoney(html) { assert.ok(!/₹|4321|9999|8888/.test(html), 'a price or
 
 t('screen: button and view for admin / manager only, inside rMBoms()', function () {
   var env = makeScreen();
-  assert.ok(env.run('rMBoms()').indexOf('From past quotes') >= 0);
+  assert.strictEqual(env.run('BomLib.canOpen()'), true);
   env.run('blOpen()');
   var html = env.run('rMBoms()');
   assert.ok(html.indexOf('Back to BOMs') >= 0 && html.indexOf('Save BOM') >= 0);
   env.run('CAN = false');
   var hidden = env.run('rMBoms()');
-  assert.ok(hidden.indexOf('From past quotes') < 0 && hidden.indexOf('bl-page') < 0);
+  assert.ok(env.run('BomLib.canOpen()') === false && hidden.indexOf('bl-page') < 0);
 });
 
 t('screen: list, opened lines and product lookup are inert with hostile names and show no money', function () {

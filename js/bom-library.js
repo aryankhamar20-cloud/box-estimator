@@ -1,4 +1,4 @@
-/* BOM library: Products & Boxes > BOM Manager > "From past quotes". Admin and manager only.
+/* BOM library: Products & Boxes > BOM Manager > gear > "From past quotes". Admin and manager only.
  * Gathers every box BOM used to date (all saved quotes of the company that are not void + the box templates), groups identical
  * compositions (same product + brand + quantity) and can save one of them as a template through saveBomAsTemplate() (js/masters.js).
  * No money is shown on this screen. Server mode reads GET quotes/library/boms; local mode reads DB.quotes. */
@@ -232,9 +232,6 @@ var BomLib = (function () {
       viewBtn('all', 'All BOMs') + viewBtn('product', 'By product') +
       (product && st.pid ? '' : findBox(product)) + '</div><div id="bl-body">' + body() + '</div></div>';
   }
-  function button() {
-    return allowed() ? '<button type="button" class="btn btn-secondary btn-sm" onclick="blOpen()" title="All BOMs used in saved quotes and saved BOMs">From past quotes</button>' : '';
-  }
   function redrawBody() { var el = document.getElementById('bl-body'); if (el) el.innerHTML = body(); }
 
   /* "Save as template": the same dialog and save as in the estimate. Rows carry today's matrix price only, never an old or typed rate,
@@ -254,7 +251,7 @@ var BomLib = (function () {
   }
 
   return {
-    allowed: allowed, isOpen: function () { return st.open && allowed(); }, button: button, page: page, save: save,
+    allowed: allowed, isOpen: function () { return st.open && allowed(); }, canOpen: allowed, page: page, save: save,
     normLines: normLines, compKey: compKey, group: group, match: match, productUse: productUse, fromLocal: fromLocal, fromServer: fromServer,
     openView: function () {
       if (!allowed()) return;

@@ -1151,11 +1151,11 @@ function bomTagSet(tg) {
   _bomTagFilter = tg ? _ftog(_bomTagFilter, tg, '') : '';
   go('masters');                    // the list, the tags and the Filter count in the title line
 }
-/* the count, "From past quotes" and "Kits" sit in the title line (no row of their own above the table) */
+/* the count and "BOM Master" sit in the title line; "From past quotes" is in the gear list, kits have their own page */
 function _bomCountText(n) { return n + (n !== DB.boms.length ? ' of ' + DB.boms.length : '') + (n === 1 ? ' BOM' : ' BOMs'); }
 function _bomHeadHtml() {
   return '<div class="bm-head"><span class="tx-sm tx-m" id="bom-count" role="status">' + _bomCountText(_bomFiltered().length) + '</span>' +
-    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof specButtonHtml === 'function' ? specButtonHtml() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '') + '</div>';
+    (typeof specButtonHtml === 'function' ? specButtonHtml() : '') + '</div>';
 }
 function _bomListHtml() {
   var found = _bomSearched(), list = found.exact, rows = list.concat(found.related);
@@ -1760,10 +1760,6 @@ function _kitFind(id) { return (DB.kits || []).filter(function (k) { return Stri
 function _kitTid(id) { return _srv() ? Number(id) : String(id); }
 function _kitNames(k) {
   return (k.items || []).map(function (it) { var t = gBom(String(it.template_id)); return (t ? t.n : 'removed BOM') + (+it.qty > 1 ? ' x' + Safe.num(it.qty, 0) : ''); }).join(', ');
-}
-function kitsButtonHtml() {
-  if (!_kitsOn() || !_userCan('edit_masters')) return '';
-  return '<button type="button" class="btn btn-secondary btn-sm" onclick="kitsOpen()" title="Sets of BOMs that go into a quote together">Kits</button>';
 }
 var kitSearch = '';
 /* BOM Manager / Kit Manager: start a new quote with this box or kit already in it */
