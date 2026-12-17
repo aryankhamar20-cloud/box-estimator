@@ -1,6 +1,7 @@
 /* BOM technical fields that follow the Specifications list (docs/SPEC_MASTER_CONTRACT.md). Extends the .ba-* rules of
    hub-skin-bom-img.css, which loads later: the selectors here are the more specific ones. */
 .ba-wrap [hidden] { display: none; }
+#mo .ba-wrap .ba-f .ba-custom:not([hidden]) { display: block; margin-top: 6px; }
 /* edit form: Input and Input protection in the left column, Output and Output protection in the right one; the rest full width */
 @media (min-width: 900px) {
   div.ba-wrap.ba-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; column-gap: 24px; align-content: start; }

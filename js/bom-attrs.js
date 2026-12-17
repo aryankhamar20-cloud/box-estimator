@@ -24,10 +24,11 @@
   }
   var DC_PROT = ['Fuse', 'DC MCB', 'DC Isolator'], VOLTS = ['600', '1000', '1100', '1500'], PV_SPD = ['600', '1000', '1500'], AC_UC = ['275', '320', '385'];
   var POLES = ['2P', '4P'], AC_POLES = ['DP', 'TPN', '4P'], DEVICES = ['MCB', 'MCCB', 'Isolator'], BOTH = ['dc', 'ac'];
+  var MCCB_A = ['100', '125', '160', '200', '250', '400'];
   var MCB_A = ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'];
   /* a box has two sides: what protects the input and what protects the output are kept apart */
   var DEFAULTS = [
-    d('General', 'all', 'kw', 'Capacity (kW)', 'number'),
+    d('General', 'all', 'kw', 'Capacity (kW)', 'number', '', ['3', '3.3', '5', '6.6', '8', '10', '13.2', '15', '19.8', '20', '26.4', '30', '33', '40', '50', '60', '80', '100']),
     d('General', 'all', 'ip', 'IP rating', 'choice', '', ['IP54', 'IP65', 'IP66', 'IP67']),
 
     d('Input', 'dc', 'in', 'Inputs (strings)', 'choice', '', count(48)),
@@ -51,7 +52,7 @@
     d('Input protection', 'dc', 'isopole', 'Input isolator poles', 'choice', '', POLES, 'prot', ['DC Isolator']),
     d('Input protection', 'ac', 'iacdev', 'Input device', 'multi', '', DEVICES),
     d('Input protection', 'ac', 'imcb', 'Input MCB rating', 'choice', 'A', MCB_A, 'iacdev', ['MCB']),
-    d('Input protection', 'ac', 'imccb', 'Input MCCB rating', 'number', 'A', null, 'iacdev', ['MCCB']),
+    d('Input protection', 'ac', 'imccb', 'Input MCCB rating', 'number', 'A', MCCB_A, 'iacdev', ['MCCB']),
     d('Input protection', 'ac', 'iiso', 'Input isolator rating', 'choice', 'A', AMPS, 'iacdev', ['Isolator']),
     d('Input protection', 'ac', 'icurve', 'Input MCB curve', 'choice', '', ['B', 'C', 'D'], 'iacdev', ['MCB']),
     d('Input protection', 'ac', 'ipoles', 'Input poles', 'choice', '', AC_POLES, 'iacdev', DEVICES),
@@ -78,7 +79,7 @@
     d('Output protection', 'dc', 'dcspdka', 'Output SPD discharge current', 'number', 'kA', null, 'dcspd', FITTED),
     d('Output protection', 'ac', 'oacdev', 'Output device', 'multi', '', DEVICES),
     d('Output protection', 'ac', 'mcb', 'Output MCB rating', 'choice', 'A', MCB_A, 'oacdev', ['MCB']),
-    d('Output protection', 'ac', 'mccb', 'Output MCCB rating', 'number', 'A', null, 'oacdev', ['MCCB']),
+    d('Output protection', 'ac', 'mccb', 'Output MCCB rating', 'number', 'A', MCCB_A, 'oacdev', ['MCCB']),
     d('Output protection', 'ac', 'oiso', 'Output isolator rating', 'choice', 'A', AMPS, 'oacdev', ['Isolator']),
     d('Output protection', 'ac', 'curve', 'Output MCB curve', 'choice', '', ['B', 'C', 'D'], 'oacdev', ['MCB']),
     d('Output protection', 'ac', 'poles', 'Output poles', 'choice', '', AC_POLES),
@@ -101,12 +102,12 @@
     d('Metering and monitoring', 'dc', 'smon', 'String monitoring', 'tick'),
 
     d('Enclosure', 'all', 'mat', 'Enclosure material', 'choice', '', ['ABS', 'Polycarbonate', 'Metal']),
-    d('Enclosure', 'all', 'encsize', 'Enclosure size (mm)', 'text'),
+    d('Enclosure', 'all', 'encsize', 'Enclosure size (mm)', 'text', '', ['200x150x100', '300x200x150', '300x250x150', '400x300x200']),
     d('Enclosure', 'all', 'mount', 'Mounting', 'choice', '', ['Wall', 'Pole', 'Floor']),
 
     d('Quality and compliance', 'all', 'std', 'Built to standard', 'choice', '', ['IEC 61439', 'IS/IEC 61439']),
     d('Quality and compliance', 'all', 'rtr', 'Routine test report', 'tick'),
-    d('Quality and compliance', 'all', 'warranty', 'Warranty (years)', 'number')
+    d('Quality and compliance', 'all', 'warranty', 'Warranty (years)', 'number', '', ['1', '2', '3', '5'])
   ];
   /* rarely needed to quote a box: not asked by default. BOM Master shows them as Hidden and "Show" brings one back */
   var RARE = ['incab', 'fsize', 'fpole', 'dcpole', 'dcka', 'isopole', 'ispdv', 'ispdka', 'icurve', 'ipoles', 'ika', 'iacspdv', 'outcon', 'outcab', 'accab',
@@ -355,6 +356,23 @@
     return '<label class="ba-tick" data-info=""><input type="checkbox" class="form-check-input" id="' + id + '" value="' + esc(value) + '"' + (name ? ' aria-label="' + esc(name) + '"' : '') +
       (on ? ' checked' : '') + '><span>' + esc(text) + '</span></label>';
   }
+  /* a dropdown wherever BOM Master holds values for the field; any other one can still be typed under "Custom value" */
+  var CUSTOM = '__custom';
+  function picks(f) { return f.type === 'choice' || f.options.length ? choices(f) : null; }
+  /* a typed value of a dropdown field: ratings and counts stay numbers; Phase has no third value */
+  function custom(f, v) {
+    if (f.key === 'ph') return '';
+    var numeric = /^(A|V|mA|kA|kW)$/.test(f.unit) || (f.options.length > 0 && f.options.every(function (o) { return /^\d+$/.test(o); }));
+    return numeric ? check({ type: 'number' }, v) : str(v).slice(0, MAX);
+  }
+  function drop(f, value, list) {
+    var id = 'ba-' + f.key, typed = !!state.custom[f.key], opts = list.slice(), own = f.key !== 'ph';
+    if (value && !typed && opts.indexOf(value) < 0) opts.push(value);
+    return '<select id="' + id + '"><option value=""></option>' + opts.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (!typed && v === value ? ' selected' : '') + '>' + esc(shown(f, v)) + '</option>';
+    }).join('') + (own ? '<option value="' + CUSTOM + '"' + (typed ? ' selected' : '') + '>Custom value\u2026</option>' : '') + '</select>' +
+      (own ? '<input id="' + id + '-c" class="ba-custom" type="text" maxlength="' + MAX + '" autocomplete="off" aria-label="' + esc(formLabel(f) + ': custom value') + '" value="' + (typed ? esc(value) : '') + '"' + (typed ? '' : ' hidden') + '>' : '');
+  }
   function control(f, value) {
     var id = 'ba-' + f.key, label = esc(formLabel(f));
     if (f.type === 'tick') return '<span class="form-label">' + label + '</span><div class="ba-box">' + tickBox(id, 'yes', 'Yes', value === 'yes', formLabel(f)) + '</div>';
@@ -365,12 +383,9 @@
         state.opts[f.key].map(function (o, i) { return tickBox(id + '-' + i, o, o, on.indexOf(o) >= 0); }).join('') + '</div>';
     }
     var head = '<label class="form-label" for="' + id + '">' + label + '</label>';
-    if (f.type !== 'choice') {
-      return head + '<input id="' + id + '" type="text"' + (f.type === 'number' ? ' inputmode="decimal" maxlength="10"' : ' maxlength="' + MAX + '"') + ' autocomplete="off" value="' + esc(value) + '">';
-    }
-    return head + '<select id="' + id + '"><option value=""></option>' + choices(f).map(function (v) {
-      return '<option value="' + esc(v) + '"' + (v === value ? ' selected' : '') + '>' + esc(shown(f, v)) + '</option>';
-    }).join('') + '</select>';
+    var list = picks(f);
+    if (list) return head + drop(f, value, list);
+    return head + '<input id="' + id + '" type="text"' + (f.type === 'number' ? ' inputmode="decimal" maxlength="10"' : ' maxlength="' + MAX + '"') + ' autocomplete="off" value="' + esc(value) + '">';
   }
   function fieldsHtml() {
     var list = bySection(state.list), st = status(state.vals, state.list);
@@ -385,7 +400,7 @@
   }
   function use(group) { state.group = String(group == null ? '' : group); state.list = fields(group); state.opts = Object.create(null); }
   function html(rec, group) {
-    state = { vals: initial(rec), stored: strings(rec && rec.attrs) };
+    state = { vals: initial(rec), stored: strings(rec && rec.attrs), custom: Object.create(null) };
     use(group);
     return '<div id="ba-wrap" class="ba-wrap" onchange="BomAttrs.changed()">' + fieldsHtml() + '</div>';
   }
@@ -398,7 +413,11 @@
         if (boxes.length && boxes[0].el) state.vals[f.key] = boxes.filter(function (b) { return b.el && b.el.checked; }).map(function (b) { return b.o; }).join(', ');
       } else if (!el) return;
       else if (f.type === 'tick') state.vals[f.key] = el.checked ? 'yes' : '';
-      else if (typeof el.value === 'string') state.vals[f.key] = el.value;
+      else if (el.value === CUSTOM) {
+        var own = document.getElementById('ba-' + f.key + '-c');
+        state.custom[f.key] = true;
+        state.vals[f.key] = own && typeof own.value === 'string' ? own.value : '';
+      } else if (typeof el.value === 'string') { state.custom[f.key] = false; state.vals[f.key] = el.value; }
     });
   }
   /* a choice changed: the fields that depend on it show or hide at once */
@@ -411,7 +430,7 @@
     if (!state) return;
     keep();
     var st = status(state.vals, state.list);
-    state.list.forEach(function (f) { show('baw-' + f.key, st[f.key] === 'yes'); });
+    state.list.forEach(function (f) { show('baw-' + f.key, st[f.key] === 'yes'); show('ba-' + f.key + '-c', !!state.custom[f.key]); });
     SECTIONS.forEach(function (s) {
       var part = state.list.filter(function (f) { return f.section === s; });
       if (part.length) show('bas-' + slug(s), part.some(function (f) { return st[f.key] === 'yes'; }));
@@ -434,6 +453,7 @@
       var typed = str(state.vals[f.key]);
       if (st[f.key] !== 'yes' || !typed) return;
       var v = kept(f, typed, state.stored[f.key]), why = '';
+      if (!v && state.custom[f.key]) { v = custom(f, typed); if (!v && f.type === 'choice') why = ': type a number above 0, up to 10000.'; }
       if (v.length > MAX) why = ': at most ' + MAX + ' characters.';
       else if (v) out[f.key] = v;
       else if (f.type === 'number') why = ': type a number above 0, up to 10000, with at most 2 decimals.';

@@ -56,7 +56,7 @@ function _specSection(f) { return SPEC_SECTIONS.indexOf(f.section) >= 0 ? f.sect
 function _specTypeText(f) {
   var parts = [_specTypeName(f.type)];
   if (f.unit) parts.push(f.unit);
-  if ((f.type === 'choice' || f.type === 'multi') && (f.options || []).length) parts.push(f.options.join(', '));
+  if (f.type !== 'tick' && (f.options || []).length) parts.push(f.options.join(', '));
   return parts.join(' · ');
 }
 /* what the Type column shows: a long run of numbers as "1 to 48" (the search still reads every option) */
@@ -255,9 +255,10 @@ function specBoxTick(el) {
     if (x !== el && (el.value === 'all' || x.value === 'all')) x.checked = false;
   });
 }
+function _specOptsLabel(t) { return t === 'choice' || t === 'multi' ? 'Options (one per line) *' : 'Dropdown values (one per line)'; }
 function specTypeChanged() {
   var t = document.getElementById('sf-type').value, o = document.getElementById('sf-options-wrap'), u = document.getElementById('sf-unit-wrap');
-  if (o) o.style.display = t === 'choice' || t === 'multi' ? '' : 'none';
+  if (o) { o.style.display = t === 'tick' ? 'none' : ''; o.querySelector('label').textContent = _specOptsLabel(t); }
   if (u) u.style.display = t === 'tick' ? 'none' : '';
 }
 function specAdd() { specHidden = false;
@@ -281,7 +282,7 @@ function _specDialog(key) {
       '<div><label class="form-label" for="sf-type">Type</label><select id="sf-type" onchange="specTypeChanged()">' + SPEC_TYPES.map(function (t) { return opt(t[0], t[1], f.type === t[0]); }).join('') + '</select></div>' +
       '<div id="sf-unit-wrap"' + (f.type === 'tick' ? ' style="display:none"' : '') + '><label class="form-label" for="sf-unit">Unit</label><input type="text" id="sf-unit" maxlength="12" value="' + Safe.esc(f.unit || '') + '" autocomplete="off"></div>' +
       '<div id="sf-boxes" class="sm-full" role="group" aria-label="Box types" onchange="specBoxTick(event.target)"><span class="form-label">Box types *</span>' + _specTicks('sf-box', boxes, f.applies || []) + '</div>' +
-      '<div id="sf-options-wrap" class="sm-opts"' + (f.type === 'choice' || f.type === 'multi' ? '' : ' style="display:none"') + '><label class="form-label" for="sf-options">Options (one per line) *</label><textarea id="sf-options" rows="4">' + Safe.esc((f.options || []).join('\n')) + '</textarea></div>' +
+      '<div id="sf-options-wrap" class="sm-opts"' + (f.type !== 'tick' ? '' : ' style="display:none"') + '><label class="form-label" for="sf-options">' + _specOptsLabel(f.type) + '</label><textarea id="sf-options" rows="4">' + Safe.esc((f.options || []).join('\n')) + '</textarea></div>' +
       '<div><label class="form-label" for="sf-when">Show when</label><select id="sf-when" onchange="specWhenChanged()">' + opt('', 'Always', !f.when) + refs.map(function (x) { return opt(x.key, x.label + ' (' + _specBoxes(x) + ')', !!f.when && f.when.key === x.key); }).join('') + '</select></div>' +
       '<div id="sf-values-wrap" class="sm-vals">' + _specWhenValues(f.when ? _specFind(list, f.when.key) : null, f.when ? (f.when.in || []) : []) + '</div>' +
       '<div class="sm-full" role="group" aria-label="Use"><span class="form-label">Use</span>' + _specTicks('sf-flag', [['important', 'Important'], ['filter', 'Show in filters'], ['print', 'Show on print']], ['important', 'filter', 'print'].filter(function (k) { return f[k]; })) + '</div>' +
@@ -329,9 +330,9 @@ function okSpec() {
   if (BAD.test(label)) { _fieldBad(el('sf-name'), 'The name cannot contain < > or " characters.'); return; }
   if (BAD.test(unit)) { _fieldBad(el('sf-unit'), 'The unit cannot contain < > or " characters.'); return; }
   var options = [];
-  if (type === 'choice' || type === 'multi') {
+  if (type !== 'tick') {
     options = el('sf-options').value.split('\n').map(function (s) { return s.trim(); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; });
-    var why = !options.length ? 'Type at least one option.' : options.length > 60 ? 'Use 60 options at most.'
+    var why = !options.length && (type === 'choice' || type === 'multi') ? 'Type at least one option.' : type === 'number' && options.some(function (s) { return !/^\d+(\.\d{1,2})?$/.test(s); }) ? 'Dropdown values of a number are numbers.' : options.length > 60 ? 'Use 60 options at most.'
       : options.some(function (s) { return s.length > 80; }) ? 'An option can have 80 characters at most.'
       : options.some(function (s) { return BAD.test(s); }) ? 'Options cannot contain < > or " characters.'
       : type === 'multi' && options.some(function (s) { return s.indexOf(',') >= 0; }) ? 'Options of a multiple choice cannot contain a comma.'

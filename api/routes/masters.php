@@ -680,7 +680,8 @@ return function (Router $r): void {
                 'Protection', 'SPD', 'Other'], true)) { throw new InvalidArgumentException("{$label}: unknown section."); }
             $options = $texts($f['options'] ?? [], 'Option', 80, 60);
             $listed = $type === 'choice' || $type === 'multi';
-            if ($listed !== ($options !== [])) { throw new InvalidArgumentException($listed ? "{$label}: add at least one option." : "{$label}: only a choice has options."); }
+            if ($listed && $options === []) { throw new InvalidArgumentException("{$label}: add at least one option."); }
+            if ($type === 'tick' && $options !== []) { throw new InvalidArgumentException("{$label}: a tick box has no options."); }
             if ($type === 'multi' && (str_contains(implode('', $options), ',') || mb_strlen(implode(', ', $options)) > 80)) {
                 throw new InvalidArgumentException("{$label}: multiple choice options cannot contain a comma and together can have 80 characters at most.");
             }
