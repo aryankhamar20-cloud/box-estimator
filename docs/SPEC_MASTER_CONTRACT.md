@@ -34,7 +34,7 @@ SPD, dc: dcspd "DC SPD" choice Type 2,Type 1+2,None; when dcspd in (Type 2, Type
 Other, dc: mppt "MPPT count" number; bdiode "Blocking diode" tick; earth "Earthing terminal" tick
 Input, ac: ph "Phase" choice 1,3 unit Phase (important); acv "AC voltage" choice 230,415 V; invkw "Inverter capacity" number kW
 Output, ac: accab "Output cable size" number sq mm
-Protection, ac: mcb "AC MCB rating" choice (current list) A (important); poles "MCB poles" choice DP,TPN,4P; curve "MCB curve" choice B,C,D; mccb "MCCB rating" number A;
+Protection, ac: mcb "AC MCB rating" choice (current list) A; poles "MCB poles" choice DP,TPN,4P; curve "MCB curve" choice B,C,D; mccb "MCCB rating" number A;
   rccb "RCCB rating" choice 25,40,63,80,100,None; when rccb is a rating: rccbma "RCCB sensitivity" choice 30,100,300 mA; rccbtype "RCCB type" choice AC,A
 SPD, ac: acspd "AC SPD" choice Type 2,Type 1+2,None; when acspd is a type: acspdka "AC SPD discharge current" number kA
 Other, ac: meter "Energy meter" tick; lamp "Indicator lamp" tick; changeover "Changeover switch" tick
