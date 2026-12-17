@@ -157,7 +157,8 @@
     var rcSaid = all(name, /\brccb\s*[:-]?\s*(\d+)\s*a(?![a-z])/g).concat(all(name, /(?:^|[^a-z0-9.])(\d+)\s*a\s*rccb\b/g));
 
     /* set(key, value, allowed): kept only when it is one of the options (no list: a positive number or free text) */
-    function set(k, v, allowed) { if (v && (!allowed || allowed.indexOf(v) >= 0)) out[k] = v; }
+    var master = Object.create(null); kinds.defs().forEach(function (d) { if (d.type === 'choice' && d.options.length) master[d.key] = d.options; });
+    function set(k, v, allowed) { if (allowed && master[k]) allowed = master[k]; if (v && (!allowed || allowed.indexOf(v) >= 0)) out[k] = v; }
     function line(k, group, read, allowed, told) { if (L[group]) set(k, decide(told || [], L[group], read), allowed); }
     function dcPoles(t) { return READ.poles(t).map(function (v) { return v === 'DP' ? '2P' : v; }); }
     function spdSide(group, other, key, volt, ka, readVolt, volts) {
