@@ -588,6 +588,12 @@ final class Export
         $put(',"settings":' . $enc($settings[0] ?? null));
         $cost = Supabase::select('company_cost_settings', ['select' => 'default_markup_pct,updated_at', 'company_id' => 'eq.' . $company, 'limit' => '1'], $token);
         $put(',"cost_settings":' . $enc($cost[0] ?? null));
+        try {      // the BOM specification fields (null: the company uses the defaults); left out while their SQL (20261217170000) is not applied
+            $spec = Supabase::select('spec_config', ['select' => 'fields,updated_at', 'company_id' => 'eq.' . $company, 'limit' => '1'], $token);
+            $put(',"spec_config":' . $enc($spec[0] ?? null));
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'spec_config')) { throw $e; }
+        }
 
         foreach (self::BACKUP_SECTIONS as $section) {
             $entity = match ($section) { 'bom_templates' => 'bom-templates', 'purchase_orders' => 'purchase-orders', default => $section };

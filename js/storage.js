@@ -171,6 +171,7 @@ function _resetDBCollections() {
   DB.boms     = _clone(_BASE_MASTERS.boms);
   DB.prices   = _clone(_BASE_MASTERS.prices);
   _recHash = {}; _lastDocJson = null;
+  if (typeof specApply === 'function') specApply();      // no company's fields stay behind (js/spec-master.js)
 }
 
 /* After any load: fill the fields older data does not have. */
@@ -190,6 +191,7 @@ function _migrateDB() {
   DB.products.forEach(function (p) { if (typeof p.cat !== 'string' || !p.cat.trim()) p.cat = SU.UNCAT; });
   DB.products.forEach(function (p) { if (p.cat && DB.product_cats.indexOf(p.cat) < 0) DB.product_cats.push(p.cat); });
   if (!Array.isArray(DB.bomGroups) || !DB.bomGroups.length) DB.bomGroups = DEFAULT_BOM_GROUPS.slice();
+  if (typeof specApply === 'function') specApply();      // the BOM fields of the data just loaded
   DB.boms.forEach(function (b) {
     if (!b.items) b.items = [];
     if (b.cat && DB.bomGroups.indexOf(b.cat) < 0) DB.bomGroups.push(b.cat);
@@ -275,7 +277,7 @@ try { if (typeof window !== 'undefined' && window.addEventListener) window.addEv
    written to the local blob and never read back from it (the loaders registered with Store.registerLoader fill it). */
 var _SERVER_KEYS = { customers: 'customers', quotes: 'quotes', purchases: 'purchaseOrders', brands: 'brands', products: 'products',
                      boms: 'bomTemplates', kits: 'kits', prices: 'prices', sellPrices: 'sellPrices', pricelists: 'pricelists', units: 'units', product_cats: 'categories', bomGroups: 'bomGroups',
-                     activity: 'activity' };      /* the log is the server's too: a copy in the browser would keep customer names and amounts of the company on this PC (QA-1 2026-10-16) */
+                     specFields: 'specFields', activity: 'activity' };      /* the log is the server's too: a copy in the browser would keep customer names and amounts of the company on this PC (QA-1 2026-10-16) */
 function _isServerKey(k) {
   try { return typeof Store !== 'undefined' && Store.mode === 'server' && Object.prototype.hasOwnProperty.call(_SERVER_KEYS, k) && Store.usesServer(_SERVER_KEYS[k]); }
   catch (e) { return false; }
@@ -437,6 +439,7 @@ function _sanitiseCollections() {
     });
   });
   if (!_isPlain(DB.prices)) DB.prices = {};
+  if (DB.specFields !== undefined) DB.specFields = SU.cleanSpecFields(DB.specFields);
   return { dropped: dropped, by: by };
 }
 /* tell the user and keep the untouched text aside as <db key>_corrupt_<time> (Settings > Data lists it) */

@@ -352,30 +352,27 @@ return function (Router $r): void {
     });
 
     // ── BOM technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md) ──
-    // A strict whitelist: only these keys, only these texts. Empty fields are not sent.
-    $attrChoices = [
-        'ip' => ['IP54', 'IP65', 'IP66', 'IP67'], 'mat' => ['ABS', 'Polycarbonate', 'Metal'],
-        'vdc' => ['600', '1000', '1100', '1500'], 'prot' => ['Fuse', 'DC MCB', 'DC Isolator'],
-        'amp' => ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'],
-        'dcspd' => ['Type 2', 'Type 1+2', 'None'], 'ph' => ['1', '3'],
-        'mcb' => ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'], 'poles' => ['DP', 'TPN', '4P'],
-        'rccb' => ['25', '40', '63', '80', '100', 'None'], 'rccbma' => ['30', '100', '300'], 'acspd' => ['Type 2', 'Type 1+2', 'None'],
-    ];
-    $attrs = static function (mixed $v) use ($attrChoices): array {
+    // Generic: the field list is the company's own (spec-fields below), so only the shape and the sizes are checked
+    // (docs/SPEC_MASTER_CONTRACT.md): at most 60 keys, each text at most 80 characters, 4000 bytes as the database keeps it.
+    $attrs = static function (mixed $v): array {
         if (!is_array($v) || ($v !== [] && array_is_list($v))) {
             throw new InvalidArgumentException('Technical fields must be an object');
         }
+        if (count($v) > 60) {
+            throw new InvalidArgumentException('Too many technical fields (60 at most).');
+        }
         $out = [];
+        $bytes = 2;
         foreach ($v as $key => $value) {
-            $ok = is_string($value) && match ((string) $key) {
-                'kw'        => preg_match('/^(0|[1-9]\d{0,4})(\.\d{1,2})?\z/', $value) === 1 && (float) $value > 0 && (float) $value <= 10000,
-                'in', 'out' => preg_match('/^([1-9]|[1-3]\d|4[0-8])\z/', $value) === 1,
-                default     => in_array($value, $attrChoices[(string) $key] ?? [], true),
-            };
-            if (!$ok) {
-                throw new InvalidArgumentException('Not a valid technical field: ' . mb_substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string) $key) ?? '', 0, 20));
+            $key = (string) $key;
+            if (preg_match('/^[a-z0-9_]{1,30}\z/', $key) !== 1 || !is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
+                throw new InvalidArgumentException('Not a valid technical field: ' . mb_substr(preg_replace('/[^A-Za-z0-9_.-]/', '', $key) ?? '', 0, 30));
             }
-            $out[(string) $key] = $value;
+            $out[$key] = V::name($value, 'Technical field ' . $key, 80);
+            $bytes += strlen($key) + strlen((string) json_encode($out[$key], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) + 6;      // "key": value,
+        }
+        if ($bytes > 4000) {
+            throw new InvalidArgumentException('The technical details are too long together. Shorten the text fields.');
         }
         return $out;
     };
@@ -650,5 +647,117 @@ return function (Router $r): void {
         }
         Audit::record('update', 'kits', $id, ['name' => $name, 'lines' => count($lines), 'is_active' => $active]);
         Http::json($kitAnswer($saved));
+    });
+    // ── BOM specification fields (migration 20261217170000, docs/SPEC_MASTER_CONTRACT.md) ──
+    // One row per company holding the whole list. Nothing is deleted: a field is hidden with active:false.
+    // Until the SQL is applied GET says so (the app uses its defaults, read only) and PUT is refused.
+    $specClean = static function (mixed $v): array {
+        if (!is_array($v) || !array_is_list($v) || $v === [] || count($v) > 100) {
+            throw new InvalidArgumentException('Specifications must be a list of 1 to 100 fields.');
+        }
+        $isKey = static fn (mixed $k): bool => is_string($k) && preg_match('/^[a-z0-9_]{1,30}\z/', $k) === 1;
+        $texts = static function (mixed $list, string $label, int $max, int $count): array {
+            if (!is_array($list) || !array_is_list($list) || count($list) > $count) {
+                throw new InvalidArgumentException("{$label} must be a list of at most {$count}.");
+            }
+            $out = array_map(static fn ($x) => V::name($x, $label, $max), $list);
+            if (count(array_unique($out)) !== count($out)) { throw new InvalidArgumentException("{$label}: the same text is there twice."); }
+            return $out;
+        };
+        $out = [];
+        $by = [];
+        foreach ($v as $f) {
+            if (!is_array($f) || array_is_list($f)) { throw new InvalidArgumentException('Each specification must be an object.'); }
+            V::only($f, ['key', 'label', 'type', 'unit', 'options', 'applies', 'section', 'when', 'important', 'filter', 'print', 'active']);
+            $key = $f['key'] ?? null;
+            if (!$isKey($key) || array_key_exists($key, $by)) { throw new InvalidArgumentException('Each specification needs its own key (small letters, digits and _).'); }
+            $label = V::name($f['label'] ?? null, 'Name', 60);
+            $type = $f['type'] ?? null;
+            if (!in_array($type, ['number', 'choice', 'multi', 'tick', 'text'], true)) { throw new InvalidArgumentException("{$label}: unknown type."); }
+            $section = $f['section'] ?? null;
+            if (!in_array($section, ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'], true)) { throw new InvalidArgumentException("{$label}: unknown section."); }
+            $options = $texts($f['options'] ?? [], 'Option', 80, 60);
+            $listed = $type === 'choice' || $type === 'multi';
+            if ($listed !== ($options !== [])) { throw new InvalidArgumentException($listed ? "{$label}: add at least one option." : "{$label}: only a choice has options."); }
+            if ($type === 'multi' && (str_contains(implode('', $options), ',') || mb_strlen(implode(', ', $options)) > 80)) {
+                throw new InvalidArgumentException("{$label}: multiple choice options cannot contain a comma and together can have 80 characters at most.");
+            }
+            $applies = $texts($f['applies'] ?? null, 'Box type', 120, 40);
+            if ($applies === []) { throw new InvalidArgumentException("{$label}: choose at least one box type."); }
+            $when = $f['when'] ?? null;
+            if ($when !== null) {
+                if (!is_array($when) || array_is_list($when)) { throw new InvalidArgumentException("{$label}: the show-when rule is not valid."); }
+                V::only($when, ['key', 'in']);
+                $in = $texts($when['in'] ?? null, 'Show-when value', 80, 60);
+                if (!$isKey($when['key'] ?? null) || $in === []) { throw new InvalidArgumentException("{$label}: the show-when rule needs a field and a value."); }
+                $when = ['key' => $when['key'], 'in' => $in];
+            }
+            $by[$key] = $when;
+            $out[] = ['key' => $key, 'label' => $label, 'type' => $type, 'unit' => V::name($f['unit'] ?? '', 'Unit', 12, false), 'options' => $options,
+                'applies' => $applies, 'section' => $section, 'when' => $when,
+                'important' => V::bool($f['important'] ?? false, 'Important'), 'filter' => V::bool($f['filter'] ?? false, 'Filter'),
+                'print' => V::bool($f['print'] ?? false, 'Print'), 'active' => V::bool($f['active'] ?? true, 'Active')];
+        }
+        // a show-when rule points at another field of the list and never back at itself
+        foreach ($by as $key => $when) {
+            for ($n = 0; $when !== null; $n++) {
+                if (!array_key_exists($when['key'], $by) || $n >= count($by) || $when['key'] === (string) $key) {
+                    throw new InvalidArgumentException('A show-when rule must point at another field of the list, without going in a circle.');
+                }
+                $when = $by[$when['key']];
+            }
+        }
+        if (strlen((string) json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > 50000) {
+            throw new InvalidArgumentException('The specification list is too large. Shorten the names and options.');
+        }
+        return $out;
+    };
+    $specRow = static function (int $company): ?array {
+        return Supabase::select('spec_config', ['company_id' => 'eq.' . $company, 'select' => 'fields,updated_at', 'limit' => '1'], Session::token())[0] ?? null;
+    };
+
+    $r->get('spec-fields', function (array $params) use ($specRow): void {
+        Guard::signedIn();
+        try {
+            $row = $specRow(Guard::companyId());
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'spec_config')) { throw $e; }
+            Http::json(['available' => false, 'fields' => null, 'updated_at' => null]);
+        }
+        Http::json(['available' => true, 'fields' => $row['fields'] ?? null, 'updated_at' => $row['updated_at'] ?? null]);
+    });
+
+    // PUT spec-fields {fields:[...], expected_updated_at (absent for the first save)}. audit: db + api
+    $r->put('spec-fields', function (array $params) use ($specClean, $specRow): void {
+        Guard::need('master.edit');
+        $company = Guard::requireWritableCompany();
+        $body = Http::body();
+        V::only($body, ['fields', 'expected_updated_at']);
+        $expected = ($body['expected_updated_at'] ?? null) === null ? null : V::stamp($body['expected_updated_at']);
+        $fields = $specClean($body['fields'] ?? null);
+        $stale = 'Someone else changed this while you were editing it. Reload it and try again.';
+        try {
+            $row = $specRow($company);
+        } catch (DatabaseError $e) {
+            if (!Supabase::isMissing($e, 'spec_config')) { throw $e; }
+            throw new InvalidArgumentException('Specifications cannot be changed yet: the database update for them has not been applied. Nothing was saved. Ask an administrator.');
+        }
+        if ($row === null) {
+            if ($expected !== null) { throw new ConflictError($stale, 'stale'); }
+            try {
+                $saved = Supabase::insert('spec_config', [['company_id' => $company, 'fields' => $fields]], Session::token(), 'fields,updated_at')[0] ?? [];
+            } catch (ConflictError) {
+                throw new ConflictError($stale, 'stale');      // somebody else made the first save
+            }
+        } else {
+            if ($expected === null) { throw new ConflictError($stale, 'stale'); }
+            $missing = array_diff(array_column((array) $row['fields'], 'key'), array_column($fields, 'key'));
+            if ($missing !== [] && Supabase::sameInstant((string) $row['updated_at'], $expected)) {
+                throw new InvalidArgumentException('A specification cannot be removed. Hide it instead.');
+            }
+            $saved = Supabase::updateLocked('spec_config', ['company_id' => 'eq.' . $company], $expected, ['fields' => $fields], Session::token(), 'fields,updated_at');
+        }
+        Audit::record('update', 'spec_config', $company, ['fields' => count($fields)]);
+        Http::json(['available' => true, 'fields' => $saved['fields'] ?? $fields, 'updated_at' => $saved['updated_at'] ?? null]);
     });
 };
