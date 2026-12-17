@@ -26,6 +26,7 @@ body #cnt table.pl-list th.pl-th-pr .th-sort + .th-sort { margin-left: 6px; }
   #cnt table:is(.m-brands, .m-prods, .m-names) .row-acts > .text-danger { display: none; }
   #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac > .row-menu { display: inline-block; vertical-align: middle; }
   #cnt table:is(.m-brands, .m-prods, .m-names) .row-menu-pop .menu-item:not(.danger) { display: none; }
+  #cnt table:is(.m-brands, .m-prods, .m-names) td.mc-ac > .row-menu:not(:has(.menu-item.danger)) { display: none; }   /* a role that may not delete: no "..." with an empty menu */
   #cnt table details.row-menu:not([open]) { position: static; }   /* a closed "..." must not paint over the sticky headings */
 }
 
