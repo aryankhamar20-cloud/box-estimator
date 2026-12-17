@@ -298,7 +298,8 @@
     var scores = scoreAll(terms, docs, loose), hits = [], rest = [];
     docs.forEach(function (d, i) {
       var s = exactScore(scores, terms, i);
-      if (!s && !against(d, terms) && plain(d, q, terms, loose)) s = 0.6;
+      var whole = squash(q).length >= 4 && squash(sources[i].name) === squash(q);      // the full name always finds its BOM, whatever its fields say
+      if (!s && (whole || (!against(d, terms) && plain(d, q, terms, loose)))) s = 0.6;
       if (s) hits.push({ i: i, s: s }); else rest.push(i);
     });
     var order = function (a, b) { return b.s - a.s || a.i - b.i; };

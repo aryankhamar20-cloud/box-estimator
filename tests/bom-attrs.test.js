@@ -41,6 +41,7 @@ function rules() {
   assert.deepStrictEqual(A.summary({ kw: '5', vdc: '600', ph: '3' }, 'DCDB').map(function (x) { return x.label + '=' + x.value; }), ['Capacity (kW)=5', 'Max DC voltage=600 V']);
   assert.deepStrictEqual(A.summary({ ph: '3' }, 'ACDB').map(function (x) { return x.value; }), ['3 Phase']);
   assert.strictEqual(A.summaryHtml({}, 'DCDB'), '');
+  assert.ok(A.summaryHtml({}, 'DCDB', true).indexOf('IP rating') > 0, 'the details popup lists every field');
   assert.ok(A.summaryHtml({ kw: '<b>' }, 'DCDB').indexOf('<b>') < 0);
   var html = A.html({ n: '"><img src=x>', attrs: { kw: '5' } }, 'DCDB');
   assert.ok(html.indexOf('<img') < 0 && html.indexOf('for="ba-in"') > 0 && html.indexOf('for="ba-ph"') < 0);

@@ -89,8 +89,14 @@ t('bom attrs: before the SQL is applied they are not read, filled ones are refus
 
 t('bom attrs: the export and the backup carry them', function () {
     attrSeed(['ip' => 'IP65']);
-    $a = Env::as('admin');
-    T::contains($a->get('export/bom-templates?format=json')->raw, '"attrs":{"ip":"IP65"}', 'JSON export');
+    // an own server: the export limit of the other export tests must not reach this one
+    $a = new Client(Env::apiWith('attr-exp', ['EXPORT_RATE_PER_MIN' => '1000', 'EXPORT_RATE_DIR' => Env::$tmp . '/rl-attr', 'PROFILE_REFRESH_SECONDS' => '300']));
+    T::status($a->login(Env::email('admin'), Env::PASSWORDS['admin']), 200, 'sign in');
+    $a->company = 1;
+    $first = $a->get('export/bom-templates?format=json');
+    T::status($first, 200, 'export answers');
+    T::contains($first->raw, '"attrs":{"ip":"IP65"}', 'JSON export');
     T::contains($a->get('export/bom-templates')->raw, 'attrs', 'CSV header');
     T::contains($a->get('export/company')->raw, '"attrs":{"ip":"IP65"}', 'backup');
+    T::contains($a->get('export/bom-templates?format=json')->raw, '"group":', 'the group name stays in the export');
 });

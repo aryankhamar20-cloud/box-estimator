@@ -216,7 +216,8 @@ final class Export
                         ['pricelist', 0, 'name', 'text'], ['brand', 1, 'brand', 'text'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['unit_cost', 1, 'cost.unit_cost', 'money']]]];
             case 'bom-templates':
                 return ['table' => 'bom_templates', 'order' => 'id.asc', 'cols' => ['id' => 'int', 'code' => 'text', 'name' => 'text', 'group_id' => 'int', 'group' => 'text', 'specs' => 'text', 'tags' => 'list', 'is_active' => 'bool', 'attrs' => 'json'] + $stamps,
-                    'virtual' => ['group'], 'optional' => ['attrs'],      // attrs: absent until its SQL (20261217100000) is applied 'names' => [['group_id', 'bom_groups', 'name', 'group']],
+                    'virtual' => ['group'], 'optional' => ['attrs'],      // attrs: absent until its SQL (20261217100000) is applied
+                    'names' => [['group_id', 'bom_groups', 'name', 'group']],
                     'children' => ['items' => [
                         'table' => 'bom_template_items', 'fk' => 'template_id', 'order' => 'line_no.asc,id.asc',
                         'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'product' => 'text', 'size' => 'text', 'brand_id' => 'int', 'brand' => 'text', 'qty' => 'qty', 'note' => 'text'], 'virtual' => ['product', 'size', 'brand'],
