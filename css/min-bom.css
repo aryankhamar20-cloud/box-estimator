@@ -1,0 +1,18 @@
+/* minimal pass 2026-12-17: BOM Manager (header line, picture placeholder, Filters panel) */
+
+/* the count and the two entry buttons sit at the right end of the title line */
+#tbar-wrap .bm-head { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+#tbar-wrap .bm-head > #bom-count { margin-right: 4px; }
+
+/* a BOM without a picture: a small box, so the row follows its text and buttons; with a picture: as before */
+#cnt table.m-boms .bm-thumb:not(:has(img)) { width: 40px; height: 40px; }
+#cnt table.m-boms:has(.bm-thumb img) .bm-thumb:not(:has(img)) { margin-inline: 12px; }   /* names stay in one column */
+
+/* Filters: one labelled row per group, the chips wrap inside their row; never a sideways scroll */
+#tbar-wrap .lh-flt > .lh-pop:has(#bom-flt) { width: min(1120px, calc(100vw - 32px)); min-width: 0; overflow-x: hidden; }
+#tbar-wrap .lh-dd.open > .lh-pop:has(#bom-flt) { grid-template-columns: minmax(0, 1fr) 220px; }
+#tbar-wrap .lh-pop #bom-flt { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: 10px 14px; align-items: start; padding: 0 10px 2px; }
+#bom-flt .bm-fg { display: contents; }
+#bom-flt .bm-fl { padding-top: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--hs-label2, #6e6e73); }
+#bom-flt .bm-fo { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+#tbar-wrap #bom-flt .bm-tagbtn { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
