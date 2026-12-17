@@ -1950,60 +1950,29 @@ function rDash() {
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('all','All quotes')" title="Show all quotes in a list" aria-label="Show all quotes in a list">
       <div class="o_scorecard_label" data-info="Total Quotes">Total Quotes</div>
       <div class="o_scorecard_value">${Safe.num(D.total,0)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-secondary">${St.sent.count} sent</span>
-        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won</span>
-      </div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('pipeline','Draft and sent quotes')" title="Show the draft and sent quotes in a list" aria-label="Show the draft and sent quotes in a list">
       <div class="o_scorecard_label" data-info="Pipeline value (draft + sent)">Pipeline value (draft + sent)</div>
       <div class="o_scorecard_value is-pos">₹${fmtm(D.pipelineValue)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-secondary">${Safe.num(D.openCount,0)} open quote${D.openCount!==1?'s':''}</span>
-      </div>
     </div>
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('won','Won quotes')" title="Show the won quotes in a list" aria-label="Show the won quotes in a list">
       <div class="o_scorecard_label" data-info="Won revenue (incl. GST)">Won revenue (incl. GST)</div>
       <div class="o_scorecard_value${D.wonValue>0?' is-pos':''}">₹${fmtm(D.wonValue)}</div>
-      <div class="o_scorecard_sub">
-        <span class="badge badge-success">${Safe.num(D.wonCount,0)} won quote${D.wonCount!==1?'s':''}</span>
-        ${_decided ? `<span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span>` : `<span class="badge badge-secondary chip-neutral" title="Win rate is Won divided by Won plus Lost. No quote is won or lost yet.">No won quotes yet</span>`}
-      </div>
+      ${_decided ? `<div class="o_scorecard_sub"><span class="badge ${D.winRate>=50?'badge-success':'badge-danger'}">${Safe.num(D.winRate,0)}% win</span></div>` : ''}
     </div>
     ${viewCost ? `
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('margin','Sent and won quotes')" title="Weighted margin on cost: sent and won quotes" aria-label="Show the sent and won quotes behind this margin">
       <div class="o_scorecard_label" data-info="Avg. Margin">Avg. Margin</div>
       <div class="o_scorecard_value">${avgM===null?'—':fd(avgM,1)+'%'}</div>
-      ${avgM===null ? '<div class="o_scorecard_sub"><span class="badge badge-secondary">No data yet</span></div>' : ''}
-      <div class="o_scorecard_sub"><div class="progress"><div class="progress-bar bg-success" style="width:${avgM===null?0:Math.max(0,Math.min(avgM/50*100,100))}%"></div></div></div>
     </div>` : `
     <div class="o_scorecard" tabindex="0" role="link" onclick="drillQuotes('sent','Waiting for answer')" title="Show the quotes waiting for an answer" aria-label="Show the quotes waiting for an answer">
       <div class="o_scorecard_label" data-info="Waiting for answer">Waiting for answer</div>
       <div class="o_scorecard_value">${St.sent.count}</div>
-      <div class="o_scorecard_sub"><span class="badge badge-secondary">sent quotes</span></div>
     </div>`}
   </div>
 
-  <!-- PIPELINE (compact, full width) -->
-  <div class="o_card o_card_flush mb4">
-    <div class="card-hdr">
-      <h2 class="card-hdr-title">Quote Pipeline</h2>
-      <div class="card-hdr-sub">As of ${esc(_fmtDateLong(today()))}</div>
-    </div>
-    <div class="pipeline">
-      ${pipe.map(function(pp){return `
-        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')" title="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list" aria-label="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list: ${Safe.num(pp.c,0)}">
-          <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
-          <div class="pipe-l">${esc(pp.l)}</div>
-          <div class="pipe-v">₹${fmtm(pp.v)}</div>
-        </div>`;}).join('')}
-    </div>
-  </div>
-
-  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
-
   <!-- RECENT QUOTES -->
-  <div class="mb4 dash-row">
+  <div class="mb4 dash-row dash-top">
     <!-- Recent Quotes -->
     <div class="o_card o_card_flush">
       <div class="card-hdr">
@@ -2027,9 +1996,26 @@ function rDash() {
           '</tr>';}).join('')}
         </tbody>
       </table></div>` :
-      `<div class="o_view_nocontent o_view_nocontent_inline"><div class="o_view_nocontent_title">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</div><div class="o_nocontent_help">Quotes you save will show up here.</div><button class="btn btn-secondary mt3" onclick="newQuote()">New quote</button></div>`}
+      `<div class="dash-none"><span class="fw6">${_loadFailed() ? 'Could not load your quotes' : 'No quotes yet'}</span></div>`}
+    </div>
+
+  <!-- PIPELINE (beside Recent Quotes) -->
+  <div class="o_card o_card_flush">
+    <div class="card-hdr">
+      <h2 class="card-hdr-title">Quote Pipeline</h2>
+    </div>
+    <div class="pipeline">
+      ${pipe.map(function(pp){return `
+        <div class="pipe" tabindex="0" role="link" onclick="drillQuotes('${Safe.js(pp.k)}','${Safe.js(pp.k)} quotes')" title="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list" aria-label="Show the ${Safe.attr(pp.l.toLowerCase())} quotes in a list: ${Safe.num(pp.c,0)}">
+          <div class="pipe-n ${Safe.attr(pp.cls)}">${Safe.num(pp.c,0)}</div>
+          <div class="pipe-l">${esc(pp.l)}</div>
+          <div class="pipe-v">₹${fmtm(pp.v)}</div>
+        </div>`;}).join('')}
     </div>
   </div>
+  </div>
+
+  ${typeof prmDashHtml === 'function' ? prmDashHtml() : ''}
 
   <!-- PRICE COVERAGE + ACTIVITY -->
   <div class="gr2 mb4 dash-row">
@@ -3277,7 +3263,7 @@ function _rAppSettings() {
     '</div>';
   }
   // one card per group: header (title + hint), rows below. Settings are saved as you change them, so this page has no Save button.
-  return '<div class="settings-wrap">' +
+  return '<div class="settings-wrap set-cols"><div>' +
     settingsCard('App behaviour', '',
       _srow('Confirm before delete', 'Show a confirmation dialog before deleting master data (brands, products, customers ...). Kept in this browser only.',
         _stgl('co-confirm-del', CO.confirmDelete!==false, 'Confirm before delete')) +
@@ -3302,7 +3288,8 @@ function _rAppSettings() {
           [2000,'2 seconds'],[3000,'3 seconds'],[5000,'5 seconds'],[8000,'8 seconds']
         ], 'How long messages stay'))) +
     lhTools('<span id="set-save" role="status" class="tx-sm tx-m"></span>') +
-    '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:20px 0 4px">Backup, export and import</h2>' +
+    '</div><div>' +
+    '<h2 class="set-sec-h fw6" id="set-backup-h" style="font-size:18px;font-weight:600;margin:0 0 4px">Backup, export and import</h2>' +
     '<details class="adv" id="set-backup" open><summary class="btn btn-secondary">Backup, export and import</summary>' +
     settingsCard('Export', '',
       _srow('CSV separator', 'Used in CSV files made on this computer; files downloaded from the server keep their own format. Kept in this browser only.',
@@ -3311,7 +3298,7 @@ function _rAppSettings() {
         ], 'CSV separator'))) +
     rDataSettings() +   // REVIEW-accepted: markup from js/storage.js (Security-A scope)
     '</details>' +
-  '</div>';
+  '</div></div>';
 }
 
 

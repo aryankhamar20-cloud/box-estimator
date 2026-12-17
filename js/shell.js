@@ -80,9 +80,9 @@
     else if (!e.shiftKey && a === last) { e.preventDefault(); focusEl(first); }
   }
 
-  /* (i) info icons are optional (owner 2026-12-03): a switch in the account menu, remembered on this device, On by default */
+  /* (i) info icons are optional (owner 2026-12-03): a switch in the account menu, remembered on this device, Off by default (owner 2026-12-17) */
   var INFO_KEY = 'be_info_icons';
-  function infoIconsOn() { try { return localStorage.getItem(INFO_KEY) !== 'off'; } catch (e) { return true; } }
+  function infoIconsOn() { try { return localStorage.getItem(INFO_KEY) === 'on'; } catch (e) { return false; } }
   function applyInfoIcons() { if (document.body && document.body.classList) document.body.classList.toggle('no-info', !infoIconsOn()); }
   window.toggleInfoIcons = function () {
     try { localStorage.setItem(INFO_KEY, infoIconsOn() ? 'off' : 'on'); } catch (e) { /* private window: the switch holds for this page only */ document.body.classList.toggle('no-info'); }
