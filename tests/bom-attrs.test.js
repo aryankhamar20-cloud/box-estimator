@@ -17,9 +17,9 @@ function loadModule(E) { ['js/bom-image.js', 'js/bom-attrs.js'].forEach(function
 function rules() {
   [['DCDB', 'dc'], ['DC Combiner', 'dc'], ['SMB', 'dc'], ['ACDB 1Ph', 'ac'], ['AC Combiner', 'ac'], ['LT panel', 'ac'], ['AC Isolator', 'ac'], ['Custom', 'other'], ['', 'other']]
     .forEach(function (c) { assert.strictEqual(A.kind(c[0]), c[1], c[0]); });
-  assert.deepStrictEqual(A.fields('other').map(function (f) { return f.key; }), ['kw', 'ip', 'mat']);
-  assert.strictEqual(A.fields('dc').length, 9);
-  assert.strictEqual(A.fields('ac').length, 9);
+  assert.deepStrictEqual(A.fields('other').map(function (f) { return f.key; }), ['kw', 'ip', 'mat', 'encsize']);
+  assert.strictEqual(A.fields('dc').length, 27);
+  assert.strictEqual(A.fields('ac').length, 20);
   ['0', '-1', '10001', '1.234', 'abc', '1e3'].forEach(function (v) { assert.strictEqual(A.valid('kw', v), '', v); });
   assert.strictEqual(A.valid('kw', ' 5.50 '), '5.5');
   assert.strictEqual(A.valid('in', '49'), '');
@@ -41,7 +41,8 @@ function rules() {
   assert.deepStrictEqual(A.summary({ kw: '5', vdc: '600', ph: '3' }, 'DCDB').map(function (x) { return x.label + '=' + x.value; }), ['Capacity (kW)=5', 'Max DC voltage=600 V']);
   assert.deepStrictEqual(A.summary({ ph: '3' }, 'ACDB').map(function (x) { return x.value; }), ['3 Phase']);
   assert.strictEqual(A.summaryHtml({}, 'DCDB'), '');
-  assert.ok(A.summaryHtml({}, 'DCDB', true).indexOf('IP rating') > 0, 'the details popup lists every field');
+  var none = A.summaryHtml({}, 'DCDB', true);
+  assert.ok(none.indexOf('Not filled') > 0 && none.indexOf('IP rating') < 0, 'the details popup: filled fields and empty important ones only');
   assert.ok(A.summaryHtml({ kw: '<b>' }, 'DCDB').indexOf('<b>') < 0);
   var html = A.html({ n: '"><img src=x>', attrs: { kw: '5' } }, 'DCDB');
   assert.ok(html.indexOf('<img') < 0 && html.indexOf('for="ba-in"') > 0 && html.indexOf('for="ba-ph"') < 0);

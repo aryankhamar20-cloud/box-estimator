@@ -1,0 +1,15 @@
+/* BOM technical fields that follow the Specifications list (docs/SPEC_MASTER_CONTRACT.md). Extends the .ba-* rules of
+   hub-skin-bom-img.css, which loads later: the selectors here are the more specific ones. */
+.ba-wrap [hidden] { display: none; }
+/* tick and tick-many: a box like the other fields */
+.ba-wrap .ba-f .ba-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; box-sizing: border-box; min-height: 36px; padding: 2px 10px; background: #fff; border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
+.ba-wrap .ba-box .ba-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; margin: 0; font-size: 14px; cursor: pointer; }
+.ba-wrap .ba-f .ba-box input[type=checkbox] { width: 16px; min-width: 16px; height: 16px; flex: 0 0 auto; margin: 0; }
+/* details popup: the section name beside its values, so only filled lines take room */
+div.ba-sum.ba-sum { gap: 0; }
+.ba-sum .ba-grp { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-top: 1px solid var(--odoo-border-color); }
+.ba-sum .ba-grp .ba-h { border: 0; margin: 0; padding: 0; font-size: 13px; }
+.ba-sum dd.ba-miss { color: var(--odoo-danger-text); font-weight: 500; }
+.ba-sum .ba-grp .ba-grid { gap: 4px 12px; align-content: start; }
+.ba-sum .ba-f { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.ba-sum .ba-f dt { line-height: 21px; }

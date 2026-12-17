@@ -3,6 +3,7 @@
    phase and ampere are read from the BOM name, specs and tags, and from its products only when the box itself does not say,
    with the same text rules as the search (js/search-match.js).
    Protection type, IP rating, capacity and a DC box's ampere are offered once a box of the ticked type has the field filled.
+   Which groups exist follows the field definitions (js/bom-attrs.js): a field marked as a filter, built in or added by the admin.
    OR inside a group, AND between groups. A type-only group (voltage, ampere...) narrows only the types it belongs to. */
 (function (root) {
   'use strict';
@@ -11,9 +12,9 @@
   var TITLES = { type: 'Type', io: 'In / Out', v: 'Voltage', ph: 'Phase', a: 'Ampere', prot: 'Protection type', ip: 'IP rating',
     kw: 'Capacity (kW)', brand: 'Brand', price: 'Price (cost)' };
   var READ = ['io', 'v', 'ph', 'a'];                   /* offered by the box type, as written anywhere */
-  var SPECIFIC = READ.concat(['prot', 'ip', 'kw']);    /* every group that belongs to a type */
+  var BUILTIN = { io: ['in', 'out'], v: ['vdc'], ph: ['ph'], a: ['mcb', 'amp'], prot: ['prot'], ip: ['ip'], kw: ['kw'] };   /* group: the fields behind it */
+  var OWN = ['in', 'out', 'vdc', 'ph', 'mcb', 'amp', 'prot', 'ip', 'kw'];
   var PROT = ['Fuse', 'DC MCB', 'DC Isolator'], PROT_WORD = { 'Fuse': 'fuse', 'DC MCB': 'mcb', 'DC Isolator': 'isolator' };
-  var KEYS = ['type'].concat(SPECIFIC, ['brand', 'price']);
   var PRICES = [
     { value: 'p1', to: 2500, label: 'Under ₹2,500' },
     { value: 'p2', to: 5000, label: '₹2,500 to ₹5,000' },
@@ -27,6 +28,19 @@
   function byId(list) { var m = {}; (list || []).forEach(function (x) { m['_' + x.id] = x; }); return m; }
   function uniq(list) { var out = []; list.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); return out; }
   function num(a, b) { return parseFloat(a) - parseFloat(b); }
+  function definitions() {
+    var D = root.BomAttrs || (typeof module !== 'undefined' && module.exports ? require('./bom-attrs.js') : null);
+    return D ? D.defs() : [];
+  }
+  function defOf(list, key) { for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i]; return null; }
+  function usable(f) { return !!f && f.active && f.filter; }
+  /* a filter field with no group of its own gets one, keyed 'f:<field>' */
+  function added(list) { return list.filter(function (f) { return usable(f) && OWN.indexOf(f.key) < 0; }); }
+  /* every group that belongs to a type */
+  function specific(list) {
+    return Object.keys(BUILTIN).filter(function (k) { return !list.length || BUILTIN[k].some(function (key) { return usable(defOf(list, key)); }); })
+      .concat(added(list).map(function (f) { return 'f:' + f.key; }));
+  }
 
   /* ── what one BOM says ────────────────────────────────────────── */
   /* "ACDB 1Ph" and "ACDB 3Ph" are one type: the phase has its own filter */
@@ -51,7 +65,7 @@
     else if (r.ch) r.ch.forEach(function (c) { out.push('c' + c); });
     return out;
   }
-  function facts(t, products, brands) {
+  function facts(t, products, brands, list) {
     var text = [t.n, t.cat, t.specs, (t.tags || []).join(' ')].map(SM.norm).join(' '), own = rates(text);
     var at = SM.attrs(t), dc = SM.boxKind(t.cat) === 'dc';
     var filled = function (v, read) { return v ? [String(parseFloat(v))] : read; };
@@ -66,12 +80,18 @@
     if (at.out && !io['in']) io['in'] = own.ch;
     var words = ' ' + text + ' ', ip = / ip(54|65|66|67) /.exec(words), amp = at.amp || at.mcb;
     var prot = dc ? PROT.filter(function (p) { return words.indexOf(' ' + PROT_WORD[p] + ' ') >= 0; }) : [];
-    return {
+    var out = {
       type: typeOf(t.cat), io: inOut(io), v: filled(at.vdc, own.v || inner.v || []), ph: filled(at.ph, own.ph || inner.ph || []),
       a: filled(amp, own.a || inner.a || []), prot: at.prot ? [at.prot] : prot, ip: at.ip ? [at.ip] : ip ? ['IP' + ip[1]] : [],
       kw: filled(at.kw, own.kw || []), brand: uniq(names), price: [],
       stated: { a: !!amp, prot: !!at.prot, ip: !!at.ip, kw: !!at.kw }   /* filled fields: what may add a group */
     };
+    added(list || definitions()).forEach(function (f) {
+      var v = at[f.key], k = 'f:' + f.key;
+      out[k] = !v ? [] : f.type === 'multi' ? v.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [v];
+      out.stated[k] = !!v;
+    });
+    return out;
   }
   function priceOf(cost) {
     for (var i = 0; i < PRICES.length; i++) if (cost < PRICES[i].to) return PRICES[i].value;
@@ -79,9 +99,9 @@
   }
 
   /* ── which filters belong to a type ───────────────────────────── */
-  function relevant(type, all) {
+  function relevant(type, all, list) {
     var read = readFor(type, all);
-    return SPECIFIC.filter(function (k) {
+    return specific(list || definitions()).filter(function (k) {
       return read.indexOf(k) >= 0 || all.some(function (f) { return f.type === type && !!(f.stated && f.stated[k]); });
     });
   }
@@ -93,7 +113,11 @@
     return READ.filter(function (k) { return all.some(function (f) { return f.type === type && f[k].length; }); });   /* an unknown group: what its boxes state */
   }
 
-  function label(key, value) {
+  function label(key, value, list) {
+    if (key.indexOf('f:') === 0) {
+      var f = defOf(list, key.slice(2));
+      return !f ? value : f.type === 'tick' ? 'Yes' : value + (f.unit && value !== 'None' ? ' ' + f.unit : '');
+    }
     if (key === 'v') return value + ' V';
     if (key === 'a') return value + ' A';
     if (key === 'ph') return value + ' Phase';
@@ -106,11 +130,17 @@
     }
     return value;
   }
-  function order(key, values) {
+  function title(key, list) {
+    var f = defOf(list, key.indexOf('f:') === 0 ? key.slice(2) : key === 'prot' || key === 'ip' || key === 'kw' ? key : '');
+    return f ? f.label : TITLES[key];
+  }
+  function order(key, values, list) {
     if (key === 'type') return values;
+    var f = defOf(list, key.indexOf('f:') === 0 ? key.slice(2) : key === 'prot' ? key : '');
+    if (f && (f.type === 'choice' || f.type === 'multi')) return values.sort(function (a, b) { return f.options.indexOf(a) - f.options.indexOf(b); });
+    if (f && f.type !== 'number') return values.sort(function (a, b) { return a.localeCompare(b); });
     if (key === 'brand') return values.sort(function (a, b) { return a.localeCompare(b); });
     if (key === 'price' || key === 'ip') return values.sort();
-    if (key === 'prot') return values.sort(function (a, b) { return PROT.indexOf(a) - PROT.indexOf(b); });
     if (key === 'io') {
       var rank = function (v) { var x = v.replace(/^c/, '').split('x'); return (v.charAt(0) === 'c' ? 1e6 : 0) + (parseFloat(x[0]) || 0) * 1000 + (parseFloat(x[1]) || 0); };
       return values.sort(function (a, b) { return rank(a) - rank(b); });
@@ -123,16 +153,18 @@
      sel = { key: { value: true } }; values that no longer exist are removed from it.
      Returns { groups: [{ key, title, options: [{ value, label, count, on }] }], match(t), active } */
   function model(input) {
+    var list = definitions(), SPECIFIC = specific(list), KEYS = ['type'].concat(SPECIFIC, ['brand', 'price']);
     var sel = input.sel || {}, products = byId(input.products), brands = byId(input.brands), cache = new Map();
     function of(t) {
       var f = cache.get(t);
-      if (!f) { f = facts(t, products, brands); if (input.cost) f.price = [priceOf(input.cost(t))]; cache.set(t, f); }
+      if (!f) { f = facts(t, products, brands, list); if (input.cost) f.price = [priceOf(input.cost(t))]; cache.set(t, f); }
       return f;
     }
     var all = (input.all || []).map(of), pool = (input.pool || input.all || []).map(of);
     var types = uniq(all.map(function (f) { return f.type; }));
     var rel = {};
-    types.forEach(function (t) { rel['_' + t] = relevant(t, all); });
+    types.forEach(function (t) { rel['_' + t] = relevant(t, all, list); });
+    Object.keys(sel).forEach(function (k) { if (KEYS.indexOf(k) < 0) delete sel[k]; });    /* a filter the admin has switched off */
     var ticked = function (key) { return sel[key] ? Object.keys(sel[key]) : []; };
     var keep = function (key, ok) {
       ticked(key).forEach(function (v) { if (ok.indexOf(v) < 0) delete sel[key][v]; });
@@ -166,15 +198,15 @@
       });
     }
     var groups = active.map(function (key) {
-      var list = order(key, uniq(values(key, all).concat(ticked(key))));
-      var options = list.map(function (value) {
+      var found = order(key, uniq(values(key, all).concat(ticked(key))), list);
+      var options = found.map(function (value) {
         var count = pool.filter(function (f) {
           if (SPECIFIC.indexOf(key) >= 0 && !(chosen.indexOf(f.type) >= 0 && rel['_' + f.type].indexOf(key) >= 0)) return false;
           return (key === 'type' ? [f.type] : f[key]).indexOf(value) >= 0 && passes(f, key);
         }).length;
-        return { value: value, label: label(key, value), count: count, on: has(sel[key], value) };
+        return { value: value, label: label(key, value, list), count: count, on: has(sel[key], value) };
       }).filter(function (o) { return o.count || o.on || key === 'type'; });
-      return { key: key, title: TITLES[key], options: options };
+      return { key: key, title: title(key, list), options: options };
     }).filter(function (g) { return g.options.length; });
     return { groups: groups, match: function (t) { return passes(of(t)); }, active: KEYS.reduce(function (n, k) { return n + ticked(k).length; }, 0) };
   }
@@ -187,7 +219,7 @@
     if (shown === null) { try { shown = root.localStorage.getItem(KEY) !== 'hide'; } catch (e) { shown = true; } }
     return shown;
   }
-  function count() { return KEYS.reduce(function (n, k) { return n + (state[k] ? Object.keys(state[k]).length : 0); }, 0); }
+  function count() { return Object.keys(state).reduce(function (n, k) { return n + Object.keys(state[k]).length; }, 0); }
   function clear() { state = {}; }
   function panelHtml(m) {
     return '<aside class="bf-panel" aria-label="Filters"' + (open() ? '' : ' hidden') + '>' +

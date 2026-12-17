@@ -5784,12 +5784,22 @@ function summaryHtml(T){
     '<div class="sumbox"><table><tbody>' + r + '</tbody></table></div></div>';
 }
 
+/* The filled technical fields of the box's BOM, under its name in the annexure. Only while the box still holds that BOM's products and
+   quantities (another brand is fine): a changed box must not print the ratings of the BOM it started from. */
+function annexSpecHtml(b){
+  if (typeof BomAttrs === 'undefined' || b.tmplId === null || b.tmplId === undefined) return '';
+  var t = gBom(String(b.tmplId)); if (!t) return '';
+  var rows = function (list) { return (list || []).filter(function (i) { return i.pid; }).map(function (i) { return i.pid + '|' + (+i.qty || 0); }).sort().join(';'); };
+  if (rows(b.items) !== rows(t.items)) return '';
+  var spec = BomAttrs.printList(t.attrs, t.cat);
+  return spec.length ? '<div class="sub spec">' + spec.map(function (x) { return esc(x.label) + ': ' + esc(x.value); }).join(' · ') + '</div>' : '';
+}
 /* Annexure: the components of every box with quantity only (owner 2026-12-07: no rate / amount per component). The box price stays on its own line. */
 function detailHtml(boms, T, title){
   var out = '<div class="annex-ttl">' + esc(title || 'Annexure — Bill of materials') + '</div><div class="annex-sub">Components of each box. Quantities are per box.</div>';
   boms.forEach(function(b, bi){
     var L = T.lines[bi]; if (!L || !(b.items||[]).length) return;
-    out += '<div class="boxhdr">' + (bi+1) + '. ' + esc(b.name) + (b.specs ? ' · ' + esc(b.specs) : '') + ' · ' + b.items.length + (b.items.length === 1 ? ' component' : ' components') + '</div>' +
+    out += '<div class="boxhdr">' + (bi+1) + '. ' + esc(b.name) + (b.specs ? ' · ' + esc(b.specs) : '') + ' · ' + b.items.length + (b.items.length === 1 ? ' component' : ' components') + annexSpecHtml(b) + '</div>' +
       '<div class="items"><table><thead><tr>' +
         '<th class="c" style="width:30px">Sr</th><th>Component</th><th style="width:96px">Brand</th>' +
         '<th class="c" style="width:98px">Qty</th>' +
@@ -5973,6 +5983,7 @@ function printCss(){
     '.annex-ttl{font-size:14px;font-weight:700;color:var(--d-brand);margin-bottom:2px}' +
     '.annex-sub{font-size:10.5px;color:var(--d-muted);margin-bottom:4px}' +
     '.boxhdr{margin-top:12px;font-size:11.5px;font-weight:700;padding:6px 9px;background:var(--d-brand-lt);border:1px solid var(--d-line);border-bottom:0;border-radius:6px 6px 0 0}' +
+    '.boxhdr .spec{font-weight:400}' +
     '.boxhdr+.items{margin-top:0;border-radius:0 0 6px 6px}' +
     'td,.pname,.ptxt,.kv span{overflow-wrap:anywhere}' +      /* a long name or note wraps instead of being cut */
     '.pbt{text-align:center;margin-bottom:14px}' +
