@@ -120,7 +120,7 @@
     'build|date': 'The quote date. The validity period counts from this day.',
     'build|title': 'A short name for the job, for example Rooftop 5 kW. It appears in the Quotes list and is not printed on the quotation.',
     'build|qty': 'Quantity. Next to the box name: how many boxes of this BOM you quote. In a parts table: how many of that part go into ONE box.',
-    'build|product': 'The part used in this row, for example a cable, breaker or enclosure. Choose it from the list; its specification shows below.',
+    'build|product': 'The part used in this row, for example a cable, breaker or enclosure. Choose it from the list; rest the pointer on it to see its specification.',
     'build|brand': 'The make of the part. Brands that have a price in Product Manager are listed first.',
     'cost rate ₹': 'What we pay for one unit of the part, from Product Manager for the chosen brand. Type a value to override it for this quote only.' + COST_ROLE,
     'build|sell ₹': 'The selling amount of this row: quantity times the sell rate, which is the cost rate plus margin.',
