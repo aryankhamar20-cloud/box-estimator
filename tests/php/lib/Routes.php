@@ -39,6 +39,7 @@ final class Routes
             ['GET', 'quotes/library/boms', 'mgr', true, false, false],
             ['GET', 'bom-templates', 'any', true, false, false], ['GET', 'bom-templates/{id}', 'any', true, false, false], ['POST', 'bom-templates', 'mgr', true, true, true],
             ['PUT', 'bom-templates/{id}', 'mgr', true, true, true], ['DELETE', 'bom-templates/{id}', 'mgr', true, false, true],
+            ['GET', 'spec-fields', 'any', true, false, false], ['PUT', 'spec-fields', 'mgr', true, true, true],
             ['GET', 'bom-images', 'any', true, false, false], ['GET', 'bom-templates/{id}/image', 'any', false, false, false],
             ['POST', 'bom-templates/{id}/image', 'mgr', true, false, true], ['DELETE', 'bom-templates/{id}/image', 'mgr', true, true, true],
             ['GET', 'kits', 'any', true, false, false], ['GET', 'kits/{id}', 'any', true, false, false], ['POST', 'kits', 'mgr', true, true, true], ['PUT', 'kits/{id}', 'mgr', true, true, true],

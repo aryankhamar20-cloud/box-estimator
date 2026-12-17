@@ -437,6 +437,11 @@
     }
     /* the key is missing on every template while the database update is not applied; with no template yet it cannot be told, so the fields show */
     ST.hasAttrs = !d.tpls.length || d.tpls.some(function (r) { return isObj(r.attrs); });
+    var sp = d.specs;                                                    /* BOM specification fields: 'setup' = their SQL is not applied (defaults, read only) */
+    ST.specState = !sp ? 'error' : sp.available === false ? 'setup' : 'ok';
+    ST.specV = (sp && sp.updated_at) || '';
+    DB.specFields = sp && Array.isArray(sp.fields) ? clone(sp.fields) : [];
+    if (typeof specApply === 'function') specApply();
     ST.hasKits = Array.isArray(d.kits);
     DB.kits = ST.hasKits ? d.kits.map(function (r) { return Object.assign({}, r, { _v: r.updated_at }); }) : [];
     ST.hasModels = Array.isArray(d.models);
@@ -454,10 +459,11 @@
       Store.get('settings'), cost ? Store.list('prices') : Store.list('sellPrices'),
       cost ? Store.list('priceModels', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }) : null,      /* null: not there yet, the screens hide it */
       Store.list('kits', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }),                         /* the same for kits */
-      Store.list('bomImages', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; })                    /* and for BOM cover images */
+      Store.list('bomImages', undefined, { quiet: true }).then(function (m) { return m.rows; }, function () { return null; }),                   /* and for BOM cover images */
+      Store.get('specFields', null, { quiet: true }).then(function (x) { return x; }, function () { return null; })
     ]).then(function (r) {
       if (seq !== ST.loadSeq || String(Store.session && Store.session.activeCompanyId) !== String(cid)) return;      /* a newer load or a company switch overtook this one */
-      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9], kits: r[10], images: r[11] });
+      applyAll({ units: r[0].rows, cats: r[1].rows, groups: r[2].rows, brands: r[3].rows, products: r[4].rows, tpls: r[5].rows, pls: r[6].rows, settings: r[7], prices: r[8].rows, models: r[9], kits: r[10], images: r[11], specs: r[12] });
       fillCO(ST.settings); loadUi();
       ST.loaded = (ST.loaded || 0) + 1;                                  /* tests and the screens can tell that a load finished */
       return MS.loadLogo();
@@ -466,12 +472,24 @@
       throw e;
     });
   };
-  MS.wipe = function () { ST.units = []; ST.cats = []; ST.groups = []; ST.settings = null; ST.settingsCid = null; ST.loadSeq++; };      /* sign-out */
+  MS.wipe = function () { ST.units = []; ST.cats = []; ST.groups = []; ST.settings = null; ST.settingsCid = null; ST.specState = 'error'; ST.specV = ''; DB.specFields = []; if (typeof specApply === 'function') specApply(); ST.loadSeq++; };      /* sign-out */
   MS.reload = function () { return MS.load().then(function () { rerender(); }, function (e) { fail(e); }); };
 
   /* ═══════════════════════════════════════════════════════════════════
      writes. Every function returns a promise that resolves true (done) or false (refused; the error is already shown).
   ═══════════════════════════════════════════════════════════════════ */
+
+  /* ── BOM specification fields: the whole list in one save, refused when somebody else saved in between ── */
+  MS.specState = function () { return ST.specState || 'error'; };
+  MS.saveSpecs = function (list, inForm) {
+    return guarded('spec-fields', function () {
+      return Store.save('specFields', { fields: list, _v: ST.specV || undefined }, { quiet: true }).then(function (row) {
+        DB.specFields = row.fields; ST.specV = row.updated_at || ''; ST.specState = 'ok';
+        if (typeof specApply === 'function') specApply();
+        return true;
+      });
+    }, { form: !!inForm });
+  };
 
   /* ── brands ─────────────────────────────────────────────────────── */
   function brandBody(field, nv) { return field === 'n' ? { name: nv } : field === 'cat' ? { category: nv } : field === 'note' ? { note: nv } : field === 'on' ? { is_active: !!nv } : null; }

@@ -51,15 +51,22 @@ t('bom attrs: POST and PUT store them, PUT without the key keeps them, {} clears
     T::eq(attrRow('ACDB')['attrs'], ['kw' => '10000', 'ph' => '1'], 'stored');
 });
 
-t('bom attrs: a strict whitelist', function () {
+t('bom attrs: only the shape and the sizes are checked', function () {
     attrSeed([]);
     $m = Env::as('manager');
-    $bad = [['colour' => 'red'], ['ip' => 'IP20'], ['ip' => ''], ['ip' => null], ['ip' => ['IP65']], ['amp' => 32], ['amp' => '11'], ['in' => '0'], ['in' => '49'], ['out' => '2.5'],
-        ['kw' => '0'], ['kw' => '10000.01'], ['kw' => '1.234'], ['kw' => '-1'], ['kw' => '1e3'], ['kw' => '05'], ['kw' => "5\n"], ['ph' => '2'], ['0' => 'x'], ['IP65'], 'IP65', 5, null];
+    $bad = [['Colour' => 'red'], ['a b' => 'x'], [str_repeat('k', 31) => 'x'], ['ip' => ''], ['ip' => '  '], ['ip' => null], ['ip' => ['IP65']], ['amp' => 32],
+        ['kw' => "5\n6"], ['kw' => str_repeat('x', 81)], ['f_x' => '<b>'], ['IP65'], 'IP65', 5, null];
+    $many = [];
+    for ($i = 0; $i < 61; $i++) { $many['f_' . $i] = '1'; }
+    $big = [];
+    for ($i = 0; $i < 55; $i++) { $big['f_' . $i] = str_repeat('x', 80); }
+    array_push($bad, $many, $big);
     foreach ($bad as $a) {
-        T::status($m->post('bom-templates', ['name' => 'Bad one', 'items' => [], 'attrs' => $a]), 400, 'refused: ' . json_encode($a));
+        T::status($m->post('bom-templates', ['name' => 'Bad one', 'items' => [], 'attrs' => $a]), 400, 'refused: ' . substr((string) json_encode($a), 0, 60));
     }
     T::eq(attrRow('Bad one'), [], 'nothing was saved');
+    T::status($m->post('bom-templates', ['name' => 'Own fields', 'items' => [], 'attrs' => ['f_colour' => 'Light grey', 'fpole' => 'Positive, Negative', 'earth' => 'yes']]), 201, 'a company field is taken');
+    T::eq(attrRow('Own fields')['attrs'], ['f_colour' => 'Light grey', 'fpole' => 'Positive, Negative', 'earth' => 'yes'], 'stored');
 });
 
 t('bom attrs: before the SQL is applied they are not read, filled ones are refused and other saves work', function () {

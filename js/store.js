@@ -82,6 +82,7 @@
     pricelists:     { path: 'pricelists', local: 'pricelists', prefix: 'pl' },
     prices:         { path: 'prices', update: 'PUT', singleton: true },                 /* the price matrix: GET prices, PUT prices {cells:[...]} (js/srv-masters.js) */
     kits:           { path: 'kits', update: 'PUT', local: 'kits', prefix: 'k' },            /* named sets of BOM templates added to a quote in one click (js/masters.js) */
+    specFields:     { path: 'spec-fields', update: 'PUT', singleton: true, serverOnly: true },   /* BOM specification fields: {fields, updated_at, available} (js/spec-master.js keeps them in DB.specFields in local mode) */
     priceModels:    { path: 'price-models', serverOnly: true },                          /* model-wise prices (part code / model no / cat no) */
     sellPrices:     { path: 'sell-prices', serverOnly: true },                           /* role user: sell rates instead of cost */
     users:          { path: 'users', serverOnly: true },
@@ -534,7 +535,7 @@
       return out;
     });
   };
-  S.get = function (entity, id) {
+  S.get = function (entity, id, opts) {
     var c = entityCfg(entity);
     if (!S.usesServer(entity)) return viaLocal(function () {
       if (c.singleton) throw new LocalError('Data of type ' + entity + ' is stored on the server only.');
@@ -542,7 +543,7 @@
       if (!rec) throw new ApiError(404, 'Not found.', { kind: 'notfound' });
       return rec;
     });
-    return getShared(pathOf(c, c.singleton ? null : id)).then(function (r) { return stamp(unwrap(r.data, c.wrap)); });
+    return getShared(pathOf(c, c.singleton ? null : id), { quiet: !!(opts && opts.quiet) }).then(function (r) { return stamp(unwrap(r.data, c.wrap)); });
   };
   S.save = function (entity, record, opts) {
     opts = opts || {};

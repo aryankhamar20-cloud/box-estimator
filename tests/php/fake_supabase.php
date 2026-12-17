@@ -29,14 +29,14 @@ const COST_TABLES = ['prices', 'pricelist_prices', 'bom_template_item_costs', 'q
                      'company_cost_settings', 'purchase_orders', 'po_items', 'invoices', 'v_invoices', 'invoice_payments', 'price_history', 'price_models'];
 const MANAGE_WRITE = ['units', 'product_categories', 'bom_groups', 'brands', 'products', 'prices', 'bom_templates', 'bom_template_items',
                       'bom_template_item_costs', 'pricelists', 'pricelist_prices', 'pricelist_assignments', 'company_cost_settings',
-                      'purchase_orders', 'po_items', 'invoices', 'invoice_payments'];
+                      'purchase_orders', 'po_items', 'invoices', 'invoice_payments', 'spec_config'];
 const ADMIN_WRITE = ['company_settings', 'companies', 'profiles', 'user_companies'];
 const UNIQUE = [
     'units' => [['company_id', 'name']], 'product_categories' => [['company_id', 'name']], 'bom_groups' => [['company_id', 'name']],
     'brands' => [['company_id', 'name']], 'products' => [['company_id', 'name', 'size']], 'pricelists' => [['company_id', 'name']],
     'customers' => [['company_id', 'gstin']], 'companies' => [['name']], 'profiles' => [['user_id']],
     'prices' => [['company_id', 'brand_id', 'product_id']], 'pricelist_prices' => [['pricelist_id', 'brand_id', 'product_id']],
-    'pricelist_assignments' => [['company_id', 'customer_id']], 'quote_drafts' => [['company_id', 'user_id', 'draft_key']],
+    'pricelist_assignments' => [['company_id', 'customer_id']], 'quote_drafts' => [['company_id', 'user_id', 'draft_key']], 'spec_config' => [['company_id']],
 ];
 
 final class FakeError extends Exception
@@ -293,7 +293,7 @@ function insert_row(array &$s, string $table, array $row, array $who): array
             if ($same) { throw new FakeError(409, '23505', 'duplicate key value violates unique constraint "x_key"'); }
         }
     }
-    if (!in_array($table, ['profiles', 'user_companies', 'pricelist_assignments', 'prices', 'pricelist_prices', 'bom_template_item_costs'], true)) {
+    if (!in_array($table, ['profiles', 'user_companies', 'pricelist_assignments', 'prices', 'pricelist_prices', 'bom_template_item_costs', 'spec_config'], true)) {
         $row['id'] = $row['id'] ?? next_id($s, $table);
     }
     if (in_array($table, ['profiles', 'companies', 'brands', 'products', 'customers', 'pricelists'], true)) { $row += ['is_active' => true]; }
