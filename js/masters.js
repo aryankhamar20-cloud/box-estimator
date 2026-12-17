@@ -1215,7 +1215,7 @@ function _bomDetailsHtml(t) {
   var tags = (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('');
   var pic = _bomImagesOn() && t.img ? '<div class="bm-pop-img"><img src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.parentNode.remove()"></div>' : '';
   return '<div class="bm-pop">' + pic + '<div class="bm-pop-info"><div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div>' +
-    (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(BomAttrs.initial(t), t.cat, 'all') : '') + '</div></div>' +
+    (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(BomAttrs.initial(t), t.cat, true) : '') + '</div></div>' +
     '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
     '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
 }

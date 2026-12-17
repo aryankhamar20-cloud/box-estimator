@@ -9,6 +9,11 @@ var H = require('./lib-srv-env.js');
 var A = require('../js/bom-attrs.js');
 var F = require('../js/bom-filters.js');
 var S = require('../js/search-match.js');
+/* by default the rarely used fields are not asked (hidden in BOM Master) */
+assert.deepStrictEqual(A.fields('DCDB').filter(function (x) { return /^(fsize|fpole|dcpole|dcspdka|busbar|mount|std)$/.test(x.key); }), []);
+assert.ok(A.fields('DCDB').length <= 25 && A.fields('ACDB 3Ph').length <= 30, 'a box is asked a short list');
+/* the checks below are about the rules of every field, so those are switched on here */
+A.DEFAULTS.forEach(function (f) { if (['iin', 'mppt', 'invkw', 'iout'].indexOf(f.key) < 0) f.active = true; }); A.setDefs(null);
 
 var passed = 0;
 function ok(name) { passed++; console.log('  ok   ' + name); }
@@ -100,6 +105,7 @@ function filtersAndSearch() {
 
 function popups() {
   var E = H.makeEnv(); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/bom-attrs.js'), 'utf8'), E.ctx);
+  E.run("BomAttrs.DEFAULTS.forEach(function (f) { if (['iin', 'mppt', 'invkw', 'iout'].indexOf(f.key) < 0) f.active = true; }); BomAttrs.setDefs(null)");
   E.run('DB.bomGroups = ["DCDB"]; DB.brands = [{id:"b1",n:"B",on:1}]; DB.products = [{id:"p1",n:"P",on:1,cat:"",unit:"Nos"}]; CURRENT_USER = CURRENT_USER || {role:"admin"};');
   E.run('DB.boms = [{id:"t1",n:"One",cat:"DCDB",tags:[],items:[{pid:"p1",bid:"b1",qty:2}],attrs:{ip:"IP65",prot:"Fuse"}}]');
   E.run('openBomBuilder("t1")');
