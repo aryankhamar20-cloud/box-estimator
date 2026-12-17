@@ -10,8 +10,15 @@
 #cnt table.m-boms .bm-open { background: none; border: 0; padding: 4px 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #cnt table.m-boms tr.bom-row { cursor: pointer; }
 #cnt table.m-boms .bm-open:hover .bm-n { text-decoration: underline; }
-.bm-pop { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
-.bm-pop-img { width: 160px; height: 160px; object-fit: contain; border: 1px solid rgba(60, 60, 67, .18); border-radius: 8px; background: #fff; flex: 0 0 auto; }
+.bm-pop { display: flex; gap: 20px; align-items: flex-start; margin-bottom: 16px; }
+.bm-pop-img { width: 220px; height: 220px; border: 1px solid rgba(60, 60, 67, .18); border-radius: 8px; background: #fff; overflow: hidden; flex: 0 0 auto; }
+.bm-pop-img img, .bm-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.bm-pop-info { flex: 1 1 auto; min-width: 0; }
+.bm-pop-info .ba-sum { margin: 12px 0 0; }
+.bm-pop-info .ba-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#cnt table.m-boms .bm-cell { display: flex; gap: 12px; align-items: center; }
+#cnt table.m-boms .bm-thumb { width: 64px; height: 64px; border: 1px solid rgba(60, 60, 67, .18); border-radius: 8px; background: #fff; overflow: hidden; flex: 0 0 auto; }
+#cnt table.m-boms .bm-txt { min-width: 0; flex: 1 1 auto; }
 .bm-pop-facts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; min-width: 0; }
 .bm-pop-lines { overflow-x: auto; }
 .mo-bx .bm-pop-lines table.bom-sub { background: #fff; }

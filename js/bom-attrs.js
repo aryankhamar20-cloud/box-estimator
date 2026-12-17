@@ -105,8 +105,13 @@
       return part.length ? '<div class="ba-grp" role="group" aria-label="' + TITLES[g] + '"><div class="ba-h">' + TITLES[g] + '</div>' + inner(part) + '</div>' : '';
     }).join('');
   }
-  function summaryHtml(attrs, group) {
+  /* every = show each field of the box, a dash where nothing is filled (the details popup) */
+  function summaryHtml(attrs, group, every) {
     var list = summary(attrs, group);
+    if (every) {
+      var filled = {}; list.forEach(function (x) { filled[x.key] = x; });
+      list = fields(kind(group)).map(function (f) { return filled[f.key] || { key: f.key, label: f.label, value: '—', g: f.g }; });
+    }
     if (!list.length) return '';
     return '<div class="ba-sum">' + grouped(list, function (part) {
       return '<dl class="ba-grid">' + part.map(function (x) { return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd>' + esc(x.value) + '</dd></div>'; }).join('') + '</dl>';

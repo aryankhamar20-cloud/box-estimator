@@ -1086,8 +1086,8 @@ function _bomListHtml() {
       var n = Safe.num(ti);          /* no "Custom" badge: the server does not keep it, so it showed on a clone and not on a template made by hand */
       var hidden = t._active === false;
       var head = ti === list.length ? '<tr class="bm-rel-row"><td colspan="' + cols + '"><h4 class="srch-rel-h">Related</h4></td></tr>' : '';
-      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" data-id="' + Safe.esc(t.id) + '" onclick="openBomDetails(this.dataset.id)">' + (rel ? (cols === 7 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-nm fw7 tx-sm"><button type="button" class="bm-open" aria-haspopup="dialog" aria-label="' + Safe.attr('Details of ' + t.n) + '"><span class="bm-n">' + Safe.esc(t.n) + '</span></button>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
-        (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</td>' +
+      var main = head + '<tr class="bom-row' + (hidden ? ' m-off' : '') + '" id="btr-main-' + n + '" data-id="' + Safe.esc(t.id) + '" onclick="openBomDetails(this.dataset.id)">' + (rel ? (cols === 7 ? '<td class="bulk-ck-td"></td>' : '') : (typeof bulkRowCk === 'function' ? bulkRowCk('boms', t.id, t.n, '', true) : '')) + '<td class="bm-nm fw7 tx-sm"><div class="bm-cell">' + (_bomImagesOn() ? '<span class="bm-thumb">' + (t.img ? '<img src="' + Safe.attr(t.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' : '') + '<div class="bm-txt"><button type="button" class="bm-open" aria-haspopup="dialog" aria-label="' + Safe.attr('Details of ' + t.n) + '"><span class="bm-n">' + Safe.esc(t.n) + '</span></button>' + (hidden ? '<span class="bm-pill" title="Hidden: not offered when you start a quote from a BOM">Hidden</span>' : '') +
+        (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('') + '</div></div></td>' +
         '<td class="bm-ct">' + Safe.raw(catTag(t.cat || '')) + '</td><td class="bm-sp tx-xs tx-m">' + Safe.esc(t.specs || '') + '</td><td class="bm-it"><span class="only-phone-i fw4">Items&nbsp;</span>' + items.length + '</td>' +
         '<td class="bm-co mono tx-r">₹' + _fmtPrice(cost) + (unpriced ? ' <span class="badge badge-danger" title="items without a price">' + unpriced + ' unpriced</span>' : '') + '</td>' +
         '<td class="bm-ac" onclick="event.stopPropagation()">' + (hidden ? '' : '<button type="button" class="btn btn-secondary btn-sm bm-nq" data-id="' + Safe.esc(t.id) + '" onclick="quoteFromTemplate(this.dataset.id)" title="New quote with ' + Safe.attr(t.n) + '" aria-label="New quote with ' + Safe.attr(t.n) + '">' + _ico('docplus') + '</button>') +
@@ -1129,9 +1129,9 @@ function _bomDetailsHtml(t) {
       '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
   }).join('');
   var tags = (t.tags || []).map(function (tg) { return '<span class="bm-pill">' + Safe.esc(tg) + '</span>'; }).join('');
-  return '<div class="bm-pop">' + (t.img ? '<img class="bm-pop-img" src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.remove()">' : '') +
-    '<div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div></div>' +
-    (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(t.attrs, t.cat) : '') +
+  var pic = _bomImagesOn() ? '<div class="bm-pop-img">' + (t.img ? '<img src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.remove()">' : '') + '</div>' : '';
+  return '<div class="bm-pop">' + pic + '<div class="bm-pop-info"><div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div>' +
+    (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(BomAttrs.initial(t), t.cat, true) : '') + '</div></div>' +
     '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
     '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
 }
@@ -1139,7 +1139,7 @@ function openBomDetails(id) {
   var t = gBom(id); if (!t) return;
   var canEdit = typeof _userCan !== 'function' || _userCan('edit_masters'), canQuote = canEdit && t._active !== false;
   openDlg(t.n, _bomDetailsHtml(t), canQuote ? function () { closeMo(); quoteFromTemplate(id); } : null,
-    { ok: 'New quote', cancel: 'Close', width: '900px', extra: canEdit ? Safe.raw('<button type="button" class="btn btn-secondary" data-id="' + Safe.esc(t.id) + '" onclick="closeMo();openBomBuilder(this.dataset.id)">Edit BOM</button>') : '' });
+    { ok: 'New quote', cancel: 'Close', width: '1080px', extra: canEdit ? Safe.raw('<button type="button" class="btn btn-secondary" data-id="' + Safe.esc(t.id) + '" onclick="closeMo();openBomBuilder(this.dataset.id)">Edit BOM</button>') : '' });
 }
 function loadAndBuild(id) { if (!_need('edit_masters')) return; newQuote(false, function () { if (!BLD.boms) BLD.boms = []; if (!BLD.boms.length) BLD.boms = [newBomEntry('BOM 1')]; BLD.activeBom = 0; loadTmpl(id); BLD.step = 2; go('build'); }); }   /* newQuote asks first when the estimate has unsaved changes; the rest runs after it agrees */
 function cloneBom(id) { if (!_need('edit_masters')) return;
