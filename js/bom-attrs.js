@@ -7,66 +7,106 @@
   'use strict';
   var SM = typeof module !== 'undefined' && module.exports ? require('./search-match.js') : root.SearchMatch;
 
-  var SECTIONS = ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'];
+  var SECTIONS = ['General', 'Input', 'Input protection', 'Output', 'Output protection', 'Earthing and wiring', 'Metering and monitoring', 'Enclosure', 'Quality and compliance'];
   var TYPES = ['number', 'choice', 'multi', 'tick', 'text'];
   var AMPS = ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'];
   var SPD = ['Type 2', 'Type 1+2', 'None'], FITTED = ['Type 2', 'Type 1+2'], CONN = ['MC4', 'Cable gland', 'Terminal'];
   var RCCB = ['25', '40', '63', '80', '100'];
-  var IMPORTANT = ['in', 'vdc', 'out', 'prot', 'ph'], FILTERS = ['kw', 'ip', 'in', 'out', 'vdc', 'prot', 'ph', 'mcb'];
+  var IMPORTANT = ['in', 'vdc', 'out', 'prot', 'amp', 'ph', 'oacdev'], FILTERS = ['kw', 'ip', 'in', 'out', 'vdc', 'prot', 'ph', 'mcb'];
   var KEY_RE = /^[a-z0-9_]{1,30}$/, MAX = 80;
 
   function count(n) { var out = []; for (var i = 1; i <= n; i++) out.push(String(i)); return out; }
-  /* g: 'all' (every box), 'dc', 'ac'. when: 'key' and the values of that field which show this one */
+  function off(f) { f.active = false; return f; }      /* not asked any more (doubles kw, or not used when quoting); stored values are kept */
+  /* g: 'all' (every box), 'dc', 'ac' or a list of them. when: 'key' and the values of that field which show this one */
   function d(section, g, key, label, type, unit, options, whenKey, whenIn) {
-    return { key: key, label: label, type: type, unit: unit || '', options: options || [], applies: [g], section: section,
+    return { key: key, label: label, type: type, unit: unit || '', options: (options || []).slice(), applies: [].concat(g), section: section,
       when: whenKey ? { key: whenKey, in: whenIn } : null, important: IMPORTANT.indexOf(key) >= 0, filter: FILTERS.indexOf(key) >= 0, print: true, active: true };
   }
+  var DC_PROT = ['Fuse', 'DC MCB', 'DC Isolator'], VOLTS = ['600', '1000', '1100', '1500'], PV_SPD = ['600', '1000', '1500'], AC_UC = ['275', '320', '385'];
+  var POLES = ['2P', '4P'], AC_POLES = ['DP', 'TPN', '4P'], DEVICES = ['MCB', 'MCCB', 'Isolator'], BOTH = ['dc', 'ac'];
+  var MCB_A = ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'];
+  /* a box has two sides: what protects the input and what protects the output are kept apart */
   var DEFAULTS = [
     d('General', 'all', 'kw', 'Capacity (kW)', 'number'),
     d('General', 'all', 'ip', 'IP rating', 'choice', '', ['IP54', 'IP65', 'IP66', 'IP67']),
-    d('Enclosure', 'all', 'mat', 'Enclosure material', 'choice', '', ['ABS', 'Polycarbonate', 'Metal']),
-    d('Enclosure', 'all', 'encsize', 'Enclosure size (mm)', 'text'),
 
     d('Input', 'dc', 'in', 'Inputs (strings)', 'choice', '', count(48)),
     d('Input', 'dc', 'incon', 'Input connection', 'choice', '', CONN),
-    d('Input', 'dc', 'vdc', 'Max DC voltage', 'choice', 'V', ['600', '1000', '1100', '1500']),
-    d('Input', 'dc', 'iin', 'Current per string', 'number', 'A'),
-    d('Input', 'dc', 'incab', 'Input cable size', 'number', 'sq mm'),
-    d('Output', 'dc', 'out', 'Outputs', 'choice', '', count(48)),
-    d('Output', 'dc', 'outcon', 'Output connection', 'choice', '', CONN),
-    d('Output', 'dc', 'iout', 'Output current', 'number', 'A'),
-    d('Output', 'dc', 'outcab', 'Output cable size', 'number', 'sq mm'),
-    d('Protection', 'dc', 'prot', 'Protection type', 'choice', '', ['Fuse', 'DC MCB', 'DC Isolator']),
-    d('Protection', 'dc', 'amp', 'DC MCB / Fuse rating', 'choice', 'A', AMPS),
-    d('Protection', 'dc', 'fvolt', 'Fuse voltage', 'choice', 'V', ['600', '1000', '1500'], 'prot', ['Fuse']),
-    d('Protection', 'dc', 'fsize', 'Fuse size', 'choice', '', ['10x38', '14x51'], 'prot', ['Fuse']),
-    d('Protection', 'dc', 'fpole', 'Fuse on', 'multi', '', ['Positive', 'Negative'], 'prot', ['Fuse']),
-    d('Protection', 'dc', 'dcpole', 'DC MCB poles', 'choice', '', ['2P', '4P'], 'prot', ['DC MCB']),
-    d('Protection', 'dc', 'dcka', 'DC breaking capacity', 'number', 'kA', null, 'prot', ['DC MCB']),
-    d('Protection', 'dc', 'isopole', 'Isolator poles', 'choice', '', ['2P', '4P'], 'prot', ['DC Isolator']),
-    d('SPD', 'dc', 'dcspd', 'DC SPD', 'choice', '', SPD),
-    d('SPD', 'dc', 'dcspdv', 'DC SPD voltage', 'choice', 'V', ['600', '1000', '1500'], 'dcspd', FITTED),
-    d('SPD', 'dc', 'dcspdka', 'DC SPD discharge current', 'number', 'kA', null, 'dcspd', FITTED),
-    d('Other', 'dc', 'mppt', 'MPPT count', 'number'),
-    d('Other', 'dc', 'bdiode', 'Blocking diode', 'tick'),
-    d('Other', 'dc', 'earth', 'Earthing terminal', 'tick'),
-
+    d('Input', 'dc', 'vdc', 'Max DC voltage', 'choice', 'V', VOLTS),
     d('Input', 'ac', 'ph', 'Phase', 'choice', 'Phase', ['1', '3']),
     d('Input', 'ac', 'acv', 'AC voltage', 'choice', 'V', ['230', '415']),
-    d('Input', 'ac', 'invkw', 'Inverter capacity', 'number', 'kW'),
+    d('Input', 'ac', 'acin', 'Inverter inputs', 'choice', '', count(12)),
+    d('Input', BOTH, 'incab', 'Input cable size', 'number', 'sq mm'),
+    off(d('Input', 'dc', 'iin', 'Current per string', 'number', 'A')),
+    off(d('Input', 'dc', 'mppt', 'MPPT count', 'number')),
+    off(d('Input', 'ac', 'invkw', 'Inverter capacity', 'number', 'kW')),
+
+    d('Input protection', 'dc', 'prot', 'Input device', 'choice', '', DC_PROT.concat('None')),
+    d('Input protection', 'dc', 'amp', 'Input rating', 'choice', 'A', AMPS),
+    d('Input protection', 'dc', 'fvolt', 'Input voltage rating', 'choice', 'V', VOLTS, 'prot', DC_PROT),
+    d('Input protection', 'dc', 'fsize', 'Input fuse size', 'choice', '', ['10x38', '14x51', '10x85'], 'prot', ['Fuse']),
+    d('Input protection', 'dc', 'fpole', 'Input fuse on', 'multi', '', ['Positive', 'Negative'], 'prot', ['Fuse']),
+    d('Input protection', 'dc', 'dcpole', 'Input MCB poles', 'choice', '', POLES, 'prot', ['DC MCB']),
+    d('Input protection', 'dc', 'dcka', 'Input breaking capacity', 'number', 'kA', null, 'prot', ['DC MCB']),
+    d('Input protection', 'dc', 'isopole', 'Input isolator poles', 'choice', '', POLES, 'prot', ['DC Isolator']),
+    d('Input protection', 'ac', 'iacdev', 'Input device', 'multi', '', DEVICES),
+    d('Input protection', 'ac', 'imcb', 'Input MCB rating', 'choice', 'A', MCB_A, 'iacdev', ['MCB']),
+    d('Input protection', 'ac', 'imccb', 'Input MCCB rating', 'number', 'A', null, 'iacdev', ['MCCB']),
+    d('Input protection', 'ac', 'iiso', 'Input isolator rating', 'choice', 'A', AMPS, 'iacdev', ['Isolator']),
+    d('Input protection', 'ac', 'icurve', 'Input MCB curve', 'choice', '', ['B', 'C', 'D'], 'iacdev', ['MCB']),
+    d('Input protection', 'ac', 'ipoles', 'Input poles', 'choice', '', AC_POLES, 'iacdev', DEVICES),
+    d('Input protection', 'ac', 'ika', 'Input breaking capacity', 'number', 'kA', null, 'iacdev', ['MCB', 'MCCB']),
+    d('Input protection', BOTH, 'ispd', 'Input SPD', 'choice', '', SPD),
+    d('Input protection', 'dc', 'ispdv', 'Input SPD voltage', 'choice', 'V', PV_SPD, 'ispd', FITTED),
+    d('Input protection', 'ac', 'iacspdv', 'Input SPD max voltage (Uc)', 'choice', 'V', AC_UC, 'ispd', FITTED),
+    d('Input protection', BOTH, 'ispdka', 'Input SPD discharge current', 'number', 'kA', null, 'ispd', FITTED),
+
+    d('Output', 'dc', 'out', 'Outputs', 'choice', '', count(48)),
+    d('Output', 'dc', 'outcon', 'Output connection', 'choice', '', CONN),
+    d('Output', 'dc', 'outcab', 'Output cable size', 'number', 'sq mm'),
     d('Output', 'ac', 'accab', 'Output cable size', 'number', 'sq mm'),
-    d('Protection', 'ac', 'mcb', 'AC MCB rating', 'choice', 'A', ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125']),
-    d('Protection', 'ac', 'poles', 'MCB poles', 'choice', '', ['DP', 'TPN', '4P']),
-    d('Protection', 'ac', 'curve', 'MCB curve', 'choice', '', ['B', 'C', 'D']),
-    d('Protection', 'ac', 'mccb', 'MCCB rating', 'number', 'A'),
-    d('Protection', 'ac', 'rccb', 'RCCB rating', 'choice', 'A', RCCB.concat('None')),
-    d('Protection', 'ac', 'rccbma', 'RCCB sensitivity', 'choice', 'mA', ['30', '100', '300'], 'rccb', RCCB),
-    d('Protection', 'ac', 'rccbtype', 'RCCB type', 'choice', '', ['AC', 'A'], 'rccb', RCCB),
-    d('SPD', 'ac', 'acspd', 'AC SPD', 'choice', '', SPD),
-    d('SPD', 'ac', 'acspdka', 'AC SPD discharge current', 'number', 'kA', null, 'acspd', FITTED),
-    d('Other', 'ac', 'meter', 'Energy meter', 'tick'),
-    d('Other', 'ac', 'lamp', 'Indicator lamp', 'tick'),
-    d('Other', 'ac', 'changeover', 'Changeover switch', 'tick')
+    d('Output', 'ac', 'changeover', 'Changeover switch', 'tick'),
+    off(d('Output', 'dc', 'iout', 'Output current', 'number', 'A')),
+
+    d('Output protection', 'dc', 'oprot', 'Output device', 'choice', '', ['DC Isolator', 'DC MCB', 'Fuse', 'None']),
+    d('Output protection', 'dc', 'oamp', 'Output rating', 'choice', 'A', AMPS, 'oprot', DC_PROT),
+    d('Output protection', 'dc', 'ovolt', 'Output voltage rating', 'choice', 'V', VOLTS, 'oprot', DC_PROT),
+    d('Output protection', 'dc', 'opole', 'Output poles', 'choice', '', POLES, 'oprot', ['DC Isolator', 'DC MCB']),
+    d('Output protection', 'dc', 'oka', 'Output breaking capacity', 'number', 'kA', null, 'oprot', ['DC MCB']),
+    d('Output protection', 'dc', 'dcspd', 'Output SPD', 'choice', '', SPD),
+    d('Output protection', 'dc', 'dcspdv', 'Output SPD voltage', 'choice', 'V', PV_SPD, 'dcspd', FITTED),
+    d('Output protection', 'dc', 'dcspdka', 'Output SPD discharge current', 'number', 'kA', null, 'dcspd', FITTED),
+    d('Output protection', 'ac', 'oacdev', 'Output device', 'multi', '', DEVICES),
+    d('Output protection', 'ac', 'mcb', 'Output MCB rating', 'choice', 'A', MCB_A, 'oacdev', ['MCB']),
+    d('Output protection', 'ac', 'mccb', 'Output MCCB rating', 'number', 'A', null, 'oacdev', ['MCCB']),
+    d('Output protection', 'ac', 'oiso', 'Output isolator rating', 'choice', 'A', AMPS, 'oacdev', ['Isolator']),
+    d('Output protection', 'ac', 'curve', 'Output MCB curve', 'choice', '', ['B', 'C', 'D'], 'oacdev', ['MCB']),
+    d('Output protection', 'ac', 'poles', 'Output poles', 'choice', '', AC_POLES),
+    d('Output protection', 'ac', 'acka', 'Output breaking capacity', 'number', 'kA', null, 'oacdev', ['MCB', 'MCCB']),
+    d('Output protection', 'ac', 'acspd', 'Output SPD', 'choice', '', SPD),
+    d('Output protection', 'ac', 'acspdv', 'Output SPD max voltage (Uc)', 'choice', 'V', AC_UC, 'acspd', FITTED),
+    d('Output protection', 'ac', 'acspdka', 'Output SPD discharge current', 'number', 'kA', null, 'acspd', FITTED),
+    d('Output protection', 'ac', 'rccb', 'RCCB rating', 'choice', 'A', RCCB.concat('None')),
+    d('Output protection', 'ac', 'rccbma', 'RCCB sensitivity', 'choice', 'mA', ['30', '100', '300'], 'rccb', RCCB),
+    d('Output protection', 'ac', 'rccbtype', 'RCCB type', 'choice', '', ['AC', 'A'], 'rccb', RCCB),
+    d('Output protection', 'ac', 'nvr', 'NVR / voltage relay', 'multi', '', ['NVR contactor', 'UV/OV relay']),
+
+    d('Earthing and wiring', BOTH, 'earth', 'Earthing terminal', 'tick'),
+    d('Earthing and wiring', BOTH, 'busbar', 'Busbar', 'choice', '', ['Copper', 'Aluminium']),
+    d('Earthing and wiring', 'dc', 'bdiode', 'Blocking diode', 'tick'),
+
+    d('Metering and monitoring', 'ac', 'meter', 'Energy meter', 'tick'),
+    d('Metering and monitoring', 'ac', 'ctr', 'CT ratio', 'text', '', null, 'meter', ['yes']),
+    d('Metering and monitoring', BOTH, 'lamp', 'Indicator lamp', 'tick'),
+    d('Metering and monitoring', 'dc', 'smon', 'String monitoring', 'tick'),
+
+    d('Enclosure', 'all', 'mat', 'Enclosure material', 'choice', '', ['ABS', 'Polycarbonate', 'Metal']),
+    d('Enclosure', 'all', 'encsize', 'Enclosure size (mm)', 'text'),
+    d('Enclosure', 'all', 'mount', 'Mounting', 'choice', '', ['Wall', 'Pole', 'Floor']),
+
+    d('Quality and compliance', 'all', 'std', 'Built to standard', 'choice', '', ['IEC 61439', 'IS/IEC 61439']),
+    d('Quality and compliance', 'all', 'rtr', 'Routine test report', 'tick'),
+    d('Quality and compliance', 'all', 'warranty', 'Warranty (years)', 'number')
   ];
 
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -77,11 +117,51 @@
 
   /* ── the definitions in use ── */
   var current = [];
+  /* a section name of the first list (Protection, SPD, Other) is read as the side it now belongs to */
+  function sectionOf(s, applies) {
+    if (SECTIONS.indexOf(s) >= 0) return s;
+    if (s === 'Protection' || s === 'SPD') return (applies || []).indexOf('ac') >= 0 ? 'Output protection' : 'Input protection';
+    return s === 'Other' ? 'Earthing and wiring' : 'General';
+  }
+  /* A company list saved before the two sides: the built-in fields move to their section and take the new name (unless renamed),
+     and the built-in fields it does not have yet are added. Nothing is removed. */
+  var FIRST_LABEL = { prot: 'Protection type', amp: 'DC MCB / Fuse rating', fvolt: 'Fuse voltage', fsize: 'Fuse size', fpole: 'Fuse on', dcpole: 'DC MCB poles',
+    dcka: 'DC breaking capacity', isopole: 'Isolator poles', dcspd: 'DC SPD', dcspdv: 'DC SPD voltage', dcspdka: 'DC SPD discharge current', mcb: 'AC MCB rating',
+    poles: 'MCB poles', curve: 'MCB curve', mccb: 'MCCB rating', acspd: 'AC SPD', acspdka: 'AC SPD discharge current' };
+  function upgrade(list) {
+    var by = Object.create(null), base = Object.create(null);
+    list.forEach(function (x) { if (x) by[x.key] = x; });
+    if (!by.prot || by.oprot) return list;
+    DEFAULTS.forEach(function (f) { base[f.key] = f; });
+    var out = list.map(function (x) {
+      var c = JSON.parse(JSON.stringify(x)), b = base[c.key];
+      c.section = b ? b.section : sectionOf(c.section, c.applies);
+      if (b && c.label === FIRST_LABEL[c.key]) c.label = b.label;
+      return c;
+    });
+    DEFAULTS.forEach(function (f) { if (!by[f.key] && out.length < 100) out.push(JSON.parse(JSON.stringify(f))); });
+    return out;
+  }
+  /* a stored MCB rating says the device is an MCB: the device ticks follow what is filled, so no stored value drops out of sight */
+  function imply(values, list) {
+    var by = Object.create(null), add = Object.create(null);
+    list.forEach(function (f) { by[f.key] = f; });
+    list.forEach(function (f) {
+      var c = f.when && by[f.when.key];
+      if (!c || c.type !== 'multi' || f.when.in.length !== 1 || !str(values[f.key]) || str(values[c.key])) return;
+      (add[c.key] || (add[c.key] = [])).push(f.when.in[0]);
+    });
+    Object.keys(add).forEach(function (k) {
+      var v = by[k].options.filter(function (o) { return add[k].indexOf(o) >= 0; }).join(', ');
+      if (v) values[k] = v;
+    });
+    return values;
+  }
   function normal(x) {
     var w = x.when && KEY_RE.test(str(x.when.key)) ? { key: str(x.when.key), in: strList(x.when.in) } : null;
     return {
       key: str(x.key), label: str(x.label) || str(x.key), type: TYPES.indexOf(x.type) >= 0 ? x.type : 'text', unit: str(x.unit), options: strList(x.options),
-      applies: strList(x.applies), section: SECTIONS.indexOf(x.section) >= 0 ? x.section : 'Other', when: w && w.in.length ? w : null,
+      applies: strList(x.applies), section: sectionOf(x.section, strList(x.applies)), when: w && w.in.length ? w : null,
       important: !!x.important, filter: !!x.filter, print: x.print !== false, active: x.active !== false
     };
   }
@@ -162,7 +242,8 @@
   }
   /* only the filled, allowed values; with a group, only of the fields that group shows */
   function clean(attrs, group) {
-    var a = strings(attrs), out = {}, list = group ? fields(group) : current, st = group ? status(a, list) : null;
+    var a = strings(attrs), out = {}, list = group ? fields(group) : current;
+    var st = group ? status(imply(a, list), list) : null;
     list.forEach(function (f) {
       var v = (!st || st[f.key] === 'yes') && has(a, f.key) ? check(f, a[f.key]) : '';
       if (v) out[f.key] = v;
@@ -187,14 +268,18 @@
     set('in', first(/(?:^|[^\d.])(\d{1,2})\s*in(?![a-z])/) || first(/(?:^|[^\d.])(\d{1,2})\s*(?:ch|strings?|inputs?)(?![a-z])/));
     set('out', first(/(?:^|[^\d.])(\d{1,2})\s*(?:out|outputs?)(?![a-z])/));
     set('vdc', first(/(?:^|[^\d.])(600|1000|1100|1500)\s*v/));
-    set('prot', only({ Fuse: /fuse|\bfst\b|\d+f\d/, 'DC MCB': /mcb\b|\bmst\b|\d+m\d/, 'DC Isolator': /isolator/ }));
+    set('prot', only({ Fuse: /fuse|\bfst\b|\d+f\d/, 'DC MCB': /mcb\b|\bmst\b|\d+m\d/ }));
+    if (/isolator/.test(t)) set('oprot', 'DC Isolator');
+    if (kind(rec.cat) === 'ac') set('acin', first(/(?:^|[^\d.])(\d{1,2})\s*in(?![a-z])/));
     set('ph', one(all(t, /(?:^|[^\d.])([13])\s*(?:ph\b|phase)/g)));
 
+    var dcIso = /isolator/.test(t) && !/fuse|\bfst\b|\d+f\d|mcb\b|\bmst\b|\d+m\d/.test(t);      /* an isolator alone is the output switch */
     var rc = /rccb\s*[:-]?\s*(\d{2,3})\s*a(?![a-z])/.exec(t) || /(\d{2,3})\s*a\s*rccb/.exec(t), rest = t;
     if (rc) { set('rccb', rc[1]); rest = t.replace(rc[0], ' '); } else if (/\b(no|without) rccb\b/.test(t)) set('rccb', 'None');
     var amps = all(rest, /(?:^|[^\d.a-z])(\d{1,3})\s*a(?![a-z])/g);      /* "25A/32A" says two ratings: left for the person */
-    set('amp', one(amps));
-    if (/mcb\b|\bmst\b/.test(t) || !/isolator|mccb|change[\s-]*over/.test(t)) set('mcb', one(amps));   /* an isolator box's rating is not an MCB's */
+    set(dcIso ? 'oamp' : 'amp', one(amps));
+    if (/mcb\b|\bmst\b/.test(t)) set('mcb', one(amps));      /* a bare "32A" does not say the device is an MCB */
+    else if (/isolator/.test(t)) set('oiso', one(amps));
     set('poles', only({ DP: /\bdp\b/, TPN: /\btpn\b/, '4P': /\b4p\b|\b4[\s-]*pole\b/ }));
     set('rccbma', first(/(?:^|[^\d.])(30|100|300)\s*ma\b/));
     var spd = /type\s*1\s*\+\s*(type\s*)?2|\bt1\s*\+\s*t?2\b/.test(raw) ? 'Type 1+2' : /type[\s-]*2|\bt2\b/.test(raw) ? 'Type 2' : /\b(no|without) spd\b/.test(raw) ? 'None' : '';
@@ -204,11 +289,14 @@
   /* what the popup starts with: the stored values; a BOM without any gets what its text says */
   function initial(rec) {
     var stored = strings(rec && rec.attrs);
-    if (Object.keys(stored).length) return stored;
+    if (Object.keys(stored).length) return imply(stored, current);
     /* nothing stored yet: what the lines state (js/spec-derive.js), then what the name, specs and tags state */
     var out = root.SpecDerive && typeof DB === 'object' && DB ? strings(root.SpecDerive.derive(rec, DB)) : {}, text = parse(rec);
+    /* the lines know the side: the text does not put the same device or rating on the other one */
+    if (out.oprot && !out.prot && text.prot === out.oprot) { delete text.prot; delete text.amp; }
+    if (out.iacdev) { delete text.mcb; delete text.oiso; }
     Object.keys(text).forEach(function (k) { out[k] = text[k]; });
-    return out;
+    return imply(out, current);
   }
 
   /* ── details popup and print: the filled values of the shown fields, in section order ── */
@@ -218,7 +306,7 @@
   }
   /* missing: an empty important field is listed too */
   function summary(attrs, group, missing) {
-    var a = strings(attrs), list = fields(group), st = status(a, list), out = [];
+    var list = fields(group), a = imply(strings(attrs), list), st = status(a, list), out = [];
     bySection(list).forEach(function (f) {
       if (st[f.key] !== 'yes') return;
       var v = has(a, f.key) ? kept(f, a[f.key], a[f.key]) : '';
@@ -228,11 +316,24 @@
     return out;
   }
   function printList(attrs, group) { return summary(attrs, group).filter(function (x) { return x.print; }); }
+  /* the annexure: one block per section, the input side left and the output side right */
+  function printHtml(attrs, group) {
+    var list = printList(attrs, group);
+    return list.length ? '<div class="sub spec">' + SECTIONS.map(function (s) {
+      var part = list.filter(function (x) { return x.section === s; });
+      return part.length ? '<div class="sp sp-' + slug(s) + '"><b>' + s + '</b> ' + part.map(function (x) { return esc(x.label) + ': ' + esc(x.value); }).join(' \u00b7 ') + '</div>' : '';
+    }).join('') + '</div>' : '';
+  }
+  function slug(s) { return s.toLowerCase().replace(/ protection$/, '-prot').replace(/ .*/, ''); }
   function summaryHtml(attrs, group, missing) {
     var list = summary(attrs, group, missing);
+    var filled = function (s) { return list.some(function (x) { return x.section === s; }); };
+    /* one side without a value: its cell is still drawn, so the lines run across both columns */
+    var other = { Input: 'Output', Output: 'Input', 'Input protection': 'Output protection', 'Output protection': 'Input protection' };
     return list.length ? '<div class="ba-sum">' + SECTIONS.map(function (s) {
       var part = list.filter(function (x) { return x.section === s; });
-      return part.length ? '<div class="ba-grp" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div><dl class="ba-grid">' + part.map(function (x) {
+      if (!part.length && other[s] && filled(other[s])) return '<div class="ba-grp ba-s-' + slug(s) + '" aria-hidden="true"></div>';
+      return part.length ? '<div class="ba-grp ba-s-' + slug(s) + '" role="group" aria-label="' + s + '"><div class="ba-h">' + s + '</div><dl class="ba-grid">' + part.map(function (x) {
         return '<div class="ba-f"><dt>' + esc(x.label) + '</dt><dd' + (x.missing ? ' class="ba-miss"' : '') + '>' + esc(x.value) + '</dd></div>';
       }).join('') + '</dl></div>' : '';
     }).join('') + '</div>' : '';
@@ -273,7 +374,7 @@
       var part = list.filter(function (f) { return f.section === s; });
       if (!part.length) return '';
       var any = part.some(function (f) { return st[f.key] === 'yes'; });
-      return '<div class="ba-grp" id="bas-' + s + '" role="group" aria-label="' + s + '"' + (any ? '' : ' hidden') + '><div class="ba-h">' + s + '</div><div class="ba-grid">' + part.map(function (f) {
+      return '<div class="ba-grp ba-s-' + slug(s) + '" id="bas-' + slug(s) + '" role="group" aria-label="' + s + '"' + (any ? '' : ' hidden') + '><div class="ba-h">' + s + '</div><div class="ba-grid">' + part.map(function (f) {
         return '<div class="ba-f" id="baw-' + f.key + '"' + (st[f.key] === 'yes' ? '' : ' hidden') + '>' + control(f, state.vals[f.key] || '') + '</div>';
       }).join('') + '</div></div>';
     }).join('');
@@ -309,7 +410,7 @@
     state.list.forEach(function (f) { show('baw-' + f.key, st[f.key] === 'yes'); });
     SECTIONS.forEach(function (s) {
       var part = state.list.filter(function (f) { return f.section === s; });
-      if (part.length) show('bas-' + s, part.some(function (f) { return st[f.key] === 'yes'; }));
+      if (part.length) show('bas-' + slug(s), part.some(function (f) { return st[f.key] === 'yes'; }));
     });
   }
   function setGroup(group) {
@@ -341,7 +442,7 @@
     return { attrs: out, bad: bad };
   }
 
-  var api = { DEFAULTS: DEFAULTS, SECTIONS: SECTIONS, TYPES: TYPES, setDefs: setDefs, defs: defs, kind: kind, applies: applies, fields: fields, valid: valid,
+  var api = { DEFAULTS: DEFAULTS, SECTIONS: SECTIONS, TYPES: TYPES, sectionOf: sectionOf, upgrade: upgrade, printHtml: printHtml, setDefs: setDefs, defs: defs, kind: kind, applies: applies, fields: fields, valid: valid,
     clean: clean, parse: parse, initial: initial, summary: summary, printList: printList, summaryHtml: summaryHtml, html: html, changed: changed, setGroup: setGroup, read: read };
   root.BomAttrs = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

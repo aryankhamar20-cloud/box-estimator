@@ -1597,7 +1597,7 @@ function _headerActs(pg) {
     /* the gear lists only what belongs to the tab on screen (Brands tab: brands; BOM Manager tab: groups and templates); each kind stays reachable from its own tab */
     var kinds = [['brands', 'Brands'], ['products', 'Products'], ['prices', 'Prices'], ['boms', 'BOMs']].filter(function (k) { return k[0] === mTab; });
     var kit = mTab === 'kits';
-    return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? [['openBomGroupManager()','Manage groups']] : []).concat(canEdit()
+    return _tb('btn btn-primary', kit ? 'kitEdit(\'\')' : '', 'plus', kit ? 'New kit' : 'Add', kit ? '' : 'm-addbtn') + (kit ? '' : _qa((mTab === 'boms' ? (typeof BomLib !== 'undefined' && BomLib.canOpen() ? [['blOpen()','From past quotes']] : []).concat([['openBomGroupManager()','Manage groups']]) : []).concat(canEdit()
       ? kinds.map(function (k) { return ["exportMastersCSV('" + k[0] + "')", 'Export ' + k[1].toLowerCase() + ' (CSV)']; }).concat(kinds.reduce(function (a, k) { return a.concat([["importMastersCSV('" + k[0] + "')", 'Import ' + k[1].toLowerCase() + ' (CSV)'], ["downloadMastersTemplate('" + k[0] + "')", 'Sample file: ' + k[1] + ' (CSV)']]); }, [])) : [])));
   }
   if (pg === 'settings') return _qa([["var a=document.querySelector('#cnt details.adv');if(a){a.open=true;(document.getElementById('set-backup-h')||a).scrollIntoView();}",'Backup, export and import']], 0, '', 'Backup, export and import');
@@ -5831,8 +5831,7 @@ function annexSpecHtml(b){
   var t = gBom(String(b.tmplId)); if (!t) return '';
   var rows = function (list) { return (list || []).filter(function (i) { return i.pid; }).map(function (i) { return i.pid + '|' + (+i.qty || 0); }).sort().join(';'); };
   if (rows(b.items) !== rows(t.items)) return '';
-  var spec = BomAttrs.printList(t.attrs, t.cat);
-  return spec.length ? '<div class="sub spec">' + spec.map(function (x) { return esc(x.label) + ': ' + esc(x.value); }).join(' · ') + '</div>' : '';
+  return BomAttrs.printHtml(t.attrs, t.cat);
 }
 /* Annexure: the components of every box with quantity only (owner 2026-12-07: no rate / amount per component). The box price stays on its own line. */
 function detailHtml(boms, T, title){
@@ -6023,7 +6022,11 @@ function printCss(){
     '.annex-ttl{font-size:14px;font-weight:700;color:var(--d-brand);margin-bottom:2px}' +
     '.annex-sub{font-size:10.5px;color:var(--d-muted);margin-bottom:4px}' +
     '.boxhdr{margin-top:12px;font-size:11.5px;font-weight:700;padding:6px 9px;background:var(--d-brand-lt);border:1px solid var(--d-line);border-bottom:0;border-radius:6px 6px 0 0}' +
-    '.boxhdr .spec{font-weight:400}' +
+    '.boxhdr .spec{font-weight:400;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:3px}' +
+    '.boxhdr .sp{grid-column:1/-1}.boxhdr .sp b{font-weight:700}.boxhdr .sp-general{grid-row:1}' +
+    '.boxhdr .sp-earthing{grid-row:4}.boxhdr .sp-metering{grid-row:5}.boxhdr .sp-enclosure{grid-row:6}.boxhdr .sp-quality{grid-row:7}' +
+    '.boxhdr .sp-input,.boxhdr .sp-input-prot{grid-column:1}.boxhdr .sp-output,.boxhdr .sp-output-prot{grid-column:2}' +
+    '.boxhdr .sp-input,.boxhdr .sp-output{grid-row:2}.boxhdr .sp-input-prot,.boxhdr .sp-output-prot{grid-row:3}' +
     '.boxhdr+.items{margin-top:0;border-radius:0 0 6px 6px}' +
     'td,.pname,.ptxt,.kv span{overflow-wrap:anywhere}' +      /* a long name or note wraps instead of being cut */
     '.pbt{text-align:center;margin-bottom:14px}' +

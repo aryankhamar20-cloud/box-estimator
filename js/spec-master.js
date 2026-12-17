@@ -2,7 +2,7 @@
    The list is DB.specFields (kept in this browser) or the server's (js/srv-masters.js); an empty list means BomAttrs.DEFAULTS.
    Nothing is deleted: a field that is not wanted is hidden (active false) and the values on the BOMs are kept. */
 var SPEC_TYPES = [['number', 'Number'], ['choice', 'Choice'], ['multi', 'Multiple choice'], ['tick', 'Tick box'], ['text', 'Text']];
-var SPEC_SECTIONS = ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'];
+var SPEC_SECTIONS = ['General', 'Input', 'Input protection', 'Output', 'Output protection', 'Earthing and wiring', 'Metering and monitoring', 'Enclosure', 'Quality and compliance'];
 var SPEC_KINDS = [['all', 'All boxes'], ['dc', 'DC boxes'], ['ac', 'AC boxes']];
 var SPEC_MAX = 100;
 var specSearch = '', specBox = 'all';
@@ -13,14 +13,15 @@ function _specDefaults() {
   if (typeof BomAttrs === 'undefined') return [];
   if (Array.isArray(BomAttrs.DEFAULTS)) return BomAttrs.DEFAULTS;
   return (BomAttrs.FIELDS || []).map(function (f) {
-    return { key: f.key, label: f.label, type: f.values ? 'choice' : 'number', unit: String(f.unit || '').trim(), options: (f.values || []).slice(), applies: [f.g], section: 'Other', when: null, important: false, filter: false, print: true, active: true };
+    return { key: f.key, label: f.label, type: f.values ? 'choice' : 'number', unit: String(f.unit || '').trim(), options: (f.values || []).slice(), applies: [f.g], section: 'General', when: null, important: false, filter: false, print: true, active: true };
   });
 }
 function _specStored() { return Array.isArray(DB.specFields) && DB.specFields.length ? DB.specFields : null; }
-function specList() { return _specStored() || _specDefaults(); }
+function _specOwn() { var s = _specStored(); return s && typeof BomAttrs !== 'undefined' && BomAttrs.upgrade ? BomAttrs.upgrade(s) : s; }
+function specList() { return _specOwn() || _specDefaults(); }
 /* every screen reads the fields through BomAttrs: called after each load, company switch and save */
 function specApply() {
-  if (typeof BomAttrs !== 'undefined' && typeof BomAttrs.setDefs === 'function') BomAttrs.setDefs(_specStored());
+  if (typeof BomAttrs !== 'undefined' && typeof BomAttrs.setDefs === 'function') BomAttrs.setDefs(_specOwn());
   if (_specPop === 'list' && typeof document !== 'undefined') _specPaint();      /* reloaded while the popup is open */
 }
 /* '' or the sentence that says why the server cannot keep changes */
@@ -51,12 +52,18 @@ function _specInBox(f, box) {
   if (box === 'dc' || box === 'ac') return a.some(function (g) { return g !== 'dc' && g !== 'ac' && _specKindOf(g) === box; });
   return a.indexOf(_specKindOf(box)) >= 0;
 }
-function _specSection(f) { return SPEC_SECTIONS.indexOf(f.section) >= 0 ? f.section : 'Other'; }
+function _specSection(f) { return SPEC_SECTIONS.indexOf(f.section) >= 0 ? f.section : 'General'; }
 function _specTypeText(f) {
   var parts = [_specTypeName(f.type)];
   if (f.unit) parts.push(f.unit);
   if ((f.type === 'choice' || f.type === 'multi') && (f.options || []).length) parts.push(f.options.join(', '));
   return parts.join(' · ');
+}
+/* what the Type column shows: a long run of numbers as "1 to 48" (the search still reads every option) */
+function _specTypeShort(f) {
+  var o = f.options || [];
+  if (o.length < 6 || !o.every(function (v, i) { return /^\d+$/.test(v) && Number(v) === Number(o[0]) + i; })) return _specTypeText(f);
+  return _specTypeText({ type: f.type, unit: f.unit, options: [o[0] + ' to ' + o[o.length - 1]] });
 }
 /* the fields the popup shows now: box type and search, in the order they are kept */
 function _specVisible(list) {
@@ -85,12 +92,12 @@ function _specRowsHtml() {
     var rows = shown.filter(function (f) { return _specSection(f) === sec; });
     if (!rows.length) return '';
     return '<tr class="sm-sec"><th colspan="7" scope="colgroup">' + Safe.esc(sec) + '</th></tr>' + rows.map(function (f, i) {
-      var when = _specWhenText(f, list), type = _specTypeText(f), on = f.active !== false;
+      var when = _specWhenText(f, list), type = _specTypeShort(f), on = f.active !== false;
       var tag = specBox === 'all' && (f.applies || []).indexOf('all') < 0 ? '<span class="sm-tag">' + Safe.esc((f.applies || []).map(function (a) { return a === 'dc' ? 'DC' : a === 'ac' ? 'AC' : a; }).join(', ')) + '</span>' : '';
       return '<tr class="sm-row' + (on ? '' : ' sm-off') + '" data-key="' + Safe.attr(f.key) + '">' +
         '<td class="sm-nm"><span class="fw6">' + Safe.esc(f.label) + '</span>' + tag + (on ? '' : '<span class="badge badge-secondary">Hidden</span>') + '</td>' +
-        '<td class="sm-cut" title="' + Safe.attr(type) + '">' + Safe.esc(type) + '</td>' +
-        '<td class="sm-cut" title="' + Safe.attr(when) + '">' + Safe.esc(when) + '</td>' +
+        '<td class="sm-wr">' + Safe.esc(type) + '</td>' +
+        '<td class="sm-wr">' + Safe.esc(when) + '</td>' +
         tick(f, 'important', 'Important') + tick(f, 'filter', 'Filter') + tick(f, 'print', 'Print') +
         '<td class="sm-ac">' + (can ? btn(f, 'up', '↑', !!q || i === 0, 'Move up') + btn(f, 'down', '↓', !!q || i === rows.length - 1, 'Move down') +
           btn(f, 'edit', 'Edit', false, 'Edit') + btn(f, 'show', on ? 'Hide' : 'Show', false, on ? 'Hide' : 'Show') : '') + '</td></tr>';
@@ -105,7 +112,7 @@ function _specListHtml() {
     '<span class="sm-count" id="sm-count" role="status">' + Safe.esc(_specCountText()) + '</span>' +
     '<input id="sf-search" type="search" class="sm-search" aria-label="Search fields" placeholder="Search fields…" value="' + Safe.esc(specSearch) + '" oninput="specFilter(this.value)" autocomplete="off"></div>' +
     (lock ? '<div class="alert alert-info" role="status">' + Safe.esc(lock) + '</div>' : '') +
-    '<div class="sm-scroll"><table class="sm-table"><colgroup><col class="sm-c1"><col class="sm-c2"><col><col class="sm-ct"><col class="sm-ct"><col class="sm-ct"><col class="sm-ca"></colgroup><thead><tr>' +
+    '<div class="sm-scroll"><table class="sm-table"><colgroup><col class="sm-c1"><col><col class="sm-c3"><col class="sm-ct"><col class="sm-ct"><col class="sm-ct"><col class="sm-ca"></colgroup><thead><tr>' +
     '<th scope="col">Name</th><th scope="col">Type</th><th scope="col">Shows when</th><th scope="col" class="sm-tk">Important</th><th scope="col" class="sm-tk">Filter</th><th scope="col" class="sm-tk">Print</th><th scope="col"><span class="sr-only">Actions</span></th>' +
     '</tr></thead><tbody id="sf-body">' + _specRowsHtml() + '</tbody></table></div>';
 }
@@ -156,7 +163,7 @@ function _specView(view, title, body) {
 }
 function openBomMaster() {
   specSearch = ''; specBox = 'all';
-  openDlg('BOM Master', _specListHtml(), null, { width: '1100px' });
+  openDlg('BOM Master', _specListHtml(), null, { width: '1280px' });
   _specPop = 'list';
   var bx = document.querySelector('.mo-bx'); if (bx && bx.classList) bx.classList.add('sm-pop');
   _specHeadAdd(true);
@@ -235,6 +242,13 @@ function specWhenChanged() {
   var el = document.getElementById('sf-values-wrap'); if (!el) return;
   el.innerHTML = Safe.raw(_specWhenValues(_specFind(specList(), document.getElementById('sf-when').value), []));
 }
+/* "All boxes" and a single box type cannot both be ticked: the one just ticked wins */
+function specBoxTick(el) {
+  if (!el || !el.checked) return;
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="sf-box"]'), function (x) {
+    if (x !== el && (el.value === 'all' || x.value === 'all')) x.checked = false;
+  });
+}
 function specTypeChanged() {
   var t = document.getElementById('sf-type').value, o = document.getElementById('sf-options-wrap'), u = document.getElementById('sf-unit-wrap');
   if (o) o.style.display = t === 'choice' || t === 'multi' ? '' : 'none';
@@ -260,10 +274,10 @@ function _specDialog(key) {
       '<div><label class="form-label" for="sf-section">Section</label><select id="sf-section">' + SPEC_SECTIONS.map(function (s) { return opt(s, s, f.section === s); }).join('') + '</select></div>' +
       '<div><label class="form-label" for="sf-type">Type</label><select id="sf-type" onchange="specTypeChanged()">' + SPEC_TYPES.map(function (t) { return opt(t[0], t[1], f.type === t[0]); }).join('') + '</select></div>' +
       '<div id="sf-unit-wrap"' + (f.type === 'tick' ? ' style="display:none"' : '') + '><label class="form-label" for="sf-unit">Unit</label><input type="text" id="sf-unit" maxlength="12" value="' + Safe.esc(f.unit || '') + '" autocomplete="off"></div>' +
-      '<div id="sf-options-wrap" class="sm-full"' + (f.type === 'choice' || f.type === 'multi' ? '' : ' style="display:none"') + '><label class="form-label" for="sf-options">Options (one per line) *</label><textarea id="sf-options" rows="4">' + Safe.esc((f.options || []).join('\n')) + '</textarea></div>' +
-      '<div id="sf-boxes" class="sm-full" role="group" aria-label="Box types"><span class="form-label">Box types *</span>' + _specTicks('sf-box', boxes, f.applies || []) + '</div>' +
+      '<div id="sf-boxes" class="sm-full" role="group" aria-label="Box types" onchange="specBoxTick(event.target)"><span class="form-label">Box types *</span>' + _specTicks('sf-box', boxes, f.applies || []) + '</div>' +
+      '<div id="sf-options-wrap" class="sm-opts"' + (f.type === 'choice' || f.type === 'multi' ? '' : ' style="display:none"') + '><label class="form-label" for="sf-options">Options (one per line) *</label><textarea id="sf-options" rows="4">' + Safe.esc((f.options || []).join('\n')) + '</textarea></div>' +
       '<div><label class="form-label" for="sf-when">Show when</label><select id="sf-when" onchange="specWhenChanged()">' + opt('', 'Always', !f.when) + refs.map(function (x) { return opt(x.key, x.label + ' (' + _specBoxes(x) + ')', !!f.when && f.when.key === x.key); }).join('') + '</select></div>' +
-      '<div id="sf-values-wrap">' + _specWhenValues(f.when ? _specFind(list, f.when.key) : null, f.when ? (f.when.in || []) : []) + '</div>' +
+      '<div id="sf-values-wrap" class="sm-vals">' + _specWhenValues(f.when ? _specFind(list, f.when.key) : null, f.when ? (f.when.in || []) : []) + '</div>' +
       '<div class="sm-full" role="group" aria-label="Use"><span class="form-label">Use</span>' + _specTicks('sf-flag', [['important', 'Important'], ['filter', 'Show in filters'], ['print', 'Show on print']], ['important', 'filter', 'print'].filter(function (k) { return f[k]; })) + '</div>' +
     '</div>');
   var name = document.getElementById('sf-name'); if (name && name.focus) name.focus();

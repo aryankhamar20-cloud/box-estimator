@@ -17,9 +17,10 @@ function loadModule(E) { ['js/bom-image.js', 'js/bom-attrs.js'].forEach(function
 function rules() {
   [['DCDB', 'dc'], ['DC Combiner', 'dc'], ['SMB', 'dc'], ['ACDB 1Ph', 'ac'], ['AC Combiner', 'ac'], ['LT panel', 'ac'], ['AC Isolator', 'ac'], ['Custom', 'other'], ['', 'other']]
     .forEach(function (c) { assert.strictEqual(A.kind(c[0]), c[1], c[0]); });
-  assert.deepStrictEqual(A.fields('other').map(function (f) { return f.key; }), ['kw', 'ip', 'mat', 'encsize']);
-  assert.strictEqual(A.fields('dc').length, 27);
-  assert.strictEqual(A.fields('ac').length, 20);
+  assert.deepStrictEqual(A.fields('other').map(function (f) { return f.key; }), ['kw', 'ip', 'mat', 'encsize', 'mount', 'std', 'rtr', 'warranty']);
+  assert.strictEqual(A.fields('dc').length, 39);
+  assert.strictEqual(A.fields('ac').length, 43);
+  assert.ok(A.DEFAULTS.length <= 100);
   ['0', '-1', '10001', '1.234', 'abc', '1e3'].forEach(function (v) { assert.strictEqual(A.valid('kw', v), '', v); });
   assert.strictEqual(A.valid('kw', ' 5.50 '), '5.5');
   assert.strictEqual(A.valid('in', '49'), '');
