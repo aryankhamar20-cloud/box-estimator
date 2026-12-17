@@ -1208,7 +1208,8 @@ function _bomDetailsHtml(t) {
     return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
       (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
       '<td class="bs-br">' + (b ? Safe.esc(b.n) : '<span class="tx-R">missing brand</span>') + '</td>' +
-      '<td class="bs-qt">' + Safe.esc(it.qty) + ' <span class="tx-xs tx-m">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</span></td>' +
+      '<td class="bs-qt">' + Safe.esc(it.qty) + '</td>' +
+      '<td class="bs-um">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</td>' +
       '<td class="bs-rt mono">' + (rate ? '₹' + _fmtPrice(rate) + (src === 'fixed' ? ' <span class="badge badge-primary" title="Fixed template price: it ignores Product Manager">fixed</span>' : src === 'template' ? ' <span class="badge badge-secondary tx-cap" title="Product Manager has no price for this brand yet, so the older template price is used">template price</span>' : '') : '<span class="tx-R">No price</span>') + '</td>' +
       '<td class="bs-tt mono">' + (rate ? '₹' + _fmtPrice(rate * (+it.qty || 0)) : '—') + '</td></tr>';
   }).join('');
@@ -1216,8 +1217,8 @@ function _bomDetailsHtml(t) {
   var pic = _bomImagesOn() && t.img ? '<div class="bm-pop-img"><img src="' + Safe.attr(t.img) + '" alt="' + Safe.attr(t.n) + '" onerror="this.parentNode.remove()"></div>' : '';
   return '<div class="bm-pop">' + pic + '<div class="bm-pop-info"><div class="bm-pop-facts">' + Safe.raw(catTag(t.cat || '')).toString() + (t.specs ? '<span>' + Safe.esc(t.specs) + '</span>' : '') + tags + '</div>' +
     (typeof BomAttrs !== 'undefined' ? BomAttrs.summaryHtml(BomAttrs.initial(t), t.cat, true) : '') + '</div></div>' +
-    '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
-    '<tr class="bs-total"><td colspan="4">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
+    '<div class="bm-pop-lines"><table class="bom-sub"><thead class="bs-head"><tr><th scope="col" class="bs-h-it">Component</th><th scope="col" class="bs-h-br">Brand</th><th scope="col" class="bs-h-qt">Qty</th><th scope="col" class="bs-h-um">UOM</th><th scope="col" class="bs-h-rt">Rate</th><th scope="col" class="bs-h-tt">Amount</th></tr></thead><tbody>' + rows +
+    '<tr class="bs-total"><td colspan="5">' + Safe.esc(_bomTotalLabel(items)) + '</td><td class="mono">₹' + _fmtPrice(round2(cost)) + '</td></tr></tbody></table></div>';
 }
 function openBomDetails(id) {
   var t = gBom(id); if (!t) return;

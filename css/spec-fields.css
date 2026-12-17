@@ -91,3 +91,6 @@ div.ba-sum.ba-sum { gap: 0; }
 .sm-boxed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 36px; padding: 2px 10px; border: 1px solid var(--odoo-gray-400); border-radius: var(--odoo-radius); }
 .sm-boxed .sm-lbl { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; margin: 0; cursor: pointer; }
 #mo .sm-boxed input[type=checkbox] { width: 16px; min-width: 16px; height: 16px; margin: 0; }
+
+/* BOM details popup: unit of measure in its own column, beside the quantity */
+.mo-bx .bm-pop-lines table.bom-sub :is(th.bs-h-um, td.bs-um) { text-align: center; width: 90px; }
