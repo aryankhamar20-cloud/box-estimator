@@ -1,1 +1,19 @@
 /* minimal pass 2026-12-17: New quote */
+
+/* visually hidden, still read by screen readers and reachable by keyboard */
+#cnt .mq-sr { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important; }
+
+/* step 1: search, view and filters share the BOMs line when there are no kits */
+#cnt .s1-box > .s1-bom-head { flex-wrap: wrap !important; row-gap: 6px; }
+#cnt .s1-box > .s1-bom-head > .bf-tog { order: 0; margin-left: 0; }
+
+/* step 2: the open tab is the BOM name box */
+#cnt .bom-tabs .bom-tab input.bom-name-in { width: 240px; min-width: 200px; max-width: 280px; margin: 2px 0 2px 8px; font-weight: 500; }
+
+/* step 3: Charges & Tax beside Site & Terms (one under the other when there is no room) */
+#cnt .mq-s3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: stretch; }
+#cnt .mq-s3 > .o_card { margin: 0; min-width: 0; }
+#cnt .mq-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+#cnt .mq-terms > :first-child { grid-column: 1 / -1; }
+#cnt .mq-terms :is(.pick-sel, .pick-in) { width: 100%; }
+#cnt .mq-s3 #s3-site { width: 100%; max-width: none; }

@@ -2166,7 +2166,7 @@ function stepNav(n) {
 
 // STEP 1 — Template Selection
 
-var _cbOpen = true;      // the cost breakdown stays closed once the user closes it
+var _cbOpen = false;     // the cost breakdown starts closed and stays as the user leaves it
 function rBreak(rows) {
   if (!rows || !rows.length || !_userCan('view_cost')) return '';
   const cats = {};
@@ -4000,8 +4000,9 @@ function bomTabsHtml(){
     var cost=bomCostOf(b);
     var isAct=i===BLD.activeBom;
     return '<div class="bom-tab'+(isAct?' on':'')+'" role="presentation" data-bom-idx="'+i+'">'+
-      '<button type="button" class="bom-tab-btn" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
-        '<span class="bom-tab-name">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmtm(cost)+'</span>':'')+
+      (isAct?'<input class="bom-name-in" aria-label="BOM name" title="'+esc(b.name)+'" value="'+esc(b.name)+'" oninput="renameBOM('+i+',this.value);this.title=this.value">':'')+
+      '<button type="button" class="bom-tab-btn'+(isAct&&!_userCan('view_cost')?' mq-sr':'')+'" role="tab" aria-selected="'+(isAct?'true':'false')+'" tabindex="'+(isAct?'0':'-1')+'" onclick="switchBOM('+i+')">'+
+        '<span class="bom-tab-name'+(isAct?' mq-sr':'')+'">'+esc(b.name)+'</span>'+(_userCan('view_cost')?'<span class="mono bom-tab-cost">\u20b9'+fmtm(cost)+'</span>':'')+
       '</button>'+
       (BLD.boms.length>1?'<button type="button" class="bom-tab-x" aria-label="Remove BOM" title="Remove BOM" onclick="removeBOM('+i+')">'+svgIcon('x',14)+'</button>':'')+
     '</div>';
@@ -4286,8 +4287,8 @@ var _s1More={}, _s1ViewNow='';
 function s1View(){ if(!_s1ViewNow){ try{_s1ViewNow=localStorage.getItem('be_s1_view')||'card';}catch(e){_s1ViewNow='card';} } return _s1ViewNow==='list'?'list':'card'; }
 function s1SetView(v){ _s1ViewNow=v==='list'?'list':'card'; try{localStorage.setItem('be_s1_view',_s1ViewNow);}catch(e){} go('build'); }
 function s1More(k){ _s1More[k]=!_s1More[k]; go('build'); }
-/* Kits and BOMs on step 1 open and close; both start closed. Searching opens them. The state stays through redraws. */
-var _s1Open={kits:false,boms:false};
+/* Kits and BOMs on step 1 open and close; BOMs start open, kits closed. Searching opens them. The state stays through redraws. */
+var _s1Open={kits:false,boms:true};
 function s1Toggle(k){
   var b=document.querySelector('.s1-tog[data-k="'+k+'"]'), sec=document.querySelector('.s1-sec[data-sec="'+k+'"]'); if(!b||!sec) return;
   var open=sec.hidden; _s1Open[k]=open; sec.hidden=!open; b.setAttribute('aria-expanded',String(open));
@@ -4296,7 +4297,7 @@ function s1Toggle(k){
 /* the whole header line opens and closes its section, not only the title */
 if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('click',function(e){
   var t=e.target; if(!t||!t.closest) return;
-  if(t.closest('button, a, input, select, label')) return;
+  if(t.closest('button, a, input, select, label, .s1-search, .s1-views')) return;
   var kit=t.closest('.s1-kit'); if(kit&&!t.closest('.s1-kit-boms')&&typeof s1KitToggle==='function'){ s1KitToggle(kit.getAttribute('data-kit')); return; }
   var h=t.closest('.s1-bom-head, .s1-kit-head'); if(!h) return;
   var b=h.querySelector('.s1-tog'); if(b) s1Toggle(b.getAttribute('data-k'));
@@ -4322,16 +4323,16 @@ function rStep1(){
   var addedIds=BLD.boms.filter(function(b){return b.tmplId;}).map(function(b){return b.tmplId;});
 
   var _bomOpen=!!(_s1Open.boms||_tQ||_btag2||_bfOn||!DB.boms.length);
-  var tmplSBar='<div class="flex ic g2 mb2 wrap"><h3 class="sh-title">Select Templates</h3>'+
-    '<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
+  var kitsHtml=(typeof kitsStep1Html==='function')?kitsStep1Html():'';
+  var tools='<span class="s1-search">'+svgIcon('search',15)+'<input placeholder="Search BOMs or kits..." aria-label="Search templates" value="'+esc(_tQ?tmplSearch:'')+'" '+
     'id="tmpl-search" autocomplete="off" oninput="tmplSearch=this.value;_osbDefer(this,function(){go(\'build\')})" '+
     'onkeydown="if(event.key===\'Escape\'){tmplSearch=\'\';this.value=\'\';go(\'build\')}"></span>'+
     _s1ViewBtns()+
-    (_bf?BomFilters.buttonHtml(_bomOpen):'')+
-    '</div>';
+    (_bf?BomFilters.buttonHtml(_bomOpen):'');
+  var tmplSBar=kitsHtml?'<div class="flex ic g2 mb2 wrap">'+tools+'</div>':'';   // with kits the search serves both lists, so it stays above them
   var bomHead='<div class="flex ic g2 mb2 wrap s1-bom-head">'+_s1TogHtml('boms','BOMs',_bomOpen)+
     (_userCan('edit_masters')?'<button type="button" class="btn btn-secondary btn-sm" onclick="openBomBuilder(null)">'+svgIcon('plus',15)+'<span>New BOM</span></button>':'')+
-    '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span></div>';
+    '<span class="tx-xs tx-m">'+_boms.length+' BOM'+(_boms.length!==1?'s':'')+'</span>'+(kitsHtml?'':tools)+'</div>';
 
   var _vc=s1View()==='list'?' tc-list':'';
   var _few=!_s1More.boms&&!_tQ&&!_btag2&&!_bfOn&&_boms.length>S1_FEW[s1View()];    // two rows until "View more"
@@ -4413,7 +4414,7 @@ function rStep1(){
     '<div>'+
       custPickerHTML()+
       tmplSBar+
-      (typeof kitsStep1Html==='function'?kitsStep1Html():'')+
+      kitsHtml+
       '<div class="o_card s1-box mb3">'+bomHead+
       '<div class="s1-sec" data-sec="boms"'+(_bomOpen?'':' hidden')+'>'+cardsHtml+'</div></div>'+
     '</div>'+
@@ -4494,23 +4495,13 @@ function focusZeroRate() {
 function _bomStateBadge(miss, n) {
   return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">' + svgIcon('alert', 13) + ' ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">' + svgIcon('check', 13) + ' Ready</span>' : '');
 }
+/* name and description of a product, shown when the pointer rests on its field */
+function _prodTitle(p){ return p?p.n+(p.spec?' \u2014 '+p.spec:''):''; }
 function s2Row(id,label,cls,on,val){
   return '<div class="sum-row tx-sm'+(cls?' '+cls:'')+'" id="'+id+'"'+(on?'':' hidden')+'><span class="tx-m">'+label+'</span><span class="sum-v" id="'+id+'-v">'+val+'</span></div>';
 }
 function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
-  // If no BOMs yet, show quick-add UI
-  if(!BLD.boms||!BLD.boms.length){
-    return '<div class="o_view_nocontent o_view_nocontent_card">'+
-      '<div class="o_view_nocontent_title">No BOMs in this quote yet</div>'+
-      (DB.boms.some(function(t){return t._active!==false;})
-        ? '<div class="o_nocontent_help">Add a BOM in Step 1, or add an empty BOM.</div>'
-        : '<div class="o_nocontent_help">There are no BOMs yet. Add an empty BOM.</div>')+
-      '<div class="flex g2 jc mt3">'+
-        (DB.boms.some(function(t){return t._active!==false;})?'<button type="button" class="btn btn-secondary" onclick="BLD.step=1;go(\'build\')">'+svgIcon('arrowl',15)+' Select templates</button>':'')+
-        '<button type="button" onclick="addBOM()" class="btn btn-secondary">'+svgIcon('plus',15)+' Add empty BOM</button>'+
-      '</div>'+
-    '</div>';
-  }
+  if(!BLD.boms||!BLD.boms.length) return '';     // the section is not drawn until a BOM is in the quote (step 1 adds one)
   var ab=aB(), bom=activeBOM();
   var all=calcAllBoms()||{bomSummaries:[],totalCost:0,totalSell:0,unitCost:0,unitSell:0,fr:0,oth:0,gstAmt:0,final:0};
   // The editable table shows ONLY the active BOM (rows of other BOMs used to appear here and edits did nothing)
@@ -4542,8 +4533,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
-      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?prod.n:(r.pid||'Select product'))+'" onchange="this.title=this.options&&this.selectedIndex>=0?this.options[this.selectedIndex].text:\'\';onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+
-        '<div class="bom-spec" title="'+(prod?esc(prod.spec):'')+'">'+(prod?esc(prod.spec):'')+'</div></td>'+
+      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?_prodTitle(prod):(r.pid||'Select product'))+'" onchange="this.title=_prodTitle(gPr(this.value));onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select></td>'+
       '<td><select id="bbr'+Safe.num(r.id,0)+'" aria-label="Brand, row '+(i+1)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
       '<td><input type="number" class="bom-qty-in" aria-label="Quantity, row '+(i+1)+'" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
@@ -4605,7 +4595,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
         '<div class="bom-tabs" role="tablist" aria-label="Boxes in this quote">'+
           bomTabsHtml()+
         '</div>'+
-        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<input class="bom-name-in" aria-label="BOM name" value="'+esc(bom.name)+'" oninput="renameBOM(BLD.activeBom,this.value)">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">Qty</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch brand&hellip;</option>'+
+        '<div class="bom-toolbar">'+'<div class="bom-toolbar-left">'+'<span class="tx-xs tx-m no-wrap">'+(bom.items||[]).length+((bom.items||[]).length===1?' item':' items')+'</span>'+'<span id="s2-bom-state">'+_bomStateBadge(miss,(bom.items||[]).length)+'</span></div>'+'<div class="bom-toolbar-right">'+'<span class="form-label lbl-inline">Qty</span>'+'<div class="stepper">'+'<button type="button" aria-label="Decrease BOM quantity" onclick="setBomQty(BLD.activeBom,Math.max(1,(activeBOM().qty||1)-1))">&minus;</button>'+'<input type="number" id="s2-bom-qty" value="'+(Safe.num(bom.qty,1)||1)+'" min="1" aria-label="BOM quantity" onchange="setBomQty(BLD.activeBom,+this.value)">'+'<button type="button" aria-label="Increase BOM quantity" onclick="setBomQty(BLD.activeBom,(activeBOM().qty||1)+1)">+</button>'+'</div>'+(_userCan('view_cost')?'<span class="bom-mg"><span class="form-label lbl-inline">Margin %</span><input type="number" id="s2-bom-mk" min="0" max="100" step="0.01" value="'+Safe.num(_bm.v,0)+'" aria-label="Margin % of this BOM (applies to all its products)" title="Margin % on cost for every product of this BOM. Change one product in the table and this shows the average." onchange="setBomMarginAll(BLD.activeBom,this.value)"><span class="tx-xs tx-m no-wrap" id="s2-bom-mk-t">'+(_bm.mixed?'avg':'')+'</span></span>':'')+'<span class="bom-batch"><select id="bb-b" class="bom-batch-sel" aria-label="Batch brand"><option value="">Batch brand&hellip;</option>'+
           ab.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.n)+'</option>';}).join('')+'</select>'+'<button type="button" class="btn btn-secondary" onclick="batchBrand()">Apply</button></span>'+'<span class="bom-icos">'+(canTpl?'<button type="button" class="btn btn-secondary bom-ico" onclick="saveBomAsTemplate()" title="Save as template" aria-label="Save as template">'+svgIcon('save')+'</button>':'')+(_hasCostUI()?'<button type="button" class="btn btn-secondary bom-ico" onclick="refreshPrices()" title="Refresh prices: re-read rates from Product Manager (a saved quote keeps its frozen rates until you click this)" aria-label="Refresh prices">'+svgIcon('refresh')+'</button>':'')+(_userCan('view_cost')?'<button type="button" class="btn btn-secondary bom-ico" onclick="showBomBreakdownForQuote(BLD.activeBom)" title="Cost breakdown" aria-label="Cost breakdown">'+svgIcon('chart')+'</button>':'')+'<button type="button" class="btn btn-secondary btn-text-danger bom-ico" onclick="clearBom()" title="Clear all rows of this BOM" aria-label="Clear all rows of this BOM">'+svgIcon('trash')+'</button>'+'</span>'+'</div>'+'</div>'+((bom.items||[]).length>0?
           '<div class="tbl-x"><table class="bom-t" id="bom-table">'+
             '<thead><tr>'+
@@ -4765,7 +4755,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
             '<span class="form-label">Site Address</span>'+
             '<input id="s3-site" aria-label="Site address" maxlength="200" value="'+esc(BLD.site||'')+'" oninput="BLD.site=this.value">'+
           '</div>'+
-          '<div class="gr3 g3">'+
+          '<div class="mq-terms">'+
             '<div>'+
               '<span class="form-label">Payment Terms</span>'+
               pickBox('s3-terms',BLD.terms,termsList(),'BLD.terms=this.value','Payment terms')+
@@ -4810,8 +4800,7 @@ function rStep3(totalCost, totalSell, fr, oth, gstAmt, final) {
         '</table></div>'+
       '</div>'+
 
-      chargesCard+
-      customerCard+
+      '<div class="mq-s3">'+chargesCard+customerCard+'</div>'+
 
     '</div>'+
 
@@ -5049,7 +5038,8 @@ function _stepLabel(txt) {
 }
 function rBuild() {
   if (typeof SrvSales !== 'undefined' && SrvSales.on() && !_canViewCost()) SrvSales.schedulePreview();     // a role without cost gets the server's figure for every page of the wizard
-  var s=Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1))));   // BLD may come from a restored draft: the step is always a number 1-4
+  var hasBoms=!!(BLD.boms&&BLD.boms.length);
+  var s=hasBoms?Math.min(4,Math.max(1,Math.round(Safe.num(BLD.step,1)))):1;   // BLD may come from a restored draft: the step is always a number 1-4
   var all=calcAllBoms();
   var rows=(all.bomSummaries&&all.bomSummaries.length)?all.bomSummaries.flatMap(function(bs){return bs.rows||[];}):[];
   var cost=all.totalCost||0, sell=all.totalSell||0, fr=all.fr||0, oth=all.oth||0, gstAmt=all.gstAmt||0, final=all.final||0;
@@ -5060,14 +5050,14 @@ function rBuild() {
   if(rBuild.lastStep!==s){ rBuild.lastStep=s; setTimeout(function(){ _wzGo(s); },0); }
   setTimeout(_wzWatch,0);
   var hasItems=(BLD.boms||[]).some(function(b){return (b.items||[]).length>0;});
-  var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+(n>1?'<h2 class="wz-h"><span class="wz-n">'+n+'</span>'+esc(STEPS[n-1])+'</h2>':'')+html+'</section>';};
+  var sec=function(n,html){return '<section class="wz-sec" id="wz-'+n+'" data-wz="'+n+'" aria-label="'+esc(STEPS[n-1])+'">'+html+'</section>';};   // no heading: the step bar already names the sections
   return '<div class="o_form_statusbar wiz"><div class="wiz-hdr"><h2 class="wiz-ttl">New Quote — '+esc(STEPS[s-1])+'</h2></div>'+
     '<div class="o_statusbar_status wiz-steps" role="group" aria-label="Quote steps">'+
       STEPS.map(function(txt,i){return '<button type="button" class="o_arrow_button'+(s===i+1?' current':s>i+1?' done':'')+'"'+(s===i+1?' aria-current="step"':'')+' onclick="stepNav('+(i+1)+')"><span class="ws-txt">'+_stepLabel(txt)+'</span></button>';}).join('')+
     '</div></div>'+
     '<div id="wiz-body" class="wz-one">'+
       sec(1,rStep1())+
-      sec(2,rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth))+
+      (hasBoms?sec(2,rStep2(rows,miss,cost,sell,gstAmt,final,fr,oth)):'')+
       (hasItems?sec(3,rStep3(all.totalCost,all.totalSell,all.fr,all.oth,all.gstAmt,all.final))+sec(4,rStep4()):'')+
       '<div class="wz-more-w"><button type="button" class="wz-more" id="wz-more" data-n="2" onclick="_wzGo(+this.dataset.n)" hidden><span id="wz-more-t">Scroll down</span>'+svgIcon('down',16)+'</button></div>'+
     '</div>';
@@ -5101,8 +5091,7 @@ function _wzCue(c){
 }
 function _wzReview(){
   var el=document.getElementById('wz-4'); if(!el||!el.getAttribute||el.getAttribute('data-wz')!=='4') return;
-  var h=el.querySelector('.wz-h'), keep=h?h.outerHTML:'';
-  el.innerHTML=Safe.raw(keep+rStep4());
+  el.innerHTML=Safe.raw(rStep4());
 }
 function _wzWatch(){
   var c=document.getElementById('cnt'); if(!c||!c.addEventListener) return;

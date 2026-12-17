@@ -1792,7 +1792,7 @@ function kitsStep1Html() {
   var on = _kitsOn(), can = _userCan('edit_masters'), list = on ? _kitList(false) : [];
   var q = (typeof tmplSearch !== 'undefined' && tmplSearch) ? String(tmplSearch).trim() : '', related = [];
   if (q) { var found = SearchMatch.kits(q, list, DB); list = found.exact; related = found.related; }
-  if (!on || (!list.length && !related.length && (!can || q))) return '';
+  if (!on || (!list.length && !related.length)) return '';      // no kits: no box (New kit is in Kit Manager)
   var few = typeof s1View === 'function' ? S1_FEW[s1View()] : 6, shown = (!q && typeof _s1More !== 'undefined' && !_s1More.kits) ? list.slice(0, few) : list;
   var open = !!(q || (typeof _s1Open !== 'undefined' && _s1Open.kits));
   return '<div class="o_card s1-box mb3"><div class="flex ic g2 mb2 wrap s1-kit-head">' + (typeof _s1TogHtml === 'function' ? _s1TogHtml('kits', 'Kits', open) : '<h3 class="sh-title">Kits</h3>') +
