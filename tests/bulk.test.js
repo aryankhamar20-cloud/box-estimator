@@ -339,7 +339,7 @@ t('BOM Templates: tick boxes, select-all, Hide / Show (asks first) and Change gr
   assert.strictEqual((html.match(/class="form-check-input bulk-ck"/g) || []).length, 3, 'a tick box on every template row');
   assert.ok(/aria-label="Select all shown rows"/.test(html) && /Select Test Box One/.test(html));
   assert.ok(/Hidden/.test(html) && /m-off/.test(html), 'a hidden template is marked in the list');
-  assert.ok(/<td colspan="8"/.test(html), 'the lines of a template span the extra column');
+  assert.ok(!/colspan=|bom-lines/.test(html) && /aria-haspopup="dialog"/.test(html), 'no drop-down lines in the list: a BOM name opens the details popup');
   run("bomSearch = 'two'; bulkAll('boms', true)"); run("bomSearch = ''; bulkToggle('boms', 't1', true)");
   assert.deepStrictEqual(J("bulkCounts('boms')"), { sel: 2, shown: 2, hidden: 0 });
   var r = doAct('boms', 'active', '0');
