@@ -216,7 +216,9 @@ begin
   perform estimator_test.fails(format('update estimator.bom_templates set attrs = %L::jsonb where id = %s', '{"ip":["IP65"]}', t), '23514', null);
   perform estimator_test.fails(format('update estimator.bom_templates set attrs = %L::jsonb where id = %s', '{"ip":{"a":"b"}}', t), '23514', null);
   perform estimator_test.fails(format('update estimator.bom_templates set attrs = %L::jsonb where id = %s', '{"ip":null}', t), '23514', null);
-  perform estimator_test.fails(format('update estimator.bom_templates set attrs = jsonb_build_object(%L, repeat(%L, 2000)) where id = %s', 'ip', 'x', t), '23514', null);
+  perform estimator_test.fails(format('update estimator.bom_templates set attrs = jsonb_build_object(%L, repeat(%L, 4000)) where id = %s', 'ip', 'x', t), '23514', null);
+  -- up to 4000 bytes is taken (the limit of the specification fields, docs/SPEC_MASTER_CONTRACT.md)
+  perform estimator_test.eq(estimator_test.affected(format('update estimator.bom_templates set attrs = jsonb_build_object(%L, repeat(%L, 3900)) where id = %s', 'ip', 'x', t)), 1::bigint, '3900 characters fit');
   -- role user reads and changes nothing; the other company sees nothing
   perform estimator.save_bom_template(c1, t, (select updated_at from estimator.bom_templates where id = t), '{"name":"Attr tpl v2","attrs":{"ip":"IP66"}}'::jsonb, '[]'::jsonb);
   perform estimator_test.as_user(estimator_test.u('u1'));

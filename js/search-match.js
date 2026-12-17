@@ -77,12 +77,17 @@
   }
   var COMMON = ['kw', 'ip', 'mat'];
   var BY_KIND = { dc: ['in', 'out', 'vdc', 'prot', 'amp', 'dcspd'], ac: ['ph', 'mcb', 'poles', 'rccb', 'rccbma', 'acspd'], other: [] };
-  /* the filled fields that belong to the box's kind: a value left from another group is not read */
+  /* the field definitions (js/bom-attrs.js); without that script, the built-in keys above */
+  function definitions() { return root.BomAttrs || (typeof module !== 'undefined' && module.exports ? require('./bom-attrs.js') : null); }
+  /* the filled fields that belong to the box's group: a value left from another group, or of a hidden field, is not read */
   function attrsOf(t) {
-    var a = (t && t.attrs) || {}, out = {};
-    COMMON.concat(BY_KIND[boxKind(t && t.cat)]).forEach(function (k) { if (a[k] != null && a[k] !== '') out[k] = String(a[k]); });
+    var a = (t && t.attrs) || {}, out = {}, D = definitions();
+    var keys = D ? D.fields(t && t.cat).map(function (f) { return f.key; }) : COMMON.concat(BY_KIND[boxKind(t && t.cat)]);
+    keys.forEach(function (k) { if (a[k] != null && a[k] !== '') out[k] = String(a[k]); });
     return out;
   }
+  /* these keys have their own search words below; any other field marked as a filter adds its value */
+  var OWN = { 'in': 1, out: 1, vdc: 1, ph: 1, kw: 1, amp: 1, mcb: 1, rccb: 1, rccbma: 1, poles: 1, ip: 1, mat: 1, prot: 1, dcspd: 1, acspd: 1 };
   /* what the fields add to the search: words as staff type them, and the ratings that replace the ones read from the text */
   function said(a) {
     if (!Object.keys(a).length) return null;
@@ -102,6 +107,11 @@
     else if (a.poles) words.push(a.poles);
     ['ip', 'mat', 'prot'].forEach(function (k) { if (a[k]) words.push(a[k]); });
     ['dcspd', 'acspd'].forEach(function (k) { if (a[k] && a[k] !== 'None') words.push('SPD ' + a[k]); });
+    var D = definitions();
+    (D ? D.defs() : []).forEach(function (f) {
+      if (OWN[f.key] || !f.filter || !a[f.key]) return;
+      words.push(f.type === 'tick' ? f.label : a[f.key] + (f.unit ? ' ' + f.unit : ''));
+    });
     return { words: words, over: over, ip: a.ip ? norm(a.ip) : '' };
   }
   var IP_RE = /^ip\d\d$/;

@@ -1,7 +1,7 @@
 'use strict';
 /* bom-templates plugin: GET bom-templates . GET bom-templates/{id} . POST bom-templates . PUT bom-templates/{id} (lock, replaces the lines) . DELETE bom-templates/{id}.
  * Cover image (one per template, migration 20261216100000): GET bom-images . GET/POST/DELETE bom-templates/{id}/image. Per company: bucket.bomImages[id] = {mime, data: Buffer, v}.
- * Technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md): attrs = {key: text}, same whitelist as api/routes/masters.php; absent on PUT = unchanged.
+ * Technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md): attrs = {key: text}, same limits as api/routes/masters.php; absent on PUT = unchanged.
  * A server without that SQL is simulated with POST /api/_mock/fail {"path":"bom-images","status":400}.
  * Per company: bucket['bom-templates'] = [{id, code, name, group_id, specs, tags:[...], is_active, updated_at, items:[{id, line_no, product_id, brand_id, qty, note, rate_override, fixed_rate, markup_pct}]}].
  * Cost side of a line (rate_override, fixed_rate, markup_pct) is sent to and accepted from admin / manager only (save_bom_template() and bom_template_item_costs in db/migrations/20261016110000):
@@ -63,26 +63,18 @@ module.exports.register = function register(api) {
   });
 
   var HEAD_KEYS = ['expected_updated_at', 'code', 'name', 'group_id', 'specs', 'tags', 'is_active', 'items', 'attrs'];
-  var ATTR_CHOICES = {
-    ip: ['IP54', 'IP65', 'IP66', 'IP67'], mat: ['ABS', 'Polycarbonate', 'Metal'],
-    vdc: ['600', '1000', '1100', '1500'], prot: ['Fuse', 'DC MCB', 'DC Isolator'],
-    amp: ['10', '12', '15', '16', '20', '25', '30', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'],
-    dcspd: ['Type 2', 'Type 1+2', 'None'], ph: ['1', '3'],
-    mcb: ['16', '20', '25', '32', '40', '50', '63', '80', '100', '125'], poles: ['DP', 'TPN', '4P'],
-    rccb: ['25', '40', '63', '80', '100', 'None'], rccbma: ['30', '100', '300'], acspd: ['Type 2', 'Type 1+2', 'None']
-  };
+  /* the same generic limits as api/routes/masters.php: the field list is edited in BOM Master, so no whitelist here */
   function attrsOf(v) {
     if (Array.isArray(v) && !v.length) return {};                       /* PHP cannot tell [] from {} */
     if (!api.isObj(v)) throw bad('Technical fields must be an object', field('attrs', 'Not valid.'));
-    var out = {};
-    Object.keys(v).forEach(function (k) {
-      var x = v[k], ok = typeof x === 'string';
-      if (ok && k === 'kw') ok = /^(0|[1-9]\d{0,4})(\.\d{1,2})?$/.test(x) && Number(x) > 0 && Number(x) <= 10000;
-      else if (ok && (k === 'in' || k === 'out')) ok = /^([1-9]|[1-3]\d|4[0-8])$/.test(x);
-      else if (ok) ok = Object.prototype.hasOwnProperty.call(ATTR_CHOICES, k) && ATTR_CHOICES[k].indexOf(x) >= 0;
-      if (!ok) throw bad('Not a valid technical field: ' + String(k).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20), field('attrs', 'Not valid.'));
-      out[k] = x;
+    var keys = Object.keys(v), out = {};
+    if (keys.length > 60) throw bad('Too many technical fields (60 at most).', field('attrs', 'Not valid.'));
+    keys.forEach(function (k) {
+      var x = v[k];
+      if (!/^[a-z0-9_]{1,30}$/.test(k) || typeof x !== 'string' || !x.trim() || x.trim().length > 80) throw bad('Not a valid technical field: ' + String(k).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 30), field('attrs', 'Not valid.'));
+      out[k] = x.trim();
     });
+    if (JSON.stringify(out).length > 4000) throw bad('The technical details are too long together. Shorten the text fields.', field('attrs', 'Not valid.'));
     return out;
   }
   var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'rate_override', 'fixed_rate', 'markup_pct'];

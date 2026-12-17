@@ -32,7 +32,7 @@ L.startMock().then(function (M) {
     assert.strictEqual(r.status, 200, r.text);
     assert.deepStrictEqual((await req('GET', 'bom-templates/1')).body.attrs, all, 'PUT without the key keeps them');
 
-    var bad = [{ colour: 'red' }, { ip: 'IP20' }, { ip: '' }, { ip: null }, { amp: 32 }, { in: '0' }, { in: '49' }, { kw: '0' }, { kw: '10000.01' }, { kw: '1.234' }, { kw: '05' }, { toString: 'x' }, ['IP65'], 'IP65', null];
+    var bad = [{ 'Bad Key': 'x' }, { ip: '' }, { ip: null }, { amp: 32 }, { a23456789012345678901234567890x: 'long key' }, { note: new Array(82).join('x') }, ['IP65'], 'IP65', null];
     for (var i = 0; i < bad.length; i++) {
       var x = await req('POST', 'bom-templates', { name: 'Bad one', items: [], attrs: bad[i] });
       assert.strictEqual(x.status, 400, 'refused: ' + JSON.stringify(bad[i]) + ' got ' + x.status);

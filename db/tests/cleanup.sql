@@ -51,6 +51,9 @@ begin
     delete from estimator.user_companies where company_id = c.id;
     delete from estimator.company_cost_settings where company_id = c.id;
     delete from estimator.company_settings where company_id = c.id;
+    if to_regclass('estimator.spec_config') is not null then
+      delete from estimator.spec_config where company_id = c.id;
+    end if;
     delete from estimator.audit_log where company_id = c.id;      -- last: the deletes above wrote audit rows themselves
     delete from estimator.companies where id = c.id;
   end loop;

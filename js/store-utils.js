@@ -888,6 +888,12 @@
       }
       return { v: out };
     },
+    /* the technical fields of a BOM (docs/SPEC_MASTER_CONTRACT.md): texts only; a restore must keep them */
+    attrs: function (v) {
+      var out = {};
+      if (isObj(v)) Object.keys(v).slice(0, 60).forEach(function (k) { if (/^[a-z0-9_]{1,30}$/.test(k) && typeof v[k] === 'string' && v[k]) out[k] = v[k].slice(0, 80); });
+      return { v: out };
+    },
     items: function (v) {
       if (!Array.isArray(v) || v.length > 2000) return null;
       var out = [];
@@ -916,7 +922,7 @@
   var SCHEMAS = {
     brands: { label: 'brand', fields: { id: ['id', 1], n: ['str', 1, { max: 120 }], cat: ['str', 0, { max: 40 }], on: ['flag'], note: ['str', 0, { max: 300 }], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     products: { label: 'product', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], spec: ['str', 0, { max: 300 }], size: ['str', 0, { max: 100 }], unit: ['str', 0, { max: 20 }], on: ['flag'], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
-    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], img: ['any'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
+    boms: { label: 'BOM template', fields: { id: ['id', 1], n: ['str', 1, { max: 160 }], cat: ['str', 0, { max: 80 }], specs: ['str', 0, { max: 300 }], tags: ['strs'], in: ['num'], out: ['num'], custom: ['any'], img: ['any'], attrs: ['attrs'], items: ['items', 1], updatedAt: ['str', 0, { max: 40 }] }, unique: true },
     pricelists: { label: 'pricelist', fields: { id: ['id', 1], name: ['str', 1, { max: 160 }], type: ['str'], cat: ['str'], brand: ['str'], validFrom: ['str', 0, { max: 40 }], validTo: ['str', 0, { max: 40 }], notes: ['str'], created: ['str', 0, { max: 40 }], status: ['str', 0, { max: 20 }], prices: ['priceMap', 1], priceCount: ['num'], assignedTo: ['any'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'pricelists' },
     customers: { label: 'customer', keep: true, fields: { id: ['id', 1], name: ['str', 1, { max: 200 }], firm: ['str'], phone: ['str'], email: ['str'], gstin: ['str'], pan: ['str'], type: ['str'], notes: ['str'], documents: ['arr'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'customers' },
     quotes: { label: 'quote', keep: true, fields: { id: ['id', 1], qno: ['str'], customer: ['str'], customerId: ['any'], status: ['str'], boms: ['arr'], items: ['arr'], final: ['num'], updatedAt: ['str', 0, { max: 40 }] }, remap: 'quotes' },
@@ -944,6 +950,24 @@
     else if (extras.length) warnings.push(path + ': ignored unknown field' + (extras.length > 1 ? 's' : '') + ' ' + extras.slice(0, 4).join(', ') + (extras.length > 4 ? '...' : ''));
     return bad ? null : out;
   }
+
+  /* the BOM specification fields of a stored blob or backup (docs/SPEC_MASTER_CONTRACT.md): entries that are not a field are left out */
+  U.cleanSpecFields = function (list) {
+    if (!Array.isArray(list)) return [];
+    var KEY = /^[a-z0-9_]{1,30}$/, seen = Object.create(null), out = [];
+    function obj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    function s(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
+    function strs(v, n) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 60).map(function (x) { return x.slice(0, n); }) : []; }
+    list.slice(0, 100).forEach(function (f) {
+      if (!obj(f) || typeof f.key !== 'string' || !KEY.test(f.key) || seen[f.key] || ['number', 'choice', 'multi', 'tick', 'text'].indexOf(f.type) < 0) return;
+      seen[f.key] = 1;
+      var w = obj(f.when) && typeof f.when.key === 'string' && KEY.test(f.when.key) ? { key: f.when.key, in: strs(f.when.in, 80) } : null;
+      out.push({ key: f.key, label: s(f.label, 60) || f.key, type: f.type, unit: s(f.unit, 12), options: strs(f.options, 80), applies: strs(f.applies, 120),
+        section: ['General', 'Input', 'Output', 'Protection', 'SPD', 'Enclosure', 'Other'].indexOf(f.section) >= 0 ? f.section : 'Other', when: w,
+        important: f.important === true, filter: f.filter === true, print: f.print === true, active: f.active !== false });
+    });
+    return out;
+  };
 
   /*
    * validateBackup(textOrObject, opts)
@@ -1058,6 +1082,7 @@
       if (!r) { errors.push(name + ': expected a list of text'); db[name] = []; return; }
       db[name] = r.v.filter(function (s, i, a) { return s.trim() && a.indexOf(s) === i; });
     });
+    if (Array.isArray(src.specFields)) db.specFields = U.cleanSpecFields(src.specFields);
     // counters (quote number sequences; an old 'invoice' counter in a backup is ignored): whitelisted shape, whole numbers only; they must survive a restore
     if (isObj(src.counters)) {
       var cnt = {}, cn;
@@ -1083,7 +1108,7 @@
       db.counters = cnt;
     }
     // unknown top-level keys
-    var known = { brands: 1, products: 1, boms: 1, prices: 1, product_cats: 1, bomGroups: 1, units: 1, pricelists: 1, customers: 1, quotes: 1, invoices: 1, purchases: 1, activity: 1, counters: 1, customBoms: 1, brands_custom: 1, co: 1, version: 1, exportedAt: 1, _v: 1, _savedAt: 1 };
+    var known = { brands: 1, products: 1, boms: 1, prices: 1, product_cats: 1, bomGroups: 1, units: 1, pricelists: 1, customers: 1, quotes: 1, invoices: 1, purchases: 1, activity: 1, counters: 1, customBoms: 1, brands_custom: 1, specFields: 1, co: 1, version: 1, exportedAt: 1, _v: 1, _savedAt: 1 };
     if (src === obj) {
       var unk = Object.keys(obj).filter(function (k) { return !known[k]; });
       if (unk.length) warnings.push('Ignored unknown top-level field(s): ' + unk.slice(0, 5).join(', '));

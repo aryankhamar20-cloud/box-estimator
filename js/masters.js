@@ -537,7 +537,7 @@ function refreshMAdd() {
 
 function rMasters() {
   var k = mTab || 'brands';
-  if (k === 'price') k = 'brands';                          // Price Manager moved to Product Manager
+  if (k === 'price' || k === 'specs') mTab = k = 'brands';  // moved: Price Manager to Product Manager, Specifications to BOM Manager > BOM Master
   var content = k === 'cats' ? rMCats() : k === 'units' ? rMUnits() : k === 'products' ? rMProds() : k === 'boms' ? rMBoms() : rMBrands();
   /* BOM Manager have their own menu entry: that view carries no Master Table tabs */
   if (k === 'boms') return '<div id="mpanel">' + content + '</div>' + lhTools('<span id="px-save" role="status" class="tx-xs tx-m"></span>');
@@ -713,7 +713,7 @@ function mFilterInput(which, val) {
   if (which === 'kit') { kitFilter(val); return; }
   if (which === 'brand') { brandSearch = val; _timer('mb', function () { var r = _brandRows(), b = document.getElementById('mb-body'), c = document.getElementById('br-count'); if (b) b.innerHTML = Safe.esc(r.html); _mEmptyPaint('mb', r); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mbrands'); }); }
   else if (which === 'prod') { prodSearch = val; prodLimit = PROD_PAGE; _timer('mp', function () { var r = _prodRows(), b = document.getElementById('mp-body'), c = document.getElementById('pr-count'); if (b) b.innerHTML = Safe.esc(r.html); _mEmptyPaint('mp', r); if (c) c.textContent = r.count + ' shown'; if (typeof bulkSync === 'function') bulkSync('mprods'); }); }
-  else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); if (typeof bulkSync === 'function') bulkSync('boms'); }); }
+  else if (which === 'bom') { bomSearch = val; _timer('mbm', function () { var l = document.getElementById('bom-list'); if (l) l.innerHTML = _bomListHtml(); var c = document.getElementById('bom-count'); if (c) c.textContent = _bomCountText(_bomFiltered().length); if (typeof bulkSync === 'function') bulkSync('boms'); }); }
 }
 function mClearFilters(which) { if (which === 'brand') { brandCatFilter = ''; brandNoPrice = false; } else { prodCatFilter = ''; prodNoPrice = false; prodLimit = PROD_PAGE; } go('masters'); }
 function mClearAll(which) { if (which === 'brand') brandSearch = ''; else prodSearch = ''; mClearFilters(which); }          // search and filters
@@ -1036,6 +1036,50 @@ function delProd(id) { if (!_need('delete_masters')) return;
 
 /* ── BOM templates list ─────────────────────────────────────────── */
 var bomNoPrice = false;
+/* the field filters of the list, one string 'field=value|field=value' (chips and favorites keep it as they do the tags) */
+var _bomAttrFilter = '';
+var _BOM_FLT_ORDER = ['ph', 'vdc', 'in', 'out', 'prot', 'ip', 'kw'];
+function _bomFltDefs() {
+  if (typeof BomAttrs === 'undefined') return [];
+  var at = function (f) { var i = _BOM_FLT_ORDER.indexOf(f.key); return i < 0 ? _BOM_FLT_ORDER.length : i; };
+  return BomAttrs.defs().filter(function (f) { return f.active && f.filter; }).sort(function (a, b) { return at(a) - at(b); });
+}
+/* what one BOM says: its group, hidden or not, and each field of its box kind: filled, else what its lines and text state */
+function _bomVals(t) {
+  var out = { cat: t.cat ? [String(t.cat)] : [], hidden: t._active === false ? ['yes'] : [] };
+  if (typeof BomAttrs === 'undefined') return out;
+  var a = Object.assign({}, BomAttrs.initial({ n: t.n, cat: t.cat, specs: t.specs, tags: t.tags, items: t.items }), t.attrs || {});
+  var own = BomAttrs.kind(t.cat) === 'other' ? null : BomAttrs.fields(t.cat).map(function (f) { return f.key; });
+  _bomFltDefs().forEach(function (f) {
+    var v = own && own.indexOf(f.key) < 0 ? '' : String(a[f.key] || '').trim();
+    out[f.key] = !v ? [] : f.type === 'multi' ? v.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [v];
+  });
+  /* '|' separates the ticked filters in one string (_fl): a value that holds one travels as a private character */
+  Object.keys(out).forEach(function (k) { out[k] = out[k].map(function (x) { return x.replace(/\|/g, '\uE000'); }); });
+  return out;
+}
+function _bomFltSel() {
+  var sel = {};
+  if (DB.boms.length) {                             /* a field that was hidden or left the filters takes its ticks with it */
+    var live = _bomFltDefs().map(function (f) { return f.key; }).concat('cat', 'hidden');
+    _bomAttrFilter = _fl(_bomAttrFilter).filter(function (x) { return live.indexOf(x.slice(0, x.indexOf('='))) >= 0; }).join('|');
+  }
+  _fl(_bomAttrFilter).forEach(function (x) { var i = x.indexOf('='); if (i > 0) (sel[x.slice(0, i)] || (sel[x.slice(0, i)] = [])).push(x.slice(i + 1)); });
+  return sel;
+}
+function _bomFltText(key, v, f) {
+  v = String(v).replace(/\uE000/g, '|');
+  if (key === 'hidden') return 'Hidden';
+  if (!f) return v;
+  if (f.type === 'tick') return f.label;
+  if (key === 'ph') return v + ' Phase';
+  if (key === 'in' || key === 'out') return v + (key === 'in' ? ' In' : ' Out');
+  return v + (f.unit && v !== 'None' ? ' ' + f.unit : '');
+}
+function _bomFltLabel(code) {
+  var i = String(code).indexOf('='), key = String(code).slice(0, i);
+  return _bomFltText(key, String(code).slice(i + 1), _bomFltDefs().filter(function (f) { return f.key === key; })[0]);
+}
 /* lines of a template that have no price (never counted for a role that does not see rates) */
 function _tmplUnpriced(t) {
   if (typeof _ratesHidden === 'function' && _ratesHidden()) return 0;
@@ -1043,40 +1087,81 @@ function _tmplUnpriced(t) {
 }
 /* the BOMs of the list: { exact: what the search and filters match (the bulk bar works on these), related: shown under "Related" } */
 function _bomSearched() {
-  var tg = _q(_bomTagFilter);
+  var tg = _q(_bomTagFilter), sel = _bomFltSel(), keys = Object.keys(sel);
   var pool = DB.boms.filter(function (t) {
     if (bomNoPrice && !_tmplUnpriced(t)) return false;
     if (tg && !(t.tags && t.tags.some(function (x) { return _fl(_bomTagFilter).some(function (g) { return _q(x).indexOf(_q(g)) >= 0; }); }))) return false;
+    if (keys.length) {                              /* any of the ticked values inside a group, every ticked group */
+      var v = _bomVals(t);
+      return keys.every(function (k) { return sel[k].some(function (x) { return (v[k] || []).indexOf(x) >= 0; }); });
+    }
     return true;
   });
   return bomSearch.trim() ? SearchMatch.boms(bomSearch, pool, DB) : { exact: pool, related: [] };
 }
 function _bomFiltered() { return _bomSearched().exact; }
-function _bomTagsHtml() {
-  var all = []; DB.boms.forEach(function (t) { (t.tags || []).forEach(function (tg) { if (all.indexOf(tg) < 0) all.push(tg); }); });
-  if (!all.length) return '';
-  var cur = _fl(_bomTagFilter).length;
-  return '<span class="tx-xs tx-m fw6" style="white-space:nowrap">Tags:</span>' + all.map(function (tg) {
-    var on = _fhas(_bomTagFilter, tg);
-    return '<button type="button" class="btn btn-secondary btn-sm bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-tag="' + Safe.esc(tg) + '" onclick="bomTagSet(this.dataset.tag)">' + Safe.esc(tg) + '</button>';
-  }).join('') + (cur ? '<button type="button" class="btn btn-secondary btn-sm" data-tag="" onclick="bomTagSet(this.dataset.tag)">Clear</button>' : '');
+/* the tags as single words (imported tags are often one long string), without the words a group of the panel already offers */
+function _bomTagWords(vals, groups) {
+  var carriers = new Map(), skip = {};
+  DB.boms.forEach(function (t, i) {
+    String(t.cat || '').toLowerCase().split(/\s+/).forEach(function (w) { skip[w] = 1; });
+    (t.tags || []).forEach(function (tg) {
+      String(tg).toLowerCase().split(/[\s,;|]+/).forEach(function (w) { if (w) (carriers.get(w) || carriers.set(w, []).get(w)).push(i); });
+    });
+  });
+  groups.forEach(function (g) { g.options.forEach(function (o) { skip[String(o.v).toLowerCase()] = 1; skip[o.label.toLowerCase()] = 1; }); });
+  delete skip.yes;
+  var words = [];
+  carriers.forEach(function (at, w) {
+    if (skip[w] || (vals.length > 1 && new Set(at).size === vals.length)) return;      /* a word every BOM carries ("solar") narrows nothing */
+    var said = typeof BomAttrs === 'undefined' ? {} : BomAttrs.parse({ n: w });      /* "600v", "fst", "1ph": offered by a group for every BOM that has the word */
+    if (Object.keys(said).some(function (k) { return at.every(function (i) { return (vals[i][k] || []).indexOf(said[k]) >= 0; }); })) return;
+    words.push(w);
+  });
+  return words.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
 }
-function bomClearAll() { bomSearch = ''; _bomTagFilter = ''; bomNoPrice = false; go('masters'); }
+/* the Filters column: one labelled row per group (box type, then the fields marked as a filter), the tags last */
+function _bomFltHtml() {
+  var vals = DB.boms.map(_bomVals), sel = _bomFltSel();
+  var groups = [{ key: 'cat', title: 'Box type' }].concat(_bomFltDefs().map(function (f) { return { key: f.key, title: f.label, f: f }; }), [{ key: 'hidden', title: 'Status' }]).map(function (g) {
+    var found = (sel[g.key] || []).slice();
+    vals.forEach(function (v) { (v[g.key] || []).forEach(function (x) { if (found.indexOf(x) < 0) found.push(x); }); });
+    var opts = g.f && g.f.type !== 'number' ? g.f.options : [];
+    found.sort(function (a, b) { return opts.indexOf(a) - opts.indexOf(b) || a.localeCompare(b, undefined, { numeric: true }); });
+    g.options = found.map(function (v) { return { v: v, label: _bomFltText(g.key, v, g.f) }; });
+    return g;
+  }).filter(function (g) { return g.options.length; });
+  var chip = function (on, data, code, label) {
+    return '<button type="button" class="btn btn-secondary btn-sm bm-tagbtn' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" ' + data + ' title="' + Safe.attr(label) + '" onclick="' + code + '">' + Safe.esc(label) + '</button>';
+  };
+  var row = function (title, chips) { return '<div class="bm-fg" role="group" aria-label="' + Safe.attr(title) + '"><div class="bm-fl">' + Safe.esc(title) + '</div><div class="bm-fo">' + chips + '</div></div>'; };
+  var html = groups.map(function (g) {
+    return row(g.title, g.options.map(function (o) {
+      return chip((sel[g.key] || []).indexOf(o.v) >= 0, 'data-f="' + Safe.attr(g.key + '=' + o.v) + '"', 'bomFltSet(this.dataset.f)', o.label);
+    }).join(''));
+  }).join('');
+  var words = _bomTagWords(vals, groups);
+  _fl(_bomTagFilter).forEach(function (w) { if (words.indexOf(w.toLowerCase()) < 0) words.push(w); });
+  if (words.length) html += row('Tags', words.map(function (w) { return chip(_fhas(_bomTagFilter, w), 'data-tag="' + Safe.attr(w) + '"', 'bomTagSet(this.dataset.tag)', w); }).join(''));
+  return html ? '<div id="bom-flt">' + html + '</div>' : '';
+}
+function bomClearAll() { bomSearch = ''; _bomTagFilter = ''; _bomAttrFilter = ''; bomNoPrice = false; go('masters'); }
+function bomFltSet(code) { _bomAttrFilter = _ftog(_bomAttrFilter, code, ''); go('masters'); }
 function bomTagSet(tg) {
   _bomTagFilter = tg ? _ftog(_bomTagFilter, tg, '') : '';
   go('masters');                    // the list, the tags and the Filter count in the title line
 }
-/* "From past quotes" and "Kits": one line, on the same row as the template count (they used to take two rows of their own) */
-function _bomEntryRow() {
-  var h = (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '');
-  return h ? '<div class="flex ic g2">' + h + '</div>' : '';
+/* the count, "From past quotes" and "Kits" sit in the title line (no row of their own above the table) */
+function _bomCountText(n) { return n + (n !== DB.boms.length ? ' of ' + DB.boms.length : '') + (n === 1 ? ' BOM' : ' BOMs'); }
+function _bomHeadHtml() {
+  return '<div class="bm-head"><span class="tx-sm tx-m" id="bom-count" role="status">' + _bomCountText(_bomFiltered().length) + '</span>' +
+    (typeof BomLib !== 'undefined' ? BomLib.button() : '') + (typeof specButtonHtml === 'function' ? specButtonHtml() : '') + (typeof kitsButtonHtml === 'function' ? kitsButtonHtml() : '') + '</div>';
 }
 function _bomListHtml() {
   var found = _bomSearched(), list = found.exact, rows = list.concat(found.related);
   var cols = typeof bulkOn === 'function' && bulkOn('boms') ? 7 : 6;
-  if (!rows.length) return '<div class="flex ic jb mb2 wrap g2"><span></span>' + _bomEntryRow() + '</div><div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
-  return '<div class="flex ic jb mb2 wrap g2"><div class="tx-sm tx-m">' + list.length + (list.length !== DB.boms.length ? ' of ' + DB.boms.length : '') + (list.length === 1 ? ' BOM' : ' BOMs') + '</div>' + _bomEntryRow() + '</div>' +
-    '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
+  if (!rows.length) return '<div class="empty o_card"><div class="fw6">' + (DB.boms.length ? 'No matching BOMs' : 'No BOMs yet') + '</div>' + (DB.boms.length ? '<div class="empty-sub">Try a different search, or clear the filters.</div><button class="btn btn-secondary mt3" onclick="bomClearAll()">Clear filters</button>' : (typeof _userCan !== 'function' || _userCan('edit_masters') ? '<div class="empty-sub">Add the first BOM.</div><button type="button" class="btn btn-secondary mt3" onclick="openBomBuilder(null)">' + _ico('plus') + 'New BOM</button>' : '')) + '</div>';
+  return '<div class="o_card o_card_flush" style="overflow:hidden"><table class="o_list_table cards m-boms"><thead><tr>' + (typeof bulkHead === 'function' ? bulkHead('boms') : '') + '<th scope="col" style="min-width:180px">BOM name</th><th scope="col" style="width:100px">Group</th><th scope="col" style="min-width:150px">Specs</th><th scope="col" style="width:52px;text-align:center">Items</th><th scope="col" style="width:100px;text-align:right">Cost ₹</th><th scope="col" style="width:230px"><span class="sr-only">Actions</span></th></tr></thead><tbody class="hov" id="bom-tmpl-tbody">' +
     (list.length ? '' : '<tr class="bm-rel-row"><td colspan="' + cols + '">No matching BOMs</td></tr>') +
     rows.map(function (t, ti) {
       var rel = ti >= list.length;                  /* a related row has no tick box: a bulk action never reaches beyond the matches */
@@ -1107,10 +1192,10 @@ function _bomTotalLabel(items) {
 }
 function rMBoms() {
   if (typeof BomLib !== 'undefined' && BomLib.isOpen()) return BomLib.page();           /* "From past quotes" (js/bom-library.js) */
-  var tags = _bomTagsHtml();
+  var flt = _bomFltHtml();
   return lhTools('<input id="bom-search" class="lh-search" aria-label="Search BOMs" placeholder="Search BOMs…" value="' + Safe.esc(bomSearch) + '" oninput="mFilterInput(\'bom\',this.value)" autocomplete="off">' +
-      (tags ? lhFilter(_bomTagFilter ? 1 : 0, '<div class="flex ic g1 wrap" id="bom-tags">' + tags + '</div>', "bomTagSet('')") : '') +
-      lhWarn([{ label: 'BOMs with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }])) +
+      (flt ? lhFilter(_fl(_bomAttrFilter).length + _fl(_bomTagFilter).length, flt, 'bomClearAll()') : '') +
+      lhWarn([{ label: 'BOMs with a line without a price', n: DB.boms.filter(_tmplUnpriced).length, on: bomNoPrice, code: "mToggleNoPrice('bom')" }]) + _bomHeadHtml()) +
     (typeof bulkHost === 'function' ? bulkHost('boms') : '') +
     '<div id="bom-list">' + _bomListHtml() + '</div>';
 }
@@ -1206,9 +1291,13 @@ function bomGroupRename(el) { if (!_need('edit_masters')) return;
   if (DB.bomGroups.some(function (x, j) { return j !== i && x.toLowerCase() === n.toLowerCase(); })) { toast('Group ' + SU.qt(n) + ' already exists.', 'warning'); el.value = old; _groupState('Not saved'); return; }
   if (typeof Similar !== 'undefined' && Similar.blocks('group', n, { orig: old })) { el.value = old; _groupState('Not saved'); return; }
   _groupState('Saving…');
-  if (_srv()) { MastersSrv.renameListItem('group', old, n, el).then(function (ok) { if (ok) { openBomGroupManager(); if (PAGE === 'masters') go('masters'); } _groupState(ok ? 'Saved' : 'Not saved'); }); return; }
+  /* specification fields that are only for this group follow its new name (js/spec-master.js keeps the list) */
+  var specs = Array.isArray(DB.specFields) && DB.specFields.some(function (f) { return (f.applies || []).indexOf(old) >= 0; }) ? DB.specFields : null;
+  var renamed = specs && specs.map(function (f) { return Object.assign({}, f, { applies: (f.applies || []).map(function (a) { return a === old ? n : a; }) }); });
+  if (_srv()) { MastersSrv.renameListItem('group', old, n, el).then(function (ok) { if (ok && renamed) MastersSrv.saveSpecs(renamed); if (ok) { openBomGroupManager(); if (PAGE === 'masters') go('masters'); } _groupState(ok ? 'Saved' : 'Not saved'); }); return; }
   var before = DB.bomGroups.slice(), moved = DB.boms.filter(function (b) { return b.cat === old; });
-  if (!commit(function () { DB.bomGroups[i] = n; moved.forEach(function (b) { b.cat = n; }); }, function () { DB.bomGroups = before; moved.forEach(function (b) { b.cat = old; }); }, 'the rename')) { el.value = old; _groupState('Not saved'); return; }
+  if (!commit(function () { DB.bomGroups[i] = n; moved.forEach(function (b) { b.cat = n; }); if (renamed) DB.specFields = renamed; }, function () { DB.bomGroups = before; moved.forEach(function (b) { b.cat = old; }); if (specs) DB.specFields = specs; }, 'the rename')) { el.value = old; _groupState('Not saved'); return; }
+  if (renamed && typeof specApply === 'function') specApply();
   openBomGroupManager(); if (PAGE === 'masters') go('masters');
   _groupState('Saved');
 }
@@ -1517,9 +1606,10 @@ function saveBomAsTemplate(src, done) { if (!_need('edit_masters')) return;     
   if (!(bom.items || []).length) { toast('Add components first', 'warning'); return; }
   var cost = bomCostOf(bom);
   var cats = DB.bomGroups.slice(); if (cats.indexOf('Custom') < 0) cats.push('Custom');
-  var group = cats.indexOf(bom.cat) >= 0 ? bom.cat : 'Custom';
-  var from = bom.tmplId === null || bom.tmplId === undefined ? null : gBom(String(bom.tmplId));      /* a box that came from a BOM starts with that BOM's values */
-  var start = { n: bom.name, specs: bom.specs, tags: bom.tags, attrs: bom.attrs || (from && from.attrs) };
+  var from = bom.tmplId === null || bom.tmplId === undefined ? null : gBom(String(bom.tmplId));      /* a box that came from a BOM starts with that BOM's group and values */
+  var own = bom.cat || (from && from.cat);
+  var group = cats.indexOf(own) >= 0 ? own : 'Custom';
+  var start = { n: bom.name, specs: bom.specs, tags: bom.tags, cat: group, items: bom.items, attrs: bom.attrs || (from && from.attrs) };      /* without values: read from its lines, as the BOM's own popup */
   _tmplImg = { url: '', orig: '', blob: null, changed: false, busy: false, job: 0 };
   openDlg('Save BOM',
     '<div style="display:flex;flex-direction:column;gap:12px"><div class="mo-field-group bb-head">' +      /* the same head as New / Edit BOM */

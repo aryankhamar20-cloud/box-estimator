@@ -19,7 +19,7 @@ alter table estimator.bom_templates add column if not exists attrs jsonb not nul
 -- strict mode: an array value is not unwrapped into its texts
 alter table estimator.bom_templates drop constraint if exists bom_templates_attrs_check;
 alter table estimator.bom_templates add constraint bom_templates_attrs_check
-  check (jsonb_typeof(attrs) = 'object' and octet_length(attrs::text) <= 1000
+  check (jsonb_typeof(attrs) = 'object' and octet_length(attrs::text) <= 4000
          and not jsonb_path_exists(attrs, 'strict $.* ? (@.type() != "string")', '{}'::jsonb, true));
 
 -- as in 20261016110000, plus attrs
