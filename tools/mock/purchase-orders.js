@@ -51,7 +51,7 @@ module.exports.register = function register(api) {
     var map = {}, items = [];
     q.boms.forEach(function (b) {
       b.items.forEach(function (i) {
-        var k = i.product_id + '_' + i.brand_id + '_' + i._c.unit_cost;      /* the database groups by product + brand + frozen unit cost */
+        var k = i.product_id + '_' + i.brand_id + '_' + i._c.unit_cost + '_' + (i.variant || '');      /* the database groups by product + brand + variant + frozen unit cost */
         if (!map[k]) { map[k] = { id: null, line_no: 0, product_id: i.product_id, brand_id: i.brand_id, product_name: i.product_name, brand_name: i.brand_name, spec: i.spec || '', size: i.size || '', unit: i.unit, qty: 0, unit_cost: i._c.unit_cost, received_qty: 0, vendor: '', po_note: '', note: '' }; items.push(map[k]); }
         map[k].qty = Math.round((map[k].qty + i.qty * b.qty) * 1000) / 1000;
       });

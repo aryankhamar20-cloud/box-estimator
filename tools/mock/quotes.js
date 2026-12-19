@@ -18,7 +18,7 @@ module.exports.register = function register(api) {
   var QUOTE_KEYS = ['title', 'customer_id', 'customer_name', 'project', 'site', 'quote_date', 'terms', 'delivery', 'validity', 'note', 'pricelist_id', 'freight',
     'other_charges', 'discount_type', 'discount_value', 'discount_base', 'gst_enabled', 'default_markup_pct', 'boms', 'qno'];
   var BOM_KEYS = ['id', 'name', 'template_id', 'qty', 'specs', 'markup_pct', 'items'];
-  var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'markup_pct', 'unit_cost_override'];
+  var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'variant', 'markup_pct', 'unit_cost_override'];
   var STATUSES = ['draft', 'sent', 'won', 'lost', 'void'];
   /* db/migrations ..._quotes.sql set_quote_status: draft / sent / won / lost go to any other of the four or to void; void only by restore. */
   var NEXT = { draft: ['sent', 'won', 'lost', 'void'], sent: ['draft', 'won', 'lost', 'void'], won: ['draft', 'sent', 'lost', 'void'], lost: ['draft', 'sent', 'won', 'void'], 'void': [] };
@@ -57,7 +57,8 @@ module.exports.register = function register(api) {
         roundOff: q.round_off, payable: q.payable, cost: q._c.cost_total } };
   }
   function quoteSig(q) {
-    return SU.quoteItemsSig({ boms: q.boms.map(function (b) { return { qty: b.qty, items: b.items.map(function (i) { return { pid: i.product_id, bid: i.brand_id, qty: i.qty, cr: i._c.rate_source === 'manual' ? i._c.unit_cost : null, rate: null }; }) }; }) });
+    return SU.quoteItemsSig({ boms: q.boms.map(function (b) { return { qty: b.qty, items: b.items.map(function (i) { return { pid: i.product_id, bid: i.brand_id, qty: i.qty, cr: i._c.rate_source === 'manual' ? i._c.unit_cost : null, rate: null }; }) }; }) })
+      + q.boms.map(function (b) { return b.items.map(function (i) { return i.variant ? '|' + i.line_no + ':' + i.variant : ''; }).join(''); }).join(';');      /* db _quote_sig: a changed variant counts */
   }
 
   /* ---------------- output: contract section 2 ---------------- */
@@ -177,7 +178,9 @@ module.exports.register = function register(api) {
             text: 'No price for ' + brand.name + ' x ' + prod.name + ': this line is ' + (cst.rate_source === 'missing' ? 'priced at zero' : 'free') + '.' });
         }
         var unit = byId(api.list(c, 'units'), prod.unit_id);
-        ob.items.push({ id: null, line_no: ii + 1, product_id: prod.id, brand_id: brand.id, product_name: prod.name, brand_name: brand.name, spec: prod.spec || '', size: prod.size || '',
+        /* the variant sent, else the stored line's, else (a new line) the template line's; it replaces spec and size */
+        var variant = noAngle(str(it.variant === undefined || it.variant === null ? (ex ? ex.variant : (tl && tl.variant)) : it.variant, ip + '.variant', 80, false), ip + '.variant');
+        ob.items.push({ id: null, line_no: ii + 1, product_id: prod.id, brand_id: brand.id, product_name: prod.name, brand_name: brand.name, spec: variant || prod.spec || '', size: variant ? '' : (prod.size || ''), variant: variant,
           unit: unit ? unit.name : '', qty: qty, unit_sell: 0, amount: 0, price_missing: priceMissing,
           note: noAngle((it.note === undefined || it.note === null) ? (!ex && tl ? (tl.note || '') : '') : str(it.note, ip + '.note', 300, false), ip + '.note'), _c: cst });
         cb.items.push({ qty: qty, rate: cst.unit_cost, markup: cst.markup_pct === null ? undefined : cst.markup_pct });

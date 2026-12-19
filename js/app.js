@@ -2698,13 +2698,13 @@ function _genPurGo(q) {
     var bq = Math.max(1, Math.round(+bom.qty) || 1);
     (bom.items||[]).forEach(function(it){
       var rate = effRate(it);
-      var key = it.pid + '~~' + it.bid + '~~' + rate;
+      var key = it.pid + '~~' + it.bid + '~~' + rate + '~~' + (it.variant || '');
       var add = round2((+it.qty || 0) * bq);
       if (consolidated[key]) consolidated[key].qty = round2(consolidated[key].qty + add);
       else {
         var p = gPr(it.pid), b = gB(it.bid);
         consolidated[key] = { id: uid(), pid: it.pid, bid: it.bid, qty: add, pRate: rate, rcvd: 0, note: '',
-          n: p ? p.n : String(it.pid), tech: p ? (p.spec || '') : '', make: b ? b.n : '' };
+          n: p ? p.n : String(it.pid), tech: StoreUtils.lineSpec(p, it.variant), make: b ? b.n : '' };
         order.push(key);
       }
     });
@@ -2730,7 +2730,7 @@ function poBadges(po) {
 // item / brand names for a purchase line (the list copies ids; names come from the masters)
 function _purItemName(it) { var p = gPr(it.pid); return (p && p.n) || it.n || it.pid || '—'; }
 function _purItemBrand(it) { var b = gB(it.bid); return (b && b.n) || it.make || it.bid || '—'; }
-function _purItemSpec(it) { var p = gPr(it.pid); return (p && p.spec) || it.tech || ''; }
+function _purItemSpec(it) { var p = gPr(it.pid); return it.tech ? StoreUtils.lineSpec(p, '', it.tech) : StoreUtils.lineSpec(p, ''); }
 
 /* the project of a product order: read from its quote (the order itself carries only the quote title); a default title is no project */
 function _purProject(pur) {
@@ -3053,7 +3053,7 @@ function _printPODoc(pur) {
   const noPriceN = pur.items.filter(function(i){ return !(+(i.pRate!==undefined?i.pRate:i.rate)||0); }).length;      // lines with no rate print "Price on request", not 0.00
   const rows = pur.items.map((it,i)=>{
     const p=gPr(it.pid), b=gB(it.bid);
-    const name = it.n || (p?p.n:it.pid), spec = it.tech || (p?p.spec:''), brand = it.make || (b?b.n:'');
+    const name = it.n || (p?p.n:it.pid), spec = _purItemSpec(it), brand = it.make || (b?b.n:'');
     const rate = +(it.pRate!==undefined?it.pRate:it.rate)||0;
     const extra = [it.vendor ? 'Vendor: ' + it.vendor : '', it.poNote || it.note || ''].filter(Boolean).join(' · ');
     return '<tr><td class="c">'+(i+1)+'</td>' +
@@ -3959,7 +3959,7 @@ function zeroRateItems(boms){
 function itemFromTmpl(i){
   var tr=(i.rate!==null&&i.rate!==undefined&&i.rate!==''&&!isNaN(+i.rate)&&+i.rate>0)?+i.rate:0;
   var fixed=!!(tr&&i.fixedRate===true), m=gP(i.bid,i.pid);
-  return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:fixed?tr:null,rate:m>0?m:(fixed?m:tr),mr:numOr(i.mr,null),note:i.note||''};
+  return {id:uid(),pid:i.pid,bid:i.bid,qty:i.qty,cr:fixed?tr:null,rate:m>0?m:(fixed?m:tr),mr:numOr(i.mr,null),note:i.note||'',variant:i.variant||''};
 }
 /* quote item -> template item: a hand-typed rate (cr) becomes a FIXED template rate (rate + fixedRate), plus the item markup (`mr`) and the note */
 function tmplItemFromQuoteItem(it){
@@ -3967,6 +3967,7 @@ function tmplItemFromQuoteItem(it){
   if(it.cr!==null&&it.cr!==undefined&&it.cr!==''&&!isNaN(+it.cr)&&+it.cr>0){o.rate=+it.cr;o.fixedRate=true;}
   if(it.mr!==null&&it.mr!==undefined&&it.mr!==''&&!isNaN(+it.mr))o.mr=+it.mr;
   if(it.note)o.note=it.note;
+  if(it.variant)o.variant=it.variant;
   return o;
 }
 /* Explicit "Refresh prices": re-read the price matrix into every row. Rows with a hand-typed / fixed rate (cr) keep it unless the
@@ -4063,7 +4064,7 @@ function bomCostBreakdown(bomOrTmpl, marginPct) {
       '<td class="tx-c tx-m tx-xs">'+(i+1)+'</td>'+
       '<td>' +
         '<div class="fw6">'+(p?esc(p.n):esc(it.pid))+'</div>'+
-        (p&&p.spec?'<div class="tx-xs tx-m">'+esc(p.spec)+'</div>':'')+
+        (StoreUtils.lineSpec(p,it.variant)?'<div class="tx-xs tx-m">'+esc(StoreUtils.lineSpec(p,it.variant))+'</div>':'')+
       '</td>'+
       '<td class="tx-sm tx-m">'+(b?esc(b.n):esc(it.bid))+'</td>'+
       '<td class="tx-c fw6">'+esc(String(it.qty))+'</td>'+
@@ -4484,7 +4485,7 @@ function s1Preview(tmplId){
     return '<tr>'+
       '<td class="tx-m tx-xs">'+(idx+1)+'</td>'+
       '<td class="fw6">'+(p?esc(p.n):esc(it.pid))+'</td>'+
-      '<td class="tx-xs tx-m">'+(p?esc(p.spec):'')+'</td>'+
+      '<td class="tx-xs tx-m">'+esc(StoreUtils.lineSpec(p,it.variant))+'</td>'+
       '<td class="tx-sm">'+(b?esc(b.n):esc(it.bid))+'</td>'+
       '<td class="tx-c">'+esc(String(it.qty))+'</td>'+
       (vc?'<td class="mono tx-r'+(r===0?' text-danger':'')+'">'+(r===0?'\u2014':'\u20b9'+fmtm(r))+'</td>'+
@@ -4526,7 +4527,7 @@ function _bomStateBadge(miss, n) {
   return miss ? '<button type="button" class="badge badge-danger badge-btn" title="Go to the first row without a rate" onclick="focusZeroRate()">' + svgIcon('alert', 13) + ' ' + Safe.num(miss, 0) + ' missing</button>' : (n ? '<span class="badge badge-success">' + svgIcon('check', 13) + ' Ready</span>' : '');
 }
 /* name and description of a product, shown when the pointer rests on its field */
-function _prodTitle(p){ return p?p.n+(p.spec?' \u2014 '+p.spec:''):''; }
+function _prodTitle(p){ var s=p?StoreUtils.lineSpec(p,''):''; return p?p.n+(s?' \u2014 '+s:''):''; }
 function s2Row(id,label,cls,on,val){
   return '<div class="sum-row tx-sm'+(cls?' '+cls:'')+'" id="'+id+'"'+(on?'':' hidden')+'><span class="tx-m">'+label+'</span><span class="sum-v" id="'+id+'-v">'+val+'</span></div>';
 }
@@ -4563,7 +4564,7 @@ function rStep2(rows, miss, cost, sell, gstAmt, final, fr, oth){
     var _pv='value="'+esc(r.pid)+'"'; var prodOpts2=prodOptsStr.replace(_pv,function(){return _pv+' selected';});
     return '<tr id="btr'+Safe.num(r.id,0)+'">'+
       '<td class="bom-row-no">'+(i+1)+'</td>'+
-      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?_prodTitle(prod):(r.pid||'Select product'))+'" onchange="this.title=_prodTitle(gPr(this.value));onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select></td>'+
+      '<td><select class="bom-sel-prod" aria-label="Product, row '+(i+1)+'" title="'+esc(prod?_prodTitle(prod):(r.pid||'Select product'))+'" onchange="this.title=_prodTitle(gPr(this.value));onProd(this,'+Safe.num(r.id,0)+')">'+(r.pid?'':'<option value="" selected>Select product</option>')+prodOpts2+'</select>'+StoreUtils.variantPicker(prod,r.variant,'b',r.id,i+1,Safe.esc)+'</td>'+
       '<td><select id="bbr'+Safe.num(r.id,0)+'" aria-label="Brand, row '+(i+1)+'" onchange="onBrand('+Safe.num(r.id,0)+',this.value)" title="Brands with price set shown first">'+_dBOpt+brandOpts+'</select></td>'+
       '<td><input type="number" class="bom-qty-in" aria-label="Quantity, row '+(i+1)+'" min="0" step="'+Safe.attr(qtyStep(r.pid))+'" value="'+(r.qty===''?'':Safe.num(r.qty,0))+'" id="bqt'+Safe.num(r.id,0)+'" onchange="onQty('+Safe.num(r.id,0)+',this.value)"></td>'+
       (_userCan('view_cost')?'<td class="tx-r"><div class="flex ic g1 je">'+
@@ -4955,7 +4956,7 @@ function rStep4() {
       return '<tr>'+
         '<td class="tx-m tx-xs">'+(i+1)+'</td>'+
         '<td><div class="fw6">'+(p?esc(p.n):esc(r.pid))+'</div>'+
-          '<div class="tx-xs tx-m">'+(p?esc(p.spec):'')+'</div></td>'+
+          '<div class="tx-xs tx-m">'+esc(StoreUtils.lineSpec(p,r.variant))+'</div></td>'+
         '<td class="tx-m tx-sm">'+(b?esc(b.n):esc(r.bid))+'</td>'+
         '<td class="tx-c fw6">'+esc(String(r.qty))+'</td>'+
         '<td class="mono tx-r">\u20b9'+fmtm(r.unitSell)+'</td>'+
@@ -5340,7 +5341,7 @@ function _bldSig() {
   try {
     return JSON.stringify([BLD.qno,BLD.date,BLD.title,BLD.customer,BLD.customerId,BLD.project,BLD.site,BLD.margin,BLD.freight,BLD.other,
       BLD.gst,BLD.gstRate,BLD.discount,BLD.discType,BLD.terms,BLD.delivery,BLD.validity,
-      BLD.boms.map(function(b){return [b.name,b.tmplId,b.margin,b.qty,b.specs,(b.items||[]).map(function(i){return [i.pid,i.bid,i.qty,i.cr,i.rate,i.mr,i.note];})];})]);
+      BLD.boms.map(function(b){return [b.name,b.tmplId,b.margin,b.qty,b.specs,(b.items||[]).map(function(i){return [i.pid,i.bid,i.qty,i.cr,i.rate,i.mr,i.note,i.variant];})];})]);
   } catch (e) { return ''; }
 }
 function _bldMarkClean() { _bldBase = _bldSig(); }
@@ -5845,7 +5846,7 @@ function detailHtml(boms, T, title){
       '</tr></thead><tbody>';
     b.items.forEach(function(it, ii){
       var p = gPr(it.pid), br = gB(it.bid), li = L.items[ii];
-      var pnm = it._pn ? it._pn : (p ? p.n : it.pid), psp = it._pn ? it._sp : (p ? p.spec : ''), bnm = it._bn ? it._bn : (br ? br.n : '');      // a saved quote prints the names it was saved with
+      var pnm = it._pn ? it._pn : (p ? p.n : it.pid), psp = it._pn ? (it._sp ? StoreUtils.lineSpec(p, it.variant, it._sp) : (it.variant || '')) : StoreUtils.lineSpec(p, it.variant), bnm = it._bn ? it._bn : (br ? br.n : '');      // a saved quote prints the names it was saved with
       out += '<tr><td class="c">' + (ii+1) + '</td>' +
         '<td><div class="dsc">' + esc(pnm) + '</div>' + (psp ? '<div class="sub">' + esc(psp) + '</div>' : '') + '</td>' +
         '<td>' + (bnm ? esc(bnm) : '—') + '</td>' +
@@ -6147,7 +6148,7 @@ function onProd(sel, id) {
   if (!it) return;
   var pid = sel.value;
   bldSnap('Set product');
-  it.pid = pid; it.cr = null;
+  it.pid = pid; it.variant = ''; it.cr = null;
   var bf = aB().filter(function(b){ return _hasPrice(b.id,pid); });
   if (bf.length) it.bid = bf[0].id;
   if (!pid) it.bid = '';
@@ -7824,3 +7825,17 @@ try{if(typeof _emsInit==='function')_emsInit();}catch(e){}
 
 
 
+
+/* the variant list on a BOM or quote line was used. kind: 't' = BOM editor row index, 'b' = quote line id */
+function variantPick(sel, kind, id){
+  var own = sel.value === '__custom', box = sel.nextElementSibling;
+  box.hidden = !own;
+  variantSet(kind, id, own ? box.value : sel.value);
+  if (own) box.focus();
+}
+function variantSet(kind, id, v){
+  var it = kind === 't' ? _tmplItems[id] : ((activeBOM() || {}).items || []).find(function (i) { return i.id === id; });
+  if (!it) return;
+  it.variant = StoreUtils.cleanVariant(v);
+  if (kind === 'b') autoSaveSchedule();
+}

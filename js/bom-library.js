@@ -142,7 +142,7 @@ var BomLib = (function () {
     var rows = g.lines.map(function (l, i) {
       var p = prod(l);
       return '<tr><td class="bs-it"><span class="bs-n">' + (i + 1) + '.</span><span class="fw6">' + Safe.esc(pName(l)) + '</span>' +
-        (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
+        (StoreUtils.lineSpec(p, l.variant, '', true) ? '<span class="bs-sz">' + Safe.esc(StoreUtils.lineSpec(p, l.variant, '', true)) + '</span>' : '') + '</td>' +
         '<td class="bs-br">' + Safe.esc(bName(l)) + '</td><td class="bs-qt">' + Safe.esc(l.qty) + ' <span class="tx-xs tx-m">' + Safe.esc(unitOf(l)) + '</span></td></tr>';
     }).join('');
     var used = g.uses.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });

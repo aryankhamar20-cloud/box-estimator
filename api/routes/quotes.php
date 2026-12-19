@@ -92,10 +92,12 @@ return function (Router $r): void {
             $bom['items'] = [];
             foreach ($items as $i) {
                 if (!is_array($i)) { throw new InvalidArgumentException('Each line must be an object'); }
-                V::only($i, ['id', 'product_id', 'brand_id', 'qty', 'note', 'markup_pct', 'unit_cost_override']);
+                V::only($i, ['id', 'product_id', 'brand_id', 'qty', 'note', 'variant', 'markup_pct', 'unit_cost_override']);
                 $line = ['product_id' => V::id($i['product_id'] ?? null, 'Product'), 'brand_id' => V::id($i['brand_id'] ?? null, 'Brand'),
                          'qty' => V::qty($i['qty'] ?? null, 'Quantity'), 'note' => V::name($i['note'] ?? '', 'Note', 300, false)];
                 if (array_key_exists('id', $i) && $i['id'] !== null) { $line['id'] = V::id($i['id'], 'Line'); }
+                // absent (or null): the database keeps the stored line's variant, a new line takes its template line's; '' clears it
+                if (($i['variant'] ?? null) !== null) { $line['variant'] = V::name($i['variant'], 'Line variant', 80, false); }
                 $costKey($i, 'markup_pct', static fn ($v) => V::percent($v, 'Line markup', 1000.0), $line);
                 $costKey($i, 'unit_cost_override', static fn ($v) => V::money($v, 'Cost price'), $line);
                 $bom['items'][] = $line;

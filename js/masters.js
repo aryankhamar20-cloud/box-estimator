@@ -1206,7 +1206,7 @@ function _bomDetailsHtml(t) {
     var p = gPr(it.pid), b = gB(it.bid), rate = tmplRate(it) || 0, src = tmplSource(it);
     cost += round2((+it.qty || 0) * rate);
     return '<tr><td class="bs-it"><span class="bs-n">' + (ii + 1) + '.</span><span class="fw6">' + (p ? Safe.esc(p.n) : '<span class="tx-R">missing product ' + Safe.esc(it.pid) + '</span>') + '</span>' +
-      (p && (p.size || p.spec) ? '<span class="bs-sz">' + Safe.esc(p.size || p.spec) + '</span>' : '') + '</td>' +
+      (SU.lineSpec(p, it.variant, '', true) ? '<span class="bs-sz">' + Safe.esc(SU.lineSpec(p, it.variant, '', true)) + '</span>' : '') + '</td>' +
       '<td class="bs-br">' + (b ? Safe.esc(b.n) : '<span class="tx-R">missing brand</span>') + '</td>' +
       '<td class="bs-qt">' + Safe.esc(it.qty) + '</td>' +
       '<td class="bs-um">' + Safe.esc(p ? (p.unit || 'Nos') : '') + '</td>' +
@@ -1344,7 +1344,7 @@ function _tmplRowEmpty(it) { return !it.pid && !it.bid && !(+it.qty > 0) && !(+i
 function _tmplRate(it) { return (it.customRate !== undefined && it.customRate !== null) ? it.customRate : (gP(it.bid, it.pid) || (+it.legacyRate > 0 ? +it.legacyRate : 0)); }
 function tmplChangeProd(idx, pid) {
   var it = _tmplItems[idx]; if (!it) return;
-  it.pid = pid; it.customRate = null; it.legacyRate = null;
+  it.pid = pid; it.variant = ''; it.customRate = null; it.legacyRate = null;
   if (pid && !(+it.qty > 0)) it.qty = 1;
   var bf = aB().filter(function (b) { return DB.prices[SU.priceKey(b.id, pid)] !== undefined; });
   if (bf.length) it.bid = bf[0].id;
@@ -1409,7 +1409,7 @@ function renderBomBuilder() {
     return '<tr>' +
       '<td class="bb-n">' + (i + 1) + '</td>' +
       '<td><select aria-label="Product" class="bb-sel-p" onchange="tmplChangeProd(' + i + ',this.value)">' + prodSel + '</select>' +
-        (prod && prod.spec ? '<div class="bb-note bb-spec">' + Safe.esc(prod.spec) + '</div>' : '') +
+        (SU.variantPicker(prod, it.variant, 't', i, i + 1, Safe.esc) || (prod && prod.spec && !SU.hasVariant(prod.spec) ? '<div class="bb-note bb-spec">' + Safe.esc(prod.spec) + '</div>' : '')) +
         (!it.pid || !it.bid || auto > 0 || isCustom || legacy ? '' : '<span class="bb-note bb-miss">No price for this brand</span>') + '</td>' +
       '<td><select aria-label="Brand" class="bb-sel-b" onchange="tmplChangeBrand(' + i + ',this.value)">' + brandSel + '</select></td>' +
       '<td class="bb-qc"><input type="text" inputmode="decimal" aria-label="Quantity" class="bb-qty" value="' + Safe.esc(it.qty) + '" onchange="tmplSetQty(' + i + ',this.value,this)"> <span class="tx-xs tx-m">' + Safe.esc(prod ? (prod.unit || 'Nos') : '') + '</span></td>' +
@@ -1536,7 +1536,7 @@ function openBomBuilder(tmplId) { if (!_need('edit_masters')) return;
   var groups = DB.bomGroups.slice(); if (t && t.cat && groups.indexOf(t.cat) < 0) groups.push(t.cat);
   _tmplItems = t ? (t.items || []).map(function (it) {
     var tr = (it.rate !== undefined && it.rate !== null && +it.rate > 0) ? +it.rate : 0, fixed = !!(tr && it.fixedRate === true);
-    return { pid: it.pid, bid: it.bid, qty: it.qty, customRate: fixed ? tr : null, legacyRate: (!fixed && tr) ? tr : null, mr: it.mr, note: it.note };
+    return { pid: it.pid, bid: it.bid, qty: it.qty, customRate: fixed ? tr : null, legacyRate: (!fixed && tr) ? tr : null, mr: it.mr, note: it.note, variant: it.variant || '' };
   }) : [_blankTmplRow()];
   window._tmplEditId = t ? t.id : null;
   _tmplImg = { url: (t && t.img) || '', orig: (t && t.img) || '', blob: null, changed: false, busy: false, job: 0 };
@@ -1573,6 +1573,9 @@ function saveBomTemplate() { if (!_need('edit_masters')) return;
     else if (!(_tmplRate(it) > 0)) unpriced++;
   });
   if (bad.length) { toast('Row ' + bad.join(', ') + ': product/brand missing or quantity invalid.', 5000, 'warning'); return; }
+  var open = [];
+  _tmplItems.forEach(function (it, i) { if (!it.variant && SU.hasVariant(SU.variantText(gPr(it.pid)))) open.push(i + 1); });
+  if (open.length) { toast('Row ' + open.join(', ') + ': select the variant.', 5000, 'warning'); return; }
   if (unpriced) { askConfirm(_nn(unpriced, 'line') + (unpriced === 1 ? ' has' : ' have') + ' no price (rate 0). Save anyway?', { title: 'Lines without a price', okLabel: 'Save anyway' }, function () { _saveBomTemplateGo(t, name); }); return; }
   _saveBomTemplateGo(t, name);
 }
@@ -1583,7 +1586,7 @@ function _saveBomTemplateGo(t, name) {
     var o = { pid: it.pid, bid: it.bid, qty: +it.qty };
     if (it.customRate !== null && it.customRate !== undefined && it.customRate > 0) { o.rate = it.customRate; o.fixedRate = true; }   // only a typed rate is stored as an override
     else if (+it.legacyRate > 0) o.rate = +it.legacyRate;                                                                              // older fallback price, never an override
-    if (it.mr !== null && it.mr !== undefined) o.mr = it.mr; if (it.note) o.note = it.note; return o;
+    if (it.mr !== null && it.mr !== undefined) o.mr = it.mr; if (it.note) o.note = it.note; if (it.variant) o.variant = it.variant; return o;
   });
   var cat = document.getElementById('bb-cat').value, specs = document.getElementById('bb-specs').value.trim(), tags = _parseTags(document.getElementById('bb-tags').value);
   var img = _bomImagesOn() && _tmplImg && _tmplImg.changed && (_tmplImg.url || _tmplImg.orig) ? _tmplImg : null;      // null: the picture stays as it is

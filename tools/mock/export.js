@@ -81,7 +81,7 @@ module.exports.register = function register(api) {
   var LINES = {          /* [name, level, key, type] */
     quotes: { path: ['boms', 'items'], cols: [['qno', 0, 'qno', 'text'], ['quote_date', 0, 'quote_date', 'date'], ['status', 0, 'status', 'text'], ['bom_line', 1, 'line_no', 'int'], ['bom_name', 1, 'name', 'text'],
       ['bom_qty', 1, 'qty', 'int'], ['bom_unit_sell', 1, 'unit_sell', 'money'], ['bom_amount', 1, 'amount', 'money'], ['line_no', 2, 'line_no', 'int'], ['product_name', 2, 'product_name', 'text'],
-      ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'], ['unit', 2, 'unit', 'text'], ['qty', 2, 'qty', 'qty'], ['unit_sell', 2, 'unit_sell', 'money'],
+      ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'], ['variant', 2, 'variant', 'text'], ['unit', 2, 'unit', 'text'], ['qty', 2, 'qty', 'qty'], ['unit_sell', 2, 'unit_sell', 'money'],
       ['amount', 2, 'amount', 'money'], ['price_missing', 2, 'price_missing', 'bool'], ['note', 2, 'note', 'text'], ['unit_cost', 2, 'cost.unit_cost', 'money'], ['markup_applied', 2, 'cost.markup_applied', 'pct'],
       ['cost', 2, 'cost.cost', 'money'], ['rate_source', 2, 'cost.rate_source', 'text']] },
     'purchase-orders': { path: ['items'], cols: [['po_no', 0, 'po_no', 'text'], ['qno', 0, 'qno', 'text'], ['line_no', 1, 'line_no', 'int'], ['product_name', 1, 'product_name', 'text'], ['brand_name', 1, 'brand_name', 'text'],
@@ -89,7 +89,7 @@ module.exports.register = function register(api) {
       ['po_note', 1, 'po_note', 'text'], ['note', 1, 'note', 'text'], ['unit_cost', 1, 'cost.unit_cost', 'money']] },
     pricelists: { needsCost: true, path: ['prices'], cols: [['pricelist', 0, 'name', 'text'], ['brand', 1, 'brand', 'text'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['unit_cost', 1, 'cost.unit_cost', 'money']] },
     'bom-templates': { path: ['items'], cols: [['template', 0, 'name', 'text'], ['line_no', 1, 'line_no', 'int'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['brand', 1, 'brand', 'text'],
-      ['qty', 1, 'qty', 'qty'], ['note', 1, 'note', 'text'], ['rate_override', 1, 'cost.rate_override', 'money'], ['fixed_rate', 1, 'cost.fixed_rate', 'bool'], ['markup_pct', 1, 'cost.markup_pct', 'pct']] }
+      ['qty', 1, 'qty', 'qty'], ['note', 1, 'note', 'text'], ['variant', 1, 'variant', 'text'], ['rate_override', 1, 'cost.rate_override', 'money'], ['fixed_rate', 1, 'cost.fixed_rate', 'bool'], ['markup_pct', 1, 'cost.markup_pct', 'pct']] }
   };
   var COST_ONLY = { prices: true };
 
@@ -114,7 +114,7 @@ module.exports.register = function register(api) {
       var rb = { id: b.id, line_no: bi + 1, name: b.name, template_id: b.template_id === undefined ? null : b.template_id, template_name: b.template_name || '', qty: b.qty, specs: b.specs || '', unit_sell: b.unit_sell, amount: b.amount };
       if (cost) rb.cost = b._c ? { markup_pct: b._c.markup_pct === undefined ? null : b._c.markup_pct, markup_applied: b._c.markup_applied, unit_cost: b._c.unit_cost, cost: b._c.cost } : null;
       rb.items = (b.items || []).map(function (i, ii) {
-        var ri = { id: i.id, line_no: ii + 1, product_id: i.product_id, brand_id: i.brand_id, product_name: i.product_name, brand_name: i.brand_name, spec: i.spec || '', size: i.size || '', unit: i.unit || '', qty: i.qty,
+        var ri = { id: i.id, line_no: ii + 1, product_id: i.product_id, brand_id: i.brand_id, product_name: i.product_name, brand_name: i.brand_name, spec: i.spec || '', size: i.size || '', variant: i.variant || '', unit: i.unit || '', qty: i.qty,
           unit_sell: i.unit_sell, amount: i.amount, price_missing: !!i.price_missing, note: i.note || '' };
         if (cost) ri.cost = i._c ? { unit_cost: i._c.unit_cost, markup_pct: i._c.markup_pct === undefined ? null : i._c.markup_pct, markup_applied: i._c.markup_applied, cost: i._c.cost, rate_source: i._c.rate_source } : null;
         return ri;
@@ -169,7 +169,7 @@ module.exports.register = function register(api) {
         var r = pick(x, C['bom-templates']); delete r.group; if (names) r.group = nameOf(d['bom-groups'], x.group_id);
         r.attrs = clone(x.attrs || {});
         r.items = (x.items || []).map(function (i) {
-          var ri = { id: i.id, line_no: i.line_no, product_id: i.product_id, brand_id: i.brand_id, qty: i.qty, note: i.note || '' };
+          var ri = { id: i.id, line_no: i.line_no, product_id: i.product_id, brand_id: i.brand_id, qty: i.qty, note: i.note || '', variant: i.variant || '' };
           if (names) { ri.product = nameOf(d.products, i.product_id); ri.size = nameOf(d.products, i.product_id, 'size'); ri.brand = nameOf(d.brands, i.brand_id); }
           if (cost) ri.cost = { rate_override: i.rate_override === undefined ? null : i.rate_override, fixed_rate: !!i.fixed_rate, markup_pct: i.markup_pct === undefined ? null : i.markup_pct };
           return ri;

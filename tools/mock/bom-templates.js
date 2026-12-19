@@ -3,7 +3,7 @@
  * Cover image (one per template, migration 20261216100000): GET bom-images . GET/POST/DELETE bom-templates/{id}/image. Per company: bucket.bomImages[id] = {mime, data: Buffer, v}.
  * Technical fields (migration 20261217100000, docs/BOM_ATTRS_CONTRACT.md): attrs = {key: text}, same limits as api/routes/masters.php; absent on PUT = unchanged.
  * A server without that SQL is simulated with POST /api/_mock/fail {"path":"bom-images","status":400}.
- * Per company: bucket['bom-templates'] = [{id, code, name, group_id, specs, tags:[...], is_active, updated_at, items:[{id, line_no, product_id, brand_id, qty, note, rate_override, fixed_rate, markup_pct}]}].
+ * Per company: bucket['bom-templates'] = [{id, code, name, group_id, specs, tags:[...], is_active, updated_at, items:[{id, line_no, product_id, brand_id, qty, note, variant, rate_override, fixed_rate, markup_pct}]}].
  * Cost side of a line (rate_override, fixed_rate, markup_pct) is sent to and accepted from admin / manager only (save_bom_template() and bom_template_item_costs in db/migrations/20261016110000):
  *   fixed_rate=true  rate_override is a price typed on purpose, a quote uses it instead of the matrix (the prototype's item.fixedRate)
  *   fixed_rate=false rate_override is only a fallback while the matrix has no price for that brand x product
@@ -39,6 +39,11 @@ module.exports.register = function register(api) {
     if (typeof v !== 'number' || !isFinite(v) || v < 0 || v > max || Math.abs(Math.round(v * f) - v * f) > 1e-6) throw bad(name + ' must be a number from 0 to ' + max + ' with at most ' + places + ' decimals.', field(name, 'Invalid number.'));
     return Math.round(v * f) / f;
   }
+  function variantOf(v, name) {                          /* same rule as the column: at most 80 characters, no < > " */
+    var s = str(v, name, 80, false);
+    if (/[<>"]/.test(s)) throw bad('Variant cannot contain < > or ".', field(name, 'No < > or ".'));
+    return s;
+  }
   var itemSeq = {};
   function itemId(c, n) {                                /* unique per company across all templates: one above the highest id in use or issued */
     var k = api.cid(c), max = itemSeq[k] || 0;
@@ -54,8 +59,8 @@ module.exports.register = function register(api) {
   api.seedCompany(function (bucket, company, state, isNew) {
     bucket.bomImages = {};
     bucket['bom-templates'] = isNew ? [] : [{ id: 1, code: 'dcdb-2in2out', name: 'DCDB 2in2out', group_id: 1, specs: '', tags: [], is_active: true, updated_at: api.T0,
-      items: [{ id: 1, line_no: 1, product_id: 1, brand_id: 1, qty: 2, note: '', rate_override: null, fixed_rate: false, markup_pct: null },
-              { id: 2, line_no: 2, product_id: 2, brand_id: 1, qty: 2, note: '', rate_override: 900, fixed_rate: false, markup_pct: null }] }];
+      items: [{ id: 1, line_no: 1, product_id: 1, brand_id: 1, qty: 2, note: '', variant: '', rate_override: null, fixed_rate: false, markup_pct: null },
+              { id: 2, line_no: 2, product_id: 2, brand_id: 1, qty: 2, note: '', variant: '', rate_override: 900, fixed_rate: false, markup_pct: null }] }];
   });
   route('GET', 'bom-templates', function (c) { var u = needUser(c); return data(c)['bom-templates'].slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; }).map(function (t) { return out(t, u); }); });
   route('GET', 'bom-templates/{id}', function (c, p) {
@@ -77,7 +82,7 @@ module.exports.register = function register(api) {
     if (JSON.stringify(out).length > 4000) throw bad('The technical details are too long together. Shorten the text fields.', field('attrs', 'Not valid.'));
     return out;
   }
-  var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'rate_override', 'fixed_rate', 'markup_pct'];
+  var ITEM_KEYS = ['id', 'product_id', 'brand_id', 'qty', 'note', 'variant', 'rate_override', 'fixed_rate', 'markup_pct'];
   function shape(c, u, b, self) {
     checkKeys(b, HEAD_KEYS);
     var d = data(c), name = str(b.name, 'name', 160, true);
@@ -98,7 +103,7 @@ module.exports.register = function register(api) {
       var pid = posId(i.product_id, ip + '.product_id'), bid = posId(i.brand_id, ip + '.brand_id');
       if (!byId(d.products, pid)) throw bad('No such product.', field(ip + '.product_id', 'No such product.'));
       if (!byId(d.brands, bid)) throw bad('No such brand.', field(ip + '.brand_id', 'No such brand.'));
-      var line = { id: itemId(c, n), line_no: n + 1, product_id: pid, brand_id: bid, qty: dec(i.qty, ip + '.qty', 999999.999, 3), note: str(i.note, ip + '.note', 300, false),
+      var line = { id: itemId(c, n), line_no: n + 1, product_id: pid, brand_id: bid, qty: dec(i.qty, ip + '.qty', 999999.999, 3), note: str(i.note, ip + '.note', 300, false), variant: variantOf(i.variant, ip + '.variant'),
         rate_override: null, fixed_rate: false, markup_pct: null };
       var hasCost = (i.rate_override !== undefined && i.rate_override !== null) || (i.markup_pct !== undefined && i.markup_pct !== null) || i.fixed_rate === true;
       if (hasCost && !canCost(u)) throw api.forbidden('Only an admin or manager can set template rates.');

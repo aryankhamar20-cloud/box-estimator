@@ -313,7 +313,7 @@ return function (Router $r): void {
     $loadTemplates = static function (int $company, ?int $only): array {
         $f = ['company_id' => 'eq.' . $company];
         $tf = $f + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at,attrs', 'order' => 'name.asc,id.asc'];
-        $itf = $f + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note', 'order' => 'template_id.asc,line_no.asc,id.asc'];
+        $itf = $f + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note,variant', 'order' => 'template_id.asc,line_no.asc,id.asc'];
         if ($only !== null) { $tf['id'] = 'eq.' . $only; $itf['template_id'] = 'eq.' . $only; }
         $reads = ['t' => ['bom_templates', $tf], 'i' => ['bom_template_items', $itf]];
         if (Guard::canSeeCost()) {
@@ -409,9 +409,10 @@ return function (Router $r): void {
         $clean = [];
         foreach ($items as $i) {
             if (!is_array($i)) { throw new InvalidArgumentException('Each template line must be an object'); }
-            V::only($i, ['id', 'product_id', 'brand_id', 'qty', 'note', 'rate_override', 'fixed_rate', 'markup_pct']);
+            V::only($i, ['id', 'product_id', 'brand_id', 'qty', 'note', 'variant', 'rate_override', 'fixed_rate', 'markup_pct']);
             $line = ['product_id' => V::id($i['product_id'] ?? null, 'Product'), 'brand_id' => V::id($i['brand_id'] ?? null, 'Brand'),
                      'qty' => V::qty($i['qty'] ?? null, 'Quantity'), 'note' => V::name($i['note'] ?? '', 'Note', 300, false),
+                     'variant' => V::name($i['variant'] ?? '', 'Variant', 80, false),
                      'rate_override' => null, 'fixed_rate' => false, 'markup_pct' => null];
             if (($i['rate_override'] ?? null) !== null) {
                 Guard::requireCost();
