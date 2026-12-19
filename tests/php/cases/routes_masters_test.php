@@ -211,7 +211,7 @@ t('templates: create, list with cost only for cost roles, replace with the lock,
     T::eq(array_keys($c->json()), ['id', 'updated_at'], 'answer');
     $sent = array_values(array_filter(Env::dataLog(), static fn ($e) => str_contains($e['p'], 'save_bom_template')))[0]['body'];
     T::eq($sent['p_company'], 1, 'company from the session');
-    T::eq($sent['p_items'][0], ['product_id' => 1, 'brand_id' => 1, 'qty' => '4', 'note' => 'main', 'rate_override' => '170', 'fixed_rate' => true, 'markup_pct' => '12.5'], 'items shaped and typed (note, rate_override, fixed_rate, markup_pct)');
+    T::eq($sent['p_items'][0], ['product_id' => 1, 'brand_id' => 1, 'qty' => '4', 'note' => 'main', 'variant' => '', 'rate_override' => '170', 'fixed_rate' => true, 'markup_pct' => '12.5'], 'items shaped and typed (note, rate_override, fixed_rate, markup_pct)');
     T::eq([$sent['p_items'][1]['rate_override'], $sent['p_items'][1]['fixed_rate'], $sent['p_items'][1]['markup_pct']], [null, false, null], 'no override');
     $list = $m->get('bom-templates')->json();
     T::eq(count($list), 1, 'listed');

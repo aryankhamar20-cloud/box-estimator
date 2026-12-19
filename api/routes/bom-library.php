@@ -8,7 +8,7 @@ if (!defined('ESTIMATOR_APP')) { http_response_code(404); exit; }
  * BOM library: every box BOM of the company's saved quotes in one read (the quote list carries no lines).
  * GET quotes/library/boms - admin / manager only, read only, void quotes left out.
  *   -> { "quote_count": n, "boms": [ {quote_id, qno, date, status, name, boxes,
- *        items: [ {product_id, brand_id, qty, product_name, brand_name, unit} ]} ] }
+ *        items: [ {product_id, brand_id, qty, product_name, brand_name, unit, variant} ]} ] }
  * No money at all: no rate, amount or cost column is selected and no *_costs table is read.
  * Company isolation: the signed-in user's token (RLS) AND an explicit company_id filter on every table.
  */
@@ -29,7 +29,7 @@ return function (Router $r): void {
         $lines = [];
         $boms = [];
         if ($quotes !== []) {
-            foreach ($read('quote_items', 'id,quote_bom_id,line_no,product_id,brand_id,product_name,brand_name,unit,qty') as $i) {
+            foreach ($read('quote_items', 'id,quote_bom_id,line_no,product_id,brand_id,product_name,brand_name,unit,qty,variant') as $i) {
                 $lines[(int) $i['quote_bom_id']][] = $i;
             }
             foreach ($read('quote_boms', 'id,quote_id,line_no,name,qty') as $b) {
@@ -46,6 +46,7 @@ return function (Router $r): void {
                     'items' => array_map(static fn (array $i): array => [
                         'product_id' => (int) $i['product_id'], 'brand_id' => (int) $i['brand_id'], 'qty' => (float) $i['qty'],
                         'product_name' => (string) ($i['product_name'] ?? ''), 'brand_name' => (string) ($i['brand_name'] ?? ''), 'unit' => (string) ($i['unit'] ?? ''),
+                        'variant' => (string) ($i['variant'] ?? ''),
                     ], $own_lines),
                 ];
             }

@@ -106,6 +106,7 @@
       if (i.rate_override !== null && i.rate_override !== undefined) { it.rate = Number(i.rate_override); if (i.fixed_rate === true) it.fixedRate = true; }
       if (i.markup_pct !== null && i.markup_pct !== undefined) it.mr = Number(i.markup_pct);
       if (i.note) it.note = i.note;
+      if (i.variant) it.variant = i.variant;
       return it;
     });
     if (isObj(row.attrs)) o.attrs = Object.assign({}, row.attrs); else delete o.attrs;
@@ -728,6 +729,7 @@
       items: (v.items || []).map(function (it) {
         var o = { product_id: nid(it.pid), brand_id: nid(it.bid), qty: Math.round((+it.qty || 0) * 1000) / 1000 };
         if (it.note) o.note = it.note;
+        if (it.variant) o.variant = it.variant;
         if (cost) {
           if (it.rate !== undefined && it.rate !== null && +it.rate > 0) { o.rate_override = r2(+it.rate); o.fixed_rate = it.fixedRate === true; }
           if (it.mr !== undefined && it.mr !== null) o.markup_pct = +it.mr;

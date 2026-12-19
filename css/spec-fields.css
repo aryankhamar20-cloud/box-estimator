@@ -94,3 +94,8 @@ div.ba-sum.ba-sum { gap: 0; }
 
 /* BOM details popup: unit of measure in its own column, beside the quantity */
 .mo-bx .bm-pop-lines table.bom-sub :is(th.bs-h-um, td.bs-um) { text-align: center; width: 90px; }
+
+/* the variant of a BOM or quote line: a list under the product, plus a custom value box */
+.var-pick { display: block; margin-top: 6px; }
+.var-pick .var-sel, .var-pick .var-custom { width: 100%; min-height: 36px; }
+.var-pick .var-custom:not([hidden]) { display: block; margin-top: 6px; }

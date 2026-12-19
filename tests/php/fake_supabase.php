@@ -625,7 +625,7 @@ function rpc_call(array &$s, string $fn, array $a, array $who): mixed
             }
             $s['tables']['bom_template_items'] = array_values(array_filter($s['tables']['bom_template_items'] ?? [], static fn ($i) => $i['template_id'] !== $row['id']));
             foreach ($a['p_items'] as $n => $it) {
-                $item = insert_row($s, 'bom_template_items', ['company_id' => (int) $a['p_company'], 'template_id' => $row['id'], 'line_no' => $n + 1, 'product_id' => $it['product_id'], 'brand_id' => $it['brand_id'], 'qty' => $it['qty'], 'note' => $it['note'] ?? ''], $who);
+                $item = insert_row($s, 'bom_template_items', ['company_id' => (int) $a['p_company'], 'template_id' => $row['id'], 'line_no' => $n + 1, 'product_id' => $it['product_id'], 'brand_id' => $it['brand_id'], 'qty' => $it['qty'], 'note' => $it['note'] ?? '', 'variant' => $it['variant'] ?? ''], $who);
                 if ($it['rate_override'] !== null || ($it['markup_pct'] ?? null) !== null) { insert_row($s, 'bom_template_item_costs', ['company_id' => (int) $a['p_company'], 'item_id' => $item['id'], 'rate_override' => $it['rate_override'], 'fixed_rate' => $it['fixed_rate'] ?? false, 'markup_pct' => $it['markup_pct'] ?? null], $who); }
             }
             return ['id' => $row['id'], 'updated_at' => $row['updated_at']];

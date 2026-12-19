@@ -62,7 +62,7 @@ return function (Router $r): void {
             'brands'     => ['brands', $byCompany + ['select' => 'id,code,name,category,note,is_active,sort_order,updated_at', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'products'   => ['products', $byCompany + ['select' => 'id,code,name,category_id,spec,size,unit_id,is_active,sort_order,updated_at', 'order' => 'sort_order.asc,name.asc,id.asc']],
             'templates'  => ['bom_templates', $byCompany + ['select' => 'id,code,name,group_id,specs,tags,is_active,updated_at', 'order' => 'name.asc,id.asc']],
-            'template_items' => ['bom_template_items', $byCompany + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note', 'order' => 'template_id.asc,line_no.asc,id.asc']],
+            'template_items' => ['bom_template_items', $byCompany + ['select' => 'id,template_id,line_no,product_id,brand_id,qty,note,variant', 'order' => 'template_id.asc,line_no.asc,id.asc']],
             'pricelists' => ['pricelists', $byCompany + ['select' => 'id,name,kind,category_id,brand_id,valid_from,valid_to,notes,is_active,updated_at', 'order' => 'name.asc,id.asc']],
             'assignments' => ['pricelist_assignments', $byCompany + ['select' => 'pricelist_id,customer_id', 'order' => 'pricelist_id.asc,customer_id.asc']],
         ];

@@ -168,7 +168,7 @@ final class Export
                         'costTable' => ['table' => 'quote_bom_costs', 'fk' => 'quote_bom_id', 'cols' => ['markup_pct' => 'pct', 'markup_applied' => 'pct', 'unit_cost' => 'money', 'cost' => 'money']],
                         'children' => ['items' => [
                             'table' => 'quote_items', 'fk' => 'quote_bom_id', 'order' => 'line_no.asc,id.asc',
-                            'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'brand_id' => 'int', 'product_name' => 'text', 'brand_name' => 'text', 'spec' => 'text', 'size' => 'text',
+                            'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'brand_id' => 'int', 'product_name' => 'text', 'brand_name' => 'text', 'spec' => 'text', 'size' => 'text', 'variant' => 'text',
                                 'unit' => 'text', 'qty' => 'qty', 'unit_sell' => 'money', 'amount' => 'money', 'price_missing' => 'bool', 'note' => 'text'],
                             'costTable' => ['table' => 'quote_item_costs', 'fk' => 'quote_item_id', 'cols' => ['unit_cost' => 'money', 'markup_pct' => 'pct', 'markup_applied' => 'pct', 'cost' => 'money', 'rate_source' => 'text']],
                         ]],
@@ -176,7 +176,7 @@ final class Export
                     'lines' => ['path' => ['boms', 'items'], 'cols' => [
                         ['qno', 0, 'qno', 'text'], ['quote_date', 0, 'quote_date', 'date'], ['status', 0, 'status', 'text'],
                         ['bom_line', 1, 'line_no', 'int'], ['bom_name', 1, 'name', 'text'], ['bom_qty', 1, 'qty', 'int'], ['bom_unit_sell', 1, 'unit_sell', 'money'], ['bom_amount', 1, 'amount', 'money'],
-                        ['line_no', 2, 'line_no', 'int'], ['product_name', 2, 'product_name', 'text'], ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'],
+                        ['line_no', 2, 'line_no', 'int'], ['product_name', 2, 'product_name', 'text'], ['brand_name', 2, 'brand_name', 'text'], ['spec', 2, 'spec', 'text'], ['size', 2, 'size', 'text'], ['variant', 2, 'variant', 'text'],
                         ['unit', 2, 'unit', 'text'], ['qty', 2, 'qty', 'qty'], ['unit_sell', 2, 'unit_sell', 'money'], ['amount', 2, 'amount', 'money'], ['price_missing', 2, 'price_missing', 'bool'], ['note', 2, 'note', 'text'],
                         ['unit_cost', 2, 'cost.unit_cost', 'money'], ['markup_applied', 2, 'cost.markup_applied', 'pct'], ['cost', 2, 'cost.cost', 'money'], ['rate_source', 2, 'cost.rate_source', 'text']]]];
             case 'purchase-orders':
@@ -220,11 +220,11 @@ final class Export
                     'names' => [['group_id', 'bom_groups', 'name', 'group']],
                     'children' => ['items' => [
                         'table' => 'bom_template_items', 'fk' => 'template_id', 'order' => 'line_no.asc,id.asc',
-                        'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'product' => 'text', 'size' => 'text', 'brand_id' => 'int', 'brand' => 'text', 'qty' => 'qty', 'note' => 'text'], 'virtual' => ['product', 'size', 'brand'],
+                        'cols' => ['id' => 'int', 'line_no' => 'int', 'product_id' => 'int', 'product' => 'text', 'size' => 'text', 'brand_id' => 'int', 'brand' => 'text', 'qty' => 'qty', 'note' => 'text', 'variant' => 'text'], 'virtual' => ['product', 'size', 'brand'],
                         'names' => [['product_id', 'products', 'name', 'product'], ['product_id', 'products', 'size', 'size'], ['brand_id', 'brands', 'name', 'brand']],
                         'costTable' => ['table' => 'bom_template_item_costs', 'fk' => 'item_id', 'cols' => ['rate_override' => 'money', 'fixed_rate' => 'bool', 'markup_pct' => 'pct']]]],
                     'lines' => ['path' => ['items'], 'cols' => [
-                        ['template', 0, 'name', 'text'], ['line_no', 1, 'line_no', 'int'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['brand', 1, 'brand', 'text'], ['qty', 1, 'qty', 'qty'], ['note', 1, 'note', 'text'],
+                        ['template', 0, 'name', 'text'], ['line_no', 1, 'line_no', 'int'], ['product', 1, 'product', 'text'], ['size', 1, 'size', 'text'], ['brand', 1, 'brand', 'text'], ['qty', 1, 'qty', 'qty'], ['note', 1, 'note', 'text'], ['variant', 1, 'variant', 'text'],
                         ['rate_override', 1, 'cost.rate_override', 'money'], ['fixed_rate', 1, 'cost.fixed_rate', 'bool'], ['markup_pct', 1, 'cost.markup_pct', 'pct']]]];
             case 'activity':
                 return ['table' => 'audit_log', 'order' => 'id.asc', 'cols' => ['id' => 'int', 'at' => 'ts', 'actor' => 'text', 'username' => 'text', 'source' => 'text', 'action' => 'text', 'entity' => 'text', 'entity_id' => 'text', 'detail' => 'json']];

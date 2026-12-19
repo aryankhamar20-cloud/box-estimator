@@ -24,6 +24,49 @@
   U.MAX_DOCS_TOTAL_CHARS = 2500 * 1024;    // all documents together (browser storage is about 5 MB of UTF-16)
   U.DEFAULT_UNITS = ['Nos', 'Mtr', 'Lot', 'Set', 'Pkg', 'Kg', 'Sqm', 'L', 'Pair'];   // same list as js/validate.js
   U.BRAND_CATS = ['Primary', 'Import', 'Indian', 'Own', 'Generic', 'Other'];
+  /* ---- product variants: "16A/32A 2P/4P" lists every size a product comes in; a BOM line carries the ONE used ---- */
+  function variantParts(text) {
+    return String(text || '').trim().split(/\s+/).map(function (t) {
+      var m = t.split('/');
+      var plain = m.length > 1 && m.every(function (x) { return /^[A-Za-z0-9.+-]+$/.test(x); });   // sizes and materials only, never stray text
+      return plain && !/^UV\/OV$/i.test(t) ? m : [t];      // UV/OV means both, not a choice
+    });
+  }
+  U.hasVariant = function (text) {
+    return variantParts(text).some(function (p) { return p.length > 1; }) || /\d\s*A\s*-\s*\d+(\.\d+)?\s*A\b/i.test(String(text || ''));
+  };
+  /* every single variant the text stands for; [] when there is none to offer (then only a custom value) */
+  U.variantOptions = function (text) {
+    var parts = variantParts(text), n = parts.reduce(function (c, p) { return c * p.length; }, 1);
+    if (n < 2 || n > 60) return [];
+    return parts.reduce(function (acc, p) {
+      var out = [];
+      acc.forEach(function (a) { p.forEach(function (x) { out.push(a ? a + ' ' + x : x); }); });
+      return out;
+    }, ['']);
+  };
+  U.cleanVariant = function (v) { return String(v || '').replace(/[<>"]/g, '').trim().slice(0, 80); };
+  /* the text printed under a line's product: the chosen variant, else the product's text unless it is a list of variants.
+     snap = the text a saved document kept; sizeFirst = screens that show Size before Specification */
+  U.lineSpec = function (p, variant, snap, sizeFirst) {
+    if (variant) return String(variant);
+    if (snap) return p && (snap === p.spec || snap === p.size) && U.hasVariant(snap) ? '' : String(snap);
+    if (!p) return '';
+    var s = sizeFirst ? (p.size || p.spec) : (p.spec || p.size);
+    if (U.hasVariant(s)) s = p.size && !U.hasVariant(p.size) ? p.size : '';
+    return s || '';
+  };
+  U.variantText = function (p) { return p ? (p.size || p.spec || '') : ''; };
+  /* the list under a line's product plus a custom value box; '' when the product has no variants. esc: the page's HTML escaper */
+  U.variantPicker = function (p, value, kind, id, rowNo, esc) {
+    var text = U.variantText(p);
+    if (!p || !U.hasVariant(text)) return '';
+    var list = U.variantOptions(text), v = String(value || ''), custom = !!v && list.indexOf(v) < 0, args = "'" + kind + "'," + (+id || 0);
+    return '<span class="var-pick"><select class="var-sel" aria-label="Variant, row ' + (+rowNo || 0) + '" onchange="variantPick(this,' + args + ')"><option value="">Select variant</option>' +
+      list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+      '<option value="__custom"' + (custom ? ' selected' : '') + '>Custom value…</option></select>' +
+      '<input class="var-custom" maxlength="80" aria-label="Custom variant, row ' + (+rowNo || 0) + '" value="' + esc(custom ? v : '') + '"' + (custom || !list.length ? '' : ' hidden') + ' onchange="variantSet(' + args + ',this.value)"></span>';
+  };
   U.DANGEROUS_KEYS = { '__proto__': 1, 'constructor': 1, 'prototype': 1 };
   /* CEO decision 2026-10-14: record ids are 1-64 of letters, digits, "_" and "-" (also what the Phase 3 API enforces). */
   var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -912,6 +955,7 @@
         if (it.fixedRate === true || it.fixedRate === 1 || it.fixedRate === '1') o.fixedRate = true;
         if (it.mr !== undefined && it.mr !== null && it.mr !== '') { var m = Number(it.mr); if (isFinite(m) && m >= 0) o.mr = m; }
         if (typeof it.note === 'string' && it.note) o.note = it.note.slice(0, 300);
+        if (typeof it.variant === 'string' && it.variant) o.variant = U.cleanVariant(it.variant);
         out.push(o);
       }
       return { v: out };

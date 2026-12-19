@@ -87,7 +87,7 @@
         var ic = isObj(it.cost) ? it.cost : null;
         var pid = masterId(DB.products, it.product_id), bid = masterId(DB.brands, it.brand_id);
         var manual = !!(ic && ic.rate_source === 'manual');
-        var oi = { id: it.id, sid: it.id, pid: pid, bid: bid, qty: num(it.qty), note: it.note || '',
+        var oi = { id: it.id, sid: it.id, pid: pid, bid: bid, qty: num(it.qty), note: it.note || '', variant: it.variant || '',
           cr: manual ? num(ic.unit_cost) : null,
           rate: costRole && ic ? num(ic.unit_cost) : num(it.unit_sell),            /* a role without cost keeps the SELL rate here, with markup 0 */
           mr: (costRole && ic && ic.markup_pct !== null && ic.markup_pct !== undefined) ? num(ic.markup_pct) : null,
@@ -347,7 +347,7 @@
       if (bom.tmplId !== null && bom.tmplId !== undefined && /^[1-9]\d{0,17}$/.test(String(bom.tmplId))) ob.template_id = idOut(bom.tmplId);
       if (cost && bom.margin !== null && bom.margin !== undefined && bom.margin !== '' && isFinite(+bom.margin)) ob.markup_pct = r2(Math.max(0, +bom.margin));
       (bom.items || []).filter(filled).forEach(function (it) {
-        var oi = { product_id: idOut(it.pid), brand_id: idOut(it.bid), qty: Math.round(Math.max(0, num(it.qty)) * 1000) / 1000, note: str(it.note, 300) };
+        var oi = { product_id: idOut(it.pid), brand_id: idOut(it.bid), qty: Math.round(Math.max(0, num(it.qty)) * 1000) / 1000, note: str(it.note, 300), variant: str(it.variant, 80) };
         var clean = itemClean(it) && b._origId !== undefined && b._origId !== null;
         if (clean) oi.id = it.sid;
         if (cost) {
